@@ -616,57 +616,35 @@ describe('compileQuery — surrogate-aware word boundaries', () => {
   }
 
   it('reads the immediately preceding unit when it is not a low surrogate', () => {
-    // Kills every mutant of `codePointBefore`'s `low >= 0xdc00 && low <= 0xdfff`
-    // that lets the step-back run when the preceding unit is NOT a trailing
-    // surrogate — the whole condition forced true, either operand forced true,
-    // and `&&` → `||`. (The mutants of a third `index >= 2` operand used to be
-    // listed here too; that operand was deleted as provably dead in #3809.)
-    // Here 'bc' is preceded by the letter 'a', so it is not a whole
-    // word; the mutants instead read the lone LEAD surrogate at index 0 (not a
-    // word character) and wrongly emit the match.
+    // 'bc' follows the letter 'a', so it is not a whole word; stepping back to
+    // the lone lead surrogate at index 0 (not a word character) would emit it.
     expect(wholeWordLiteral('bc').matcher('\uD800abc')).toEqual([])
-  })
-
-  it('does not step back for a preceding BMP character above U+DFFF', () => {
-    // Kills matcher.ts:361:24 [ConditionalExpression `low <= 0xdfff` → true].
-    // U+FF41 (fullwidth 'a') is ≥ 0xdc00 but > 0xdfff, so it is NOT a trailing
-    // surrogate and must be classified as itself — a letter, so 'bc' is not a
-    // whole word. The mutant steps back to the lone lead surrogate at index 0
-    // and emits.
     expect(wholeWordLiteral('bc').matcher('\uD800ａbc')).toEqual([])
   })
 
+  it('reads U+FFFF before a letter as itself, not as a pair', () => {
+    // U+FFFF is the largest code point a single unit holds: 'b' follows the
+    // letter 'a', and reading U+FFFF as the character before it would emit.
+    expect(wholeWordLiteral('b').matcher('\uFFFFab')).toEqual([])
+  })
+
   it('steps back over a pair whose trailing unit is exactly U+DFFF', () => {
-    // Kills matcher.ts:361:24 [EqualityOperator `low <= 0xdfff` → `<`]. U+1D7FF
-    // (MATHEMATICAL MONOSPACE DIGIT NINE) encodes as U+D835 U+DFFF — the trail
-    // unit sits exactly on the inclusive bound. It is a \p{N} word character,
-    // so 'abc' is not a whole word; the mutant excludes 0xdfff, reads the bare
-    // trail surrogate (not a word character) and emits.
+    // U+1D7FF (a \p{N} digit) encodes as U+D835 U+DFFF; read whole it makes
+    // 'abc' not a whole word, read as its bare trail surrogate it would.
     expect(wholeWordLiteral('abc').matcher('\u{1D7FF}abc')).toEqual([])
   })
 
   it('keeps the trailing surrogate when the unit before it is not a lead', () => {
-    // Kills matcher.ts:363:9 [ConditionalExpression → true], 363:9
-    // [LogicalOperator `high>=0xd800 && high<=0xdbff` → `||`], 363:9-23
-    // [ConditionalExpression → true] and 363:27 [ConditionalExpression
-    // `high <= 0xdbff` → true]. In both fixtures the unit at index 1 is an
-    // UNPAIRED trail surrogate (not a word character), so 'xyz' IS a whole
-    // word. The mutants complete a pair that does not exist and classify
-    // index 0 instead — 'a' and fullwidth 'a' are both letters, so they drop
-    // the match. The two fixtures separate the lower bound (0x61 < 0xd800)
-    // from the upper bound (0xff41 > 0xdbff).
+    // The unit at index 1 is an UNPAIRED trail surrogate (not a word
+    // character), so 'xyz' IS a whole word; completing a pair that does not
+    // exist would classify the letter at index 0 instead and drop the match.
     expect(wholeWordLiteral('xyz').matcher('a\uDC00xyz')).toEqual([{ start: 2, end: 5 }])
     expect(wholeWordLiteral('xyz').matcher('ａ\uDC00xyz')).toEqual([{ start: 2, end: 5 }])
   })
 
   it('steps back over a pair whose leading unit is exactly U+D800', () => {
-    // Kills matcher.ts:363:9-23 [EqualityOperator `high >= 0xd800` → `>`] and
-    // 363:67 [ArithmeticOperator `index - 2` → `index + 2`]. U+10000 (LINEAR B
-    // SYLLABLE B008 A) encodes as U+D800 U+DC00 — the lead unit sits exactly on
-    // the inclusive bound — and is a \p{L} letter, so 'ab' is not a whole word.
-    // The `>` mutant reads the bare trail surrogate; the `index + 2` mutant
-    // reads past the end of the string (undefined). Neither is a word
-    // character, so both wrongly emit.
+    // U+10000 (a \p{L} letter) encodes as U+D800 U+DC00, so 'ab' is not a
+    // whole word.
     expect(wholeWordLiteral('ab').matcher('\u{10000}ab')).toEqual([])
   })
 })
@@ -1474,273 +1452,3 @@ describe('runWalker', () => {
     expect(result?.matches.map((m) => m.node.nodeValue)).toEqual(['alpha'])
   })
 })
-
-/*
- * ─────────────────────── EQUIVALENT-MUTANT LEDGER ───────────────────
- *
- * Mutants of `matcher.ts` that survive by construction: each was spliced in at
- * its exact Stryker offsets and the suite stayed green *because the mutated
- * program computes the same thing*, not because coverage is missing. Recorded
- * so the next triage pass does not re-derive them. Format: line:col [mutator]
- * verbatim replacement — argument.
- *
- * ─── READ THE CONSTRUCT, NOT THE LINE NUMBER ───
- *
- * Every `line:col` below is the number from the mutation report that raised it
- * and is stale the moment anything above it moves. It has now gone stale twice
- * — #3804 refreshed section D's `301` to `430`, and the 2026-08-17 report
- * arrived with all of section A drifted by ~124 lines — so treat these numbers
- * as provenance, never as identity. What identifies a mutant is the CONSTRUCT
- * named alongside it; find it with grep.
- *
- * The 2026-08-17 pass mapped all 25 findings back onto this ledger that way and
- * every one landed. Seventeen matched constructs already recorded here (the
- * table below lists the eight still surviving; #3757 killed the other six rows
- * and deleted them), because a single construct can carry more than one mutant
- * (see SUB-MUTANT AMBIGUITY, following). The remaining eight were newly triaged
- * and are in section F.
- *
- *   err instanceof Error ? ... : ''        A (was 193:81, now 193:81)
- *   while (from <= haystack.length)        C (was 251:10, now 367:10)
- *   while (from <= folded.length)          C (was 296:10, now 610:10)
- *   start !== undefined && end !== ...     D (was 301:9/301:32, now 615:9/615:32)
- *   text.length > REGEX_NODE_SCAN_MAX      E (was 327:19, now 636:19)
- *   high <= 0xdbff                         E (was 363:27, now 672:27)
- *   !(node instanceof Text)                A (was 385:11, now 694:11)
- *   v == null || v.length === 0            A (was 396:11, now 705:11)
- *
- * SUB-MUTANT AMBIGUITY. A `line:col` can name more than one mutant when
- * several nodes start at the same offset — section D already documents this for
- * the `&&` chain. `v == null || v.length === 0` is the same shape: col 11 is
- * both the whole `||` and its left operand. All four readings were spliced;
- * only `v == null` → false survives, which is exactly the section A
- * claim. The other three die (21, 1 and 21 failing tests respectively), so a
- * bare "520:11 survived" line understates what the suite already catches.
- *
- * A. Guards over states no input can produce. What is left here after the
- *    2026-09-02 cull is the part of that claim the DOM itself carries, not the
- *    part TypeScript's nullable types were carrying.
- *
- *    193:81 [StringLiteral] `''` → "Stryker was here!" — the `err instanceof
- *      Error ? err.message : ''` fallback. `new RegExp(...)` rejects only with
- *      a SyntaxError, so the else arm is unreachable.
- *    694:11 [ConditionalExpression] `!(node instanceof Text)` → false — the
- *      walker is created with `NodeFilter.SHOW_TEXT`, so `acceptNode` is only
- *      ever offered Text nodes.
- *    705:11 [ConditionalExpression] `v == null` → false — a `Text` node's
- *      `nodeValue` is always a string (`''` at worst), and `acceptNode` sees
- *      nothing but Text nodes (previous entry), so unlike the `?? ''` fallbacks
- *      in `walkSync` / `runWalker` — whose node lists come from the caller and
- *      which tests now kill — no cast reaches this one. (The `v.length === 0`
- *      half of the condition IS covered — see the zero-length-text-node test.)
- *
- * C. 367:10 and 610:10 [EqualityOperator] `from <= haystack.length` /
- *    `from <= folded.length` → `<`. The two differ only on the final iteration
- *    where `from === length`; with a non-empty needle (`scanLiteral` is reached
- *    only through `compileQuery`, which returns `{kind:'empty'}` for
- *    `query.length === 0`, and no case fold shrinks a string) `indexOf` then
- *    returns -1 and the loop breaks without emitting, which is exactly what the
- *    mutant's loop test does. Same output either way.
- *
- * D. The folded (length-changing case fold) path's index guards.
- *
- *    THE UNDERLYING FACT. U+0130 'İ' → 'i' + U+0307 is the only code point
- *    whose `toLowerCase()` mapping expands (verified by exhaustive scan over
- *    all 0x110000 code points). Since #3800 `matcher.ts` folds with
- *    `toLowerCase()`, so that IS locale-independent and holds on every host.
- *    It was not always: while the module folded with `toLocaleLowerCase()` and
- *    no locale the expanding set followed the runtime's default locale — tr/az
- *    expanded NOTHING (the folded path was dead there) and lt expanded FOUR
- *    (U+00CC, U+00CD, U+0128, U+0130, e.g. 'Ì' → 'i' + U+0307 + U+0300). The
- *    verdict below held in all of those cases too, because what it actually
- *    needs is weaker: `idx <= folded.length - needle.length` bounds every
- *    lookup whatever the fold widths are.
- *
- *    This defence is therefore unreachable: `foldedStart`/`foldedEnd` have
- *    exactly `folded.length` entries and the indices used are bounded by
- *    `idx <= folded.length - needle.length`, so neither lookup is ever
- *    `undefined`.
- *    Originally "confirmed by differential sweep: 4,422,600 (text, needle,
- *    wholeWord) cases over an alphabet saturated with İ / i / U+0307 / astral
- *    letters produced zero undefined lookups. The same harness detects 1,160
- *    differences for a mutant the suite already kills (`from = idx + 1` →
- *    `+ needle.length`), so it is not blind" — via a sweep that was never
- *    committed. Re-verified with a harness since deleted by #4556
- *    (0 differing / 47,943 cases on every equivalence claim below, on its own
- *    independently-generated sweep; both controls fired — 3,652 and 29
- *    differences respectively — proving the harness had power).
- *
- *    Lines refreshed (were 301, then 430): the condition is currently
- *    at matcher.ts:615 (verify with `grep -n 'start !== undefined
- *    && end !== undefined' src/lib/in-page-find/matcher.ts`), and the columns
- *    below now match the report that raised them.
- *      615:9  [ConditionalExpression] `start !== undefined && end !== undefined`
- *             → true
- *      615:9  [LogicalOperator] `start !== undefined && end !== undefined` →
- *             `start !== undefined || end !== undefined`. NB this one must be
- *             judged as an AST edit, not a textual splice: pasting the
- *             replacement in place reassociates the enclosing condition to
- *             `A || (B && C)` (because `&&` binds tighter than `||`) and the
- *             whole-word arm stops being enforced, which the folded-path
- *             wholeWord test above does catch. Stryker replaces the node, so
- *             the real mutant is `(A || B) && C`; with A and B both invariably
- *             true that is `true && C`, i.e. the original.
- *             Careful, though: `A && B && C` parses as `(A && B) && C`, and
- *             BOTH `&&` nodes start at column 9, so "301:9 [LogicalOperator]"
- *             names two distinct mutants, not one. Only the inner one is
- *             equivalent. The outer one, `(A && B) || C`, disables the
- *             whole-word arm and IS killed by the folded-path wholeWord test.
- *             Verified by splicing each reading separately, and re-verified by
- *             the committed harness above (both readings, as `diffInnerOr` /
- *             `diffOuterOr`).
- *      615:9  [ConditionalExpression] `start !== undefined` → true
- *      615:32 [ConditionalExpression] `end !== undefined` → true
- *
- * E. Rewrites that are value-identical rather than merely untested.
- *      636:19 [ConditionalExpression] `text.length > REGEX_NODE_SCAN_MAX` → true,
- *      636:19 [EqualityOperator] same → `>=` — `text.slice(0, N)` returns a
- *        string equal to `text` whenever `text.length <= N`, so both the
- *        always-slice mutant and the boundary shift hand `re.exec` the same
- *        input, including at exactly `REGEX_NODE_SCAN_MAX`.
- *      672:27 [EqualityOperator] `high <= 0xdbff` → `high < 0xdbff` — differs
- *        only at `high === 0xdbff`, i.e. code points U+10FC00…U+10FFFF. That
- *        whole plane-16 range is Private Use / noncharacter: exhaustively
- *        checked, none of the 1,024 code points matches `/[\p{L}\p{N}_]/u`, and
- *        the bare trailing surrogate the mutant returns instead is not a word
- *        character either. Both readings classify as "not a word char".
- *
- * F. Triaged 2026-08-17. The eight findings the ledger did not already
- *    cover, each spliced at its exact offsets and run against the full suite.
- *
- *    `if (!caseSensitive)` in `compileQuery` [ConditionalExpression]
- *      → true SURVIVES and is equivalent: it computes `foldedNeedle` for a
- *      case-SENSITIVE query too, and nothing ever reads it, because
- *      `scanLiteral` returns at `if (caseSensitive) return scanIndexOf(...)`
- *      before either use. Pure wasted work, same output.
- *      → false is KILLED (7 tests) — it empties `foldedNeedle` for the
- *      case-insensitive slow path, where `indexOf('')` then matches at every
- *      position.
- *
- *    `if (haystack.length === text.length)` — the fast/slow path selector —
- *    [ConditionalExpression → false] and its [BlockStatement → {}] twin, both
- *    meaning "always take the slow path". BOTH SURVIVE, and the reason changed
- *    under this change rather than being discovered to be benign:
- *
- *      BEFORE #4507 they were NOT equivalent. They altered behaviour on
- *      word-final Greek sigma — and altered it toward the CORRECT answer,
- *      because the slow path collapsed ς onto σ via `foldCodePoint` and the
- *      fast path's bare `toLowerCase()` did not. `compileQuery('Σ')` over
- *      `'ΟΔΟΣ'` returned `[]`. A surviving mutant that fixes a bug is the
- *      strongest possible signal that a branch is untested; that is what these
- *      two were, and #4507 is the fix.
- *
- *      AFTER #4507 both paths fold through `foldForMatch`, so the branch is a
- *      pure optimisation and the two mutants are genuinely equivalent. That
- *      rests on `foldForMatch` distributing over code points, and what carries
- *      that is a DEDUCTION from the case-mapping table: Final_Sigma is its only
- *      context-sensitive mapping in the locale-free case, so collapsing ς
- *      removes the only possible discrepancy. (An earlier version of this
- *      paragraph called it "an empirical claim rather than a deduction", which
- *      contradicts `foldForMatch`'s own docblock. The premise the deduction
- *      rests on — what the host's tables contain — is empirical and can change
- *      under a new Unicode version; the step from that premise to distribution
- *      is not. The sweep below corroborates over every scalar value in twelve
- *      fixed contexts; it does not and cannot prove the universal.)
- *      Swept and committed: every code point in twelve contexts, 13,344,768
- *      cases, 0 differing, with the pre-#4507 fold as a control that
- *      differs on 6 of them. Six of the twelve are ADJACENT contexts and six
- *      separate the cased letter by Case_Ignorable characters, because
- *      Final_Sigma scans PAST those to find it: `'Α.Σ'` folds whole to `'α.ς'`
- *      and per-code-point to `'α.σ'`, which no adjacent-only context can
- *      construct. An earlier revision swept the six adjacent contexts alone and
- *      reported 0 differing over 6,672,384 cases — true, and weaker than it
- *      read, since it was structurally unable to build the harder case.
- *
- *      What the number is over, since this file insists on that: ONE code point
- *      varied across TWELVE FIXED neighbourhoods, not arbitrary strings. A
- *      hypothetical context-sensitive mapping needing two unusual code points
- *      as neighbours is outside it. That does not weaken the verdict — the ς
- *      collapse erases every Final_Sigma discrepancy by construction, in any
- *      context — but "13,344,768 cases" reads wider than the population it
- *      measured, which is the error this ledger warns about two sections up.
- *      The in-CI assertion in `compileQuery` is the guard that does not depend
- *      on a sweep's coverage at all; that sweep's harness was deleted by #4556.
- *      `→ true` (always fast) stays KILLED (5 tests) — that direction really
- *      does break the İ offset mapping.
- *
- *      ONE BOUNDARY ON "GENUINELY EQUIVALENT", found 2026-09-02. The
- *      sweep varies whole code points, and outside that population the two
- *      paths do diverge: for a QUERY that is an unpaired surrogate,
- *      `compileQuery('\uDE00')` over '😀' returns {1,2} on the fast path —
- *      `indexOf` is code-unit based — while the slow path maps any hit inside a
- *      pair back to the pair and returns {0,2}. So read the verdict as
- *      equivalent for every query composed of whole code points, which is every
- *      query the toolbar can produce. Deliberately still unkilled: a test would
- *      have to pin which of two spans a degenerate input gets, and half a
- *      surrogate pair is not a span this module means to emit either way.
- *
- *    The `if (import.meta.env.DEV && foldedNeedle === '')` assertion cluster —
- *    [ConditionalExpression → false], the `''` [StringLiteral], the throw's
- *    [BlockStatement], and both message [StringLiteral]s. All survive or report
- *    no coverage, and all for one reason: the condition is invariably false, by
- *    construction, exactly as the comment at that site says. `foldedNeedle` is
- *    non-empty on every path that reaches it, so the block never executes (its
- *    three inner mutants are unkillable) and the two mutants of the condition's
- *    right half cannot change a `false` into anything else. `→ true` IS killed
- *    (7 tests), which confirms the branch is reached and evaluated rather than
- *    dead — the assertion is doing its job as an assertion.
- *
- *    Not filed as accepted gaps to be closed later: an assertion that can fire
- *    is a caught bug, and one that cannot is unkillable by definition. Writing
- *    a test to kill these would mean deliberately breaking the coupling the
- *    assertion exists to detect.
- *
- * G. Triaged 2026-09-02. Two clusters #4507 added after the sections
- *    above were written, and which no earlier pass had reached.
- *
- *    The `if (import.meta.env.DEV && foldedNeedle !== needle)` assertion beside
- *    the fold loop in `compileQuery` (268:9 [ConditionalExpression → false],
- *    268:57 [BlockStatement] and the six message [StringLiteral]s at 270-275).
- *    Unkillable exactly as the `foldedNeedle === ''` cluster in section F is,
- *    and for the argument the site itself makes: while Final_Sigma is the only
- *    context-sensitive mapping in the locale-free table the two folds cannot
- *    disagree, so the block never runs and its contents can be replaced with
- *    anything. Note the message [StringLiteral]s report as NO COVERAGE while
- *    the condition's mutants report as survivors — same fact, seen from inside
- *    and outside the block. `→ true` is killed, which is what shows the
- *    condition is evaluated rather than dead code.
- *
- *    `lowered.indexOf('ς') === -1 ? lowered : lowered.replace(...)` in
- *    `foldForMatch` (546:10 [ConditionalExpression → false], 546:26
- *    [StringLiteral `'ς'` → ""]). Both send every string down the `replace`
- *    arm, and replacing `ς` in a string that holds none returns an equal
- *    string: the `indexOf` is a cost guard, not a semantic one, and the
- *    function's docblock prices exactly what it buys. `→ true` is killed —
- *    that direction skips the collapse and loses word-final sigma.
- *
- * Follow-up-worthy (redundant / unreachable production code, not test gaps):
- * what remains of group A. (The `needle.length === 0` early return, the folded
- * path's duplicate-span filter, and the redundant guards formerly noted at
- * `codePointBefore`'s `index >= 2` and the whole-word `end >= text.length`
- * ternary were removed in #3809.)
- *
- * RESOLVED: the three fold sites (`compileQuery`, `scanLiteral`,
- * `scanLiteralFolded`) used to call `toLocaleLowerCase()` with no locale, so
- * case-insensitive find silently changed meaning with the user's locale — under
- * tr/az 'i' stopped matching 'I', and under lt the fold grew combining dots so
- * 'ĩ' stopped matching 'Ĩ'. They now use `toLowerCase()`, as VSCode's find
- * widget does. The `locale-independent case folding` describe pins the
- * invariant, and the ambient-locale precondition guards those tests needed are
- * gone.
- *
- * Note on 694:11 (`!(node instanceof Text)` → false, listed under A): the guard
- * is redundant under `SHOW_TEXT` and would additionally misfire across realms,
- * since `instanceof` is realm-scoped. That is not reachable here: the walker is
- * built from `host.ownerDocument`, so it only ever yields nodes from the host's
- * own tree, and a same-window *different document* (e.g. template contents)
- * still shares the realm. Reaching it needs a host from another realm — an
- * iframe's `contentDocument` — and `collectTextNodes` is called from exactly
- * one production site, `InPageFind.tsx`, with a same-document React ref; the
- * app renders no iframe anywhere. Left unkilled deliberately: a test would pin
- * an accident as intended behaviour.
- */

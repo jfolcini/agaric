@@ -66,10 +66,6 @@ frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	30	1	this.id = blockId
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	7	1	name: 'pageTaskKeys',
 frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
 # #5962 page-save: `start <= shorter` steps past `shorter` only when both texts end there, equal, and losesText is false either way; the `>=` variant shares this key and is killed
-# #5966 token-ids: `id === null` made false lets an id-less block whose tokens a cut took put null in `taken`; idsAfter reads `taken` only for a block whose own id is not null
-frontend	src/editor/token-ids.ts	ConditionalExpression	5	1	if (id === null || !goneAt(mapping, start) || !goneAt(mapping, tokens.last(node, offset))) {
-# #5966 token-ids: `kept !== null` made true sends an id-less block to the arm that pushes `kept`, null, as the else arm does; the null it adds to `held` is read only by later id-less blocks, which push null either way. The key also covers the whole condition made true or false at this column, which the Enter and undo-after-a-peer tests kill today
-frontend	src/editor/token-ids.ts	ConditionalExpression	12	1	} else if (kept !== null && !held.has(kept) && taken.get(i)?.has(kept) !== true) {
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.end > end) end = r.end
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.start < start) start = r.start
@@ -77,61 +73,10 @@ frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.start < start) sta
 frontend	src/lib/agenda-sort.ts	ArrayDeclaration	10	1	Overdue: [GROUP_RANK.beforeDates, null],
 # block-tree-ops serializeSingleBlock: `serialize` reads only `doc.content`, never `doc.type`; the literal is there for the `DocNode` type
 frontend	src/lib/block-tree-ops.ts	StringLiteral	26	1	return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
-frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
-frontend	src/lib/in-page-find/matcher.ts	BlockStatement	49	1	if (import.meta.env.DEV && foldedNeedle === '') {
-frontend	src/lib/in-page-find/matcher.ts	BlockStatement	53	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	17	1	const scanned = text.length > REGEX_NODE_SCAN_MAX ? text.slice(0, REGEX_NODE_SCAN_MAX) : text
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	28	1	if (start !== undefined && end !== undefined && (!wholeWord || isWholeWord(text, start, end))) {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (import.meta.env.DEV && foldedNeedle === '') {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (!(node instanceof Text)) return NodeFilter.FILTER_REJECT
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (start !== undefined && end !== undefined && (!wholeWord || isWholeWord(text, start, end))) {
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (v == null || v.length === 0) return NodeFilter.FILTER_REJECT
-frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	8	1	return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
-frontend	src/lib/in-page-find/matcher.ts	EqualityOperator	17	1	const scanned = text.length > REGEX_NODE_SCAN_MAX ? text.slice(0, REGEX_NODE_SCAN_MAX) : text
-frontend	src/lib/in-page-find/matcher.ts	EqualityOperator	23	1	if (high >= 0xd800 && high <= 0xdbff) return text.codePointAt(index - 2)
-frontend	src/lib/in-page-find/matcher.ts	EqualityOperator	8	1	while (from <= folded.length) {
-frontend	src/lib/in-page-find/matcher.ts	EqualityOperator	8	1	while (from <= haystack.length) {
-frontend	src/lib/in-page-find/matcher.ts	LogicalOperator	5	1	if (start !== undefined && end !== undefined && (!wholeWord || isWholeWord(text, start, end))) {
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`(${JSON.stringify(foldedNeedle)} vs ${JSON.stringify(needle)}). Since #4507 ` +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`both go through foldForMatch, whose ς/σ collapse removes the only ` +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`branch is a pure optimisation only while this holds.`,
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`context-sensitive mapping in the locale-free table, so these cannot differ — ` +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	'in-page-find: scanLiteral reached the folded slow path with an empty folded needle — ' +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`in-page-find: the per-code-point fold and the whole-string fold disagree ` +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	'the caseSensitive early return above must keep this unreachable',
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`unless the host's Unicode tables gained another one. The fast/slow path ` +
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	24	1	return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	45	1	if (import.meta.env.DEV && foldedNeedle === '') {
-frontend	src/lib/in-page-find/matcher.ts	StringLiteral	73	1	error: { kind: 'invalid', message: err instanceof Error ? err.message : '' },
 # page-blocks-move reconcileBatchMove: a placeholder row is no object with an id, so buildFlatTree reaches nothing through it
 frontend	src/stores/page-blocks-move.ts	ArrayDeclaration	33	1	const updatedBag: FlatBlock[] = []
 # page-blocks-move: a null parent (the page root) is no block, so neither the includes nor the descendant check can match it
 frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent == null) return false
-frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	27	1	const atDepth: string[] = []
-frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	46	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
-frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	48	1	const siblings = fresh.children.get(parent) ?? []
-frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	51	1	children.set(parent, [...(children.get(parent) ?? []), id])
-frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	51	1	children.set(parent, [...(children.get(parent) ?? []), row.id])
-frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
-frontend	src/editor/page-mode/remote-patch.ts	CallExpression	1	1	save.deletedAt.delete(id)
-frontend	src/editor/page-mode/remote-patch.ts	CallExpression	1	1	shown.add(id)
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	16	1	const parent = depth === 0 ? pageId : (atDepth[depth - 1] ?? pageId)
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	23	1	if (start === null || end === null) return
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	28	1	if (saved === undefined || markdown === undefined || written.has(id)) return
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (at === null) return
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (found === null && blockIdOf(node) === id) found = { index, pos }
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (markdown === saved.markdown || !untouched(saved, node)) return
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (patch.tr.docChanged) view.dispatch(patch.tr)
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved.node === null) return !computeContentDelta(saved.markdown, blockDocJson(node)).changed
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (start === null || end === null) return
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (tr.docChanged) restoreSelection(tr, ends)
-frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	8	1	return saved.node === node || saved.node.content.eq(node.content)
-frontend	src/editor/page-mode/remote-patch.ts	EqualityOperator	5	1	if (overlap > 0) {
-frontend	src/editor/page-mode/remote-patch.ts	LogicalOperator	5	1	if (start === null || end === null) return
-frontend	src/editor/page-mode/remote-patch.ts	MethodExpression	16	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
 # #6435 meeting-dialog: with no space, loadTemplatePages(null) lists nothing, so no stored id can match; the ternary only types readPreference's argument
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	14	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
@@ -156,25 +101,6 @@ frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
 frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
-# html-paste: TipTap reads an extension's name for its storage slot (this one stores nothing), a schema type lookup (null for a plain extension whatever the name) and the duplicate-name warning (every other extension is named, so a lone '' trips none); the one reader in the repo is page-mode-surface-parity.test.tsx's waiver table, which would kill it only as a rename, the vacuous name assertion
-frontend	src/editor/extensions/html-paste.ts	StringLiteral	7	1	name: 'htmlPaste',
-# page-keys: outdentIds' ids are the document's own (withSections keeps only ids in its outline), so treeRows always has the row; `find` is typed `T | undefined`, so dropping the `?.` takes a cast
-frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	18	1	const parentId = rows.find((row) => row.id === id)?.parent_id ?? null
-# page-keys: nothing looks the extension up by its name (grep 'pageKeys': only page-mode-surface-parity.test.tsx, which lists the names)
-frontend	src/editor/page-mode/page-keys.ts	StringLiteral	7	1	name: 'pageKeys',
-# page-paste: a paste lands as its anchor and one new block per pasted block, so `styles[k]` is never missing; the `?? 'none'` only answers noUncheckedIndexedAccess
-frontend	src/editor/page-mode/page-paste.ts	StringLiteral	28	1	const style = styles[k] ?? 'none'
-# page-paste: TipTap keys the extension by its name and nothing of the paste reads it; only the extension inventory in page-mode-surface-parity.test.tsx names it
-frontend	src/editor/page-mode/page-paste.ts	StringLiteral	7	1	name: 'pagePaste',
-# markdown-reveal: `isOutsideHeadingMarker` tests the key with `in`, never its value; `[data-find-skip]` matches the attribute whatever its value
-frontend	src/editor/extensions/markdown-reveal.ts	BooleanLiteral	37	1	readonly [OUTSIDE_HEADING_MARKER] = true
-frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAttribute('data-find-skip', '')
-# markdown-reveal: `markerBesideCaret` (`revealed-markers.ts`) reads any side but 'before' as 'after', and nothing here reads the side first, as the delete keys' lookup in `DELETE_KEY_SIDE` does
-frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	27	1	: crossMarkerBeside(view, 'after') || enterTextblockOutsideMarkers(view, 1, side)
-frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marker = markerBesideCaret(view.state, 'after')
-# markdown-reveal: nothing looks the plugin key or the extension up by name
-frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
-frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
 # enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
 frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('enmlTableCell', {
 frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('evernoteNoteLink', {
@@ -186,3 +112,24 @@ frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(e
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
 # jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
 frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
+# matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
+frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
+frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
+# remote-patch: `untouched` gets undefined only for a block page mode's tree holds and its saved map does not, which no save path leaves; the guard keeps such a block's text (kept as new) instead of throwing
+frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false
+# remote-patch: every saved block the document still shows is one the backend holds (dropDeleted removed or rekeyed the rest), so `markdown === undefined` never holds; it keeps a broken invariant from parsing undefined
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	28	1	if (saved === undefined || markdown === undefined || written.has(id)) return
+# remote-patch: `markdown === saved.markdown` made false patches an unchanged block with its own content, which replaceContent finds no difference in; the check only skips parsing every block on each reread
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (markdown === saved.markdown || !untouched(saved, node)) return
+# remote-patch: dispatching a patch that changes nothing fires the editor's transaction listeners for no change, which every one of them ignores; the guard keeps rereads from waking them
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (patch.tr.docChanged) view.dispatch(patch.tr)
+# markdown-reveal: `markerBesideCaret` (`revealed-markers.ts`) reads any side but 'before' as 'after', and the type admits only the two; the side has no other reader here
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	27	1	: crossMarkerBeside(view, 'after') || enterTextblockOutsideMarkers(view, 1, side)
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marker = markerBesideCaret(view.state, 'after')
+# markdown-reveal: `isOutsideHeadingMarker` tests the brand with `in`, never its value; `[data-find-skip]` matches the attribute whatever its value; nothing looks the plugin key up by name, which only labels it while debugging
+frontend	src/editor/extensions/markdown-reveal.ts	BooleanLiteral	37	1	readonly [OUTSIDE_HEADING_MARKER] = true
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAttribute('data-find-skip', '')
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
+# markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',

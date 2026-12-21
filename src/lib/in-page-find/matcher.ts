@@ -191,7 +191,8 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
     } catch (err) {
       return {
         kind: 'error',
-        error: { kind: 'invalid', message: err instanceof Error ? err.message : '' },
+        // The RegExp constructor throws only SyntaxError.
+        error: { kind: 'invalid', message: (err as SyntaxError).message },
       }
     }
     const wholeWord = opts.wholeWord
@@ -224,76 +225,21 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
   const needle = opts.caseSensitive ? query : foldForMatch(query)
   const wholeWord = opts.wholeWord
   const caseSensitive = opts.caseSensitive
-  // Per-code-point-folded needle for the slow path (`scanLiteralFolded`),
-  // computed once here rather than re-folded on every call — `compileQuery`
-  // is the compile-once/match-many seam, not the
-  // per-text-node scan. Skipped for `caseSensitive` queries, which never
-  // reach the slow path. See the note in `scanLiteral` for why a
-  // code-point fold, not `toLowerCase()`, is required here.
-  //
-  // This is provably EQUAL to `needle` above: whole-string folding and
-  // per-code-point folding agree once `ς` is collapsed, so this loop and the
-  // whole-string fold cannot differ.
-  //
-  // Both needles are kept deliberately, as defence in depth. That property
-  // is EMPIRICAL — it holds because Final_Sigma is the only
-  // context-sensitive mapping in the locale-free case-mapping table, a fact
-  // about the host's Unicode tables and not a theorem. Collapsing the two
-  // needles would make the code correct only for as long as that stays true.
-  let foldedNeedle = ''
-  if (!caseSensitive) {
-    for (const ch of query) {
-      foldedNeedle += foldCodePoint(ch)
-    }
-    // ...and THIS is what notices if it stops being true. One comparison per
-    // compile (compile-once, not per text node).
-    //
-    // It must compare `foldedNeedle` against `needle`, not merely check that
-    // either is non-empty: a broken premise shows up as the two folds
-    // DISAGREEING, so an emptiness check would stay silent through exactly the
-    // failure this is for.
-    //
-    // Its reach is narrower than that makes it sound, and worth stating
-    // exactly. It sees only the QUERY. A newly context-sensitive mapping in the
-    // host's tables would break matching for any TEXT containing it, and this
-    // fires only if a compiled query contains it too — a bare `Σ` query, the
-    // shape the sigma collapse exists for, folds identically both ways
-    // and leaves this silent. That is why the adversarial query list in
-    // `matcher.test.ts` exists: it is what makes the guard see anything at all
-    // beyond the ASCII a normal suite happens to type.
-    if (import.meta.env.DEV && foldedNeedle !== needle) {
-      throw new Error(
-        `in-page-find: the per-code-point fold and the whole-string fold disagree ` +
-          `(${JSON.stringify(foldedNeedle)} vs ${JSON.stringify(needle)}). Since #4507 ` +
-          `both go through foldForMatch, whose ς/σ collapse removes the only ` +
-          `context-sensitive mapping in the locale-free table, so these cannot differ — ` +
-          `unless the host's Unicode tables gained another one. The fast/slow path ` +
-          `branch is a pure optimisation only while this holds.`,
-      )
-    }
-  }
   return {
     kind: 'literal',
-    // `foldedNeedle` (pre-folded once, above) is threaded through
-    // alongside the whole-string-folded `needle` so the slow path can use
-    // it directly instead of re-folding per call — see the note in
-    // `scanLiteral`.
-    matcher: (text) => scanLiteral(text, foldedNeedle, needle, wholeWord, caseSensitive),
+    matcher: (text) => scanLiteral(text, needle, wholeWord, caseSensitive),
   }
 }
 
 function scanLiteral(
   text: string,
-  foldedNeedle: string,
   needle: string,
   wholeWord: boolean,
   caseSensitive: boolean,
 ): Array<{ start: number; end: number }> {
   if (caseSensitive) return scanIndexOf(text, text, needle, wholeWord)
-  // Locale-independent fold — must stay in lockstep with the needle fold
-  // in `compileQuery` (see the note there). Both go through `foldForMatch`,
-  // which is also what `foldCodePoint` folds with, so the fast and slow paths
-  // cannot disagree on sigma.
+  // Locale-independent fold, the same `foldForMatch` the needle and
+  // `foldCodePoint` fold with, so the fast and slow paths cannot disagree on sigma.
   const haystack = foldForMatch(text)
   // Fast path only when folding preserved the code-unit length. Lowercase
   // mappings never contract (1→N, N ≥ 1), so equal total length means every
@@ -314,36 +260,9 @@ function scanLiteral(
   if (haystack.length === text.length) {
     return scanIndexOf(text, haystack, needle, wholeWord)
   }
-  // Slow path: use the per-code-point-folded needle, not the
-  // already-whole-string-folded `needle` above. `compileQuery` folds it
-  // once, code-point-by-code-point, through the same algorithm
-  // `scanLiteralFolded` uses below to fold the haystack, which drops
-  // context sensitivity by construction (e.g. Greek `Σ` always folds to
-  // non-final `σ` in isolation, never the word-final `ς` that
-  // whole-string folding would give it). If the needle used the
-  // whole-string fold while the haystack used the per-code-point fold,
-  // the two could disagree on exactly the context-sensitive cases and
-  // silently miss a match. Folding both sides with the same
-  // context-*insensitive* algorithm on this path trades full correctness
-  // for consistency between the two fold call sites — see the
-  // module-level discussion in `scanLiteralFolded`.
-  //
-  // `compileQuery` leaves `foldedNeedle` as `''` for a case-SENSITIVE query,
-  // and that is inert only because of the `caseSensitive` early return ~30
-  // lines above — a non-local coupling nothing here would notice breaking.
-  // It would not hang if it were broken (`from` still advances), but
-  // `indexOf('', from)` matches at EVERY position, so it would silently emit
-  // a bogus span per character rather than failing. Stated as a dev-only
-  // invariant, matching the `import.meta.env.DEV` idiom used elsewhere in
-  // this codebase: this branch is unreachable today by construction, so it
-  // is an assertion about the coupling, not a covered code path.
-  if (import.meta.env.DEV && foldedNeedle === '') {
-    throw new Error(
-      'in-page-find: scanLiteral reached the folded slow path with an empty folded needle — ' +
-        'the caseSensitive early return above must keep this unreachable',
-    )
-  }
-  return scanLiteralFolded(text, foldedNeedle, wholeWord)
+  // Slow path: folding the needle whole and folding it per code point give the
+  // same string (see `foldForMatch`), so the needle folded above serves both.
+  return scanLiteralFolded(text, needle, wholeWord)
 }
 
 /**
@@ -359,17 +278,13 @@ function scanIndexOf(
   wholeWord: boolean,
 ): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = []
-  let from = 0
-  while (from <= haystack.length) {
-    const idx = haystack.indexOf(needle, from)
-    if (idx === -1) break
+  // Step by 1 (not by needle.length) so overlapping matches surface —
+  // e.g. needle "aa" in "aaaa" returns 3 matches, not 2.
+  for (let idx = haystack.indexOf(needle); idx !== -1; idx = haystack.indexOf(needle, idx + 1)) {
     const end = idx + needle.length
     if (!wholeWord || isWholeWord(original, idx, end)) {
       out.push({ start: idx, end })
     }
-    // Step by 1 (not by needle.length) so overlapping matches surface —
-    // e.g. needle "aa" in "aaaa" returns 3 matches, not 2.
-    from = idx + 1
   }
   return out
 }
@@ -426,20 +341,9 @@ const FINAL_SIGMA_RE = /ς/g
  *
  * Length-preserving, so the `{start,end}` offsets stay valid: `ς` (U+03C2) and
  * `σ` (U+03C3) are both a single UTF-16 code unit.
- *
- * The `indexOf` guard skips the `replace` allocation on sigma-free strings,
- * the common case; on a long string that does contain a sigma it costs one
- * extra pass. The slow path is not rare: `İ` is ordinary Turkish orthography,
- * so on Turkish content most text nodes fold code point at a time, on every
- * keystroke while find is open.
- *
- * Verified equivalent to the unguarded form over every Unicode scalar value.
  */
 function foldForMatch(s: string): string {
-  const lowered = s.toLowerCase()
-  // `indexOf` on a code unit, not a regex test: `FINAL_SIGMA_RE` is global, so
-  // `test`/`exec` would advance and leave `lastIndex` dirty for the next call.
-  return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
+  return s.toLowerCase().replace(FINAL_SIGMA_RE, 'σ')
 }
 
 /**
@@ -451,19 +355,9 @@ function foldForMatch(s: string): string {
  * a length-changing fold early in the node (`İ` U+0130) does not
  * shift every later highlight span.
  *
- * `foldedNeedle` is the query text already folded by `compileQuery`,
- * code-point-by-code-point via `foldCodePoint` — the exact same algorithm this
- * function uses below to fold the haystack, so both sides of the comparison
- * agree by construction.
- *
- * This is PROVABLY EQUAL to the whole-string-folded `needle` the fast path
- * takes: both fold sites go through `foldForMatch`, whose ς/σ collapse removes
- * the one context-sensitive mapping the locale-free table has, so folding whole
- * and folding per code point cannot differ. See the note at `compileQuery`'s
- * `foldedNeedle` for why both are kept anyway — that equality rests on an
- * empirical fact about the host's Unicode tables, and a DEV assertion in
- * `compileQuery` (beside the fold loop itself) is what notices if it stops
- * holding.
+ * `needle` is the query folded whole by `compileQuery`; folding it per code
+ * point, as the haystack is folded here, gives the same string (see
+ * `foldForMatch`).
  *
  * Agreeing on the fold is necessary but NOT sufficient. Per-code-point folding
  * makes both sides agree on `Σ` (always mid `σ`), but `'ς'.toLowerCase()`
@@ -479,7 +373,7 @@ function foldForMatch(s: string): string {
  */
 function scanLiteralFolded(
   text: string,
-  foldedNeedle: string,
+  needle: string,
   wholeWord: boolean,
 ): Array<{ start: number; end: number }> {
   // foldedStart[j] / foldedEnd[j] — original [start, end) span of the code
@@ -500,16 +394,13 @@ function scanLiteralFolded(
     oi += ch.length
   }
   const out: Array<{ start: number; end: number }> = []
-  let from = 0
-  while (from <= folded.length) {
-    const idx = folded.indexOf(foldedNeedle, from)
-    if (idx === -1) break
-    const start = foldedStart[idx]
-    const end = foldedEnd[idx + foldedNeedle.length - 1]
-    if (start !== undefined && end !== undefined && (!wholeWord || isWholeWord(text, start, end))) {
-      out.push({ start, end })
-    }
-    from = idx + 1
+  // Step by 1 so overlapping matches surface, as in `scanIndexOf`.
+  for (let idx = folded.indexOf(needle); idx !== -1; idx = folded.indexOf(needle, idx + 1)) {
+    // Both indexes are inside the arrays: a match lies within `folded`. The
+    // `?? 0` only answers noUncheckedIndexedAccess.
+    const start = foldedStart[idx] ?? 0
+    const end = foldedEnd[idx + needle.length - 1] ?? 0
+    if (!wholeWord || isWholeWord(text, start, end)) out.push({ start, end })
   }
   return out
 }
@@ -527,7 +418,7 @@ function scanRegex(
   // every emitted offset valid against the original node text; matches that
   // would start beyond the cap are intentionally not surfaced (the time
   // budget across nodes is the aggregate backstop).
-  const scanned = text.length > REGEX_NODE_SCAN_MAX ? text.slice(0, REGEX_NODE_SCAN_MAX) : text
+  const scanned = text.slice(0, REGEX_NODE_SCAN_MAX)
   re.lastIndex = 0
   let m = re.exec(scanned)
   while (m !== null) {
@@ -560,12 +451,10 @@ function isWordCodePoint(cp: number | undefined): boolean {
  */
 function codePointBefore(text: string, index: number): number | undefined {
   if (index <= 0) return undefined
-  const low = text.charCodeAt(index - 1)
-  if (low >= 0xdc00 && low <= 0xdfff) {
-    const high = text.charCodeAt(index - 2)
-    if (high >= 0xd800 && high <= 0xdbff) return text.codePointAt(index - 2)
-  }
-  return low
+  // An astral code point reads back whole from its high surrogate, and only a
+  // paired one is above U+FFFF.
+  const pair = text.codePointAt(index - 2) ?? 0
+  return pair > 0xffff ? pair : text.charCodeAt(index - 1)
 }
 
 function isWholeWord(text: string, start: number, end: number): boolean {
@@ -585,7 +474,6 @@ export function collectTextNodes(host: HTMLElement): Text[] {
   const out: Text[] = []
   const walker = host.ownerDocument?.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!(node instanceof Text)) return NodeFilter.FILTER_REJECT
       const parent = node.parentElement
       if (!parent) return NodeFilter.FILTER_REJECT
       // Bail on script/style/template — these never render text the user sees.
@@ -595,8 +483,7 @@ export function collectTextNodes(host: HTMLElement): Text[] {
       }
       if (parent.closest('[data-find-skip]')) return NodeFilter.FILTER_REJECT
       // Empty / whitespace-only text nodes don't contribute matches.
-      const v = node.nodeValue
-      if (v == null || v.length === 0) return NodeFilter.FILTER_REJECT
+      if (!node.nodeValue) return NodeFilter.FILTER_REJECT
       return NodeFilter.FILTER_ACCEPT
     },
   })

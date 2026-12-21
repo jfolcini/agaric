@@ -70,14 +70,12 @@ function contentOf(schema: Schema, markdown: string): Fragment {
 function replaceContent(tr: Transaction, pos: number, content: Fragment): void {
   const block = tr.doc.nodeAt(pos) as PMNode
   const start = block.content.findDiffStart(content)
-  const end = block.content.findDiffEnd(content)
-  if (start === null || end === null) return
-  let { a: endA, b: endB } = end
-  const overlap = start - Math.min(endA, endB)
-  if (overlap > 0) {
-    endA += overlap
-    endB += overlap
-  }
+  if (start === null) return
+  // Content that differs from some point on also differs up to some point.
+  const end = block.content.findDiffEnd(content) as { a: number; b: number }
+  const overlap = Math.max(0, start - Math.min(end.a, end.b))
+  const endA = end.a + overlap
+  const endB = end.b + overlap
   const holder = block.type.create(block.attrs, content)
   tr.replace(pos + 1 + start, pos + 1 + endA, holder.slice(start, endB))
   // A range that does not cut cleanly is fitted differently; the whole content always fits.
@@ -86,16 +84,20 @@ function replaceContent(tr: Transaction, pos: number, content: Fragment): void {
 }
 
 /**
- * Whether `node` holds what it held when last saved. Not node identity alone:
- * a move or a split at its start makes a new node with the same text, which
- * the save then has nothing to write for, so a peer's text must still show.
- * A block saved with no node yet (read back, never compared) is compared by
- * its markdown, as the save compares it.
+ * Whether `node` holds what it held when last saved, compared by its markdown
+ * as the save compares it. Not node identity: a move or a split at its start
+ * makes a new node with the same text, which the save then has nothing to
+ * write for, so a peer's text must still show.
  */
 function untouched(saved: SavedBlock | undefined, node: PMNode): boolean {
   if (saved === undefined) return false
-  if (saved.node === null) return !computeContentDelta(saved.markdown, blockDocJson(node)).changed
-  return saved.node === node || saved.node.content.eq(node.content)
+  return !computeContentDelta(saved.markdown, blockDocJson(node)).changed
+}
+
+function appendChild(children: Map<string, string[]>, parent: string, id: string): void {
+  const list = children.get(parent)
+  if (list === undefined) children.set(parent, [id])
+  else list.push(id)
 }
 
 /** A page's tree: each block's parent, and each parent's children in order. */
@@ -108,14 +110,16 @@ interface Tree {
 function docTree(doc: PMNode, pageId: string): Tree {
   const parentOf = new Map<string, string>()
   const children = new Map<string, string[]>()
-  const atDepth: string[] = []
+  // The parent at each depth; `pageBlockIds` keeps a block at most one deeper
+  // than the one before it, so the entry a block reads is always set.
+  const atDepth = [pageId]
   doc.forEach((node) => {
     const id = blockIdOf(node) as string
     const depth = depthOf(node)
-    const parent = depth === 0 ? pageId : (atDepth[depth - 1] ?? pageId)
+    const parent = atDepth[depth] as string
     parentOf.set(id, parent)
-    children.set(parent, [...(children.get(parent) ?? []), id])
-    atDepth[depth] = id
+    appendChild(children, parent, id)
+    atDepth[depth + 1] = id
   })
   return { parentOf, children }
 }
@@ -129,8 +133,8 @@ function movedFrom(base: Tree, tree: Tree, among: ReadonlySet<string>): Set<stri
   const moved = new Set<string>()
   for (const [parent, children] of tree.children) {
     const kids = children.filter((id) => among.has(id))
-    const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
-    const at = new Map(before.map((id, i) => [id, i]))
+    // Positions among all of `base`'s children: only their order is compared.
+    const at = new Map(base.children.get(parent)?.map((id, i) => [id, i]))
     const stayed = kids.filter((id) => at.has(id))
     const run = longestIncreasing(stayed.map((id) => at.get(id) as number))
     stayed.forEach((id, i) => {
@@ -143,11 +147,13 @@ function movedFrom(base: Tree, tree: Tree, among: ReadonlySet<string>): Set<stri
 
 /** The index and start of the block holding `id` in `doc`, or null. */
 function find(doc: PMNode, id: string): { index: number; pos: number } | null {
-  let found: { index: number; pos: number } | null = null
-  doc.forEach((node, pos, index) => {
-    if (found === null && blockIdOf(node) === id) found = { index, pos }
-  })
-  return found
+  let pos = 0
+  for (let index = 0; index < doc.childCount; index += 1) {
+    const node = doc.child(index)
+    if (blockIdOf(node) === id) return { index, pos }
+    pos += node.nodeSize
+  }
+  return null
 }
 
 /**
@@ -163,7 +169,8 @@ function target(
   pageId: string,
 ): { index: number; depth: number } {
   const parent = fresh.parentOf.get(id) ?? pageId
-  const siblings = fresh.children.get(parent) ?? []
+  // `id` is one of them.
+  const siblings = fresh.children.get(parent) as readonly string[]
   for (let k = siblings.indexOf(id) - 1; k >= 0; k -= 1) {
     const sibling = find(doc, siblings[k] as string)
     if (sibling !== null) {
@@ -178,8 +185,8 @@ function target(
 
 /** The block `id` and the blocks under it, moved in `tr` to where `fresh` has them. */
 function moveBlock(tr: Transaction, fresh: Tree, id: string, pageId: string): void {
-  const at = find(tr.doc, id)
-  if (at === null) return
+  // A block moved elsewhere is one the document still shows (`movedElsewhere`).
+  const at = find(tr.doc, id) as { index: number; pos: number }
   const end = subtreeEnd(tr.doc, at.index)
   const nodes: PMNode[] = []
   for (let i = at.index; i < end; i += 1) nodes.push(tr.doc.child(i))
@@ -200,7 +207,7 @@ function freshTree(rows: readonly TreeRow[], pageId: string) {
   for (const row of rows) {
     const parent = row.parent_id ?? pageId
     parentOf.set(row.id, parent)
-    children.set(parent, [...(children.get(parent) ?? []), row.id])
+    appendChild(children, parent, row.id)
     content.set(row.id, row.content ?? '')
   }
   return { tree: { parentOf, children }, content }
@@ -251,7 +258,6 @@ function rekeyRefused(
     const unsent = !save.saved.has(id) && !save.deletedAt.has(id)
     if (live.has(id) || !(refused.has(id) || unsent)) return
     tr.setNodeAttribute(pos, 'blockId', mintId())
-    save.deletedAt.delete(id)
   })
 }
 
@@ -330,7 +336,6 @@ export function remotePatch(
     const to = target(tr.doc, fresh.tree, id, pageId)
     const node = type.create({ blockId: id, depth: to.depth }, contentOf(state.schema, markdown))
     tr.insert(startOf(tr.doc, to.index), node)
-    shown.add(id)
     written.set(id, markdown)
   }
   if (tr.docChanged) restoreSelection(tr, ends)

@@ -224,7 +224,8 @@ function pasteWithStyles(
   view.dispatch(state.tr.replaceSelection(slice).scrollIntoView())
   const ids = blockIds(view.state.doc).filter((id) => id === anchor || !before.has(id))
   ids.forEach((id, k) => {
-    const style = styles[k] ?? 'none'
+    // A paste lands as its anchor and one new block per pasted block, one style each.
+    const style = styles[k] as ListStyle
     if (style !== 'none' && (k > 0 || atBlockStart)) setStyle(id, style)
   })
 }

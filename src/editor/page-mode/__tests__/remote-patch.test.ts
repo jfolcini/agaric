@@ -212,6 +212,18 @@ describe('a block changed elsewhere', () => {
     expected.destroy()
   })
 
+  it('keeps a whole-page selection when a peer only edited text', async () => {
+    const { ed, remoteEdit } = open([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+    ])
+    ed.commands.selectAll()
+
+    await remoteEdit(B, 'beta from a peer')
+
+    expect(ed.state.selection.toJSON()).toEqual({ type: 'all' })
+  })
+
   it('leaves a block be when a peer rewrote its markdown into the same content', async () => {
     const { ed, remoteEdit } = open([[A, 0, 'alpha *beta*']])
 

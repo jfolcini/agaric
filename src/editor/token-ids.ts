@@ -44,21 +44,19 @@ export function takesIds(transactions: readonly Transaction[]): boolean {
  * The ids a cut or a drag over `mapping` took from the blocks of `before`, by
  * the index in `after` of the block left where each was: the block whose
  * first token and last are both gone. A cut that leaves part of a block leaves
- * the block its id, as deleting it does.
+ * the block its id, as deleting it does. An id-less block's entry is null.
  */
 export function takenIds(
   before: PMNode,
   after: PMNode,
   mapping: Mappable,
   tokens: Tokens,
-): Map<number, Set<string>> {
-  const taken = new Map<number, Set<string>>()
+): Map<number, Set<string | null>> {
+  const taken = new Map<number, Set<string | null>>()
   before.forEach((node, offset) => {
     const id = blockIdOf(node)
     const start = tokens.first(node, offset)
-    if (id === null || !goneAt(mapping, start) || !goneAt(mapping, tokens.last(node, offset))) {
-      return
-    }
+    if (!goneAt(mapping, start) || !goneAt(mapping, tokens.last(node, offset))) return
     const left = after.resolve(Math.min(mapping.map(start, -1), after.content.size)).index(0)
     taken.set(left, (taken.get(left) ?? new Set()).add(id))
   })
@@ -90,14 +88,15 @@ export function idsAfter(
     const index = startsAt.get(mapping.map(start, 1))
     if (index !== undefined && !moved.has(index)) moved.set(index, id)
   })
-  const held = new Set(moved.values())
+  // An id-less block keeps none either way: it pushes null down either arm.
+  const held = new Set<string | null>(moved.values())
   const ids: Array<string | null> = []
   after.forEach((node, _offset, i) => {
     const own = moved.get(i)
     const kept = blockIdOf(node)
     if (own !== undefined) {
       ids.push(own)
-    } else if (kept !== null && !held.has(kept) && taken.get(i)?.has(kept) !== true) {
+    } else if (!held.has(kept) && taken.get(i)?.has(kept) !== true) {
       held.add(kept)
       ids.push(kept)
     } else {
