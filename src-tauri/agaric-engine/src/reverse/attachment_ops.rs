@@ -118,20 +118,7 @@ fn build_reverse_add_attachment_from_payload(
     let (fs_path, filename) = match live {
         // The row is there: describe it as it stands NOW, the way
         // `delete_attachment_inner` does for a real delete.
-        Some(row) => {
-            if row.fs_path != fs_path || row.filename != filename {
-                tracing::debug!(
-                    attachment_id = attachment_id.as_str(),
-                    original_fs_path = %fs_path,
-                    live_fs_path = %row.fs_path,
-                    original_filename = %filename,
-                    live_filename = %row.filename,
-                    "minting the reverse of an add_attachment from the LIVE row \
-                     rather than the add payload's creation-time values (#4259)"
-                );
-            }
-            (row.fs_path.clone(), row.filename.clone())
-        }
+        Some(row) => (row.fs_path.clone(), row.filename.clone()),
         // The row is gone — see "The row-is-gone fallback" above. The add
         // payload's own values are all that can be known.
         None => (fs_path, filename),

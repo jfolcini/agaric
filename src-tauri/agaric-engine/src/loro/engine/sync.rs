@@ -510,8 +510,7 @@ impl LoroEngine {
                 // Hand that same frontier back to the caller — it is the
                 // condition the post-import oplog must meet before the blob's
                 // durable inbox slot may be deleted. Built by the shared
-                // `declared_end_vv` (zero-counter entries dropped — nothing to
-                // demand), so the batch gate and the live/per-row
+                // `declared_end_vv`, so the batch gate and the live/per-row
                 // `screen_inbound_blob` cannot disagree about what a blob
                 // declared.
                 let end_vv = declared_end_vv(&meta);
@@ -559,9 +558,6 @@ impl LoroEngine {
     pub fn oplog_shortfall(&self, end_vv: &[(PeerID, Counter)]) -> Option<String> {
         let local = self.doc.oplog_vv();
         for (peer_id, needed) in end_vv {
-            if *needed <= 0 {
-                continue;
-            }
             let have = local.get(peer_id).copied().unwrap_or(0);
             if have < *needed {
                 return Some(format!(
@@ -852,13 +848,8 @@ fn claim_own_lineage(
 /// it ends at, per peer, keeping the higher counter.
 fn advance_base(base: &mut std::collections::HashMap<PeerID, Counter>, meta: &ImportBlobMetadata) {
     for (peer_id, &end_counter) in meta.partial_end_vv.iter() {
-        base.entry(*peer_id)
-            .and_modify(|c| {
-                if end_counter > *c {
-                    *c = end_counter;
-                }
-            })
-            .or_insert(end_counter);
+        let c = base.entry(*peer_id).or_insert(end_counter);
+        *c = (*c).max(end_counter);
     }
 }
 
@@ -884,8 +875,8 @@ fn finalize_gate_decisions(out: Vec<Option<ReplayBlobGate>>) -> Vec<ReplayBlobGa
 ///
 /// `ImportBlobMetadata::partial_end_vv` is a `VersionVector`, so its counters
 /// are already exclusive ends — no `+1` conversion belongs here (that asymmetry
-/// is `Frontiers`-only; see `replay_base_miss`). Zero-counter entries carry no
-/// ops and are dropped: there is nothing to demand of the op-log for them.
+/// is `Frontiers`-only; see `replay_base_miss`). Loro never stores an end of
+/// `0`, so every entry names at least one op.
 ///
 /// Single definition shared by [`LoroEngine::gate_replay_blobs`] (batch,
 /// via [`ReplayBlobGate::Accept`]) and [`LoroEngine::screen_inbound_blob`]
@@ -894,7 +885,7 @@ fn finalize_gate_decisions(out: Vec<Option<ReplayBlobGate>>) -> Vec<ReplayBlobGa
 fn declared_end_vv(meta: &ImportBlobMetadata) -> Vec<(PeerID, Counter)> {
     meta.partial_end_vv
         .iter()
-        .filter_map(|(peer, &counter)| (counter > 0).then_some((*peer, counter)))
+        .map(|(peer, &counter)| (*peer, counter))
         .collect()
 }
 
@@ -922,7 +913,7 @@ pub enum ReplayBlobGate {
     /// Safe to include in the batch import.
     Accept {
         /// The `(peer, exclusive-end-counter)` frontier this blob
-        /// claims (`ImportBlobMetadata::partial_end_vv`, zero entries dropped).
+        /// claims (`ImportBlobMetadata::partial_end_vv`).
         ///
         /// The gate advanced its cumulative base by exactly this, which assumes
         /// the blob's per-peer counter ranges are contiguous. Callers that
