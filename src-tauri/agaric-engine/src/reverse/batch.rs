@@ -101,7 +101,7 @@ use agaric_store::op_log::OpRecord;
 // C5: per-op bind-parameter widths. Each batch helper builds a
 // UNION-ALL with one subquery per op; to keep every executed statement
 // under SQLite's `SQLITE_MAX_VARIABLE_NUMBER` we process `idxs` in
-// chunks of `MAX_SQL_PARAMS / <width>`. The widths below count the
+// chunks of at most `MAX_SQL_PARAMS / <width>` ops. The widths below count the
 // `push_bind` calls in each helper's per-op subquery. Every prior-context
 // predicate carries a `device_id` bind (and a second `seq` bind) so the
 // "strictly before" bound tie-breaks on the canonical
@@ -118,14 +118,22 @@ use agaric_store::op_log::OpRecord;
 // Binds are not the tightest constraint on the chunks: each helper emits one
 // `UNION ALL SELECT` term per op, so a chunk must also stay under
 // `SQLITE_MAX_COMPOUND_SELECT` (500), or the helper stops preparing at 501 ops,
-// legal input under `MAX_REVERT_OPS`. The asserts below hold that.
-const TEXT_CHUNK: usize = MAX_SQL_PARAMS / 7;
-const POSITION_CHUNK: usize = MAX_SQL_PARAMS / 7;
-const PROPERTY_CHUNK: usize = MAX_SQL_PARAMS / 8;
-const ATTACHMENT_CHUNK: usize = MAX_SQL_PARAMS / 7;
-const OP_RECORD_CHUNK: usize = MAX_SQL_PARAMS / 3;
+// legal input under `MAX_REVERT_OPS`. The assert below holds both bounds.
+//
+// The sizes are literals: a smaller chunk only issues more statements, so a
+// computed size could shrink with no test able to see it.
+const TEXT_CHUNK: usize = 142;
+const POSITION_CHUNK: usize = 142;
+const PROPERTY_CHUNK: usize = 124;
+const ATTACHMENT_CHUNK: usize = 142;
+const OP_RECORD_CHUNK: usize = 333;
 const _: () = assert!(
-    TEXT_CHUNK <= 500
+    TEXT_CHUNK * 7 <= MAX_SQL_PARAMS
+        && POSITION_CHUNK * 7 <= MAX_SQL_PARAMS
+        && PROPERTY_CHUNK * 8 <= MAX_SQL_PARAMS
+        && ATTACHMENT_CHUNK * 7 <= MAX_SQL_PARAMS
+        && OP_RECORD_CHUNK * 3 <= MAX_SQL_PARAMS
+        && TEXT_CHUNK <= 500
         && POSITION_CHUNK <= 500
         && PROPERTY_CHUNK <= 500
         && ATTACHMENT_CHUNK <= 500
@@ -1139,8 +1147,10 @@ pub async fn get_op_records_batch(
     Ok(result)
 }
 
-/// Two binds per ref, `device_id` and `seq`.
-const REPLICATED_REF_CHUNK: usize = MAX_SQL_PARAMS / 2;
+/// Two binds per ref, `device_id` and `seq`; a literal for the reason the
+/// chunk sizes above are.
+const REPLICATED_REF_CHUNK: usize = 499;
+const _: () = assert!(REPLICATED_REF_CHUNK * 2 <= MAX_SQL_PARAMS);
 
 /// Refuse to revert a REPLICATED audit op.
 ///
