@@ -35,7 +35,9 @@
  * Empty days: a date with no journal page yet renders its date heading plus
  * the shared `DaySection` empty state (an "Add first block" CTA that creates
  * the page on demand) — identical to how the daily/weekly surfaces present a
- * fresh day.
+ * fresh day. With `PREFERENCES.streamHideEmptyDays` on, they are left out
+ * (today stays), and `PREFERENCES.streamDayHeaders` gives each day a
+ * title-sized header over a separator.
  */
 
 import type React from 'react'
@@ -51,6 +53,7 @@ import { STREAM_BATCH_DAYS, useStreamDates } from '@/hooks/useStreamDates'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { formatDate, formatJournalTitle } from '@/lib/date-utils'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
 
 interface StreamViewProps {
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
@@ -78,6 +81,8 @@ export function StreamView({
   const { t } = useTranslation()
   const { journalDateFormat } = useJournalDateFormat()
   const { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder } = useStreamDates()
+  const [hideEmptyDays] = usePreference(PREFERENCES.streamHideEmptyDays)
+  const [dayHeaders] = usePreference(PREFERENCES.streamDayHeaders)
 
   const { createdPages, handleAddBlock, forgetCreatedPage } = useJournalBlockCreation({
     pageMap,
@@ -105,14 +110,21 @@ export function StreamView({
     [pageMap, createdPages, journalDateFormat],
   )
 
-  const entries = useMemo(() => dates.map(makeDayEntry), [dates, makeDayEntry])
   const todayStr = useToday()
+  const entries = useMemo(() => {
+    const all = dates.map(makeDayEntry)
+    return hideEmptyDays ? all.filter((e) => e.pageId != null || e.dateStr === todayStr) : all
+  }, [dates, makeDayEntry, hideEmptyDays, todayStr])
 
   // ── Infinite-scroll sentinel ──────────────────────────────────────
   // A zero-height marker just below the last rendered day. When it enters
   // (or nears, via rootMargin) the viewport, reveal another batch. The
-  // observer is re-created when the load callback or terminal state flips;
-  // it self-disables once we reach MIN_JOURNAL_DATE.
+  // observer is re-created when the terminal state flips, when the window
+  // grows and when a batch's fetch settles: a batch that renders nothing
+  // (every day empty and hidden) leaves the sentinel in view, and only a fresh
+  // observer reports that. The window's growth re-arms it where the fetch
+  // settles in the same tick, so `loadingOlder` never renders true.
+  // It self-disables once we reach MIN_JOURNAL_DATE.
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   // Non-reactive view of `loadOlder` + the in-flight flag, so the observer
   // callback never goes stale without forcing the observer to tear down on
@@ -144,7 +156,7 @@ export function StreamView({
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [loading, reachedEnd])
+  }, [loading, loadingOlder, reachedEnd, dates.length])
 
   if (loading) {
     return (
@@ -164,6 +176,7 @@ export function StreamView({
               entry={entry}
               headingLevel={isToday ? 'h2' : 'h3'}
               compact
+              dayHeader={dayHeaders}
               mode="stream"
               onNavigateToPage={onNavigateToPage}
               onAddBlock={handleAddBlock}

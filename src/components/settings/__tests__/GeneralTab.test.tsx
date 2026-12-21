@@ -17,7 +17,7 @@ import { axe } from 'vitest-axe'
 
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { i18n, t } from '@/lib/i18n'
-import { PREFERENCES, writePreference } from '@/lib/preferences'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
 
 const LANGUAGE_KEY = 'agaric-language'
@@ -55,6 +55,21 @@ describe('GeneralTab', () => {
     await user.click(screen.getByRole('button', { name: t('settings.templatesOpen') }))
 
     expect(useNavigationStore.getState().currentView).toBe('templates')
+  })
+
+  it.each([
+    ['settings.streamHideEmptyDaysLabel', PREFERENCES.streamHideEmptyDays],
+    ['settings.streamDayHeadersLabel', PREFERENCES.streamDayHeaders],
+  ])('stores the %s switch, off by default', async (labelKey, pref) => {
+    const user = userEvent.setup()
+    render(<GeneralTab />)
+    const toggle = screen.getByRole('switch', { name: t(labelKey) })
+    expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+
+    expect(toggle).toBeChecked()
+    expect(readPreference(pref)).toBe(true)
   })
 })
 

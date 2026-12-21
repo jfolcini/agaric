@@ -83,6 +83,7 @@ vi.mock('@/components/journal/DaySection', async () => {
           data-testid={`day-section-${entry.dateStr}`}
           data-heading-level={props['headingLevel'] as string}
           data-compact={String(!!props['compact'])}
+          data-day-header={String(!!props['dayHeader'])}
           data-mode={props['mode'] as string}
           data-lazy-mount={String(!!props['lazyMount'])}
           data-has-page={String(entry.pageId != null)}
@@ -172,6 +173,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  localStorage.clear()
 })
 
 describe('StreamView', () => {
@@ -226,11 +228,10 @@ describe('StreamView', () => {
     expect(mockStream.loadOlder).not.toHaveBeenCalled()
   })
 
-  // The sentinel observer is registered on `[loading, reachedEnd]`, so
-  // it outlives every page-map/in-flight change. Its callback must therefore
-  // read the LATEST committed `loadOlder` AND the LATEST `loadingOlder`; a
-  // callback frozen at mount would call a dead loader and would keep firing
-  // duplicate loads while one is already in flight.
+  // The sentinel observer outlives every page-map change, so its callback
+  // must read the LATEST committed `loadOlder`; and while a batch is in
+  // flight it must skip, or a scroll that keeps the sentinel in view stacks
+  // duplicate batch loads.
   it('dispatches to the latest loadOlder and honours a later loadingOlder flip', () => {
     const originalLoadOlder = mockStream.loadOlder
     const loadOlderAtMount = vi.fn()
@@ -258,13 +259,68 @@ describe('StreamView', () => {
       // keeps the sentinel in view stacks duplicate batch loads.
       mockStream.loadingOlder = true
       rerender(<StreamView onPageCreated={vi.fn()} />)
-      expect(lastObserverCallback).toBe(observerAtMount)
 
       fireIntersection(true)
       expect(loadOlderAfterRerender).toHaveBeenCalledTimes(1)
       expect(loadOlderAtMount).not.toHaveBeenCalled()
     } finally {
       mockStream.loadOlder = originalLoadOlder
+    }
+  })
+
+  // Real IntersectionObservers report on `observe()`: a fresh one after a
+  // batch lands is what notices a sentinel the batch left in view.
+  it('re-arms the sentinel after a batch lands, so a batch that adds no rows loads the next', () => {
+    mockStream.loadingOlder = true
+    const { rerender } = render(<StreamView onPageCreated={vi.fn()} />)
+    const observerInFlight = lastObserverCallback
+
+    mockStream.loadingOlder = false
+    rerender(<StreamView onPageCreated={vi.fn()} />)
+    expect(lastObserverCallback).not.toBe(observerInFlight)
+
+    fireIntersection(true)
+    expect(mockStream.loadOlder).toHaveBeenCalledTimes(1)
+  })
+
+  // A fetch that settles in the tick it started never renders `loadingOlder`
+  // true, so the window's growth re-arms the sentinel too.
+  it('re-arms the sentinel when the window grows', () => {
+    const { rerender } = render(<StreamView onPageCreated={vi.fn()} />)
+    const observerBefore = lastObserverCallback
+
+    mockStream.dates = [...entryDates(), d(2026, 6, 17)]
+    rerender(<StreamView onPageCreated={vi.fn()} />)
+    expect(lastObserverCallback).not.toBe(observerBefore)
+
+    fireIntersection(true)
+    expect(mockStream.loadOlder).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the days with no page but keeps today when hide-empty-days is on', () => {
+    localStorage.setItem('journal-stream-hide-empty-days', 'true')
+    mockStream.pageMap = new Map([['2026-06-19', 'page-yesterday']])
+    render(<StreamView onPageCreated={vi.fn()} />)
+    const sections = screen.getAllByTestId(/^day-section-/)
+    expect(sections.map((s) => s.getAttribute('data-testid'))).toEqual([
+      'day-section-2026-06-20',
+      'day-section-2026-06-19',
+    ])
+  })
+
+  it('gives every day the title header when day headers are on', () => {
+    const { unmount } = render(<StreamView onPageCreated={vi.fn()} />)
+    for (const s of screen.getAllByTestId(/^day-section-/)) {
+      expect(s).toHaveAttribute('data-day-header', 'false')
+    }
+    unmount()
+
+    localStorage.setItem('journal-stream-day-headers', 'true')
+    render(<StreamView onPageCreated={vi.fn()} />)
+    const sections = screen.getAllByTestId(/^day-section-/)
+    expect(sections).toHaveLength(3)
+    for (const s of sections) {
+      expect(s).toHaveAttribute('data-day-header', 'true')
     }
   })
 

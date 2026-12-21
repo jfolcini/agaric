@@ -27,6 +27,7 @@ import { PageQuickActions } from '@/components/pages/PageQuickActions'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { Separator } from '@/components/ui/separator'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
@@ -54,6 +55,8 @@ interface DaySectionProps {
   headingLevel?: ('h2' | 'h3') | undefined
   hideHeading?: boolean | undefined
   compact?: boolean | undefined
+  /** The stream's day header: a title-sized date over a separator. */
+  dayHeader?: boolean | undefined
   mode: JournalMode
   agendaCountsBySource?: Record<string, Record<string, number>> | undefined
   backlinkCounts?: Record<string, number> | undefined
@@ -168,6 +171,7 @@ function DaySectionInner({
   headingLevel = 'h3',
   hideHeading = false,
   compact = false,
+  dayHeader = false,
   mode,
   agendaCountsBySource = EMPTY_COUNTS_BY_SOURCE,
   backlinkCounts = EMPTY_COUNTS,
@@ -338,13 +342,18 @@ function DaySectionInner({
         // On touch a wrapped line sits a hit area's overhang down, so the
         // heading's and the chips' `touch-hit-area`s do not overlap.
         <div
-          className={cn('flex flex-wrap items-center gap-2 coarse:gap-y-6', !emptyRow && 'mb-2')}
+          className={cn(
+            'flex flex-wrap items-center gap-2 coarse:gap-y-6',
+            !emptyRow && !dayHeader && 'mb-2',
+          )}
         >
           <Heading
             className={cn(
-              headingLevel === 'h2'
-                ? 'text-base font-medium'
-                : 'text-sm font-medium text-muted-foreground',
+              dayHeader
+                ? 'text-xl font-semibold tracking-tight'
+                : headingLevel === 'h2'
+                  ? 'text-base font-medium'
+                  : 'text-sm font-medium text-muted-foreground',
               isToday && headingLevel === 'h3' && 'text-foreground',
             )}
           >
@@ -442,6 +451,9 @@ function DaySectionInner({
             </>
           )}
         </div>
+      )}
+      {!hideHeading && dayHeader && (
+        <Separator data-testid="day-header-separator" className={cn('mt-2', !emptyRow && 'mb-3')} />
       )}
       {/* A daily day with no page yet still names itself, with nothing to act on. */}
       {hideHeading && !entry.pageId && <DayHeader displayDate={entry.displayDate} />}

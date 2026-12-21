@@ -1,7 +1,7 @@
 /**
- * GeneralTab — language, week start, journal date format, the space's
- * journal template, the way into the Templates view, and the desktop-only
- * launch-on-login row.
+ * GeneralTab — language, week start, journal date format, the journal
+ * stream's display switches, the space's journal template, the way into the
+ * Templates view, and the desktop-only launch-on-login row.
  *
  * Each preference goes through its shared localStorage-backed hook; the
  * AutostartRow owns its own state + IPC.
@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import {
   JOURNAL_DATE_FORMATS,
   type JournalDateFormat,
@@ -72,6 +73,10 @@ export function GeneralTab(): React.ReactElement {
   // DISPLAY-ONLY journal date format. The stored journal page content
   // stays ISO `yyyy-MM-dd`; this only changes how titles are rendered.
   const { journalDateFormat, setJournalDateFormat } = useJournalDateFormat()
+  const [streamHideEmptyDays, setStreamHideEmptyDays] = usePreference(
+    PREFERENCES.streamHideEmptyDays,
+  )
+  const [streamDayHeaders, setStreamDayHeaders] = usePreference(PREFERENCES.streamDayHeaders)
 
   const handleLanguageChange = useCallback(
     (value: string) => {
@@ -158,6 +163,22 @@ export function GeneralTab(): React.ReactElement {
             </SelectContent>
           </Select>
         </SettingRow>
+
+        <ToggleRow
+          id="stream-hide-empty-days-toggle"
+          label={t('settings.streamHideEmptyDaysLabel')}
+          description={t('settings.streamHideEmptyDaysHelp')}
+          checked={streamHideEmptyDays}
+          onCheckedChange={setStreamHideEmptyDays}
+        />
+
+        <ToggleRow
+          id="stream-day-headers-toggle"
+          label={t('settings.streamDayHeadersLabel')}
+          description={t('settings.streamDayHeadersHelp')}
+          checked={streamDayHeaders}
+          onCheckedChange={setStreamDayHeaders}
+        />
 
         <JournalTemplateRow />
 

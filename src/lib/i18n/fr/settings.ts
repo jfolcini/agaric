@@ -346,4 +346,10 @@ export const settings: Record<string, string> = {
   'settings.journalDateFormatLong': 'Mois J, AAAA (p. ex. juin 17, 2026)',
   'settings.journalDateFormatSlash': 'JJ/MM/AAAA (p. ex. 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Jjj, Mmm J (p. ex. mer., juin 17)',
+  'settings.streamHideEmptyDaysLabel': 'Flux : masquer les jours vides',
+  'settings.streamHideEmptyDaysHelp':
+    'Dans le flux du journal, ignorer les jours sans page, pour qu’après aujourd’hui vienne le dernier jour où vous avez écrit. Aujourd’hui reste toujours affiché.',
+  'settings.streamDayHeadersLabel': 'Flux : en-têtes par jour',
+  'settings.streamDayHeadersHelp':
+    'Ouvrir chaque jour du flux du journal par un grand en-tête de date suivi d’une ligne.',
 }

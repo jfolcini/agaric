@@ -17,6 +17,8 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 
+Two switches in Settings › General shape Stream. *Stream: hide empty days* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
+
 The Day view's header works like a page's: the date, the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.

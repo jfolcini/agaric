@@ -346,4 +346,10 @@ export const settings: Record<string, string> = {
   'settings.journalDateFormatLong': 'Mes D, YYYY (p. ej., junio 17, 2026)',
   'settings.journalDateFormatSlash': 'DD/MM/YYYY (p. ej., 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Ddd, Mmm D (p. ej., mié, jun 17)',
+  'settings.streamHideEmptyDaysLabel': 'Flujo: ocultar días vacíos',
+  'settings.streamHideEmptyDaysHelp':
+    'En el flujo del diario, omite los días sin página, de modo que después de hoy aparece el último día en que escribiste. Hoy siempre se muestra.',
+  'settings.streamDayHeadersLabel': 'Flujo: encabezados por día',
+  'settings.streamDayHeadersHelp':
+    'Empieza cada día del flujo del diario con un encabezado grande de fecha y una línea debajo.',
 }
