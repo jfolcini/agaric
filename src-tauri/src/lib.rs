@@ -2525,7 +2525,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     use tauri::Manager;
 
     // Install rustls CryptoProvider before any TLS usage (#sync)
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     // Spawn SyncDaemon
     //

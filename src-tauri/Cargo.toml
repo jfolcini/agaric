@@ -265,12 +265,12 @@ tracing-opentelemetry = "0.34"
 # `qrcode`, `x509-parser`). What remains here is used by app *production* code
 # outside the sync cluster (or is a shared TLS/crypto dep): `rustls`,
 # `futures-util`, `rand`. `rustls` stays because the app installs the
-# ring `CryptoProvider` at startup, which iroh's QUIC handshake needs. The
+# aws-lc-rs `CryptoProvider` at startup, which iroh's QUIC handshake needs. The
 # mTLS-era test deps (`tokio-tungstenite`, `rcgen`, `x509-parser`) went with
 # `src/sync_net/tests.rs` in #3464, `mdns-sd` with the swap to
 # `iroh-mdns-address-lookup` (#3464), and `tokio-rustls` / `if-addrs` / `qrcode`
 # had already been dropped.
-rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 rand = "0.10"
 tracing-appender = "0.2.4"
