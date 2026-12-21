@@ -34,15 +34,14 @@ function endpointId(endpoint: string | GraphNode): string {
 }
 
 /**
- * Build an undirected adjacency map keyed by node id. Edges whose endpoints
- * are identical (self-links) contribute a node to the map but no neighbor,
- * which is harmless for the BFS.
+ * Build an undirected adjacency map keyed by node id. A self-link makes a node
+ * its own neighbor, which the traversal has always visited already.
  */
 function buildAdjacency(edges: readonly GraphEdge[]): Map<string, Set<string>> {
   const adjacency = new Map<string, Set<string>>()
   const link = (a: string, b: string): void => {
     const set = adjacency.get(a) ?? new Set<string>()
-    if (a !== b) set.add(b)
+    set.add(b)
     adjacency.set(a, set)
   }
   for (const edge of edges) {
@@ -69,26 +68,22 @@ export function computeNeighborhoodIds(
   if (!present.has(seedId)) return new Set<string>()
 
   const visited = new Set<string>([seedId])
-  if (hops <= 0) return visited
-
   const adjacency = buildAdjacency(edges)
-  // Standard BFS by depth. `frontier` holds the nodes discovered at the
-  // current depth; each round expands to the next ring until `hops` is hit.
-  let frontier: string[] = [seedId]
-  for (let depth = 0; depth < hops && frontier.length > 0; depth++) {
-    const next: string[] = []
-    for (const nodeId of frontier) {
+  // Each round adds every neighbor of what the rounds before reached, so after
+  // round `depth` the set holds every node within `depth + 1` steps. `hops` is
+  // at most a couple, so re-expanding the inner rings costs nothing worth a
+  // frontier.
+  for (let depth = 0; depth < hops; depth++) {
+    // A snapshot: iterating the Set itself would also visit what this round adds.
+    for (const nodeId of Array.from(visited)) {
       const neighbors = adjacency.get(nodeId)
       if (!neighbors) continue
       for (const neighbor of neighbors) {
         // Only traverse to nodes that actually exist in the visible node set
         // (edges can dangle if a target was filtered out upstream).
-        if (!present.has(neighbor) || visited.has(neighbor)) continue
-        visited.add(neighbor)
-        next.push(neighbor)
+        if (present.has(neighbor)) visited.add(neighbor)
       }
     }
-    frontier = next
   }
   return visited
 }

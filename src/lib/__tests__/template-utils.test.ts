@@ -424,6 +424,15 @@ describe('insertTemplateBlocks — {{ }} variable substitution (#1442)', () => {
     expect(onCursorBlock.mock.calls).toEqual([['NEW_b']])
   })
 
+  it('reports no cursor block for a template without {{cursor}}', async () => {
+    stubTemplateTree([['A', 'TMPL', 'a']])
+    const onCursorBlock = vi.fn()
+
+    await insertTemplateBlocks('TMPL', 'PARENT', 'SPACE_TEST', { onCursorBlock })
+
+    expect(onCursorBlock).not.toHaveBeenCalled()
+  })
+
   it('inserts a {{cursor}} template for a caller that passes no context', async () => {
     const batches = stubTemplateTree([['A', 'TMPL', 'a{{cursor}}']])
 
@@ -964,6 +973,14 @@ describe('deleteSpaceTextJournalTemplates', () => {
     await deleteSpaceTextJournalTemplates([SPACE])
 
     expect(await textTemplate()).not.toBeNull()
+  })
+
+  it('records the device as done when the batch answer leaves a space out', async () => {
+    stubTemplates({})
+
+    await deleteSpaceTextJournalTemplates([SPACE])
+
+    expect(readPreference(PREFERENCES.spaceTextJournalTemplatesDeleted)).toBe(true)
   })
 
   it('appends no delete op for a space without a text template', async () => {

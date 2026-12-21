@@ -42,8 +42,9 @@ export function opTypeLabel(opType: string, t: TFunction): string {
 export function parsePayloadObject(payload: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(payload)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
+    // `typeof null` is 'object' too, which passes `null` through as itself.
+    return typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown> | null)
       : null
   } catch {
     return null
@@ -206,5 +207,6 @@ export function getPayloadDisplayContent(entry: HistoryEntry): string | null {
   const content = getPayloadRawContent(entry)
   // Only `create_block` carries a `block_type`.
   const createsPage = parsePayloadObject(entry.payload)?.['block_type'] === 'page'
-  return content !== null && createsPage ? displayPageTitle(content) : content
+  if (!createsPage) return content
+  return content && displayPageTitle(content)
 }

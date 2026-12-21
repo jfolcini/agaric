@@ -60,7 +60,7 @@ async function defaultMeetingDate(blockId: string | undefined): Promise<string> 
   if (blockId === undefined) return format(new Date(), 'yyyy-MM-dd')
   const block = unwrap(await commands.getBlock(blockId))
   const page = unwrap(await commands.getBlock(block.page_id ?? block.id))
-  const title = page.content ?? ''
+  const title = String(page.content)
   return JOURNAL_DAY.test(title) ? title : format(new Date(), 'yyyy-MM-dd')
 }
 

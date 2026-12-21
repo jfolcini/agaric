@@ -45,9 +45,9 @@ export function quoteValueIfNeeded(v: string, prefix = 'x'): string {
   // In a query holding `OR` a trailing `)` closes a group.
   if (v.endsWith(')')) return `"${v}"`
   const glued = prefix + v
-  const [word, ...rest] = tokenize(glued)
-  const bare =
-    rest.length === 0 && word?.text === glued && word.kind === 'word' && !word.unclosedQuote
+  // A first word spelling all of `glued` leaves nothing for a second token.
+  const [word] = tokenize(glued)
+  const bare = word?.text === glued && word.kind === 'word' && !word.unclosedQuote
   return bare ? v : `"${v}"`
 }
 
@@ -129,8 +129,8 @@ export function serialize(ast: SearchQueryAST): string {
 /** `node` without the filter at `index`, later indices shifted down; `null` once empty. */
 function withoutIndex(node: FilterNode, index: number): FilterNode | null {
   if (node.kind === 'token') {
-    if (node.index === index) return null
-    return node.index > index ? { kind: 'token', index: node.index - 1 } : node
+    if (node.index < index) return node
+    return node.index === index ? null : { kind: 'token', index: node.index - 1 }
   }
   // A parsed or added node has two children or more, so one is always left.
   const children = node.children.flatMap((c) => withoutIndex(c, index) ?? [])
