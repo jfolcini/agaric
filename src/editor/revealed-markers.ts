@@ -88,7 +88,7 @@ export const OUTSIDE_HEADING_MARKER = 'outsideHeadingMarker'
 
 /** The caret sits left of a heading's `#` run, where typing `#` raises the level. */
 export function isOutsideHeadingMarker(selection: Selection): boolean {
-  return selection.empty && OUTSIDE_HEADING_MARKER in selection
+  return selection.empty && Reflect.get(selection, OUTSIDE_HEADING_MARKER) === true
 }
 
 /** The run of `mark` through child `index` of `parent`, which starts at `start`. */

@@ -1,0 +1,15 @@
+# Session 4874 — kill the accepted-equivalent mutants of in-page find, remote patch, paste, keys, reveal and token ids
+
+Javier asked for the mutants `mutation-accepted.tsv` recorded as equivalent to be killed (group 3 of the sweep: `matcher.ts`, `remote-patch.ts`, `page-paste.ts`, `page-keys.ts`, `html-paste.ts`, `markdown-reveal.ts`, `token-ids.ts`). 64 entries; 55 gone, 9 kept with sharper reasons.
+
+Most went by deleting code that had no observable effect:
+
+- `matcher.ts`: the per-code-point `foldedNeedle` and its two DEV assertions (the whole-string fold equals it, as `foldForMatch` says), the `indexOf('ς')` guard before the sigma `replace`, the `text.length > REGEX_NODE_SCAN_MAX` ternary before `slice`, the `from <= length` loop bounds (now `for` over `indexOf`), the `start/end !== undefined` checks (now `?? 0` for noUncheckedIndexedAccess), the `instanceof Text` filter under `SHOW_TEXT`, the `v == null` half of the empty-node filter, and the `err instanceof Error` fallback (the RegExp constructor throws only SyntaxError). `codePointBefore` reads `codePointAt(index - 2)` and takes it when it is above U+FFFF, which only a pair is; a new test (`\uFFFFab`) kills its `>=` mutant. The test file's equivalent-mutant ledger described the deleted code and went with it.
+- `remote-patch.ts`: one diff-end check instead of two, `Math.max` for the overlap, `untouched` compares markdown only (as the save does; `Fragment.eq` already short-cuts identity), `docTree` seeds `atDepth` with the page id (depths never skip a level after `pageBlockIds`), an `appendChild` push instead of copying a list per row, `movedFrom` indexes all of base's children (only their order is compared), `find` returns early, casts where the id is known present, and the dead `deletedAt.delete` and `shown.add`. `applyRemote` dispatches the patch unconditionally. `if (tr.docChanged) restoreSelection` stays, now pinned by a whole-page-selection test (it turns an AllSelection into a text selection).
+- `token-ids.ts`: `takenIds` keeps id-less blocks' null and `idsAfter` drops `kept !== null`; both arms pushed null for an id-less block.
+- `page-keys.ts`, `page-paste.ts`: casts for the always-present row and style. Their extension names, and `html-paste`'s, die by adding `page-mode-surface-parity.test.tsx` (which identifies extensions by name) to their Stryker test lists.
+- `markdown-reveal.ts`: the plugin key lost its unused name, `data-find-skip` is set with `toggleAttribute`, and `isOutsideHeadingMarker` reads the brand's value (`Reflect.get(...) === true`) instead of `in`.
+
+Kept: matcher's fast/slow path selector (pure optimisation), remote-patch's `saved === undefined` (two mutants), `markdown === undefined` and `markdown === saved.markdown` skips, and markdown-reveal's two `'after'` literals and its extension name.
+
+Ran: `node scripts/run-mutation.mjs` for all seven modules (0 survivors beyond the 9 kept); `file-mutation-survivors.mjs --lane frontend --dry-run --known-body-file /dev/null` reports no new findings; the falsify runs for the two new tests; vitest over `src/editor`, `src/lib/in-page-find`, `src/components/query`; typecheck; oxlint.

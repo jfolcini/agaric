@@ -402,6 +402,7 @@ export const MODULES = {
     tests: [
       'src/editor/page-mode/__tests__/page-paste.test.ts',
       'src/editor/page-mode/__tests__/page-paste-block-path.test.ts',
+      'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
     ],
   },
   'html-paste': {
@@ -411,6 +412,7 @@ export const MODULES = {
       'src/editor/extensions/__tests__/html-paste-insert.test.ts',
       'src/editor/extensions/__tests__/html-paste-import-failure.test.ts',
       'src/editor/__tests__/html-to-blocks.test.ts',
+      'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
     ],
   },
   'in-page-find-replace': {
@@ -434,6 +436,7 @@ export const MODULES = {
       'src/editor/page-mode/__tests__/page-collapse.test.ts',
       'src/editor/page-mode/__tests__/page-block-actions.test.ts',
       'src/editor/page-mode/__tests__/page-block-ids.test.ts',
+      'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
     ],
   },
 }

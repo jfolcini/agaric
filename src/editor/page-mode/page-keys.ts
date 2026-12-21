@@ -212,7 +212,8 @@ export const outdentIds =
     let moved = false
     for (const id of withSections(state, pick(state)).toReversed()) {
       const rows = treeRows(tr.doc)
-      const parentId = rows.find((row) => row.id === id)?.parent_id ?? null
+      // `withSections` keeps only the document's own ids, so the row is there.
+      const parentId = (rows.find((row) => row.id === id) as TreeItem).parent_id
       if (parentId === null) continue
       // `applyRows` reads the rows' order and depths, never their parents.
       applyRows(tr, computeDedentedBlocks(rows, id, parentId, null))
