@@ -57,6 +57,21 @@ describe('GeneralTab', () => {
 
     expect(useNavigationStore.getState().currentView).toBe('templates')
   })
+
+  it.each([
+    ['settings.streamHideEmptyDaysLabel', PREFERENCES.streamHideEmptyDays],
+    ['settings.streamDayHeadersLabel', PREFERENCES.streamDayHeaders],
+  ])('stores the %s switch, off by default', async (labelKey, pref) => {
+    const user = userEvent.setup()
+    render(<GeneralTab />)
+    const toggle = screen.getByRole('switch', { name: t(labelKey) })
+    expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+
+    expect(toggle).toBeChecked()
+    expect(readPreference(pref)).toBe(true)
+  })
 })
 
 describe('GeneralTab startup view', () => {

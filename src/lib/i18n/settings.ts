@@ -591,4 +591,11 @@ export const settings: Record<string, string> = {
   'settings.journalDateFormatLong': 'Month D, YYYY (e.g. June 17, 2026)',
   'settings.journalDateFormatSlash': 'DD/MM/YYYY (e.g. 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Ddd, Mmm D (e.g. Wed, Jun 17)',
+  // Translators: Settings › General: two switches for the journal's Stream view.
+  'settings.streamHideEmptyDaysLabel': 'Stream: hide empty days',
+  'settings.streamHideEmptyDaysHelp':
+    'In the journal stream, skip the days with no journal page, so the day after today is the last one you wrote. Today always shows.',
+  'settings.streamDayHeadersLabel': 'Stream: day headers',
+  'settings.streamDayHeadersHelp':
+    'Open each day of the journal stream with a large date header and a line under it.',
 }

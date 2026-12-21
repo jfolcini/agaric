@@ -214,6 +214,18 @@ describe('DaySection', () => {
     expect(screen.getByText('Sun, Jun 15, 2025')).toBeInTheDocument()
   })
 
+  it('with dayHeader, sets the date as a title over a separator', () => {
+    const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })
+
+    const { rerender } = render(<DaySection entry={entry} mode="stream" onAddBlock={noop} />)
+    expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('text-xl')
+    expect(screen.queryByTestId('day-header-separator')).not.toBeInTheDocument()
+
+    rerender(<DaySection entry={entry} mode="stream" dayHeader onAddBlock={noop} />)
+    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-xl')
+    expect(screen.getByTestId('day-header-separator')).toBeInTheDocument()
+  })
+
   // 2. Hides heading when hideHeading=true
   it('with hideHeading, names the day as the view’s title, not as a list day', () => {
     const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })

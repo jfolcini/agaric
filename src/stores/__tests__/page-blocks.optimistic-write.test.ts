@@ -53,7 +53,6 @@ function swap(answer: Promise<unknown>): Promise<string> {
   return store.getState().optimisticWrite(ids()[1] as string, () => ({
     splice: ({ blocks }) => ({
       blocks: [blocks[1], blocks[0], ...blocks.slice(2)] as PageBlockState['blocks'],
-      touchedIds: [],
     }),
     send: () => answer,
     commit: () => 'moved',

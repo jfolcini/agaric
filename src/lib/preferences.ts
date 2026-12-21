@@ -647,6 +647,33 @@ const REVEAL_MARKDOWN_SYNTAX_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
+ * `journal-stream-hide-empty-days` — the journal stream lists only today and
+ * the days that have a journal page. Default false: every day shows.
+ */
+const STREAM_HIDE_EMPTY_DAYS_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'journal-stream-hide-empty-days',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: jsonSerialize<boolean>,
+}
+
+/**
+ * `journal-stream-day-headers` — each day of the journal stream opens with a
+ * title-sized header and a separator under it. Default false: the compact
+ * date row.
+ */
+const STREAM_DAY_HEADERS_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'journal-stream-day-headers',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: jsonSerialize<boolean>,
+}
+
+/**
  * `link-preview-hover-fetch` — hovering or Tab-focusing an external link may
  * fetch that link's metadata from the host the note names
  * (`src/hooks/useLinkPreview.ts`). Default true. Off leaves the cache read in
@@ -1571,6 +1598,8 @@ export const PREFERENCES = {
   tabIndentsBlocks: TAB_INDENTS_BLOCKS_PREFERENCE,
   revealMarkdownSyntax: REVEAL_MARKDOWN_SYNTAX_PREFERENCE,
   linkPreviewHoverFetch: LINK_PREVIEW_HOVER_FETCH_PREFERENCE,
+  streamHideEmptyDays: STREAM_HIDE_EMPTY_DAYS_PREFERENCE,
+  streamDayHeaders: STREAM_DAY_HEADERS_PREFERENCE,
   internetFacingBindAck: INTERNET_FACING_BIND_ACK_PREFERENCE,
   starredPages: STARRED_PAGES_PREFERENCE,
   savedPagesViews: SAVED_PAGES_VIEWS_PREFERENCE,

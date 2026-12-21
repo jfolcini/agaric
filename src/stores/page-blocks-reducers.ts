@@ -270,7 +270,7 @@ export function createReducers({
             : sibling
         const newBlocks = [...cur]
         newBlocks.splice(insertIdx, 0, newBlock)
-        return { blocks: newBlocks, touchedIds: [newBlock.id] }
+        return { blocks: newBlocks }
       })
 
       const anchorCreate = heldBlocks.get(afterBlockId)
@@ -544,7 +544,7 @@ export function createReducers({
         const blocks = cur.slice()
         blocks[idx] = { ...source, content: before }
         blocks.splice(insertIdx, 0, siblingOf(source, newId, after))
-        return { blocks, touchedIds: [blockId, newId] }
+        return { blocks }
       })
       const settle = hold([blockId, newId])
       try {
@@ -675,8 +675,7 @@ export function createReducers({
 
             const newBlocks = [...remaining]
             newBlocks.splice(insertAt, 0, ...movedItems)
-            // Only order changed: nothing to touch in the Map.
-            return { blocks: newBlocks, touchedIds: [] }
+            return { blocks: newBlocks }
           },
           send: () =>
             retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),
@@ -781,10 +780,7 @@ export function createReducers({
 
             const newBlocks = [...remaining]
             newBlocks.splice(insertAt, 0, ...movedItems)
-            return {
-              blocks: newBlocks,
-              touchedIds: delta === 0 ? [blockId] : [blockId, ...curDescendants],
-            }
+            return { blocks: newBlocks }
           },
           send,
           commit: async (resp, spliced) => {
@@ -863,8 +859,7 @@ export function createReducers({
             const cur = state.blocks
             const curPrev = cur.find((b) => b.id === prevSibling.id) as FlatBlock
             const newBlocks = computeIndentedBlocks(cur, blockId, curPrev)
-            const descendantIds = getDragDescendants(cur, blockId)
-            return { blocks: newBlocks, touchedIds: [blockId, ...descendantIds] }
+            return { blocks: newBlocks }
           },
           send: () =>
             retryOnPoolBusy(() =>
@@ -902,7 +897,7 @@ export function createReducers({
         return {
           splice: (state) => {
             const next = computeDedentedBlocks(state.blocks, blockId, parent.id, newParentId)
-            return { blocks: next, touchedIds: [blockId, ...getDragDescendants(next, blockId)] }
+            return { blocks: next }
           },
           send: () =>
             retryOnPoolBusy(() => commands.moveBlock(blockId, newParentId, newIndex).then(unwrap)),
@@ -979,8 +974,7 @@ export function createReducers({
             const insertAt = remaining.findIndex((b) => b.id === prevSibling.id)
             const newBlocks = [...remaining]
             newBlocks.splice(insertAt, 0, ...movedItems)
-            // Only order changed: nothing to touch in the Map.
-            return { blocks: newBlocks, touchedIds: [] }
+            return { blocks: newBlocks }
           },
           send: () =>
             retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),
@@ -1060,8 +1054,7 @@ export function createReducers({
             }
             const newBlocks = [...remaining]
             newBlocks.splice(insertAt, 0, ...movedItems)
-            // Only order changed: nothing to touch in the Map.
-            return { blocks: newBlocks, touchedIds: [] }
+            return { blocks: newBlocks }
           },
           send: () =>
             retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),

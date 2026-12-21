@@ -72,9 +72,9 @@ export interface ExecuteFiltersResult {
  * the remainder through `hasMore` + this composite cursor.
  */
 interface UnfilteredCursorState {
-  due?: string | null
-  scheduled?: string | null
-  undated?: string | null
+  due?: string | null | undefined
+  scheduled?: string | null | undefined
+  undated?: string | null | undefined
 }
 
 /** Namespace prefix so the composite cursor can never be confused with a
@@ -103,37 +103,26 @@ function isValidCursorField(value: unknown): value is string | undefined {
  * *an* object, not that `due`/`scheduled`/`undated` were actually
  * `string | null | undefined`; a wrong-typed field would otherwise flow into
  * `queryByProperty({ cursor: state.due ?? undefined, ... })` as if it were a
- * valid backend cursor. Reject the whole cursor (fall back to `null`, same
- * as the existing foreign-cursor / bad-JSON paths) rather than trust a
- * wrong-typed field.
+ * valid backend cursor. Read the whole cursor as exhausted (`{}`, same as
+ * the foreign-cursor / bad-JSON paths) rather than trust a wrong-typed field.
  */
-function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState | null {
-  if (!cursor.startsWith(UNFILTERED_CURSOR_PREFIX)) return null
+function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
+  if (!cursor.startsWith(UNFILTERED_CURSOR_PREFIX)) return {}
   try {
+    // A JSON primitive reads as all fields absent, and `null` throws into the
+    // catch: either way, every source counts as exhausted.
     const parsed: unknown = JSON.parse(cursor.slice(UNFILTERED_CURSOR_PREFIX.length))
-    if (typeof parsed !== 'object' || parsed === null) return null
-    const p = parsed as Record<string, unknown>
-    const due = p['due']
-    const scheduled = p['scheduled']
-    const undated = p['undated']
+    const { due, scheduled, undated } = parsed as Record<string, unknown>
     if (
       !isValidCursorField(due) ||
       !isValidCursorField(scheduled) ||
       !isValidCursorField(undated)
     ) {
-      return null
+      return {}
     }
-    // Build up conditionally (rather than `{ due, scheduled, undated }`):
-    // `exactOptionalPropertyTypes` forbids assigning an explicit `undefined`
-    // to `UnfilteredCursorState`'s `string | null`-typed optional fields, so
-    // an absent field must be an ABSENT key, not a key set to `undefined`.
-    const result: UnfilteredCursorState = {}
-    if (due !== undefined) result.due = due
-    if (scheduled !== undefined) result.scheduled = scheduled
-    if (undated !== undefined) result.undated = undated
-    return result
+    return { due, scheduled, undated }
   } catch {
-    return null
+    return {}
   }
 }
 
@@ -235,9 +224,7 @@ export async function loadMoreUnfilteredAgenda(
   spaceId: string | null,
 ): Promise<ExecuteFiltersResult> {
   if (spaceId == null) return EMPTY_RESULT
-  const state = decodeUnfilteredCursor(cursor)
-  if (!state) return EMPTY_RESULT
-  return fetchUnfilteredAgendaPage(state, spaceId)
+  return fetchUnfilteredAgendaPage(decodeUnfilteredCursor(cursor), spaceId)
 }
 
 // ---------------------------------------------------------------------------
@@ -332,6 +319,7 @@ const NO_VALUE = { valueText: null, valueDate: null, valueDateRange: null } as c
 interface TranslatedFilters {
   propertyFilters: PropertyFilter[]
   postFilters: BlockPostFilter[]
+  tagValues: string[]
 }
 
 /** Union (min-start / max-end) of inclusive `{start, end}` date ranges.
@@ -389,10 +377,8 @@ function appendFutureDateDimension(
   const hasOverdue = values.includes('Overdue')
   const ranges: Array<{ start: string; end: string }> = []
   for (const value of values) {
-    if (value === 'Overdue') continue
     const preset = toFutureDatePreset(value)
-    if (!preset) continue
-    const range = getDateRangeForFilter(preset, today)
+    const range = preset ? getDateRangeForFilter(preset, today) : null
     if (range) ranges.push(range)
   }
   const span = unionRanges(ranges)
@@ -456,8 +442,7 @@ function appendPastDateDimension(
   const ranges: Array<{ start: string; end: string }> = []
   for (const value of values) {
     const preset = toPastDatePreset(value)
-    if (!preset) continue
-    const range = getDateRangeForFilter(preset, today)
+    const range = preset ? getDateRangeForFilter(preset, today) : null
     if (range) ranges.push(range)
   }
   const span = unionRanges(ranges)
@@ -474,35 +459,38 @@ function appendPastDateDimension(
  * expressible in the composed id-set shape.
  */
 function appendCustomPropertyDimension(values: string[], out: TranslatedFilters): void {
-  const byKey = new Map<string, { isSet: boolean; texts: string[] }>()
+  const byKey = new Map<string, readonly [string, ...string[]] | 'is-set'>()
   for (const value of values) {
     const colonIdx = value.indexOf(':')
-    const key = colonIdx > 0 ? value.slice(0, colonIdx) : value
-    const entry = byKey.get(key) ?? { isSet: false, texts: [] }
-    if (colonIdx > 0) entry.texts.push(value.slice(colonIdx + 1))
-    else entry.isSet = true
-    byKey.set(key, entry)
+    if (colonIdx <= 0) {
+      byKey.set(value, 'is-set')
+      continue
+    }
+    const key = value.slice(0, colonIdx)
+    const text = value.slice(colonIdx + 1)
+    const texts = byKey.get(key)
+    if (texts === undefined) byKey.set(key, [text])
+    else if (texts !== 'is-set') byKey.set(key, [...texts, text])
   }
-  for (const [key, entry] of byKey) {
-    const [firstText] = entry.texts
-    if (entry.isSet || firstText === undefined) {
+  for (const [key, texts] of byKey) {
+    if (texts === 'is-set') {
       out.propertyFilters.push({ ...NO_VALUE, key })
-    } else if (entry.texts.length === 1) {
-      out.propertyFilters.push({ ...NO_VALUE, key, operator: 'eq', valueText: firstText })
+    } else if (texts.length === 1) {
+      out.propertyFilters.push({ ...NO_VALUE, key, operator: 'eq', valueText: texts[0] })
     } else {
-      out.propertyFilters.push({ ...NO_VALUE, key, operator: 'eq', valueTextIn: entry.texts })
+      out.propertyFilters.push({ ...NO_VALUE, key, operator: 'eq', valueTextIn: [...texts] })
     }
   }
 }
 
 /**
  * Translate every non-tag dimension into the `filtered_blocks_query`
- * property-filter payload plus any client-side residual predicates.
+ * property-filter payload plus any client-side residual predicates, and
+ * collect the tag values for `resolveTagFilters`.
  * Values WITHIN a dimension OR together; dimensions AND together.
- * Tag dimensions are handled separately by `resolveTagFilters`.
  */
 function translateFilters(filters: AgendaFilter[], today: Date): TranslatedFilters {
-  const out: TranslatedFilters = { propertyFilters: [], postFilters: [] }
+  const out: TranslatedFilters = { propertyFilters: [], postFilters: [], tagValues: [] }
   for (const filter of filters) {
     switch (filter.dimension) {
       case 'status': {
@@ -548,8 +536,8 @@ function translateFilters(filters: AgendaFilter[], today: Date): TranslatedFilte
         break
       }
       case 'tag': {
-        // Handled separately by `resolveTagFilters` (needs a `listTagsByPrefix`
-        // round-trip per prefix to map names → tag_ids).
+        // Resolved by `resolveTagFilters`: names → tag_ids is a `listTagsByPrefix` round-trip per value.
+        out.tagValues.push(...filter.values)
         break
       }
     }
@@ -559,7 +547,6 @@ function translateFilters(filters: AgendaFilter[], today: Date): TranslatedFilte
 
 /** Apply every residual predicate (AND across dimensions) to a result page. */
 function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): BlockRow[] {
-  if (postFilters.length === 0) return blocks
   return blocks.filter((block) => postFilters.every((predicate) => predicate(block)))
 }
 
@@ -638,10 +625,9 @@ export const TAG_FILTER_UNSATISFIABLE = Symbol('tag-filter-unsatisfiable')
  * - `TagFilterExpr` — at least one value resolved.
  */
 async function resolveTagFilters(
-  filters: AgendaFilter[],
+  tagValues: string[],
   spaceId: string,
 ): Promise<TagFilterExpr | typeof TAG_FILTER_UNSATISFIABLE | undefined> {
-  const tagValues = filters.filter((f) => f.dimension === 'tag').flatMap((f) => f.values)
   if (tagValues.length === 0) return undefined
 
   const tagIds: string[] = []
@@ -698,8 +684,8 @@ export async function executeAgendaFilters(
   //    valueTextIn / range-union (+ residual post-filters for
   //    Overdue-with-range combos).
   const today = new Date()
-  const { propertyFilters, postFilters } = translateFilters(filters, today)
-  const tagFilters = await resolveTagFilters(filters, spaceId)
+  const { propertyFilters, postFilters, tagValues } = translateFilters(filters, today)
+  const tagFilters = await resolveTagFilters(tagValues, spaceId)
 
   // A tag dimension whose values ALL failed to resolve is unsatisfiable;
   // because dimensions AND together, the whole query is empty — even if
@@ -756,8 +742,8 @@ export async function loadMoreAgendaFilters(
 ): Promise<ExecuteFiltersResult> {
   if (spaceId == null) return { ...EMPTY_RESULT, today }
 
-  const { propertyFilters, postFilters } = translateFilters(filters, today)
-  const tagFilters = await resolveTagFilters(filters, spaceId)
+  const { propertyFilters, postFilters, tagValues } = translateFilters(filters, today)
+  const tagFilters = await resolveTagFilters(tagValues, spaceId)
 
   // Mirror `executeAgendaFilters`: an all-unresolved tag dimension is
   // unsatisfiable and collapses the cross-dimension AND to empty.
