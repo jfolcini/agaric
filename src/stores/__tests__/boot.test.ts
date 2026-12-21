@@ -33,7 +33,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
+import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { useBootStore } from '@/stores/boot'
+import { useJournalStore } from '@/stores/journal'
+import { useNavigationStore } from '@/stores/navigation'
 import type { SpaceRefreshOutcome } from '@/stores/space'
 
 let mockOutcome: SpaceRefreshOutcome = { kind: 'ok' }
@@ -41,6 +44,7 @@ const mockRefreshAvailableSpaces = vi.fn(async () => {})
 const mockLogSink = vi.fn(async () => {})
 
 vi.mock('@/stores/space', () => ({
+  LEGACY_SPACE_KEY: '__legacy__',
   useSpaceStore: {
     getState: () => ({
       refreshAvailableSpaces: mockRefreshAvailableSpaces,
@@ -142,6 +146,38 @@ describe('useBootStore', () => {
         ),
       )
       warn.mockRestore()
+    })
+  })
+
+  describe('startup view setting', () => {
+    const LAST_SESSION_DATE = new Date(2026, 0, 5)
+
+    beforeEach(() => {
+      localStorage.clear()
+      useNavigationStore.getState().setView('pages')
+      useJournalStore.getState().navigateToDate(LAST_SESSION_DATE, 'weekly')
+    })
+
+    it('keeps the view and journal date the app was closed on by default', async () => {
+      await useBootStore.getState().boot()
+
+      expect(useNavigationStore.getState().currentView).toBe('pages')
+      expect(useJournalStore.getState().mode).toBe('weekly')
+      expect(useJournalStore.getState().currentDate).toEqual(LAST_SESSION_DATE)
+    })
+
+    it.each([
+      ['today', 'daily'],
+      ['stream', 'stream'],
+      ['agenda', 'agenda'],
+    ] as const)('%s opens the journal on today in %s mode', async (startup, mode) => {
+      writePreference(PREFERENCES.startupView, startup)
+
+      await useBootStore.getState().boot()
+
+      expect(useNavigationStore.getState().currentView).toBe('journal')
+      expect(useJournalStore.getState().mode).toBe(mode)
+      expect(useJournalStore.getState().currentDate.toDateString()).toBe(new Date().toDateString())
     })
   })
 })

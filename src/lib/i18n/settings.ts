@@ -554,6 +554,15 @@ export const settings: Record<string, string> = {
   // the list of every section. Screen-reader label and tooltip.
   'settings.backToSections': 'Back to all settings',
 
+  // Translators: Settings › General: "Open on startup" dropdown, its help line, and its options:
+  // restore the view the app was closed on, or open the journal on today as a day, the continuous
+  // stream of days, or the agenda (labelled by `journal.agendaTab`).
+  'settings.startupViewLabel': 'Open on startup',
+  'settings.startupViewHelp': 'What Agaric shows when it starts on this device.',
+  'settings.startupViewLast': 'Where I left off',
+  'settings.startupViewToday': "Today's journal",
+  'settings.startupViewStream': 'Journal stream',
+
   // Translators: Settings › General: "Week starts on" dropdown and its two options.
   'settings.weekStartLabel': 'Week starts on',
   'settings.weekStartMonday': 'Monday',

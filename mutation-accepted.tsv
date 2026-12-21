@@ -110,67 +110,6 @@ frontend	src/lib/date-utils.ts	ConditionalExpression	54	1	Number.isInteger(month
 frontend	src/lib/date-utils.ts	EqualityOperator	34	1	Number.isInteger(monthIndex1) && monthIndex1 >= 1 && monthIndex1 <= 12 ? monthIndex1 : 1
 frontend	src/lib/date-utils.ts	LogicalOperator	5	1	if (y === undefined || m === undefined || d === undefined) return dateStr
 frontend	src/lib/date-utils.ts	StringLiteral	13	1	if (fmt === 'yyyy-MM-dd') return isoContent
-frontend	src/lib/enex-import.ts	ArithmeticOperator	39	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
-frontend	src/lib/enex-import.ts	ArrayDeclaration	29	1	const mediaRefs: string[] = []
-frontend	src/lib/enex-import.ts	BooleanLiteral	76	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
-frontend	src/lib/enex-import.ts	ConditionalExpression	5	1	if (cp !== undefined && cp >= 0x20) out += ch
-frontend	src/lib/enex-import.ts	ConditionalExpression	5	1	if (trimmed.length === 0) return ''
-frontend	src/lib/enex-import.ts	ConditionalExpression	8	1	return name === 'td' || name === 'th'
-frontend	src/lib/enex-import.ts	EqualityOperator	17	1	for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296)
-frontend	src/lib/enex-import.ts	EqualityOperator	17	1	for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-frontend	src/lib/enex-import.ts	MethodExpression	15	1	const cells = Array.from(tr.children).filter((c) => {
-frontend	src/lib/enex-import.ts	MethodExpression	17	1	const trimmed = enml.trim()
-frontend	src/lib/enex-import.ts	MethodExpression	5	1	if (texts.some((t) => t.length > 0)) rows.push(texts.join(' / '))
-# #4815 enex-import: the `<tr>` querySelector found under the table always has a parent; the chain is for the type
-frontend	src/lib/enex-import.ts	OptionalChaining	12	1	} else if (first.parentElement?.localName !== 'thead') {
-frontend	src/lib/enex-import.ts	OptionalChaining	14	1	const mime = res.querySelector('mime')?.textContent?.trim() ?? 'application/octet-stream'
-frontend	src/lib/enex-import.ts	OptionalChaining	14	1	.map((el) => el.textContent?.trim() ?? '')
-frontend	src/lib/enex-import.ts	Regex	13	1	candidate = /\.[^./\\]+$/.test(fileName) ? fileName : `${fileName}.${ext}`
-frontend	src/lib/enex-import.ts	Regex	21	1	return text.replace(/\s+/g, ' ').replace(/\|/g, '/').trim()
-frontend	src/lib/enex-import.ts	Regex	48	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]+/gi, '').toLowerCase()
-# #4815 enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
-frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('enmlTableCell', {
-frontend	src/lib/enex-import.ts	StringLiteral	36	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]+/gi, '').toLowerCase()
-frontend	src/lib/enex-import.ts	StringLiteral	40	1	.map((el) => el.textContent?.trim() ?? '')
-frontend	src/lib/enex-import.ts	StringLiteral	56	1	(_match, index: string) => mediaRefs[Number(index)] ?? '',
-frontend	src/lib/enex-import.ts	StringLiteral	59	1	const base = name.replace(/\\/g, '/').split('/').pop() ?? ''
-frontend	src/lib/enex-import.ts	StringLiteral	60	1	const htmlDoc = document.implementation.createHTMLDocument('')
-frontend	src/lib/enex-import.ts	StringLiteral	66	1	const hash = media.getAttribute('hash')?.trim().toLowerCase() ?? ''
-frontend	src/lib/enex-import.ts	StringLiteral	69	1	const texts = cells.map((c) => normalizeInlineCell(c.textContent ?? ''))
-# #4815 enex-import: an element's `textContent` is never null
-frontend	src/lib/enex-import.ts	StringLiteral	77	1	code.textContent = Array.from(block.children, (line) => line.textContent ?? '')
-frontend	src/lib/enex-import.ts	StringLiteral	41	1	? pages.get(nameKey(node.textContent ?? ''))
-frontend	src/lib/enex-import.ts	StringLiteral	42	1	return `[[${page}|${(node.textContent ?? '').trim()}]]`
-frontend	src/lib/enex-import.ts	OptionalChaining	8	1	return parent.querySelector(`:scope > ${path}`)?.textContent?.trim() ?? ''
-# #4815 enex-import: every task-group sentinel index is one `placeTaskGroups` pushed
-frontend	src/lib/enex-import.ts	StringLiteral	55	1	(_match, index: string) => taskRefs[Number(index)] ?? '',
-# #4815 enex-import: the `div[style*=…]` selector matched only divs that carry a `style`
-frontend	src/lib/enex-import.ts	StringLiteral	67	1	const id = /--en-id:\s*([^;]+)/.exec(div.getAttribute('style') ?? '')?.[1]?.trim() ?? ''
-# #4815 enex-import: any fallback href that is not an `evernote:///view/` link is read the same
-frontend	src/lib/enex-import.ts	StringLiteral	56	1	node.nodeName === 'A' && (node.getAttribute('href') ?? '').startsWith(EVERNOTE_NOTE_LINK)
-# #4815 enex-import: the rule's filter ran only when `pageOf` found a page
-frontend	src/lib/enex-import.ts	StringLiteral	45	1	const page = pageOf(node as HTMLElement) ?? ''
-# #4815 enex-import: a sentinel holds `refs.length` at its push, so an extra first entry shifts the index and its lookup alike
-frontend	src/lib/enex-import.ts	ArrayDeclaration	24	1	const refs: string[] = []
-# #4815 enex-import: a match always sets group 1, so the chain only short-circuits at `exec`'s null
-frontend	src/lib/enex-import.ts	OptionalChaining	12	1	const id = /--en-id:\s*([^;]+)/.exec(div.getAttribute('style') ?? '')?.[1]?.trim() ?? ''
-# #4815 enex-import: ENML's only other `href` element, `<area>`, is empty, so its text names no note
-frontend	src/lib/enex-import.ts	ConditionalExpression	1	1	node.nodeName === 'A' && (node.getAttribute('href') ?? '').startsWith(EVERNOTE_NOTE_LINK)
-# #4815 enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
-frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('evernoteNoteLink', {
-# #4815 enex-import: an unknown zone throws a RangeError, as `''` does, and both fall to the local day
-frontend	src/lib/enex-import.ts	StringLiteral	50	1	export function localDate(ms: number, timeZone = ''): string | null {
-frontend	src/lib/enex-import.ts	StringLiteral	42	1	function enexDay(raw: string, timeZone = ''): string | null {
-# #4815 enex-import: `formatToParts` with a year, month and day always returns those three parts
-frontend	src/lib/enex-import.ts	OptionalChaining	32	1	const part = (type: string) => parts.find((p) => p.type === type)?.value
-# #4815 enex-import: `localDate(null)` is null too: `null > 0` is false
-frontend	src/lib/enex-import.ts	ConditionalExpression	8	1	return ms === null ? null : localDate(ms, timeZone)
-# #4815 enex-import: V8's sort reads only whether the comparator is below 0, so the `>` branch's 1 or 0 never changes the order vitest sees
-frontend	src/lib/enex-import.ts	ConditionalExpression	50	1	tasks.sort((a, b) => (a.weight < b.weight ? -1 : a.weight > b.weight ? 1 : 0))
-frontend	src/lib/enex-import.ts	EqualityOperator	50	1	tasks.sort((a, b) => (a.weight < b.weight ? -1 : a.weight > b.weight ? 1 : 0))
-# #4815 enex-import: a task-group sentinel sits alone in its own `<p>`, which Turndown pads with blank lines, so no digit of the text ever touches it
-frontend	src/lib/enex-import.ts	StringLiteral	34	1	const TASK_GROUP_SENTINEL_OPEN = '\uE005'
-frontend	src/lib/enex-import.ts	StringLiteral	35	1	const TASK_GROUP_SENTINEL_CLOSE = '\uE006'
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	49	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	53	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
@@ -199,14 +138,6 @@ frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`unless the host's Un
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	24	1	return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	45	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	73	1	error: { kind: 'invalid', message: err instanceof Error ? err.message : '' },
-frontend	src/lib/jex-import.ts	ArithmeticOperator	8	1	while (offset + BLOCK <= archive.length) {
-frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (c === undefined || c === 0 || c === 0x20) continue
-frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
-frontend	src/lib/jex-import.ts	StringLiteral	26	1	const line = lines[i] ?? ''
-frontend	src/lib/jex-import.ts	StringLiteral	28	1	const id = (props['id'] ?? '').toLowerCase()
-frontend	src/lib/jex-import.ts	StringLiteral	34	1	parentId: (props['parent_id'] ?? '').toLowerCase(),
-frontend	src/lib/jex-import.ts	StringLiteral	36	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase()
-frontend	src/lib/jex-import.ts	StringLiteral	70	1	folders.set(id, { title: firstLine, parentId: (props['parent_id'] ?? '').toLowerCase() })
 frontend	src/lib/tree-utils.ts	ArrayDeclaration	33	1	const ancestorStack: string[] = []
 frontend	src/lib/tree-utils.ts	ConditionalExpression	21	1	const parentDepth = parentId === null ? -1 : (items.find((i) => i.id === parentId)?.depth ?? -1)
 frontend	src/lib/tree-utils.ts	ConditionalExpression	5	1	if (selected.size === 0) return []
@@ -250,14 +181,6 @@ frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	8	1	return s
 frontend	src/editor/page-mode/remote-patch.ts	EqualityOperator	5	1	if (overlap > 0) {
 frontend	src/editor/page-mode/remote-patch.ts	LogicalOperator	5	1	if (start === null || end === null) return
 frontend	src/editor/page-mode/remote-patch.ts	MethodExpression	16	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
-frontend	src/lib/jex-import.ts	ArrayDeclaration	31	1	...(noteTagIds.get(noteId) ?? []),
-frontend	src/lib/jex-import.ts	ConditionalExpression	12	1	} else if (props['type_'] === '6') {
-frontend	src/lib/jex-import.ts	StringLiteral	21	1	(props['tag_id'] ?? '').toLowerCase(),
-frontend	src/lib/jex-import.ts	StringLiteral	37	1	const noteId = (props['note_id'] ?? '').toLowerCase()
-# #4816 jex-import: every tag id is lowercased as it is read, so the stand-in 'Stryker was here' (capital S) names no tag and flatMap yields nothing, as [] does
-frontend	src/lib/jex-import.ts	ArrayDeclaration	41	1	const tags = (noteTagIds.get(raw.id) ?? []).flatMap((id) => tagTitles.get(id) ?? [])
-# #3766 vault-import: the null guard only narrows the type; every byPath key is a string, so byPath.get(null) is undefined too
-frontend	src/lib/vault-import.ts	ConditionalExpression	14	1	const file = path === null ? undefined : index.byPath.get(path)
 # #6435 meeting-dialog: with no space, loadTemplatePages(null) lists nothing, so no stored id can match; the ternary only types readPreference's argument
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	14	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
@@ -267,12 +190,6 @@ frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	5	1	
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	27	1	onChange={(e) => setAudio(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	32	1	onChange={(e) => setTranscript(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onChange={(e) => setSummaryFile(e.target.files?.[0] ?? null)}
-# #3766 vault-import: a null fileId only adds a null key to ids, which org-import reads only with string ids taken from a link
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
-# #3766 vault-import: orgTitles.get(null) is undefined, as the null branch is; every key is a string
-frontend	src/lib/vault-import.ts	ConditionalExpression	8	1	return target === null ? undefined : orgTitles.get(target)
-# #3766 vault-import: nothing reads a restored file's `type` or `lastModified`; the `VaultFile` IPC payload carries its path and bytes only
-frontend	src/lib/vault-import.ts	ObjectLiteral	45	1	const moved = new File([entry], entry.name, {
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
@@ -286,18 +203,6 @@ frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == n
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	17	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
-# #3766 vault-import: `translateLogseqQueries` touches only lines `QUERY_LINE_RE` matches, a subset of what the pre-check matches; the check only skips reading the pick's tags
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (holdsLogseqQuery(content)) {
-# #3766 vault-import: nothing reads the default `keptQueries`; the one caller that reads the count passes its own
-frontend	src/lib/vault-import.ts	ObjectLiteral	34	1	keptQueries: { count: number } = { count: 0 },
-# vault-import: with `{}` the graph-less branch's tags are `undefined`, which `logseqTagPages`'s `tags.has(<lowercase title>)` never matches; its `undefined` title falls through `??` as null does
-frontend	src/lib/vault-import.ts	ObjectLiteral	28	1	if (graph === null) return { tags: [], title: null }
-# vault-import: a graph-less pick's tags reach only `logseqTagPages`'s `tags.has(<lowercase title>)`, which the mutant's mixed-case tag never matches
-frontend	src/lib/vault-import.ts	ArrayDeclaration	36	1	if (graph === null) return { tags: [], title: null }
-# vault-import: `read` is `notes.map(...)` awaited, so `read[index]` exists for every index of `notes`
-frontend	src/lib/vault-import.ts	OptionalChaining	22	1	({ path }, index) => read[index]?.title ?? graph?.titles[index] ?? path.slice(0, -'.md'.length),
-# vault-import: `relPaths` and `titles` are both `notes.map(...)`, so `relPaths[index]` exists for every title
-frontend	src/lib/vault-import.ts	OptionalChaining	17	1	const tagPage = relPaths[index]?.startsWith('pages/') && tagPages.get(title.toLowerCase())
 # #7218 tree-utils: `nextSiblingId` is called only with a root taken from `items`, so `indexById` always holds it; the `?? -1` is for Map.get's type
 frontend	src/lib/tree-utils.ts	UnaryOperator	32	1	const i = indexById.get(id) ?? -1
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
@@ -329,7 +234,14 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marke
 # markdown-reveal: nothing looks the plugin key or the extension up by name
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
-# #7307 vault-import: the always-true arm only adds `description: undefined` to a parsed definition, which never leaves this module; its one reader passes `def.description ?? null`, as the absent key does
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
-# vault-import parseTag: the always-true arm only adds `color: undefined`, and restoreTag tests `tag.color !== undefined`, as for the absent key.
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),
+# enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
+frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('enmlTableCell', {
+frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('evernoteNoteLink', {
+# enex-import: a missing hash and the stand-in both name no resource, since every key is a 32-character MD5 hex digest
+frontend	src/lib/enex-import.ts	StringLiteral	66	1	const hash = media.getAttribute('hash')?.trim().toLowerCase() ?? ''
+# enex-import: happy-dom's XML parse accepts a declaration after a newline, which a browser's rejects, so no vitest run sees the trim
+frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(enml.trim())
+# vault-import: the always-true arm only adds a null key, and `orgToMarkdown` looks ids up only by the strings a link holds
+frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
+# jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
+frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
