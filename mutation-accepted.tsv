@@ -122,6 +122,8 @@ frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (save
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	28	1	if (saved === undefined || markdown === undefined || written.has(id)) return
 # remote-patch: `markdown === saved.markdown` made false patches an unchanged block with its own content, which replaceContent finds no difference in; the check only skips parsing every block on each reread
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (markdown === saved.markdown || !untouched(saved, node)) return
+# remote-patch: dispatching a patch that changes nothing fires the editor's transaction listeners for no change, which every one of them ignores; the guard keeps rereads from waking them
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (patch.tr.docChanged) view.dispatch(patch.tr)
 # markdown-reveal: `markerBesideCaret` (`revealed-markers.ts`) reads any side but 'before' as 'after', and the type admits only the two; the side has no other reader here
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	27	1	: crossMarkerBeside(view, 'after') || enterTextblockOutsideMarkers(view, 1, side)
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marker = markerBesideCaret(view.state, 'after')

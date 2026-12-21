@@ -372,7 +372,7 @@ export function applyRemote(
   refused?: ReadonlySet<string>,
 ): { keptAsNew: number } {
   const patch = remotePatch(view.state, save, rows, mintId, refused)
-  view.dispatch(patch.tr)
+  if (patch.tr.docChanged) view.dispatch(patch.tr)
   if (patch.reshaped) forgetHistory(view)
   adoptPatch(view.state.doc, save, patch)
   return { keptAsNew: patch.keptAsNew }
