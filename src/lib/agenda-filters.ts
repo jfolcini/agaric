@@ -332,14 +332,13 @@ interface TranslatedFilters {
 export function unionRanges(
   ranges: Array<{ start: string; end: string }>,
 ): { start: string; end: string } | null {
-  const [first] = ranges
-  if (first === undefined) return null
-  // The defaults only narrow: the lists are never empty here.
-  const [start = first.start] = ranges.map((r) => r.start).toSorted()
-  const [end = first.end] = ranges
-    .map((r) => r.end)
-    .toSorted()
-    .toReversed()
+  const first = ranges[0]
+  if (!first) return null
+  let { start, end } = first
+  for (const r of ranges) {
+    if (r.start < start) start = r.start
+    if (r.end > end) end = r.end
+  }
   return { start, end }
 }
 

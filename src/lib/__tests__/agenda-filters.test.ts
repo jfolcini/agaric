@@ -1033,6 +1033,21 @@ describe('executeAgendaFilters', () => {
       expect(result.blocks).toHaveLength(0)
       expect(filteredCalls()).toHaveLength(0)
     })
+
+    it('skips an unknown value beside a known one', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2025-03-15T12:00:00'))
+
+      await executeAgendaFilters(
+        [{ dimension: 'completedDate', values: ['Today', 'Next 7 days'] }],
+        'SPACE_1',
+      )
+
+      const call = filteredCalls()[0] as Record<string, unknown>
+      expect(call['propertyFilters']).toMatchObject([
+        { key: 'completed_at', valueDateRange: ['2025-03-15', '2025-03-16'] },
+      ])
+    })
   })
 
   describe('createdDate filter translation', () => {

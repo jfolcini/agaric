@@ -26,15 +26,11 @@ export function wouldCreateMoveCycle(
   orderedIds: readonly string[],
   wantParent: string | null,
 ): boolean {
-  // Widened so the page root (`null`), which is no block, matches neither check.
-  const moved: ReadonlySet<string | null> = new Set(orderedIds)
-  if (moved.has(wantParent)) return true
+  if (wantParent == null) return false
+  if (orderedIds.includes(wantParent)) return true
   // One index for every descendant walk, not an O(n) lookup per id.
   const indexById = buildIndexById(blocks)
-  return orderedIds.some((id) => {
-    const descendants: ReadonlySet<string | null> = getDragDescendants(blocks, id, indexById)
-    return descendants.has(wantParent)
-  })
+  return orderedIds.some((id) => getDragDescendants(blocks, id, indexById).has(wantParent))
 }
 
 /**
@@ -118,13 +114,16 @@ export function reconcileBatchMove(
   }
 
   // Every block now has a rank; reuse the object when parent and rank match.
-  const updatedBag = blocks.map((b) => {
+  const updatedBag: FlatBlock[] = []
+  for (const b of blocks) {
     const par = parentOf.get(b.id) ?? null
     const pos = posOf.get(b.id) ?? null
-    return par === (b.parent_id ?? null) && pos === (b.position ?? null)
-      ? b
-      : Object.assign({}, b, { parent_id: par, position: pos })
-  })
+    updatedBag.push(
+      par === (b.parent_id ?? null) && pos === (b.position ?? null)
+        ? b
+        : { ...b, parent_id: par, position: pos },
+    )
+  }
   const flat = buildFlatTree(updatedBag, rootParentId)
 
   // A moved id missing from the rebuilt tree means divergence: reload.
