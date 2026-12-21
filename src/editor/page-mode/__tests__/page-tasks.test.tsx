@@ -8,27 +8,12 @@
  * of the view are drawn here too; what they draw is tested beside their modules
  * (`page-lists`, `page-rendered`, `page-attachments`).
  *
- * Equivalent mutants, accepted:
- * - Every `id === null` test in the view (`watch` and its reveal, the
- *   constructor, `show`, `showState`, `showRendered`, `showMetadata`), and the
- *   `?.` on a checkbox only a null id leaves unset: a block's view never holds
- *   a null id, as the id rules mint one in the transaction that makes the block.
+ * Equivalent mutants, accepted (`mutation-accepted.tsv`):
+ * - The `''` id a view gives a block with none (TipTap's empty document):
+ *   no source holds anything under it, or under any other text in its place.
+ * - The `?.` on the checkbox `showState` takes off: a state is cleared only
+ *   after one was shown, which made the checkbox.
  * - The keys extension's name: nothing looks it up.
- * - `waiting.delete` in `unwatch`, and `mount`'s `renderer !== null` guard:
- *   either alone mounts a view's controls once.
- * - `dom instanceof Element` in the gate's `reveal`: no other node is watched.
- * - `node.type !== this.node.type` → `false` in `update`: only page blocks
- *   get this view.
- * - `$head.depth >= 1` → `true` in the caret's reveal: at depth 0, `before(1)`
- *   is the selection's own position, the page's end or the start of the block
- *   after a selected one, which then mounts its controls early, as drawn on
- *   scrolling to it.
- * - `first?.` in `leadingTask`: a page block holds at least one child.
- * - `commitPageTask`'s bail (`saved === undefined || node === null || task ===
- *   null`), each test dropped or joined: no saved entry leaves no node, and
- *   no node no task.
- * - `return true` → `false` in the commit's edit: `commitPageTask` ignores
- *   what `commitCheckboxState` resolves.
  */
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
@@ -627,6 +612,24 @@ describe('the controls mount as the block nears the viewport', () => {
     expect(await findIn(blockEl(container, B), MARKER)).toBeInstanceOf(HTMLElement)
   })
 
+  it('a block selected whole mounts no other block’s controls', async () => {
+    const { container, editor } = mount(
+      [
+        [A, 0, 'first'],
+        [B, 0, 'task'],
+      ],
+      offscreenTasks(),
+    )
+
+    // The selection's head is past the block, where the next one starts.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)))
+    })
+    await settle()
+
+    expect(blockEl(container, B).querySelector(MARKER)).toBeNull()
+  })
+
   it('the caret entering a block mounts its controls', async () => {
     const { container, editor } = mount(
       [
@@ -891,6 +894,7 @@ describe('the list marker', () => {
 
     const marker = markerIn(container, A) as HTMLElement
     expect(marker.textContent).toBe('•')
+    expect(marker).toHaveAttribute('data-list-style', 'bullet')
     expect(marker).toHaveClass('list-marker')
     expect(marker).toHaveAttribute('aria-hidden', 'true')
     expect(marker.contentEditable).toBe('false')
@@ -917,6 +921,7 @@ describe('the list marker', () => {
       '2.',
     ])
     expect(markerIn(container, A)).toBe(marker)
+    expect(marker).toHaveAttribute('data-list-style', 'ordered')
 
     act(() => {
       lists.want(A, 'none')
@@ -1544,7 +1549,7 @@ describe('commitPageTask', () => {
     expect(backend.calls).toEqual([])
   })
 
-  it('a block with no marker, or none saved, writes nothing', async () => {
+  it('a block with no marker, none saved, or no node saved writes nothing', async () => {
     const { id, backend, save, store } = saved('buy milk', 'buy')
 
     expect(await commitPageTask(id, null, save, backend, store)).toEqual({
@@ -1554,6 +1559,12 @@ describe('commitPageTask', () => {
     expect(await commitPageTask(C, null, save, backend, store)).toEqual({
       refs: [],
       markdown: undefined,
+    })
+    // A restored block, not compared since: its node is not known.
+    save.saved.set(id, { node: null, markdown: '\\[ \\] buy milk' })
+    expect(await commitPageTask(id, null, save, backend, store)).toEqual({
+      refs: [],
+      markdown: '\\[ \\] buy milk',
     })
     expect(backendState(id)).toBeNull()
     expect(backend.calls).toEqual([])

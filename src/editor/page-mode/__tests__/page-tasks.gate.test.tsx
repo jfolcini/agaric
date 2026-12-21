@@ -4,20 +4,6 @@
  * or a resize, so the work a frame does for it stays with the screen, not the
  * page's length. jsdom lays nothing out: here each block's box is its place
  * among the blocks shown, `HEIGHT` apart, and the scroller is `SCREEN` tall.
- *
- * Equivalent mutants, accepted:
- * - `this.frame = 0` on the editor's destroy dropped. With the scroll listener
- *   and the resize observer gone nothing asks for a frame again; the reset is
- *   what lets a test see either left behind.
- * - `watched.has(dom)` → `false` in `observe`: adding a watched block to
- *   `watched` and the observer again changes neither.
- * - The `?.` on the observer in `observe` and `pick`: both run only once
- *   `start` has made it.
- * - `near.has(dom)` → `false` in `pick`: a block the pick keeps is unobserved
- *   and observed again, which leaves the same blocks watched.
- * - `at < hi` → `true` or `<=` before `found = at` in `firstReaching`: `at`
- *   reaches `hi` only past hidden blocks, and every block from `hi` to the one
- *   found is hidden, which `pick` skips.
  */
 
 import { act, fireEvent, render } from '@testing-library/react'
@@ -187,6 +173,24 @@ describe('the controls gate on a long page', () => {
     act(() => observer().trigger([{ target: block, isIntersecting: true }]))
     expect(await findIn(block, MARKER)).toBeInstanceOf(HTMLElement)
     expect(watched()).toEqual(idsFrom(179, 230).filter((id) => id !== blockId(200)))
+  })
+
+  it('tells the observer only what a pick changes, and forgets a block once its controls mount', () => {
+    const { container, getByTestId } = mount(300)
+    const obs = observer()
+    const observe = vi.spyOn(obs, 'observe')
+    const unobserve = vi.spyOn(obs, 'unobserve')
+    const ids = (spy: typeof observe) =>
+      spy.mock.calls.map(([el]) => el.getAttribute('data-page-block-id'))
+
+    scrollTo(getByTestId('scroller'), HEIGHT)
+    expect([ids(observe), ids(unobserve)]).toEqual([[blockId(31)], []])
+
+    act(() => obs.trigger([{ target: blockEl(container, blockId(5)), isIntersecting: true }]))
+    expect([ids(observe), ids(unobserve)]).toEqual([[blockId(31)], [blockId(5)]])
+
+    scrollTo(getByTestId('scroller'), 2 * HEIGHT)
+    expect([ids(observe), ids(unobserve)]).toEqual([[blockId(31), blockId(32)], [blockId(5)]])
   })
 
   it('watches no block a collapsed block hides, before the viewport or among its blocks', () => {
