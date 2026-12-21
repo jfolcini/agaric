@@ -523,12 +523,11 @@ impl LoroEngine {
     /// first commit; for any path that needs a stable peer id (sync,
     /// op-log replay) use [`LoroEngine::with_peer_id`].
     pub fn new() -> Self {
-        let engine = Self {
+        Self {
             doc: LoroDoc::new(),
             index: HashMap::new(),
             pending_parent: HashMap::new(),
-        };
-        engine
+        }
     }
 
     /// Construct a `LoroEngine` whose Loro peer id is derived
@@ -563,12 +562,11 @@ impl LoroEngine {
                 "loro: set_peer_id from device_id {device_id} failed: {e}"
             ))
         })?;
-        let engine = Self {
+        Ok(Self {
             doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
-        };
-        Ok(engine)
+        })
     }
 
     /// Read back the engine's current Loro peer id.  Useful for
