@@ -9,9 +9,9 @@ import { looksLikeUnknownPrefix, recognise } from '@/lib/search-query/registry'
 import type { RawToken } from '@/lib/search-query/tokenize'
 import type { FilterToken } from '@/lib/search-query/types'
 
-/** Whether `tok` is the word `OR`, in any case. */
+/** Whether `tok` is the word `OR`, in any case. A quoted token's text keeps its quotes. */
 export function isOrWord(tok: RawToken): boolean {
-  return tok.kind === 'word' && tok.text.toUpperCase() === 'OR'
+  return tok.text.toUpperCase() === 'OR'
 }
 
 /** The filter a word is, or `null` for a word of free text. */
@@ -53,12 +53,11 @@ export function flagShadowedDates(
   input: string,
   indices: Iterable<number>,
 ): void {
-  const run = [...indices]
+  // A run lists its indices in source order, as `filters` is.
+  const inRun = new Set(indices)
+  const run = [...filters.entries()].filter(([i]) => inRun.has(i))
   for (const kind of ['due', 'scheduled'] as const) {
-    const last = run.findLast((i) => filters[i]?.kind === kind)
-    for (const i of run) {
-      const f = filters[i]
-      if (f?.kind !== kind || i === last) continue
+    for (const [i, f] of run.filter(([, token]) => token.kind === kind).slice(0, -1)) {
       filters[i] = {
         kind: 'invalid',
         source: input.slice(f.span[0], f.span[1]),
@@ -94,65 +93,25 @@ export function flagTagBesideUnder(filters: FilterToken[], input: string): void 
  *
  * Whitespace inside a `"…"` quoted span is preserved verbatim
  * because a quoted phrase is meant to match exactly; a global
- * `.replace(/\s+/g, ' ')` would silently rewrite the phrase. We walk the
- * surviving (non-consumed) text segment-by-segment against `input`,
- * collapsing only the segments that lie outside any quoted span.
+ * `.replace(/\s+/g, ' ')` would silently rewrite the phrase.
  */
 export function buildFreeText(
   input: string,
   consumed: Array<[number, number]>,
   quoted: Array<[number, number]>,
 ): string {
-  // Sort defensively — the tokeniser emits in order, but don't rely on it.
-  const consumedOrdered = [...consumed].toSorted((a, b) => a[0] - b[0])
-  const quotedOrdered = [...quoted].toSorted((a, b) => a[0] - b[0])
-
-  // First pass: strip the consumed (filter) spans, building the surviving
-  // text AND mapping each quoted span into the *output* coordinate space so
-  // the collapse pass below knows which output ranges to leave verbatim.
-  let stripped = ''
-  const quotedOut: Array<[number, number]> = []
-  let qi = 0
-  let cursor = 0
-
-  // Append input[from, to) to `stripped`, recording any quoted spans that
-  // fall in that range as output-coordinate ranges.
-  const append = (from: number, to: number) => {
-    while (qi < quotedOrdered.length && (quotedOrdered[qi]?.[1] ?? 0) <= from) {
-      qi++
-    }
-    let q = quotedOrdered[qi]
-    while (q && q[0] < to) {
-      const qs = Math.max(q[0], from)
-      const qe = Math.min(q[1], to)
-      const base = stripped.length + (qs - from)
-      quotedOut.push([base, base + (qe - qs)])
-      if (q[1] <= to) {
-        qi++
-        q = quotedOrdered[qi]
-      } else {
-        break
-      }
-    }
-    stripped += input.slice(from, to)
-  }
-
-  for (const [s, e] of consumedOrdered) {
-    if (s > cursor) append(cursor, s)
-    cursor = Math.max(cursor, e)
-  }
-  if (cursor < input.length) append(cursor, input.length)
-
-  // Second pass: collapse runs of whitespace, but copy quoted ranges
-  // Verbatim so intra-phrase whitespace survives.
+  const within = (spans: Array<[number, number]>, i: number) =>
+    spans.some(([s, e]) => s <= i && i < e)
+  // Consumed characters are dropped before whitespace collapses, so the spaces on
+  // either side of a removed filter become one.
+  // A quoted span ends in its `"`, so a space ending `out` is always a collapsed run's.
   let out = ''
-  let pos = 0
-  for (const [qs, qe] of quotedOut) {
-    out += stripped.slice(pos, qs).replace(/\s+/g, ' ')
-    out += stripped.slice(qs, qe)
-    pos = qe
+  // UTF-16 units, as spans count them.
+  for (const [i, ch] of input.split('').entries()) {
+    if (within(consumed, i)) continue
+    if (!/\s/.test(ch) || within(quoted, i)) out += ch
+    else if (!out.endsWith(' ')) out += ' '
   }
-  out += stripped.slice(pos).replace(/\s+/g, ' ')
 
   return out.trim()
 }

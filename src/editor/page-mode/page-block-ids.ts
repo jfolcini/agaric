@@ -63,15 +63,15 @@ export function changesBlocks(tr: Transaction, type: NodeType): boolean {
   return tr.steps.some((step, i) => {
     const doc = tr.docs[i] as PMNode
     // Duck-typed: ProseMirror can be loaded twice, so no `instanceof` (AGENTS.md).
-    const { pos, attr, from, to, slice } = step as Partial<{
+    // `from` and `to` come with any `slice`.
+    const { pos, attr, from, to, slice } = step as unknown as Partial<{
       pos: number
       attr: string
-      from: number
-      to: number
       slice: Slice
-    }>
-    if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
-    if (slice === undefined || from === undefined || to === undefined) return false
+    }> & { from: number; to: number }
+    // A node's attribute: a block's is one at the top of the document.
+    if (attr !== undefined && pos !== undefined) return doc.resolve(pos).depth === 0
+    if (slice === undefined) return false
     return (
       doc.resolve(from).index(0) !== doc.resolve(to).index(0) || holdsPageBlock(slice.content, type)
     )
@@ -103,7 +103,12 @@ function parserWrapped(slice: Slice, type: NodeType): Slice | null {
 }
 
 /** What a paste or a drop brings in: this page's blocks, or anything else as blocks of its own. */
-function incoming(slice: Slice, state: EditorState, type: NodeType, known: ReadonlySet<string>) {
+function incoming(
+  slice: Slice,
+  state: EditorState,
+  type: NodeType,
+  known: ReadonlySet<string | null>,
+) {
   const { $from } = state.selection
   const wrapped = $from.depth === 0 ? parserWrapped(slice, type) : null
   if (wrapped !== null) return asBlocks(wrapped, type, 0)
@@ -125,11 +130,11 @@ function restoredIds(doc: PMNode, ids: ReadonlyArray<string | null>): Array<stri
   doc.forEach((node) => held.push(blockIdOf(node)))
   const sole = (id: string | null): id is string =>
     id !== null && held.indexOf(id) === held.lastIndexOf(id)
-  const kept = new Set(held.filter(sole))
+  const kept = new Set<string | null>(held.filter(sole))
   return held.map((id, i) => {
     if (sole(id)) return id
     const rule = ids[i] ?? null
-    return rule === null || kept.has(rule) ? null : rule
+    return kept.has(rule) ? null : rule
   })
 }
 
@@ -147,15 +152,13 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
     const { mintId } = this.options
     const type = this.editor.schema.nodes[PAGE_BLOCK] as NodeType
     // Every id the document has held: the page's own, which a paste may bring back.
-    const known = new Set<string>()
+    // A block with no id adds `null`, which a pasted block with none keeps as it is anyway.
+    const known = new Set<string | null>()
     return [
       new Plugin({
         key: pageBlockIdsKey,
         view(view) {
-          view.state.doc.forEach((node) => {
-            const id = blockIdOf(node)
-            if (id !== null) known.add(id)
-          })
+          view.state.doc.forEach((node) => known.add(blockIdOf(node)))
           return {}
         },
         appendTransaction(transactions, oldState, newState) {
@@ -186,9 +189,10 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
           // A paste of this page's blocks where a block starts is a move (`pasteKeepingIds`).
           handlePaste(view, _event, slice) {
             if (!holdsPageBlock(slice.content, type)) return false
-            const { $from } = view.state.selection
-            const atStart = $from.depth === 2 && $from.index(1) === 0 && $from.parentOffset === 0
-            const tr = pasteKeepingIds(view.state.tr, slice, atStart)
+            // In a block's content, whether where it starts or not: the rules put back
+            // the id of a block whose start stays first.
+            const inBlock = view.state.selection.$from.depth === 2
+            const tr = pasteKeepingIds(view.state.tr, slice, inBlock)
             view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste'))
             return true
           },

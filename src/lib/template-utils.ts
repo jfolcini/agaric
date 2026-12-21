@@ -82,12 +82,14 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
     ),
   )
   const pages = resp.items
+  const [template, ...extra] = pages
+  if (template === undefined) return { template: null, duplicateWarning: null }
   const duplicateWarning =
-    pages.length > 1
-      ? `Multiple journal templates found (${pages.length}). Using "${pages[0]?.content ?? pages[0]?.id}". ` +
+    extra.length > 0
+      ? `Multiple journal templates found (${pages.length}). Using "${template.content ?? template.id}". ` +
         'Remove the journal-template property from extra pages to avoid ambiguity.'
       : null
-  return { template: pages[0] ?? null, duplicateWarning }
+  return { template, duplicateWarning }
 }
 
 /**
@@ -157,7 +159,7 @@ type LegacyResolver = (arg: string | null, now: Date, ctx: LegacyTemplateContext
  * `fallback` (verbatim, never throwing) when the format is empty or invalid.
  */
 function formatWithFallback(date: Date, userFormat: string | null, fallback: string): string {
-  if (userFormat == null || userFormat.length === 0) return fallback
+  if (userFormat == null) return fallback
   try {
     // A user FORMAT string can carry textual month/weekday tokens
     // (`<% today: MMMM d, yyyy %>`), so it must resolve through the same
@@ -165,8 +167,8 @@ function formatWithFallback(date: Date, userFormat: string | null, fallback: str
     const out = formatDateFns(date, toDateFnsPattern(userFormat), {
       locale: getDateLocale(),
     })
-    // `date-fns/format` can return '' for a pathological pattern; treat that
-    // as a failure and fall back so a token never silently vanishes.
+    // An empty format, and a pathological pattern, format to ''; fall back so a
+    // token never silently vanishes.
     return out.length > 0 ? out : fallback
   } catch {
     return fallback
@@ -232,7 +234,7 @@ const LEGACY_RESOLVERS: Readonly<Record<string, LegacyResolver>> = {
  */
 function resolveLegacyToken(body: string, now: Date, ctx: LegacyTemplateContext): string | null {
   // Collapse internal whitespace so `page  title` === `page title`.
-  const normalized = body.trim().replace(/\s+/g, ' ')
+  const normalized = body.replace(/\s+/g, ' ')
 
   // Split off an optional `:FORMAT` on the FIRST colon so the format may
   // itself contain colons (e.g. a `HH:mm` time format).
@@ -293,7 +295,7 @@ export function expandTemplateVariables(content: string, context: LegacyTemplate
 function isRecordingPlaceholder(content: string | null): boolean {
   if (content == null) return false
   const m = /^<%([\s\S]*)%>$/.exec(content.trim())
-  return m?.[1]?.trim().toLowerCase() === 'recording'
+  return String(m?.[1]).trim().toLowerCase() === 'recording'
 }
 
 /**
@@ -335,11 +337,10 @@ function copiedProperties(
  * position order: `load_page_subtree` documents its row order as not
  * load-bearing.
  */
-function sortedChildrenByParent(descendants: readonly BlockRow[]): Map<string, BlockRow[]> {
-  const childrenByParent = new Map<string, BlockRow[]>()
+function sortedChildrenByParent(descendants: readonly BlockRow[]): Map<string | null, BlockRow[]> {
+  const childrenByParent = new Map<string | null, BlockRow[]>()
   for (const block of descendants) {
     const pid = block.parent_id
-    if (pid == null) continue
     const siblings = childrenByParent.get(pid)
     if (siblings) siblings.push(block)
     else childrenByParent.set(pid, [block])
@@ -494,10 +495,8 @@ export async function insertTemplateBlocks(
   const { blocks: created, op_refs } = unwrap(await commands.createBlocksBatch(specs))
   context?.onOpRefs?.(op_refs)
   const ids = created.map((row) => row.id)
-  if (cursorIndex !== null) {
-    const cursorId = ids[cursorIndex]
-    if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
-  }
+  const cursorId = ids.find((_, index) => index === cursorIndex)
+  if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
   return ids
 }
 
@@ -516,8 +515,7 @@ export async function deleteSpaceTextJournalTemplates(spaceIds: string[]): Promi
   try {
     const propertiesBySpace = unwrap(await commands.getBatchProperties(spaceIds))
     for (const spaceId of spaceIds) {
-      const properties = propertiesBySpace[spaceId] ?? []
-      if (properties.some((p) => p.key === SPACE_TEXT_JOURNAL_TEMPLATE_KEY)) {
+      if (propertiesBySpace[spaceId]?.some((p) => p.key === SPACE_TEXT_JOURNAL_TEMPLATE_KEY)) {
         unwrap(await commands.deleteProperty(spaceId, SPACE_TEXT_JOURNAL_TEMPLATE_KEY))
       }
     }

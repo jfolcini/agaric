@@ -162,8 +162,8 @@ export function parseInlineProperties(content: string): InlinePropertyLine[] {
       if (closesFence(trimmed, fence)) fence = null
       continue
     }
+    // An opener line falls through: no key starts with a backtick or a tilde.
     fence = FENCE_OPEN.exec(trimmed)?.[1] ?? null
-    if (fence !== null) continue
     const sepIndex = trimmed.search(/::[ \t]/)
     if (sepIndex === -1) continue
     const key = trimmed.slice(0, sepIndex).trim()

@@ -522,7 +522,7 @@ const SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE: PreferenceDefinition<bool
   version: 1,
   defaultValue: false,
   parse: (raw) => raw === 'true',
-  serialize: () => 'true',
+  serialize: (value) => String(value),
 }
 
 /**
@@ -1531,6 +1531,26 @@ const EDIT_MODE_PREFERENCE: PreferenceDefinition<EditMode> = {
   serialize: identity,
 }
 
+/** What the app shows when it starts. */
+export const STARTUP_VIEWS = ['last', 'today', 'stream', 'agenda'] as const
+
+export type StartupView = (typeof STARTUP_VIEWS)[number]
+
+/**
+ * `agaric:startup-view` — Settings › General › *Open on startup*: `last`
+ * restores the view, page and journal date the app was closed on; the others
+ * open the journal on today in that mode. Unknown values read as `last`.
+ */
+const STARTUP_VIEW_PREFERENCE: PreferenceDefinition<StartupView> = {
+  key: 'agaric:startup-view',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'last',
+  parse: (raw) =>
+    (STARTUP_VIEWS as readonly string[]).includes(raw) ? (raw as StartupView) : 'last',
+  serialize: identity,
+}
+
 /**
  * Central registry of every localStorage-backed app preference. New keys go
  * here (see module docstring) so preferences stay discoverable in one place.
@@ -1579,4 +1599,5 @@ export const PREFERENCES = {
   imageCollapse: IMAGE_COLLAPSE_PREFERENCE,
   pageSourceDraft: PAGE_SOURCE_DRAFT_PREFERENCE,
   editMode: EDIT_MODE_PREFERENCE,
+  startupView: STARTUP_VIEW_PREFERENCE,
 } as const

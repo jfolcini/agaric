@@ -15,12 +15,25 @@ import { formatErrorForDisplay } from '@/lib/error-display'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { getLogBackendSink } from '@/lib/logger-transport'
+import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { prefetchPageSubtree } from '@/lib/prefetch-page-subtree'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 
 type BootState = 'booting' | 'ready' | 'error'
+
+/**
+ * Settings › General › *Open on startup*: anything but `last` replaces the
+ * restored view with the journal on today in the chosen mode. Runs before the
+ * journal prefetch, so the prefetch reads the view the app will show.
+ */
+function applyStartupView(): void {
+  const startup = readPreference(PREFERENCES.startupView)
+  if (startup === 'last') return
+  useJournalStore.getState().navigateToDate(new Date(), startup === 'today' ? 'daily' : startup)
+  useNavigationStore.getState().setView('journal')
+}
 
 /**
  * Start the first journal view's fetches alongside `list_spaces` instead of a
@@ -80,6 +93,7 @@ export const useBootStore = create<BootStore>((set) => ({
   error: null,
   boot: async () => {
     // `refreshAvailableSpaces` never rejects; it records a hard failure instead.
+    applyStartupView()
     prefetchBootJournal()
     await useSpaceStore.getState().refreshAvailableSpaces()
     const outcome = useSpaceStore.getState().lastRefreshOutcome

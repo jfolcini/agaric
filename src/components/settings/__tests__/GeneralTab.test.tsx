@@ -1,5 +1,5 @@
 /**
- * Tests for GeneralTab: render, a11y, and its language Select.
+ * Tests for GeneralTab: render, a11y, its language Select and its startup-view Select.
  *
  * The week-start and journal-date-format controls are covered through
  * `SettingsView.test.tsx`, and the launch-on-login row there and in
@@ -17,7 +17,7 @@ import { axe } from 'vitest-axe'
 
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { i18n, t } from '@/lib/i18n'
-import { PREFERENCES, writePreference } from '@/lib/preferences'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
 
 const LANGUAGE_KEY = 'agaric-language'
@@ -30,12 +30,13 @@ afterEach(async () => {
 })
 
 describe('GeneralTab', () => {
-  it('renders language, week start, journal date format and journal template, in that order', () => {
+  it('renders language, startup view, week start, journal date format and journal template, in that order', () => {
     render(<GeneralTab />)
 
     const ids = screen.getAllByRole('combobox').map((select) => select.id)
     expect(ids).toEqual([
       'language-select',
+      'startup-view-select',
       'week-start-select',
       'journal-date-format-select',
       'journal-template-select',
@@ -55,6 +56,23 @@ describe('GeneralTab', () => {
     await user.click(screen.getByRole('button', { name: t('settings.templatesOpen') }))
 
     expect(useNavigationStore.getState().currentView).toBe('templates')
+  })
+})
+
+describe('GeneralTab startup view', () => {
+  it('defaults to where the app left off', () => {
+    render(<GeneralTab />)
+    expect(screen.getByLabelText(t('settings.startupViewLabel'))).toHaveValue('last')
+  })
+
+  it('choosing the journal stream persists it', async () => {
+    const user = userEvent.setup()
+    render(<GeneralTab />)
+
+    await user.selectOptions(screen.getByLabelText(t('settings.startupViewLabel')), 'stream')
+
+    expect(readPreference(PREFERENCES.startupView)).toBe('stream')
+    expect(screen.getByLabelText(t('settings.startupViewLabel'))).toHaveValue('stream')
   })
 })
 

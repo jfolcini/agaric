@@ -7,71 +7,34 @@
 # Add entries in the PR that proves the equivalence: paste the survivor-block ids into
 # `node scripts/file-mutation-survivors.mjs --accept` (stdin) and append the output.
 # An entry whose line text no longer exists is inert; the filer logs how many matched nothing.
-frontend	src/editor/page-mode/page-attachments.ts	ConditionalExpression	63	1	this.held = new Map(Object.entries(rows).filter(([, list]) => list.length > 0))
-frontend	src/editor/page-mode/page-attachments.ts	EqualityOperator	63	1	this.held = new Map(Object.entries(rows).filter(([, list]) => list.length > 0))
-frontend	src/editor/page-mode/page-attachments.ts	MethodExpression	21	1	this.held = new Map(Object.entries(rows).filter(([, list]) => list.length > 0))
-frontend	src/editor/page-mode/page-block-ids.ts	BooleanLiteral	5	1	if (!remote && !structural && !takesIds(transactions)) return null
-frontend	src/editor/page-mode/page-block-ids.ts	BooleanLiteral	75	1	if (slice === undefined || from === undefined || to === undefined) return false
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	1	1	doc.resolve(from).index(0) !== doc.resolve(to).index(0) || holdsPageBlock(slice.content, type)
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	1	1	rules !== null && transactions.some(isHistoryTransaction)
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	27	1	if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	28	1	if (slice === undefined || from === undefined || to === undefined) return false
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	38	1	const atStart = $from.depth === 2 && $from.index(1) === 0 && $from.parentOffset === 0
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	46	1	const structural = transactions.some((tr) => tr.docChanged && changesBlocks(tr, type))
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	50	1	if (slice === undefined || from === undefined || to === undefined) return false
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
+# #6107 page-collapse: `true` and `<` arms: a split leaves a collapsed cursor in a block it made, never a selection running past those blocks or ending on the boundary after them; the `false` and `>` arms share these keys and are killed by the Enter tests' caret
+# #6107 page-collapse: `>` arm: the cursor a split leaves is in a block it made, never on the boundary before it; the `<` arm shares this key and is killed by 'goes after what it hides, and the cursor stays where it was'
+# #6107 page-collapse: the key's text only names the plugin for lookup by string (tiptap's unregisterPlugin('pageCollapse')), which no code does; every reader holds `pageCollapseKey`. Tried: grep for the string and for unregisterPlugin; no test can see the text change.
+# #6107 page-collapse: tiptap reads an extension's name only for its storage, commands or a lookup by name; this one has none and pageModeExtensions passes it by reference. Only page-mode-surface-parity.test.tsx compares the text, outside this module's mutation scope.
+# #7040 page-collapse: the expand meta is set and read only through the `EXPAND` constant, so its text names nothing another reader could match.
+# #7040 page-collapse: a page block's content is `block+` (`page-document.ts`), so `firstChild` is never null and the `?.` only satisfies its type.
+# #7040 page-collapse: `false` arm: each transaction that carries the expand meta re-lays the page another way, a move or drop by changing the blocks, a split's `keepHidden` by taking the caret out of the reveal. The arm keeps the plugin right for a transaction that only expands.
+# #6108 page-gutter: the frame is out of the document until place() inserts it, which unhides it
+# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
+# #6108 page-gutter: re-placing the same block re-applies the same attributes; the grip is never hidden while it has a block
+# #6108 page-gutter: blockId is null only while the frame is hidden (display:none), when no click reaches the button; the guard is for the type
+# #6108 page-gutter: inserting the frame where it already is leaves the DOM as it was
+# #6108 page-gutter: redrawing the same fold draws the same chevron on the same button
+# #6108 page-gutter: `true` arm only, cancelAnimationFrame(null) is a no-op; the `false` arm shares this key and is killed by 'stays hidden when the pointer leaves within the frame it moved in'
+# #6108 page-gutter: element is non-null whenever shown is, and show(null) from null returns at the guard
+# #6108 page-gutter: block is null only while the frame is hidden (display:none), when no press or click reaches it; the chain is for the type
+# #6108 page-gutter: every sender and listener reads the constant, so its text is never compared
+# #6108 page-gutter: index.css matches the attribute's presence, not its value
+# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
+# #6108 page-gutter: a leave listener left on after destroy() hides a frame already out of the document
 frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (!holdsPageBlock(slice.content, type)) return false
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (id !== null) known.add(id)
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (!remote && !structural && !takesIds(transactions)) return null
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	53	1	if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	62	1	const atStart = $from.depth === 2 && $from.index(1) === 0 && $from.parentOffset === 0
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	8	1	return rule === null || kept.has(rule) ? null : rule
-frontend	src/editor/page-mode/page-block-ids.ts	LogicalOperator	46	1	const structural = transactions.some((tr) => tr.docChanged && changesBlocks(tr, type))
-frontend	src/editor/page-mode/page-block-ids.ts	LogicalOperator	5	1	if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
-frontend	src/editor/page-mode/page-block-ids.ts	OptionalChaining	53	1	if (attr !== undefined && pos !== undefined) return doc.nodeAt(pos)?.type === type
 frontend	src/editor/page-mode/page-block-ids.ts	StringLiteral	46	1	export const pageBlockIdsKey = new PluginKey('pageBlockIds')
 frontend	src/editor/page-mode/page-block-ids.ts	StringLiteral	7	1	name: 'pageBlockIds',
-# #6107 page-collapse: `true` and `<` arms: a split leaves a collapsed cursor in a block it made, never a selection running past those blocks or ending on the boundary after them; the `false` and `>` arms share these keys and are killed by the Enter tests' caret
-frontend	src/editor/page-mode/page-collapse.ts	ConditionalExpression	23	1	if (anchor >= from && caret <= to) {
-frontend	src/editor/page-mode/page-collapse.ts	EqualityOperator	23	1	if (anchor >= from && caret <= to) {
-# #6107 page-collapse: `>` arm: the cursor a split leaves is in a block it made, never on the boundary before it; the `<` arm shares this key and is killed by 'goes after what it hides, and the cursor stays where it was'
-frontend	src/editor/page-mode/page-collapse.ts	EqualityOperator	5	1	if (anchor >= from && caret <= to) {
-# #6107 page-collapse: the key's text only names the plugin for lookup by string (tiptap's unregisterPlugin('pageCollapse')), which no code does; every reader holds `pageCollapseKey`. Tried: grep for the string and for unregisterPlugin; no test can see the text change.
 frontend	src/editor/page-mode/page-collapse.ts	StringLiteral	61	1	export const pageCollapseKey = new PluginKey<CollapseState>('pageCollapse')
-# #6107 page-collapse: tiptap reads an extension's name only for its storage, commands or a lookup by name; this one has none and pageModeExtensions passes it by reference. Only page-mode-surface-parity.test.tsx compares the text, outside this module's mutation scope.
 frontend	src/editor/page-mode/page-collapse.ts	StringLiteral	7	1	name: 'pageCollapse',
-# #7040 page-collapse: the expand meta is set and read only through the `EXPAND` constant, so its text names nothing another reader could match.
-frontend	src/editor/page-mode/page-collapse.ts	StringLiteral	16	1	const EXPAND = 'pageCollapseExpand'
-# #7040 page-collapse: a page block's content is `block+` (`page-document.ts`), so `firstChild` is never null and the `?.` only satisfies its type.
-frontend	src/editor/page-mode/page-collapse.ts	OptionalChaining	8	1	return first?.type.name === 'heading' ? (first.attrs['level'] as number) : null
-# #7040 page-collapse: `false` arm: each transaction that carries the expand meta re-lays the page another way, a move or drop by changing the blocks, a split's `keepHidden` by taking the caret out of the reveal. The arm keeps the plugin right for a transaction that only expands.
-frontend	src/editor/page-mode/page-collapse.ts	ConditionalExpression	1	1	expanded !== undefined ||
-# #6108 page-gutter: the frame is out of the document until place() inserts it, which unhides it
-frontend	src/editor/page-mode/page-gutter.ts	BooleanLiteral	18	1	element.hidden = true
-# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
-frontend	src/editor/page-mode/page-gutter.ts	BooleanLiteral	64	1	this.view.dom.removeEventListener('mousedown', this.pressLane, true)
-# #6108 page-gutter: re-placing the same block re-applies the same attributes; the grip is never hidden while it has a block
-frontend	src/editor/page-mode/page-gutter.ts	ConditionalExpression	5	1	if (block !== this.block) {
-# #6108 page-gutter: blockId is null only while the frame is hidden (display:none), when no click reaches the button; the guard is for the type
-frontend	src/editor/page-mode/page-gutter.ts	ConditionalExpression	5	1	if (blockId === null) return
-# #6108 page-gutter: inserting the frame where it already is leaves the DOM as it was
-frontend	src/editor/page-mode/page-gutter.ts	ConditionalExpression	5	1	if (element.parentElement !== view.dom.parentElement) view.dom.after(element)
-# #6108 page-gutter: redrawing the same fold draws the same chevron on the same button
-frontend	src/editor/page-mode/page-gutter.ts	ConditionalExpression	5	1	if (fold === this.shown) return
-# #6108 page-gutter: `true` arm only, cancelAnimationFrame(null) is a no-op; the `false` arm shares this key and is killed by 'stays hidden when the pointer leaves within the frame it moved in'
-frontend	src/editor/page-mode/page-gutter.ts	ConditionalExpression	5	1	if (this.frame !== null) cancelAnimationFrame(this.frame)
-# #6108 page-gutter: element is non-null whenever shown is, and show(null) from null returns at the guard
-frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	1	1	this.element?.remove()
-# #6108 page-gutter: block is null only while the frame is hidden (display:none), when no press or click reaches it; the chain is for the type
-frontend	src/editor/page-mode/page-gutter.ts	OptionalChaining	8	1	return this.block?.getAttribute('data-page-block-id') ?? null
-# #6108 page-gutter: every sender and listener reads the constant, so its text is never compared
+frontend	src/editor/page-mode/page-gutter.ts	ObjectLiteral	55	1	view.dom.addEventListener('pointerleave', this.leave, { signal })
 frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	26	1	export const GRIP_MENU = 'page-grip-menu'
-# #6108 page-gutter: index.css matches the attribute's presence, not its value
-frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	29	1	block.setAttribute(GRIP_ON, '')
-# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
-frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	35	1	this.view.dom.removeEventListener('mousedown', this.pressLane, true)
-# #6108 page-gutter: a leave listener left on after destroy() hides a frame already out of the document
-frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	35	1	this.view.dom.removeEventListener('pointerleave', this.leave)
+frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
 frontend	src/editor/page-mode/page-lists.ts	ArrowFunction	19	1	const sameItems = (a: readonly OutlineItem[], b: readonly OutlineItem[]): boolean =>
 frontend	src/editor/page-mode/page-lists.ts	CallExpression	21	1	if (set.size === 0) this.listeners.delete(id)
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	26	1	if (pickerOpen(state) || id === null) return false
@@ -111,33 +74,7 @@ frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	53	1	(item, i) => i
 frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	84	1	(item, i) => item.id === b[i]?.id && item.depth === b[i]?.depth && item.marked === b[i]?.marked,
 frontend	src/editor/page-mode/page-lists.ts	StringLiteral	24	1	id: blockIdOf(node) ?? '',
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id === null || lists.styleOf(id) === 'none' || docShowsListMarker(node)) return
-frontend	src/editor/page-mode/page-properties.ts	BooleanLiteral	30	1	if (text === written) return true
-frontend	src/editor/page-mode/page-properties.ts	BooleanLiteral	8	1	return true
-frontend	src/editor/page-mode/page-properties.ts	ConditionalExpression	5	1	if (shown.length > 0) this.shown.set(id, shown)
-frontend	src/editor/page-mode/page-properties.ts	EqualityOperator	5	1	if (shown.length > 0) this.shown.set(id, shown)
-frontend	src/editor/page-mode/page-properties.ts	StringLiteral	34	1	const before = loaded === null ? '' : serialize(blockDocJson(loaded))
-frontend	src/editor/page-mode/page-rendered.ts	ConditionalExpression	31	1	if (first?.isText !== true || first.text?.trimStart().startsWith('{{') !== true) return null
-frontend	src/editor/page-mode/page-rendered.ts	ConditionalExpression	5	1	if (first?.isText !== true || first.text?.trimStart().startsWith('{{') !== true) return null
-frontend	src/editor/page-mode/page-rendered.ts	EqualityOperator	37	1	const past = view.state.doc.resolve(arrow.dir > 0 ? $head.after() : $head.before())
-frontend	src/editor/page-mode/page-rendered.ts	OptionalChaining	15	1	const first = node.firstChild?.firstChild
-frontend	src/editor/page-mode/page-rendered.ts	OptionalChaining	31	1	if (first?.isText !== true || first.text?.trimStart().startsWith('{{') !== true) return null
-frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	66	1	if (first?.isText !== true || first.text?.trimStart().startsWith('{{') !== true) return null
-frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
-frontend	src/editor/page-mode/page-save.ts	ArrayDeclaration	27	1	const atDepth: string[] = []
-frontend	src/editor/page-mode/page-save.ts	ArrayDeclaration	28	1	const previous: number[] = []
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	18	1	const markdown = id === null ? undefined : content.get(id)
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (anchor === null) return 0
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (at !== -1) children.splice(at, 1)
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (id !== null && markdown !== undefined) saved.set(id, { node, markdown })
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (id === null) return
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (parentId === undefined) return
-frontend	src/editor/page-mode/page-save.ts	ConditionalExpression	5	1	if (restoring !== undefined && restored.has(restoring)) {
 # #5962 page-save: `start <= shorter` steps past `shorter` only when both texts end there, equal, and losesText is false either way; the `>=` variant shares this key and is killed
-frontend	src/editor/page-mode/page-save.ts	EqualityOperator	8	1	while (start < shorter && was[start] === now[start]) start += 1
-frontend	src/editor/page-mode/page-save.ts	LogicalOperator	52	2	const content = new Map(rows.map((row) => [row.id, row.content ?? '']))
-frontend	src/editor/page-mode/page-save.ts	ObjectLiteral	21	1	state.saved.set(up, { node: null, markdown: content.get(up) as string })
-frontend	src/editor/page-mode/page-save.ts	StringLiteral	67	2	const content = new Map(rows.map((row) => [row.id, row.content ?? '']))
-frontend	src/editor/page-mode/page-tags.ts	BooleanLiteral	8	1	return true
 frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	27	1	properties: id === null ? [] : this.tasks.propertiesOf(id),
 frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	28	1	attachments: id === null ? [] : this.tasks.attachmentsOf(id),
 # #5964 page-tasks: commitPageTask's edit callback resolves `true` only into what commitCheckboxState returns, which commitPageTask discards; the store, the API calls and the checkbox are the same either way
@@ -182,90 +119,10 @@ frontend	src/editor/token-ids.ts	ConditionalExpression	12	1	} else if (kept !== 
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.end > end) end = r.end
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.start < start) start = r.start
-# page-blocks-move: a null parent (the page root) is no block, so neither the includes nor the descendant check can match it
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent == null) return false
-# page-blocks-move reconcileBatchMove: a placeholder row is no object with an id, so buildFlatTree reaches nothing through it
-frontend	src/stores/page-blocks-move.ts	ArrayDeclaration	33	1	const updatedBag: FlatBlock[] = []
 # agenda-sort groupByDate: Overdue is the first group built (the pass is date-ascending and lists the special groups first), so a key comparing equal to every other leaves it first, where its rank puts it
 frontend	src/lib/agenda-sort.ts	ArrayDeclaration	10	1	Overdue: [GROUP_RANK.beforeDates, null],
 # block-tree-ops serializeSingleBlock: `serialize` reads only `doc.content`, never `doc.type`; the literal is there for the `DocNode` type
 frontend	src/lib/block-tree-ops.ts	StringLiteral	26	1	return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
-frontend	src/lib/enex-import.ts	ArithmeticOperator	39	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
-frontend	src/lib/enex-import.ts	ArrayDeclaration	29	1	const mediaRefs: string[] = []
-frontend	src/lib/enex-import.ts	BooleanLiteral	76	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
-frontend	src/lib/enex-import.ts	ConditionalExpression	5	1	if (cp !== undefined && cp >= 0x20) out += ch
-frontend	src/lib/enex-import.ts	ConditionalExpression	5	1	if (trimmed.length === 0) return ''
-frontend	src/lib/enex-import.ts	ConditionalExpression	8	1	return name === 'td' || name === 'th'
-frontend	src/lib/enex-import.ts	EqualityOperator	17	1	for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296)
-frontend	src/lib/enex-import.ts	EqualityOperator	17	1	for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-frontend	src/lib/enex-import.ts	MethodExpression	15	1	const cells = Array.from(tr.children).filter((c) => {
-frontend	src/lib/enex-import.ts	MethodExpression	17	1	const trimmed = enml.trim()
-frontend	src/lib/enex-import.ts	MethodExpression	5	1	if (texts.some((t) => t.length > 0)) rows.push(texts.join(' / '))
-# #4815 enex-import: the `<tr>` querySelector found under the table always has a parent; the chain is for the type
-frontend	src/lib/enex-import.ts	OptionalChaining	12	1	} else if (first.parentElement?.localName !== 'thead') {
-frontend	src/lib/enex-import.ts	OptionalChaining	14	1	const mime = res.querySelector('mime')?.textContent?.trim() ?? 'application/octet-stream'
-frontend	src/lib/enex-import.ts	OptionalChaining	14	1	.map((el) => el.textContent?.trim() ?? '')
-frontend	src/lib/enex-import.ts	Regex	13	1	candidate = /\.[^./\\]+$/.test(fileName) ? fileName : `${fileName}.${ext}`
-frontend	src/lib/enex-import.ts	Regex	21	1	return text.replace(/\s+/g, ' ').replace(/\|/g, '/').trim()
-frontend	src/lib/enex-import.ts	Regex	48	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]+/gi, '').toLowerCase()
-# #4815 enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
-frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('enmlTableCell', {
-frontend	src/lib/enex-import.ts	StringLiteral	36	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]+/gi, '').toLowerCase()
-frontend	src/lib/enex-import.ts	StringLiteral	40	1	.map((el) => el.textContent?.trim() ?? '')
-frontend	src/lib/enex-import.ts	StringLiteral	56	1	(_match, index: string) => mediaRefs[Number(index)] ?? '',
-frontend	src/lib/enex-import.ts	StringLiteral	59	1	const base = name.replace(/\\/g, '/').split('/').pop() ?? ''
-frontend	src/lib/enex-import.ts	StringLiteral	60	1	const htmlDoc = document.implementation.createHTMLDocument('')
-frontend	src/lib/enex-import.ts	StringLiteral	66	1	const hash = media.getAttribute('hash')?.trim().toLowerCase() ?? ''
-frontend	src/lib/enex-import.ts	StringLiteral	69	1	const texts = cells.map((c) => normalizeInlineCell(c.textContent ?? ''))
-# #4815 enex-import: an element's `textContent` is never null
-frontend	src/lib/enex-import.ts	StringLiteral	77	1	code.textContent = Array.from(block.children, (line) => line.textContent ?? '')
-frontend	src/lib/enex-import.ts	StringLiteral	41	1	? pages.get(nameKey(node.textContent ?? ''))
-frontend	src/lib/enex-import.ts	StringLiteral	42	1	return `[[${page}|${(node.textContent ?? '').trim()}]]`
-frontend	src/lib/enex-import.ts	OptionalChaining	8	1	return parent.querySelector(`:scope > ${path}`)?.textContent?.trim() ?? ''
-# #4815 enex-import: every task-group sentinel index is one `placeTaskGroups` pushed
-frontend	src/lib/enex-import.ts	StringLiteral	55	1	(_match, index: string) => taskRefs[Number(index)] ?? '',
-# #4815 enex-import: the `div[style*=…]` selector matched only divs that carry a `style`
-frontend	src/lib/enex-import.ts	StringLiteral	67	1	const id = /--en-id:\s*([^;]+)/.exec(div.getAttribute('style') ?? '')?.[1]?.trim() ?? ''
-# #4815 enex-import: any fallback href that is not an `evernote:///view/` link is read the same
-frontend	src/lib/enex-import.ts	StringLiteral	56	1	node.nodeName === 'A' && (node.getAttribute('href') ?? '').startsWith(EVERNOTE_NOTE_LINK)
-# #4815 enex-import: the rule's filter ran only when `pageOf` found a page
-frontend	src/lib/enex-import.ts	StringLiteral	45	1	const page = pageOf(node as HTMLElement) ?? ''
-# #4815 enex-import: a sentinel holds `refs.length` at its push, so an extra first entry shifts the index and its lookup alike
-frontend	src/lib/enex-import.ts	ArrayDeclaration	24	1	const refs: string[] = []
-# #4815 enex-import: a match always sets group 1, so the chain only short-circuits at `exec`'s null
-frontend	src/lib/enex-import.ts	OptionalChaining	12	1	const id = /--en-id:\s*([^;]+)/.exec(div.getAttribute('style') ?? '')?.[1]?.trim() ?? ''
-# #4815 enex-import: ENML's only other `href` element, `<area>`, is empty, so its text names no note
-frontend	src/lib/enex-import.ts	ConditionalExpression	1	1	node.nodeName === 'A' && (node.getAttribute('href') ?? '').startsWith(EVERNOTE_NOTE_LINK)
-# #4815 enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
-frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('evernoteNoteLink', {
-# #4815 enex-import: an unknown zone throws a RangeError, as `''` does, and both fall to the local day
-frontend	src/lib/enex-import.ts	StringLiteral	50	1	export function localDate(ms: number, timeZone = ''): string | null {
-frontend	src/lib/enex-import.ts	StringLiteral	42	1	function enexDay(raw: string, timeZone = ''): string | null {
-# #4815 enex-import: `formatToParts` with a year, month and day always returns those three parts
-frontend	src/lib/enex-import.ts	OptionalChaining	32	1	const part = (type: string) => parts.find((p) => p.type === type)?.value
-# #4815 enex-import: `localDate(null)` is null too: `null > 0` is false
-frontend	src/lib/enex-import.ts	ConditionalExpression	8	1	return ms === null ? null : localDate(ms, timeZone)
-# #4815 enex-import: V8's sort reads only whether the comparator is below 0, so the `>` branch's 1 or 0 never changes the order vitest sees
-frontend	src/lib/enex-import.ts	ConditionalExpression	50	1	tasks.sort((a, b) => (a.weight < b.weight ? -1 : a.weight > b.weight ? 1 : 0))
-frontend	src/lib/enex-import.ts	EqualityOperator	50	1	tasks.sort((a, b) => (a.weight < b.weight ? -1 : a.weight > b.weight ? 1 : 0))
-# #4815 enex-import: a task-group sentinel sits alone in its own `<p>`, which Turndown pads with blank lines, so no digit of the text ever touches it
-frontend	src/lib/enex-import.ts	StringLiteral	34	1	const TASK_GROUP_SENTINEL_OPEN = '\uE005'
-frontend	src/lib/enex-import.ts	StringLiteral	35	1	const TASK_GROUP_SENTINEL_CLOSE = '\uE006'
-frontend	src/lib/export-graph.ts	CallExpression	1	1	resolved.set(id, null)
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (id == null) return alt
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (ids.size === 0) return { md, skippedAttachmentIds: [] }
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (!md.includes(ATTACHMENT_REF_SCHEME)) return md
-frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	Regex	29	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	StringLiteral	39	1	const id = parseAttachmentRef(m[3] ?? '')
-frontend	src/lib/graph-neighborhood.ts	ArrayDeclaration	24	1	const next: string[] = []
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	37	1	for (let depth = 0; depth < hops && frontier.length > 0; depth++) {
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	5	1	if (a !== b) set.add(b)
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	5	1	if (hops <= 0) return visited
-frontend	src/lib/graph-neighborhood.ts	EqualityOperator	37	1	for (let depth = 0; depth < hops && frontier.length > 0; depth++) {
-frontend	src/lib/graph-neighborhood.ts	EqualityOperator	5	1	if (hops <= 0) return visited
-frontend	src/lib/history-utils.ts	ConditionalExpression	38	1	return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	49	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	53	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
@@ -294,43 +151,10 @@ frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`unless the host's Un
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	24	1	return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	45	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	73	1	error: { kind: 'invalid', message: err instanceof Error ? err.message : '' },
-frontend	src/lib/jex-import.ts	ArithmeticOperator	8	1	while (offset + BLOCK <= archive.length) {
-frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (c === undefined || c === 0 || c === 0x20) continue
-frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
-frontend	src/lib/jex-import.ts	StringLiteral	26	1	const line = lines[i] ?? ''
-frontend	src/lib/jex-import.ts	StringLiteral	28	1	const id = (props['id'] ?? '').toLowerCase()
-frontend	src/lib/jex-import.ts	StringLiteral	34	1	parentId: (props['parent_id'] ?? '').toLowerCase(),
-frontend	src/lib/jex-import.ts	StringLiteral	36	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase()
-frontend	src/lib/jex-import.ts	StringLiteral	70	1	folders.set(id, { title: firstLine, parentId: (props['parent_id'] ?? '').toLowerCase() })
-frontend	src/lib/search-query/classify-word.ts	ArrayDeclaration	44	1	const quotedOut: Array<[number, number]> = []
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	5	1	if (cursor < input.length) append(cursor, input.length)
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	5	1	if (q[1] <= to) {
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	8	1	while (qi < quotedOrdered.length && (quotedOrdered[qi]?.[1] ?? 0) <= from) {
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	38	1	while (qi < quotedOrdered.length && (quotedOrdered[qi]?.[1] ?? 0) <= from) {
-frontend	src/lib/search-query/serialize.ts	ConditionalExpression	1	1	rest.length === 0 && word?.text === glued && word.kind === 'word' && !word.unclosedQuote
-frontend	src/lib/search-query/tokenize.ts	ConditionalExpression	8	1	return c !== undefined && /\s/.test(c)
-frontend	src/lib/search-query/tokenize.ts	StringLiteral	16	1	assertAdvanced('tokenize/outer', prevOuter, i)
-frontend	src/lib/search-query/tokenize.ts	StringLiteral	16	1	assertAdvanced('tokenize/word', prevInner, i)
-frontend	src/lib/template-utils.ts	ArrayDeclaration	50	1	const properties = propertiesBySpace[spaceId] ?? []
-frontend	src/lib/template-utils.ts	BooleanLiteral	63	1	writePreference(PREFERENCES.spaceTextJournalTemplatesDeleted, true)
-frontend	src/lib/template-utils.ts	ConditionalExpression	27	1	if (userFormat == null || userFormat.length === 0) return fallback
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (pid == null) continue
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null || userFormat.length === 0) return fallback
-frontend	src/lib/template-utils.ts	MethodExpression	20	1	const normalized = body.trim().replace(/\s+/g, ' ')
-frontend	src/lib/template-utils.ts	OptionalChaining	65	1	? `Multiple journal templates found (${pages.length}). Using "${pages[0]?.content ?? pages[0]?.id}". ` +
-frontend	src/lib/template-utils.ts	OptionalChaining	86	1	? `Multiple journal templates found (${pages.length}). Using "${pages[0]?.content ?? pages[0]?.id}". ` +
-rust	agaric-engine/src/loro/engine/mod.rs	replace LoroEngine::init_sibling_ordering with ()	self.tree()
-rust	agaric-engine/src/loro/engine/snapshot.rs	replace > with >= in LoroEngine::reject_unknown_format_version	if v > supported {
-rust	agaric-engine/src/loro/engine/sync.rs	replace > with >= in advance_base	if end_counter > *c {
-rust	agaric-engine/src/loro/engine/sync.rs	replace > with >= in declared_end_vv	.filter_map(|(peer, &counter)| (counter > 0).then_some((*peer, counter)))
-rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::ranked_slot	if (sib_pos, sib_id.as_str()) < (position, block_id) {
-rust	agaric-engine/src/reverse/attachment_ops.rs	replace != with == in build_reverse_add_attachment_from_payload	if row.fs_path != fs_path || row.filename != filename {
-rust	agaric-engine/src/reverse/attachment_ops.rs	replace || with && in build_reverse_add_attachment_from_payload	if row.fs_path != fs_path || row.filename != filename {
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_attachment_batch	let chunk_size = MAX_SQL_PARAMS / ATTACHMENT_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_position_batch	let chunk_size = MAX_SQL_PARAMS / POSITION_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_property_batch	let chunk_size = MAX_SQL_PARAMS / PROPERTY_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_text_batch	let chunk_size = MAX_SQL_PARAMS / TEXT_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in reject_replicated_targets	let chunk_size = MAX_SQL_PARAMS / 2;
+# page-blocks-move reconcileBatchMove: a placeholder row is no object with an id, so buildFlatTree reaches nothing through it
+frontend	src/stores/page-blocks-move.ts	ArrayDeclaration	33	1	const updatedBag: FlatBlock[] = []
+# page-blocks-move: a null parent (the page root) is no block, so neither the includes nor the descendant check can match it
+frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent == null) return false
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	27	1	const atDepth: string[] = []
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	46	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	48	1	const siblings = fresh.children.get(parent) ?? []
@@ -354,100 +178,32 @@ frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	8	1	return s
 frontend	src/editor/page-mode/remote-patch.ts	EqualityOperator	5	1	if (overlap > 0) {
 frontend	src/editor/page-mode/remote-patch.ts	LogicalOperator	5	1	if (start === null || end === null) return
 frontend	src/editor/page-mode/remote-patch.ts	MethodExpression	16	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
-frontend	src/lib/jex-import.ts	ArrayDeclaration	31	1	...(noteTagIds.get(noteId) ?? []),
-frontend	src/lib/jex-import.ts	ConditionalExpression	12	1	} else if (props['type_'] === '6') {
-frontend	src/lib/jex-import.ts	StringLiteral	21	1	(props['tag_id'] ?? '').toLowerCase(),
-frontend	src/lib/jex-import.ts	StringLiteral	37	1	const noteId = (props['note_id'] ?? '').toLowerCase()
-# #4816 jex-import: every tag id is lowercased as it is read, so the stand-in 'Stryker was here' (capital S) names no tag and flatMap yields nothing, as [] does
-frontend	src/lib/jex-import.ts	ArrayDeclaration	41	1	const tags = (noteTagIds.get(raw.id) ?? []).flatMap((id) => tagTitles.get(id) ?? [])
-# #3766 vault-import: the null guard only narrows the type; every byPath key is a string, so byPath.get(null) is undefined too
-frontend	src/lib/vault-import.ts	ConditionalExpression	14	1	const file = path === null ? undefined : index.byPath.get(path)
-# #3758 inline-property-parse: a fence opener starts with a backtick or tilde run, which isInlinePropertyKey's alphabet already rejects, so the line is skipped either way
-frontend	src/lib/inline-property-parse.ts	ConditionalExpression	5	1	if (fence !== null) continue
-# #5965 template-utils: group 1 always exists once the placeholder regex matches
-frontend	src/lib/template-utils.ts	OptionalChaining	8	1	return m?.[1]?.trim().toLowerCase() === 'recording'
-# #6437 read-aloud: the counter feeds only the toast id, which stays unique counting down
-frontend	src/lib/speech/read-aloud.ts	AssignmentOperator	1	1	readings += 1
-# #6439 spoken-text: parse() gives every doc, blockquote, list, list item, table and row its content, so each `?? []` fallback here only types an optional field
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	17	1	(row.content ?? [])
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	24	1	return (doc.content ?? [])
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (item.content ?? []).flatMap((child) => blockLines(child, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((child) => blockLines(child, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((item, index) => {
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((item) => listItemLines(item, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	26	1	return (table.content ?? []).map((row) =>
-# #6439 spoken-text: a cell holds at most one paragraph, so neither its `?? []` nor its join separator shows
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	33	1	.map((cell) => (cell.content ?? []).map((p) => inlineText(p.content, ctx)).join(' '))
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	81	1	.map((cell) => (cell.content ?? []).map((p) => inlineText(p.content, ctx)).join(' '))
-# #6439 spoken-text: the stand-in string put in place of the nodes matches no case and returns undefined, which join('') reads as '', as [] does
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	18	1	return (nodes ?? []).map((node) => inlineNodeText(node, ctx)).join('')
-# #6439 spoken-text: an emptied horizontalRule case falls through to blockquote, which gives a node with no content [], as the case does
-frontend	src/lib/speech/spoken-text.ts	BlockStatement	24	1	case 'horizontalRule': {
-frontend	src/lib/speech/spoken-text.ts	ConditionalExpression	1	1	case 'horizontalRule': {
-# #6439 spoken-text: an emptied or unmatched footnote_ref returns undefined, which join('') reads as '', as the case's '' does
-frontend	src/lib/speech/spoken-text.ts	BlockStatement	22	1	case 'footnote_ref': {
-frontend	src/lib/speech/spoken-text.ts	ConditionalExpression	1	1	case 'footnote_ref': {
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	6	1	case 'footnote_ref': {
-# #6439 spoken-text: getPageDisplayName's label is the leaf for an unknown mode as for 'leaf'; only the label is read
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	80	1	return title === null ? t('readAloud.missingPage') : getPageDisplayName(title, 'leaf').label
 # #6435 meeting-dialog: with no space, loadTemplatePages(null) lists nothing, so no stored id can match; the ternary only types readPreference's argument
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	14	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
-# #6435 meeting-dialog: create is reached only through the submit button, disabled while no space is chosen; the guard narrows space_id's type
+# #6435 meeting-dialog: create runs only on the form's submit, which neither the button (disabled while no space is chosen) nor Enter (implicit submission skips a form whose default button is disabled) fires without a space; the guard narrows space_id's type
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	5	1	if (spaceId === null) return
 # #6435 meeting-dialog: a file input's `files` is never null; the `?.` is for the DOM type
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	27	1	onChange={(e) => setAudio(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	32	1	onChange={(e) => setTranscript(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onChange={(e) => setSummaryFile(e.target.files?.[0] ?? null)}
-# #6435 meeting-dialog: a null page title and the stand-in both fail the journal-day regex, so the date is today either way
-frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	31	1	const title = page.content ?? ''
-# #3766 vault-import: a null fileId only adds a null key to ids, which org-import reads only with string ids taken from a link
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
-# #3766 vault-import: orgTitles.get(null) is undefined, as the null branch is; every key is a string
-frontend	src/lib/vault-import.ts	ConditionalExpression	8	1	return target === null ? undefined : orgTitles.get(target)
-# #3766 vault-import: nothing reads a restored file's `type` or `lastModified`; the `VaultFile` IPC payload carries its path and bytes only
-frontend	src/lib/vault-import.ts	ObjectLiteral	45	1	const moved = new File([entry], entry.name, {
-# #3761 serialize: a node whose index equals `index` returned null on the line above, so `>` and `>=` agree
-frontend	src/lib/search-query/serialize.ts	EqualityOperator	8	1	return node.index > index ? { kind: 'token', index: node.index - 1 } : node
-# #6836 classify-word: a quoted token's text keeps its quotes, so it is never `OR` in any case
-frontend	src/lib/search-query/classify-word.ts	ConditionalExpression	8	1	return tok.kind === 'word' && tok.text.toUpperCase() === 'OR'
-# #6836 classify-word: every caller passes indices into `filters` (`filters.keys()` or an AND run of its tree); the `?.` is for the indexed type
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	34	1	const last = run.findLast((i) => filters[i]?.kind === kind)
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	5	1	if (f?.kind !== kind || i === last) continue
-# #3753 export-graph: `{ name: undefined }` and `{}` stringify alike, so the space file is the same bytes
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	...(spaceName === undefined ? {} : { name: spaceName }),
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
-frontend	src/editor/page-mode/page-save.ts	OptionalChaining	49	1	const refs = await api.edit(op.id, op.markdown, state.saved.get(op.id)?.markdown)
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
-frontend	src/editor/page-mode/page-save.ts	OptionalChaining	5	1	if (ops[0]?.kind === 'create') {
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
-frontend	src/editor/page-mode/page-save.ts	EqualityOperator	17	1	for (let i = 0; i < deletes.length; i += MAX_BATCH_BLOCK_IDS) {
 # #5965 template-utils: `ids[null]` is undefined, which the next guard drops; the outer check is for the index type
 frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorIndex !== null) {
 # #5965 template-utils: `create_blocks_batch` returns one row per spec and `cursorIndex` indexes a spec, so the id is always there; the guard is for the indexed type
 frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
 # #5964 page-tasks: a block with no id draws no metadata row whatever its count (`showMetadata` returns on a null id), so the count read for it is never shown
 frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	11	1	refCount: id === null ? 0 : this.tasks.refCountOf(id),
-# #3756 history-utils: with `content` null, `displayPageTitle(null)` tests the string "null", which is no date, and returns null, as the else arm does
-frontend	src/lib/history-utils.ts	ConditionalExpression	8	1	return content !== null && createsPage ? displayPageTitle(content) : content
-# #3763 to-search-filter: the `invalid` case only breaks, and the switch has nothing after it, so dropping or emptying the case changes nothing
+# #5965 template-utils: a null format throws in `toDateFnsPattern`, inside the try whose catch returns the same fallback; the guard narrows the type
+frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null) return fallback
+# #3763 to-search-filter: `invalid` is the one kind that projects to nothing; switch-exhaustiveness-check requires its case, and a case that does nothing is not missed when emptied or unmatched
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	17	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
-# #3766 vault-import: `translateLogseqQueries` touches only lines `QUERY_LINE_RE` matches, a subset of what the pre-check matches; the check only skips reading the pick's tags
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (holdsLogseqQuery(content)) {
-# #3766 vault-import: nothing reads the default `keptQueries`; the one caller that reads the count passes its own
-frontend	src/lib/vault-import.ts	ObjectLiteral	34	1	keptQueries: { count: number } = { count: 0 },
 # #5964 page-tasks: `unwatch` without `watched.delete` leaves a block in `watched` only until the next `pick`, which drops it and unobserves it again; a view watches its own element once, so none is watched again
 frontend	src/editor/page-mode/page-tasks.ts	CallExpression	1	1	this.watched.delete(dom)
-# vault-import: with `{}` the graph-less branch's tags are `undefined`, which `logseqTagPages`'s `tags.has(<lowercase title>)` never matches; its `undefined` title falls through `??` as null does
-frontend	src/lib/vault-import.ts	ObjectLiteral	28	1	if (graph === null) return { tags: [], title: null }
-# vault-import: a graph-less pick's tags reach only `logseqTagPages`'s `tags.has(<lowercase title>)`, which the mutant's mixed-case tag never matches
-frontend	src/lib/vault-import.ts	ArrayDeclaration	36	1	if (graph === null) return { tags: [], title: null }
-# vault-import: `read` is `notes.map(...)` awaited, so `read[index]` exists for every index of `notes`
-frontend	src/lib/vault-import.ts	OptionalChaining	22	1	({ path }, index) => read[index]?.title ?? graph?.titles[index] ?? path.slice(0, -'.md'.length),
-# vault-import: `relPaths` and `titles` are both `notes.map(...)`, so `relPaths[index]` exists for every title
-frontend	src/lib/vault-import.ts	OptionalChaining	17	1	const tagPage = relPaths[index]?.startsWith('pages/') && tagPages.get(title.toLowerCase())
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
 frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
 # html-paste: TipTap reads an extension's name for its storage slot (this one stores nothing), a schema type lookup (null for a plain extension whatever the name) and the duplicate-name warning (every other extension is named, so a lone '' trips none); the one reader in the repo is page-mode-surface-parity.test.tsx's waiver table, which would kill it only as a rename, the vacuous name assertion
@@ -469,9 +225,14 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marke
 # markdown-reveal: nothing looks the plugin key or the extension up by name
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
-# #7307 vault-import: the always-true arm only adds `description: undefined` to a parsed definition, which never leaves this module; its one reader passes `def.description ?? null`, as the absent key does
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
-# export-graph spaceTags: a placeholder row array finds neither key, so a tag missing from the batch answer still reads as having no colour and no keys.
-frontend	src/lib/export-graph.ts	ArrayDeclaration	31	1	const rows = props[tag_id] ?? []
-# vault-import parseTag: the always-true arm only adds `color: undefined`, and restoreTag tests `tag.color !== undefined`, as for the absent key.
-frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),
+# enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
+frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('enmlTableCell', {
+frontend	src/lib/enex-import.ts	StringLiteral	12	1	td.addRule('evernoteNoteLink', {
+# enex-import: a missing hash and the stand-in both name no resource, since every key is a 32-character MD5 hex digest
+frontend	src/lib/enex-import.ts	StringLiteral	66	1	const hash = media.getAttribute('hash')?.trim().toLowerCase() ?? ''
+# enex-import: happy-dom's XML parse accepts a declaration after a newline, which a browser's rejects, so no vitest run sees the trim
+frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(enml.trim())
+# vault-import: the always-true arm only adds a null key, and `orgToMarkdown` looks ids up only by the strings a link holds
+frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
+# jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
+frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null

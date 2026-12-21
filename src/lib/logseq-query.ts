@@ -367,9 +367,6 @@ export function logseqTagNames(content: string): string[] {
   return names
 }
 
-/** Whether `content` may hold a macro this module reads. */
-export const holdsLogseqQuery = (content: string): boolean => /\{\{query\s/i.test(content)
-
 /**
  * `content` with each line that is one Logseq `{{query …}}` macro, outside a
  * code fence, translated or, with no equivalent, kept in a code block of
