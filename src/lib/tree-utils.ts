@@ -258,7 +258,8 @@ export function selectionRuns(
   const nextSiblingId = (id: string): string | null => {
     const i = indexById.get(id) as number
     const depth = (items[i] as TreeItem).depth
-    for (const item of items.slice(i + 1)) {
+    for (let j = i + 1; j < items.length; j++) {
+      const item = items[j] as TreeItem
       if (item.depth < depth) return null
       if (item.depth === depth) return item.id
     }

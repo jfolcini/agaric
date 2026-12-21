@@ -446,6 +446,8 @@ frontend	src/lib/vault-import.ts	ArrayDeclaration	36	1	if (graph === null) retur
 frontend	src/lib/vault-import.ts	OptionalChaining	22	1	({ path }, index) => read[index]?.title ?? graph?.titles[index] ?? path.slice(0, -'.md'.length),
 # vault-import: `relPaths` and `titles` are both `notes.map(...)`, so `relPaths[index]` exists for every title
 frontend	src/lib/vault-import.ts	OptionalChaining	17	1	const tagPage = relPaths[index]?.startsWith('pages/') && tagPages.get(title.toLowerCase())
+# #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
+frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
 # html-paste: TipTap reads an extension's name for its storage slot (this one stores nothing), a schema type lookup (null for a plain extension whatever the name) and the duplicate-name warning (every other extension is named, so a lone '' trips none); the one reader in the repo is page-mode-surface-parity.test.tsx's waiver table, which would kill it only as a rename, the vacuous name assertion
 frontend	src/editor/extensions/html-paste.ts	StringLiteral	7	1	name: 'htmlPaste',
 # page-keys: outdentIds' ids are the document's own (withSections keeps only ids in its outline), so treeRows always has the row; `find` is typed `T | undefined`, so dropping the `?.` takes a cast
