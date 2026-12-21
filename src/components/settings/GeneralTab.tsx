@@ -1,7 +1,7 @@
 /**
- * GeneralTab — language, week start, journal date format, the journal
- * stream's display switches, the space's journal template, the way into the
- * Templates view, and the desktop-only launch-on-login row.
+ * GeneralTab — language, the startup view, week start, journal date format,
+ * the journal stream's display switches, the space's journal template, the way
+ * into the Templates view, and the desktop-only launch-on-login row.
  *
  * Each preference goes through its shared localStorage-backed hook; the
  * AutostartRow owns its own state + IPC.
@@ -38,7 +38,7 @@ import {
   PSEUDO_LOCALE,
   SUPPORTED_LOCALES,
 } from '@/lib/i18n/locales'
-import { PREFERENCES, usePreference } from '@/lib/preferences'
+import { PREFERENCES, STARTUP_VIEWS, type StartupView, usePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
 
 // Each journal date-format preset maps to an i18n label key.
@@ -48,6 +48,13 @@ const JOURNAL_DATE_FORMAT_LABELS: Record<JournalDateFormat, string> = {
   'MMMM d, yyyy': 'settings.journalDateFormatLong',
   'dd/MM/yyyy': 'settings.journalDateFormatSlash',
   'EEE, MMM d': 'settings.journalDateFormatWeekday',
+}
+
+const STARTUP_VIEW_LABELS: Record<StartupView, string> = {
+  last: 'settings.startupViewLast',
+  today: 'settings.startupViewToday',
+  stream: 'settings.startupViewStream',
+  agenda: 'journal.agendaTab',
 }
 
 // The trigger fills a phone row; from `sm` up it sits beside the label at a
@@ -73,6 +80,7 @@ export function GeneralTab(): React.ReactElement {
   // DISPLAY-ONLY journal date format. The stored journal page content
   // stays ISO `yyyy-MM-dd`; this only changes how titles are rendered.
   const { journalDateFormat, setJournalDateFormat } = useJournalDateFormat()
+  const [startupView, setStartupView] = usePreference(PREFERENCES.startupView)
   const [streamHideEmptyDays, setStreamHideEmptyDays] = usePreference(
     PREFERENCES.streamHideEmptyDays,
   )
@@ -123,6 +131,32 @@ export function GeneralTab(): React.ReactElement {
                 // `lang` so a screen reader voices "Español" as Spanish.
                 <SelectItem key={tag} value={tag} lang={tag}>
                   {LOCALES[tag].nativeName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingRow>
+
+        <SettingRow
+          label={t('settings.startupViewLabel')}
+          controlId="startup-view-select"
+          description={t('settings.startupViewHelp')}
+        >
+          <Select
+            value={startupView}
+            onValueChange={(value) => setStartupView(value as StartupView)}
+          >
+            <SelectTrigger
+              id="startup-view-select"
+              className={SELECT_TRIGGER_WIDTH}
+              aria-describedby={settingDescriptionId('startup-view-select')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STARTUP_VIEWS.map((view) => (
+                <SelectItem key={view} value={view}>
+                  {t(STARTUP_VIEW_LABELS[view])}
                 </SelectItem>
               ))}
             </SelectContent>
