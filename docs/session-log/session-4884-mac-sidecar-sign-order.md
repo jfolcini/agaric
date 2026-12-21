@@ -4,4 +4,4 @@ The 1.0.11 release failed in its Intel Mac build: `codesign` refused `Agaric.app
 
 The fix lists `agaric-mcp` first again. Only a macOS release build can show it: no PR lane bundles for macOS. The release logs of 1.0.10 (`agaric-mcp`, then `agaric`, signed) and 1.0.11 (`agaric` first, refused) are the green and the red.
 
-Ran: `cargo metadata` for the bin order, and the commit hooks. No Rust suite: no code changed.
+Checked the order by reading `[[bin]]` from the manifest at each tag, as `tauri-cli` 2.13.0's `get_binaries` does; `cargo metadata` prints its own order and cannot show it. Ran the commit hooks. No Rust suite: no code changed.
