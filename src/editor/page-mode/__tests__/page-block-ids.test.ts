@@ -5,27 +5,17 @@
  * remote patch dispatches.
  *
  * Equivalent mutants, accepted:
- * - `changesBlocks` made true more often (a step's `attr` or `pos` check, its
- *   `from` or `to` check, the `nodeAt` test, its `?.`, the same-block test,
- *   `false` → `true`, and `structural` or `!remote` in `appendTransaction`
- *   widened or dropped): each only runs the id rules over a change that moves
- *   no id, which appends nothing. A step with a `pos` and no `attr`, or the
- *   reverse, is not one an editor makes. `from` and `to` come with any `slice`.
- * - `rule === null` in `restoredIds`, `id !== null` where `known` is filled,
- *   and `rules !== null` before `restoredIds`: a `null` is never a held id, and
- *   a peer's patch is never in one pass with a history step.
- * - `$from.index(1) === 0` and `$from.parentOffset === 0` in `handlePaste`: a
- *   block whose start did not move keeps its id by the rules, whatever the
- *   paste set it to.
- * - `!holdsPageBlock` in `handlePaste` made false: the default paste sets the
- *   same marks on the same transaction.
+ * - `!holdsPageBlock` in `handlePaste` made false: a paste of no blocks then
+ *   goes through `pasteKeepingIds`, the same `replaceSelection`, scroll and
+ *   paste metas ProseMirror's own paste writes.
  * - The extension's name and the plugin key's: nothing looks either up.
  */
 
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import { Fragment, type NodeType, Slice } from '@tiptap/pm/model'
+import { Fragment, type Mark, type NodeType, Slice } from '@tiptap/pm/model'
 import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
+import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
@@ -39,8 +29,8 @@ import {
   rowsOf,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
-import { PageBlockIds, pageBlockIdsKey } from '@/editor/page-mode/page-block-ids'
-import { REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
+import { changesBlocks, PageBlockIds, pageBlockIdsKey } from '@/editor/page-mode/page-block-ids'
+import { PAGE_BLOCK, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import { newBlockId } from '@/lib/block-id'
 
 const A = blockId(1)
@@ -964,4 +954,64 @@ describe('the plugin over several transactions', () => {
 
 it('mints ids with newBlockId unless told otherwise', () => {
   expect(PageBlockIds.options.mintId).toBe(newBlockId)
+})
+
+describe('changesBlocks', () => {
+  const blockType = (ed: Editor): NodeType => ed.schema.nodes[PAGE_BLOCK] as NodeType
+  const counts = (ed: Editor, tr: Transaction): boolean => changesBlocks(tr, blockType(ed))
+
+  it('counts a step across blocks, one bringing blocks in, and a block’s attribute', () => {
+    const ed = build([
+      [A, 0, 'one'],
+      [B, 0, 'two'],
+    ])
+    const { state } = ed
+
+    expect(counts(ed, state.tr.delete(posIn(ed, 0, 2), posIn(ed, 1, 1)))).toBe(true)
+    expect(counts(ed, state.tr.insert(posIn(ed, 0, 1), state.doc.child(1).content))).toBe(false)
+    expect(counts(ed, state.tr.insert(state.doc.content.size, state.doc.child(1)))).toBe(true)
+    expect(counts(ed, state.tr.setNodeAttribute(0, 'depth', 1))).toBe(true)
+  })
+
+  it('does not count typing, a mark, an attribute inside a block, nor the document’s', () => {
+    const ed = build([[A, 0, '# one']])
+    const { state, schema } = ed
+    const bold = schema.marks['bold']?.create() as Mark
+
+    expect(counts(ed, state.tr.insertText('x', posIn(ed, 0, 1)))).toBe(false)
+    expect(counts(ed, state.tr.addMark(posIn(ed, 0, 0), posIn(ed, 0, 2), bold))).toBe(false)
+    expect(counts(ed, state.tr.setNodeAttribute(1, 'level', 2))).toBe(false)
+    expect(counts(ed, state.tr.setDocAttribute('x', 1))).toBe(false)
+    // A node's mark: a position, and no attribute.
+    expect(counts(ed, state.tr.step(new RemoveNodeMarkStep(0, bold)))).toBe(false)
+  })
+})
+
+it('runs no rule for typing: a block the rules would change stays as it is until one does', () => {
+  const ed = build([
+    [A, 0, 'one'],
+    [B, 0, 'two'],
+  ])
+  const plugin = ed.state.plugins.find((p) => p.spec.key === pageBlockIdsKey) as Plugin
+  const bare = ed.state.reconfigure({ plugins: [] })
+  const deep = bare.apply(bare.tr.setNodeAttribute(startOf(bare.doc, 1), 'depth', 2))
+  const typed = deep.tr.insertText('z', posIn(ed, 0, 1))
+
+  expect(plugin.spec.appendTransaction?.([typed], deep, deep.apply(typed))).toBeNull()
+})
+
+it('keeps the backend’s ids for a peer’s patch, though an undo is in the same pass', () => {
+  const ed = build([
+    [A, 0, 'one'],
+    [B, 0, 'two'],
+  ])
+  const plugin = ed.state.plugins.find((p) => p.spec.key === pageBlockIdsKey) as Plugin
+  const bare = ed.state.reconfigure({ plugins: [] })
+  const patch = bare.tr
+    .setNodeAttribute(startOf(bare.doc, 1), 'blockId', A)
+    .setMeta(REMOTE_PATCH, true)
+  const s1 = bare.apply(patch)
+  const undone = s1.tr.insertText('z', posIn(ed, 0, 1)).setMeta('history$', { redo: false })
+
+  expect(plugin.spec.appendTransaction?.([patch, undone], bare, s1.apply(undone))).toBeNull()
 })

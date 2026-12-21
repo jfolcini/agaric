@@ -37,7 +37,6 @@ export async function commitPageTags(
     edit: async (_, named) => {
       refs.push(...(await api.edit(id, named)))
       save.writes += 1
-      return true
     },
   })
   return refs
