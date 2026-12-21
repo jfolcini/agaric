@@ -34,7 +34,7 @@
  * notes from two files sharing a title; and the web clip's source URL.
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { parse } from '@/editor/markdown-serializer'
 import { formatDate } from '@/lib/date-utils'
@@ -473,12 +473,16 @@ describe('parseEnex — resource paths, mime fallbacks and en-media dedupe (#251
     //   image/HEIC  → `heic`  (uppercase subtype is lowercased)
     //   image/x-icon→ `xicon` (the `-` is stripped; 5 chars is the max accepted)
     //   application/vnd.oasis…→ `bin` (subtype too long once stripped)
-    //   notamime    → `bin`  (no `/` at all ⇒ no subtype)
+    //   webm        → `webm` (no `/` at all ⇒ the whole mime is the subtype)
+    //   notamime    → `bin`  (likewise, but too long)
+    //   image/      → `bin`  (an empty subtype)
     const cases = [
       { byte: BYTE.a, mime: 'image/HEIC', ext: 'heic' },
       { byte: BYTE.b, mime: 'image/x-icon', ext: 'xicon' },
       { byte: BYTE.c, mime: 'application/vnd.oasis.opendocument.text', ext: 'bin' },
       { byte: BYTE.d, mime: 'notamime', ext: 'bin' },
+      { byte: BYTE.g, mime: 'webm', ext: 'webm' },
+      { byte: BYTE.h, mime: 'image/', ext: 'bin' },
     ]
     const xml = noteWith(
       cases.map((c) => ref(c.byte.md5)).join(''),
@@ -492,16 +496,22 @@ describe('parseEnex — resource paths, mime fallbacks and en-media dedupe (#251
   })
 
   it('appends a mime-derived extension to a file-name that has none', () => {
-    // `photo` has no extension ⇒ one is appended from the mime; `already.png`
-    // already ends in an extension ⇒ it is left exactly as authored.
+    // `photo` has no extension ⇒ one is appended from the mime, and so has
+    // `scan.v2.`, whose last dot ends it; `already.png` already ends in an
+    // extension ⇒ it is left exactly as authored.
     const xml = noteWith(
-      ref(BYTE.e.md5) + ref(BYTE.f.md5),
+      ref(BYTE.e.md5) + ref(BYTE.f.md5) + ref(BYTE.g.md5),
       res({ b64: BYTE.e.b64, mime: 'image/png', fileName: 'photo' }),
       res({ b64: BYTE.f.b64, mime: 'image/png', fileName: 'already.png' }),
+      res({ b64: BYTE.g.b64, mime: 'image/png', fileName: 'scan.v2.' }),
     )
 
     const note = at(parseEnex(xml, 'Notes.enex'))
-    expect(note.attachments.map((a) => a.path)).toEqual(['photo.png', 'already.png'])
+    expect(note.attachments.map((a) => a.path)).toEqual([
+      'photo.png',
+      'already.png',
+      'scan.v2..png',
+    ])
     expect(note.markdown).toContain('![](photo.png)')
     expect(note.markdown).toContain('![](already.png)')
   })
@@ -811,6 +821,7 @@ describe('parseEnex — advanced ENML fidelity (#2513)', () => {
              y  </td><td>p|q</td></tr>
           <tr><td></td></tr>
           <tr><td>   </td><td>	</td></tr>
+          <tr><td></td><td>z</td></tr>
         </tbody>
       </table>` +
       '</td></tr></tbody></table>'
@@ -824,8 +835,9 @@ describe('parseEnex — advanced ENML fidelity (#2513)', () => {
     // The two-line cell is one run of single spaces, the `|` became a `/` so it
     // opens no column in the outer row, and neither the EMPTY row nor the
     // WHITESPACE-ONLY one adds a ` ; ` slot — the latter pins both the cell
-    // trim and `flattenNestedTable`'s row filter.
-    expect(lines[2]).toBe('| a | N 1 / N2 ; x y / p/q |')
+    // trim and `flattenNestedTable`'s row filter — while a row with one cell
+    // of text keeps its empty one.
+    expect(lines[2]).toBe('| a | N 1 / N2 ; x y / p/q ; / z |')
     // Exactly the three table lines — the nested table did not leak extra
     // rows/pipes into the document.
     expect(lines).toHaveLength(3)
@@ -1486,14 +1498,45 @@ describe('parseEnex — task groups and dates (#4815)', () => {
   })
 
   it("reads a placeholder's id without the spaces around it", () => {
-    const placeholder = taskGroupDiv('g1').replace('--en-id:g1;', '--en-id: g1 ;')
+    const id = 'c2d4-e6f8'
+    const placeholder = taskGroupDiv(id).replace(`--en-id:${id};`, `--en-id: ${id} ;`)
     const xml = enex(
       `<note><title>T</title><content>${content(`<p>before</p>${placeholder}<p>after</p>`)}</content>
-        ${task('Grouped', 'open', 'A', 'g1')}
+        ${task('Grouped', 'open', 'A', id)}
       </note>`,
     )
 
     expect(at(parseEnex(xml, 'Notes.enex')).markdown).toBe('before\n\n- [ ] Grouped\n\nafter')
+  })
+
+  it('leaves the numbers of the text around a task group as they are', () => {
+    const xml = enex(
+      `<note><title>T</title><content>${content(`<p>step 1</p>${taskGroupDiv('g1')}<p>step 2</p>`)}</content>
+        ${task('Grouped', 'open', 'A', 'g1')}
+      </note>`,
+    )
+
+    expect(at(parseEnex(xml, 'Notes.enex')).markdown).toBe('step 1\n\n- [ ] Grouped\n\nstep 2')
+  })
+
+  it('orders tasks with a comparator that is consistent, as engines other than V8 need', () => {
+    // V8 reads only whether the comparator is below zero; JavaScriptCore, the
+    // engine of the WebKit webviews, may read the rest of it.
+    const sort = vi.spyOn(Array.prototype, 'sort')
+    try {
+      parseEnex(
+        enex(
+          `<note><title>T</title>${task('A', 'open', 'A', 'g')}${task('B', 'open', 'B', 'g')}</note>`,
+        ),
+        'Notes.enex',
+      )
+      const compare = sort.mock.calls.find(([fn]) => fn !== undefined)?.[0]
+      const a = { weight: 'A' }
+      const b = { weight: 'B' }
+      expect([compare?.(a, b), compare?.(b, a), compare?.(a, { weight: 'A' })]).toEqual([-1, 1, 0])
+    } finally {
+      sort.mockRestore()
+    }
   })
 
   it('reads no day for an unset (0) or negative instant', () => {

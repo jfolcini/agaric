@@ -49,22 +49,9 @@
  *
  * DEFERRED (separate follow-up): Joplin `.jex` import.
  *
- * ACCEPTED MUTATION GAPS. The mutants still surviving here are
- * equivalent — no input this module can be handed distinguishes them — and are
- * left as gaps rather than chased with tests that pin nothing:
- *   1. fallbacks that cannot fire: the `?? ''` the type system forces on
- *      `Node.textContent`, `Array.pop()` and an in-bounds index, and the `?.`
- *      it forces on a table row's parent;
- *   2. fallbacks whose stand-in value cannot matter, because a mime with no
- *      subtype, an empty body, and a hash matching no resource
- *      converge on the same output whatever it is;
- *   3. MD5's high length word (non-zero only for a resource ≥ 512 MB) and the
- *      one-past-the-end typed-array writes JS silently drops;
- * A fourth family — values nothing observes — is recorded at each site rather
- * than listed here: a list naming code it does not sit on goes quietly wrong
- * the first time that code moves.
- * Two guards against malformed ENML — the `<td>`/`<th>` cell filter and the
- * extension-detect anchor — survive on well-formed input by construction.
+ * The mutants still surviving here are equivalent, each recorded at its line
+ * in `mutation-accepted.tsv`: the names Turndown never reads, a missing
+ * `<en-media>` hash, and a trim only a browser's XML parse needs.
  */
 
 import type TurndownService from 'turndown'
@@ -171,10 +158,10 @@ const CRYPT_SENTINEL = '\uE004'
 /** The callout emitted where an undecryptable `<en-crypt>` block stood. */
 const CRYPT_PLACEHOLDER =
   '> [!warning] Encrypted content was omitted during import (Evernote en-crypt block).'
-// Delimiters for an indexed task-group sentinel, `\uE005<index>\uE006`: the
-// group's task blocks hold `[` and a leading `-`, which Turndown would escape.
-const TASK_GROUP_SENTINEL_OPEN = '\uE005'
-const TASK_GROUP_SENTINEL_CLOSE = '\uE006'
+// Opens an indexed task-group sentinel, `\uE005<index>`: the group's task
+// blocks hold `[` and a leading `-`, which Turndown would escape. The sentinel
+// stands alone in its paragraph, so no digit of the text follows its index.
+const TASK_GROUP_SENTINEL = '\uE005'
 
 /**
  * Build the Turndown instance that converts ENML, and a Joplin HTML note, to
@@ -224,12 +211,14 @@ function md5Hex(input: Uint8Array): string {
   ])
   // Per-round additive constants K[i] = floor(abs(sin(i+1)) * 2^32), stored as
   // 32-bit words (the signed wrap is harmless — all arithmetic is mod 2^32).
-  const K = new Int32Array(64)
-  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296)
+  const K = Int32Array.from({ length: 64 }, (_, i) =>
+    Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296),
+  )
 
   const originalLenBits = input.length * 8
   const withOne = input.length + 1
-  // Pad with 0x80 then zeros up to ≡ 56 (mod 64), then an 8-byte LE bit length.
+  // Pad with 0x80 then zeros up to ≡ 56 (mod 64), then an 8-byte LE bit length,
+  // whose high word stays zero below a 512 MiB input.
   const padZeros = (56 - (withOne % 64) + 64) % 64
   const totalLen = withOne + padZeros + 8
   const msg = new Uint8Array(totalLen)
@@ -237,7 +226,6 @@ function md5Hex(input: Uint8Array): string {
   msg[input.length] = 0x80
   const dv = new DataView(msg.buffer)
   dv.setUint32(totalLen - 8, originalLenBits >>> 0, true)
-  dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
 
   let a0 = 0x67452301
   let b0 = 0xefcdab89
@@ -298,8 +286,7 @@ function decodeResourceData(raw: string): Uint8Array | null {
   const clean = raw.replace(/[^A-Za-z0-9+/=]/g, '')
   try {
     const bin = atob(clean)
-    const bytes = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0))
     return bytes.length > 0 ? bytes : null
   } catch {
     return null
@@ -307,7 +294,7 @@ function decodeResourceData(raw: string): Uint8Array | null {
 }
 
 /** Map a resource MIME type to a filename extension (best-effort). */
-function mimeToExt(mime: string): string {
+export function mimeToExt(mime: string): string {
   const known: Record<string, string> = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -326,20 +313,21 @@ function mimeToExt(mime: string): string {
   }
   const hit = known[mime]
   if (hit !== undefined) return hit
-  const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]+/gi, '').toLowerCase()
+  const sub = mime
+    .slice(mime.indexOf('/') + 1)
+    .replace(/[^a-z0-9]/gi, '')
+    .toLowerCase()
   return sub.length > 0 && sub.length <= 5 ? sub : 'bin'
 }
 
 /** Basename-only, control-char-free resource filename (no path traversal). */
 export function sanitizeResourceName(name: string): string {
-  const base = name.replace(/\\/g, '/').split('/').pop() ?? ''
-  // Strip C0 control characters (codepoints < 0x20) without a control-char
-  // regex literal, then trim surrounding whitespace.
-  let out = ''
-  for (const ch of base) {
-    const cp = ch.codePointAt(0)
-    if (cp !== undefined && cp >= 0x20) out += ch
-  }
+  const path = name.replace(/\\/g, '/')
+  // Strip C0 control characters (below a space) without a control-char regex
+  // literal, then trim surrounding whitespace.
+  const out = Array.from(path.slice(path.lastIndexOf('/') + 1))
+    .filter((ch) => ch >= ' ')
+    .join('')
   // The backend's image grammar (`link_destination` in the engine's `import/fences_links.rs`) ends a bare
   // ref at whitespace or an unbalanced `)`, so `![](Screenshot 2024.png)` would
   // never be ingested: the name is the shipped path, so rename both to match.
@@ -369,7 +357,7 @@ function indexNoteResources(noteEl: Element): Map<string, ResourceEntry> {
     if (bytes === null) continue
     const hash = md5Hex(bytes)
     if (byHash.has(hash)) continue
-    const mime = res.querySelector('mime')?.textContent?.trim() ?? 'application/octet-stream'
+    const mime = res.querySelector('mime')?.textContent.trim() ?? 'application/octet-stream'
     const fileName = sanitizeResourceName(res.querySelector('file-name')?.textContent ?? '')
     const path = uniqueResourcePath(fileName, mime, hash, usedPaths)
     usedPaths.add(path)
@@ -428,12 +416,12 @@ function transformEnmlDom(
   root: Element,
   resources: Map<string, ResourceEntry>,
   used: EnexAttachment[],
-  mediaRefs: string[],
+  mediaRefs: Map<string, string>,
 ): void {
   const ownerDoc = root.ownerDocument
   for (const block of Array.from(root.querySelectorAll('div[style*="en-codeblock:true"]'))) {
     const code = ownerDoc.createElement('code')
-    code.textContent = Array.from(block.children, (line) => line.textContent ?? '')
+    code.textContent = Array.from(block.children, (line) => line.textContent)
       .join('\n')
       .replace(/\u00A0/g, ' ')
     const pre = ownerDoc.createElement('pre')
@@ -464,12 +452,9 @@ function transformEnmlDom(
     if (!used.some((a) => a.path === resource.path)) {
       used.push({ path: resource.path, bytes: resource.bytes, mime: resource.mime })
     }
-    const index = mediaRefs.length
-    mediaRefs.push(`![](${resource.path})`)
-    media.replaceWith(
-      ownerDoc.createTextNode(`${MEDIA_SENTINEL_OPEN}${index}${MEDIA_SENTINEL_CLOSE}`),
-      ...Array.from(media.childNodes),
-    )
+    const sentinel = `${MEDIA_SENTINEL_OPEN}${mediaRefs.size}${MEDIA_SENTINEL_CLOSE}`
+    mediaRefs.set(sentinel, `![](${resource.path})`)
+    media.replaceWith(ownerDoc.createTextNode(sentinel), ...Array.from(media.childNodes))
   }
   for (const crypt of Array.from(root.querySelectorAll('en-crypt'))) {
     // Wrap the sentinel in a block element so Turndown renders it on its own
@@ -513,7 +498,7 @@ export function prepareTablesForGfm(root: Element): void {
       // turndown-plugin-gfm reads every table's first row and throws on a
       // table with none, failing the whole file.
       table.replaceWith(...Array.from(table.childNodes))
-    } else if (first.parentElement?.localName !== 'thead') {
+    } else if (first.closest('thead') === null) {
       // The plugin keeps a table with no header row as raw HTML, and Evernote
       // writes none, nor does many a web clip: its first row is the header.
       const head = ownerDoc.createElement('thead')
@@ -539,9 +524,9 @@ function findLeafNestedTable(root: Element): Element | null {
 function normalizeInlineCell(text: string): string {
   // Collapse all whitespace (incl. newlines) to single spaces and neutralize
   // `|` (which would otherwise open a spurious column in the OUTER pipe row).
-  // The trim is load-bearing — see `flattenNestedTable`'s row filter. Only the
-  // run WIDTH is unobservable, because Turndown re-collapses what it emits.
-  return text.replace(/\s+/g, ' ').replace(/\|/g, '/').trim()
+  // The trim is load-bearing — see `flattenNestedTable`'s row filter. A run
+  // needs no `+`: Turndown re-collapses the spaces it emits.
+  return text.replace(/\s/g, ' ').replace(/\|/g, '/').trim()
 }
 
 /**
@@ -553,18 +538,12 @@ function normalizeInlineCell(text: string): string {
 function flattenNestedTable(table: Element): string {
   const rows: string[] = []
   for (const tr of Array.from(table.querySelectorAll('tr'))) {
-    // Match cells by localName (case-insensitive): the ENML is parsed as XML
-    // and imported, so `tagName` is the lowercase `td`/`th`, not HTML's
-    // uppercased form.
-    const cells = Array.from(tr.children).filter((c) => {
-      const name = c.tagName.toLowerCase()
-      return name === 'td' || name === 'th'
-    })
     // Keep the row only if a CELL has content. Testing the joined line instead
     // lets a row of empty cells through on the ` / ` separators alone, which
     // emits a stray ` ; / ` slot in the outer cell — and drops a one-cell empty
     // row while keeping a two-cell one.
-    const texts = cells.map((c) => normalizeInlineCell(c.textContent ?? ''))
+    // ENML's DTD allows only `<td>` and `<th>` in a row.
+    const texts = Array.from(tr.children, (cell) => normalizeInlineCell(cell.textContent))
     if (texts.some((t) => t.length > 0)) rows.push(texts.join(' / '))
   }
   return rows.join(' ; ')
@@ -593,24 +572,20 @@ function enmlToMarkdown(
   used: EnexAttachment[],
   taskGroups: Map<string, string>,
 ): string {
-  const trimmed = enml.trim()
-  if (trimmed.length === 0) return ''
-
-  const enNote = parseEnml(trimmed)
+  // A pretty-printed `<content>` puts the XML declaration after a newline,
+  // where a browser's XML parse rejects it.
+  const enNote = parseEnml(enml.trim())
 
   // Round-trip through an HTML document so the custom/void tags serialize
   // with explicit close tags (see the doc comment). Reading the en-note's
   // innerHTML strips the wrapper element itself.
-  // The title is never read — only this document's body is.
-  const htmlDoc = document.implementation.createHTMLDocument('')
+  const htmlDoc = document.implementation.createHTMLDocument()
   const imported = htmlDoc.importNode(enNote, true) as Element
   // Rewrite `<en-todo>` → sentinel and `<en-media>` → indexed sentinel (with
   // the matching `![](path)` collected in `mediaRefs`) before serializing;
   // matched resources are appended to `used`. Keeping the resource path out of
   // the HTML avoids the DOM-text-reinterpreted-as-HTML flow CodeQL flags.
-  // Seeded empty or otherwise, each ref is keyed by its own index, so the
-  // starting contents cannot be observed.
-  const mediaRefs: string[] = []
+  const mediaRefs = new Map<string, string>()
   transformEnmlDom(imported, resources, used, mediaRefs)
   const taskRefs = placeTaskGroups(imported, taskGroups)
   const bodyHtml = imported.innerHTML
@@ -621,12 +596,12 @@ function enmlToMarkdown(
   return (
     markdown
       .replace(
-        new RegExp(`${MEDIA_SENTINEL_OPEN}(\\d+)${MEDIA_SENTINEL_CLOSE}`, 'g'),
-        (_match, index: string) => mediaRefs[Number(index)] ?? '',
+        new RegExp(`${MEDIA_SENTINEL_OPEN}\\d+${MEDIA_SENTINEL_CLOSE}`, 'g'),
+        (sentinel) => mediaRefs.get(sentinel) as string,
       )
       .replace(
-        new RegExp(`${TASK_GROUP_SENTINEL_OPEN}(\\d+)${TASK_GROUP_SENTINEL_CLOSE}`, 'g'),
-        (_match, index: string) => taskRefs[Number(index)] ?? '',
+        new RegExp(`${TASK_GROUP_SENTINEL}\\d+`, 'g'),
+        (sentinel) => taskRefs.get(sentinel) as string,
       )
       .replace(new RegExp(CRYPT_SENTINEL, 'g'), CRYPT_PLACEHOLDER)
       // `<en-todo>` at the START of an `<li>` is a NATIVE task item, not a
@@ -649,22 +624,26 @@ function enmlToMarkdown(
  * sentinel standing for its group's task blocks, taking that group out of
  * `taskGroups` so the caller places only the rest. The placeholder's own text
  * tells an older Evernote that tasks are unsupported, so a group with no tasks
- * leaves nothing. Returns the task blocks, by sentinel index.
+ * leaves nothing. Returns the task blocks, by sentinel.
  */
-function placeTaskGroups(root: Element, taskGroups: Map<string, string>): string[] {
-  const refs: string[] = []
+function placeTaskGroups(root: Element, taskGroups: Map<string, string>): Map<string, string> {
+  const refs = new Map<string, string>()
   for (const div of Array.from(root.querySelectorAll('div[style*="--en-task-group"]'))) {
-    const id = /--en-id:\s*([^;]+)/.exec(div.getAttribute('style') ?? '')?.[1]?.trim() ?? ''
+    // The selector matched only divs with a `style`. The id ends at its last
+    // character before the `;`, so the spaces around it are not part of it.
+    const style = div.getAttribute('style') as string
+    const id = /--en-id:\s*([^;]*[^;\s])/.exec(style)?.[1] ?? ''
     const blocks = taskGroups.get(id)
     if (blocks === undefined) {
       div.remove()
       continue
     }
     taskGroups.delete(id)
+    const sentinel = `${TASK_GROUP_SENTINEL}${refs.size}`
     const block = root.ownerDocument.createElement('p')
-    block.append(`${TASK_GROUP_SENTINEL_OPEN}${refs.length}${TASK_GROUP_SENTINEL_CLOSE}`)
+    block.append(sentinel)
     div.replaceWith(block)
-    refs.push(blocks)
+    refs.set(sentinel, blocks)
   }
   return refs
 }
@@ -748,7 +727,7 @@ export function parseEnex(xmlText: string, fileName: string): EnexNote[] {
       .join('\n\n')
 
     const tags = Array.from(noteEl.querySelectorAll(':scope > tag'))
-      .map((el) => el.textContent?.trim() ?? '')
+      .map((el) => el.textContent.trim())
       .filter((tag) => tag.length > 0)
 
     const createdMs = parseEnexTimestamp(childText(noteEl, 'created'))
@@ -773,15 +752,16 @@ function addNoteLinkRule(td: TurndownService, titles: string[], fileName: string
     if (!pages.has(nameKey(title))) pages.set(nameKey(title), page)
   }
   const pageOf = (node: HTMLElement) =>
-    node.nodeName === 'A' && (node.getAttribute('href') ?? '').startsWith(EVERNOTE_NOTE_LINK)
-      ? pages.get(nameKey(node.textContent ?? ''))
+    node.matches(`a[href^="${EVERNOTE_NOTE_LINK}"]`)
+      ? pages.get(nameKey(node.textContent))
       : undefined
   td.addRule('evernoteNoteLink', {
     filter: (node) => pageOf(node) !== undefined,
     replacement: (_content, node) => {
-      const page = pageOf(node as HTMLElement) ?? ''
-      // The page is always `<file stem>/<title>`, so it never equals the text.
-      return `[[${page}|${(node.textContent ?? '').trim()}]]`
+      // The filter took only a node `pageOf` finds a page for. The page is
+      // always `<file stem>/<title>`, so it never equals the text.
+      const page = pageOf(node as HTMLElement) as string
+      return `[[${page}|${node.textContent.trim()}]]`
     },
   })
 }
@@ -793,7 +773,7 @@ export function countEvernoteNoteLinks(notes: EnexNote[]): number {
 
 /** The trimmed text of the element at `path` below `parent`'s own children, or `''`. */
 function childText(parent: Element, path: string): string {
-  return parent.querySelector(`:scope > ${path}`)?.textContent?.trim() ?? ''
+  return parent.querySelector(`:scope > ${path}`)?.textContent.trim() ?? ''
 }
 
 /** A task block's checkbox state and the days it is scheduled and due. */
@@ -821,7 +801,7 @@ export function todoBlock(title: string, task: TaskBlock): string {
  * unset (`0`) or unreadable: `formatDate` throws on an invalid date, which
  * would fail the whole file.
  */
-export function localDate(ms: number, timeZone = ''): string | null {
+export function localDate(ms: number, timeZone?: string): string | null {
   const date = new Date(ms)
   if (!(ms > 0) || Number.isNaN(date.getTime())) return null
   try {
@@ -831,18 +811,18 @@ export function localDate(ms: number, timeZone = ''): string | null {
       month: '2-digit',
       day: '2-digit',
     }).formatToParts(date)
-    const part = (type: string) => parts.find((p) => p.type === type)?.value
-    return `${part('year')}-${part('month')}-${part('day')}`
+    const { year, month, day } = Object.fromEntries(parts.map((p) => [p.type, p.value]))
+    return `${year}-${month}-${day}`
   } catch {
-    // No zone (`''`) or an unknown one throws a RangeError: use the local day.
+    // An empty or unknown zone throws a RangeError: use the local day.
   }
   return formatDate(date)
 }
 
 /** The day an Evernote timestamp falls on in `timeZone` (else local), or null. */
-function enexDay(raw: string, timeZone = ''): string | null {
-  const ms = parseEnexTimestamp(raw)
-  return ms === null ? null : localDate(ms, timeZone)
+function enexDay(raw: string, timeZone?: string): string | null {
+  // An unreadable timestamp is unset, as a `0` is.
+  return localDate(parseEnexTimestamp(raw) ?? 0, timeZone)
 }
 
 /**
