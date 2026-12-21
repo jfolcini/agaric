@@ -238,10 +238,8 @@ function scanLiteral(
   caseSensitive: boolean,
 ): Array<{ start: number; end: number }> {
   if (caseSensitive) return scanIndexOf(text, text, needle, wholeWord)
-  // Locale-independent fold — must stay in lockstep with the needle fold
-  // in `compileQuery` (see the note there). Both go through `foldForMatch`,
-  // which is also what `foldCodePoint` folds with, so the fast and slow paths
-  // cannot disagree on sigma.
+  // Locale-independent fold, the same `foldForMatch` the needle and
+  // `foldCodePoint` fold with, so the fast and slow paths cannot disagree on sigma.
   const haystack = foldForMatch(text)
   // Fast path only when folding preserved the code-unit length. Lowercase
   // mappings never contract (1→N, N ≥ 1), so equal total length means every
