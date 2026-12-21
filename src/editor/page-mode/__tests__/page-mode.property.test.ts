@@ -860,7 +860,12 @@ function peerChange(
     const id = ids[change.block % ids.length] as string
     if (change.kind === 'edit') {
       const node = nodeById(ed.state.doc, id)
-      const untouched = node !== null && save.saved.get(id)?.node?.content.eq(node.content) === true
+      const saved = save.saved.get(id)
+      // As `remotePatch` judges it: by markdown, as the save compares.
+      const untouched =
+        node !== null &&
+        saved !== undefined &&
+        !computeContentDelta(saved.markdown, blockDocJson(node)).changed
       page.peer('edit_block', { blockId: id, toText: change.text })
       if (untouched)
         mark = { kind: 'text', id, markdown: change.text, content: parse(change.text) as never }
