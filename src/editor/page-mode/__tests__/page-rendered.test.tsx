@@ -3,13 +3,7 @@
  * draws as results, the results each block's view draws in its place over the
  * mock backend, and the arrows that step into such a block.
  *
- * Equivalent mutants, accepted:
- * - `renderedText`'s cheap test before the serialiser, each part dropped or
- *   loosened (its `?.`s, its text node, its `{{`): it only spares a block the
- *   serialise, and the sniff after it decides the same. A page block and a
- *   text node always hold a first child and a text.
- * - `arrow.dir > 0` → `>= 0`: a direction is 1 or -1.
- * - The extension's name: nothing looks it up.
+ * Equivalent mutant, accepted: the extension's name, which nothing looks up.
  */
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
@@ -19,6 +13,7 @@ import type { Editor } from '@tiptap/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { serialize } from '@/editor/markdown-serializer'
 import {
   blockId,
   caret,
@@ -50,6 +45,11 @@ const C = blockId(3)
 const QUERY = '{{query tag:work}}'
 const WELCOME = 'Welcome to Agaric! This is your personal knowledge base.'
 const embedOf = (id: string) => `{{embed ((${id}))}}`
+
+vi.mock('@/editor/markdown-serializer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/editor/markdown-serializer')>()
+  return { ...actual, serialize: vi.fn(actual.serialize) }
+})
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -101,6 +101,20 @@ describe('renderedText', () => {
     expect(textOf(`{{embed [[${B}]]}}`)).toBe(`{{embed [[${B}]]}}`)
     // Block mode's embed sniff trims the text.
     expect(textOf(`  ${embedOf(B)}`)).toBe(`  ${embedOf(B)}`)
+  })
+
+  it('serialises only a block whose text opens with `{{`: every block drawn asks', () => {
+    const editor = openPage([
+      [A, 0, '**plain**'],
+      [B, 0, `  ${QUERY}`],
+    ])
+    vi.mocked(serialize).mockClear()
+
+    renderedText(editor.state.doc.child(0))
+    expect(serialize).not.toHaveBeenCalled()
+    renderedText(editor.state.doc.child(1))
+    expect(serialize).toHaveBeenCalledTimes(1)
+    editor.destroy()
   })
 
   it('is null for plain text, a half-typed token, another `{{` token or one with text after it', () => {

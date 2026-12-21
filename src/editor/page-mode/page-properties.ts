@@ -19,6 +19,7 @@ import { blockDocJson } from '@/editor/page-mode/page-document'
 import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
 import { extraPropertiesOf, type InlineProperty } from '@/hooks/useExtraBlockProperties'
 import type { OpRef, PropertyRow } from '@/lib/bindings'
+import { parseInlineProperties } from '@/lib/inline-property-parse'
 import { bumpFlushSeq, commitInlineProperties } from '@/stores/inline-property-commit'
 import { addedInlineProperties } from '@/stores/unmount-flush'
 
@@ -39,11 +40,7 @@ export class PageProperties {
 
   /** Hold what a read of the page found, and tell the listeners. */
   take(rows: Record<string, PropertyRow[]>): void {
-    this.shown = new Map()
-    for (const [id, list] of Object.entries(rows)) {
-      const shown = extraPropertiesOf(list)
-      if (shown.length > 0) this.shown.set(id, shown)
-    }
+    this.shown = new Map(Object.entries(rows).map(([id, list]) => [id, extraPropertiesOf(list)]))
     for (const listener of this.listeners) listener()
   }
 
@@ -71,8 +68,10 @@ export async function commitPageProperties(
   markdown = save.saved.get(id)?.markdown,
 ): Promise<{ refs: OpRef[]; markdown: string | undefined }> {
   if (markdown === undefined) return { refs: [], markdown }
-  const before = loaded === null ? '' : serialize(blockDocJson(loaded))
-  const inlineProps = addedInlineProperties(before, markdown)
+  const inlineProps =
+    loaded === null
+      ? parseInlineProperties(markdown)
+      : addedInlineProperties(serialize(blockDocJson(loaded)), markdown)
   if (inlineProps.length === 0) return { refs: [], markdown }
   const refs: OpRef[] = []
   let written = markdown
@@ -83,11 +82,10 @@ export async function commitPageProperties(
     mySeq: bumpFlushSeq(id),
     edit: async (_, text) => {
       // Every line refused: the text stays as it is saved.
-      if (text === written) return true
+      if (text === written) return
       refs.push(...(await api.edit(id, text)))
       save.writes += 1
       written = text
-      return true
     },
     rootParentId: save.pageId,
   })

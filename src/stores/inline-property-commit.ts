@@ -108,7 +108,7 @@ export async function commitInlineProperties(opts: {
   content: string
   inlineProps: InlinePropertyLine[]
   mySeq: number
-  edit: (blockId: string, content: string) => Promise<boolean> | void
+  edit: (blockId: string, content: string) => Promise<boolean | void> | void
   rootParentId: string | null
 }): Promise<boolean> {
   const { blockId, content, inlineProps, mySeq, edit, rootParentId } = opts
@@ -265,7 +265,7 @@ export async function commitCheckboxState(opts: {
 }
 
 /** Whether a store write settled as a success; store actions resolve `false` on failure. */
-async function saved(outcome: Promise<boolean> | void, blockId: string): Promise<boolean> {
+async function saved(outcome: Promise<boolean | void> | void, blockId: string): Promise<boolean> {
   try {
     return (await outcome) !== false
   } catch (err) {
@@ -324,7 +324,7 @@ export async function commitTypedTags(opts: {
   tags: TagToken[]
   textSaved: Promise<boolean> | void
   mySeq: number
-  edit: (blockId: string, content: string) => Promise<boolean> | void
+  edit: (blockId: string, content: string) => Promise<boolean | void> | void
 }): Promise<boolean> {
   const { blockId, content, tags, textSaved, mySeq, edit } = opts
   if (!(await saved(textSaved, blockId))) return false

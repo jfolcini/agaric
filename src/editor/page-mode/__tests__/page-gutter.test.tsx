@@ -8,11 +8,16 @@
  * grip's menu is `PageBlockMenu.test.tsx`'s, its drag `page-drag.test.ts`'s
  * and Playwright's (`e2e/page-mode-gutter.spec.ts`), which also has where it
  * sits.
+ *
+ * Equivalent mutants, accepted:
+ * - `GRIP_MENU`'s name: its sender and its listener share the constant.
+ * - The grip's `pointerleave` left listening after `destroy`: a destroyed
+ *   grip's leave hides what `destroy` already hid.
  */
 
 import { act, fireEvent, render } from '@testing-library/react'
 import { Plugin } from '@tiptap/pm/state'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -23,7 +28,8 @@ import {
 import { BlockCollapseControl } from '@/components/editor/BlockInlineControls'
 import { blockId, caret, press, type Row } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { blockEl, mountNodeViews } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
-import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
+import { startOf } from '@/editor/page-mode/page-document'
+import { GRIP_MENU, type GripMenuDetail, PageGrip } from '@/editor/page-mode/page-gutter'
 import { t } from '@/lib/i18n'
 
 const [A, B, C] = [1, 2, 3].map(blockId) as [string, string, string]
@@ -197,6 +203,27 @@ describe('the chevron', () => {
     expect(blockEl(container, A).textContent).toContain('az')
     expect(chevron(container, A)).toBe(fold)
     expect(fold).toHaveFocus()
+    // Not turned: the block neither folded nor unfolded.
+    expect(fold.querySelector('svg')).not.toHaveAttribute('data-turned')
+  })
+
+  it('is drawn collapsed from the first on a collapsed block that gains blocks under it again', () => {
+    const { container, editor } = mount(TREE)
+    caret(editor, 2, 0)
+    act(() => {
+      fireEvent.click(chevron(container, A) as HTMLElement)
+    })
+    const { doc } = editor.state
+    act(() => {
+      editor.view.dispatch(editor.state.tr.delete(startOf(doc, 1), startOf(doc, 2)))
+    })
+    expect(chevron(container, A)).toBeNull()
+
+    act(() => {
+      editor.commands.undo()
+    })
+
+    expect(chevron(container, A)).toHaveAttribute('data-collapsed', 'true')
   })
 
   it('a block gains its chevron as a block moves under it, and loses its gutter as that block moves out', () => {
@@ -238,6 +265,41 @@ describe('the grip', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('is on no block before the pointer comes', () => {
+    const { editor } = mount(TREE)
+    const unplaced = new PageGrip(editor.view)
+    onTestFinished(() => unplaced.destroy())
+
+    expect(unplaced.blockId).toBeNull()
+  })
+
+  it('opens no menu once hidden, a click on it notwithstanding', async () => {
+    const { container, editor } = mount(TREE)
+    const menus = vi.fn()
+    editor.view.dom.addEventListener(GRIP_MENU, menus)
+    await point(textOf(container, A))
+    await point(editor.view.dom)
+
+    fireEvent.click(grip(container))
+
+    expect(menus).not.toHaveBeenCalled()
+  })
+
+  it('reads a block’s first line once, and goes into its frame once, however the pointer moves between blocks', async () => {
+    const { container, editor } = mount(TREE)
+    const style = vi.spyOn(window, 'getComputedStyle')
+    const into = vi.spyOn(editor.view.dom, 'after')
+
+    await point(textOf(container, A))
+    await point(textOf(container, A))
+    await point(textOf(container, C))
+
+    const read = style.mock.calls.map(([el]) => el)
+    expect(read.filter((el) => el === blockEl(container, A))).toHaveLength(1)
+    expect(read.filter((el) => el === blockEl(container, C))).toHaveLength(1)
+    expect(into).toHaveBeenCalledTimes(1)
+  })
+
   it('goes to the block under the pointer and acts on that block', async () => {
     const { container, editor } = mount(TREE)
     const menus: string[] = []
@@ -249,6 +311,7 @@ describe('the grip', () => {
 
     await point(textOf(container, C))
     expect(frame(container).style.top).toBe('64px')
+    expect(blockEl(container, C)).toHaveAttribute('data-page-grip-on')
     fireEvent.click(grip(container))
 
     await point(textOf(container, A))

@@ -25,7 +25,7 @@ export class PageAttachments {
 
   /** Hold what a read of the page found, and tell the listeners. */
   take(rows: Record<string, AttachmentRow[]>): void {
-    this.held = new Map(Object.entries(rows).filter(([, list]) => list.length > 0))
+    this.held = new Map(Object.entries(rows))
     for (const listener of this.listeners) listener()
   }
 
