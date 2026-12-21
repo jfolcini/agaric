@@ -133,7 +133,8 @@ export function withPageIds(slice: Slice, pageIds: ReadonlySet<string | null>): 
  * Paste `slice` over `tr`'s selection. Pasted where a block starts
  * (`atStart`), its first block, if it holds anything, starts that block, under
  * its own id when no block holds it: a block cut and pasted there is a move.
- * The id rules leave that id there unless the block's own start stayed first.
+ * The id rules leave that id there unless the block's own start stayed first,
+ * so a caller may pass `atStart` anywhere in a block (page mode does).
  */
 export function pasteKeepingIds(tr: Transaction, slice: Slice, atStart: boolean): Transaction {
   const { $from } = tr.selection

@@ -2,27 +2,10 @@
  * Page mode's save, the cases the main suite leaves open: the state it
  * starts from, the plans over crafted states, which failure stops it, and the
  * saved state a restore's reread leaves.
- *
- * Equivalent mutants, accepted:
- * - `id === null` and `id !== null` in `createSaveState`: a block with no id
- *   finds no row, and every page block has an id.
- * - `parentId === undefined` and `at !== -1` in `detach`: a block in the tree
- *   is under a parent that lists it.
- * - `anchor === null` in `slotAfter`: no anchor is `-1`, which is slot 0 too.
- * - A stray entry in `previous` (`longestIncreasing`) or `atDepth`
- *   (`desiredBlocks`): each is read only after it is written; the first block
- *   is at depth 0.
- * - `row.content ?? ''` in `reread`'s `content`, and what `reread` saves for an
- *   ancestor: only that the ancestor is saved is read, as the save then
- *   deletes it, and the document does not show it.
- * - `id === null` in `desiredBlocks`: every page block has an id.
- * - `start <= shorter` in `losesText`: it steps past `shorter` only when the
- *   two texts are equal.
- * - `op.kind === 'restore'` made true, and `restoring !== undefined` made true:
- *   the save plans again after each op, which runs the same writes.
  */
 
 import type { Editor } from '@tiptap/core'
+import { EditorState } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { computeContentDelta } from '@/editor/content-delta'
@@ -39,6 +22,7 @@ import {
   treeRows,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { startOf } from '@/editor/page-mode/page-document'
 import {
   createSaveState,
   desiredBlocks,
@@ -181,6 +165,18 @@ describe('the plans', () => {
     expect(planMoves(desiredBlocks(doc, state), state)).toEqual([])
   })
 
+  it('wants no block before the id rules gave it an id', () => {
+    const doc = docOf([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    const bare = EditorState.create({ doc })
+    const minting = bare.apply(bare.tr.setNodeAttribute(startOf(doc, 1), 'blockId', null)).doc
+    const state = createSaveState(PAGE, treeRows([[A, 0, 'a']]), doc)
+
+    expect(desiredBlocks(minting, state).map((block) => block.id)).toEqual([A])
+  })
+
   it('edits no block it never saved', () => {
     const doc = docOf([[A, 0, 'a']])
     const state = createSaveState(PAGE, [], doc)
@@ -197,6 +193,17 @@ describe('the plans', () => {
 })
 
 describe('what a save leaves', () => {
+  it('a tree mirror of the page and the blocks under it, and nothing else, after a create', async () => {
+    const { ed, state, save } = open([[A, 0, 'a']])
+    caret(ed, 0, 1)
+    press(ed, 'Enter')
+    type(ed, 'b')
+
+    await save()
+
+    expect([...state.tree.children]).toEqual([[PAGE, [A, NEW_1]]])
+  })
+
   it('keeps a block emptied of its text, and writes the edit', async () => {
     const { ed, backend, save } = open([
       [A, 0, 'foo'],

@@ -3,11 +3,14 @@
  * follow it, from block mode's own saved layout, which a toggle writes; the
  * caret's block always shows; Enter keeps what a collapsed block hides with
  * it; and typing redraws nothing.
+ *
+ * Equivalent mutants, accepted: the extension's name and the plugin key's,
+ * which nothing looks up by name.
  */
 
 import type { Editor } from '@tiptap/core'
 import type { NodeType } from '@tiptap/pm/model'
-import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadCollapsedIds } from '@/components/block-tree/use-block-collapse'
@@ -829,8 +832,13 @@ describe('a block put between a collapsed block and what it hides', () => {
   ]
   const [X, Y] = [blockId(8), blockId(9)]
 
-  /** Put blocks in at `index`, as `[id, depth, text]`. */
-  function insert(ed: Editor, index: number, blocks: Array<[string, number, string]>): void {
+  /** Put blocks in at `index`, as `[id, depth, text]`, and `select` what the transaction selects. */
+  function insert(
+    ed: Editor,
+    index: number,
+    blocks: Array<[string, number, string]>,
+    select: (tr: Transaction) => Transaction = (tr) => tr,
+  ): void {
     const { schema, doc } = ed.state
     const nodes = blocks.map(([id, depth, text]) =>
       (schema.nodes[PAGE_BLOCK] as NodeType).create(
@@ -838,7 +846,7 @@ describe('a block put between a collapsed block and what it hides', () => {
         (schema.nodes['paragraph'] as NodeType).create(null, schema.text(text)),
       ),
     )
-    ed.view.dispatch(ed.state.tr.insert(startOf(doc, index), nodes))
+    ed.view.dispatch(select(ed.state.tr.insert(startOf(doc, index), nodes)))
   }
 
   it('goes after what it hides, and the cursor stays where it was', () => {
@@ -856,6 +864,31 @@ describe('a block put between a collapsed block and what it hides', () => {
     ])
     expect(hidden(ed)).toEqual([B])
     expect(ed.state.selection.from).toBe(posIn(ed, 0, 1))
+  })
+
+  it('goes after what it hides selected, as the change selected it', () => {
+    const ed = build(ROWS)
+    caret(ed, 0, 1)
+    toggle(ed, A)
+
+    insert(ed, 1, [[X, 0, 'x']], (tr) =>
+      tr.setSelection(NodeSelection.create(tr.doc, startOf(tr.doc, 1))),
+    )
+
+    const { from, to } = ed.state.selection
+    expect([from, to]).toEqual([startOf(ed.state.doc, 2), startOf(ed.state.doc, 3)])
+  })
+
+  it('leaves a selection reaching past it on the text it held', () => {
+    const ed = build(ROWS)
+    caret(ed, 0, 1)
+    toggle(ed, A)
+
+    insert(ed, 1, [[X, 0, 'x']], (tr) =>
+      tr.setSelection(TextSelection.create(tr.doc, startOf(tr.doc, 1) + 2, startOf(tr.doc, 3) + 3)),
+    )
+
+    expect(ed.state.selection.head).toBe(posIn(ed, 3, 1))
   })
 
   it('goes after what it hides, but a block under the collapsed block stays its', () => {
