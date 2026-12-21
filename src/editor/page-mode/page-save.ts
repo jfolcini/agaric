@@ -109,7 +109,8 @@ export type SaveOp =
   | ({ kind: 'create'; node: PMNode } & NewBlock)
   | { kind: 'restore'; id: string; deletedAt: number }
   | { kind: 'move'; id: string; parentId: string; index: number }
-  | { kind: 'edit'; id: string; markdown: string; node: PMNode }
+  /** `base`: the text it was last saved with (`PageSaveApi.edit`). */
+  | { kind: 'edit'; id: string; markdown: string; node: PMNode; base: string }
   | { kind: 'settle'; id: string; node: PMNode }
   | { kind: 'delete'; id: string }
 
@@ -140,12 +141,13 @@ export function createSaveState(
   rows: readonly TreeRow[],
   doc: PMNode,
 ): PageSaveState {
-  const content = new Map(rows.map((row) => [row.id, row.content ?? '']))
+  const content = new Map<string | null, string>(rows.map((row) => [row.id, row.content ?? '']))
   const saved = new Map<string, SavedBlock>()
   doc.forEach((node) => {
     const id = blockIdOf(node)
-    const markdown = id === null ? undefined : content.get(id)
-    if (id !== null && markdown !== undefined) saved.set(id, { node, markdown })
+    const markdown = content.get(id)
+    // A row's id is never null, so a node it matches has one.
+    if (markdown !== undefined) saved.set(id as string, { node, markdown })
   })
   return {
     pageId,
@@ -177,9 +179,9 @@ function insertChild(tree: PageTree, parentId: string, id: string, index: number
 function detach(tree: PageTree, id: string): void {
   const parentId = tree.parentOf.get(id)
   if (parentId === undefined) return
+  // A block's parent lists it: `insertChild` sets both.
   const children = childrenOf(tree, parentId)
-  const at = children.indexOf(id)
-  if (at !== -1) children.splice(at, 1)
+  children.splice(children.indexOf(id), 1)
 }
 
 /** `id` and every block under it, parents first. */
@@ -198,16 +200,14 @@ function cloneTree(tree: PageTree): PageTree {
 
 /** The slot right after `anchor` among `parentId`'s children other than `id`; 0 with no anchor. */
 function slotAfter(tree: PageTree, parentId: string, id: string, anchor: string | null): number {
-  if (anchor === null) return 0
-  const others = childrenOf(tree, parentId).filter((child) => child !== id)
+  const others: Array<string | null> = childrenOf(tree, parentId).filter((child) => child !== id)
   return others.indexOf(anchor) + 1
 }
 
 /** Positions in `sequence` of a longest strictly increasing run of its values. */
 export function longestIncreasing(sequence: readonly number[]): Set<number> {
   const tails: number[] = []
-  const previous: number[] = []
-  sequence.forEach((value, i) => {
+  const previous = sequence.map((value, i) => {
     let lo = 0
     let hi = tails.length
     while (lo < hi) {
@@ -215,8 +215,9 @@ export function longestIncreasing(sequence: readonly number[]): Set<number> {
       if ((sequence[tails[mid] as number] as number) < value) lo = mid + 1
       else hi = mid
     }
-    previous[i] = lo > 0 ? (tails[lo - 1] as number) : -1
+    const before = lo > 0 ? (tails[lo - 1] as number) : -1
     tails[lo] = i
+    return before
   })
   const kept = new Set<number>()
   for (let i = tails.at(-1) ?? -1; i !== -1; i = previous[i] as number) kept.add(i)
@@ -238,14 +239,15 @@ interface DesiredBlock {
  */
 export function desiredBlocks(doc: PMNode, state: PageSaveState): DesiredBlock[] {
   const all: DesiredBlock[] = []
-  const atDepth: string[] = []
+  // The parent a block at each depth takes: the page at 0, else the last block one shallower.
+  const parents = [state.pageId]
   doc.forEach((node) => {
     const id = blockIdOf(node)
     if (id === null) return
     const depth = depthOf(node)
-    all.push({ id, node, parentId: depth === 0 ? state.pageId : (atDepth[depth - 1] as string) })
-    atDepth[depth] = id
-    atDepth.length = depth + 1
+    all.push({ id, node, parentId: parents[depth] as string })
+    parents[depth + 1] = id
+    parents.length = depth + 2
   })
   const holdsKept = new Set<string>()
   const kept: DesiredBlock[] = []
@@ -367,7 +369,7 @@ function losesText(before: PMNode | null, after: PMNode): boolean {
   const [was, now] = [textOf(before), textOf(after)]
   const shorter = Math.min(was.length, now.length)
   let start = 0
-  while (start < shorter && was[start] === now[start]) start += 1
+  while (was[start] !== undefined && was[start] === now[start]) start += 1
   let end = 0
   while (end < shorter - start && was.at(-1 - end) === now.at(-1 - end)) end += 1
   return start + end < was.length
@@ -404,7 +406,7 @@ export function planEdits(desired: readonly DesiredBlock[], state: PageSaveState
     const delta = computeContentDelta(saved.markdown, blockDocJson(node))
     if (!delta.changed) ops.push({ kind: 'settle', id, node })
     else if (!sources.has(id) || !losesText(saved.node, node)) {
-      ops.push({ kind: 'edit', id, markdown: delta.newMarkdown, node })
+      ops.push({ kind: 'edit', id, markdown: delta.newMarkdown, node, base: saved.markdown })
     }
   }
   return ops
@@ -470,7 +472,7 @@ async function run(op: SaveOp, state: PageSaveState, api: PageSaveApi): Promise<
       return refs
     }
     case 'edit': {
-      const refs = await api.edit(op.id, op.markdown, state.saved.get(op.id)?.markdown)
+      const refs = await api.edit(op.id, op.markdown, op.base)
       state.saved.set(op.id, { node: op.node, markdown: op.markdown })
       return refs
     }
@@ -513,16 +515,14 @@ async function reread(state: PageSaveState, api: PageSaveApi, restored: string):
   const known = state.tree.parentOf
   const rows = await api.tree()
   state.tree = treeFromRows(state.pageId, rows)
-  const content = new Map(rows.map((row) => [row.id, row.content ?? '']))
-  for (const row of rows) {
-    if (!state.deletedAt.delete(row.id)) continue
-    state.saved.set(row.id, { node: null, markdown: row.content ?? '' })
-  }
   const { parentOf } = state.tree
+  const unknownAbove = new Set<string>()
   for (let up = parentOf.get(restored); up !== undefined; up = parentOf.get(up)) {
-    if (!known.has(up) && !state.saved.has(up) && content.has(up)) {
-      state.saved.set(up, { node: null, markdown: content.get(up) as string })
-    }
+    if (!known.has(up) && !state.saved.has(up)) unknownAbove.add(up)
+  }
+  for (const row of rows) {
+    if (!state.deletedAt.delete(row.id) && !unknownAbove.has(row.id)) continue
+    state.saved.set(row.id, { node: null, markdown: row.content ?? '' })
   }
 }
 
@@ -555,29 +555,20 @@ async function runAll(
 }
 
 /**
- * Run two or more creates, or two or more deletes, as one batch, and advance the
+ * Run `write`, two or more creates or two or more deletes as one batch, and advance the
  * save state as running them one at a time would. False when there are fewer,
  * or the batch was refused: the caller runs them one at a time.
  */
 async function runBatch(
-  ops: readonly CreateOp[] | readonly DeleteOp[],
+  count: number,
+  write: () => Promise<void>,
   state: PageSaveState,
-  api: PageSaveApi,
   result: SaveResult,
 ): Promise<boolean> {
-  if (ops.length < 2) return false
+  if (count < 2) return false
   try {
-    if (ops[0]?.kind === 'create') {
-      const creates = ops as readonly CreateOp[]
-      result.refs.push(...(await api.createBatch(creates)))
-      for (const op of creates) created(state, op)
-    } else {
-      const { deletedAt, refs } = await api.removeBatch(ops.map((op) => op.id))
-      result.refs.push(...refs)
-      for (const op of ops) deleted(state, op.id, deletedAt)
-    }
+    await write()
   } catch (err) {
-    const count = ops.length
     logger.warn(
       'savePage',
       'A batch write was refused; sending it a write at a time',
@@ -586,7 +577,7 @@ async function runBatch(
     )
     return false
   }
-  state.writes += ops.length
+  state.writes += count
   result.structural = true
   return true
 }
@@ -613,27 +604,42 @@ export async function savePage(
   for (;;) {
     const creates = planCreates(desiredBlocks(doc, state), state, held)
     const restoreAt = creates.findIndex((op) => op.kind === 'restore')
-    const restoring = creates[restoreAt]?.id
-    if (restoring !== undefined && restored.has(restoring)) {
-      result.error ??= new Error(`restoring block ${restoring} did not bring it back to the page`)
-      held.add(restoring)
+    const restore = creates[restoreAt]
+    if (restore !== undefined && restored.has(restore.id)) {
+      result.error ??= new Error(`restoring block ${restore.id} did not bring it back to the page`)
+      held.add(restore.id)
       continue
     }
-    const batch = restoring === undefined ? creates : creates.slice(0, restoreAt + 1)
-    const leading = (restoring === undefined ? batch : batch.slice(0, -1)) as CreateOp[]
-    const rest = (await runBatch(leading, state, api, result)) ? batch.slice(leading.length) : batch
+    const batch = restore === undefined ? creates : creates.slice(0, restoreAt + 1)
+    const leading = (restore === undefined ? batch : batch.slice(0, -1)) as CreateOp[]
+    const createBatch = async () => {
+      result.refs.push(...(await api.createBatch(leading)))
+      for (const op of leading) created(state, op)
+    }
+    const batched = await runBatch(leading.length, createBatch, state, result)
+    const rest = batched ? batch.slice(leading.length) : batch
     const failed = await runAll(rest, state, api, result, { stopOnFailure: true })
     if (failed !== null) held.add(failed.id)
-    else if (restoring === undefined) break
-    else restored.add(restoring)
+    else if (restore === undefined) break
+    else restored.add(restore.id)
   }
   const desired = desiredBlocks(doc, state)
   await runAll(planMoves(desired, state), state, api, result, { stopOnFailure: true })
   await runAll(planEdits(desired, state), state, api, result)
-  const deletes = planDeletes(desired, state)
-  for (let i = 0; i < deletes.length; i += MAX_BATCH_BLOCK_IDS) {
-    const chunk = deletes.slice(i, i + MAX_BATCH_BLOCK_IDS)
-    if (!(await runBatch(chunk, state, api, result))) await runAll(chunk, state, api, result)
+  for (
+    let deletes = planDeletes(desired, state);
+    deletes.length > 0;
+    deletes = deletes.slice(MAX_BATCH_BLOCK_IDS)
+  ) {
+    const chunk = deletes.slice(0, MAX_BATCH_BLOCK_IDS)
+    const removeBatch = async () => {
+      const { deletedAt, refs } = await api.removeBatch(chunk.map((op) => op.id))
+      result.refs.push(...refs)
+      for (const op of chunk) deleted(state, op.id, deletedAt)
+    }
+    if (!(await runBatch(chunk.length, removeBatch, state, result))) {
+      await runAll(chunk, state, api, result)
+    }
   }
   return result
 }

@@ -76,10 +76,11 @@ interface CollapseState {
   decorations: DecorationSet
 }
 
+/**
+ * Also the meta that changes the layout: a block's id collapses it or expands
+ * it, a list of ids expands each, whether revealed for the caret or not.
+ */
 export const pageCollapseKey = new PluginKey<CollapseState>('pageCollapse')
-
-/** The meta that expands the blocks it names, whether revealed for the caret or not. */
-const EXPAND = 'pageCollapseExpand'
 
 // A block's id is null only inside the transaction that made the block, until
 // the id rules mint one (`page-block-ids.ts`); as an id it matches nothing.
@@ -93,8 +94,8 @@ function caretIndex(state: EditorState): number | null {
 
 /** The level of the heading block `node` opens with; null for any other block. */
 function headingLevelOf(node: PMNode): number | null {
-  const first = node.firstChild
-  return first?.type.name === 'heading' ? (first.attrs['level'] as number) : null
+  const first = node.child(0)
+  return first.type.name === 'heading' ? (first.attrs['level'] as number) : null
 }
 
 /** The document's blocks as an outline (`section-fold.ts`). */
@@ -192,7 +193,7 @@ export function moveStep(
  */
 export function unfoldLanded(state: EditorState, tr: Transaction): Transaction {
   const ids = unfoldedBy(outlineOf(state.doc), outlineOf(tr.doc), stateOf(state).collapsed)
-  return tr.setMeta(EXPAND, ids)
+  return tr.setMeta(pageCollapseKey, ids)
 }
 
 /**
@@ -272,7 +273,7 @@ function keepHidden(before: EditorState, after: EditorState): Transaction | null
   while (made < first && depthOf(doc.child(made)) > depth) made += 1
   if (made === first) return null
   if (headingLevelOf(before.doc.child(index)) !== null) {
-    const tr = after.tr.setMeta(EXPAND, [id])
+    const tr = after.tr.setMeta(pageCollapseKey, [id])
     // Under a heading with blocks under it the new blocks go first among them,
     // taking none of them as theirs.
     if (depthOf(doc.child(first)) > depth) {
@@ -321,20 +322,17 @@ export const PageCollapse = Extension.create<PageCollapseOptions>({
             return { collapsed, revealed, ...layout(state.doc, collapsed, revealed) }
           },
           apply: (tr, value, _old, state) => {
-            const toggled = tr.getMeta(pageCollapseKey) as string | undefined
-            const expanded = tr.getMeta(EXPAND) as readonly string[] | undefined
+            const meta = tr.getMeta(pageCollapseKey) as string | readonly string[] | undefined
             let { collapsed } = value
-            if (toggled !== undefined) {
+            if (typeof meta === 'string') {
               collapsed =
-                collapsed.has(toggled) && !value.revealed.has(toggled)
-                  ? withoutId(collapsed, toggled)
-                  : withId(collapsed, toggled)
+                collapsed.has(meta) && !value.revealed.has(meta)
+                  ? withoutId(collapsed, meta)
+                  : withId(collapsed, meta)
+            } else {
+              for (const id of meta ?? []) collapsed = withoutId(collapsed, id)
             }
-            for (const id of expanded ?? []) collapsed = withoutId(collapsed, id)
-            const reshaped =
-              toggled !== undefined ||
-              expanded !== undefined ||
-              (tr.docChanged && changesBlocks(tr, type))
+            const reshaped = meta !== undefined || (tr.docChanged && changesBlocks(tr, type))
             const caret = caretIndex(state)
             const revealed = caret === null ? NONE : collapsedAbove(state.doc, caret, collapsed)
             if (reshaped || !sameIds(revealed, value.revealed)) {

@@ -27,8 +27,7 @@ export const RENDERED = 'data-rendered'
 /** Block `node`'s text, when block mode draws it as a query's results or an embed; else null. */
 export function renderedText(node: PMNode): string | null {
   // Only a block whose text opens with `{{` is serialised to find out.
-  const first = node.firstChild?.firstChild
-  if (first?.isText !== true || first.text?.trimStart().startsWith('{{') !== true) return null
+  if (!node.child(0).textContent.trimStart().startsWith('{{')) return null
   const markdown = serialize(blockDocJson(node))
   // `StaticBlock`'s own sniff.
   const query = markdown.startsWith('{{query ') && markdown.endsWith('}}')
@@ -59,7 +58,7 @@ export const PageRenderedKeys = Extension.create({
             const { selection } = view.state
             if (!selection.empty || !view.endOfTextblock(arrow.side)) return false
             const { $head } = selection
-            const past = view.state.doc.resolve(arrow.dir > 0 ? $head.after() : $head.before())
+            const past = view.state.doc.resolve(arrow.dir === 1 ? $head.after() : $head.before())
             // Not text only: a rule on the way is the next place, which the editor selects.
             const into = Selection.findFrom(past, arrow.dir)
             if (into === null) return false
