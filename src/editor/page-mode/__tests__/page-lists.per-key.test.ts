@@ -17,6 +17,7 @@ import {
   caret,
   idMinter,
   openPage,
+  posIn,
   type Row,
   type as typeText,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
@@ -25,11 +26,17 @@ import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { blockIdOf } from '@/editor/token-ids'
 import type { PropertyRow } from '@/lib/bindings'
+import { computeListOrdinals } from '@/lib/list-ordinals'
 import type { ListStyle } from '@/lib/list-style'
 
 vi.mock('@/editor/extensions/list-marker-decoration', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/editor/extensions/list-marker-decoration')>()
   return { ...actual, docShowsListMarker: vi.fn(actual.docShowsListMarker) }
+})
+
+vi.mock('@/lib/list-ordinals', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/list-ordinals')>()
+  return { ...actual, computeListOrdinals: vi.fn(actual.computeListOrdinals) }
 })
 
 const styleRows = (style: ListStyle): PropertyRow[] =>
@@ -99,6 +106,72 @@ describe('a key typed', () => {
     expect(undone).not.toHaveBeenCalled()
     editor.commands.undo()
     expect(undone).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a change that leaves every marker as it was', () => {
+  /** A page of `n` bullets in the editor, and a count of the times its markers are worked out. */
+  function bullets(n: number) {
+    const rows: Row[] = Array.from({ length: n }, (_, i) => [blockId(i + 1), 0, `item ${i}`])
+    const lists = new PageLists(
+      Object.fromEntries(rows.map(([id]) => [id, styleRows('bullet')])),
+      rows.map(([id, depth]) => ({ id, depth })),
+      () => false,
+    )
+    const editor = openPage(rows, idMinter(), undefined, listSource(lists))
+    editors.push(editor)
+    vi.mocked(computeListOrdinals).mockClear()
+    return { editor, lists, redraws: () => vi.mocked(computeListOrdinals).mock.calls.length }
+  }
+
+  it('works out no marker again for a key typed in one block, or for text typed in two', () => {
+    const { editor, redraws } = bullets(10)
+    caret(editor, 5, 2)
+    typeText(editor, 'x')
+    expect(redraws()).toBe(0)
+
+    const tr = editor.state.tr
+    // From the end, so the first insert does not move the second's position.
+    tr.insertText('y', editor.state.doc.content.size - 2)
+    tr.insertText('z', 3)
+    editor.view.dispatch(tr)
+    expect(redraws()).toBe(0)
+
+    // One marker gone: the layout works them out, and so do the style taken off and its write.
+    caret(editor, 3, 0)
+    typeText(editor, '# ')
+    expect(redraws()).toBe(3)
+  })
+
+  it('lays nothing out for a caret moved, and nothing breaks for a block rewritten as it was', () => {
+    const { editor, lists, redraws } = bullets(3)
+    const layout = vi.spyOn(lists, 'layout')
+    caret(editor, 2, 1)
+    expect(layout).not.toHaveBeenCalled()
+
+    // A change to no text: the documents differ in identity alone.
+    editor.view.dispatch(editor.state.tr.insertText('t', 3, 4))
+    expect(editor.state.doc.child(0).textContent).toBe('item 0')
+    expect(layout).toHaveBeenCalledTimes(1)
+    expect(redraws()).toBe(0)
+  })
+
+  it('reads the old document once for a change past one block, however many blocks left their list', () => {
+    const n = 1000
+    const { editor } = bullets(n)
+    const heading = editor.schema.nodes['heading']
+    if (heading === undefined) throw new Error('no heading node')
+    const tr = editor.state.tr
+    for (const block of [0, 1, 2]) {
+      const at = posIn(editor, block, 0)
+      tr.setBlockType(at, at, heading, { level: 2 })
+    }
+    vi.mocked(docShowsListMarker).mockClear()
+
+    editor.view.dispatch(tr)
+
+    // Each block once for the layout, once for the new document, once for the old.
+    expect(vi.mocked(docShowsListMarker).mock.calls.length).toBe(3 * n)
   })
 })
 

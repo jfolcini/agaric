@@ -150,7 +150,7 @@ export interface PageTaskSource extends PageTaskActions {
  * changes size; a block drawn anew is watched at once, until the next pick.
  */
 class ControlsGate {
-  private readonly waiting = new Map<Element, () => void>()
+  private readonly waiting = new Map<Node | null, () => void>()
   /** The waiting blocks the observer watches. */
   private readonly watched = new Set<Element>()
   private readonly shown = new Set<string>()
@@ -164,13 +164,13 @@ class ControlsGate {
   }
 
   /** Call `reveal` once `dom`, block `id`'s, nears the viewport. */
-  watch(dom: Element, id: string | null, reveal: () => void): void {
-    if (typeof IntersectionObserver === 'undefined' || (id !== null && this.shown.has(id))) {
+  watch(dom: Element, id: string, reveal: () => void): void {
+    if (typeof IntersectionObserver === 'undefined' || this.shown.has(id)) {
       reveal()
       return
     }
     this.waiting.set(dom, () => {
-      if (id !== null) this.shown.add(id)
+      this.shown.add(id)
       reveal()
     })
     if (this.observer === null && !this.start()) return
@@ -179,10 +179,10 @@ class ControlsGate {
   }
 
   reveal(dom: Node | null): void {
-    if (!(dom instanceof Element)) return
     const reveal = this.waiting.get(dom)
     if (reveal === undefined) return
-    this.unwatch(dom)
+    // Only an element waits.
+    this.unwatch(dom as Element)
     reveal()
   }
 
@@ -223,7 +223,8 @@ class ControlsGate {
   private observe(dom: Element): void {
     if (this.watched.has(dom)) return
     this.watched.add(dom)
-    this.observer?.observe(dom)
+    // Called only once `start` has made the observer.
+    ;(this.observer as IntersectionObserver).observe(dom)
   }
 
   private readonly schedule = (): void => {
@@ -251,7 +252,7 @@ class ControlsGate {
     for (const dom of this.watched) {
       if (near.has(dom)) continue
       this.watched.delete(dom)
-      this.observer?.unobserve(dom)
+      ;(this.observer as IntersectionObserver).unobserve(dom)
     }
     for (const dom of near) this.observe(dom)
   }
@@ -272,7 +273,8 @@ function firstReaching(blocks: HTMLCollection, y: number): number {
     if (at < hi && (blocks[at] as Element).getBoundingClientRect().bottom < y) {
       lo = at + 1
     } else {
-      if (at < hi) found = at
+      // `at` reaches `hi` only past hidden blocks, which the caller skips.
+      found = at
       hi = mid
     }
   }
@@ -318,8 +320,8 @@ class Control<P extends BlockInlineControlsProps | PageBlockMetadataProps | Stat
     this.element.setAttribute('aria-label', text)
   }
 
+  /** Once: the block's gate reveals it once. */
   mount(): void {
-    if (this.renderer !== null) return
     this.renderer = new ReactRenderer(this.component, { editor: this.editor, props: this.props })
     this.element.removeAttribute('role')
     this.element.removeAttribute('aria-label')
@@ -381,6 +383,8 @@ class PageBlockView implements NodeView {
   private readonly unsubscribe: () => void
   private readonly unsubscribeMarker: () => void
   private readonly lists: PageLists
+  /** `''` for TipTap's empty document's block, which no source holds anything for. */
+  private readonly id: string
 
   constructor(
     node: PMNode,
@@ -391,6 +395,7 @@ class PageBlockView implements NodeView {
     lists: PageLists,
   ) {
     this.node = node
+    this.id = blockIdOf(node) ?? ''
     this.editor = editor
     this.tasks = tasks
     this.gate = gateOf(editor)
@@ -407,10 +412,9 @@ class PageBlockView implements NodeView {
     this.show()
     this.showRendered(renderedText(node))
     this.unsubscribe = tasks.subscribe(() => this.show())
-    const id = blockIdOf(node)
     this.lists = lists
-    this.unsubscribeMarker = id === null ? () => {} : this.followMarker(id)
-    this.gate.watch(this.dom, id, () => this.reveal())
+    this.unsubscribeMarker = this.followMarker(this.id)
+    this.gate.watch(this.dom, this.id, () => this.reveal())
   }
 
   /**
@@ -458,23 +462,23 @@ class PageBlockView implements NodeView {
 
   /** Draw what the store holds for the block, where it is not what is drawn. */
   private show(): void {
-    const id = blockIdOf(this.node)
-    const block = id === null ? undefined : this.tasks.blockOf(id)
+    const { id } = this
+    const block = this.tasks.blockOf(id)
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
       priority: block?.priority ?? null,
       dueDate: block?.due_date ?? null,
       scheduledDate: block?.scheduled_date ?? null,
-      properties: id === null ? [] : this.tasks.propertiesOf(id),
-      attachments: id === null ? [] : this.tasks.attachmentsOf(id),
-      refCount: id === null ? 0 : this.tasks.refCountOf(id),
+      properties: this.tasks.propertiesOf(id),
+      attachments: this.tasks.attachmentsOf(id),
+      refCount: this.tasks.refCountOf(id),
     })
   }
 
-  private showState(id: string | null, state: string | null): void {
+  private showState(id: string, state: string | null): void {
     if (state === this.shownState) return
     this.shownState = state
-    if (id === null || state === null) {
+    if (state === null) {
       this.checkbox?.destroy()
       this.checkbox = null
       this.dom.removeAttribute('data-todo-state')
@@ -500,8 +504,8 @@ class PageBlockView implements NodeView {
 
   /** Block mode's static block for `text`, a query or an embed, after the editable text; none for null. */
   private showRendered(text: string | null): void {
-    const id = blockIdOf(this.node)
-    if (id === null || text === null) {
+    const { id } = this
+    if (text === null) {
       this.rendered?.destroy()
       this.rendered = null
       this.dom.removeAttribute(RENDERED)
@@ -527,7 +531,7 @@ class PageBlockView implements NodeView {
     this.dom.setAttribute(RENDERED, '')
   }
 
-  private showMetadata(id: string | null, metadata: Metadata): void {
+  private showMetadata(id: string, metadata: Metadata): void {
     if (sameMetadata(this.shownMetadata, metadata)) return
     this.shownMetadata = metadata
     const { priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
@@ -544,7 +548,7 @@ class PageBlockView implements NodeView {
       filteredProperties.length > 0 ||
       attachments.length > 0 ||
       refCount > 0
-    if (id === null || !drawn) {
+    if (!drawn) {
       this.metadata?.destroy()
       this.metadata = null
       return
@@ -587,8 +591,8 @@ class PageBlockView implements NodeView {
    * is out of the block: while it is in, the text shows instead.
    */
   update(node: PMNode, decorations: readonly Decoration[]): boolean {
+    // Of one type, as the page's every block is (`PageDocument`).
     if (
-      node.type !== this.node.type ||
       blockIdOf(node) !== blockIdOf(this.node) ||
       node.attrs['depth'] !== this.node.attrs['depth']
     ) {
@@ -601,7 +605,7 @@ class PageBlockView implements NodeView {
   }
 
   private fold(): void {
-    toggleFold(blockIdOf(this.node) as string)(this.editor.state, this.editor.view.dispatch)
+    toggleFold(this.id)(this.editor.state, this.editor.view.dispatch)
   }
 
   /** Only the text is the document's: the controls are redrawn by React, and added or removed here. */
@@ -775,8 +779,9 @@ export function pageTasks(tasks: PageTaskSource, lists: PageLists) {
  * `[ ] ` block mode's input rule takes too (`checkbox-input-rule.ts`).
  */
 export function leadingTask(node: PMNode): { todoState: TodoState; length: number } | null {
-  const first = node.firstChild
-  if (first?.type.name !== 'paragraph') return null
+  // A page block holds one block or more (`PageBlock`).
+  const first = node.firstChild as PMNode
+  if (first.type.name !== 'paragraph') return null
   // An inline node counts one character, as it takes one position.
   const text = first.textBetween(0, first.content.size, undefined, '￼')
   const typed = processCheckboxSyntax(text)
@@ -807,12 +812,12 @@ export async function commitPageTask(
   pageStore: PageBlockStoreLike,
 ): Promise<{ refs: OpRef[]; markdown: string | undefined }> {
   const saved = save.saved.get(id)
-  const node = saved?.node ?? null
-  const typed = loaded !== null && leadingTask(loaded) !== null
-  const task = node === null || typed ? null : leadingTask(node)
-  if (saved === undefined || node === null || task === null) {
-    return { refs: [], markdown: saved?.markdown }
-  }
+  if (saved === undefined) return { refs: [], markdown: undefined }
+  const { node } = saved
+  const untouched = { refs: [], markdown: saved.markdown }
+  if (node === null || (loaded !== null && leadingTask(loaded) !== null)) return untouched
+  const task = leadingTask(node)
+  if (task === null) return untouched
   const refs: OpRef[] = []
   let markdown = saved.markdown
   await commitCheckboxState({
@@ -821,13 +826,13 @@ export async function commitPageTask(
     cleanContent: serialize(blockDocJson(withoutMarker(node, task.length))),
     todoState: task.todoState,
     mySeq: bumpFlushSeq(id),
+    // What it resolves goes only into the result this function drops.
     edit: async (_, text) => {
       // A refused state write keeps the text as it is saved: nothing to write.
-      if (text === markdown) return true
+      if (text === markdown) return
       refs.push(...(await api.edit(id, text)))
       save.writes += 1
       markdown = text
-      return true
     },
     pageStore,
     rootParentId: save.pageId,
