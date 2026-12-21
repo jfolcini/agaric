@@ -87,7 +87,10 @@ jobs:
             # forgotten `git commit -s` after a `git config user.email` change
             # surfaces as a failure rather than silently passing.
             short_sha="${sha:0:8}"
-            cell_msg=$(printf '%s' "$msg" | head -1 | cut -c1-60)
+            # Not `printf | head -1`: on a message past the pipe buffer head exits
+            # first and pipefail fails the job on SIGPIPE.
+            cell_msg=${msg%%$'\n'*}
+            cell_msg=${cell_msg:0:60}
             label="\`${short_sha}\` ${cell_msg}"
 
             # Dependabot exemption: dependabot commits author as
