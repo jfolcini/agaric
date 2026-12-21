@@ -137,24 +137,6 @@ export function reconcileBatchMove(
 type MoveSet = (updater: (state: PageBlockState) => Partial<PageBlockState>) => void
 
 /**
- * The objects for `touchedIds` from the spliced `blocks`, deduplicated and
- * skipping absent ids, so only touched keys re-allocate in `blocksById`.
- */
-function deriveTouched(blocks: FlatBlock[], touchedIds: Iterable<string>): FlatBlock[] {
-  const byId = new Map<string, FlatBlock>()
-  for (const b of blocks) byId.set(b.id, b)
-  const touched: FlatBlock[] = []
-  const seen = new Set<string>()
-  for (const id of touchedIds) {
-    if (seen.has(id)) continue
-    seen.add(id)
-    const b = byId.get(id)
-    if (b) touched.push(b)
-  }
-  return touched
-}
-
-/**
  * The page once `blockId` is merged into `intoId`, as `merge_blocks` leaves
  * it: `intoId` holds `mergedText`, the direct children of `blockId` follow the
  * children `intoId` already has, and `blockId` is gone. `childIds` are those
@@ -189,8 +171,7 @@ export function mergedTree(
 /**
  * Apply an optimistic splice synchronously, before the caller's `move_block`
  * IPC. The moved block keeps its stored `position` (array order is
- * authoritative); `touchedIds` names the objects the splice re-allocated, empty
- * for a same-parent swap.
+ * authoritative).
  *
  * `optimisticWrite` calls it in the block's queue; any other caller calls it
  * before its first await, so the next press computes against this state.
@@ -204,7 +185,7 @@ export function applyProvisionalMove(
   set((state) => {
     const prevBlocks = state.blocks
     const prevById = state.blocksById
-    const { blocks, touchedIds } = computeSpliced(state)
+    const { blocks } = computeSpliced(state)
     const provIndex = blocks.findIndex((b) => b.id === blockId)
     handle = {
       blockId,
@@ -212,9 +193,11 @@ export function applyProvisionalMove(
       prevById,
       provBlocks: blocks,
       provIndex,
-      provParent: (provIndex >= 0 ? blocks[provIndex]?.parent_id : null) ?? null,
+      // Every splice keeps the moved block in `blocks`.
+      provParent: (blocks[provIndex] as FlatBlock).parent_id ?? null,
     }
-    return { blocks, blocksById: cloneBlocksByIdWith(prevById, deriveTouched(blocks, touchedIds)) }
+    // A row the splice kept is the same object, so re-setting it changes nothing.
+    return { blocks, blocksById: cloneBlocksByIdWith(prevById, blocks) }
   })
   // Zustand runs the updater synchronously, so `handle` is assigned.
   return handle as ProvisionalMoveHandle
@@ -235,16 +218,8 @@ export async function reconcileProvisionalMoveSuccess(
 ): Promise<void> {
   let needsReload = false
   set((state) => {
-    const cur = state.blocksById.get(handle.blockId)
-    if (!cur) {
-      needsReload = true
-      return {}
-    }
-    const stillInPlace =
-      state.blocks === handle.provBlocks ||
-      (state.blocks[handle.provIndex]?.id === handle.blockId &&
-        (cur.parent_id ?? null) === handle.provParent)
-    if (!stillInPlace) {
+    const cur = state.blocks[handle.provIndex]
+    if (cur?.id !== handle.blockId || (cur.parent_id ?? null) !== handle.provParent) {
       needsReload = true
       return {}
     }

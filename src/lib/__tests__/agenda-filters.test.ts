@@ -4,28 +4,6 @@
  * Verifies the AgendaFilter[] → `filtered_blocks_query` translation,
  * the tag-id resolution path, the empty-filter default
  * branch, and edge cases.
- *
- * Equivalent mutants, accepted:
- * - `decodeUnfilteredCursor`:
- *   - the non-object check, dropped or weakened: a JSON `null` throws into the
- *     `catch`, and any other non-object decodes to `{}`, which fetches nothing
- *     and returns the same empty result.
- *   - `due` / `scheduled` / `undated !== undefined` → `true`: a field set to
- *     `undefined` reads as an absent one, since every reader tests
- *     `!== undefined`.
- *   - the emptied `catch`: `undefined` reads as `null` at the caller.
- * - `unionRanges`'s `<` / `>` → `<=` / `>=`: an equal bound assigns the same
- *   value.
- * - `appendFutureDateDimension`'s `value === 'Overdue'` skip, dropped:
- *   `toFutureDatePreset('Overdue')` is null, so the next guard skips it.
- * - `if (range)` → `true` in both date dimensions: every preset the two
- *   mappers return is one `getDateRangeForFilter` knows.
- * - `firstText === undefined` → `false` in `appendCustomPropertyDimension`: an
- *   entry that is not `isSet` holds at least one text.
- * - the `tag` case of `translateFilters`, removed or emptied: its body only
- *   breaks, and the switch has no default.
- * - `applyPostFilters`' early return, dropped: filtering by no predicate
- *   keeps every block.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -336,6 +314,17 @@ describe('executeAgendaFilters', () => {
       expect(result.blocks).toHaveLength(0)
       expect(result.hasMore).toBe(false)
       expect(result.cursor).toBeNull()
+      expect(mockedInvoke).not.toHaveBeenCalled()
+    })
+
+    it('loadMoreUnfilteredAgenda reads an unparsable or non-object payload as exhausted', async () => {
+      for (const payload of ['not json', 'null', '42']) {
+        expect(await loadMoreUnfilteredAgenda(`agenda-unfiltered:${payload}`, 'SPACE_1')).toEqual({
+          blocks: [],
+          hasMore: false,
+          cursor: null,
+        })
+      }
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
 
@@ -1043,6 +1032,21 @@ describe('executeAgendaFilters', () => {
       )
       expect(result.blocks).toHaveLength(0)
       expect(filteredCalls()).toHaveLength(0)
+    })
+
+    it('skips an unknown value beside a known one', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2025-03-15T12:00:00'))
+
+      await executeAgendaFilters(
+        [{ dimension: 'completedDate', values: ['Today', 'Next 7 days'] }],
+        'SPACE_1',
+      )
+
+      const call = filteredCalls()[0] as Record<string, unknown>
+      expect(call['propertyFilters']).toMatchObject([
+        { key: 'completed_at', valueDateRange: ['2025-03-15', '2025-03-16'] },
+      ])
     })
   })
 

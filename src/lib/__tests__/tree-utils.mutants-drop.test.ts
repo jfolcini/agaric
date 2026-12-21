@@ -26,36 +26,29 @@ describe('computeDropIndex mutants (#3142)', () => {
     expect(computeDropIndex(items, null, 'B', 'C')).toBe(1)
   })
 
-  // [EqualityOperator] `overIdxInItems > activeIndex ? +1 : same`.
-  it('adds one when dragging downward past the target (overIdx > activeIndex)', () => {
+  // [EqualityOperator] `overIdxInWithout >= activeIndex ? +1 : same`.
+  it('adds one when dragging downward past the target', () => {
     const items: FlatBlock[] = [mkFlat('A', null, 0), mkFlat('B', null, 0), mkFlat('C', null, 0)]
-    // Drag A DOWN onto C: overIdxInItems(2) > activeIndex(0) → drop AFTER C → slot 2.
+    // Drag A DOWN onto C: C sits at 1 in `without`, past activeIndex 0 → drop AFTER C → slot 2.
     expect(computeDropIndex(items, null, 'C', 'A')).toBe(2)
   })
 
-  it('omits the +1 when dragging upward before the target (overIdx < activeIndex)', () => {
+  it('adds one when dragging downward onto the very next block', () => {
     const items: FlatBlock[] = [mkFlat('A', null, 0), mkFlat('B', null, 0), mkFlat('C', null, 0)]
-    // Drag C UP onto A: overIdxInItems(0) < activeIndex(2) → drop BEFORE A → slot 0.
+    // Drag A DOWN onto B: B moves up onto activeIndex 0 in `without` → drop AFTER B → slot 1.
+    expect(computeDropIndex(items, null, 'B', 'A')).toBe(1)
+  })
+
+  it('omits the +1 when dragging upward before the target', () => {
+    const items: FlatBlock[] = [mkFlat('A', null, 0), mkFlat('B', null, 0), mkFlat('C', null, 0)]
+    // Drag C UP onto A: A sits at 0 in `without`, before activeIndex 2 → drop BEFORE A → slot 0.
     expect(computeDropIndex(items, null, 'A', 'C')).toBe(0)
   })
-  // Note: `overIdxInItems > activeIndex` -> `>=` is an equivalent mutant
-  // (survives the mutation run; tree-utils.ts:540:16). The extra case needs
-  // `overIdxInItems === activeIndex`. Two distinct ids can never share a
-  // first *found* index, so that requires either `overId === activeId` or
-  // both indices being -1 (neither id present in `items`). Both are excluded
-  // before this line: `without` has every `activeId` row filtered out, and
-  // an `overId` absent from `items` is absent from `without` too — so either
-  // way `overIdxInWithout` is -1 and control takes the "unknown target"
-  // branch above; the `>` comparison is never reached with the two indices
-  // equal. Confirmed empirically, not just by argument: a canary
-  // returning early on `overIdxInItems === activeIndex` fires 4 679 times
-  // when spliced just before the `overIdxInWithout < 0` test, and zero times
-  // at this line.
 
-  // [ConditionalExpression forced-true] and [LogicalOperator, `??`→`&&`]:
-  // `parentId === null ? -1 : (find(...)?.depth ?? -1)`. Using a parent with a
-  // truthy depth (1) distinguishes both: forcing -1 always, or `1 && -1` (= -1
-  // since `&&` returns the right side on a truthy left), both wrongly zero out
+  // [LogicalOperator, `??`→`&&`]:
+  // `find(...)?.depth ?? -1`. Using a parent with a
+  // truthy depth (1) distinguishes it: `1 && -1` (= -1
+  // since `&&` returns the right side on a truthy left) wrongly zeroes out
   // childDepth and produce the wrong slot.
   it('derives childDepth from the real parent depth (non-null, non-zero)', () => {
     const items: FlatBlock[] = [
@@ -66,16 +59,10 @@ describe('computeDropIndex mutants (#3142)', () => {
       mkFlat('dragged', 'P', 2),
     ]
     // parentDepth(P)=1 → childDepth=2. Insert before C2 → only C1 (depth 2,
-    // parent P) precedes it → slot 1. Both mutants above collapse childDepth
+    // parent P) precedes it → slot 1. The mutant above collapses childDepth
     // to 0, matching no item → slot 0.
     expect(computeDropIndex(items, 'P', 'C2', 'dragged')).toBe(1)
   })
-  // Note: `parentId === null` -> `false` is an equivalent mutant (survives
-  // the mutation run; tree-utils.ts:546:23). When `parentId` IS null, forcing
-  // the condition false just makes the mutant evaluate the else-arm instead:
-  // `items.find((i) => i.id === null)` matches nothing (`FlatBlock['id']` is
-  // a string), so `?? -1` yields the very -1 the then-arm would have
-  // returned directly.
   // NOTE: the comment this replaces claimed the test above also kills the
   // `item.depth === childDepth` [ConditionalExpression]. It doesn't —
   // `insertAt` there stops the loop before it ever reaches an item whose
@@ -199,22 +186,3 @@ describe('SENTINEL_ID preconditions (#3794)', () => {
     expect(SENTINEL_ID).not.toBe(SENTINEL_ID.toUpperCase())
   })
 })
-
-/*
- * Issue #3793 retired two equivalence notes that used to live here:
- *
- * - The `overId === SENTINEL_ID` branch [ConditionalExpression] equivalence
- *   (previously tree-utils.ts:528, always-false direction): the branch
- *   itself is gone — the sentinel now falls through to the same
- *   "unknown target → append" code the equivalence argument described, so
- *   there is no separate mutant to be equivalent about.
- *
- * - The `i < insertAt && i < without.length` second bound
- *   [ConditionalExpression] equivalence (previously tree-utils.ts:548): the
- *   clause itself is gone — the loop is now just `i < insertAt`.
- *
- * Confirmed by the `tree-utils` mutation re-run: neither mutant exists in
- * the regenerated mutant population any more (fewer total mutants), and the
- * two equivalent mutants documented above are the only survivors left in
- * this function.
- */

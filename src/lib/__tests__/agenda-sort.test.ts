@@ -1674,40 +1674,4 @@ describe('mutation coverage: formatGroupDate malformed input fallback', () => {
  *      undated one. Correct position and mutated position coincide for every
  *      input. (The sibling `Today` and `Tomorrow` entries are NOT equivalent —
  *      both must overtake an earlier raw-date group — and both are killed.)
- *
- * 326:7  [ConditionalExpression] "true"  (`block.priority != null`, the LEFT
- *      operand of the `&&` — the mutants on the whole condition at 326:7-68
- *      and on the right operand at 326:33 are all killed)
- *      `levels` holds only trimmed non-empty strings (`priority-levels.ts`
- *      normalises them), so `levels.indexOf(null)` is -1 and the right operand
- *      already rejects a null priority on its own. The conjunct is kept for
- *      narrowing: `groupLabel` takes a `string`.
- *
- * 329:5  [OptionalChaining] "buckets.get(key).push"  (`groupByPriority`)
- * 385:5  [OptionalChaining] "buckets.get(key).push"  (`groupByState`)
- *      Both `?.` can never short-circuit: the key is drawn from exactly the
- *      set of keys `buckets` was pre-seeded with one loop earlier —
- *      `groupLabel(lv) for lv of levels` plus `NO_PRIORITY`, and
- *      `TASK_STATE_SORT_ORDER` (which covers every `TodoState` `isTodoState`
- *      admits) plus `NO_STATE`. `Map.get` therefore never returns undefined.
- *
- * 542:9  [ConditionalExpression] "true" (×2 — whole condition and the
- *        `titleA !== null` operand)
- * 542:9  [LogicalOperator] "titleA !== null || titleB !== null"
- * 542:28 [ConditionalExpression] "true"  (the `titleB !== null` operand)
- *      Both `!== null` clauses are constantly true at this point: lines
- *      535-536 return for every one-sided-null pair, and the both-null pair
- *      falls through to the state/priority/date chain either way (`titleA !==
- *      titleB` is false when both are null). Kept for narrowing —
- *      `titleA.localeCompare` does not typecheck without them (#3790
- *      finding 3).
- *
- * 605:7  [ConditionalExpression] "false" (×3 — whole condition and two
- *        operands), [LogicalOperator] (×2)
- * 605:26 [ConditionalExpression] "false"  (`m === undefined`)
- * 605:45 [ConditionalExpression] "false"  (`d === undefined`)
- *      Same class, in `formatGroupDate`: `parts.length !== 3` returned two
- *      lines earlier, so all three destructured slots exist and no mutation of
- *      this guard can reach a different arm. Kept for
- *      `noUncheckedIndexedAccess`.
  */
