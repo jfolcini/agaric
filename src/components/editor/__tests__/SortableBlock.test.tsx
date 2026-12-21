@@ -3408,7 +3408,7 @@ describe('SortableBlock vertical alignment', () => {
     }
   })
 
-  it('chevron icon uses size 16 (matching other gutter icons)', () => {
+  it('chevron icon uses size 14, filling its box short of the first glyph', () => {
     render(
       <SortableBlock
         blockId="B1"
@@ -3420,8 +3420,8 @@ describe('SortableBlock vertical alignment', () => {
     )
 
     const chevron = screen.getByTestId('chevron-right-icon')
-    expect(chevron.classList.contains('h-4')).toBe(true)
-    expect(chevron.classList.contains('w-4')).toBe(true)
+    expect(chevron.classList.contains('h-3.5')).toBe(true)
+    expect(chevron.classList.contains('w-3.5')).toBe(true)
   })
 
   it('inline-controls set an explicit gap (#1968)', () => {

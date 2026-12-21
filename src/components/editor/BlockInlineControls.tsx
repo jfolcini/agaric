@@ -102,13 +102,14 @@ export interface BlockMetadataRowProps {
 
 /**
  * The collapse chevron's classes, page mode's chevron's too: the glyph's own
- * width, so it fits the text box's inset left of the block's first glyph, and a
- * 44 px hit area that adds no width (`touch-hit-area`, ending at that glyph,
+ * width, a rem less `--chevron-clearance`, so it fits the text box's inset and
+ * stops short of the block's first glyph, and a
+ * 44 px hit area that adds no width (`touch-hit-area`, ending with the chevron,
  * `index.css`). It takes the pointer though its frame does not, so a hidden one
  * leaves a click in the inset to the text box.
  */
 export const COLLAPSE_TOGGLE_BASE =
-  'collapse-toggle pointer-events-auto flex w-4 flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition-opacity focus-ring-visible active:scale-95 touch-hit-area'
+  'collapse-toggle pointer-events-auto flex w-[calc(1rem-var(--chevron-clearance))] flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition-opacity focus-ring-visible active:scale-95 touch-hit-area'
 
 /** An expanded parent's chevron on a fine pointer: hidden at rest (see `BlockCollapseControl`). */
 export const COLLAPSE_TOGGLE_HIDDEN_AT_REST =
@@ -126,8 +127,9 @@ export interface BlockCollapseControlProps {
 
 /**
  * The collapse chevron of a block with children (the caller renders none for
- * a leaf). It sits just left of the block's first glyph, in the text box's inset, centred on
- * the first text line, where the block's indent guides hang from.
+ * a leaf). It sits just clear of the block's first glyph (`--chevron-clearance`),
+ * in the text box's inset, centred on the first text line. A collapsed bullet's
+ * hides at rest, its dot's ring saying it is collapsed (`index.css`).
  * Desktop: hover-revealed while expanded. Touch: always visible; the row itself
  * is the touch drag activator, so the chevron only toggles. On a phone a
  * top-level parent's ends the row instead (`atRowEnd`): the margin left of its
@@ -194,7 +196,7 @@ export function BlockCollapseControl({
           // D4: expose the Ctrl+. collapse/expand shortcut to AT.
           aria-keyshortcuts={t('block.collapseKeyshortcuts')}
         >
-          <ChevronToggle isExpanded={!isCollapsed} size="lg" solidWhenCollapsed />
+          <ChevronToggle isExpanded={!isCollapsed} size="md" solidWhenCollapsed />
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={4}>

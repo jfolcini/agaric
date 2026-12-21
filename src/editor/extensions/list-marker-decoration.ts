@@ -67,6 +67,7 @@ export function buildDecorations(state: EditorState): DecorationSet {
     () => {
       const span = document.createElement('span')
       span.className = 'list-marker'
+      span.setAttribute('data-list-style', marker.style)
       span.setAttribute('aria-hidden', 'true')
       span.setAttribute('contenteditable', 'false')
       span.textContent = text
@@ -77,7 +78,7 @@ export function buildDecorations(state: EditorState): DecorationSet {
     // marker leads the line and the Markdown revealed at its start follows it.
     // ignoreSelection + a content key (so PM recreates the DOM only when the
     // glyph changes).
-    { side: -1000, ignoreSelection: true, key: `list-marker:${text}` },
+    { side: -1000, ignoreSelection: true, key: `list-marker:${marker.style}:${text}` },
   )
   return DecorationSet.create(state.doc, [widget])
 }

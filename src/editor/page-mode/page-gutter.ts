@@ -313,7 +313,7 @@ function drawChevron(chevron: HTMLButtonElement, collapsed: boolean, turned: boo
     collapsed ? t('block.expandChildren') : t('block.collapseChildren'),
   )
   chevron.setAttribute('aria-expanded', String(!collapsed))
-  const size = chevronToggleVariants({ size: 'lg' })
+  const size = chevronToggleVariants({ size: 'md' })
   const slot = { 'data-slot': 'chevron-toggle', ...(turned ? { 'data-turned': 'true' } : {}) }
   chevron.replaceChildren(
     collapsed

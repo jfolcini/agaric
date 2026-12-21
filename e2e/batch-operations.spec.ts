@@ -413,7 +413,7 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
     expect(chevron).not.toBeNull()
     // The chevron starts past the checkbox's whole tap box, not inside it.
     expect(chevron?.x ?? 0).toBeGreaterThanOrEqual((slot?.x ?? 0) + (slot?.width ?? 0))
-    // And ends at the block's first glyph, as it does with no checkbox.
+    // And ends its clearance (2 px) short of the block's first glyph, as it does with no checkbox.
     const glyphLeft = await text.evaluate((el) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
       let first = walker.nextNode()
@@ -424,7 +424,7 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
       return glyph.getBoundingClientRect().left
     })
     const icon = await nested.getByTestId('collapse-toggle').first().locator('svg').boundingBox()
-    expect(Math.abs((icon?.x ?? 0) + (icon?.width ?? 0) - glyphLeft)).toBeLessThanOrEqual(1)
+    expect(Math.abs(glyphLeft - (icon?.x ?? 0) - (icon?.width ?? 0) - 2)).toBeLessThanOrEqual(1)
   })
 
   test('the batch bar paints over the rows scrolled under it', async ({ page }) => {
