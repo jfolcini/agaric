@@ -2,7 +2,7 @@
  * Shared date utility helpers for the journal views.
  */
 
-import { addMonths, eachDayOfInterval, endOfWeek, format, parse, startOfWeek } from 'date-fns'
+import { addMonths, eachDayOfInterval, endOfWeek, format, startOfWeek } from 'date-fns'
 
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
@@ -89,13 +89,17 @@ export function formatDateDisplay(d: Date): string {
  */
 export function formatJournalTitle(isoContent: string, fmt: string): string {
   try {
-    const date = parse(isoContent, 'yyyy-MM-dd', new Date())
+    // The defaults only narrow `noUncheckedIndexedAccess`; a missing part reads as NaN anyway.
+    const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = isoContent
+      .split('-')
+      .map(Number)
+    const date = new Date(year, month - 1, day)
     // Formatting the date back must give the input: that rejects a wrapped
-    // month or day ("2026-04-31"), an unpadded field, and a day the host
-    // timezone skipped ("2011-12-30" under Pacific/Apia). An unparsable input
-    // is an Invalid Date, which `formatDate` throws on. Years before 1000 are
-    // refused outright.
-    if (date.getFullYear() < 1000 || formatDate(date) !== isoContent) return isoContent
+    // month or day ("2026-04-31"), an unpadded or extra field, and a day the
+    // host timezone skipped ("2011-12-30" under Pacific/Apia). A non-numeric
+    // part makes an Invalid Date, which `formatDate` throws on. Years before
+    // 1000 are refused outright.
+    if (year < 1000 || formatDate(date) !== isoContent) return isoContent
     // The default preset preserves the existing localized rendering exactly.
     if (fmt === 'locale') return formatDateDisplay(date)
     // Every preset but 'locale' carries textual tokens (MMMM/EEE/…),
