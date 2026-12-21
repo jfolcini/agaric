@@ -1692,13 +1692,5 @@ function joinBlocks(nodes: readonly BlockLevelNode[], serialized: readonly strin
 
 export function serialize(doc: DocNode, onUnknownNode?: (type: string) => void): string {
   if (!doc.content || doc.content.length === 0) return ''
-  return serializeBlocks(doc.content, onUnknownNode)
-}
-
-/** `serialize` for a document's block list. */
-export function serializeBlocks(
-  nodes: readonly BlockLevelNode[],
-  onUnknownNode?: (type: string) => void,
-): string {
-  return joinBlocks(nodes, serializeBlockSequence(nodes, onUnknownNode))
+  return joinBlocks(doc.content, serializeBlockSequence(doc.content, onUnknownNode))
 }

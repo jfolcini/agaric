@@ -188,6 +188,8 @@ frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent
 frontend	src/stores/page-blocks-move.ts	ArrayDeclaration	33	1	const updatedBag: FlatBlock[] = []
 # agenda-sort groupByDate: Overdue is the first group built (the pass is date-ascending and lists the special groups first), so a key comparing equal to every other leaves it first, where its rank puts it
 frontend	src/lib/agenda-sort.ts	ArrayDeclaration	10	1	Overdue: [GROUP_RANK.beforeDates, null],
+# block-tree-ops serializeSingleBlock: `serialize` reads only `doc.content`, never `doc.type`; the literal is there for the `DocNode` type
+frontend	src/lib/block-tree-ops.ts	StringLiteral	26	1	return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
 frontend	src/lib/enex-import.ts	ArithmeticOperator	39	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
 frontend	src/lib/enex-import.ts	ArrayDeclaration	29	1	const mediaRefs: string[] = []
 frontend	src/lib/enex-import.ts	BooleanLiteral	76	1	dv.setUint32(totalLen - 4, Math.floor(originalLenBits / 4294967296) >>> 0, true)
