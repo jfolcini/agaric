@@ -101,7 +101,7 @@ use agaric_store::op_log::OpRecord;
 // C5: per-op bind-parameter widths. Each batch helper builds a
 // UNION-ALL with one subquery per op; to keep every executed statement
 // under SQLite's `SQLITE_MAX_VARIABLE_NUMBER` we process `idxs` in
-// chunks of `MAX_SQL_PARAMS / BINDS_PER_OP`. The widths below count the
+// chunks of `MAX_SQL_PARAMS / <width>`. The widths below count the
 // `push_bind` calls in each helper's per-op subquery. Every prior-context
 // predicate carries a `device_id` bind (and a second `seq` bind) so the
 // "strictly before" bound tie-breaks on the canonical
@@ -115,16 +115,22 @@ use agaric_store::op_log::OpRecord;
 // `batch_insert_snapshot_rows!` chunker uses) — well under the real
 // 3.32+ limit of 32766, so the chunked statements never overflow.
 //
-// Binds are not the tightest constraint on the five widths below: each of their
-// helpers emits one `UNION ALL SELECT` term per op, so its chunk size must also
-// stay under `SQLITE_MAX_COMPOUND_SELECT` (500). Every division lands there
-// today; raising `MAX_SQL_PARAMS` toward that 32766 headroom would not, and the
-// helpers would stop preparing at 501 ops — legal input, under `MAX_REVERT_OPS`.
-const TEXT_BINDS_PER_OP: usize = 7;
-const POSITION_BINDS_PER_OP: usize = 7;
-const PROPERTY_BINDS_PER_OP: usize = 8;
-const ATTACHMENT_BINDS_PER_OP: usize = 7;
-const OP_RECORD_BINDS_PER_OP: usize = 3;
+// Binds are not the tightest constraint on the chunks: each helper emits one
+// `UNION ALL SELECT` term per op, so a chunk must also stay under
+// `SQLITE_MAX_COMPOUND_SELECT` (500), or the helper stops preparing at 501 ops,
+// legal input under `MAX_REVERT_OPS`. The asserts below hold that.
+const TEXT_CHUNK: usize = MAX_SQL_PARAMS / 7;
+const POSITION_CHUNK: usize = MAX_SQL_PARAMS / 7;
+const PROPERTY_CHUNK: usize = MAX_SQL_PARAMS / 8;
+const ATTACHMENT_CHUNK: usize = MAX_SQL_PARAMS / 7;
+const OP_RECORD_CHUNK: usize = MAX_SQL_PARAMS / 3;
+const _: () = assert!(
+    TEXT_CHUNK <= 500
+        && POSITION_CHUNK <= 500
+        && PROPERTY_CHUNK <= 500
+        && ATTACHMENT_CHUNK <= 500
+        && OP_RECORD_CHUNK <= 500
+);
 
 /// Op-types that a point-in-time restore treats as non-reversible
 /// UNCONDITIONALLY, regardless of whether a per-op inverse could be
@@ -456,7 +462,7 @@ async fn fetch_prev_edit_rows_batch(
 
     // C5: same (idx, device_id, seq) bind width as
     // `get_op_records_batch`, so the same chunk size applies.
-    let chunk_size = MAX_SQL_PARAMS / OP_RECORD_BINDS_PER_OP;
+    let chunk_size = OP_RECORD_CHUNK;
     for chunk in wanted.chunks(chunk_size) {
         let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new("");
         for (j, (pos, prev_device, prev_seq)) in chunk.iter().enumerate() {
@@ -561,10 +567,10 @@ async fn fetch_prior_text_batch(
     // ordering binds locally. Same shape applies to every per-type
     // batch fetch below.
     // C5: chunk so each UNION-ALL statement binds at most
-    // `chunk_size * TEXT_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. The bound `idx`
+    // `chunk_size * 7 ≤ MAX_SQL_PARAMS`. The bound `idx`
     // is the GLOBAL output position (`base + j`) so results map straight
     // back into `out` regardless of chunk boundaries.
-    let chunk_size = MAX_SQL_PARAMS / TEXT_BINDS_PER_OP;
+    let chunk_size = TEXT_CHUNK;
     let mut out: Vec<Option<(String, String)>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
         let base = chunk_no * chunk_size;
@@ -617,7 +623,7 @@ async fn fetch_prior_position_batch(
         return Ok(Vec::new());
     }
     // C5: chunked identically to `fetch_prior_text_batch`.
-    let chunk_size = MAX_SQL_PARAMS / POSITION_BINDS_PER_OP;
+    let chunk_size = POSITION_CHUNK;
     let mut out: Vec<Option<(String, String)>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
         let base = chunk_no * chunk_size;
@@ -690,8 +696,8 @@ async fn fetch_prior_property_batch(
         return Ok(Vec::new());
     }
     // Chunked so each UNION-ALL statement binds at most
-    // `chunk_size * PROPERTY_BINDS_PER_OP ≤ MAX_SQL_PARAMS`.
-    let chunk_size = MAX_SQL_PARAMS / PROPERTY_BINDS_PER_OP;
+    // `chunk_size * 8 ≤ MAX_SQL_PARAMS`.
+    let chunk_size = PROPERTY_CHUNK;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
         let base = chunk_no * chunk_size;
@@ -756,7 +762,7 @@ async fn fetch_prior_attachment_batch(
         return Ok(Vec::new());
     }
     // C5: chunked identically to the other prior-fetch helpers.
-    let chunk_size = MAX_SQL_PARAMS / ATTACHMENT_BINDS_PER_OP;
+    let chunk_size = ATTACHMENT_CHUNK;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
         let base = chunk_no * chunk_size;
@@ -1086,10 +1092,10 @@ pub async fn get_op_records_batch(
         Option<String>,
     );
     // C5: chunk so each statement binds at most
-    // `chunk_size * OP_RECORD_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. The bound
+    // `chunk_size * 3 ≤ MAX_SQL_PARAMS`. The bound
     // `idx` is the GLOBAL `refs` position (`base + j`) so rows map back
     // into `out` regardless of chunk boundaries.
-    let chunk_size = MAX_SQL_PARAMS / OP_RECORD_BINDS_PER_OP;
+    let chunk_size = OP_RECORD_CHUNK;
     let mut out: Vec<Option<OpRecord>> = vec![None; refs.len()];
     for (chunk_no, chunk) in refs.chunks(chunk_size).enumerate() {
         let base = chunk_no * chunk_size;
@@ -1133,6 +1139,9 @@ pub async fn get_op_records_batch(
     Ok(result)
 }
 
+/// Two binds per ref, `device_id` and `seq`.
+const REPLICATED_REF_CHUNK: usize = MAX_SQL_PARAMS / 2;
+
 /// Refuse to revert a REPLICATED audit op.
 ///
 /// Replicated rows (`is_replicated = 1`) are ingested for
@@ -1157,9 +1166,7 @@ pub async fn reject_replicated_targets(
     if refs.is_empty() {
         return Ok(());
     }
-    // 2 binds per ref: (device_id, seq).
-    let chunk_size = MAX_SQL_PARAMS / 2;
-    for chunk in refs.chunks(chunk_size) {
+    for chunk in refs.chunks(REPLICATED_REF_CHUNK) {
         let mut qb: QueryBuilder<Sqlite> =
             QueryBuilder::new("SELECT device_id, seq FROM op_log WHERE is_replicated = 1 AND (");
         for (j, r) in chunk.iter().enumerate() {
