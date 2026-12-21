@@ -1447,9 +1447,9 @@
 .page-mode-editor [data-page-block][data-todo-state] {
   padding-left: var(--block-task-shift);
 }
-/* A block's chevron (`page-gutter.ts`) ends just left of its edge, on the first line. */
+/* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
 .page-mode-editor .page-block-gutter {
-  @apply absolute -top-1 right-full z-10 flex min-h-block-line items-center select-none;
+  @apply absolute -top-1 right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
 }
 /* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
    left corner of the block under the pointer and moved from there into that
@@ -1484,7 +1484,7 @@
   padding-right: var(--touch-target);
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter {
-  @apply right-0;
+  @apply right-0 mr-0;
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter > .collapse-toggle {
   @apply w-(--touch-target);
