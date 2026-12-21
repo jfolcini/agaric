@@ -104,6 +104,8 @@ describe('the OR grammar (#6742)', () => {
     expect(branches.filters.map((f) => f.kind)).toEqual(['due', 'due'])
     const shadowed = parse('due:today due:overdue OR tag:#a')
     expect(shadowed.filters.map((f) => f.kind)).toEqual(['invalid', 'due', 'tag'])
+    const twoRuns = parse('due:today tag:#a OR due:overdue tag:#b')
+    expect(twoRuns.filters.map((f) => f.kind)).toEqual(['due', 'tag', 'due', 'tag'])
   })
 
   it('flags tag: beside under: only when the filters AND', () => {
