@@ -522,7 +522,7 @@ const SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE: PreferenceDefinition<bool
   version: 1,
   defaultValue: false,
   parse: (raw) => raw === 'true',
-  serialize: () => 'true',
+  serialize: (value) => String(value),
 }
 
 /**

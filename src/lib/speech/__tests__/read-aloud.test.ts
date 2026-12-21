@@ -70,18 +70,17 @@ describe('a reading', () => {
   })
 
   it('shows a persistent toast with Stop, and announces its finish', () => {
+    vi.mocked(toast).mockReturnValueOnce(7)
     startReading(UTTERANCES.slice(2), PAGE)
     expect(vi.mocked(toast)).toHaveBeenCalledWith(
       t('readAloud.reading'),
       expect.objectContaining({ duration: Number.POSITIVE_INFINITY }),
     )
-    const id = (vi.mocked(toast).mock.lastCall?.[1] as { id: string } | undefined)?.id
-    expect(id).toMatch(/^read-aloud-/)
     expect(vi.mocked(announce)).not.toHaveBeenCalled()
 
     speech.endCurrent()
     expect(vi.mocked(announce)).toHaveBeenLastCalledWith(t('announce.readAloudFinished'))
-    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(id)
+    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(7)
   })
 
   it('stops from the toast’s Stop action', () => {
@@ -197,12 +196,13 @@ describe('stopping', () => {
   })
 
   it('gives the replacing reading its own toast, which the old toast closing cannot end', () => {
+    vi.mocked(toast).mockReturnValueOnce(1).mockReturnValueOnce(2)
     startReading(UTTERANCES, PAGE)
-    const first = vi.mocked(toast).mock.lastCall?.[1] as { id: string; onDismiss: () => void }
+    const first = vi.mocked(toast).mock.lastCall?.[1] as { id?: unknown; onDismiss: () => void }
     startReading([{ blockId: 'C', text: 'other' }], PAGE)
-    const second = vi.mocked(toast).mock.lastCall?.[1] as { id: string }
-    expect(second.id).not.toBe(first.id)
-    expect(vi.mocked(toast.dismiss)).toHaveBeenCalledWith(first.id)
+    // No id of its own: sonner's fresh id per toast keeps the two apart.
+    expect(first.id).toBeUndefined()
+    expect(vi.mocked(toast.dismiss).mock.calls).toEqual([[1]])
     // Sonner fires the dismissed toast's `onDismiss` after the second reading has started.
     first.onDismiss()
     expect(getReadAloudSnapshot()).toMatchObject({ reading: true, currentBlockId: 'C' })
