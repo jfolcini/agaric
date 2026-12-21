@@ -110,7 +110,7 @@ function ResizeHandle({
       aria-valuenow={Math.round(share)}
       aria-valuemin={MIN_SHARE}
       aria-valuemax={MAX_SHARE}
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a separator with a value is a focusable widget (the ARIA window splitter), so it takes the tab stop
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the window splitter is the one separator ARIA makes focusable, to resize from the keyboard
       tabIndex={0}
       className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-border focus-ring-visible coarse:hidden"
       onPointerDown={(e) => {
