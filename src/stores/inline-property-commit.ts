@@ -204,7 +204,7 @@ export async function commitCheckboxState(opts: {
   cleanContent: string
   todoState: TodoState
   mySeq: number
-  edit: (blockId: string, content: string) => Promise<boolean> | void
+  edit: (blockId: string, content: string) => Promise<boolean | void> | void
   pageStore?: PageBlockStoreLike | undefined
   rootParentId: string | null
 }): Promise<boolean> {

@@ -137,8 +137,7 @@ export class PageLists {
   take(rows: Record<string, PropertyRow[]>): void {
     this.read = new Map()
     for (const [id, list] of Object.entries(rows)) {
-      const style = listStyleFromRows(list)
-      if (style !== 'none') this.read.set(id, style)
+      this.read.set(id, listStyleFromRows(list))
     }
     this.redraw()
   }
@@ -153,8 +152,7 @@ export class PageLists {
 
   /** Write `seq` on block `id` is done: `written` is the style it stored, null if none. */
   settle(id: string, seq: number, written: ListStyle | null): void {
-    if (written === 'none') this.read.delete(id)
-    else if (written !== null) this.read.set(id, written)
+    if (written !== null) this.read.set(id, written)
     if (this.wanted.get(id)?.seq === seq) this.wanted.delete(id)
     this.redraw()
   }
@@ -204,7 +202,7 @@ export class PageLists {
    * due to give back is forgotten.
    */
   undone(before: PMNode, doc: PMNode, undo: number, redo: number): [string, ListStyle][] {
-    const due = new Map<string, ListStyle>()
+    const due = new Map<string | null, ListStyle>()
     const take = (held: Map<string, { style: ListStyle; depth: number }>, depth: number) => {
       for (const [id, left] of held) {
         if (left.depth !== depth + 1) continue
@@ -214,15 +212,15 @@ export class PageLists {
     }
     take(this.left, undo)
     take(this.leftByUndo, redo)
-    const was = new Set<string>()
+    const was = new Set<string | null>()
     before.forEach((node) => {
       const id = blockIdOf(node)
-      if (id !== null && due.has(id) && docShowsListMarker(node)) was.add(id)
+      if (due.has(id) && docShowsListMarker(node)) was.add(id)
     })
     const back: [string, ListStyle][] = []
     doc.forEach((node) => {
       const id = blockIdOf(node)
-      const style = id === null ? undefined : due.get(id)
+      const style = due.get(id)
       if (id === null || style === undefined || was.has(id) || this.styleOf(id) !== 'none') return
       if (docShowsListMarker(node) && !this.isTask(id)) back.push([id, style])
     })
@@ -237,10 +235,8 @@ export class PageLists {
       this.listeners.set(id, set)
     }
     set.add(listener)
-    return () => {
-      set.delete(listener)
-      if (set.size === 0) this.listeners.delete(id)
-    }
+    // An emptied set stays: one per block the page has shown.
+    return () => set.delete(listener)
   }
 
   /** Work the markers and the tasks above out again, and tell the blocks where either changed. */
@@ -313,16 +309,13 @@ function leftTheirList(before: PMNode, doc: PMNode, lists: PageLists): string[] 
     return left ? [id] : []
   }
   const left: string[] = []
-  let shown: Map<string, boolean> | null = null
+  let shown: Map<string | null, boolean> | null = null
   doc.forEach((node) => {
     const id = blockIdOf(node)
     if (id === null || lists.styleOf(id) === 'none' || docShowsListMarker(node)) return
     if (shown === null) {
-      const was = new Map<string, boolean>()
-      before.forEach((old) => {
-        const oldId = blockIdOf(old)
-        if (oldId !== null) was.set(oldId, docShowsListMarker(old))
-      })
+      const was = new Map<string | null, boolean>()
+      before.forEach((old) => was.set(blockIdOf(old), docShowsListMarker(old)))
       shown = was
     }
     if (shown.get(id) === true) left.push(id)
@@ -385,12 +378,13 @@ const PageListKeys = Extension.create<{ source: PageListSource }, { depth: numbe
           if (id === null || $from.parent.type.name !== 'paragraph' || $from.index(1) !== 0) {
             return null
           }
-          state.tr.insertText(match[1] ?? '', range.from, range.to)
+          // The character typed, which every pattern ends on.
+          state.tr.insertText(match[0].slice(-1), range.from, range.to)
           source.setStyle(id, style)
           return undefined
         },
       })
-    return [rule(/^\s*[-+*]\s([^[\n])$/, 'bullet'), rule(/^\d+\.\s(.)$/, 'ordered')]
+    return [rule(/^\s*[-+*]\s[^[\n]$/, 'bullet'), rule(/^\d+\.\s.$/, 'ordered')]
   },
   addStorage: () => ({ depth: 0 }),
   onTransaction({ editor, transaction }) {

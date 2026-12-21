@@ -3,39 +3,25 @@
  * the list keys and input rules over them, the marker each block's view
  * draws, and, through `PageModeEditor`, a style write the backend refuses.
  *
- * Equivalent mutants, accepted:
- * - `sameItems`, its length check or its `every` callback made always false
- *   (their `true` arms share those keys and are killed), its `?.` dropped,
- *   and `layout`'s return on it or on a block whose marker did not change, or
- *   the plugin's `doc !== previous.doc`, dropped: each only spares a redraw,
- *   and a redraw over the same blocks changes no marker and tells no
- *   listener: every other change a redraw reads redraws already (a style
- *   given or read, and a task state, through `PageModeEditor`'s page-store
- *   subscription to `tasksChanged`). `b[i]` is read only past the length
- *   check, and `this.items[at]` only once `items` holds the blocks of the
- *   document `differsInside` compared.
+ * Equivalent mutants, accepted (`mutation-accepted.tsv`):
+ * - `sameItems`'s `?.` and `layout`'s on `this.items[at]`: `b[i]` is read only
+ *   past the length check, and `this.items[at]` only once `items` holds the
+ *   blocks of the document `differsInside` compared.
  * - `differsInside`'s `start === null` or `end === null` alone, or the two
  *   joined by `&&`: with the child counts alike, the two are null together.
- * - `leftTheirList` building the old document's markers again for each block,
- *   or `undone` noting them for a block not due: the same answers, built once
- *   or for fewer blocks to spare the work.
- * - `'none'` kept as a read style (`take`, `settle`): `styleOf` reads it as no
- *   style.
- * - An empty listener set kept once its last listener unsubscribes: nothing
- *   reads it.
- * - `id === null` (`idsIn`, `leftTheirList`, `undone`, Enter, Backspace, the
- *   input rule), and `made !== undefined` → `true`: every page block has an id,
- *   a split makes exactly one new one, and `styleOf(null)` is `'none'`.
+ * - `id === null` (`idsIn`, `leftTheirList`, `undone`, Enter, Backspace), and
+ *   `made !== undefined` → `true`: every page block has an id, a split makes
+ *   exactly one new one, and `styleOf` of no id is `'none'`.
  * - The `''` id `itemOf` gives a block with none (TipTap's empty document; the
  *   id rules name any block a change makes before the view sees it): no block
  *   stores a style under it, or under any other text in its place.
  * - The storage's starting depth: the undo depth is never below 0, so a start
  *   of 0 or of none compares alike.
  * - The extension's name: nothing looks it up.
- * - `$` dropped from either rule's pattern: TipTap applies a rule only where
- *   its match ends at the text typed.
  *
- * Not reached: the `?? ''` after a group that always matches.
+ * What a redraw or a walk costs (`sameItems`, the one-block return, the
+ * plugin's `doc !== previous.doc`, `leftTheirList`'s one read of the old
+ * document) is pinned by counting them, in `page-lists.per-key.test.ts`.
  */
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
@@ -601,12 +587,17 @@ describe('the list keys and input rules', () => {
 
   it('a prefix after other text, or in a heading, stays text', () => {
     const E = blockId(5)
+    const F = blockId(6)
+    const G = blockId(7)
     const { editor, lists } = open([
       [A, 0, 'a'],
       [B, 0, ''],
       [C, 0, ''],
       [D, 0, '# Title'],
       [E, 0, '\\- bc'],
+      // A block that opens with a prefix kept as text, and ends on another.
+      [F, 0, '\\- c- '],
+      [G, 0, '1\\. c1. '],
     ])
 
     caret(editor, 0, 1)
@@ -619,6 +610,10 @@ describe('the list keys and input rules', () => {
     typeText(editor, '- z')
     caret(editor, 4, 4)
     typeText(editor, 'd')
+    caret(editor, 5, 5)
+    typeText(editor, 'x')
+    caret(editor, 6, 7)
+    typeText(editor, 'x')
 
     expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual([
       'a - b',
@@ -626,8 +621,10 @@ describe('the list keys and input rules', () => {
       'x1. y',
       '# - zTitle',
       '\\- bcd',
+      '\\- c- x',
+      '1\\. c1. x',
     ])
-    expect(styles(editor, lists)).toEqual(['none', 'none', 'none', 'none', 'none'])
+    expect(styles(editor, lists)).toEqual(['none', 'none', 'none', 'none', 'none', 'none', 'none'])
   })
 
   it('takes the document’s blocks as the editor opens on them', () => {
