@@ -100,6 +100,7 @@ export function buildFreeText(
   consumed: Array<[number, number]>,
   quoted: Array<[number, number]>,
 ): string {
+  // Negated so a span that is no number pair covers everything, which a mutant then shows.
   const within = (spans: Array<[number, number]>, i: number) =>
     spans.some(([s, e]) => !(i < s || i >= e))
   // Consumed characters are dropped before whitespace collapses, so the spaces on
