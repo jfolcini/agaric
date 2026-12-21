@@ -353,4 +353,10 @@ export const settings: Record<string, string> = {
   'settings.journalDateFormatLong': 'Monat D, YYYY (z. B. Juni 17, 2026)',
   'settings.journalDateFormatSlash': 'DD/MM/YYYY (z. B. 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Ddd, Mmm D (z. B. Mi., Juni 17)',
+  'settings.streamHideEmptyDaysLabel': 'Fortlaufend: leere Tage ausblenden',
+  'settings.streamHideEmptyDaysHelp':
+    'In der fortlaufenden Ansicht die Tage ohne Journalseite überspringen, sodass auf heute der letzte Tag folgt, an dem du geschrieben hast. Heute wird immer angezeigt.',
+  'settings.streamDayHeadersLabel': 'Fortlaufend: Tagesüberschriften',
+  'settings.streamDayHeadersHelp':
+    'Jeden Tag der fortlaufenden Ansicht mit einer großen Datumsüberschrift und einer Linie darunter beginnen.',
 }

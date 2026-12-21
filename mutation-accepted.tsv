@@ -70,46 +70,13 @@ frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRend
 frontend	src/editor/token-ids.ts	ConditionalExpression	5	1	if (id === null || !goneAt(mapping, start) || !goneAt(mapping, tokens.last(node, offset))) {
 # #5966 token-ids: `kept !== null` made true sends an id-less block to the arm that pushes `kept`, null, as the else arm does; the null it adds to `held` is read only by later id-less blocks, which push null either way. The key also covers the whole condition made true or false at this column, which the Enter and undo-after-a-peer tests kill today
 frontend	src/editor/token-ids.ts	ConditionalExpression	12	1	} else if (kept !== null && !held.has(kept) && taken.get(i)?.has(kept) !== true) {
-frontend	src/lib/agenda-filters.ts	BlockStatement	13	1	case 'tag': {
-frontend	src/lib/agenda-filters.ts	BlockStatement	9	1	} catch {
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	1	1	case 'tag': {
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	20	1	if (entry.isSet || firstText === undefined) {
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	35	1	if (typeof parsed !== 'object' || parsed === null) return null
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (due !== undefined) result.due = due
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (postFilters.length === 0) return blocks
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (range) ranges.push(range)
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (scheduled !== undefined) result.scheduled = scheduled
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (typeof parsed !== 'object' || parsed === null) return null
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (undated !== undefined) result.undated = undated
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	1	if (value === 'Overdue') continue
-frontend	src/lib/agenda-filters.ts	ConditionalExpression	5	2	if (range) ranges.push(range)
+# agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.end > end) end = r.end
 frontend	src/lib/agenda-filters.ts	EqualityOperator	5	1	if (r.start < start) start = r.start
-frontend	src/lib/agenda-filters.ts	LogicalOperator	5	1	if (typeof parsed !== 'object' || parsed === null) return null
-frontend	src/lib/agenda-filters.ts	StringLiteral	15	1	if (value === 'Overdue') continue
-frontend	src/lib/agenda-filters.ts	StringLiteral	6	1	case 'tag': {
+# agenda-sort groupByDate: Overdue is the first group built (the pass is date-ascending and lists the special groups first), so a key comparing equal to every other leaves it first, where its rank puts it
 frontend	src/lib/agenda-sort.ts	ArrayDeclaration	10	1	Overdue: [GROUP_RANK.beforeDates, null],
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	1	1	block.priority != null && levels.indexOf(block.priority) >= 0
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	24	1	if (titleA !== null && titleB !== null && titleA !== titleB) {
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	24	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	43	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	5	1	if (titleA !== null && titleB !== null && titleA !== titleB) {
-frontend	src/lib/agenda-sort.ts	ConditionalExpression	5	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/agenda-sort.ts	LogicalOperator	5	1	if (titleA !== null && titleB !== null && titleA !== titleB) {
-frontend	src/lib/agenda-sort.ts	LogicalOperator	5	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/agenda-sort.ts	OptionalChaining	1	1	buckets.get(key)?.push(block)
-frontend	src/lib/agenda-sort.ts	OptionalChaining	1	2	buckets.get(key)?.push(block)
+# block-tree-ops serializeSingleBlock: `serialize` reads only `doc.content`, never `doc.type`; the literal is there for the `DocNode` type
 frontend	src/lib/block-tree-ops.ts	StringLiteral	26	1	return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
-frontend	src/lib/date-utils.ts	ConditionalExpression	24	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/date-utils.ts	ConditionalExpression	34	1	Number.isInteger(monthIndex1) && monthIndex1 >= 1 && monthIndex1 <= 12 ? monthIndex1 : 1
-frontend	src/lib/date-utils.ts	ConditionalExpression	38	1	if (date.getMonth() !== month - 1 || date.getDate() !== day) return isoContent
-frontend	src/lib/date-utils.ts	ConditionalExpression	43	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/date-utils.ts	ConditionalExpression	5	1	if (fmt === 'yyyy-MM-dd') return isoContent
-frontend	src/lib/date-utils.ts	ConditionalExpression	5	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/date-utils.ts	ConditionalExpression	54	1	Number.isInteger(monthIndex1) && monthIndex1 >= 1 && monthIndex1 <= 12 ? monthIndex1 : 1
-frontend	src/lib/date-utils.ts	EqualityOperator	34	1	Number.isInteger(monthIndex1) && monthIndex1 >= 1 && monthIndex1 <= 12 ? monthIndex1 : 1
-frontend	src/lib/date-utils.ts	LogicalOperator	5	1	if (y === undefined || m === undefined || d === undefined) return dateStr
-frontend	src/lib/date-utils.ts	StringLiteral	13	1	if (fmt === 'yyyy-MM-dd') return isoContent
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	49	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	53	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
@@ -138,26 +105,10 @@ frontend	src/lib/in-page-find/matcher.ts	StringLiteral	1	1	`unless the host's Un
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	24	1	return lowered.indexOf('ς') === -1 ? lowered : lowered.replace(FINAL_SIGMA_RE, 'σ')
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	45	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	StringLiteral	73	1	error: { kind: 'invalid', message: err instanceof Error ? err.message : '' },
-frontend	src/lib/tree-utils.ts	ArrayDeclaration	33	1	const ancestorStack: string[] = []
-frontend	src/lib/tree-utils.ts	ConditionalExpression	21	1	const parentDepth = parentId === null ? -1 : (items.find((i) => i.id === parentId)?.depth ?? -1)
-frontend	src/lib/tree-utils.ts	ConditionalExpression	5	1	if (selected.size === 0) return []
-frontend	src/lib/tree-utils.ts	EqualityOperator	1	1	Math.abs(dragOffset) > DEAD_ZONE_PX ? dragOffset - Math.sign(dragOffset) * DEAD_ZONE_PX : 0
-frontend	src/lib/tree-utils.ts	EqualityOperator	12	1	insertAt = overIdxInItems > activeIndex ? overIdxInWithout + 1 : overIdxInWithout
-frontend	src/lib/tree-utils.ts	EqualityOperator	1	2	Math.abs(dragOffset) > DEAD_ZONE_PX ? dragOffset - Math.sign(dragOffset) * DEAD_ZONE_PX : 0
-frontend	src/lib/tree-utils.ts	EqualityOperator	5	1	if (depth > depthCeiling) depth = depthCeiling
-frontend	src/lib/tree-utils.ts	EqualityOperator	5	1	if (depth > maxDepth) depth = maxDepth
-frontend	src/lib/tree-utils.ts	EqualityOperator	5	1	if (depth < minDepth) depth = minDepth
-frontend	src/lib/tree-utils.ts	EqualityOperator	5	1	if (depth > previousItem.depth) {
+# page-blocks-move reconcileBatchMove: a placeholder row is no object with an id, so buildFlatTree reaches nothing through it
 frontend	src/stores/page-blocks-move.ts	ArrayDeclaration	33	1	const updatedBag: FlatBlock[] = []
-frontend	src/stores/page-blocks-move.ts	BlockStatement	11	1	if (!cur) {
-frontend	src/stores/page-blocks-move.ts	CallExpression	1	1	seen.add(id)
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	1	1	state.blocks === handle.provBlocks ||
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	14	1	provParent: (provIndex >= 0 ? blocks[provIndex]?.parent_id : null) ?? null,
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (b) touched.push(b)
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (!cur) {
-frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (seen.has(id)) continue
+# page-blocks-move: a null parent (the page root) is no block, so neither the includes nor the descendant check can match it
 frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent == null) return false
-frontend	src/stores/page-blocks-move.ts	OptionalChaining	31	1	provParent: (provIndex >= 0 ? blocks[provIndex]?.parent_id : null) ?? null,
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	27	1	const atDepth: string[] = []
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	46	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	48	1	const siblings = fresh.children.get(parent) ?? []
@@ -203,18 +154,8 @@ frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == n
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	17	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
-# #7218 tree-utils: `nextSiblingId` is called only with a root taken from `items`, so `indexById` always holds it; the `?? -1` is for Map.get's type
-frontend	src/lib/tree-utils.ts	UnaryOperator	32	1	const i = indexById.get(id) ?? -1
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
 frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
-# #7218 tree-utils: a run is never empty, so `run` and `last` are undefined together and either check alone decides
-frontend	src/lib/tree-utils.ts	ConditionalExpression	5	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
-frontend	src/lib/tree-utils.ts	ConditionalExpression	26	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
-frontend	src/lib/tree-utils.ts	LogicalOperator	5	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
-# #7218 tree-utils: a wider scan adds only `prev` and the siblings after it, and a fold hides only siblings after its heading (`foldedSiblingsAt`), so none of them hides `prev`
-frontend	src/lib/tree-utils.ts	ArithmeticOperator	47	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
-frontend	src/lib/tree-utils.ts	ConditionalExpression	43	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
-frontend	src/lib/tree-utils.ts	EqualityOperator	43	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
 # html-paste: TipTap reads an extension's name for its storage slot (this one stores nothing), a schema type lookup (null for a plain extension whatever the name) and the duplicate-name warning (every other extension is named, so a lone '' trips none); the one reader in the repo is page-mode-surface-parity.test.tsx's waiver table, which would kill it only as a rename, the vacuous name assertion
 frontend	src/editor/extensions/html-paste.ts	StringLiteral	7	1	name: 'htmlPaste',
 # page-keys: outdentIds' ids are the document's own (withSections keeps only ids in its outline), so treeRows always has the row; `find` is typed `T | undefined`, so dropping the `?.` takes a cast

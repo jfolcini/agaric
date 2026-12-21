@@ -3,9 +3,6 @@
  * actions (`splitBlock` and `indent`). Each helper takes its inputs as
  * parameters and returns a result — no store access, no IO, no async — so
  * they are tested in isolation here without a Zustand instance or mocks.
- *
- * Equivalent mutant, accepted: the `'doc'` type string in `serializeSingleBlock`
- * emptied: `serialize` reads only `doc.content`, never `doc.type`.
  */
 
 import { describe, expect, it, vi } from 'vitest'
