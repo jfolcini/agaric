@@ -336,18 +336,6 @@ frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (!cur) {
 frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (seen.has(id)) continue
 frontend	src/stores/page-blocks-move.ts	ConditionalExpression	5	1	if (wantParent == null) return false
 frontend	src/stores/page-blocks-move.ts	OptionalChaining	31	1	provParent: (provIndex >= 0 ? blocks[provIndex]?.parent_id : null) ?? null,
-rust	agaric-engine/src/loro/engine/mod.rs	replace LoroEngine::init_sibling_ordering with ()	self.tree()
-rust	agaric-engine/src/loro/engine/snapshot.rs	replace > with >= in LoroEngine::reject_unknown_format_version	if v > supported {
-rust	agaric-engine/src/loro/engine/sync.rs	replace > with >= in advance_base	if end_counter > *c {
-rust	agaric-engine/src/loro/engine/sync.rs	replace > with >= in declared_end_vv	.filter_map(|(peer, &counter)| (counter > 0).then_some((*peer, counter)))
-rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::ranked_slot	if (sib_pos, sib_id.as_str()) < (position, block_id) {
-rust	agaric-engine/src/reverse/attachment_ops.rs	replace != with == in build_reverse_add_attachment_from_payload	if row.fs_path != fs_path || row.filename != filename {
-rust	agaric-engine/src/reverse/attachment_ops.rs	replace || with && in build_reverse_add_attachment_from_payload	if row.fs_path != fs_path || row.filename != filename {
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_attachment_batch	let chunk_size = MAX_SQL_PARAMS / ATTACHMENT_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_position_batch	let chunk_size = MAX_SQL_PARAMS / POSITION_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_property_batch	let chunk_size = MAX_SQL_PARAMS / PROPERTY_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in fetch_prior_text_batch	let chunk_size = MAX_SQL_PARAMS / TEXT_BINDS_PER_OP;
-rust	agaric-engine/src/reverse/batch.rs	replace / with % in reject_replicated_targets	let chunk_size = MAX_SQL_PARAMS / 2;
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	27	1	const atDepth: string[] = []
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	46	1	const before = (base.children.get(parent) ?? []).filter((id) => among.has(id))
 frontend	src/editor/page-mode/remote-patch.ts	ArrayDeclaration	48	1	const siblings = fresh.children.get(parent) ?? []

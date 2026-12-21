@@ -138,9 +138,6 @@ impl LoroEngine {
             return Ok(()); // absent ⇒ legacy-unstamped, accept
         };
         let supported = i64::from(ENGINE_FORMAT_VERSION);
-        if v == supported {
-            return Ok(());
-        }
         if v < 0 {
             return Err(AppError::validation(format!(
                 "loro: import: engine `{FIELD_FORMAT_VERSION}` stamp is present but not a valid \
@@ -153,7 +150,8 @@ impl LoroEngine {
                  (max {supported}); upgrade to a build that understands this snapshot.",
             )));
         }
-        // v in [0, supported): an older-but-stamped format. v == 1 is the
+        // v == supported is this build's format. v in [0, supported) is an
+        // older-but-stamped one: v == 1 is the
         // retired flat-map model, which `reject_legacy_v1_snapshot` already
         // catches by structure. A v2 or v3 doc is a v4 doc without the page
         // alias or attachment roots, and a v4 doc is a v5 doc, so each is
