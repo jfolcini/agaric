@@ -118,6 +118,7 @@ function icon(
 export class PageGutter {
   /** The chevron's frame; none while the block has no blocks under it. */
   element: HTMLElement | null = null
+  /** The fold the chevron draws, while there is one. */
   private shown: Fold | null = null
   private readonly block: HTMLElement
   private readonly onFold: () => void
@@ -133,30 +134,38 @@ export class PageGutter {
    * keyboard user's focus stays on it.
    */
   show(fold: Fold | null): void {
-    if (fold === this.shown) return
-    this.shown = fold
-    if (fold === null) {
-      this.element?.remove()
-      this.element = null
+    const { element } = this
+    if (element === null) {
+      if (fold !== null) this.element = this.frame(fold)
+      this.shown = fold
       return
     }
     // An existing chevron is redrawn only when its block folds or unfolds.
-    const turned = this.element !== null
-    if (this.element === null) {
-      this.element = document.createElement('div')
-      this.element.className = 'page-block-gutter'
-      this.element.contentEditable = 'false'
-      // Keeps the editor focused, its caret where it was, and no text selection starting.
-      this.element.addEventListener('mousedown', (event) => event.preventDefault())
-      const chevron = document.createElement('button')
-      chevron.type = 'button'
-      chevron.setAttribute('data-testid', 'collapse-toggle')
-      chevron.setAttribute('aria-keyshortcuts', t('block.collapseKeyshortcuts'))
-      chevron.addEventListener('click', () => this.onFold())
-      this.element.append(chevron)
-      this.block.prepend(this.element)
+    if (fold === this.shown) return
+    this.shown = fold
+    if (fold === null) {
+      element.remove()
+      this.element = null
+      return
     }
-    drawChevron(this.element.firstElementChild as HTMLButtonElement, fold === 'collapsed', turned)
+    drawChevron(element.firstElementChild as HTMLButtonElement, fold === 'collapsed', true)
+  }
+
+  private frame(fold: Fold): HTMLElement {
+    const element = document.createElement('div')
+    element.className = 'page-block-gutter'
+    element.contentEditable = 'false'
+    // Keeps the editor focused, its caret where it was, and no text selection starting.
+    element.addEventListener('mousedown', (event) => event.preventDefault())
+    const chevron = document.createElement('button')
+    chevron.type = 'button'
+    chevron.setAttribute('data-testid', 'collapse-toggle')
+    chevron.setAttribute('aria-keyshortcuts', t('block.collapseKeyshortcuts'))
+    chevron.addEventListener('click', () => this.onFold())
+    drawChevron(chevron, fold === 'collapsed', false)
+    element.append(chevron)
+    this.block.prepend(element)
+    return element
   }
 }
 
@@ -168,14 +177,16 @@ export class PageGrip {
   private readonly view: EditorView
   private block: HTMLElement | null = null
   private pointedAt: EventTarget | null = null
-  private frame: number | null = null
+  /** The frame `follow` waits for; 0 for none, which no frame is. */
+  private frame = 0
   private held = false
+  /** Ends every listener on the editor's root. */
+  private readonly listening = new AbortController()
 
   constructor(view: EditorView) {
     this.view = view
     const { element, button } = this
     element.className = 'page-grip'
-    element.hidden = true
     // Outside the editor: a press keeps its focus and caret, and no text selection starts.
     element.addEventListener('mousedown', (event) => event.preventDefault())
     element.addEventListener('pointerleave', this.leave)
@@ -189,10 +200,11 @@ export class PageGrip {
     button.append(icon(GRIP_GLYPH, 'size-[1em]'))
     button.addEventListener('click', this.click)
     element.append(button)
-    view.dom.addEventListener('pointermove', this.move)
-    view.dom.addEventListener('pointerleave', this.leave)
+    const { signal } = this.listening
+    view.dom.addEventListener('pointermove', this.move, { signal })
+    view.dom.addEventListener('pointerleave', this.leave, { signal })
     // Ahead of ProseMirror's own, which a press already handled leaves alone.
-    view.dom.addEventListener('mousedown', this.pressLane, true)
+    view.dom.addEventListener('mousedown', this.pressLane, { capture: true, signal })
   }
 
   /** The block it is on; none while it is hidden. */
@@ -215,20 +227,18 @@ export class PageGrip {
 
   destroy(): void {
     this.hide()
-    this.view.dom.removeEventListener('pointermove', this.move)
-    this.view.dom.removeEventListener('pointerleave', this.leave)
-    this.view.dom.removeEventListener('mousedown', this.pressLane, true)
+    this.listening.abort()
     this.element.remove()
   }
 
   /** Read where the pointer is once a frame, however often it moves. */
   private readonly move = (event: PointerEvent): void => {
     this.pointedAt = event.target
-    this.frame ??= requestAnimationFrame(this.follow)
+    this.frame ||= requestAnimationFrame(this.follow)
   }
 
   private readonly follow = (): void => {
-    this.frame = null
+    this.frame = 0
     if (this.held) return
     const { pointedAt } = this
     const block =
@@ -269,7 +279,7 @@ export class PageGrip {
       if (element.parentElement !== view.dom.parentElement) view.dom.after(element)
       this.block?.removeAttribute(GRIP_ON)
       this.block = block
-      block.setAttribute(GRIP_ON, '')
+      block.toggleAttribute(GRIP_ON, true)
       // Outside the block, it takes the block's first line box: a heading's differs.
       element.style.setProperty(
         '--block-first-line',
@@ -285,8 +295,8 @@ export class PageGrip {
   }
 
   private hide(): void {
-    if (this.frame !== null) cancelAnimationFrame(this.frame)
-    this.frame = null
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
     this.block?.removeAttribute(GRIP_ON)
     this.block = null
     this.element.hidden = true

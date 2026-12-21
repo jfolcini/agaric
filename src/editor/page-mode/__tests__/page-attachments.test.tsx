@@ -3,11 +3,6 @@
  * what each block's view draws of it over the mock backend: the previews and
  * the badge, an image opened full screen, a file opened, and the reads and
  * writes behind them refused.
- *
- * Equivalent mutants, accepted:
- * - `take`'s filter dropped, or `list.length > 0` → `true` or `>= 0`: a
- *   block with no attachment then holds its own empty list, which reads as
- *   the shared one does.
  */
 
 import type { InvokeArgs } from '@tauri-apps/api/core'

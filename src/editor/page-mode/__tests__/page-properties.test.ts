@@ -1,14 +1,6 @@
 /**
  * Page mode's block properties: what the rows draw, and a typed
  * `key:: value` line committed once the caret has left its block.
- *
- * Equivalent mutants, accepted:
- * - `shown.length > 0` → `true` or `>= 0` in `take`: a block with no property
- *   to draw then holds its own empty list, which reads as the shared one does.
- * - `''` → any other string without a `key::` line as the text of a new block:
- *   `addedInlineProperties` reads only its keys.
- * - `return true` → `false` in the commit's edit: `commitPageProperties`
- *   ignores what `commitInlineProperties` resolves.
  */
 
 import { invoke } from '@tauri-apps/api/core'
