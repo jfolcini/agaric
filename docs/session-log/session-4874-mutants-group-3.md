@@ -11,4 +11,4 @@ Most went by deleting code that had no observable effect:
 
 Kept: matcher's fast/slow path selector (pure optimisation), remote-patch's `saved === undefined` (two mutants), `markdown === undefined` and `markdown === saved.markdown` skips, and markdown-reveal's two `'after'` literals, its extension name, its brand's `true`, the `data-find-skip` value and the plugin key's name (the reviewer judged reshaping code around those three plainer as accepted mutants).
 
-Ran: `node scripts/run-mutation.mjs` for all seven modules (0 survivors beyond the 9 kept); `file-mutation-survivors.mjs --lane frontend --dry-run --known-body-file /dev/null` reports no new findings; the falsify runs for the two new tests; vitest over `src/editor`, `src/lib/in-page-find`, `src/components/query`; typecheck; oxlint.
+Ran: `node scripts/run-mutation.mjs` for all seven modules (0 survivors beyond the 12 kept); `file-mutation-survivors.mjs --lane frontend --dry-run --known-body-file /dev/null` reports no new findings; the falsify runs for the two new tests; vitest over `src/editor`, `src/lib/in-page-find`, `src/components/query`; typecheck; oxlint.
