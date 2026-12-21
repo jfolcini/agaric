@@ -234,21 +234,6 @@ frontend	src/lib/enex-import.ts	EqualityOperator	50	1	tasks.sort((a, b) => (a.we
 # #4815 enex-import: a task-group sentinel sits alone in its own `<p>`, which Turndown pads with blank lines, so no digit of the text ever touches it
 frontend	src/lib/enex-import.ts	StringLiteral	34	1	const TASK_GROUP_SENTINEL_OPEN = '\uE005'
 frontend	src/lib/enex-import.ts	StringLiteral	35	1	const TASK_GROUP_SENTINEL_CLOSE = '\uE006'
-frontend	src/lib/export-graph.ts	CallExpression	1	1	resolved.set(id, null)
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (id == null) return alt
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (ids.size === 0) return { md, skippedAttachmentIds: [] }
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (!md.includes(ATTACHMENT_REF_SCHEME)) return md
-frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	Regex	29	1	if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-frontend	src/lib/export-graph.ts	StringLiteral	39	1	const id = parseAttachmentRef(m[3] ?? '')
-frontend	src/lib/graph-neighborhood.ts	ArrayDeclaration	24	1	const next: string[] = []
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	37	1	for (let depth = 0; depth < hops && frontier.length > 0; depth++) {
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	5	1	if (a !== b) set.add(b)
-frontend	src/lib/graph-neighborhood.ts	ConditionalExpression	5	1	if (hops <= 0) return visited
-frontend	src/lib/graph-neighborhood.ts	EqualityOperator	37	1	for (let depth = 0; depth < hops && frontier.length > 0; depth++) {
-frontend	src/lib/graph-neighborhood.ts	EqualityOperator	5	1	if (hops <= 0) return visited
-frontend	src/lib/history-utils.ts	ConditionalExpression	38	1	return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	49	1	if (import.meta.env.DEV && foldedNeedle === '') {
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	53	1	if (import.meta.env.DEV && foldedNeedle !== needle) {
@@ -285,23 +270,6 @@ frontend	src/lib/jex-import.ts	StringLiteral	28	1	const id = (props['id'] ?? '')
 frontend	src/lib/jex-import.ts	StringLiteral	34	1	parentId: (props['parent_id'] ?? '').toLowerCase(),
 frontend	src/lib/jex-import.ts	StringLiteral	36	1	const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase()
 frontend	src/lib/jex-import.ts	StringLiteral	70	1	folders.set(id, { title: firstLine, parentId: (props['parent_id'] ?? '').toLowerCase() })
-frontend	src/lib/search-query/classify-word.ts	ArrayDeclaration	44	1	const quotedOut: Array<[number, number]> = []
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	5	1	if (cursor < input.length) append(cursor, input.length)
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	5	1	if (q[1] <= to) {
-frontend	src/lib/search-query/classify-word.ts	EqualityOperator	8	1	while (qi < quotedOrdered.length && (quotedOrdered[qi]?.[1] ?? 0) <= from) {
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	38	1	while (qi < quotedOrdered.length && (quotedOrdered[qi]?.[1] ?? 0) <= from) {
-frontend	src/lib/search-query/serialize.ts	ConditionalExpression	1	1	rest.length === 0 && word?.text === glued && word.kind === 'word' && !word.unclosedQuote
-frontend	src/lib/search-query/tokenize.ts	ConditionalExpression	8	1	return c !== undefined && /\s/.test(c)
-frontend	src/lib/search-query/tokenize.ts	StringLiteral	16	1	assertAdvanced('tokenize/outer', prevOuter, i)
-frontend	src/lib/search-query/tokenize.ts	StringLiteral	16	1	assertAdvanced('tokenize/word', prevInner, i)
-frontend	src/lib/template-utils.ts	ArrayDeclaration	50	1	const properties = propertiesBySpace[spaceId] ?? []
-frontend	src/lib/template-utils.ts	BooleanLiteral	63	1	writePreference(PREFERENCES.spaceTextJournalTemplatesDeleted, true)
-frontend	src/lib/template-utils.ts	ConditionalExpression	27	1	if (userFormat == null || userFormat.length === 0) return fallback
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (pid == null) continue
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null || userFormat.length === 0) return fallback
-frontend	src/lib/template-utils.ts	MethodExpression	20	1	const normalized = body.trim().replace(/\s+/g, ' ')
-frontend	src/lib/template-utils.ts	OptionalChaining	65	1	? `Multiple journal templates found (${pages.length}). Using "${pages[0]?.content ?? pages[0]?.id}". ` +
-frontend	src/lib/template-utils.ts	OptionalChaining	86	1	? `Multiple journal templates found (${pages.length}). Using "${pages[0]?.content ?? pages[0]?.id}". ` +
 frontend	src/lib/tree-utils.ts	ArrayDeclaration	33	1	const ancestorStack: string[] = []
 frontend	src/lib/tree-utils.ts	ConditionalExpression	21	1	const parentDepth = parentId === null ? -1 : (items.find((i) => i.id === parentId)?.depth ?? -1)
 frontend	src/lib/tree-utils.ts	ConditionalExpression	5	1	if (selected.size === 0) return []
@@ -353,73 +321,30 @@ frontend	src/lib/jex-import.ts	StringLiteral	37	1	const noteId = (props['note_id
 frontend	src/lib/jex-import.ts	ArrayDeclaration	41	1	const tags = (noteTagIds.get(raw.id) ?? []).flatMap((id) => tagTitles.get(id) ?? [])
 # #3766 vault-import: the null guard only narrows the type; every byPath key is a string, so byPath.get(null) is undefined too
 frontend	src/lib/vault-import.ts	ConditionalExpression	14	1	const file = path === null ? undefined : index.byPath.get(path)
-# #3758 inline-property-parse: a fence opener starts with a backtick or tilde run, which isInlinePropertyKey's alphabet already rejects, so the line is skipped either way
-frontend	src/lib/inline-property-parse.ts	ConditionalExpression	5	1	if (fence !== null) continue
-# #5965 template-utils: group 1 always exists once the placeholder regex matches
-frontend	src/lib/template-utils.ts	OptionalChaining	8	1	return m?.[1]?.trim().toLowerCase() === 'recording'
-# #6437 read-aloud: the counter feeds only the toast id, which stays unique counting down
-frontend	src/lib/speech/read-aloud.ts	AssignmentOperator	1	1	readings += 1
-# #6439 spoken-text: parse() gives every doc, blockquote, list, list item, table and row its content, so each `?? []` fallback here only types an optional field
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	17	1	(row.content ?? [])
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	24	1	return (doc.content ?? [])
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (item.content ?? []).flatMap((child) => blockLines(child, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((child) => blockLines(child, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((item, index) => {
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	25	1	return (node.content ?? []).flatMap((item) => listItemLines(item, ctx))
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	26	1	return (table.content ?? []).map((row) =>
-# #6439 spoken-text: a cell holds at most one paragraph, so neither its `?? []` nor its join separator shows
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	33	1	.map((cell) => (cell.content ?? []).map((p) => inlineText(p.content, ctx)).join(' '))
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	81	1	.map((cell) => (cell.content ?? []).map((p) => inlineText(p.content, ctx)).join(' '))
-# #6439 spoken-text: the stand-in string put in place of the nodes matches no case and returns undefined, which join('') reads as '', as [] does
-frontend	src/lib/speech/spoken-text.ts	ArrayDeclaration	18	1	return (nodes ?? []).map((node) => inlineNodeText(node, ctx)).join('')
-# #6439 spoken-text: an emptied horizontalRule case falls through to blockquote, which gives a node with no content [], as the case does
-frontend	src/lib/speech/spoken-text.ts	BlockStatement	24	1	case 'horizontalRule': {
-frontend	src/lib/speech/spoken-text.ts	ConditionalExpression	1	1	case 'horizontalRule': {
-# #6439 spoken-text: an emptied or unmatched footnote_ref returns undefined, which join('') reads as '', as the case's '' does
-frontend	src/lib/speech/spoken-text.ts	BlockStatement	22	1	case 'footnote_ref': {
-frontend	src/lib/speech/spoken-text.ts	ConditionalExpression	1	1	case 'footnote_ref': {
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	6	1	case 'footnote_ref': {
-# #6439 spoken-text: getPageDisplayName's label is the leaf for an unknown mode as for 'leaf'; only the label is read
-frontend	src/lib/speech/spoken-text.ts	StringLiteral	80	1	return title === null ? t('readAloud.missingPage') : getPageDisplayName(title, 'leaf').label
 # #6435 meeting-dialog: with no space, loadTemplatePages(null) lists nothing, so no stored id can match; the ternary only types readPreference's argument
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	14	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
-# #6435 meeting-dialog: create is reached only through the submit button, disabled while no space is chosen; the guard narrows space_id's type
+# #6435 meeting-dialog: create runs only on the form's submit, which neither the button (disabled while no space is chosen) nor Enter (implicit submission skips a form whose default button is disabled) fires without a space; the guard narrows space_id's type
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	5	1	if (spaceId === null) return
 # #6435 meeting-dialog: a file input's `files` is never null; the `?.` is for the DOM type
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	27	1	onChange={(e) => setAudio(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	32	1	onChange={(e) => setTranscript(e.target.files?.[0] ?? null)}
 frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onChange={(e) => setSummaryFile(e.target.files?.[0] ?? null)}
-# #6435 meeting-dialog: a null page title and the stand-in both fail the journal-day regex, so the date is today either way
-frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	31	1	const title = page.content ?? ''
 # #3766 vault-import: a null fileId only adds a null key to ids, which org-import reads only with string ids taken from a link
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
 # #3766 vault-import: orgTitles.get(null) is undefined, as the null branch is; every key is a string
 frontend	src/lib/vault-import.ts	ConditionalExpression	8	1	return target === null ? undefined : orgTitles.get(target)
 # #3766 vault-import: nothing reads a restored file's `type` or `lastModified`; the `VaultFile` IPC payload carries its path and bytes only
 frontend	src/lib/vault-import.ts	ObjectLiteral	45	1	const moved = new File([entry], entry.name, {
-# #3761 serialize: a node whose index equals `index` returned null on the line above, so `>` and `>=` agree
-frontend	src/lib/search-query/serialize.ts	EqualityOperator	8	1	return node.index > index ? { kind: 'token', index: node.index - 1 } : node
-# #6836 classify-word: a quoted token's text keeps its quotes, so it is never `OR` in any case
-frontend	src/lib/search-query/classify-word.ts	ConditionalExpression	8	1	return tok.kind === 'word' && tok.text.toUpperCase() === 'OR'
-# #6836 classify-word: every caller passes indices into `filters` (`filters.keys()` or an AND run of its tree); the `?.` is for the indexed type
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	34	1	const last = run.findLast((i) => filters[i]?.kind === kind)
-frontend	src/lib/search-query/classify-word.ts	OptionalChaining	5	1	if (f?.kind !== kind || i === last) continue
-# #3753 export-graph: `{ name: undefined }` and `{}` stringify alike, so the space file is the same bytes
-frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	...(spaceName === undefined ? {} : { name: spaceName }),
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
 frontend	src/editor/page-mode/page-save.ts	OptionalChaining	49	1	const refs = await api.edit(op.id, op.markdown, state.saved.get(op.id)?.markdown)
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 frontend	src/editor/page-mode/page-save.ts	OptionalChaining	5	1	if (ops[0]?.kind === 'create') {
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
 frontend	src/editor/page-mode/page-save.ts	EqualityOperator	17	1	for (let i = 0; i < deletes.length; i += MAX_BATCH_BLOCK_IDS) {
-# #5965 template-utils: `ids[null]` is undefined, which the next guard drops; the outer check is for the index type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorIndex !== null) {
-# #5965 template-utils: `create_blocks_batch` returns one row per spec and `cursorIndex` indexes a spec, so the id is always there; the guard is for the indexed type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
-# #3756 history-utils: with `content` null, `displayPageTitle(null)` tests the string "null", which is no date, and returns null, as the else arm does
-frontend	src/lib/history-utils.ts	ConditionalExpression	8	1	return content !== null && createsPage ? displayPageTitle(content) : content
-# #3763 to-search-filter: the `invalid` case only breaks, and the switch has nothing after it, so dropping or emptying the case changes nothing
+# #5965 template-utils: a null format throws in `toDateFnsPattern`, inside the try whose catch returns the same fallback; the guard narrows the type
+frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null) return fallback
+# #3763 to-search-filter: `invalid` is the one kind that projects to nothing; switch-exhaustiveness-check requires its case, and a case that does nothing is not missed when emptied or unmatched
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	17	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
@@ -468,7 +393,5 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markd
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
 # #7307 vault-import: the always-true arm only adds `description: undefined` to a parsed definition, which never leaves this module; its one reader passes `def.description ?? null`, as the absent key does
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
-# export-graph spaceTags: a placeholder row array finds neither key, so a tag missing from the batch answer still reads as having no colour and no keys.
-frontend	src/lib/export-graph.ts	ArrayDeclaration	31	1	const rows = props[tag_id] ?? []
 # vault-import parseTag: the always-true arm only adds `color: undefined`, and restoreTag tests `tag.color !== undefined`, as for the absent key.
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),

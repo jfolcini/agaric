@@ -42,10 +42,11 @@ interface Reading {
   /** Held while it speaks: Chromium drops an utterance nothing references, and its `end` with it. */
   utterance: SpeechSynthesisUtterance | null
   /**
-   * Its own toast: sonner keeps a dismissed id marked for deletion, so a replacing reading that
-   * reused the id would lose its toast, and the old toast's `onDismiss` would end it.
+   * Its own toast, with the id sonner gives it: sonner keeps a dismissed id marked for deletion,
+   * so a replacing reading that reused an id would lose its toast, and the old toast's
+   * `onDismiss` would end it.
    */
-  readonly toastId: string
+  readonly toastId: string | number
 }
 
 /** The engine errors that mean the webview has no voice to speak with. */
@@ -54,8 +55,6 @@ const NO_VOICE_ERRORS: ReadonlySet<string> = new Set([
   'language-unavailable',
   'voice-unavailable',
 ])
-
-let readings = 0
 
 /** Whether the backend's engine speaks, rather than the webview's `speechSynthesis`. */
 let native = false
@@ -117,25 +116,22 @@ export function startReading(utterances: readonly SpokenUtterance[], owner: obje
   }
   // The engine cuts the replaced reading's utterance off when this one's first starts.
   if (active !== null) finish(active, null, false)
-  readings += 1
+  const stopThis = () => {
+    if (active === reading) finish(reading, 'announce.readAloudStopped')
+  }
   const reading: Reading = {
     queue: [...utterances],
     owner,
     utterance: null,
-    toastId: `read-aloud-${readings}`,
+    toastId: notify(t('readAloud.reading'), {
+      duration: Number.POSITIVE_INFINITY,
+      action: { label: t('readAloud.stop'), onClick: stopThis },
+      // The Toaster's close button would otherwise hide the toast and leave the reading going.
+      onDismiss: stopThis,
+      classNames: { actionButton: 'touch-hit-area' },
+    }),
   }
   active = reading
-  const stopThis = () => {
-    if (active === reading) finish(reading, 'announce.readAloudStopped')
-  }
-  notify(t('readAloud.reading'), {
-    id: reading.toastId,
-    duration: Number.POSITIVE_INFINITY,
-    action: { label: t('readAloud.stop'), onClick: stopThis },
-    // The Toaster's close button would otherwise hide the toast and leave the reading going.
-    onDismiss: stopThis,
-    classNames: { actionButton: 'touch-hit-area' },
-  })
   speakNext(reading)
 }
 

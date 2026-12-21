@@ -121,7 +121,7 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
  * which no note carries (absent from an older export).
  */
 export interface SpaceFile {
-  name?: string
+  name?: string | undefined
   propertyDefinitions: {
     key: string
     value_type: string
