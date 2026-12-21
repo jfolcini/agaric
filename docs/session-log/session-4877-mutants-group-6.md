@@ -1,0 +1,13 @@
+# Session 4877 — Kill the accepted-equivalent mutants, group 6
+
+Group 6 of the sweep that empties `mutation-accepted.tsv`: the speech, template, export-graph, graph-neighborhood, history, inline-property and search-query modules and `MeetingDialog`. Of their 70 entries, 61 leave the file and 9 stay, plus one new line for the `formatWithFallback` guard whose old line changed.
+
+Most went by deleting what had no effect rather than by tests:
+
+- **Deleted guards and fast paths:** `sanitizeSegment`'s dots-only check (the trailing trim already erases such a segment), the two attachment-ref early returns and the `resolved.set(id, null)` miss marker, `graph-neighborhood`'s `hops <= 0` return, self-link check and frontier (each round now re-expands the visited set), the fence-opener `continue`, `formatWithFallback`'s length check, `quoteValueIfNeeded`'s `rest.length === 0`, `isOrWord`'s kind check, and `tokenize`'s dev-only `assertAdvanced` (it never caught a real defect), with its tests and the test-file ledgers in `export-graph.test.ts` and `tokenize.test.ts`.
+- **Rewritten so the fallback shows:** `x ?? []` before a map became `x?.map(…) ?? []`; `inlineText` sums with `reduce`, so an unmatched node reads as `undefined`; `horizontalRule` and `footnote_ref` sit ahead of a case that speaks, so an emptied case is heard. `buildFreeText` walks the input once instead of mapping quoted spans into output coordinates. `read-aloud` takes sonner's own id per toast instead of a counter; the done-marker preference now serializes its value.
+- **New tests:** `spoken-text` feeds hand-built documents whose nodes lack `content` (the parser always fills it); `template-utils` covers a template without `{{cursor}}` and a space the batch answer leaves out; `or-query` checks one `due:` in each of two AND runs.
+
+Kept: `to-search-filter`'s `invalid` case (the exhaustive-switch lint needs it, and a do-nothing case cannot be missed), `MeetingDialog`'s six (with no space the template list is empty; `files` is never null on a file input; create runs only through a submit that cannot fire without a space), and the `formatWithFallback` null guard (a null format throws inside the try whose catch returns the same fallback).
+
+Ran: `node scripts/run-mutation.mjs` on all 12 modules, then `file-mutation-survivors.mjs --lane frontend --dry-run --known-body-file /dev/null` (10 survivors, all suppressed, no new findings); falsified the new `spoken-text`, `template-utils` and `or-query` tests (each red on its assertion); `npx vitest related` over the changed modules (1,196 files pass); `npm run typecheck`; oxlint and oxfmt on the changed files.

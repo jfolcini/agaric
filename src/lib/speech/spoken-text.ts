@@ -21,7 +21,6 @@ import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { parseImageAlt } from '@/lib/image-alt-size'
 import { parseInlineProperties, stripPropertyLines } from '@/lib/inline-property-parse'
-import { getPageDisplayName } from '@/lib/page-display'
 import { isTodoState } from '@/lib/task-states'
 
 /**
@@ -78,8 +77,7 @@ function spokenContent(content: string, ctx: SpeakContext): string {
   if (content.startsWith('{{query ') && content.endsWith('}}')) return ctx.t('readAloud.query')
   const propertyLines = new Set(parseInlineProperties(content).map((line) => line.lineIndex))
   const doc = parse(stripPropertyLines(content, propertyLines))
-  return (doc.content ?? [])
-    .flatMap((node) => blockLines(node, ctx))
+  return (doc.content?.flatMap((node) => blockLines(node, ctx)) ?? [])
     .filter((line) => line.trim() !== '')
     .join('\n')
 }
@@ -90,6 +88,10 @@ function blockLines(node: BlockLevelNode, ctx: SpeakContext): string[] {
     case 'heading': {
       return [inlineText(node.content, ctx)]
     }
+    // Ahead of `codeBlock`, so a rule that fell through would be heard.
+    case 'horizontalRule': {
+      return []
+    }
     case 'codeBlock': {
       return [
         ctx.t(node.attrs?.language === 'mermaid' ? 'readAloud.diagram' : 'readAloud.codeBlock'),
@@ -98,21 +100,20 @@ function blockLines(node: BlockLevelNode, ctx: SpeakContext): string[] {
     case 'math_block': {
       return [ctx.t('readAloud.formula')]
     }
-    case 'horizontalRule': {
-      return []
-    }
     case 'blockquote': {
-      return (node.content ?? []).flatMap((child) => blockLines(child, ctx))
+      return node.content?.flatMap((child) => blockLines(child, ctx)) ?? []
     }
     case 'bulletList': {
-      return (node.content ?? []).flatMap((item) => listItemLines(item, ctx))
+      return node.content?.flatMap((item) => listItemLines(item, ctx)) ?? []
     }
     case 'orderedList': {
-      return (node.content ?? []).flatMap((item, index) => {
-        const lines = listItemLines(item, ctx)
-        if (lines[0]) lines[0] = `${index + 1}. ${lines[0]}`
-        return lines
-      })
+      return (
+        node.content?.flatMap((item, index) => {
+          const lines = listItemLines(item, ctx)
+          if (lines[0]) lines[0] = `${index + 1}. ${lines[0]}`
+          return lines
+        }) ?? []
+      )
     }
     case 'table': {
       return tableLines(node, ctx)
@@ -121,19 +122,22 @@ function blockLines(node: BlockLevelNode, ctx: SpeakContext): string[] {
 }
 
 function listItemLines(item: ListItemNode, ctx: SpeakContext): string[] {
-  return (item.content ?? []).flatMap((child) => blockLines(child, ctx))
+  return item.content?.flatMap((child) => blockLines(child, ctx)) ?? []
 }
 
 function tableLines(table: TableNode, ctx: SpeakContext): string[] {
-  return (table.content ?? []).map((row) =>
-    (row.content ?? [])
-      .map((cell) => (cell.content ?? []).map((p) => inlineText(p.content, ctx)).join(' '))
-      .join(', '),
+  return (
+    table.content?.map(
+      (row) =>
+        row.content
+          ?.map((cell) => cell.content?.map((p) => inlineText(p.content, ctx)).join(' ') ?? '')
+          .join(', ') ?? '',
+    ) ?? []
   )
 }
 
 function inlineText(nodes: readonly InlineNode[] | undefined, ctx: SpeakContext): string {
-  return (nodes ?? []).map((node) => inlineNodeText(node, ctx)).join('')
+  return nodes?.reduce((text, node) => text + inlineNodeText(node, ctx), '') ?? ''
 }
 
 function inlineNodeText(node: InlineNode, ctx: SpeakContext): string {
@@ -141,6 +145,10 @@ function inlineNodeText(node: InlineNode, ctx: SpeakContext): string {
   switch (node.type) {
     case 'text': {
       return node.text
+    }
+    // Ahead of `hardBreak`, so a marker that fell through would be heard.
+    case 'footnote_ref': {
+      return ''
     }
     case 'hardBreak': {
       return '\n'
@@ -160,13 +168,10 @@ function inlineNodeText(node: InlineNode, ctx: SpeakContext): string {
     case 'block_link': {
       if (node.attrs.label !== undefined) return node.attrs.label
       const title = resolvedBlockTitle(node.attrs.id, resolvers)
-      return title === null ? t('readAloud.missingPage') : getPageDisplayName(title, 'leaf').label
+      return title === null ? t('readAloud.missingPage') : title.slice(title.lastIndexOf('/') + 1)
     }
     case 'block_ref': {
       return resolvedBlockTitle(node.attrs.id, resolvers) ?? t('readAloud.missingBlock')
-    }
-    case 'footnote_ref': {
-      return ''
     }
   }
 }
