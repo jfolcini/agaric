@@ -682,18 +682,20 @@ name = "loro_vs_sql_reads"
 harness = false
 required-features = ["test-util"]
 
+# Stdio ↔ MCP socket bridge binary shipped alongside the Tauri app: a small
+# standalone forwarder that MCP clients spawn as a stdio subprocess.
+# Listed before `agaric`: Tauri signs the macOS binaries in this order, and codesign
+# refuses the Intel app binary while the one beside it is unsigned.
+[[bin]]
+name = "agaric-mcp"
+path = "src/bin/agaric-mcp.rs"
+
 # The Tauri app. It has no tests, and a test target would link one more
 # binary for nothing.
 [[bin]]
 name = "agaric"
 path = "src/main.rs"
 test = false
-
-# Stdio ↔ MCP socket bridge binary shipped alongside the Tauri app: a small
-# standalone forwarder that MCP clients spawn as a stdio subprocess.
-[[bin]]
-name = "agaric-mcp"
-path = "src/bin/agaric-mcp.rs"
 
 # #645 — the `audit_cross_space_refs` and `op_log_histogram` diagnostic
 # bins were carved out of this crate into the `agaric-diagnostics`
