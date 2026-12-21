@@ -38,7 +38,7 @@ import {
   logseqTagPages,
   logseqTitleProperty,
 } from '@/lib/logseq-import'
-import { holdsLogseqQuery, logseqTagNames, translateLogseqQueries } from '@/lib/logseq-query'
+import { logseqTagNames, translateLogseqQueries } from '@/lib/logseq-query'
 import { isNotionExport, notionToMarkdown, stripNotionIds } from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
@@ -127,7 +127,7 @@ export interface SpaceFile {
     value_type: string
     options: string | null
     multiple?: boolean
-    description?: string
+    description?: string | undefined
   }[]
   titles: Record<string, string>
   tags?: SpaceTag[]
@@ -136,7 +136,7 @@ export interface SpaceFile {
 /** A tag of a {@link SpaceFile}: its name, its colour and the keys it offers, each only when set. */
 export interface SpaceTag {
   name: string
-  color?: string
+  color?: string | undefined
   properties?: string[]
 }
 
@@ -154,7 +154,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
   }
   return {
     name: value['name'],
-    ...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),
+    color: value['color'] as string | undefined,
     ...(Array.isArray(value['properties']) ? { properties: value['properties'] as string[] } : {}),
   }
 }
@@ -185,7 +185,7 @@ function parseSpaceFile(text: string): SpaceFile {
       value_type: def['value_type'],
       options: def['options'],
       ...(def['multiple'] === true ? { multiple: true } : {}),
-      ...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
+      description: def['description'] as string | undefined,
     }
   })
   const titles = value['titles']
@@ -301,10 +301,8 @@ export interface VaultSpace {
 /** `entry` with `webkitRelativePath` set to `path`, its readers kept. */
 function atPath(entry: VaultEntry, path: string): VaultEntry {
   if (!(entry instanceof File)) return { ...entry, webkitRelativePath: path }
-  const moved = new File([entry], entry.name, {
-    type: entry.type,
-    lastModified: entry.lastModified,
-  })
+  // The `VaultFile` it ships as carries its path and bytes only.
+  const moved = new File([entry], entry.name)
   Object.defineProperty(moved, 'webkitRelativePath', { value: path })
   return moved
 }
@@ -394,14 +392,14 @@ export function indexVaultFiles(files: VaultEntry[]): VaultIndex {
  * folder. Null when a `..` would climb above the vault root. Mirrors
  * `resolve_vault_path`.
  */
-export function resolveVaultPath(dir: string, path: string): string | null {
+function atVaultPath<T>(byPath: ReadonlyMap<string, T>, dir: string, path: string): T | undefined {
   const segments: string[] = []
   for (const segment of [...dir.split('/'), ...path.split('/')]) {
     if (segment === '..') {
-      if (segments.pop() === undefined) return null
+      if (segments.pop() === undefined) return undefined
     } else if (segment !== '' && segment !== '.') segments.push(segment)
   }
-  return segments.join('/')
+  return byPath.get(segments.join('/'))
 }
 
 /**
@@ -417,8 +415,7 @@ export function resolveVaultRef(
 ): VaultEntry[] {
   const want = reference.replace(/\\/g, '/')
   for (const dir of [noteDir, '']) {
-    const path = resolveVaultPath(dir, want)
-    const file = path === null ? undefined : index.byPath.get(path)
+    const file = atVaultPath(index.byPath, dir, want)
     if (file) return [file]
   }
   // Two are enough for the backend's warning; every same-named file of a large
@@ -655,21 +652,21 @@ async function nameNotes(
     ? files.find((file) => vaultRelativePath(file.webkitRelativePath) === LOGSEQ_CONFIG)
     : undefined
   const graph = logseq ? logseqGraph((await config?.text()) ?? null, relPaths) : null
-  const read = await Promise.all(
-    notes.map(async ({ file, extension }) => {
-      if (graph === null) return { tags: [], title: null }
+  const tags = new Set<string>()
+  const titles = await Promise.all(
+    notes.map(async ({ file, extension, path }, index) => {
+      const fallback = graph?.titles[index] ?? path.slice(0, -'.md'.length)
+      if (graph === null) return fallback
       const text = await file.text()
+      for (const tag of logseqTagNames(text)) tags.add(tag)
       const named = extension === '.org' || notion ? null : logseqTitleProperty(text)
-      return { tags: logseqTagNames(text), title: named }
+      return named ?? fallback
     }),
-  )
-  const tags = new Set(read.flatMap((note) => note.tags))
-  const titles = notes.map(
-    ({ path }, index) => read[index]?.title ?? graph?.titles[index] ?? path.slice(0, -'.md'.length),
   )
   const tagPages = logseqTagPages(relPaths, titles, tags)
   const paths = titles.map((title, index) => {
-    const tagPage = relPaths[index]?.startsWith('pages/') && tagPages.get(title.toLowerCase())
+    const tagPage =
+      (relPaths[index] as string).startsWith('pages/') && tagPages.get(title.toLowerCase())
     return `${tagPage || title}.md`
   })
   const notesByName = new Map<string, string[]>()
@@ -731,7 +728,7 @@ export function mdFilesToUnits(
   vaultIndex: VaultIndex | null,
   notion: boolean,
   titles: ReadonlyMap<string, string> = new Map(),
-  keptQueries: { count: number } = { count: 0 },
+  keptQueries?: { count: number },
 ): ImportUnit[] {
   const logseq = isLogseqGraph(files.map((file) => vaultRelativePath(file.webkitRelativePath)))
   const notes = files.flatMap((file) => {
@@ -775,10 +772,7 @@ export function mdFilesToUnits(
           ),
         )
         const { ids, titles: orgTitles } = await orgTargets
-        const fileTitle = (name: string) => {
-          const target = resolveVaultPath(noteDir, name)
-          return target === null ? undefined : orgTitles.get(target)
-        }
+        const fileTitle = (name: string) => atVaultPath(orgTitles, noteDir, name)
         org = orgToMarkdown(text, { ids, fileTitle })
         content = org.markdown
       } else if (notion && extension === '.md') {
@@ -788,11 +782,9 @@ export function mdFilesToUnits(
       const path = retitle(paths[index] as string, org?.title ?? null)
       if (graph !== null) {
         // Before the links are rewritten, so a query kept as written is as written.
-        if (holdsLogseqQuery(content)) {
-          const queries = translateLogseqQueries(content, tags, tagPages)
-          content = queries.content
-          keptQueries.count += queries.kept
-        }
+        const queries = translateLogseqQueries(content, tags, tagPages)
+        content = queries.content
+        if (keptQueries) keptQueries.count += queries.kept
         content = graph.rewrite(content, tagPages)
       }
       // On a vault/folder import, ship matched sibling bytes; a

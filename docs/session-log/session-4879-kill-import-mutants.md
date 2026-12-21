@@ -1,0 +1,12 @@
+# Session 4879 — Kill the accepted mutants of the three importers
+
+Javier asked for the equivalent mutants that `mutation-accepted.tsv` records to be killed. This group took `enex-import.ts`, `jex-import.ts` and `vault-import.ts`: 70 entries (45, 13, 12). The brief assigned log 4872, which another PR took first.
+
+What changed, by kind:
+
+- **Code that only existed for the type or for a mutant's blind spot is gone.** `textContent` is `string` on an `Element` in this TypeScript, so its `?? ''` and `?.` went; `readTar` loops until an empty or all-zero header (`every`), `readOctalField` iterates a `subarray`, `unserialize` finds the separator with `findLastIndex`; MD5's high length word and the index loops became `Int32Array.from` / `Uint8Array.from`; the media and task-group sentinels map sentinel text to markdown (`Map`), and the task-group sentinel lost its closing delimiter, since it stands alone in its paragraph. `jex-import` now uses `enex-import`'s `mimeToExt`, which reads a mime with no slash as its own subtype. `localDate`'s zone is optional (undefined is the runtime's zone). In `vault-import`, `resolveVaultPath` became `atVaultPath`, which looks the path up; the graph-less branch of `nameNotes` reads nothing; the `holdsLogseqQuery` pre-check was deleted with its export; `keptQueries` is optional; a parsed definition's `description` and a tag's `color` may be `undefined`; `atPath` no longer copies `type` / `lastModified`.
+- **Tests that see the rest**: the topmost repeated Joplin key wins, a body line above the metadata block is not metadata, a missing id on both ends of a tag link matches, only a note-tag item tags a note, an empty mime subtype is `bin`, a trailing dot gets an extension, a nested row with one empty cell is kept, digits beside a task group stay, and the task comparator is consistent (JavaScriptCore may read more than its sign).
+
+Kept, with sharper reasons (5): Turndown never reads an `addRule` name (2); a missing `<en-media>` hash names no resource whatever the stand-in; happy-dom's XML parse accepts a declaration after a newline, so no vitest run sees `enml.trim()`; a null Org file id only adds a key nothing reads. Killed or removed: 65.
+
+Ran: `node scripts/run-mutation.mjs` for `jex-import` (100%), `enex-import` (4 survivors, all accepted), `vault-import` (1, accepted); the survivor filer's dry run reports no new findings. `npm run typecheck`, oxlint, knip, and vitest over the importers, Logseq, export and settings suites. Each new test was shown red with `scripts/falsify.mjs` on the code it covers.

@@ -54,6 +54,7 @@ import {
   createHtmlTurndown,
   escapeTitleSeparators,
   localDate,
+  mimeToExt,
   prepareTablesForGfm,
   sanitizeNoteTitleToFilename,
   sanitizeResourceName,
@@ -141,9 +142,8 @@ interface TarEntry {
 /** Read an octal-ASCII numeric tar header field (whitespace/NUL padded). */
 function readOctalField(block: Uint8Array, offset: number, length: number): number {
   let str = ''
-  for (let i = offset; i < offset + length; i++) {
-    const c = block[i]
-    if (c === undefined || c === 0 || c === 0x20) continue
+  for (const c of block.subarray(offset, offset + length)) {
+    if (c === 0 || c === 0x20) continue
     str += String.fromCharCode(c)
   }
   const value = Number.parseInt(str, 8)
@@ -169,18 +169,12 @@ function readStringField(block: Uint8Array, offset: number, length: number): str
 function readTar(archive: Uint8Array): TarEntry[] {
   const entries: TarEntry[] = []
   const BLOCK = 512
-  let offset = 0
-  while (offset + BLOCK <= archive.length) {
+  for (let offset = 0; ;) {
     const header = archive.subarray(offset, offset + BLOCK)
-    // A wholly-zero header block marks end-of-archive.
-    let allZero = true
-    for (let i = 0; i < BLOCK; i++) {
-      if (header[i] !== 0) {
-        allZero = false
-        break
-      }
-    }
-    if (allZero) break
+    // A wholly-zero header block marks end-of-archive, and past the end the
+    // header is empty. A header the archive cuts short reads on, but its data
+    // ends past the archive, so it yields no member.
+    if (header.every((byte) => byte === 0)) break
 
     const name = readStringField(header, 0, 100)
     const prefix = readStringField(header, 345, 155)
@@ -229,22 +223,12 @@ function unserialize(text: string): JoplinItem | null {
   // starts on the last metadata line rather than mistaking a trailing empty
   // line for the metadata/content separator.
   while (lines.at(-1)?.trim() === '') lines.pop()
+  const separatorIndex = lines.findLastIndex((line) => !line.includes(':')) + 1
   const props: Record<string, string> = {}
-  let readingProps = true
-  let separatorIndex = 0
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] ?? ''
-    if (readingProps) {
-      const colon = line.indexOf(':')
-      if (colon < 0) {
-        readingProps = false
-        separatorIndex = i + 1
-        continue
-      }
-      const key = line.slice(0, colon).trim()
-      const value = line.slice(colon + 1).trim()
-      props[key] = value
-    }
+  // Bottom up, as Joplin reads them, so the topmost of a repeated key wins.
+  for (const line of lines.slice(separatorIndex).toReversed()) {
+    const colon = line.indexOf(':')
+    props[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
   }
   if (!('type_' in props)) return null
   const contentLines = lines.slice(0, separatorIndex)
@@ -260,38 +244,14 @@ function normalizeBody(lines: string[]): string {
 
 /** Parse a Joplin ISO-8601 (or epoch-ms) timestamp to epoch ms, or null. */
 function parseJoplinTime(raw: string | undefined): number | null {
-  if (raw === undefined) return null
-  const ms = Date.parse(raw)
+  // A missing stamp reads as `'undefined'`, which parses to NaN as well.
+  const ms = Date.parse(String(raw))
   return Number.isNaN(ms) ? null : ms
 }
 
 // ---------------------------------------------------------------------------
 // Resource path naming (mirrors the `.enex` importer's approach).
 // ---------------------------------------------------------------------------
-
-/** Map a resource MIME type to a filename extension (best-effort). */
-function mimeToExt(mime: string): string {
-  const known: Record<string, string> = {
-    'image/png': 'png',
-    'image/jpeg': 'jpg',
-    'image/jpg': 'jpg',
-    'image/gif': 'gif',
-    'image/webp': 'webp',
-    'image/svg+xml': 'svg',
-    'image/bmp': 'bmp',
-    'image/tiff': 'tiff',
-    'application/pdf': 'pdf',
-    'audio/mpeg': 'mp3',
-    'audio/mp4': 'm4a',
-    'audio/wav': 'wav',
-    'video/mp4': 'mp4',
-    'text/plain': 'txt',
-  }
-  const mapped = known[mime]
-  if (mapped !== undefined) return mapped
-  const sub = (mime.split('/')[1] ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase()
-  return sub.length > 0 && sub.length <= 5 ? sub : 'bin'
-}
 
 /** Metadata for one Joplin resource item (`type_: 4`). */
 interface ResourceMeta {
@@ -346,14 +306,14 @@ function indexResources(
  * depth. Returns '' for the root (no parent) or an unknown folder.
  */
 function resolveFolderPath(
-  folderId: string,
-  folders: Map<string, { title: string; parentId: string }>,
+  folderId: string | undefined,
+  folders: Map<string, { title: string; parentId: string | undefined }>,
 ): string {
   const parts: string[] = []
   const seen = new Set<string>()
   let current = folderId
   let depth = 0
-  while (current.length > 0 && !seen.has(current) && depth < 64) {
+  while (current && !seen.has(current) && depth < 64) {
     seen.add(current)
     depth++
     const folder = folders.get(current)
@@ -373,8 +333,8 @@ function resolveFolderPath(
 interface RawNote {
   id: string
   title: string
-  /** Parent notebook id, for folder→namespace resolution. */
-  parentId: string
+  /** Parent notebook id, for folder→namespace resolution; missing or empty at the root. */
+  parentId: string | undefined
   body: string
   /** `markup_language: 2`: the body is HTML, not Markdown. */
   isHtml: boolean
@@ -413,7 +373,7 @@ function splitMembers(entries: TarEntry[]): SplitMembers {
 /** Items classified by `type_` metadata, plus a skipped-item count. */
 interface ClassifiedItems {
   rawNotes: RawNote[]
-  folders: Map<string, { title: string; parentId: string }>
+  folders: Map<string, { title: string; parentId: string | undefined }>
   resourceMetas: Map<string, ResourceMeta>
   /** Tag id → tag name (`type_: 5`). */
   tagTitles: Map<string, string>
@@ -425,7 +385,7 @@ interface ClassifiedItems {
 /** Classify each item `.md` text into notes / folders / resource metadata. */
 function classifyItems(itemTexts: string[]): ClassifiedItems {
   const rawNotes: RawNote[] = []
-  const folders = new Map<string, { title: string; parentId: string }>()
+  const folders = new Map<string, { title: string; parentId: string | undefined }>()
   const resourceMetas = new Map<string, ResourceMeta>()
   const tagTitles = new Map<string, string>()
   const noteTagIds = new Map<string, string[]>()
@@ -445,7 +405,7 @@ function classifyItems(itemTexts: string[]): ClassifiedItems {
       rawNotes.push({
         id,
         title: firstLine.length > 0 ? firstLine : UNTITLED_PLACEHOLDER,
-        parentId: (props['parent_id'] ?? '').toLowerCase(),
+        parentId: props['parent_id']?.toLowerCase(),
         body: normalizeBody(contentLines.slice(1)),
         isHtml: props['markup_language'] === '2',
         createdMs: parseJoplinTime(props['user_created_time'] ?? props['created_time']),
@@ -460,7 +420,7 @@ function classifyItems(itemTexts: string[]): ClassifiedItems {
             : null,
       })
     } else if (props['type_'] === '2') {
-      folders.set(id, { title: firstLine, parentId: (props['parent_id'] ?? '').toLowerCase() })
+      folders.set(id, { title: firstLine, parentId: props['parent_id']?.toLowerCase() })
     } else if (props['type_'] === '4') {
       resourceMetas.set(id, {
         mime: props['mime'] ?? '',
@@ -471,10 +431,10 @@ function classifyItems(itemTexts: string[]): ClassifiedItems {
       tagTitles.set(id, firstLine)
     } else if (props['type_'] === '6') {
       const noteId = (props['note_id'] ?? '').toLowerCase()
-      noteTagIds.set(noteId, [
-        ...(noteTagIds.get(noteId) ?? []),
-        (props['tag_id'] ?? '').toLowerCase(),
-      ])
+      const tagId = (props['tag_id'] ?? '').toLowerCase()
+      const tagIds = noteTagIds.get(noteId)
+      if (tagIds) tagIds.push(tagId)
+      else noteTagIds.set(noteId, [tagId])
     }
     // Settings, revisions, … — known but not imported.
   }
@@ -566,7 +526,7 @@ export function parseJex(archive: Uint8Array): JexParseResult {
     const rewritten = rewriteNoteBody(body, resourcesById, noteTitleById)
     const sections = [raw.todo === null ? '' : todoBlock(raw.title, raw.todo), rewritten.markdown]
     // A link to a tag the archive lacks (or holds encrypted) names nothing.
-    const tags = (noteTagIds.get(raw.id) ?? []).flatMap((id) => tagTitles.get(id) ?? [])
+    const tags = noteTagIds.get(raw.id)?.flatMap((id) => tagTitles.get(id) ?? []) ?? []
     return {
       title: pageTitleFor(raw, folders),
       markdown: sections.filter((section) => section.length > 0).join('\n\n'),
@@ -589,7 +549,7 @@ export function parseJex(archive: Uint8Array): JexParseResult {
  */
 function pageTitleFor(
   raw: RawNote,
-  folders: Map<string, { title: string; parentId: string }>,
+  folders: Map<string, { title: string; parentId: string | undefined }>,
 ): string {
   const namespace = resolveFolderPath(raw.parentId, folders)
   const title = sanitizeNoteTitleToFilename(raw.title)

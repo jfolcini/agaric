@@ -18,21 +18,6 @@
  *    and the exact bytes `jexNoteToMarkdown` hands the markdown importer,
  *  - how a header's numeric field is padded, and which item kinds a resource's
  *    vault name may come from.
- *
- * ACCEPTED GAPS, recorded in `mutation-accepted.tsv`. Equivalent:
- *  - unreachable operands `tsc` demands: `lines[i] ?? ''` (the index is in
- *    bounds) and `c === undefined` (a header block is always 512 bytes);
- *  - `raw === undefined` in `parseJoplinTime`: without it `Date.parse(undefined)`
- *    is `NaN`, so still `null`;
- *  - `mimeToExt`'s `?? ''` for a mime with no `/`: Stryker's stand-in has 14
- *    letters, past the 5-letter cap, so it ends at `bin` as `''` does;
- *  - `readTar` walking `offset - BLOCK`: a header the archive cuts short puts its
- *    data past the end, and a negative size ends the scan, so it yields no member.
- *
- * Accepted though not equivalent: the `''` that a missing `id`, a note's missing
- * `parent_id` and a notebook's missing `parent_id` fall back to. Another
- * fallback text changes the result only for an archive that also uses that
- * text as an id, so no realistic test tells them apart.
  */
 
 import { runInNewContext } from 'node:vm'
@@ -371,7 +356,9 @@ const MIME_EXT_CASES: readonly (readonly [mime: string, ext: string])[] = [
   // Unknown mime: the subtype, punctuation-stripped and lowercased, when it is
   // short enough to pass for an extension...
   ['image/X-Icon', 'xicon'],
-  // ...and 'bin' when it is not — too long, or no subtype at all.
+  // ...a mime with no slash read whole as its subtype...
+  ['webm', 'webm'],
+  // ...and 'bin' when it is too long.
   ['application/octet-stream', 'bin'],
   ['binaryjunk', 'bin'],
 ]
@@ -596,6 +583,14 @@ describe('parseJex malformed item and header shapes', () => {
     expect(notes).toHaveLength(1)
     expect(notes[0]?.title).toBe('Title Line')
     expect(notes[0]?.markdown).toBe('body line\nNOCOLON')
+  })
+
+  it('reads no metadata from a body line above the block, however it looks', () => {
+    const noteId = 'ce'.repeat(16)
+    const text = `About Joplin\n\ntype_: 2\n\ntype_: 1\nid: ${noteId}\n`
+    expect(parseJex(buildTar([itemMember(noteId, text)])).notes).toEqual([
+      expect.objectContaining({ title: 'About Joplin', markdown: 'type_: 2' }),
+    ])
   })
 
   it('imports a metadata-only item as an untitled, empty note', () => {
@@ -870,6 +865,12 @@ describe('parseJex item text shapes', () => {
     expect(notes[0]?.markdown).toBe('body line')
   })
 
+  it('takes the topmost of a repeated metadata key, as Joplin does', () => {
+    const noteId = 'e7'.repeat(16)
+    const text = `Repeated\n\ntype_: 1\nid: ${noteId}\nis_todo: 1\nis_todo: 0\n`
+    expect(parseJex(buildTar([itemMember(noteId, text)])).notes[0]?.markdown).toBe('- [ ] Repeated')
+  })
+
   it('tolerates whitespace around a metadata key', () => {
     const target = '8c'.repeat(16)
     const linker = '9d'.repeat(16)
@@ -995,8 +996,8 @@ describe('parseJex notebook hierarchy', () => {
   })
 
   it('keeps a note or notebook with no parent_id at the root, beside a notebook with no id', () => {
-    // A missing `id` and a missing `parent_id` both read as the empty id. The
-    // empty parent is the root, so it must not find the id-less notebook.
+    // A missing `id` reads as the empty id, and a missing `parent_id` as the
+    // root, so it must not find the id-less notebook.
     const outer = 'f8'.repeat(16)
     const unfiled = 'f9'.repeat(16)
     const archive = buildTar([
@@ -1138,6 +1139,30 @@ describe('parseJex Joplin fidelity (#6032)', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('reads a missing id on either end of a tag link as the empty id', () => {
+    const archive = buildTar([
+      itemMember('8a'.repeat(16), joplinItem('Anonymous', { type_: '1' })),
+      itemMember('8b'.repeat(16), joplinItem('Nameless', { type_: '5' })),
+      itemMember('8c'.repeat(16), joplinItem('', { id: '8c'.repeat(16), type_: '6' })),
+    ])
+    expect(noteTitled(parseJex(archive).notes, 'Anonymous').tags).toEqual(['Nameless'])
+  })
+
+  it('tags a note only through a note-tag item', () => {
+    const note = '9a'.repeat(16)
+    const tag = '9b'.repeat(16)
+    const archive = buildTar([
+      noteMember(note, 'Untagged', 'body'),
+      itemMember(tag, joplinItem('Unused', { id: tag, type_: '5' })),
+      // A revision names no tag, whatever its other fields say.
+      itemMember(
+        '9c'.repeat(16),
+        joplinItem('', { id: '9c'.repeat(16), note_id: note, tag_id: tag, type_: '13' }),
+      ),
+    ])
+    expect(noteTitled(parseJex(archive).notes, 'Untagged').tags).toEqual([])
   })
 
   it('opens a to-do with a task block holding its state and due date', () => {
