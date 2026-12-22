@@ -168,6 +168,22 @@ test.describe('HTML paste → markdown blocks (#1439) @editor', () => {
     }
   })
 
+  // What a browser copies of a selection inside one line: no paragraph around it.
+  test('a piece of a line keeps its link, its marks and its spaces', async ({ page }) => {
+    const editor = await freshBlock(page)
+    await pasteHtml(
+      editor,
+      'loose <a href="https://example.com">site</a> and <b>bold</b> __init__.py',
+      'loose site and bold __init__.py',
+    )
+    await expect(editor).toContainText('loose site and bold __init__.py')
+
+    await reopenPage(page, PAGE)
+    expect((await persistedRow(page, 'loose site')).content).toBe(
+      'loose [site](https://example.com) and **bold** \\_\\_init\\_\\_.py',
+    )
+  })
+
   test('a javascript: link is de-linked to plain text (security)', async ({ page }) => {
     const editor = await freshBlock(page)
     await pasteHtml(

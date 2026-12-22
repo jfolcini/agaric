@@ -1068,6 +1068,7 @@ export const common: Record<string, string> = {
   // Translators: integrity check result: button that copies the report for a bug report, its
   // toasts, and the bug report's prefilled message ({{count}} = number of differences found).
   'integrity.copyButton': 'Copy for a bug report',
+  'integrity.copyGroupButton': 'Copy these rows',
   'integrity.copied': 'Integrity report copied',
   'integrity.copyFailed': 'Could not copy the integrity report',
   'integrity.reportTitle_one': 'Integrity check: {{count}} divergence',

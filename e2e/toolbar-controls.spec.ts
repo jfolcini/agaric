@@ -323,6 +323,26 @@ test.describe('the rarer inserts @editor', () => {
     await expect(result).toBeVisible()
   })
 
+  test('Insert query in More keeps what was just typed and puts the query in a new block below', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, BLOCK_GS_1)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('Just typed')
+
+    await pressInMore(page, 'Insert query')
+    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('button', { name: 'Insert query', exact: true }).click()
+
+    const blocks = page.getByTestId('sortable-block')
+    await expect(blocks.nth(1).getByTestId('query-result')).toBeVisible()
+    await reopenPage(page, 'Getting Started')
+    await expect(blocks.nth(0)).toContainText('Just typed')
+    await expect(blocks.nth(1).getByTestId('query-result')).toBeVisible()
+  })
+
   test('the Date menu’s rows show their shortcuts', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await waitForBoot(page)

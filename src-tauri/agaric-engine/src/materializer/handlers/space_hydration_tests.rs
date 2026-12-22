@@ -1343,34 +1343,20 @@ async fn a_page_entering_a_space_lands_after_its_roots_whatever_its_stamp_6527()
 }
 
 #[tokio::test]
-async fn an_append_after_a_purge_left_a_gap_writes_the_whole_group_6527() {
+async fn an_append_after_a_gap_writes_the_whole_group_6527() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    for i in 1..=4 {
+    for i in 2..=4 {
         add_root_page(&pool, &state, i, i).await;
     }
-    let first = BlockId::from_trusted(&root_page_id(1));
-    apply(
-        &pool,
-        &state,
-        OpPayload::DeleteBlock(DeleteBlockPayload {
-            block_id: first.clone(),
-        }),
+    // The gap a purge left before purges ranked the siblings they leave.
+    sqlx::query(
+        "UPDATE blocks SET position = position + 1 WHERE space_id = ? AND parent_id IS NULL",
     )
-    .await;
-    apply(
-        &pool,
-        &state,
-        OpPayload::PurgeBlock(agaric_store::op::PurgeBlockPayload {
-            block_id: first,
-            space_id: None,
-            descendants: Vec::new(),
-            page_id: None,
-        }),
-    )
-    .await;
-    // The purge reprojects nothing: the survivors keep ranks 2..=4 while the
-    // engine now ranks them 1..=3.
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .expect("open a gap");
     let gapped: Vec<(String, i64)> = [2, 3, 4].map(|i| (root_page_id(i), i)).into();
     assert_eq!(root_ranks(&pool).await, gapped);
 

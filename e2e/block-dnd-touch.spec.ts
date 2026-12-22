@@ -20,6 +20,7 @@
 
 import { devices, type Locator } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   clearInvokeCalls,
   dragBlockTouch,
@@ -27,6 +28,7 @@ import {
   focusBlockById,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   openPageMobile,
   test,
   touchLongPress,
@@ -263,5 +265,24 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
     await page.waitForTimeout(300)
     await expect(page.getByRole('menu', { name: 'Block actions' })).toHaveCount(0)
     await expect(editor).toBeVisible()
+  })
+
+  // A folded heading drags its section along, through the multi-block move.
+  test('a folded heading held and released opens its menu and moves nothing', async ({ page }) => {
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_1,
+      toText: '## Folded',
+      baseText: null,
+    })
+    await openPageMobile(page, PAGE)
+    await rowOf(page, SEED_IDS.BLOCK_GS_1).getByTestId('collapse-toggle').tap()
+    await expect(rowOf(page, SEED_IDS.BLOCK_GS_2)).toHaveCount(0)
+
+    await clearInvokeCalls(page)
+    await touchLongPress(page, staticOf(SEED_IDS.BLOCK_GS_1))
+    await expect(activeMenu(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu', { name: 'Block actions' })).toHaveCount(0)
+    expect(await getInvokeCalls(page, 'move_blocks_batch')).toEqual([])
   })
 })

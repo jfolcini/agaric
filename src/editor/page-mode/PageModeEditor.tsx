@@ -87,6 +87,7 @@ import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
+import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -94,6 +95,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
+import { unfoldHeading } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -808,9 +810,14 @@ function PageModeDocument({
           result.refs.push(...typedRefs)
           // The text the commits wrote comes back as a change from elsewhere does.
           if (!editor.isDestroyed) await bringIn(await read())
-        } else if (result.refs.length > 0 && !editor.isDestroyed && embedsOwnBlock(save)) {
+        } else if (
+          !editor.isDestroyed &&
+          (result.restored || (result.refs.length > 0 && embedsOwnBlock(save)))
+        ) {
           // Block mode's save writes the store, which an embed of this page mirrors (`mirrorToSiblings`).
-          await read()
+          // That read, or the save's own after a restore, may have overtaken a reload from elsewhere,
+          // which then never lands: what it would have shown comes in here.
+          await bringIn(await read())
         }
       } finally {
         // A read that failed above still leaves the ops that landed to undo, and the failure to tell.
@@ -964,10 +971,14 @@ function PageModeDocument({
         let ran = false
         let saved = false
         return afterSave(id, async () => {
+          // The text just saved, and its place among the blocks: a save leaves the store alone.
+          await read()
           ran = true
-          saved = await pageStore.getState().edit(id, `{{query ${expression}}}`)
+          saved = await writeBuiltQuery(pageStore, id, expression, () =>
+            unfoldHeading(editor.view, id),
+          )
         }).then(() => {
-          // The block was gone, or its save failed: say so, as the store's refused edit does.
+          // The block was gone, or its save failed: say so, as the store's refused write does.
           if (!ran) notify.error(t('error.saveFailed'))
           return saved
         })
@@ -1121,6 +1132,10 @@ function PageModeDocument({
         await bringIn(save.writes === since ? fresh : await read())
       })
     })
+    // A reload that landed while page mode was opening, before this heard of any.
+    if (pageStore.getState().blocks !== blocks) {
+      void enqueue(() => bringIn(pageStore.getState().blocks))
+    }
 
     const { cursor = null, place = null } = openedOn() ?? {}
     // A block focused for block mode to edit, as a new journal day focuses its template's first.

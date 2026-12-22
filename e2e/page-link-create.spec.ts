@@ -59,4 +59,37 @@ test.describe('the [[ picker’s Create row @editor @pages', () => {
     await reopenPage(page, TITLE)
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
   })
+
+  test('a name typed whole stays in a block left while its page is being created', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, GS_1)
+    // Only the create answers late.
+    await page.evaluate(() => {
+      const internals = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = async (cmd, ...rest) => {
+        if (cmd === 'create_page_in_space') await new Promise((done) => setTimeout(done, 1000))
+        const answer = await invoke(cmd, ...rest)
+        if (cmd === 'create_page_in_space') document.body.dataset['pageCreated'] = ''
+        return answer
+      }
+    })
+    await page.keyboard.press('End')
+    await page.keyboard.type(` [[${TITLE}]]`, { delay: 20 })
+    await blurEditors(page)
+
+    await expect(blockRow(page, GS_1)).toContainText(`[[${TITLE}]]`)
+    // The page is created all the same; the text stays as it was left.
+    await expect(page.locator('body[data-page-created]')).toBeAttached()
+    await reopenPage(page, 'Getting Started')
+    await expect(blockRow(page, GS_1)).toContainText(`[[${TITLE}]]`)
+    await expect(blockRow(page, GS_1).getByTestId('block-link-chip')).toHaveCount(0)
+  })
 })

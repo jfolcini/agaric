@@ -123,7 +123,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => moveResp('B', 'A', 0) })
 
-      await store.getState().moveToParent('B', 'A', 0)
+      expect(await store.getState().moveToParent('B', 'A', 0)).toBe(true)
 
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'B',
@@ -425,7 +425,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => Promise.reject(new Error('move failed')) })
 
-      await store.getState().moveToParent('B', 'A', 0)
+      expect(await store.getState().moveToParent('B', 'A', 0)).toBe(false)
 
       const s = store.getState()
       expect(s.blocks).toHaveLength(2)
@@ -457,7 +457,7 @@ describe('PageBlockStore', () => {
         load_page_subtree: () => subtreeResp([]),
       })
 
-      await store.getState().moveToParent('GHOST', 'A', 0)
+      expect(await store.getState().moveToParent('GHOST', 'A', 0)).toBe(true)
 
       expect(mockedInvoke).toHaveBeenCalledWith(
         'load_page_subtree',

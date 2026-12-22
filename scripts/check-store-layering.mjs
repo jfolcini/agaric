@@ -70,6 +70,8 @@ export const PAGE_BLOCK_STORE_ALLOWED_IMPORTS = new Set([
   'blocks.ts',
   'space.ts',
   'undo.ts',
+  // Apart from `undo.ts` so a test that mocks that store keeps the real holds.
+  'undo-holds.ts',
   'tabs.ts',
   'recent-pages.ts',
   'resolve.ts',

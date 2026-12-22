@@ -372,6 +372,53 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
     assert!(engine_has_block(&mat, TEST_SPACE_ID, "PA_P"));
 }
 
+/// A purge leaves the siblings of what it purged on the engine's dense ranks:
+/// a parent's children, and a space's top-level pages. A gap would collide
+/// with the rank an import writes to one of them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn purge_commands_leave_sibling_ranks_dense() {
+    for empty_trash in [false, true] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        for (id, kind, parent, rank) in [
+            ("GR_P1", "page", None, 1),
+            ("GR_P2", "page", None, 2),
+            ("GR_P3", "page", None, 3),
+            ("GR_C1", "content", Some("GR_P3"), 1),
+            ("GR_C2", "content", Some("GR_P3"), 2),
+            ("GR_C3", "content", Some("GR_P3"), 3),
+        ] {
+            insert_block(&pool, id, kind, id, parent, Some(rank)).await;
+            seed_engine_block(&mat, TEST_SPACE_ID, id, kind, id, parent, rank);
+        }
+        assign_all_to_test_space(&pool).await;
+        for id in ["GR_P1", "GR_C1"] {
+            delete_block_inner(&pool, DEV, &mat, id.into())
+                .await
+                .expect("soft delete");
+        }
+
+        if empty_trash {
+            purge_all_deleted_inner(&pool, DEV, &mat)
+                .await
+                .expect("empty trash");
+        } else {
+            purge_blocks_by_ids_inner(&pool, DEV, &mat, vec!["GR_P1".into(), "GR_C1".into()])
+                .await
+                .expect("purge by ids");
+        }
+
+        let ranks: Vec<(String, i64)> =
+            sqlx::query_as("SELECT id, position FROM blocks WHERE id LIKE 'GR_%' ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let want = [("GR_C2", 1), ("GR_C3", 2), ("GR_P2", 1), ("GR_P3", 2)]
+            .map(|(id, rank)| (id.to_owned(), rank));
+        assert_eq!(ranks, want, "empty_trash = {empty_trash}");
+    }
+}
+
 // ======================================================================
 // A create rejected by cross-space validation must not leave a
 // phantom committed block in the engine
