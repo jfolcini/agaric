@@ -558,13 +558,10 @@ export function PaletteBody({
 
   function handleNavigateToPage(pageId: string, pageTitle: string, newTab: boolean): void {
     if (linkMode) {
+      const page = { id: pageId, title: pageTitle }
       const ok =
-        insertPageLinkAtHeldCaret(reopenHeldCaret, pageId) ||
-        insertPageLinkInto(
-          previousFocusedElement,
-          { id: pageId, title: pageTitle },
-          previousSelectionRange,
-        )
+        insertPageLinkAtHeldCaret(reopenHeldCaret, page) ||
+        insertPageLinkInto(previousFocusedElement, page, previousSelectionRange)
       if (ok) {
         onClose()
         return

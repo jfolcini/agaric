@@ -147,3 +147,5 @@ frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	22	1	if (caret < 
 frontend	src/components/filters/forms/TagSearchList.tsx	ConditionalExpression	2	1	{matching.length === 0 && !loading && (
 # usePageBrowserAutoLoad: `true` arm: `undefined >= n` is false, so the null check only satisfies the type
 frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
+# held-caret: both texts compared are built by this function, so a constant prefix leaves their equality as it was
+frontend	src/editor/held-caret.ts	ArrayDeclaration	25	1	const parts: string[] = []

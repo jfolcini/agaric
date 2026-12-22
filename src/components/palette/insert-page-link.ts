@@ -14,18 +14,27 @@ interface LinkedPage {
   title: string
 }
 
-/** The link chip the editor's own `[[` picker inserts: inserted as text, `[[Title]]` is saved escaped. */
-function insertChip(editor: Editor, pageId: string): boolean {
-  return editor.chain().focus().insertBlockLink(pageId).run()
+/**
+ * The link chip the editor's own `[[` picker inserts: inserted as text,
+ * `[[Title]]` is saved escaped. Code holds only text, and a chip would split it.
+ */
+function insertLink(editor: Editor, { id, title }: LinkedPage): boolean {
+  const chain = editor.chain().focus()
+  return editor.state.selection.$from.parent.type.spec.code
+    ? chain.insertContent({ type: 'text', text: `[[${title}]]` }).run()
+    : chain.insertBlockLink(id).run()
 }
 
 /**
  * Insert a page link into the block that was being edited, which opening the
  * palette saved and left; false when there is none to reopen.
  */
-export function insertPageLinkAtHeldCaret(reopen: ReopenHeldCaret | null, pageId: string): boolean {
+export function insertPageLinkAtHeldCaret(
+  reopen: ReopenHeldCaret | null,
+  page: LinkedPage,
+): boolean {
   const editor = reopen?.() ?? null
-  return editor !== null && insertChip(editor, pageId)
+  return editor !== null && insertLink(editor, page)
 }
 
 /**
@@ -49,10 +58,11 @@ export function insertPageLinkAtHeldCaret(reopen: ReopenHeldCaret | null, pageId
  */
 export function insertPageLinkInto(
   target: HTMLElement | null,
-  { id: pageId, title: pageTitle }: LinkedPage,
+  page: LinkedPage,
   snapshotRange: Range | null,
 ): boolean {
   if (target == null || !document.body.contains(target)) return false
+  const pageTitle = page.title
   const text = `[[${pageTitle}]]`
   target.focus()
 
@@ -82,7 +92,7 @@ export function insertPageLinkInto(
   const editor = getActiveEditor()
   if (editor != null && !editor.isDestroyed && target.closest('.ProseMirror') != null) {
     try {
-      return insertChip(editor, pageId)
+      return insertLink(editor, page)
     } catch (err) {
       logger.warn('CommandPalette', 'failed to insert page link via TipTap', { pageTitle }, err)
       return false

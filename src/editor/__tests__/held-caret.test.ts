@@ -78,6 +78,29 @@ describe('holdCaret', () => {
     expect(editor.state.selection).toMatchObject({ from: 5, to: 8 })
   })
 
+  it('reopens a block whose save moved a space out of its bold', async () => {
+    const { editor, roving, stored } = await editA('one', 4)
+    editor.chain().setTextSelection(4).toggleBold().insertContent(' two ').run()
+    expect(editor.getHTML()).toContain('two </strong>')
+    const saved = roving.getMarkdown() ?? ''
+    const reopen = holdCaret()
+    roving.unmount()
+    stored(saved)
+
+    expect(reopen?.()).toBe(editor)
+    expect(editor.state.doc.textContent).toBe('one two ')
+    expect(editor.state.selection).toMatchObject({ from: 9, to: 9 })
+  })
+
+  it('leaves the block alone when it became a heading of the same text', async () => {
+    const { roving, stored } = await editA('one two', 5)
+    const reopen = holdCaret()
+    roving.unmount()
+    stored('# one two')
+
+    expect(reopen?.()).toBeNull()
+  })
+
   it('reopens a blank block, whose text may be stored as null', async () => {
     const { editor, roving, stored } = await editA('', 1)
     const reopen = holdCaret()

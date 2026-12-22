@@ -24,11 +24,15 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function makeChainSpy(isDestroyed = false) {
-  const calls = { focus: vi.fn(), insertBlockLink: vi.fn(), run: vi.fn() }
+function makeChainSpy({ isDestroyed = false, code = false } = {}) {
+  const calls = { focus: vi.fn(), insertBlockLink: vi.fn(), insertContent: vi.fn(), run: vi.fn() }
   const chainObj: any = {
     focus: (...a: unknown[]) => {
       calls.focus(...a)
+      return chainObj
+    },
+    insertContent: (...a: unknown[]) => {
+      calls.insertContent(...a)
       return chainObj
     },
     insertBlockLink: (...a: unknown[]) => {
@@ -40,7 +44,8 @@ function makeChainSpy(isDestroyed = false) {
       return true
     },
   }
-  return { calls, editor: { isDestroyed, chain: () => chainObj } as unknown as Editor }
+  const state = { selection: { $from: { parent: { type: { spec: { code } } } } } }
+  return { calls, editor: { isDestroyed, state, chain: () => chainObj } as unknown as Editor }
 }
 
 /** A `.ProseMirror` contenteditable host standing in for the focused block. */
@@ -69,7 +74,7 @@ describe('insertPageLinkInto active-editor branch (#1064)', () => {
     // ProseMirror branch is skipped and we fall through to the (caret-less)
     // Selection/Range fallback, which returns false here. Crucially the dead
     // editor's chain is never driven.
-    const { calls } = makeChainSpy(true)
+    const { calls } = makeChainSpy({ isDestroyed: true })
     const dead = {
       isDestroyed: true,
       chain: () => {
@@ -97,13 +102,21 @@ describe('insertPageLinkInto active-editor branch (#1064)', () => {
 describe('insertPageLinkAtHeldCaret', () => {
   it('links the page in the reopened block', () => {
     const { calls, editor } = makeChainSpy()
-    expect(insertPageLinkAtHeldCaret(() => editor, 'PAGE_A')).toBe(true)
+    expect(insertPageLinkAtHeldCaret(() => editor, ALPHA)).toBe(true)
     expect(calls.insertBlockLink).toHaveBeenCalledWith('PAGE_A')
     expect(calls.run).toHaveBeenCalledTimes(1)
   })
 
+  it('writes the link as text in code, which a chip would split', () => {
+    const { calls, editor } = makeChainSpy({ code: true })
+    expect(insertPageLinkAtHeldCaret(() => editor, ALPHA)).toBe(true)
+    expect(calls.insertContent).toHaveBeenCalledWith({ type: 'text', text: '[[Alpha]]' })
+    expect(calls.insertBlockLink).not.toHaveBeenCalled()
+    expect(calls.run).toHaveBeenCalledTimes(1)
+  })
+
   it('reports that no block was reopened', () => {
-    expect(insertPageLinkAtHeldCaret(null, 'PAGE_A')).toBe(false)
-    expect(insertPageLinkAtHeldCaret(() => null, 'PAGE_A')).toBe(false)
+    expect(insertPageLinkAtHeldCaret(null, ALPHA)).toBe(false)
+    expect(insertPageLinkAtHeldCaret(() => null, ALPHA)).toBe(false)
   })
 })

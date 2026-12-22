@@ -4,7 +4,7 @@
  * editor, so each test reads what the backend holds.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -13,6 +13,7 @@ import {
   ipc,
   openPage,
   reopenTitled,
+  selectEditorRange,
   settleBackend,
   test,
   waitForBoot,
@@ -77,6 +78,30 @@ async function pickLink(page: Page): Promise<void> {
   await expect(page.getByTestId('command-palette-input')).toBeHidden()
 }
 
+/**
+ * Put the caret `offset` characters into the text of `within`, in the focused editor that holds
+ * it. Not the `focus` command: it focuses again a frame later, taking the focus from the palette.
+ */
+function setCaret(within: Locator, offset: number): Promise<void> {
+  return within.evaluate((el, at) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let left = at
+    let node = walker.nextNode()
+    while (node !== null && left > (node.textContent ?? '').length) {
+      left -= (node.textContent ?? '').length
+      node = walker.nextNode()
+    }
+    if (node === null) throw new Error(`the text is shorter than ${at}`)
+    const { editor } = el.closest('.ProseMirror') as unknown as {
+      editor: {
+        view: { posAtDOM: (node: Node, offset: number, bias: number) => number }
+        commands: { setTextSelection: (pos: number) => boolean }
+      }
+    }
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, left, 1))
+  }, offset)
+}
+
 test.describe('a page link from the quick switcher @search @editor @links', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -89,7 +114,9 @@ test.describe('a page link from the quick switcher @search @editor @links', () =
     await openPage(page, TITLE)
     const editor = await focusBlockById(page, blockId)
     await page.keyboard.type(' see now')
-    for (let i = 0; i < 'now'.length; i++) await page.keyboard.press('ArrowLeft')
+    await expect(editor).toHaveText('Before see now')
+    const caret = 'Before see '.length
+    await selectEditorRange(page, caret, caret)
     await pickLink(page)
 
     await expect(editor).toBeFocused()
@@ -124,13 +151,51 @@ test.describe('a page link from the quick switcher @search @editor @links', () =
     expect(await storedBlocks(page, pageId)).toEqual([`Before see ${link}`, link])
   })
 
+  test('goes after bold text whose trailing space is saved outside the bold', async ({ page }) => {
+    const { pageId, blockId, link } = await seedPage(page, 'Before')
+    await openPage(page, TITLE)
+    const editor = await focusBlockById(page, blockId)
+    await page.keyboard.type(' ')
+    await page.keyboard.press('Control+b')
+    await page.keyboard.type('bold ')
+    await expect(editor.locator('strong')).toHaveText('bold ')
+    await pickLink(page)
+
+    await reopenTitled(page, TITLE)
+    expect(await storedBlocks(page, pageId)).toEqual([`Before **bold** ${link}`])
+  })
+
+  test('is text in a code block, which stays whole, in a block and in page mode @pages', async ({
+    page,
+  }) => {
+    const { pageId, blockId } = await seedPage(page, '```\nab\nc\n```')
+    await openPage(page, TITLE)
+    await focusBlockById(page, blockId)
+    await selectEditorRange(page, 1, 1)
+    await pickLink(page)
+    await reopenTitled(page, TITLE)
+    expect(await storedBlocks(page, pageId)).toEqual([`\`\`\`\na[[${TARGET}]]b\nc\n\`\`\``])
+
+    await modeSwitch(page, 'Page').click()
+    const code = page.locator(`${PAGE_EDITOR} pre code`)
+    await expect(code).toContainText(`a[[${TARGET}]]b`)
+    await code.click()
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await setCaret(code, 1)
+    await pickLink(page)
+    await expect
+      .poll(() => storedBlocks(page, pageId))
+      .toEqual([`\`\`\`\na[[${TARGET}]][[${TARGET}]]b\nc\n\`\`\``])
+  })
+
   test('goes at the caret in page mode @pages', async ({ page }) => {
     const { pageId, link } = await seedPage(page, 'Before')
     await openPage(page, TITLE)
     await modeSwitch(page, 'Page').click()
-    await page.locator(`${PAGE_EDITOR} [data-page-block]`).first().click()
-    await page.keyboard.press('End')
+    const block = page.locator(`${PAGE_EDITOR} [data-page-block]`).first()
+    await block.click()
     await page.keyboard.type(' see ')
+    await expect(block).toContainText('Before see')
     await pickLink(page)
     await expect.poll(() => storedBlocks(page, pageId)).toEqual([`Before see ${link}`])
   })
@@ -160,12 +225,7 @@ test.describe('a page link from the quick switcher @search @editor @links', () =
     await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
     const buffer = page.getByRole('textbox', { name: 'Markdown source', exact: true })
     await expect(buffer).toBeFocused()
-    await buffer.getByText('Before now').click()
-    await page.keyboard.press('End')
-    const caret = () => page.evaluate(() => getSelection()?.anchorOffset)
-    await expect.poll(caret).toBe('Before now'.length)
-    for (let i = 0; i < 'now'.length; i++) await page.keyboard.press('ArrowLeft')
-    await expect.poll(caret).toBe('Before '.length)
+    await setCaret(buffer.getByText('Before now'), 'Before '.length)
     await pickLink(page)
     await expect(buffer).toContainText(`Before [[${TARGET}]]now`)
     await page.keyboard.press('Control+s')

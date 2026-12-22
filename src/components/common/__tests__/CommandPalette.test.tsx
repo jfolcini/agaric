@@ -1372,7 +1372,8 @@ describe('CommandPalette — [[page]] autocomplete', () => {
         return true
       },
     }
-    setActiveEditor({ chain: () => chainObj } as unknown as Editor)
+    const state = { selection: { $from: { parent: { type: { spec: {} } } } } }
+    setActiveEditor({ state, chain: () => chainObj } as unknown as Editor)
 
     // A `.ProseMirror` contenteditable host stands in for the focused block.
     const pm = document.createElement('div')
