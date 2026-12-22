@@ -83,6 +83,7 @@
 import { parse } from '@/editor/markdown-serializer'
 import { t as translate } from '@/lib/i18n'
 import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'
+import { getPageDisplayName } from '@/lib/page-display'
 
 /**
  * The stored title's cap, shared so the seed and every consumer stay in sync
@@ -101,12 +102,19 @@ export function untitledOr(title: string | null): string {
   return title === null || title.trim() === '' ? translate('block.untitled') : title
 }
 
-/** A reference in a stored block title: its target's id between U+E000 and U+E001. */
-const TITLE_REF = /\uE000([0-9A-Z]{26})\uE001/g
+/**
+ * A reference in a stored block title: its target's id between U+E000 and
+ * U+E001, after a `/` when it is a page link, which shows the title's last part.
+ */
+const TITLE_REF = /\uE000(\/?)([0-9A-Z]{26})\uE001/g
 
 /** The text a block shows for `line`, each reference in it as a {@link TITLE_REF}. */
 function shownLine(line: string): string {
-  const { text } = findTextPieces(parse(line) as MarkdownNode, (id) => `\uE000${id}\uE001`)
+  const { text } = findTextPieces(
+    parse(line) as MarkdownNode,
+    (id) => `\uE000${id}\uE001`,
+    (id) => `\uE000/${id}\uE001`,
+  )
   // A line that shows no text (a rule, an opening code fence) keeps its source.
   return text || line
 }
@@ -116,7 +124,15 @@ function shownLine(line: string): string {
  * finds, and by `…` where it finds none or that title holds a reference itself.
  */
 export function fillTitleRefs(title: string, titleOf: (id: string) => string | undefined): string {
-  return title.replace(TITLE_REF, (_, id: string) => titleOf(id)?.replace(TITLE_REF, '…') ?? '…')
+  return title.replace(TITLE_REF, (_, link: string, id: string) => {
+    const target = titleOf(id)?.replace(TITLE_REF, '…') ?? '…'
+    return link ? getPageDisplayName(target, 'leaf').label : target
+  })
+}
+
+/** The ids of the references in a stored title. */
+export function titleRefIds(title: string): string[] {
+  return [...title.matchAll(TITLE_REF)].map((m) => m[2] as string)
 }
 
 /**
@@ -170,7 +186,7 @@ function withoutOrphanSurrogate(cut: string): string {
  */
 export function normalizeBlockRefTitle(content: string | null): string {
   const firstLine = blockFirstLineOr(content)
-  const units = firstLine.match(/\uE000[0-9A-Z]{26}\uE001|./gs) ?? []
+  const units = firstLine.match(/\uE000\/?[0-9A-Z]{26}\uE001|./gs) ?? []
   return units.length > TITLE_MAX_LEN
     ? `${withoutOrphanSurrogate(units.slice(0, TITLE_MAX_LEN - 3).join(''))}...`
     : firstLine

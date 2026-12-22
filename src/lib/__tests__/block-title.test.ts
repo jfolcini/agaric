@@ -162,7 +162,7 @@ describe('normalizeBlockRefTitle — the line as the block shows it', () => {
     [`See [[${PAGE}|the plan]]`, 'See the plan'],
     [
       `See [[${PAGE}]], ((${OTHER})) and #[${PAGE}]`,
-      `See ${ref(PAGE)}, ${ref(OTHER)} and ${ref(PAGE)}`,
+      `See ${ref(`/${PAGE}`)}, ${ref(OTHER)} and ${ref(PAGE)}`,
     ],
     ['```js\nconst a = 1\n```', '```js'],
   ])('%j is titled %j', (content, title) => {
@@ -171,10 +171,10 @@ describe('normalizeBlockRefTitle — the line as the block shows it', () => {
 
   it('counts a reference as one of the 60 and never cuts one', () => {
     expect(normalizeBlockRefTitle(`${'a'.repeat(59)}[[${PAGE}]]`)).toBe(
-      `${'a'.repeat(59)}${ref(PAGE)}`,
+      `${'a'.repeat(59)}${ref(`/${PAGE}`)}`,
     )
     expect(normalizeBlockRefTitle(`${'a'.repeat(56)}[[${PAGE}]]${'b'.repeat(9)}`)).toBe(
-      `${'a'.repeat(56)}${ref(PAGE)}...`,
+      `${'a'.repeat(56)}${ref(`/${PAGE}`)}...`,
     )
   })
 
@@ -188,6 +188,11 @@ describe('normalizeBlockRefTitle — the line as the block shows it', () => {
       'See Plan and Sub of …',
     )
     expect(fillTitleRefs(`See ${ref('01KP36KDG2ABCDEFGHJKMNPQRV')}`, titleOf)).toBe('See …')
+  })
+
+  it('fillTitleRefs names a linked page by the last part of its title, a tag by all of it', () => {
+    const shown = fillTitleRefs(`See ${ref(`/${PAGE}`)} and ${ref(PAGE)}`, () => 'Projects/Alpha')
+    expect(shown).toBe('See Alpha and Projects/Alpha')
   })
 })
 

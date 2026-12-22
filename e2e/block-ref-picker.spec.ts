@@ -163,4 +163,33 @@ test.describe('Block ref picker — (( trigger @editor', () => {
     await reopenPage(page, 'Getting Started')
     await expect(chip).toHaveText(shown)
   })
+
+  test('the chip names a block that only its target refers to, and a page by its last part', async ({
+    page,
+  }) => {
+    const alpha = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Projects/Alpha',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const child = async (content: string) =>
+      (
+        await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content,
+          parentId: alpha,
+          index: null,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+          blockId: null,
+        })
+      ).id
+    const inner = await child('the inner one')
+    const outer = await child(`See ((${inner})) on [[${alpha}]]`)
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_5,
+      toText: `Ref ((${outer}))`,
+    })
+    await reopenPage(page, 'Getting Started')
+    await expect(page.getByTestId('block-ref-chip')).toHaveText('See the inner one on Alpha')
+  })
 })

@@ -81,6 +81,22 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(pageTitle(page)).toHaveText('Quick Notes')
   })
 
+  test('Escape from Ctrl+T puts the caret back in the block being edited', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    const editor = await focusBlock(page)
+    await editor.press('End')
+    await editor.press('ArrowLeft')
+    const text = (await editor.textContent()) ?? ''
+
+    await page.keyboard.press('Control+t')
+    await expect(page.getByTestId('command-palette-input')).toBeFocused()
+    await page.keyboard.press('Escape')
+
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('q')
+    await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
+  })
+
   test('Ctrl+T makes a page in a new tab when no page has the name', async ({ page }) => {
     await openPage(page, 'Getting Started')
 

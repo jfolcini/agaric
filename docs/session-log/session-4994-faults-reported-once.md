@@ -5,10 +5,12 @@ Issue #7584 lists thirteen small faults that one reviewer each had seen. Each wa
 ## Decisions
 
 - **`Ctrl+T`** (maintainer, 2026-12-22): it opens the palette's page search, and the page picked or created there opens in a new tab, in an empty space too. *Open in new tab* in the page's ⋮ menu still copies the current page.
-- **A block reference's title** is stored without its Markdown marks, but with its references as ids between two private-use characters: at that moment the target may not be loaded, and it can be renamed later. Whoever reads the title fills the names in (`shownTitle`), one level deep, so two blocks that reference each other end. The ids are not kept as `[[ULID]]`, because a page's own title may hold one, a tab takes that title from the same store, and the title's editor writes it back: naming it there would have turned the link into text.
+- **A block reference's title** is stored without its Markdown marks, but with its references as ids between two private-use characters: at that moment the target may not be loaded, and it can be renamed later. Whoever reads the title fills the names in (`shownTitle`), one level deep, so two blocks that reference each other end. A page link is marked with a `/`, since it shows the last part of its page's title where a tag or block shows all of it. The ids are not kept as `[[ULID]]`, because a page's own title may hold one, a tab takes that title from the same store, and the title's editor writes it back: naming it there would have turned the link into text.
 - **The sidebar's smallest width** is the one at which every view's name fits in all five languages; German's *Synchronisieren* sets it. A narrower width kept from before falls back to the default.
-- **Dropping on Windows**: Tauri documents that `dragDropEnabled: false` is needed for HTML5 drops there, and nothing listens to its handler. With the handler off the webview treats a drop nobody takes as a request to open the file, in place of the app, so `main.tsx` refuses such a drag. Windows itself is unchecked.
+- **Dropping on Windows**: Tauri documents that `dragDropEnabled: false` is needed for HTML5 drops there, and nothing listens to its handler. With the handler off the webview treats a drop nobody takes as a request to open the file or link, in place of the app, so `main.tsx` refuses such a drag, except a link over a text field. Windows itself is unchecked. By the source of the pinned `tauri`, page drops were dead on macOS too, and drops of files and links on Linux; both are worth a look in the installed app.
 - **Page mode** never scrolled the edited line back above the phone's keyboard when it opened, which block mode does; the chips could not be kept in sight without that.
+
+- **Escape from the palette** opens the block that was being edited again, with its caret: `Ctrl+T` used to leave the block open, and the letters typed after an Escape were lost. It holds for `Ctrl+O` as well.
 
 ## Traps
 

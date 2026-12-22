@@ -82,21 +82,48 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
 
   // A drag the browser handles itself, so an untaken drop has its own effect:
   // the file opens, in a new tab here and in place of the app in a webview.
-  test('a file dropped where nothing takes it is not opened', async ({ page }, testInfo) => {
+  test('a file or link dropped where nothing takes it is not opened', async ({
+    page,
+  }, testInfo) => {
     const path = testInfo.outputPath('stray.txt')
     writeFileSync(path, 'stray')
+    const link = { mimeType: 'text/uri-list', data: 'http://localhost/stray' }
     const header = await page.locator('header').first().boundingBox()
     if (header === null) throw new Error('the header has no layout box')
     const cdp = await page.context().newCDPSession(page)
     const at = { x: header.x + header.width / 2, y: header.y + header.height / 2 }
-    const data = { items: [], files: [path], dragOperationsMask: 1 }
-    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
-      await cdp.send('Input.dispatchDragEvent', { type, ...at, data })
+    for (const dragged of [{ items: [], files: [path] }, { items: [link] }]) {
+      const data = { ...dragged, dragOperationsMask: 1 }
+      for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+        await cdp.send('Input.dispatchDragEvent', { type, ...at, data })
+      }
     }
 
     // The tab of a dropped file is there before one asked for after it.
     const asked = await page.context().newPage()
     expect(page.context().pages()).toEqual([page, asked])
+  })
+
+  test('a link dropped on a text field is put in as text', async ({ page }) => {
+    await page.keyboard.press('Control+t')
+    const input = page.getByTestId('command-palette-input')
+    const box = await input.boundingBox()
+    if (box === null) throw new Error('the search field has no layout box')
+    const cdp = await page.context().newCDPSession(page)
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const url = 'http://localhost/stray'
+    const items = [
+      { mimeType: 'text/uri-list', data: url },
+      { mimeType: 'text/plain', data: url },
+    ]
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+      await cdp.send('Input.dispatchDragEvent', {
+        type,
+        ...at,
+        data: { items, dragOperationsMask: 1 },
+      })
+    }
+    await expect(input).toHaveValue(url)
   })
 
   // Only the toast is asserted: the mock refuses this type as well, so the

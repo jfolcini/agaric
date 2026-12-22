@@ -125,6 +125,7 @@ export function CommandPalette(): React.ReactElement | null {
   const open = useCommandPaletteStore((s) => s.open)
   const closeStore = useCommandPaletteStore((s) => s.close)
   const opener = useCommandPaletteStore((s) => s.previousFocusedElement)
+  const reopenHeldCaret = useCommandPaletteStore((s) => s.reopenHeldCaret)
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Title, Description } = parts
@@ -163,10 +164,14 @@ export function CommandPalette(): React.ReactElement | null {
         // Radix returns focus to a `Dialog.Trigger`, and the palette has none,
         // so focus would drop to <body>. Restore the opener instead (`opener`
         // is this render's value; `close()` clears the store), unless the
-        // close navigated and focus already landed somewhere.
+        // close navigated and focus already landed somewhere. Opening the
+        // palette closed the block being edited, so that opens again.
         onCloseAutoFocus={(e: Event) => {
           e.preventDefault()
-          if (document.activeElement === document.body) opener?.focus()
+          if (document.activeElement !== document.body) return
+          const editor = reopenHeldCaret?.()
+          if (editor) editor.commands.focus()
+          else opener?.focus()
         }}
         // preventDefault when the action menu owns Escape; the menu's
         // own keydown handler will close itself, leaving the palette
