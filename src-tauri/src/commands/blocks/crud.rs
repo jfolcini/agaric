@@ -4177,7 +4177,6 @@ mod saturation_probe_tests {
         mat.shutdown();
     }
 
-    /// The blocks whose search repair the retry queue holds, sorted.
     /// The search and link repairs still owed, as `(kind, block)`.
     async fn owed_cohort_repairs(pool: &SqlitePool) -> Vec<(String, String)> {
         sqlx::query_as(
