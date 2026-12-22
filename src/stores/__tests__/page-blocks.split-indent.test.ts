@@ -585,6 +585,29 @@ describe('PageBlockStore', () => {
       expect(await hasSettled(store.getState().whenEditsSettle('A'))).toBe(true)
     })
 
+    it('editInFlight holds from an edit of the block to its last answer, for that block only', async () => {
+      store.setState({
+        blocks: [makeBlock({ id: 'A', content: 'old' }), makeBlock({ id: 'B', content: 'b' })],
+      })
+      const held = holdEditAnswers()
+      const { editInFlight, whenEditsSettle } = store.getState()
+      expect(editInFlight('A')).toBe(false)
+
+      void store.getState().edit('A', 'new')
+      void store.getState().edit('A', 'newer')
+      expect(editInFlight('A')).toBe(true)
+      expect(editInFlight('B')).toBe(false)
+
+      const settled = whenEditsSettle('A')
+      await hasSettled(settled)
+      held.answer()
+      expect(await hasSettled(settled)).toBe(false)
+      expect(editInFlight('A')).toBe(true)
+      held.answer()
+      expect(await hasSettled(settled)).toBe(true)
+      expect(editInFlight('A')).toBe(false)
+    })
+
     it('waits for every edit of the block, and for no other block', async () => {
       store.setState({
         blocks: [makeBlock({ id: 'A', content: 'old' }), makeBlock({ id: 'B', content: 'b' })],

@@ -49,9 +49,15 @@ async fn seed_drafts(pool: &SqlitePool, mat: &Materializer, n: usize) -> Vec<Str
     let mut ids = Vec::with_capacity(n);
     for _ in 0..n {
         let id = create_block(pool, mat).await;
-        save_draft(pool, "dev-bench", &id, "draft content for background noise")
-            .await
-            .unwrap();
+        save_draft(
+            pool,
+            "dev-bench",
+            &id,
+            "draft content for background noise",
+            None,
+        )
+        .await
+        .unwrap();
         ids.push(id);
     }
     ids
@@ -76,7 +82,7 @@ fn bench_save_draft(c: &mut Criterion) {
             let block_id = block_id.clone();
             let content = content.clone();
             async move {
-                save_draft(&pool, "dev-bench", &block_id, &content)
+                save_draft(&pool, "dev-bench", &block_id, &content, None)
                     .await
                     .unwrap();
             }
@@ -124,7 +130,7 @@ fn bench_save_draft_if_changed_skip(c: &mut Criterion) {
     let block_id = rt.block_on(create_block(&pool, &mat));
 
     let content = "identical content on every call";
-    rt.block_on(save_draft(&pool, "dev-bench", &block_id, content))
+    rt.block_on(save_draft(&pool, "dev-bench", &block_id, content, None))
         .unwrap();
 
     c.bench_function("save_draft_if_changed_skip", |b| {
@@ -165,7 +171,7 @@ fn bench_flush_draft(c: &mut Criterion) {
             let block_id = block_id.clone();
             let content = content.clone();
             async move {
-                save_draft(&pool, "dev-bench", &block_id, &content)
+                save_draft(&pool, "dev-bench", &block_id, &content, None)
                     .await
                     .unwrap();
                 flush_draft(&pool, "dev-bench", &block_id, &content, None)
@@ -210,7 +216,7 @@ fn bench_save_draft_with_background_drafts(c: &mut Criterion) {
                     let pool = pool.clone();
                     let target_id = target_id.clone();
                     async move {
-                        save_draft(&pool, "dev-bench", &target_id, content)
+                        save_draft(&pool, "dev-bench", &target_id, content, None)
                             .await
                             .unwrap();
                     }
@@ -254,7 +260,7 @@ fn bench_flush_draft_with_background_drafts(c: &mut Criterion) {
                     let pool = pool.clone();
                     let target_id = target_id.clone();
                     async move {
-                        save_draft(&pool, "dev-bench", &target_id, content)
+                        save_draft(&pool, "dev-bench", &target_id, content, None)
                             .await
                             .unwrap();
                         flush_draft(&pool, "dev-bench", &target_id, content, None)
@@ -303,7 +309,7 @@ fn bench_delete_draft(c: &mut Criterion) {
                         let start = std::time::Instant::now();
                         for _ in 0..iters {
                             // Re-insert so there is something to delete
-                            save_draft(&pool, "dev-bench", &target_id, "draft to delete")
+                            save_draft(&pool, "dev-bench", &target_id, "draft to delete", None)
                                 .await
                                 .unwrap();
                             delete_draft(&pool, &target_id).await.unwrap();

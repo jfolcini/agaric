@@ -1073,6 +1073,147 @@ async fn a_batch_edit_between_a_sync_import_and_its_projection_leaves_the_block_
     b.shutdown();
 }
 
+/// X holds "one two" on both devices. B's editor, opened on that text, types
+/// " three" and autosaves the draft; A's "ONE two" then reaches B, before the
+/// editor saves. `base` is the text the draft row says the editor started
+/// from. Returns `(a, b, space, x)`.
+async fn a_draft_typed_before_a_peers_edit_arrived(
+    base: Option<&str>,
+) -> (Device, Device, SpaceId, BlockId) {
+    let (a, b, space, _page, x) = paired(Boot::SavedRows).await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, x.clone(), "one two".into())
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, x.as_str(), "one two three", base)
+        .await
+        .unwrap();
+    edit_block_inner(&a.pool, DEV_A, &a.mat, x.clone(), "ONE two".into())
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+    // The peer's ops, as a session stores them.
+    b.receive_op_log(&a).await;
+    assert_eq!(b.sql_content(&x).await, "ONE two", "the fixture");
+    let past_the_anchor: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM op_log, block_drafts d \
+          WHERE op_log.block_id = d.block_id AND op_type = 'edit_block' \
+            AND device_id = ? AND seq > d.draft_anchor_seq",
+    )
+    .bind(DEV_A)
+    .fetch_one(&b.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        past_the_anchor, 2,
+        "the fixture: A's edits of X sit past the seq B's draft is anchored at, in A's log"
+    );
+    (a, b, space, x)
+}
+
+/// What B's engine and row hold of X, and how many drafts B still stores.
+async fn text_and_drafts(
+    b: &Device,
+    space: &SpaceId,
+    x: &BlockId,
+) -> (Option<String>, String, i64) {
+    (
+        b.engine_content(space, x),
+        b.sql_content(x).await,
+        agaric_engine::draft::draft_count(&b.pool).await.unwrap(),
+    )
+}
+
+fn both_edits() -> (Option<String>, String, i64) {
+    (Some("ONE two three".into()), "ONE two three".into(), 0)
+}
+
+/// The window is hidden, or the app boots over the row: every draft is
+/// flushed, and the one typed before a peer's edit arrived keeps that edit.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flushing_every_draft_keeps_a_peers_edit_the_draft_never_saw() {
+    let (a, b, space, x) = a_draft_typed_before_a_peers_edit_arrived(Some("one two")).await;
+
+    let flushed = crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(flushed.flushed, 1);
+    assert_eq!(text_and_drafts(&b, &space, &x).await, both_edits());
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The editor unmounts on the block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flushing_one_draft_keeps_a_peers_edit_the_draft_never_saw() {
+    let (a, b, space, x) = a_draft_typed_before_a_peers_edit_arrived(Some("one two")).await;
+
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, x.clone(), &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(text_and_drafts(&b, &space, &x).await, both_edits());
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The app is killed with the draft unflushed, and boot writes it back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn boot_recovery_of_a_draft_keeps_a_peers_edit_the_draft_never_saw() {
+    let (a, mut b, space, x) = a_draft_typed_before_a_peers_edit_arrived(Some("one two")).await;
+
+    b.kill_and_boot().await;
+
+    assert_eq!(text_and_drafts(&b, &space, &x).await, both_edits());
+    a.shutdown();
+    b.shutdown();
+}
+
+/// A row saved before migration 0141 names no starting text, and is written
+/// back whole, as every draft was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_saved_before_the_upgrade_is_written_back_whole() {
+    let (a, b, space, x) = a_draft_typed_before_a_peers_edit_arrived(None).await;
+
+    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &x).await,
+        (Some("one two three".into()), "one two three".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// A sync import reaches the engine before it takes the writer lock to
+/// project. A draft flushed in between is replayed on the engine's text, which
+/// holds the peer's edit the row does not hold yet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_flushed_between_a_sync_import_and_its_projection_keeps_the_peers_edit() {
+    let (a, b, space, _page, x) = paired(Boot::SavedRows).await;
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, x.as_str(), "abcY", Some("abc"))
+        .await
+        .unwrap();
+    edit_block_inner(&a.pool, DEV_A, &a.mat, x.clone(), "Xabc".into())
+        .await
+        .unwrap();
+    b.import_without_projecting(&a, &space);
+
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, x.clone(), &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &x).await,
+        (Some("XabcY".into()), "XabcY".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
 /// B's last own op edits X; A then rewrites X and B's session brings
 /// that in. A restart of B must leave A's text alone.
 async fn a_restart_keeps_a_peers_edit_made_after_this_devices_last_op_6521(boot: Boot) {
