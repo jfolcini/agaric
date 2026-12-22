@@ -201,6 +201,16 @@ test.describe('Structured DSL filters narrow the results @search', () => {
     )
   })
 
+  // A key with no definition holds a day as text, and the value's shape cannot say which.
+  test('prop: with a day keeps the block holding it as text', async ({ page }) => {
+    await expectFilterKeeps(
+      page,
+      'prop:deadline=2026-03-04',
+      [{ props: { deadline: '2026-03-04' } }],
+      [{ props: { deadline: '2026-03-05' } }, {}],
+    )
+  })
+
   test('tag: keeps blocks carrying the named tag', async ({ page }) => {
     await expectFilterKeeps(
       page,

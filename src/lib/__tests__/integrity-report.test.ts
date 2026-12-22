@@ -105,3 +105,27 @@ describe('the non-standard id group (#6488)', () => {
     ])
   })
 })
+
+describe('the records no rebuild writes', () => {
+  it('is its own kind for the attachment files and the spaces list, between the caches and the engine', () => {
+    expect(divergenceKind('attachment_blobs.refcount')).toBe('records')
+    expect(divergenceKind('attachment_blobs.on_disk_path')).toBe('records')
+    expect(divergenceKind('spaces.row')).toBe('records')
+    expect(tableId('attachment_blobs.on_disk_path')).toBe('attachmentFiles')
+    expect(tableId('spaces.row')).toBe('spaces')
+    expect(problemId('spaces.row')).toBe('rows')
+    const report: ReconciliationReport = {
+      ...REPORT,
+      artefacts: [
+        { artefact: 'spaces.row', count: 1, sample_keys: [] },
+        ...REPORT.artefacts,
+        { artefact: 'attachment_blobs.refcount', count: 4, sample_keys: [] },
+      ],
+    }
+    expect(groupByKind(report).map((g) => [g.kind, g.rows])).toEqual([
+      ['rebuildable', 28],
+      ['records', 5],
+      ['engine', 3],
+    ])
+  })
+})

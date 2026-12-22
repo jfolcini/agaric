@@ -650,8 +650,10 @@ fn tool_desc_set_property() -> ToolDescription {
                       value_num / value_date / value_ref / value_bool / value_list must be \
                       provided. A key whose definition holds several values (`multiple` in \
                       list_property_defs) takes value_list and nothing else; a key with no definition \
-                      takes a list of strings or numbers, as it takes any value; a key of one \
-                      value takes no list. The task \
+                      takes a list of strings or numbers, as it takes any value, and holds a \
+                      date as text; a key of one \
+                      value takes no list. A value_ref is held as a reference only under a key \
+                      defined as `ref`, and as the id in text under any other. The task \
                       keys behave as in the app: `todo_state` and `priority` take value_text, \
                       `due_date` and `scheduled_date` take value_date, and `todo_state = DONE` \
                       stamps `completed_at` and creates a repeating task's next occurrence; \

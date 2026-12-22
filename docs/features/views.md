@@ -226,7 +226,7 @@ The dialog copies the body, opens a prefilled GitHub issue form, and with *Inclu
 If one panel fails, it alone is replaced by a card saying your data is safe, with *Retry* and *Report this crash*, which opens the same dialog, prefilled.
 
 The **integrity check** in Settings › App health runs only when you press *Run check*.
-It rebuilds the derived data from your notes and compares your notes with the sync engine's copy, then sorts what it finds into out-of-date caches (with *Rebuild caches*), disagreements with the sync engine, and blocks with a non-standard id; *Copy for a bug report* copies the result, and *Copy these rows* in each group copies that group alone.
+It rebuilds the derived data from your notes and compares your notes with the sync engine's copy, then sorts what it finds into out-of-date caches (with *Rebuild caches*), records of attachment files and spaces that no rebuild rewrites, disagreements with the sync engine, and blocks with a non-standard id; *Copy for a bug report* copies the result, and *Copy these rows* in each group copies that group alone.
 A bug report filed from Settings › About after a run, before you leave Settings, carries the result: keys only (ids, hashes, dates), never your text, because the issue is public.
 
 A vault that will not open stops boot.

@@ -787,13 +787,14 @@ impl LoroEngine {
     ///
     /// This sweep runs before [`Self::apply_add_tag`]'s map insert so the
     /// colliding key is vacated first. It is also self-healing: any block
-    /// touched by an add converges its stale keys to current names. Only
-    /// entries whose current key differs *and* is not already occupied by
-    /// the same tag_id are moved; an entry already under its current key
-    /// is untouched (no spurious op). Skips re-keying onto a key held by
-    /// a DIFFERENT tag_id (that target is itself stale or a genuine
-    /// same-name coalesce — LWW handles it on insert), and onto the
-    /// degraded raw-id key (unresolvable tag block — nothing to migrate).
+    /// touched by an add converges its stale keys to current names. An entry
+    /// already under its current key is untouched (no spurious op), and so is
+    /// one whose current key is held by a tag that has that name now: itself
+    /// under both keys, or a genuine same-name coalesce (LWW decides on
+    /// insert). A key held by a tag that is itself moving away is free, so
+    /// every stale key is deleted before any entry is written: a chain of
+    /// renames moves whole. The degraded raw-id key is a tag's current key
+    /// while its block is unresolvable, so nothing moves off it.
     pub(super) fn rekey_stale_tag_entries(
         &self,
         block_id: &str,
@@ -806,39 +807,35 @@ impl LoroEngine {
                 entries.push((key.to_string(), (*s).clone()));
             }
         });
-        // Set of keys currently present, to detect collisions before moving.
-        let present: std::collections::HashSet<&str> =
-            entries.iter().map(|(k, _)| k.as_str()).collect();
+        let holders: HashMap<&str, &str> = entries
+            .iter()
+            .map(|(key, tag_id)| (key.as_str(), tag_id.as_str()))
+            .collect();
 
-        let mut moves: Vec<(String, String, String)> = Vec::new(); // (old_key, new_key, tag_id)
+        let mut moves: Vec<(&str, String, &str)> = Vec::new(); // (old_key, new_key, tag_id)
         for (key, tag_id) in &entries {
             let current_key = self.tag_map_key_for(tag_id);
             if &current_key == key {
                 continue; // already under its current name — nothing to do
             }
-            // Don't displace a different tag already sitting under the
-            // target key; let the insert/LWW path decide that case.
-            if present.contains(current_key.as_str()) {
-                continue;
+            let held_by_its_name = holders
+                .get(current_key.as_str())
+                .is_some_and(|holder| self.tag_map_key_for(holder) == current_key);
+            if !held_by_its_name {
+                moves.push((key, current_key, tag_id));
             }
-            moves.push((key.clone(), current_key, tag_id.clone()));
         }
 
-        for (old_key, new_key, tag_id) in moves {
+        let rekey_err = |e: loro::LoroError| {
+            AppError::validation(format!("loro: add_tag block {block_id} rekey: {e}"))
+        };
+        for (old_key, _, _) in &moves {
+            tag_map.delete(old_key).map_err(rekey_err)?;
+        }
+        for (_, new_key, tag_id) in &moves {
             tag_map
-                .insert(&new_key, LoroValue::from(tag_id.as_str()))
-                .map_err(|e| {
-                    AppError::validation(format!(
-                        "loro: add_tag block {block_id} rekey tag {tag_id} \
-                         to {new_key}: {e}"
-                    ))
-                })?;
-            tag_map.delete(&old_key).map_err(|e| {
-                AppError::validation(format!(
-                    "loro: add_tag block {block_id} rekey delete stale key \
-                     {old_key}: {e}"
-                ))
-            })?;
+                .insert(new_key, LoroValue::from(*tag_id))
+                .map_err(rekey_err)?;
         }
         Ok(())
     }
