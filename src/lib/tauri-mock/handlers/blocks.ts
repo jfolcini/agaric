@@ -2116,14 +2116,10 @@ export const blocksHandlers = {
     // re-inserted at slot 0 = unchanged. Ranking among live siblings makes
     // `old_position` the true 1-based slot the undo must restore to.
     //
-    // LIVE-only, and not the tombstone-inclusive group the forward
-    // densification uses. `old_position` is consumed by the REVERSE path, which
-    // resolves it against `WHERE deleted_at IS NULL` and clamps it to that
-    // group's length (`apply_reverse_in_tx`, `src-tauri/src/commands/history.rs`).
-    // Recording an all-siblings rank here would overshoot by one for every
-    // tombstone ordered before the block, and the undo would restore it too
-    // late. See `renumberSiblingsIn` in `../revert.ts` for why the two paths
-    // rank differently on purpose.
+    // LIVE-only, though the group is ranked with its tombstones: the undo
+    // reads it as a live-sibling slot, as `newIndex` is one, so an
+    // all-siblings rank would restore the block one place late for every
+    // tombstone before it.
     const oldSiblings = [...blocks.values()]
       .filter(
         (s) => ((s['parent_id'] as string | null) ?? null) === oldParentId && !s['deleted_at'],

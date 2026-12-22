@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT declared_end_vv FROM loro_sync_quarantine WHERE space_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "declared_end_vv",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loro_sync_quarantine",
+            "name": "declared_end_vv"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b3d78d46dbef86a79ef4eac8b67d937c8edf38c019ec7b3085d65f93fc04c86a"
+}

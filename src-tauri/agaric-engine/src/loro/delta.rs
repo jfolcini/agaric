@@ -28,8 +28,8 @@
 //!   through it. The cascade of a delete, a restore, a purge or a move over
 //!   its cohort is written in the op's transaction, so the op's row holds it.
 //! * The one engine write that follows a commit (the tombstones a sync
-//!   import's projection swept): [`write_engines`] runs it under the write
-//!   lock in a transaction of its own.
+//!   import's projection swept): the import captures its delta as the next
+//!   bullet does, under the write lock in a transaction of its own.
 //! * A sync import or export, which writes the engine outside the write lock:
 //!   `LoroEngine::capturing_delta` exports what the write added under the
 //!   engine lock, and the caller saves it with [`insert_delta`]; an import
@@ -44,7 +44,7 @@
 use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::loro::registry::LoroEngineRegistry;
-use crate::loro::revert::{DetachedRevert, RevertLog, RevertScope};
+use crate::loro::revert::DetachedRevert;
 use agaric_core::error::AppError;
 use agaric_store::space::SpaceId;
 
@@ -182,29 +182,15 @@ async fn commit_clearing_the_marker(
     }
 }
 
-/// Run `write`, the engine writes that follow a commit and belong to no SQL
-/// transaction, under the write lock, and save what they added. Returns
-/// `write`'s output and whether the delta was saved.
-///
-/// `write` reaches its engines through
-/// [`LoroEngineRegistry::for_space_recording`] with `log`, a log of the
-/// caller's own. Under the lock no transaction's rollback can rewind an engine
-/// beneath the row this saves.
-///
-/// The writes are the engine half of work SQL has already committed, so they
-/// stand whatever becomes of their delta: when the lock cannot be taken they
-/// run without it, and when the save or the commit fails they are not
-/// rewound. The `Err` then says no row holds them, and the pass that saves
-/// their engine whole is owed ([`LoroEngineRegistry::owe_full_pass`]): no
-/// pass runs for a space whose rows are small otherwise.
-///
-/// A kill between the commit and these writes loses them, so only a write
-/// something later repairs belongs here; an op's cascade is written in the
-/// op's transaction.
-pub async fn write_engines<T>(
+/// Test fixture: run `write` under the write lock and save what it added to
+/// the engines it reached through
+/// [`LoroEngineRegistry::for_space_recording`] with `log`. Returns `write`'s
+/// output and whether the delta was saved; the writes stand either way.
+#[cfg(test)]
+pub(crate) async fn write_engines<T>(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    log: &RevertLog,
+    log: &crate::loro::revert::RevertLog,
     label: &'static str,
     write: impl FnOnce() -> T,
 ) -> (T, Result<(), AppError>) {
@@ -216,7 +202,7 @@ pub async fn write_engines<T>(
             return (write(), Err(e.into()));
         }
     };
-    let scope = RevertScope::arm_log(log);
+    let scope = crate::loro::revert::RevertScope::arm_log(log);
     let written = write();
     let kept = scope.detach();
     let saved = match save_deltas(&mut tx, registry, &kept).await {
@@ -240,7 +226,7 @@ const BOOTS_FROM_SAVED_ROWS_KEY: &str = "loro.boots_from_saved_rows";
 /// writes back a draft, whose op commits before its engine apply); and after a
 /// rollback rewound an engine past a sync import, until the full pass that
 /// follows ([`LoroEngineRegistry::owe_full_pass`]). It does not cover the
-/// engine write that follows a commit ([`write_engines`]): a kill between a
+/// engine write that follows a commit: a kill between a
 /// sync import's projection and the tombstones it swept leaves the marker set
 /// and those tombstones in no row, until the next export mirrors them.
 pub async fn boots_from_saved_rows(pool: &SqlitePool) -> Result<bool, sqlx::Error> {

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM loro_sync_inbox WHERE space_id = ?) AS \"waiting!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "waiting!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fb673d7ddd0d5e813b0799bd36d9378853be24f1b0a33a23cd506965b7ff2e57"
+}

@@ -3447,7 +3447,32 @@ async fn move_blocks_keeps_ids_and_backlinks_5399() {
     changed.iter_mut().for_each(|pages| pages.sort());
     let mut both = vec![from, to];
     both.sort();
-    assert_eq!(changed, vec![both], "the old page and the new one reload");
+    assert_eq!(
+        changed,
+        vec![both.clone()],
+        "the old page and the new one reload"
+    );
+
+    let refs: Vec<Value> = sqlx::query_as::<_, (String, i64)>(
+        "SELECT device_id, seq FROM op_log WHERE op_type = 'move_block'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|(device_id, seq)| json!({ "device_id": device_id, "seq": seq }))
+    .collect();
+    tools
+        .call_tool(
+            "undo",
+            json!({ "op_refs": refs, "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .expect("the agent undoes its own move");
+    let mut changed = emitter.blocks_changed().pop().expect("undo emits");
+    changed.sort();
+    assert_eq!(changed, both, "undoing the move reloads both pages too");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

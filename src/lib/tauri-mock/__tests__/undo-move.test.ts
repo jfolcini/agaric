@@ -102,25 +102,10 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(rowOf(A)['position']).not.toBe(rowOf(B)['position'])
   })
 
-  it("#4669 — undo restores into the LIVE group, leaving the tombstone's rank alone", () => {
-    // `revert.ts` carries near-copies of `renumberSiblings` /
-    // `insertAtSlotAndRenumber` (a circular import forced the duplication), and
-    // they rank DIFFERENTLY from the originals on purpose, because the backend
-    // does:
-    //
-    //   * forward apply → `reproject_dense_positions`, which ranks the whole
-    //     ordered group, tombstone included.
-    //   * reverse apply → `apply_reverse_in_tx`'s MoveBlock arm, whose target
-    //     group is `WHERE parent_id IS ? AND deleted_at IS NULL`, densified by
-    //     `reproject_live_sibling_group` — "tombstoned siblings are excluded:
-    //     they are not part of the live order a user sees"
-    //     (`src-tauri/src/commands/history.rs`).
-    //
-    // So the tombstone KEEPS its stale rank across the undo and the restored
-    // live block legitimately lands on the same number. That shared position is
-    // the contract, not a collision bug — asserting the two must differ pins a
-    // divergence instead. The fuzz lane cannot reach this (its renderer emits
-    // no undo command), which is why it is pinned by hand.
+  it('#4669 — undo restores at the LIVE slot and ranks the tombstone in its place', () => {
+    // As the forward move does: the slot counts live siblings, the ranks count
+    // every sibling, so no two rows share a position. Pinned by hand because
+    // the fuzz lane's renderer emits no undo command.
     const A = '00000000000000000000TOMB_A'
     const B = '00000000000000000000TOMB_B'
     const OTHER = '000000000000000000OTHERPAGE'
@@ -140,15 +125,14 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     undoOnlyOp(OTHER)
 
     expect(rowOf(B)['parent_id']).toBe(PAGE)
-    // The live target group was EMPTY (A is a tombstone), so the slot clamps to
-    // 0 and B densifies to 1 — on top of A's untouched stale 1.
-    expect(rowOf(A)['position']).toBe(1)
+    // No live sibling, so slot 0: ahead of the tombstone.
     expect(rowOf(B)['position']).toBe(1)
+    expect(rowOf(A)['position']).toBe(2)
     // What actually matters to a reader: B is the only thing they can see.
     expect(loadedRootOrder()).toEqual([B])
   })
 
-  it('#4669 — undo_ops takes the same live-only reverse path as undo_page_group', () => {
+  it('#4669 — undo_ops takes the same reverse path as undo_page_group', () => {
     // The ref-addressed path (`applyUndoForTarget` → `applyRevertForOp`), the
     // one the frontend's Ctrl+Z takes. Same expected shape, for the same reason.
     const A = '000000000000000000REVTOMBA'
@@ -173,8 +157,8 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     dispatch('undo_ops', { ops: [{ device_id: moveOp.device_id, seq: moveOp.seq }] })
 
     expect(rowOf(B)['parent_id']).toBe(PAGE)
-    expect(rowOf(A)['position']).toBe(1)
     expect(rowOf(B)['position']).toBe(1)
+    expect(rowOf(A)['position']).toBe(2)
     expect(loadedRootOrder()).toEqual([B])
     // The subtree came back with it.
     expect(rowOf(KID)['page_id']).toBe(PAGE)
@@ -183,12 +167,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
   it('#4669 — redo takes the reverse path too, not a forward re-apply', () => {
     // `redo_page_op` looks like "do it again", but the backend builds a REVERSE
     // payload and runs it through `apply_reverse_in_tx`
-    // (`src-tauri/src/commands/history.rs`) — so it is live-only on both counts,
-    // exactly like undo. With a tombstone in the group the forward helpers put
-    // the block one rank too high, and `position` is snapshot-compared for
-    // every row, so that is a contract break on a LIVE block rather than a
-    // tombstone's stale rank. The fuzz lane cannot see it: `chain_to_fixture`
-    // emits no undo or redo command.
+    // (`src-tauri/src/commands/history.rs`), at a slot of the live group.
     const A = '0000000000000000000REDOTMA'
     const B = '0000000000000000000REDOTMB'
     seedPage([A, B])
@@ -207,10 +186,9 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     }
     dispatch('redo_page_op', { pageId: PAGE, undoSeq: undone.new_op_ref.seq })
 
-    // The live target group is empty (A is a tombstone), so the slot clamps to
-    // 0 and B densifies to 1 over the live list — A's stale rank untouched.
-    expect(rowOf(A)['position']).toBe(1)
+    // No live sibling, so slot 0: ahead of the tombstone.
     expect(rowOf(B)['position']).toBe(1)
+    expect(rowOf(A)['position']).toBe(2)
     expect(loadedRootOrder()).toEqual([B])
   })
 

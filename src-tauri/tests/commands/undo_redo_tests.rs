@@ -997,94 +997,6 @@ async fn restore_page_to_op_reverts_ops_after_target() {
     );
 }
 
-/// #1551 (behavior-preservation sanity check): an op already committed before
-/// the restore call is included in the revert set.
-///
-/// NOTE: This test does NOT distinguish the fixed code (membership SELECT
-/// inside the IMMEDIATE tx) from the pre-fix code (SELECT on the bare pool).
-/// An op committed *before* the call is visible to both reads, so the test
-/// passes on either version (verified by mutation: reverting the two SELECTs
-/// to `.fetch_all(pool)` still passes). A deterministic regression test for
-/// the TOCTOU window would need a concurrent writer racing to commit in the
-/// read -> BEGIN IMMEDIATE gap; that gap exists only in the pre-fix code and
-/// cannot be hit deterministically in a single process without an injectable
-/// seam this code does not expose. This test is therefore kept only to guard
-/// the `revert_ops_in_tx` extraction against regressing the
-/// already-committed-op case — not as proof the window is closed.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn restore_page_to_op_includes_op_present_at_tx_open() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let page = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "page".into(),
-        "Page".into(),
-        None,
-        Some(1),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    let b1 = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "first".into(),
-        Some(page.id.clone()),
-        Some(1),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Target = the point right after b1 was created.
-    let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
-        .await
-        .unwrap();
-    let target_seq = ops.last().unwrap().seq;
-
-    // Commit an edit that lands AFTER the target. It is fully committed to
-    // op_log (and the derived projection) before the restore call below, so
-    // it is unambiguously present at the moment the restore's IMMEDIATE
-    // transaction opens its membership read. The atomic read must see it.
-    edit_block_inner(&pool, DEV, &mat, b1.id.clone(), "first-edited".into())
-        .await
-        .unwrap();
-    mat.flush_background().await.unwrap();
-    assert_eq!(
-        get_block_inner(&pool, b1.id.clone()).await.unwrap().content,
-        Some("first-edited".into()),
-        "edit must be committed before restore (present at tx-open)"
-    );
-
-    let result = restore_page_to_op_inner(
-        &pool,
-        DEV,
-        &mat,
-        page.id.to_string(),
-        DEV.into(),
-        target_seq,
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    assert_eq!(
-        result.ops_reverted, 1,
-        "the edit present at tx-open must be in the revert set (membership read is inside the IMMEDIATE tx)"
-    );
-    assert_eq!(
-        get_block_inner(&pool, b1.id).await.unwrap().content,
-        Some("first".into()),
-        "b1 must revert to its pre-edit content"
-    );
-}
-
 /// Verify that ops belonging to a purged block are not discovered by the
 /// page-subtree walk used inside `restore_page_to_op_inner` (#2201: the
 /// materialized `collect_subtree_ids_unbounded` walk, previously an inline
@@ -5975,13 +5887,12 @@ async fn undo_page_group_enumeration_matches_find_undo_group_differential() {
     let after_a = get_block_inner(&pool, created.id.clone()).await.unwrap();
     assert_eq!(after_a.content, Some("v2".into()), "undoing e4,e3 → v2");
 
-    // ── depth 2 (FE anchor after a 2-op batch): group B = {e2, e1} ────────
-    // The undoable stream is UNCHANGED by the first batch (its reverses are
-    // is_undo = 1), so the same depth seeds the same ops on both sides.
-    let size_b = find_undo_group_inner(&pool, &page_id, 2, WINDOW)
+    // ── depth 0 again: group B = {e2, e1} ────────────────────────────────
+    // The first batch took group A out of the stream on both sides.
+    let size_b = find_undo_group_inner(&pool, &page_id, 0, WINDOW)
         .await
         .unwrap();
-    let group_b = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), 2, WINDOW)
+    let group_b = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), 0, WINDOW)
         .await
         .unwrap();
     settle(&mat).await;
@@ -6863,13 +6774,11 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
 
 /// Undo-of-delete (reverse `RestoreBlock`) staleness probe: the SQL restore
 /// must reach the per-space engine too, or the NEXT forward move in the
-/// sibling group reprojects the group WITHOUT the restored block — its stale
-/// SQL rank then collides with a live sibling's and the visible order
-/// silently diverges from what the user arranged.
+/// sibling group counts its slot without the restored block.
 ///
-/// Scenario: X,Y,Z → delete Y → undo (SQL: X,Y,Z again) → move X to the end.
-/// Expected Y,Z,X; with a stale engine (Y still tombstoned there) the group
-/// reprojects only [Z,X], leaving Y at its stale rank.
+/// Scenario: X,Y,Z → delete X → undo (SQL: X,Y,Z again) → move Z to slot 1.
+/// Expected X,Z,Y; an engine still holding X tombstoned takes slot 1 as the
+/// one after Y, which leaves X,Y,Z.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
     use agaric_store::op::{CreateBlockPayload, DeleteBlockPayload, MoveBlockPayload};
@@ -6915,61 +6824,56 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
     }
     assert_eq!(sql_order(&pool).await, vec![X, Y, Z], "sanity: X,Y,Z");
 
-    // Delete Y through the engine path, then undo it.
+    // Delete X through the engine path, then undo it.
     dispatch_op_via_engine(
         &pool,
         &mat,
         OpPayload::DeleteBlock(DeleteBlockPayload {
-            block_id: BlockId::from_trusted(Y),
+            block_id: BlockId::from_trusted(X),
         }),
     )
     .await;
-    assert_eq!(sql_order(&pool).await, vec![X, Z], "after delete: X,Z");
+    assert_eq!(sql_order(&pool).await, vec![Y, Z], "after delete: Y,Z");
 
     undo_op_inner(
         &pool,
         DEV,
         &mat,
-        newest_op_ref(&pool, "delete_block", Y).await,
+        newest_op_ref(&pool, "delete_block", X).await,
     )
     .await
     .expect("undo delete");
     settle(&mat).await;
     assert_eq!(sql_order(&pool).await, vec![X, Y, Z], "after undo: X,Y,Z");
 
-    // Move X to the end. The user sees X,Y,Z and expects Y,Z,X. If the undo
-    // never restored Y in the engine, the group reprojects as [Z,X] only and
-    // Y's stale rank corrupts the visible order.
     dispatch_op_via_engine(
         &pool,
         &mat,
         OpPayload::MoveBlock(MoveBlockPayload {
-            block_id: BlockId::from_trusted(X),
+            block_id: BlockId::from_trusted(Z),
             new_parent_id: Some(BlockId::from_trusted(S1)),
-            new_position: 3,
-            new_index: Some(2),
+            new_position: 2,
+            new_index: Some(1),
             prior: None,
         }),
     )
     .await;
     assert_eq!(
         sql_order(&pool).await,
-        vec![Y, Z, X],
-        "the forward move AFTER an undo-of-delete must project against the \
-         restored sibling group (X,Y,Z → move X to end → Y,Z,X)"
+        vec![X, Z, Y],
+        "the forward move AFTER an undo-of-delete must count its slot over \
+         the restored sibling group (X,Y,Z → move Z to slot 1 → X,Z,Y)"
     );
     mat.shutdown();
 }
 
 /// Undo-of-create (reverse `DeleteBlock`) staleness probe: the SQL tombstone
 /// must reach the per-space engine too, or the NEXT forward move in the
-/// sibling group reprojects the group WITH the undone block still in it —
-/// live siblings keep order but the undone block's presence skews the ranks
-/// the engine hands back on subsequent slot translations.
+/// sibling group counts its slot with the undone block still in it.
 ///
-/// Scenario: X,Y → create Z between them (slot 1) → undo (SQL: X,Y) →
-/// move Y to slot 0. Expected Y,X; a stale engine still holding Z translates
-/// the slot against [X,Z,Y] and reprojects Z's tombstoned row too.
+/// Scenario: X,Y → create Z before them (slot 0) → undo (SQL: X,Y) →
+/// move X to slot 1. Expected Y,X; an engine still holding Z live takes slot 1
+/// as the one after Z, which leaves X,Y.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_of_create_keeps_engine_in_step_for_next_move() {
     use agaric_store::op::{CreateBlockPayload, MoveBlockPayload};
@@ -7002,7 +6906,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
     }
     assign_all_to_test_space(&pool).await;
 
-    // Create Z between X and Y, then undo it.
+    // Create Z before X and Y, then undo it.
     dispatch_op_via_engine(
         &pool,
         &mat,
@@ -7011,7 +6915,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
             block_type: "content".into(),
             parent_id: Some(BlockId::from_trusted(S1)),
             position: None,
-            index: Some(1),
+            index: Some(0),
             content: Z.into(),
         }),
     )
@@ -7029,7 +6933,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
         .unwrap();
         rows.into_iter().map(|(id,)| id).collect::<Vec<_>>()
     }
-    assert_eq!(sql_order(&pool).await, vec![X, Z, Y], "sanity: X,Z,Y");
+    assert_eq!(sql_order(&pool).await, vec![Z, X, Y], "sanity: Z,X,Y");
 
     undo_op_inner(
         &pool,
@@ -7042,16 +6946,15 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
     settle(&mat).await;
     assert_eq!(sql_order(&pool).await, vec![X, Y], "after undo: X,Y");
 
-    // Move Y to the front. The user sees X,Y and expects Y,X — the slot must
-    // be translated against the LIVE group (X,Y), not one still holding Z.
+    // Move X to the end. The user sees X,Y and expects Y,X.
     dispatch_op_via_engine(
         &pool,
         &mat,
         OpPayload::MoveBlock(MoveBlockPayload {
-            block_id: BlockId::from_trusted(Y),
+            block_id: BlockId::from_trusted(X),
             new_parent_id: Some(BlockId::from_trusted(S1)),
-            new_position: 1,
-            new_index: Some(0),
+            new_position: 2,
+            new_index: Some(1),
             prior: None,
         }),
     )
@@ -7059,8 +6962,8 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
     assert_eq!(
         sql_order(&pool).await,
         vec![Y, X],
-        "the forward move AFTER an undo-of-create must project against the \
-         live sibling group (X,Y → move Y to front → Y,X)"
+        "the forward move AFTER an undo-of-create must count its slot over the \
+         live sibling group (X,Y → move X to slot 1 → Y,X)"
     );
 
     // The undone block must stay tombstoned in SQL with its cohort intact.
@@ -7673,14 +7576,10 @@ async fn undo_op_rejects_ref_reversed_by_group_undo_2468() {
 }
 
 /// Mixed-style coherence, the OTHER direction: a POSITIONAL undo issued
-/// AFTER a ref-addressed undo. The frontend advances its positional anchor
-/// (`undoDepth`) for ref-addressed undos too, so a fallback
-/// `undo_page_group(depth = 1)` after one ref-undo must land on the
-/// NEXT-OLDER op — the enumeration deliberately keeps the ref-reversed op in
-/// the walk (at depth 0), neither skipping an extra op nor double-reverting
-/// the ref-undone one.
+/// AFTER a ref-addressed undo lands on the next-older op. An op already undone
+/// is out of the walk, so the newest op it can take is always the next one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_group_after_ref_undo_stays_offset_coherent_2468() {
+async fn undo_page_group_after_ref_undo_takes_the_next_older_op_2468() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -7724,17 +7623,15 @@ async fn undo_page_group_after_ref_undo_stays_offset_coherent_2468() {
     let mid = get_block_inner(&pool, created.id.clone()).await.unwrap();
     assert_eq!(mid.content, Some("v1".into()), "ref-undo applied");
 
-    // Positional fallback at the FE's advanced anchor (1 op undone so far):
-    // depth 0 is the ref-reversed e2 (still enumerated), depth 1 is e1.
     let positional =
-        undo_page_group_inner(&pool, DEV, &mat, created.id.clone().into_string(), 1, 0)
+        undo_page_group_inner(&pool, DEV, &mat, created.id.clone().into_string(), 0, 0)
             .await
             .expect("positional undo after a ref-undo must target the next-older op");
     settle(&mat).await;
     assert_eq!(positional.len(), 1, "e1 alone: nothing older on the page");
     assert_eq!(
         positional[0].reversed_op.seq, e1_seq,
-        "depth 1 must reverse e1, not double-revert the ref-undone e2"
+        "the walk must reverse e1, not double-revert the ref-undone e2"
     );
     let after = get_block_inner(&pool, created.id.clone()).await.unwrap();
     assert_eq!(after.content, Some("v0".into()));
@@ -8177,117 +8074,63 @@ async fn undo_ops_empty_returns_empty_2468() {
 
 /// `restore_page_to_op_inner`'s sweep must exclude replicated audit
 /// rows so an unrelated foreign op does not trip `reject_replicated_targets`
-/// and abort an otherwise legitimate point-in-time restore.
+/// and abort an otherwise legitimate point-in-time restore, of one page or of
+/// everything.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restore_page_to_op_ignores_replicated_op_in_sweep_2549() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let page = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "page".into(),
-        "Test Page".into(),
-        None,
-        Some(1),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    let b1 = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "first".into(),
-        Some(page.id.clone()),
-        Some(1),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    edit_block_inner(&pool, DEV, &mat, b1.id.clone(), "first-edited".into())
-        .await
-        .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Restore target: right after this edit.
-    let ops_so_far = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
-        .await
-        .unwrap();
-    let target_seq = ops_so_far
-        .iter()
-        .rev()
-        .find(|o| o.op_type == "edit_block")
-        .unwrap()
-        .seq;
-
-    // A REPLICATED (foreign, never-applied) edit AFTER the target, on the
-    // SAME block that is in scope for this page restore. Before the fix,
-    // this row would land in `candidate_ops` and `revert_ops_in_tx`'s
-    // `reject_replicated_targets` guard would reject the ENTIRE restore,
-    // even though this row has no local forward effect to undo.
-    append_replicated_op(
-        &pool,
-        "remote-dev-2549",
-        1,
-        OpPayload::EditBlock(EditBlockPayload {
-            block_id: b1.id.clone(),
-            to_text: "foreign-edit".into(),
-            prev_edit: None,
-            prior_text: None,
-        }),
-        FIXED_TS + 500_000,
-    )
-    .await;
-
-    // A genuine LOCAL edit after the target — this is what should actually
-    // be reverted by the restore.
-    edit_block_inner(&pool, DEV, &mat, b1.id.clone(), "second-local-edit".into())
-        .await
-        .unwrap();
-    mat.flush_background().await.unwrap();
-
-    let result = restore_page_to_op_inner(
-        &pool,
-        DEV,
-        &mat,
-        page.id.to_string(),
-        DEV.into(),
-        target_seq,
-    )
-    .await
-    .expect("restore must succeed despite an unrelated replicated audit row in the swept range");
-    mat.flush_background().await.unwrap();
-
-    assert_eq!(
-        result.ops_reverted, 1,
-        "only the local second edit should be reverted; the replicated row \
-         must be excluded from the sweep entirely"
-    );
-    assert_eq!(result.non_reversible_skipped, 0);
-
-    assert_eq!(
-        get_block_inner(&pool, b1.id.clone()).await.unwrap().content,
-        Some("first-edited".into()),
-        "block should be restored to the target's local content"
-    );
-
-    // The replicated audit row itself must be untouched (never reverted).
-    let (is_replicated,): (i64,) =
-        sqlx::query_as("SELECT is_replicated FROM op_log WHERE device_id = ? AND seq = ?")
-            .bind("remote-dev-2549")
-            .bind(1i64)
-            .fetch_one(&pool)
+    for whole_vault in [false, true] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        let block = append_child(&pool, &mat, &page, "first").await;
+        let target = newest_op_ref(&pool, "create_block", block.as_str()).await;
+        edit_block_inner(&pool, DEV, &mat, block.clone(), "edited here".into())
             .await
             .unwrap();
-    assert_eq!(
-        is_replicated, 1,
-        "replicated row must remain marked as replicated"
-    );
+        settle(&mat).await;
+        // A peer's edit of the same block, stamped after the target.
+        append_replicated_op(
+            &pool,
+            "remote-dev-2549",
+            1,
+            OpPayload::EditBlock(EditBlockPayload {
+                block_id: block.clone(),
+                to_text: "foreign-edit".into(),
+                prev_edit: None,
+                prior_text: None,
+            }),
+            agaric_store::db::now_ms() + 60_000,
+        )
+        .await;
+
+        let scope = if whole_vault {
+            "__all__"
+        } else {
+            page.as_str()
+        };
+        let result = restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            scope.to_owned(),
+            target.device_id,
+            target.seq,
+        )
+        .await
+        .unwrap_or_else(|e| panic!("restoring {scope} beside a peer's op: {e:?}"));
+        settle(&mat).await;
+
+        assert_eq!(
+            (result.ops_reverted, result.non_reversible_skipped),
+            (1, 0),
+            "restoring {scope} reverts the local edit alone"
+        );
+        assert_eq!(
+            text_of(&pool, &block).await.as_deref(),
+            Some("first"),
+            "restoring {scope}"
+        );
+    }
 }
 
 /// `undo_page_group_inner` (and by construction the identical
@@ -11739,4 +11582,625 @@ async fn undo_page_group_needs_no_second_writer_6976() {
         .await
         .unwrap();
     assert_eq!(content, "child one");
+}
+
+// ======================================================================
+// Undoing a move leaves SQL on the engine's ranks. An import writes the
+// engine's rank to the blocks it changed alone, so any other rank in the group
+// lets one edited block jump past siblings it never moved past.
+// ======================================================================
+
+/// `parent`'s children in the engine, trashed ones included, each with the
+/// rank the engine gives it.
+fn engine_ranks(mat: &Materializer, parent: &BlockId) -> Vec<(String, i64)> {
+    let space = SpaceId::from_trusted(TEST_SPACE_ID);
+    let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+    let order = guard
+        .engine_mut()
+        .children_ordered_block_ids(Some(parent.as_str()))
+        .unwrap();
+    drop(guard);
+    order.into_iter().zip(1_i64..).collect()
+}
+
+/// `parent`'s children in SQL, trashed ones included, each with its position.
+async fn sql_ranks(pool: &SqlitePool, parent: &BlockId) -> Vec<(String, i64)> {
+    sqlx::query_as("SELECT id, position FROM blocks WHERE parent_id = ? ORDER BY position, id")
+        .bind(parent.as_str())
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// Two trashed blocks, then `names`, all under a new child of `page`.
+async fn parent_with_trash_first(
+    pool: &SqlitePool,
+    mat: &Materializer,
+    page: &BlockId,
+    names: &[&str],
+) -> (BlockId, Vec<BlockId>) {
+    let parent = append_child(pool, mat, page, "parent").await;
+    let mut trashed = Vec::new();
+    for _ in 0..2 {
+        trashed.push(append_child(pool, mat, &parent, "gone").await);
+    }
+    let mut kept = Vec::new();
+    for name in names {
+        kept.push(append_child(pool, mat, &parent, name).await);
+    }
+    for id in trashed {
+        delete_block_inner(pool, DEV, mat, id).await.unwrap();
+    }
+    settle(mat).await;
+    (parent, kept)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_ranks_both_groups_as_the_engine_does() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let (from, abc) = parent_with_trash_first(&pool, &mat, &page, &["A", "B", "C"]).await;
+    let (to, de) = parent_with_trash_first(&pool, &mat, &page, &["D", "E"]).await;
+    let ids = |blocks: &[BlockId]| -> Vec<String> {
+        blocks.iter().map(|b| b.as_str().to_owned()).collect()
+    };
+
+    for (what, target) in [("in its own group", &from), ("to another parent", &to)] {
+        move_block_inner(&pool, DEV, &mat, abc[2].clone(), Some(target.clone()), 0)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        undo_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            newest_op_ref(&pool, "move_block", abc[2].as_str()).await,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+
+        assert_eq!(live_children(&pool, &from).await, ids(&abc), "moved {what}");
+        assert_eq!(live_children(&pool, &to).await, ids(&de), "moved {what}");
+        for parent in [&from, &to] {
+            assert_eq!(
+                sql_ranks(&pool, parent).await,
+                engine_ranks(&mat, parent),
+                "SQL ranks after undoing a move {what}"
+            );
+        }
+    }
+    mat.shutdown();
+}
+
+/// With no engine to rank by, the live blocks of both groups rank among
+/// themselves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_the_engine_lacks_ranks_the_live_blocks_of_both_groups() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let (from, abc) = parent_with_trash_first(&pool, &mat, &page, &["A", "B", "C"]).await;
+    let (to, de) = parent_with_trash_first(&pool, &mat, &page, &["D", "E"]).await;
+    move_block_inner(&pool, DEV, &mat, abc[1].clone(), Some(to.clone()), 0)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    mat.shutdown();
+
+    let without_engine = Materializer::new(pool.clone());
+    let moved = newest_op_ref(&pool, "move_block", abc[1].as_str()).await;
+    undo_op_inner(&pool, DEV, &without_engine, moved)
+        .await
+        .unwrap();
+
+    for (parent, blocks) in [(&from, &abc), (&to, &de)] {
+        let ranks: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT id, position FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
+             ORDER BY position, id",
+        )
+        .bind(parent.as_str())
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let dense: Vec<(String, i64)> = blocks
+            .iter()
+            .map(|b| b.as_str().to_owned())
+            .zip(1..)
+            .collect();
+        assert_eq!(ranks, dense);
+    }
+    without_engine.shutdown();
+}
+
+/// Two moves that swap a block each between two parents, recorded before moves
+/// kept their prior placement, undone as one group: the block still waiting for
+/// its own reverse shifts no slot, in SQL or in the engine.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_swap_between_parents_leaves_the_engine_on_the_restored_order() {
+    use agaric_store::op::MoveBlockPayload;
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let left = append_child(&pool, &mat, &page, "left").await;
+    let right = append_child(&pool, &mat, &page, "right").await;
+    let mut before = Vec::new();
+    for (parent, names) in [(&left, ["l1", "A"]), (&right, ["B", "r1"])] {
+        for name in names {
+            before.push(append_child(&pool, &mat, parent, name).await);
+        }
+    }
+    let [l1, a, b, r1] = &before[..] else {
+        unreachable!("four children")
+    };
+    settle(&mat).await;
+    // B lands ahead of l1, so A's slot 1 counts B unless it is left out.
+    let mut refs = Vec::new();
+    for (block, to) in [(a, &right), (b, &left)] {
+        dispatch_op_via_engine(
+            &pool,
+            &mat,
+            OpPayload::MoveBlock(MoveBlockPayload {
+                block_id: block.clone(),
+                new_parent_id: Some(to.clone()),
+                new_position: 1,
+                new_index: Some(0),
+                prior: None,
+            }),
+        )
+        .await;
+        refs.push(newest_op_ref(&pool, "move_block", block.as_str()).await);
+    }
+
+    undo_ops_inner(&pool, DEV, &mat, refs).await.unwrap();
+    settle(&mat).await;
+
+    for (parent, order) in [(&left, [l1, a]), (&right, [b, r1])] {
+        let want: Vec<(String, i64)> = order
+            .map(|b| b.as_str().to_owned())
+            .into_iter()
+            .zip(1..)
+            .collect();
+        assert_eq!(engine_ranks(&mat, parent), want, "the engine's order");
+        assert_eq!(sql_ranks(&pool, parent).await, want, "SQL's order");
+    }
+    mat.shutdown();
+}
+
+/// Delete X, restore it, delete it again, then delete its parent. Undoing the
+/// first delete finds X in the trash by another delete, so it brings nothing
+/// back: not X, and not the parent above it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_delete_already_restored_leaves_a_later_delete_alone() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let parent = append_child(&pool, &mat, &page, "parent").await;
+    let block = append_child(&pool, &mat, &parent, "block").await;
+    let first = delete_block_inner(&pool, DEV, &mat, block.clone())
+        .await
+        .unwrap();
+    let first_ref = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+    restore_block_inner(&pool, DEV, &mat, block.clone(), first.deleted_at)
+        .await
+        .unwrap();
+    for id in [&block, &parent] {
+        delete_block_inner(&pool, DEV, &mat, id.clone())
+            .await
+            .unwrap();
+    }
+    settle(&mat).await;
+
+    revert_ops_inner(&pool, DEV, &mat, vec![first_ref])
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        (
+            deleted_and_content_6051(&pool, &block).await.0,
+            deleted_and_content_6051(&pool, &parent).await.0,
+        ),
+        (true, true),
+        "both stay in the trash in SQL"
+    );
+    let space = SpaceId::from_trusted(TEST_SPACE_ID);
+    let live = {
+        let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+        guard.engine_mut().live_block_ids().unwrap()
+    };
+    assert_eq!(live, vec![page.into_string()], "and in the engine");
+    mat.shutdown();
+}
+
+/// A point-in-time restore over an op whose reverse today's data cannot take
+/// skips and counts it, and reverts the rest.
+async fn assert_restore_skips_one(
+    pool: &SqlitePool,
+    mat: &Materializer,
+    page: &BlockId,
+    target: OpRef,
+    reverted: u64,
+    what: &str,
+) {
+    settle(mat).await;
+    let result = restore_page_to_op_inner(
+        pool,
+        DEV,
+        mat,
+        page.as_str().to_owned(),
+        target.device_id,
+        target.seq,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{what}: the restore must not fail whole: {e:?}"));
+    settle(mat).await;
+    assert_eq!(
+        (result.ops_reverted, result.non_reversible_skipped),
+        (reverted, 1),
+        "{what}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_skips_a_reference_to_a_block_purged_since() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "before").await;
+    let tag = named_block_6051(&pool, &mat, "tag", "gone").await;
+    let linked = named_block_6051(&pool, &mat, "page", "Linked").await;
+    // Under a key with no definition the id would be text, which needs no block.
+    create_test_property_def(&pool, "link".into(), "ref".into(), None)
+        .await
+        .unwrap();
+    add_tag_inner(&pool, DEV, &mat, block.clone(), tag.clone())
+        .await
+        .unwrap();
+    let set_link = |to: Option<BlockId>| {
+        set_property_inner(
+            &pool,
+            DEV,
+            &mat,
+            block.as_str().into(),
+            "link".into(),
+            None,
+            None,
+            None,
+            to.map(|id| id.as_str().to_owned()),
+            None,
+            None,
+        )
+    };
+    for (purged, what) in [(tag, "the tag"), (linked, "the page a property names")] {
+        if what != "the tag" {
+            set_link(Some(purged.clone())).await.unwrap();
+        }
+        settle(&mat).await;
+        let target = OpRef {
+            device_id: DEV.into(),
+            seq: op_count_6051(&pool).await,
+        };
+        if what == "the tag" {
+            remove_tag_inner(&pool, DEV, &mat, block.clone(), purged.clone())
+                .await
+                .unwrap();
+        } else {
+            delete_property_inner(&pool, DEV, &mat, block.as_str().into(), "link".into())
+                .await
+                .unwrap();
+        }
+        edit_block_inner(&pool, DEV, &mat, block.clone(), "after".into())
+            .await
+            .unwrap();
+        delete_block_inner(&pool, DEV, &mat, purged.clone())
+            .await
+            .unwrap();
+        purge_block_inner(&pool, DEV, &mat, purged).await.unwrap();
+
+        assert_restore_skips_one(&pool, &mat, &page, target, 1, what).await;
+        assert_eq!(
+            text_of(&pool, &block).await.as_deref(),
+            Some("before"),
+            "{what}: the edit is reverted"
+        );
+    }
+    mat.shutdown();
+}
+
+/// A peer's delete is no local op, so a restore cannot take it back: the edits
+/// and moves of the block it trashed are skipped.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_skips_an_edit_and_a_move_of_a_block_a_peer_deleted() {
+    for what in ["an edit", "a move"] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        let gone = append_child(&pool, &mat, &page, "gone").await;
+        let kept = append_child(&pool, &mat, &page, "before").await;
+        let target = newest_op_ref(&pool, "create_block", kept.as_str()).await;
+        if what == "an edit" {
+            edit_block_inner(&pool, DEV, &mat, gone.clone(), "edited".into())
+                .await
+                .unwrap();
+        } else {
+            move_block_inner(&pool, DEV, &mat, gone.clone(), Some(kept.clone()), 0)
+                .await
+                .unwrap();
+        }
+        edit_block_inner(&pool, DEV, &mat, kept.clone(), "after".into())
+            .await
+            .unwrap();
+        // The peer's delete, as an import projects it: rows, no local op.
+        sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+            .bind(gone.as_str())
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        assert_restore_skips_one(&pool, &mat, &page, target, 1, what).await;
+        assert_eq!(
+            text_of(&pool, &kept).await.as_deref(),
+            Some("before"),
+            "{what}: the other block's edit is reverted"
+        );
+        mat.shutdown();
+    }
+}
+
+/// A block deleted and brought back since the target is live at the end of a
+/// restore, as it was at the target, with its children and its old text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_keeps_a_block_that_was_deleted_and_brought_back() {
+    // The peer's delete has to be later than the target, not in its millisecond.
+    agaric_store::db::distinct_now_ms();
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+
+    for (how, edited) in [
+        ("undone", true),
+        ("restored", true),
+        ("restored", false),
+        ("a peer's, restored", true),
+        ("a peer's, restored", false),
+    ] {
+        let what = format!("a delete {how}, edited {edited}");
+        let by_peer = how.starts_with("a peer's");
+        let block = append_child(&pool, &mat, &page, "before").await;
+        let child = append_child(&pool, &mat, &block, "child").await;
+        let target = newest_op_ref(&pool, "create_block", child.as_str()).await;
+        if edited {
+            edit_block_inner(&pool, DEV, &mat, block.clone(), "after".into())
+                .await
+                .unwrap();
+            settle(&mat).await;
+        }
+        let deleted_at = if by_peer {
+            // As an import projects it: rows, no local op.
+            let stamp = agaric_store::db::now_ms();
+            sqlx::query("UPDATE blocks SET deleted_at = ?1 WHERE id = ?2 OR parent_id = ?2")
+                .bind(stamp)
+                .bind(block.as_str())
+                .execute(&pool)
+                .await
+                .unwrap();
+            stamp
+        } else {
+            delete_block_inner(&pool, DEV, &mat, block.clone())
+                .await
+                .unwrap()
+                .deleted_at
+        };
+        settle(&mat).await;
+        if how == "undone" {
+            let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+            undo_op_inner(&pool, DEV, &mat, delete).await.unwrap();
+        } else {
+            restore_block_inner(&pool, DEV, &mat, block.clone(), deleted_at)
+                .await
+                .unwrap();
+        }
+        settle(&mat).await;
+
+        let result = restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            if edited { page.as_str() } else { "__all__" }.to_owned(),
+            target.device_id,
+            target.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+
+        assert_eq!(
+            deleted_and_content_6051(&pool, &block).await,
+            (false, Some("before".into())),
+            "{what}"
+        );
+        assert_eq!(
+            deleted_and_content_6051(&pool, &child).await,
+            (false, Some("child".into())),
+            "{what}"
+        );
+        assert_eq!(
+            (result.ops_reverted, result.non_reversible_skipped),
+            (u64::from(edited) + u64::from(!by_peer), 0),
+            "{what}"
+        );
+        assert_eq!(
+            sql_ranks(&pool, &page).await,
+            engine_ranks(&mat, &page),
+            "{what}"
+        );
+    }
+    mat.shutdown();
+}
+
+/// A block that was in the trash at the target goes back there, and one revert
+/// of a delete and the restore after it leaves the block live, as before both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reversing_a_restore_trashes_the_block_unless_its_delete_goes_too() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "text").await;
+    let deleted = delete_block_inner(&pool, DEV, &mat, block.clone())
+        .await
+        .unwrap();
+    settle(&mat).await;
+    restore_block_inner(&pool, DEV, &mat, block.clone(), deleted.deleted_at)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+    let restore = newest_op_ref(&pool, "restore_block", block.as_str()).await;
+
+    revert_ops_inner(&pool, DEV, &mat, vec![restore, delete.clone()])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert!(!deleted_and_content_6051(&pool, &block).await.0);
+
+    let page_ids = [page.as_str(), "__all__"];
+    for page_id in page_ids {
+        restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            page_id.into(),
+            delete.device_id.clone(),
+            delete.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+        assert!(
+            deleted_and_content_6051(&pool, &block).await.0,
+            "{page_id}: in the trash at the target"
+        );
+    }
+    mat.shutdown();
+}
+
+/// An undo taken back from the History view puts its op in effect again, so the
+/// page undo takes that op next, not the one before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_page_group_takes_an_op_whose_undo_was_reverted() {
+    // Two ops of one millisecond would fall in one zero-width window.
+    agaric_store::db::distinct_now_ms();
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "v0").await;
+    for text in ["v1", "v2"] {
+        edit_block_inner(&pool, DEV, &mat, block.clone(), text.into())
+            .await
+            .unwrap();
+        settle(&mat).await;
+    }
+    let undo = async || {
+        let undone = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        undone[0].new_op_ref.clone()
+    };
+
+    let undone = undo().await;
+    revert_ops_inner(&pool, DEV, &mat, vec![undone])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert_eq!(text_of(&pool, &block).await.as_deref(), Some("v2"));
+
+    // The create and both edits, then one fewer per undo.
+    for (standing, text) in [(3, "v1"), (2, "v0")] {
+        assert_eq!(
+            find_undo_group_inner(&pool, page.as_str(), 0, 60_000)
+                .await
+                .unwrap(),
+            standing
+        );
+        undo().await;
+        assert_eq!(text_of(&pool, &block).await.as_deref(), Some(text));
+    }
+    mat.shutdown();
+}
+
+/// The positional undo takes the newest op that is still in effect: past one
+/// already undone, over one a redo brought back only once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_page_group_passes_over_ops_already_undone() {
+    // Two ops of one millisecond would fall in one zero-width window.
+    agaric_store::db::distinct_now_ms();
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "v0").await;
+    let edit = async |text: &str| {
+        edit_block_inner(&pool, DEV, &mat, block.clone(), text.into())
+            .await
+            .unwrap();
+        settle(&mat).await;
+    };
+    let undo = async || {
+        let undone = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        assert_eq!(undone.len(), 1, "one op per undo: {undone:?}");
+        (
+            undone[0].new_op_ref.clone(),
+            text_of(&pool, &block).await.unwrap(),
+        )
+    };
+    for text in ["v1", "v2", "v3"] {
+        edit(text).await;
+    }
+
+    assert_eq!(undo().await.1, "v2");
+    assert_eq!(undo().await.1, "v1");
+    edit("v4").await;
+    assert_eq!(undo().await.1, "v1", "the new edit goes first");
+    let (first_edit_undone, text) = undo().await;
+    assert_eq!(
+        text, "v0",
+        "then the oldest edit, the only one still standing"
+    );
+
+    redo_page_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        first_edit_undone.device_id,
+        first_edit_undone.seq,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    assert_eq!(text_of(&pool, &block).await.as_deref(), Some("v1"));
+    assert_eq!(
+        find_undo_group_inner(&pool, page.as_str(), 0, 60_000)
+            .await
+            .unwrap(),
+        2,
+        "the create and the redo stand"
+    );
+    assert_eq!(undo().await.1, "v0", "a redone edit is undone again");
+    let next = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert_eq!(
+        next.iter()
+            .map(|r| r.reversed_op_type.as_str())
+            .collect::<Vec<_>>(),
+        ["create_block"],
+        "and the edit it redid is not undone twice"
+    );
+    mat.shutdown();
 }

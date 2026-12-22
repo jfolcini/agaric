@@ -45,6 +45,7 @@ import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { openUrl } from '@/lib/open-url'
 import { __resetPlatformCacheForTests, isMac } from '@/lib/platform'
+import { overlayBackHandler } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useTabsStore } from '@/stores/tabs'
@@ -693,6 +694,13 @@ describe('BlockContextMenu', () => {
     fireEvent.pointerDown(document.body)
 
     expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it('Android’s Back closes the menu', () => {
+    const { props } = renderMenu()
+
+    expect(overlayBackHandler()).toBe(true)
+    expect(props.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('pressing Escape closes the menu', () => {

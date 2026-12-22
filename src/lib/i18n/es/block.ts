@@ -166,7 +166,7 @@ export const block: Record<string, string> = {
   'status.exportRefusedMessage_other':
     'Los cambios de los espacios {{spaces}} no llegan a tus otros dispositivos: sus datos de sincronización y sus bases de datos no coinciden en un bloque eliminado.',
   'status.exportRefusedHint':
-    'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric y vuelve a intentar cualquier cambio que aparezca en “Cambios de sincronización que no se han podido aplicar”, en Configuración › Sincronización y dispositivos. Si después de eso sigue aquí, informa de un error desde Ayuda.',
+    'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric. Si después de eso sigue aquí, informa de un error desde Ayuda.',
   'status.syncStatusTitle': 'Estado de la sincronización',
   'status.syncIdle': 'En reposo',
   'status.syncSyncing': 'Sincronizando...',

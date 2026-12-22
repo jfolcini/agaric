@@ -92,12 +92,7 @@ test('the month name and the year open their pickers, and a day picked after ope
     'true',
   )
   await expect(page.getByTestId('date-display')).toHaveText(
-    target.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
+    target.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )
 })
 

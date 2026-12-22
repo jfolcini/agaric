@@ -36,6 +36,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PageResponse, PageWithMetadataRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { openNewPageDialog } from '@/lib/overlay-events'
 import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
 import { LIST_PAGES_WITH_METADATA_LIMIT } from '@/lib/safe-limit'
 import { useSpaceStore } from '@/stores/space'
@@ -248,15 +249,7 @@ export function PagesTreeSection({
               node={child}
               depth={0}
               onNavigate={onNavigateToPage}
-              // PagesTreeSection intentionally does not surface
-              // create-under / delete affordances — those belong on
-              // PageBrowser where the full tree is the focus. The
-              // recursive renderer requires the callbacks, so we pass
-              // no-ops; the create button is still visible on
-              // namespace/hybrid rows but produces no side effect.
-              // (UX could be tightened by adding an `actions?: boolean`
-              // prop to PageTreeItem, but that's out of scope here.)
-              onCreateUnder={() => {}}
+              onCreateUnder={(path) => openNewPageDialog(`${path}/`)}
               filterText=""
               forceExpand={false}
             />

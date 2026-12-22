@@ -288,11 +288,10 @@ test.describe('View mode interactions @journal', () => {
     const count = await sections.count()
     expect(count).toBe(7)
 
-    // Date navigation should show week range (e.g., "Mar 24 - Mar 30, 2025")
+    // The date navigation shows the week's range, "Dec 21–27"; a week over New Year names both years.
     const dateDisplay = page.locator('[data-testid="date-display"]')
     await expect(dateDisplay).toBeVisible()
-    const weekText = await dateDisplay.textContent()
-    expect(weekText).toContain(' - ')
+    await expect(dateDisplay).toHaveText(/\d–/)
   })
 
   test('switching from daily to monthly shows full month', async ({ page }) => {

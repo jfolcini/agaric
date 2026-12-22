@@ -3,6 +3,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
+  emitMockEvent,
   expect,
   expect44,
   ipc,
@@ -108,6 +109,35 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
     await expect(activePopover(page)).toHaveText('Blocked by: Ship v2.0 release')
     // The tap opened the explanation, not the task's page.
     await expect(row).toBeVisible()
+  })
+
+  test('a blocked task whose new blocker is in another space drops the old one’s title', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const blockOn = (blocker: string) =>
+      ipc(page, 'set_property', {
+        blockId: FIX_LOGIN_BUG,
+        key: 'blocked_by',
+        value: { value_ref: blocker },
+      })
+    await blockOn(SHIP_RELEASE)
+    await navigateMobile(page, 'Agenda')
+    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Fix login bug' })
+    await expect(row.getByRole('button', { name: 'Blocked by: Ship v2.0 release' })).toBeVisible()
+
+    // As a sync would, while the agenda is open.
+    const elsewhere = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Vendor contract',
+      spaceId: SEED_IDS.SPACE_WORK,
+    })
+    await blockOn(elsewhere)
+    await emitMockEvent(page, 'block:properties-changed', {
+      block_id: FIX_LOGIN_BUG,
+      changed_keys: ['blocked_by'],
+    })
+    await expect(row.getByRole('button', { name: 'Blocked by another task' })).toBeVisible()
   })
 
   test('a tap on a footnote nothing defines says so', async ({ page }) => {

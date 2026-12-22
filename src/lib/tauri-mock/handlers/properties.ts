@@ -1206,7 +1206,11 @@ export const propertiesHandlers = {
       // Keep the mock block row in sync so downstream reads observe the set,
       // mirroring the per-key single handlers (todo_state/priority/…).
       b[key] = value
-      const op: Record<string, unknown> = { block_id: id, key }
+      const op: Record<string, unknown> = {
+        block_id: id,
+        key,
+        prior: valueFieldsOf({ [column]: prior }),
+      }
       // `null` → clear: emit no `value_*` field (single-row clear parity).
       if (value !== null) op[column] = value
       pushOp('set_property', op)

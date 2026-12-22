@@ -11,12 +11,12 @@
  *  - Confirming calls compactOpLog
  *  - Shows toast on success
  *  - Shows toast on error
- *  - Handles load error gracefully
+ *  - A failed load shows an error with Retry in the card
  *  - axe a11y audit
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -331,18 +331,46 @@ describe('CompactionCard', () => {
     })
   })
 
-  it('shows error toast when loading status fails', async () => {
-    stubCompaction({ get_compaction_status: () => Promise.reject(new Error('load failed')) })
+  it('a failed load says so in the card, once, and Retry loads the stats', async () => {
+    let failing = true
+    stubCompaction({
+      get_compaction_status: () =>
+        failing ? Promise.reject(new Error('load failed')) : defaultStatus,
+    })
+    const user = userEvent.setup()
+    const { container } = render(<CompactionCard />)
+    await user.click(screen.getByRole('button', { name: TITLE }))
 
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Failed to load compaction status')
+    expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(await axe(container)).toHaveNoViolations()
+
+    failing = false
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByTestId('compaction-total-ops')).toHaveTextContent('1500')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('a failed refresh after a compaction replaces the stats it made stale', async () => {
+    let compacted = false
+    stubCompaction({
+      get_compaction_status: () =>
+        compacted ? Promise.reject(new Error('load failed')) : defaultStatus,
+      compact_op_log_cmd: () => {
+        compacted = true
+        return { ops_deleted: 300 }
+      },
+    })
     const user = userEvent.setup()
     render(<CompactionCard />)
+    await expandCard(user)
+    await user.click(screen.getByRole('button', { name: 'Compact now' }))
+    await user.click(await screen.findByRole('button', { name: 'Compact' }))
 
-    // Expand to trigger visible loading
-    await user.click(screen.getByText(TITLE))
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to load compaction status')
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load compaction status')
+    expect(screen.queryByTestId('compaction-total-ops')).not.toBeInTheDocument()
   })
 
   it('logs warning when fetchStatus rejects', async () => {
@@ -363,9 +391,6 @@ describe('CompactionCard', () => {
         err,
       )
     })
-
-    // Regression guard — toast still fires.
-    expect(toast.error).toHaveBeenCalledWith('Failed to load compaction status')
   })
 
   it('logs error when handleCompact rejects', async () => {
