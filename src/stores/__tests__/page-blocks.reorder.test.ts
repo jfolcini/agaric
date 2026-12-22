@@ -141,7 +141,7 @@ describe('PageBlockStore', () => {
       const blockB = makeBlock({ id: 'B', position: 1 })
       store.setState({ blocks: [blockA, blockB] })
 
-      await store.getState().reorder('A', 0)
+      expect(await store.getState().reorder('A', 0)).toBe(true)
 
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
@@ -187,7 +187,7 @@ describe('PageBlockStore', () => {
     it('is no-op when blockId not found', async () => {
       store.setState({ blocks: [makeBlock({ id: 'A' })] })
 
-      await store.getState().reorder('NONEXISTENT', 0)
+      expect(await store.getState().reorder('NONEXISTENT', 0)).toBe(false)
 
       expect(mockedInvoke).not.toHaveBeenCalled()
     })

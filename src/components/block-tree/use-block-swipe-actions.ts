@@ -168,6 +168,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
 
       if (stateRef.current.closing) {
         if (Math.abs(dx) <= 10) return
+        // `currentX` stays at the start, so the release snaps the row back and acts on nothing.
         stateRef.current.swiping = true
         setTranslateX(Math.min(Math.max(dx, 0) - REVEAL_THRESHOLD, 0))
         return
@@ -227,11 +228,6 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
 
   const onTouchEnd = useCallback(() => {
     if (!stateRef.current.swiping) return
-
-    if (stateRef.current.closing) {
-      reset()
-      return
-    }
 
     // Read final delta from ref to avoid stale closure over translateX
     const dx = stateRef.current.currentX - stateRef.current.startX

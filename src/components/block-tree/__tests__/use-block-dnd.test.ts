@@ -498,6 +498,24 @@ describe('useBlockDnD', () => {
       expect(params.moveToParent).not.toHaveBeenCalled()
     })
 
+    it('counts the slot among the siblings of a nested block when there is no projection', () => {
+      const blocks = [
+        makeBlock({ id: 'P', depth: 0, parent_id: null }),
+        makeBlock({ id: 'A', depth: 1, parent_id: 'P' }),
+        makeBlock({ id: 'B', depth: 1, parent_id: 'P' }),
+      ]
+      const params = makeDefaultParams({ blocks, collapsedVisible: blocks })
+      mockedGetProjection.mockReturnValue(null as unknown as Projection)
+      const { result } = renderHook(() => useBlockDnD(params))
+      act(() => {
+        result.current.handleDragStart(makeDragStartEvent('A') as never)
+      })
+      act(() => {
+        result.current.handleDragEnd(makeDragEndEvent('A', 'B') as never)
+      })
+      expect(mockedComputeDropIndex).toHaveBeenLastCalledWith(blocks, 'P', 'B', 'A')
+    })
+
     it('still routes to reorder (slot append) when over target is unknown', () => {
       const blocks = [
         makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
@@ -1506,6 +1524,46 @@ describe('useBlockDnD', () => {
       expect(failed).toHaveBeenCalledOnce()
       expect(params.setFocused).not.toHaveBeenCalled()
     })
+
+    it.each([
+      { move: 'moveToParent', parentId: 'A', selectedBlockIds: [] },
+      { move: 'reorder', parentId: null, selectedBlockIds: [] },
+      { move: 'reorder', parentId: undefined, selectedBlockIds: [] },
+      { move: 'moveBlocks', parentId: null, selectedBlockIds: ['B', 'C'] },
+    ] as const)(
+      'logs which move threw: $move to $parentId',
+      async ({ move, parentId, ...rest }) => {
+        const err = new Error('move threw')
+        const params = makeDefaultParams({
+          selectedBlockIds: [...rest.selectedBlockIds],
+          [move]: vi.fn(async () => {
+            throw err
+          }),
+        })
+        mockedComputeSelectionRoots.mockReturnValue([...rest.selectedBlockIds])
+        // `undefined`: no projection at all, the fallback reorder.
+        mockedGetProjection.mockReturnValue(
+          parentId === undefined
+            ? (null as unknown as Projection)
+            : { depth: 0, parentId, maxDepth: 1, minDepth: 0 },
+        )
+        const { result } = renderHook(() => useBlockDnD(params))
+        await act(async () => {
+          result.current.handleDragStart(makeDragStartEvent('B') as never)
+        })
+        await act(async () => {
+          result.current.handleDragEnd(makeDragEndEvent('B', 'A') as never)
+        })
+
+        expect(params.setFocused).not.toHaveBeenCalled()
+        expect(mockedLoggerWarn).toHaveBeenCalledExactlyOnceWith(
+          'useBlockDnD',
+          `${move} failed after drag — focus cleared`,
+          { blockId: 'B' },
+          err,
+        )
+      },
+    )
 
     it('does NOT restore focus when moveToParent rejects', async () => {
       const blocks = [

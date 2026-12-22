@@ -80,6 +80,8 @@ let mockGetMarkdownReturn: string | null = null
  * after}` pair to drive the caret-split branch.
  */
 let mockSplitAtCaretReturn: { before: string; after: string } | null = null
+/** The text the mock editor's block was mounted with (`originalMarkdown`). */
+let mockOriginalMarkdown = ''
 /** The text the mock editor's block is stored as (`storedMarkdown`). */
 let mockStoredMarkdown: string | undefined
 const mockMount = vi.fn()
@@ -115,7 +117,9 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
         unmount: mockUnmount,
         // What the real handle holds before a mount: the flush classifies
         // `unmount()`'s content against it.
-        originalMarkdown: '',
+        get originalMarkdown() {
+          return mockOriginalMarkdown
+        },
         get storedMarkdown() {
           return mockStoredMarkdown
         },
@@ -614,6 +618,7 @@ beforeEach(() => {
   capturedOnSlashCommand = undefined
   capturedBlockKeyboardOpts = undefined
   capturedBlockKeyboardEditor = undefined
+  mockOriginalMarkdown = ''
   mockStoredMarkdown = undefined
   capturedOnSelect = undefined
   capturedBlockActions = undefined
@@ -4175,15 +4180,21 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
 
   // The conversion's write fails. `failFlush` fails the flush of the typed text
   // before it too, as a backend that is down does.
-  async function turnIntoAndFail(
-    failFlush: boolean,
-    whileWriting: () => void = () => {},
+  async function turnIntoAndFail({
+    failFlush = false,
+    whileWriting = () => {},
     typed = 'hello world',
-  ): Promise<void> {
+    editing = 'b1',
+  }: {
+    failFlush?: boolean
+    whileWriting?: () => void
+    typed?: string
+    editing?: string
+  } = {}): Promise<void> {
     stubBlockTree({
       edit_block: async (args) => {
         const { toText } = args as { toText: string }
-        if (toText === '# hello world') {
+        if (toText.startsWith('# ')) {
           whileWriting()
           throw new Error('backend rejected the write')
         }
@@ -4198,7 +4209,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     })
     pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
     useBlockStore.setState({ focusedBlockId: 'b1' })
-    mockActiveBlockId = 'b1'
+    mockActiveBlockId = editing
     mockUnmountReturn = typed
     mockStoredMarkdown = 'hello'
     mockGetMarkdownReturn = '# hello world'
@@ -4215,7 +4226,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   }
 
   it('Turn into gives the editor its text back when the write fails', async () => {
-    await turnIntoAndFail(false)
+    await turnIntoAndFail()
 
     expect(mockMount).toHaveBeenLastCalledWith('b1', 'hello world')
     // The flush saved that text.
@@ -4224,7 +4235,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
 
   it('Turn into keeps the typed text unsaved in the editor when its flush fails too', async () => {
     // The flush writes the text without its marker first; the editor gets both back.
-    await turnIntoAndFail(true, undefined, '- [ ] hello world')
+    await turnIntoAndFail({ failFlush: true, typed: '- [ ] hello world' })
 
     expect(mockMount).toHaveBeenLastCalledWith('b1', '- [ ] hello world')
     // Against the text the backend holds, so the next leave writes all of it.
@@ -4232,8 +4243,10 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   })
 
   it('a failed Turn into keeps what was typed on top of the converted text', async () => {
-    await turnIntoAndFail(false, () => {
-      mockGetMarkdownReturn = '# hello world, more'
+    await turnIntoAndFail({
+      whileWriting: () => {
+        mockGetMarkdownReturn = '# hello world, more'
+      },
     })
 
     expect(mockMount.mock.calls).toEqual([['b1', '# hello world']])
@@ -4241,12 +4254,85 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   })
 
   it('Turn into mounts nothing over a block the editor moved to meanwhile', async () => {
-    await turnIntoAndFail(false, () => {
-      mockActiveBlockId = 'b2'
+    await turnIntoAndFail({
+      whileWriting: () => {
+        mockActiveBlockId = 'b2'
+      },
     })
 
     expect(mockMount.mock.calls).toEqual([['b1', '# hello world']])
     expect(mockMarkCommitted).not.toHaveBeenCalled()
+  })
+
+  it('a failed Turn into puts the text back in an editor that moved onto the block meanwhile', async () => {
+    await turnIntoAndFail({
+      editing: 'b2',
+      whileWriting: () => {
+        mockActiveBlockId = 'b1'
+        mockGetMarkdownReturn = '# hello'
+      },
+    })
+
+    expect(mockUnmount).not.toHaveBeenCalled()
+    expect(mockMount.mock.calls).toEqual([['b1', 'hello']])
+    expect(mockMarkCommitted).toHaveBeenLastCalledWith('hello')
+  })
+
+  // The texts Turn into writes, on a tree that loaded `content` and holds `typed`.
+  async function textsWritten(content: string | null, typed: string | null, turned = 'b1') {
+    const written: string[] = []
+    stubBlockTree({
+      edit_block: async (args) => {
+        const { toText } = args as { toText: string }
+        written.push(toText)
+        return { ...makeBlockRow({ id: 'b1', content: toText }), op_refs: [] }
+      },
+    })
+    pageStore.setState({ blocks: [makeBlock({ id: 'b1', content })], loading: false })
+    useBlockStore.setState({ focusedBlockId: 'b1' })
+    mockActiveBlockId = 'b1'
+    mockOriginalMarkdown = content ?? ''
+    mockStoredMarkdown = content ?? ''
+    mockUnmountReturn = typed
+
+    const view = renderBlockTree()
+    await waitFor(() => {
+      expect(capturedBlockActions?.onTurnInto).toBeDefined()
+    })
+    await act(async () => {
+      await capturedBlockActions?.onTurnInto?.(turned, 'h1')
+    })
+    return { written, view }
+  }
+
+  it('Turn into keeps a property line the block was loaded with as text', async () => {
+    const { written } = await textsWritten('hello\nmood:: calm', 'hello world\nmood:: calm')
+    expect(written).toEqual(['hello world\nmood:: calm', '# hello world\nmood:: calm'])
+  })
+
+  it('Turn into converts a block with no content', async () => {
+    const { written } = await textsWritten(null, null)
+    expect(written).toEqual(['# '])
+  })
+
+  it('Turn into writes nothing for a block the tree no longer has', async () => {
+    const { written } = await textsWritten('hello', null, 'gone')
+    expect(written).toEqual([])
+  })
+
+  it('Turn into reads the page the tree shows now', async () => {
+    const { written, view } = await textsWritten('hello', null)
+    const nextPage = createPageBlockStore('PAGE_2')
+    nextPage.setState({ blocks: [makeBlock({ id: 'n1', content: 'next' })], loading: false })
+    view.rerender(
+      <PageBlockContext.Provider value={nextPage}>
+        <BlockTree />
+      </PageBlockContext.Provider>,
+    )
+    await act(async () => {
+      await capturedBlockActions?.onTurnInto?.('n1', 'h1')
+    })
+    expect(written).toEqual(['# hello', '# next'])
   })
 
   it('a Turn into that lands leaves the block the editor moved to meanwhile alone', async () => {
