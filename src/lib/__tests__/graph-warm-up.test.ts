@@ -8,7 +8,7 @@
 import { forceSimulation, type SimulationNodeDatum } from 'd3-force'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { applyGraphForces, WARM_UP_TICKS } from '@/lib/graph-forces'
+import { applyGraphForces, WARM_UP_TICKS, warmUp } from '@/lib/graph-forces'
 import {
   type NodeActions,
   renderGraphElements,
@@ -70,6 +70,17 @@ afterEach(() => {
   handle?.cleanup()
   handle = null
   vi.restoreAllMocks()
+})
+
+it.each([
+  { nodes: 500, ticks: WARM_UP_TICKS },
+  { nodes: 501, ticks: 60 },
+  { nodes: 1000, ticks: 30 },
+  { nodes: 7000, ticks: 5 },
+])('a warm-up of $nodes nodes runs $ticks ticks', ({ nodes, ticks }) => {
+  const tick = vi.fn()
+  warmUp({ alpha: () => 1, nodes: () => Array.from({ length: nodes }), tick })
+  expect(tick.mock.calls).toEqual([[ticks]])
 })
 
 describe('the main-thread fallback', () => {

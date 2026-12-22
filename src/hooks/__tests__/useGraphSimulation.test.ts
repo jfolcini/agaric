@@ -803,9 +803,9 @@ describe('useGraphSimulation', () => {
       })
     }
 
-    /** The transforms handed to d3-zoom, in order. */
-    function transformsApplied(): unknown[] {
-      const zoomInstance = vi.mocked(zoom).mock.results[0]?.value as {
+    /** The transforms handed to the d3-zoom of the nth setup, in order. */
+    function transformsApplied(setup = 0): unknown[] {
+      const zoomInstance = vi.mocked(zoom).mock.results[setup]?.value as {
         transform: { mock: { calls: unknown[][] } }
       }
       return zoomInstance.transform.mock.calls.map((c) => c[1])
@@ -902,6 +902,29 @@ describe('useGraphSimulation', () => {
         )
       },
     )
+
+    it('fits the first frame of a second fresh layout too', () => {
+      render(
+        React.createElement(Harness, {
+          nodes: makeNodes(),
+          edges: makeEdges(),
+          onResult: () => {},
+        }),
+      )
+      frame(SETTLED)
+
+      // The worker dies, and the fallback lays the graph out from nothing.
+      const worker = MockWorker.instances[0] as InstanceType<typeof MockWorker>
+      act(() => worker.dispatch('error', { type: 'error', error: new Error('boom') }))
+      const sim = vi.mocked(forceSimulation).mock.results[0]?.value as {
+        on: { mock: { calls: [string, () => void][] } }
+        nodes: { mockReturnValue: (nodes: unknown[]) => void }
+      }
+      sim.nodes.mockReturnValue(SETTLED)
+      expect(transformsApplied(1)).toEqual([])
+      sim.on.mock.calls.find(([event]) => event === 'tick')?.[1]()
+      expect(transformsApplied(1)).toEqual([fitTransform(SETTLED, 800, 600)])
+    })
 
     it('does not fit over a viewport kept from the last visit (#5434)', () => {
       const kept = zoomIdentity.translate(40, -25).scale(1.69)

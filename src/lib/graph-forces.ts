@@ -88,9 +88,20 @@ export function startAlpha(nodes: readonly SimulationNodeDatum[], keptSettled: b
  */
 export const WARM_UP_TICKS = 60
 
+/**
+ * Node moves the warm-up may spend. A tick costs about as much as the graph is
+ * large, and nothing is drawn until the last one, so a large graph gets fewer.
+ */
+const WARM_UP_NODE_TICKS = 30_000
+
 /** Run a layout that starts from nothing past its first, shapeless ticks. */
-export function warmUp(sim: { alpha: () => number; tick: (iterations: number) => unknown }): void {
-  if (sim.alpha() === 1) sim.tick(WARM_UP_TICKS)
+export function warmUp(sim: {
+  alpha: () => number
+  nodes: () => readonly unknown[]
+  tick: (iterations: number) => unknown
+}): void {
+  if (sim.alpha() !== 1) return
+  sim.tick(Math.min(WARM_UP_TICKS, Math.ceil(WARM_UP_NODE_TICKS / sim.nodes().length)))
 }
 
 // ── Types ────────────────────────────────────────────────────────────

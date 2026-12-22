@@ -90,6 +90,8 @@ test('the keyboard cursor of a list shows, and only once the keyboard moves it @
   const other = rows.and(page.locator('[aria-selected="false"]')).first()
   expect(await seen(cursor)).toEqual(await seen(other))
 
+  // The view focuses its search box, whose arrow keys are its own.
+  await page.locator('#main-content').focus()
   await page.keyboard.press('ArrowDown')
   await expect(page.locator(':root[data-list-cursor]')).toBeAttached()
   await expect(cursor).toHaveCount(1)
@@ -121,10 +123,33 @@ test('the current nav row, the chosen view and the selected tab stand out @setti
 
   // Keyboard focus on the selected tab is told from the selection alone.
   await page.keyboard.press('ArrowUp')
+  await expect(tab('Appearance')).toHaveAttribute('aria-selected', 'false')
+  await expect(page.getByRole('tab', { selected: true })).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(tab('Appearance')).toBeFocused()
   await expect(tab('Appearance')).toHaveAttribute('aria-selected', 'true')
   expect(await seen(tab('Appearance'))).not.toEqual(selected)
+})
+
+test('only the chosen view of the journal is marked, not the others underlined @journal', async ({
+  page,
+}) => {
+  const other = await seen(page.getByRole('tab', { name: 'Weekly view' }))
+  expect(other.border.split(' ')).toEqual([expect.any(String), other.fill])
+  await expectApart(
+    page.getByRole('tab', { name: 'Daily view' }),
+    page.getByRole('tab', { name: 'Weekly view' }),
+  )
+})
+
+test('the current choice of a menu stands out @journal', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  await page.getByRole('button', { name: 'View', exact: true }).click()
+  const menu = page.getByRole('dialog', { name: 'View' })
+  await expectApart(
+    menu.locator('button[aria-current="true"]').first(),
+    menu.locator('button:not([aria-current])').first(),
+  )
 })
 
 test('the highlighted row of the slash menu stands out @editor', async ({ page }) => {

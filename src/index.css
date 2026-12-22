@@ -3497,7 +3497,8 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   .list-cursor::before {
     background-color: Highlight;
   }
-  /* A transparent border is forced to the text colour like any other. */
+  /* A transparent border is forced to the text colour like any other, which
+     would underline every tab but the chosen one. */
   [role='tab'][aria-selected='false'] {
     border-color: Canvas;
   }

@@ -12,8 +12,13 @@ A sweep of checked defects in how the app looks and what a screen reader hears. 
 - **Names.** A block's handle and checkbox are named with the block's text, a result list by its page, and the page title is a heading.
 - **Graph.** A fresh layout is fitted at its first frame, and again when it settles unless the view was moved.
 
+## Review
+
+One reviewer, five findings, all fixed: two tests in `forced-colors.spec.ts` raced with focus (the Pages search box takes the arrow keys, and two arrows were sent back to back); the checkbox's name in an embed, the reset of the early fit and two forced-colours rules had no test; and the graph's warm-up grew with the graph, so it now has a budget of node moves.
+
 ## Traps
 
+- Under forced colours a transparent border is painted in the text colour. Without the rule on unselected tabs, every tab but the chosen one is underlined.
 - A block's handle named by its row wrapper took in an attachment's preview, buttons included. The name's target is the text element alone, static or edited. `getByRole('button', { name: 'Italic' })` matches substrings, so a spec that types a control's name into a block needs `exact`.
 - `theme-contrast.test.ts` had read the wrong high-contrast block and lacked the failing pairs. It now reads the selectors it claims to.
 - Forcing colours keeps a fill's alpha, so two computed strings differ where the eye sees one colour. `forced-colors.spec.ts` lays each colour over the ground before it compares.
