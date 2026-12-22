@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  centerOf,
   chooseSelectOption,
   expect,
   ipc,
@@ -321,5 +322,50 @@ test.describe('Graph view happy paths @graph', () => {
 
     await page.keyboard.press('Enter')
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
+  })
+})
+
+test.describe('Graph view under two fingers @graph @mobile', () => {
+  test.use({ hasTouch: true })
+
+  test('a node dropped while another is still dragged goes back into the layout', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openGraph(page)
+    await settledTransform(page)
+    const dot = (label: string) => node(page, label).locator('circle:not(.hit-area)')
+    const first = await centerOf(dot('Quick Notes'), 'Quick Notes')
+    const second = await centerOf(dot('Projects'), 'Projects')
+    const carried = { x: first.x + 150, y: first.y + 100 }
+
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      fingers: Array<{ x: number; y: number; id: number }>,
+    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers })
+    await touch('touchStart', [{ ...first, id: 0 }])
+    await touch('touchStart', [
+      { ...first, id: 0 },
+      { ...second, id: 1 },
+    ])
+    await touch('touchMove', [
+      { ...carried, id: 0 },
+      { x: second.x - 40, y: second.y, id: 1 },
+    ])
+    await expect
+      .poll(async () => {
+        const now = await centerOf(dot('Quick Notes'), 'Quick Notes')
+        return Math.hypot(now.x - carried.x, now.y - carried.y)
+      })
+      .toBeLessThan(2)
+    // Its place in the graph, which a pan or a zoom of the view leaves alone.
+    const dropped = (await node(page, 'Quick Notes').getAttribute('transform')) ?? ''
+    // Listed on `touchEnd`: the finger that lifts.
+    await touch('touchEnd', [{ ...carried, id: 0 }])
+    await touch('touchEnd', [])
+    await cdp.detach()
+
+    await expect(node(page, 'Quick Notes')).not.toHaveAttribute('transform', dropped)
   })
 })
