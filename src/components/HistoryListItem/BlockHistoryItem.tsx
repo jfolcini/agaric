@@ -39,6 +39,7 @@ import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { entryKey } from '@/hooks/useHistorySelection'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -71,7 +72,7 @@ export interface BlockHistoryItemProps {
   /**
    * Parent-owned ref attached to the expanded row's `Restore`
    * button so `HistoryPanel` can move DOM focus to it whenever
-   * `expandedSeq` changes via keyboard navigation. Only attached when
+   * `expandedKey` changes via keyboard navigation. Only attached when
    * `isExpanded` is true — collapsed rows never own this ref. The "focus
    * follows state" invariant keeps `↓`/`↑`/`Enter` deterministic: the
    * focused element is always the actionable row, so the row-level
@@ -210,7 +211,7 @@ export function BlockHistoryItem({
     <li
       data-testid={`block-history-item-${index}`}
       data-block-history-item
-      data-seq={entry.seq}
+      data-entry-key={entryKey(entry)}
       className={cn(
         'flex flex-col gap-1.5 px-2 py-2 border-b border-border/20',
         isRestorable && 'hover:bg-accent/20',

@@ -14,8 +14,10 @@
  *    surfaces the inline-blocked hint paragraph.
  *  - `emptiness === null` (probe in flight or failed) keeps Delete
  *    disabled but does NOT show the inline hint.
- *  - `emptiness === true` (empty) enables Delete; clicking opens the
- *    confirmation dialog.
+ *  - `emptiness === true` (no live page) enables Delete; clicking counts
+ *    the space's Trash, then opens the confirmation dialog. Trash lists the
+ *    items of a live space, so the delete strands them: the dialog says how
+ *    many, and does not open while the count fails.
  *  - On `delete_block` IPC failure a `space.deleteFailed` toast fires
  *    and the dialog stays open (recoverable).
  */
@@ -31,6 +33,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { requireActiveScope } from '@/lib/space-scope'
 
 const LOG_MODULE = 'components/settings/SpacesTab/SpaceDeleteButton'
 
@@ -58,6 +61,18 @@ export function SpaceDeleteButton({
 }: SpaceDeleteButtonProps): React.JSX.Element {
   const { t } = useTranslation()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [trashCount, setTrashCount] = useState(0)
+
+  const handleDeleteClick = useCallback(async () => {
+    try {
+      setTrashCount(unwrap(await commands.countTrash(requireActiveScope(spaceId))))
+    } catch (err) {
+      logger.error(LOG_MODULE, 'trash count failed', { spaceId }, err)
+      notify.error(t('space.deleteFailed'))
+      return
+    }
+    setConfirmOpen(true)
+  }, [spaceId, t])
 
   const handleDeleteConfirm = useCallback(async () => {
     try {
@@ -96,7 +111,7 @@ export function SpaceDeleteButton({
           variant="ghost"
           size="icon-sm"
           aria-label={t('space.deleteSpaceLabel')}
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => void handleDeleteClick()}
         >
           <Trash2 />
         </Button>
@@ -124,10 +139,12 @@ export function SpaceDeleteButton({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         titleKey="space.deleteConfirmTitle"
-        descriptionKey="space.deleteConfirmDescription"
+        descriptionKey={
+          trashCount > 0 ? 'space.deleteConfirmTrashDescription' : 'space.deleteConfirmDescription'
+        }
         cancelKey="space.cancelLabel"
         confirmKey="action.delete"
-        values={{ name: spaceName }}
+        values={{ name: spaceName, count: trashCount }}
         variant="destructive"
         onConfirm={handleDeleteConfirm}
       />
