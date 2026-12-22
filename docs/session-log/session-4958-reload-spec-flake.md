@@ -16,7 +16,7 @@ The spec waits until " one" is stored before it sends the event. The next commit
 
 **Not changed**
 
-- The tests that reload under an unsaved key (selection and undo history, "a dirty editor keeps…", "a dirty editor's save keeps…") have the same window, and three of the four tried fail in it when the event is held back to just before the commit. They send the event right after the key, so only a stall of nearly the whole debounce would get them there. Their subject is a key not saved yet, so a commit in that window breaks what they test, and accepting a second read would hide it.
+- The tests that reload under an unsaved key (selection and undo history, "a dirty editor keeps…", "a dirty editor's save keeps…") have the same window, and three of the four tried fail in it when the event is held back to just before the commit. They send the event right after the key, so only a stall of nearly the whole debounce would get them there. Their subject is a key not saved yet, so accepting a second read there would hide a commit in that window. One such red is a real bug, found by the independent review and reproduced here: leaving the block while its idle commit is unanswered overwrites the peer's edit (#7625).
 - No other spec counts the loads of a page it reloads.
 
 **Loops, on the bridge**
