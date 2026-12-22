@@ -11,8 +11,8 @@ use agaric_store::db::MAX_SQL_PARAMS;
 use super::RecoveryReport;
 use super::draft_recovery::recover_single_draft;
 use super::replay::{
-    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, heal_orphaned_apply_cursor,
-    replay_unmaterialized_ops,
+    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, flag_other_devices_ops_as_replicated,
+    heal_orphaned_apply_cursor, replay_unmaterialized_ops,
 };
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,7 @@ pub async fn recover_at_boot(
     let replay_report = if saved_rows_hold_every_op {
         fan_out_ops_past_the_cursor(pool, materializer).await
     } else {
-        heal_and_replay(pool, materializer).await
+        heal_and_replay(pool, device_id, materializer).await
     };
     // Whether every local op is now in an engine, and so in a saved row.
     let mut every_op_applied = !replay_report
@@ -170,6 +170,12 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     run_attachment_backfills(pool, materializer).await;
 
+    // An op the replay or a draft write-back left out has no other record,
+    // so this session's snapshot passes must not record coverage past it. A
+    // parked op has its retry-queue row.
+    if !every_op_applied {
+        registry.boot_left_ops_out();
+    }
     // From here on boot may build the engines from their saved rows,
     // unless an op is in the log and in no engine: the replay or a draft
     // write-back did not finish, or an op that exhausted its retries is parked.
@@ -208,7 +214,18 @@ pub async fn recover_at_boot(
 
 /// The boot of a vault whose engines are its snapshots alone: heal the apply
 /// cursor, then replay the op log past it into the engines.
-async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> super::ReplayReport {
+async fn heal_and_replay(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+) -> super::ReplayReport {
+    // Before the replay, which refuses a log that holds another device's
+    // unflagged ops. Non-fatal like the steps below: when it fails the replay
+    // still refuses, and says so in the report.
+    if let Err(e) = flag_other_devices_ops_as_replicated(pool, device_id).await {
+        tracing::warn!(error = %e, "recovery: could not flag other devices' ops as replicated");
+    }
+
     // -----------------------------------------------------------------
     // Step 1: self-heal an orphaned apply cursor BEFORE the replay
     // walk. If the persisted Loro snapshot (`loro_doc_state`) is empty
@@ -217,16 +234,16 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // edit/move to fail "block not found". Resetting the cursor to 0
     // makes the replay below rebuild the engine from the full op-log.
     // Non-fatal: a failure here is logged and boot continues (the replay
-    // step still runs from whatever cursor survives).
+    // step still runs from whatever cursor survives). That replay may start
+    // past ops no engine holds, so the failure is a replay error: the boot
+    // is reported degraded and the next one replays again.
     // -----------------------------------------------------------------
-    match heal_orphaned_apply_cursor(pool).await {
-        // Silent here: the heal announces its own rewind, with the readings
-        // this call site lacks.
-        Ok(_) => {}
-        Err(e) => {
-            tracing::warn!(error = %e, "recovery: cursor self-heal check failed — continuing");
-        }
-    }
+    // Silent on success: the heal announces its own rewind, with the readings
+    // this call site lacks.
+    let heal_error = heal_orphaned_apply_cursor(pool).await.err().map(|e| {
+        tracing::warn!(error = %e, "recovery: cursor self-heal failed — continuing");
+        format!("cursor heal failed: {e}")
+    });
 
     // -----------------------------------------------------------------
     // Step 1.5: replay unmaterialized ops before draft recovery.
@@ -250,7 +267,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // they arrive inside `Ok(report)` as "reproject degraded (…)" entries
     // (ops applied, cursor advanced, only that group's positions stale).
     // -----------------------------------------------------------------
-    match replay_unmaterialized_ops(pool, materializer).await {
+    let mut report = match replay_unmaterialized_ops(pool, materializer).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = %e, "op-log replay failed — continuing with draft recovery");
@@ -260,7 +277,9 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
                 replay_errors: vec![format!("replay aborted: {e}")],
             }
         }
-    }
+    };
+    report.replay_errors.splice(0..0, heal_error);
+    report
 }
 
 /// The boot sync-inbox replay, bracketed by the quarantine census.

@@ -53,15 +53,14 @@ test.describe('Pages view — namespace indentation @pages', () => {
     await openPagesView(page)
 
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
-    // The title button, where a flat row's content begins.
-    const flatContent = flatRow.locator('.page-browser-item')
+    // Where a flat row's content begins: its button covers the row's padding too.
     const flatTitle = flatRow.locator('.page-browser-item-title')
     const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
     const nestedTitle = page.locator(
       `[data-page-tree-row] span[data-page-title="${NAMESPACED_PAGE}"]`,
     )
 
-    await expect(flatContent).toBeVisible()
+    await expect(flatTitle).toBeVisible()
     await expect(namespaceRoot).toBeVisible()
     await expect(nestedTitle).toBeVisible()
 
@@ -69,8 +68,8 @@ test.describe('Pages view — namespace indentation @pages', () => {
     // their content starts at the same x. Both sit at the row's padding;
     // the tolerance is for subpixel layout only.
     const rootLeft = await leftEdge(namespaceRoot)
-    const flatContentLeft = await leftEdge(flatContent)
-    expect(Math.abs(rootLeft - flatContentLeft)).toBeLessThanOrEqual(1)
+    const flatTitleLeft = await leftEdge(flatTitle)
+    expect(Math.abs(rootLeft - flatTitleLeft)).toBeLessThanOrEqual(1)
 
     // A page INSIDE the namespace is one level deeper than a top-level
     // page, and must read that way. This is the assertion the bug broke:
@@ -108,19 +107,18 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
     await openPagesView(page)
 
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
-    const flatContent = flatRow.locator('.page-browser-item')
     const flatTitle = flatRow.locator('.page-browser-item-title')
     const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
     const nestedTitle = page.locator(
       `[data-page-tree-row] span[data-page-title="${NAMESPACED_PAGE}"]`,
     )
 
-    await expect(flatContent).toBeVisible()
+    await expect(flatTitle).toBeVisible()
     await expect(namespaceRoot).toBeVisible()
     await expect(nestedTitle).toBeVisible()
 
     expect(
-      Math.abs((await leftEdge(namespaceRoot)) - (await leftEdge(flatContent))),
+      Math.abs((await leftEdge(namespaceRoot)) - (await leftEdge(flatTitle))),
     ).toBeLessThanOrEqual(1)
 
     const nestedInset = (await leftEdge(nestedTitle)) - (await leftEdge(flatTitle))
@@ -138,9 +136,9 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
     await openPagesView(page)
 
     const flatRow = page.locator(`[data-page-item]:has-text("${FLAT_PAGE}")`)
-    const flatContent = flatRow.locator('.page-browser-item')
+    const flatTitle = flatRow.locator('.page-browser-item-title')
     const namespaceRoot = page.getByRole('button', { name: 'Toggle work namespace' })
-    await expect(flatContent).toBeVisible()
+    await expect(flatTitle).toBeVisible()
 
     // A long press is the phone's way into selection mode.
     await flatRow.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 })
@@ -149,7 +147,7 @@ test.describe('Pages view — namespace indentation on a phone @pages @mobile', 
     await expect(flatRow.getByRole('checkbox')).toBeVisible()
 
     expect(
-      Math.abs((await leftEdge(namespaceRoot)) - (await leftEdge(flatContent))),
+      Math.abs((await leftEdge(namespaceRoot)) - (await leftEdge(flatTitle))),
     ).toBeLessThanOrEqual(1)
   })
 })

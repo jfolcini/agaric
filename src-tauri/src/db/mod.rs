@@ -29,3 +29,5 @@ pub(crate) use recovery::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) mod upgrade_tests;

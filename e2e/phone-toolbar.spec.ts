@@ -177,6 +177,46 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
   })
 })
 
+test.describe('closing a toolbar menu on a phone @editor @mobile', () => {
+  const phone = devices['Pixel 7']
+  test.use({
+    viewport: phone.viewport,
+    hasTouch: phone.hasTouch,
+    isMobile: phone.isMobile,
+    deviceScaleFactor: phone.deviceScaleFactor,
+    userAgent: phone.userAgent,
+  })
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  // The table grid opens over More's sheet, and one tap outside closes both.
+  for (const path of [['More'], ['Turn into'], ['Format'], ['More', 'Insert table']]) {
+    test(`${path.join(', ')}: what is typed after closing it goes on in the block`, async ({
+      page,
+    }) => {
+      const [id] = await seedPage(page, 'Phone menus', ['first'])
+      await openPageMobile(page, 'Phone menus')
+      const editor = await focusBlockById(page, id as string)
+      await page.keyboard.press('Control+a')
+      await page.keyboard.type('a')
+
+      const menus = page.locator('[data-slot="sheet-content"], [data-slot="popover-content"]')
+      for (const [i, name] of path.entries()) {
+        const bar = i === 0 ? toolbar(page) : menus.last()
+        await bar.getByRole('button', { name, exact: true }).tap()
+        await expect(menus).toHaveCount(i + 1)
+      }
+      await page.touchscreen.tap(200, 20)
+      await expect(menus).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await page.keyboard.type('b')
+      await expect(editor).toHaveText('ab')
+    })
+  }
+})
+
 test.describe('the toolbar with a fine pointer @editor', () => {
   test('carries no Indent or Outdent button, on the bar or behind More', async ({ page }) => {
     await waitForBoot(page)

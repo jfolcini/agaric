@@ -77,4 +77,14 @@ describe('domMatchesIn', () => {
     expect(match?.endNode?.nodeValue).toBe('tail')
     expect(match?.end).toBe(4)
   })
+
+  it('matches in a row whose page is aria-hidden, as an open sheet leaves it', () => {
+    const page = document.createElement('div')
+    page.setAttribute('aria-hidden', 'true')
+    page.innerHTML =
+      '<div data-row><span aria-hidden="true">needle</span>a <strong>needle</strong></div>'
+    const row = page.querySelector('[data-row]') as Element
+    const matches = domMatchesIn(row, compile('needle'))
+    expect(matches.map((m) => m.node.parentElement?.tagName)).toEqual(['STRONG'])
+  })
 })

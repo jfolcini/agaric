@@ -8,15 +8,17 @@
  * happy-path render.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
 import { TagsModeBody } from '@/components/palette/TagsModeBody'
 import { Command, CommandList } from '@/components/ui/command'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
@@ -34,9 +36,12 @@ const mockNotify = vi.mocked(notify)
 // `{ kind: 'cancelled' }`, so a bare Error takes the real-failure path.
 const realFailure = new Error('search backend down')
 
-function renderBody(onEscalate: (query: string) => void = vi.fn()) {
+function renderBody(
+  onEscalate: (query: string) => void = vi.fn(),
+  currentSpaceId: string | null = 'space-1',
+) {
   // The search effect only fires once the space store is ready.
-  useSpaceStore.setState({ currentSpaceId: 'space-1', isReady: true })
+  useSpaceStore.setState({ currentSpaceId, isReady: true })
   const t = ((key: string) => key) as never
   // TagsModeBody renders cmdk `CommandGroup`/`CommandItem`/`CommandEmpty`
   // primitives, which sit in the palette's `Command` root and its listbox.
@@ -98,6 +103,85 @@ describe('TagsModeBody', () => {
     renderBody()
     await waitFor(() => {
       expect(mockNotify.error).toHaveBeenCalled()
+    })
+    expect(screen.getByTestId('palette-tags-empty')).toBeInTheDocument()
+  })
+
+  it('shows the welcome text when there is no space to search', () => {
+    renderBody(vi.fn(), null)
+    expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsWelcomeEmpty')
+    expect(mockSearch).not.toHaveBeenCalled()
+  })
+
+  describe('while a newer query is on its way', () => {
+    type SearchPage = Awaited<ReturnType<typeof searchBlocks>>
+    const found = (...names: string[]) =>
+      ({ items: names.map((name) => ({ id: name, content: name })) }) as unknown as SearchPage
+
+    /** Settles the search the typed query starts, once `resolve` is called for it. */
+    function deferSearches(): Map<string, (page: SearchPage) => void> {
+      const pending = new Map<string, (page: SearchPage) => void>()
+      mockSearch.mockImplementation(
+        ({ query }) => new Promise((resolve) => pending.set(query, resolve)),
+      )
+      return pending
+    }
+    async function typeAndWait(query: string, ms: number): Promise<void> {
+      act(() => useCommandPaletteStore.getState().setQuery(query))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    }
+    const rowNames = () => screen.queryAllByRole('option').map((row) => row.textContent)
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      useCommandPaletteStore.setState({ query: '' })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      useCommandPaletteStore.setState({ query: '' })
+    })
+
+    it('keeps only the rows the typed text is in, and says "none" only once it is answered', async () => {
+      const pending = deferSearches()
+      renderBody()
+      expect(screen.queryByTestId('palette-tags-empty')).not.toBeInTheDocument()
+      await typeAndWait('wor', PALETTE_DEBOUNCE_MS)
+      const answer = found('work', 'Homework')
+      answer.items.push({ id: 'unnamed', content: null } as (typeof answer.items)[number])
+      await act(async () => pending.get('wor')?.(answer))
+      expect(rowNames()).toEqual(['work', 'Homework', 'palette.tagsUnnamed'])
+
+      await typeAndWait('e', 0)
+      expect(rowNames()).toEqual(['Homework'])
+
+      await typeAndWait('zeb', 0)
+      expect(rowNames()).toEqual([])
+      expect(screen.queryByTestId('palette-tags-empty')).not.toBeInTheDocument()
+      await typeAndWait('zeb', PALETTE_DEBOUNCE_MS)
+      expect(screen.queryByTestId('palette-tags-empty')).not.toBeInTheDocument()
+
+      await act(async () => pending.get('zeb')?.(found()))
+      expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsNoResults')
+    })
+
+    it('lists what the search answered even where the typed text is not in the name', async () => {
+      const pending = deferSearches()
+      renderBody()
+      await typeAndWait('work OR home', PALETTE_DEBOUNCE_MS)
+      await act(async () => pending.get('work OR home')?.(found('work', 'home')))
+      expect(rowNames()).toEqual(['work', 'home'])
+    })
+
+    it('ignores an older answer that arrives after the newer one', async () => {
+      const pending = deferSearches()
+      renderBody()
+      await typeAndWait('wor', PALETTE_DEBOUNCE_MS)
+      await typeAndWait('work', PALETTE_DEBOUNCE_MS)
+      await act(async () => pending.get('work')?.(found('work')))
+      await act(async () => pending.get('wor')?.(found('work', 'worry')))
+      expect(rowNames()).toEqual(['work'])
     })
   })
 })

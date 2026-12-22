@@ -234,6 +234,21 @@ describe('PageRow', () => {
     expect(onSelect).toHaveBeenCalledWith('p', 'Hi')
   })
 
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])(
+    'a click on the title with %s held selects the page instead of opening it',
+    (modifier) => {
+      const onToggleMultiSelect = vi.fn()
+      const onSelect = vi.fn()
+      render(
+        <PageRow {...baseProps({ pageId: 'p', title: 'Hi', onToggleMultiSelect, onSelect })} />,
+      )
+      fireEvent.click(screen.getByText('Hi'), { [modifier]: true })
+      expect(onToggleMultiSelect).toHaveBeenCalledTimes(1)
+      expect(onToggleMultiSelect.mock.calls[0]?.[0]).toBe('p')
+      expect(onSelect).not.toHaveBeenCalled()
+    },
+  )
+
   describe('opening the page in a background tab', () => {
     beforeEach(() => {
       useTabsStore.setState({
@@ -316,7 +331,7 @@ describe('PageRow', () => {
       ).not.toHaveClass('hidden')
     })
 
-    it('a long press selects the row, and its release opens nothing', () => {
+    it('a long press selects the row, and its release makes no click', () => {
       vi.useFakeTimers()
       const onToggleMultiSelect = vi.fn()
       const onSelect = vi.fn()
@@ -329,10 +344,15 @@ describe('PageRow', () => {
         vi.advanceTimersByTime(DEFAULT_LONG_PRESS_DELAY)
       })
       fireEvent.pointerUp(title)
-      fireEvent.click(title)
+      // `false`: the browser is told to send no click after this touch.
+      expect(fireEvent.touchEnd(title)).toBe(false)
       expect(onToggleMultiSelect).toHaveBeenCalledTimes(1)
       expect(onToggleMultiSelect.mock.calls[0]?.[0]).toBe('p')
       expect(onSelect).not.toHaveBeenCalled()
+      // The next press is a tap again.
+      fireEvent.pointerDown(title, { clientX: 10, clientY: 10 })
+      fireEvent.pointerUp(title)
+      expect(fireEvent.touchEnd(title)).toBe(true)
     })
 
     it('a short tap opens the page', () => {

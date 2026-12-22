@@ -157,8 +157,9 @@ async fn apply_records_in_one_tx(
             Ok(effects)
         }
         Err(e) => {
-            drop(tx); // roll back the SQL projection before rewinding the engines
+            // As in `apply_op_with_mode`: rewound before the lock is released.
             pending.revert();
+            drop(tx);
             Err(e)
         }
     }

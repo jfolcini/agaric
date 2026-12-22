@@ -18,7 +18,11 @@ import type {
   UnfitValueReplacement,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
-import { CANVAS_EDGE_KEY_PREFIX, INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import {
+  CANVAS_EDGE_KEY_PREFIX,
+  INTERNAL_PROPERTY_KEYS,
+  isInternalPropertyKey,
+} from '@/lib/block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   REPEAT_RULE_BOUNDS,
@@ -83,6 +87,7 @@ import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
   allOrNothing,
   appSettings,
+  blockTags,
   blocks,
   type MockOpLogEntry,
   opLog,
@@ -284,19 +289,26 @@ function setSpaceProperty(
  * (`handle_recurrence_in_tx`). The backend writes it all in one transaction,
  * so the occurrence is read before the first write: a rule that cannot advance
  * refuses the whole write. The batch writers skip the occurrence, as the
- * backend's do. `repeatNeedsDate`: a repeat with no date to shift made none.
+ * backend's do. The edge into CANCELLED ends the series, unless `skipOccurrence`
+ * makes the next occurrence, which a DONE task may have already.
+ * `repeatNeedsDate`: a repeat with no date to shift made none.
  */
 function writeTodoState<R>(
   blockId: string,
   toState: string | null,
   write: (fromState: string | null) => R,
+  skipOccurrence = false,
 ): { result: R; repeatNeedsDate: boolean } {
   const fromState = (blocks.get(blockId)?.['todo_state'] as string | null | undefined) ?? null
-  const next = toState === 'DONE' && fromState !== 'DONE' ? nextOccurrence(blockId) : null
+  const skips = toState === 'CANCELLED' && skipOccurrence
+  const advances =
+    toState === 'DONE' || (skips && (fromState !== 'DONE' || !occurrenceMadeFrom(blockId)))
+  const next = advances && fromState !== toState ? nextOccurrence(blockId) : null
   const result = write(fromState)
   writeTaskStampTransitions(blockId, fromState, toState)
   if (next === NEEDS_DATE) return { result, repeatNeedsDate: true }
   if (next !== null) createOccurrence(next)
+  if (toState === 'CANCELLED' && fromState !== toState && !skipOccurrence) endSeries([blockId])
   return { result, repeatNeedsDate: false }
 }
 
@@ -328,7 +340,8 @@ const NEEDS_DATE = 'needs-date'
  * and `remaining_repeat_bounds`: null when the block has no `repeat` rule or
  * an end condition fires, {@link NEEDS_DATE} when it has neither date. `repeat-until`
  * is checked against the shifted due date, else the scheduled one, and only when
- * there is one; one that is not a `YYYY-MM-DD` date ends the chain.
+ * there is one; one that is not a `YYYY-MM-DD` date ends the chain. Null too when
+ * the series already has an open task on that date.
  */
 function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null {
   const props = properties.get(blockId)
@@ -346,14 +359,94 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
   const seq = read('repeat-seq', 'value_num') as number | null
   if (count !== null && Math.trunc(seq ?? 0) >= Math.trunc(count)) return null
   if (original['due_date'] == null && original['scheduled_date'] == null) return NEEDS_DATE
-  const originId = (read('repeat-origin', 'value_ref') as string | null) ?? blockId
+  if (seriesHasOpenTaskOn(blockId, reference)) return null
+  const originId = seriesOrigin(blockId)
   return { original, rule, due, scheduled, until, count, seq, originId }
 }
+
+/** `series_origin`: the first task of the series `blockId` belongs to. */
+function seriesOrigin(blockId: string): string {
+  return (
+    (properties.get(blockId)?.get('repeat-origin')?.['value_ref'] as string | null | undefined) ??
+    blockId
+  )
+}
+
+/** The date an occurrence is told apart by: its due date, else its scheduled one. */
+function dateOf(block: Record<string, unknown>): string | null {
+  return ((block['due_date'] ?? block['scheduled_date']) as string | null | undefined) ?? null
+}
+
+const isOpenTask = (block: Record<string, unknown>): boolean =>
+  block['todo_state'] === 'TODO' || block['todo_state'] === 'DOING'
+
+const CLOSED_STATES: ReadonlySet<unknown> = new Set(['DONE', 'CANCELLED'])
+
+/** `series_has_open_task_on`: whether the series of `blockId` has an open task on `date`. */
+function seriesHasOpenTaskOn(blockId: string, date: string | null): boolean {
+  const originId = seriesOrigin(blockId)
+  return [...blocks.values()].some(
+    (b) =>
+      b['deleted_at'] == null &&
+      isOpenTask(b) &&
+      dateOf(b) === date &&
+      seriesOrigin(b['id'] as string) === originId,
+  )
+}
+
+/** `next_occurrences`, for one task: the occurrence made from it, if it repeats and has one. */
+function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
+  if (!properties.get(id)?.has('repeat')) return undefined
+  const originId = seriesOrigin(id)
+  // `blocks` holds them in the order they were made, which is the id order.
+  return [...blocks.values()].find(
+    (b) =>
+      (b['id'] as string) > id &&
+      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
+      (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
+  )
+}
+
+/**
+ * `end_series_in_tx`: the open occurrence made from each repeating task of
+ * `cancelled` goes to the Trash.
+ */
+function endSeries(cancelled: string[]): void {
+  // All are read before the first goes.
+  for (const next of cancelled.map(occurrenceMadeFrom)) {
+    if (next !== undefined && next['deleted_at'] == null && isOpenTask(next)) {
+      blocksHandlers.delete_block({ blockId: next['id'] })
+    }
+  }
+}
+
+/**
+ * `copy_tags` and `copy_properties`: the live tags, the priority and the
+ * properties of `original`, but the keys the app keeps for itself.
+ */
+function copyTagsAndProperties(original: Record<string, unknown>, id: string): void {
+  const from = original['id'] as string
+  const tags = [...(blockTags.get(from) ?? [])]
+    .filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
+    .toSorted(compareUtf8Bytes)
+  blockTags.set(id, new Set(tags))
+  for (const tagId of tags) pushOp('add_tag', { block_id: id, tag_id: tagId })
+  const priority = (original['priority'] as string | null | undefined) ?? null
+  if (priority !== null) setReservedColumnProperty(id, 'priority', 'value_text', priority, null)
+  const rows = [...(properties.get(from)?.values() ?? [])]
+    .filter(({ key }) => !isInternalPropertyKey(key as string) && !REPEAT_BOUNDS.has(key as string))
+    .toSorted((x, y) => compareUtf8Bytes(x['key'] as string, y['key'] as string))
+  for (const row of rows) writePropertyRow(id, row['key'] as string, typedValueOf(row))
+}
+
+/** The bounds `copy_repeat_bounds` carries itself. */
+const REPEAT_BOUNDS: ReadonlySet<string> = new Set(['repeat-until', 'repeat-count'])
 
 /**
  * `create_recurrence_sibling`: the next occurrence appended under the
  * original's parent, then its properties in the backend's order
- * (`seed_sibling_todo_and_repeat`, `copy_shifted_dates`, `copy_repeat_bounds`).
+ * (`seed_sibling_todo_and_repeat`, `copy_shifted_dates`, `copy_repeat_bounds`,
+ * then what it carries over).
  * The state is the column alone: a `set_property_in_tx` write stamps nothing.
  * `repeat-seq` advances only beside a `repeat-count` (`copy_repeat_counter`).
  */
@@ -381,6 +474,7 @@ function createOccurrence(next: Occurrence): void {
     writePropertyRow(id, 'repeat-seq', { value_num: Math.trunc(next.seq ?? 0) + 1 })
   }
   writePropertyRow(id, 'repeat-origin', { value_ref: next.originId })
+  copyTagsAndProperties(original, id)
 }
 
 /**
@@ -998,16 +1092,21 @@ export const propertiesHandlers = {
     const state = (a['state'] as string | null) ?? null
     assertValidReservedPropertyValue('todo_state', 'value_text', state)
     const start = opLog.length
-    const { repeatNeedsDate } = writeTodoState(blockId, state, (fromState) => {
-      b['todo_state'] = state
-      // `set_property_in_tx`'s op, as the batch below writes it: there is no `set_todo_state` op.
-      pushOp('set_property', {
-        block_id: blockId,
-        key: 'todo_state',
-        value_text: state,
-        prior: valueFieldsOf({ value_text: fromState }),
-      })
-    })
+    const { repeatNeedsDate } = writeTodoState(
+      blockId,
+      state,
+      (fromState) => {
+        b['todo_state'] = state
+        // `set_property_in_tx`'s op, as the batch below writes it: there is no `set_todo_state` op.
+        pushOp('set_property', {
+          block_id: blockId,
+          key: 'todo_state',
+          value_text: state,
+          prior: valueFieldsOf({ value_text: fromState }),
+        })
+      },
+      a['skipOccurrence'] === true,
+    )
     // Every op appended, as `capture_op_refs` takes them: the stamps' and the next occurrence's
     // among them.
     return propertiesChanged([blockId], ['todo_state'], {
@@ -1031,6 +1130,8 @@ export const propertiesHandlers = {
     const newState = (a['state'] as string | null) ?? null
     const start = opLog.length
     let updated = 0
+    let repeatsSkipped = 0
+    const cancelled: string[] = []
     for (const id of inputIds) {
       const b = blocks.get(id)
       if (!b || b['deleted_at']) continue
@@ -1045,11 +1146,17 @@ export const propertiesHandlers = {
         prior: valueFieldsOf({ value_text: fromState }),
       })
       writeTaskStampTransitions(id, fromState, newState)
+      if (newState === 'DONE' && fromState !== 'DONE' && properties.get(id)?.has('repeat')) {
+        repeatsSkipped++
+      }
+      if (newState === 'CANCELLED' && fromState !== newState) cancelled.push(id)
       updated++
     }
+    endSeries(cancelled)
     // Every op appended, as `capture_op_refs` takes them: the stamps' among them.
     return propertiesChanged(inputIds, ['todo_state'], {
       updated,
+      ...(repeatsSkipped > 0 && { repeats_skipped: repeatsSkipped }),
       op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
     })
   },
@@ -1087,6 +1194,7 @@ export const propertiesHandlers = {
     // membership, non-empty dates). A `null` value is a clear and passes.
     assertValidReservedPropertyValue(key, column, value)
     let updated = 0
+    const cancelled: string[] = []
     for (const id of inputIds) {
       const b = blocks.get(id)
       if (!b || b['deleted_at']) continue
@@ -1102,9 +1210,13 @@ export const propertiesHandlers = {
       // `null` → clear: emit no `value_*` field (single-row clear parity).
       if (value !== null) op[column] = value
       pushOp('set_property', op)
-      if (key === 'todo_state') writeTaskStampTransitions(id, prior, value)
+      if (key === 'todo_state') {
+        writeTaskStampTransitions(id, prior, value)
+        if (value === 'CANCELLED' && prior !== value) cancelled.push(id)
+      }
       updated++
     }
+    endSeries(cancelled)
     return propertiesChanged(inputIds, [key], updated)
   },
 

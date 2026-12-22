@@ -1,12 +1,20 @@
 import { invoke } from '@tauri-apps/api/core'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
-import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import { useRepeatCancelQuestion } from '@/lib/repeat-cancel'
+import {
+  formatRepeatLabel,
+  reloadIfRepeating,
+  setTodoState,
+  setTodoStateBatch,
+  TaskStateKept,
+} from '@/lib/repeat-utils'
 
 // Use the real i18n instance (initialized in test-setup.ts) so the test
 // exercises actual translated strings from the `en` resource bundle.
@@ -87,21 +95,22 @@ describe('formatRepeatLabel', () => {
 })
 
 describe('reloadIfRepeating (#5285)', () => {
+  const REPEAT = makePropertyRow({ key: 'repeat', value_text: '+1w' })
+
   it.each([
-    [
-      'reloads the page when the block repeats',
-      makePropertyRow({ key: 'repeat', value_text: '+1w' }),
-      1,
-    ],
-    ['leaves the page alone when the block does not repeat', null, 0],
-  ])('%s', async (_name, repeat, loads) => {
+    ['reloads the page when a repeating block is completed', REPEAT, 'DONE', 1],
+    ['reloads the page when a repeating block is cancelled', REPEAT, 'CANCELLED', 1],
+    ['leaves the page alone when a repeating block is reopened', REPEAT, 'TODO', 0],
+    ['leaves the page alone when a repeating block stops being a task', REPEAT, null, 0],
+    ['leaves the page alone when the block does not repeat', null, 'DONE', 0],
+  ])('%s', async (_name, repeat, state, loads) => {
     stubInvoke(vi.mocked(invoke), {
       get_property: (args) =>
         args['blockId'] === 'BLOCK_1' && args['key'] === 'repeat' ? repeat : null,
     })
     const load = vi.fn(() => Promise.resolve())
 
-    await reloadIfRepeating('BLOCK_1', { getState: () => ({ load }) })
+    await reloadIfRepeating('BLOCK_1', state, { getState: () => ({ load }) })
 
     expect(load).toHaveBeenCalledTimes(loads)
   })
@@ -115,12 +124,12 @@ describe('reloadIfRepeating (#5285)', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const load = vi.fn(() => Promise.resolve())
 
-    await reloadIfRepeating('BLOCK_1', { getState: () => ({ load }) })
+    await reloadIfRepeating('BLOCK_1', 'DONE', { getState: () => ({ load }) })
 
     expect(load).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith(
       'repeat-utils',
-      'repeat lookup after DONE failed',
+      'repeat lookup after a state write failed',
       { blockId: 'BLOCK_1' },
       expect.any(Error),
     )
@@ -162,5 +171,109 @@ describe('setTodoState', () => {
 
     await expect(setTodoState('BLOCK_1', 'DONE')).rejects.toThrow()
     expect(vi.mocked(toast.warning)).not.toHaveBeenCalled()
+  })
+})
+
+describe('setTodoState cancelling a task', () => {
+  const written: unknown[] = []
+  beforeEach(() => {
+    written.length = 0
+    stubInvoke(vi.mocked(invoke), {
+      get_property: ({ blockId, key }) =>
+        blockId !== 'PLAIN' && key === 'repeat'
+          ? makePropertyRow({ key: 'repeat', value_text: 'weekly' })
+          : null,
+      get_block: ({ blockId }) =>
+        makeBlockRow({
+          id: blockId as string,
+          todo_state: blockId === 'CANCELLED_ONE' ? 'CANCELLED' : 'TODO',
+        }),
+      set_todo_state: ({ blockId, state, skipOccurrence }) => {
+        written.push([blockId, state, skipOccurrence])
+        return { ...makeBlockRow({ id: blockId as string }), op_refs: [] }
+      },
+    })
+  })
+
+  it.each([
+    ['end_series', false],
+    ['skip_occurrence', true],
+  ] as const)('asks about a repeating task and writes the answer %s', async (answer, skips) => {
+    const { result } = renderHook(() => useRepeatCancelQuestion())
+    const set = setTodoState('REPEATS', 'CANCELLED')
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(written).toEqual([])
+
+    act(() => result.current?.answer(answer))
+    await set
+
+    expect(written).toEqual([['REPEATS', 'CANCELLED', skips]])
+    expect(result.current).toBeNull()
+  })
+
+  it('writes nothing when the question is dismissed', async () => {
+    const { result } = renderHook(() => useRepeatCancelQuestion())
+    const set = setTodoState('REPEATS', 'CANCELLED')
+    const kept = expect(set).rejects.toBeInstanceOf(TaskStateKept)
+    await waitFor(() => expect(result.current).not.toBeNull())
+
+    act(() => result.current?.answer(null))
+    await kept
+
+    expect(written).toEqual([])
+  })
+
+  it('dismisses an open question when another task asks', async () => {
+    const { result } = renderHook(() => useRepeatCancelQuestion())
+    const first = expect(setTodoState('REPEATS', 'CANCELLED')).rejects.toBeInstanceOf(TaskStateKept)
+    await waitFor(() => expect(result.current).not.toBeNull())
+    const second = setTodoState('REPEATS', 'CANCELLED')
+    await first
+
+    act(() => result.current?.answer('skip_occurrence'))
+    await second
+
+    expect(written).toEqual([['REPEATS', 'CANCELLED', true]])
+  })
+
+  it.each([
+    ['a task that does not repeat', 'PLAIN', 'CANCELLED', {}],
+    ['a repeating task completed', 'REPEATS', 'DONE', {}],
+    ['a task already cancelled', 'CANCELLED_ONE', 'CANCELLED', {}],
+    ['typed Markdown', 'REPEATS', 'CANCELLED', { ask: false }],
+  ])('asks nothing for %s', async (_name, blockId, state, options) => {
+    const { result } = renderHook(() => useRepeatCancelQuestion())
+
+    await setTodoState(blockId, state, options)
+
+    expect(result.current).toBeNull()
+    expect(written).toEqual([[blockId, state, false]])
+  })
+})
+
+describe('setTodoStateBatch', () => {
+  it.each([
+    [undefined, null],
+    [
+      1,
+      '1 repeating task was completed without a next occurrence. One is only made for a task completed on its own.',
+    ],
+    [
+      2,
+      '2 repeating tasks were completed without a next occurrence. One is only made for a task completed on its own.',
+    ],
+  ])('with %s repeats skipped warns %s', async (skipped, warning) => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state_batch: () => ({
+        updated: 3,
+        ...(skipped !== undefined && { repeats_skipped: skipped }),
+        op_refs: [],
+      }),
+    })
+
+    const set = await setTodoStateBatch(['A', 'B', 'C'], 'DONE')
+
+    expect(set.updated).toBe(3)
+    expect(vi.mocked(toast.warning).mock.calls).toEqual(warning === null ? [] : [[warning]])
   })
 })

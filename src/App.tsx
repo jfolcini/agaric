@@ -17,6 +17,7 @@ import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
+import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
@@ -33,6 +34,7 @@ import { QuickCaptureFab } from '@/components/mobile/QuickCaptureFab'
 import { SearchSheetTrigger } from '@/components/mobile/SearchSheetTrigger'
 import { BootGate } from '@/components/pages/BootGate'
 import { useHeaderLabel, ViewDispatcher } from '@/components/pages/ViewDispatcher'
+import { useHasImported } from '@/components/settings/useImportRunner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useBottomSheetOpen } from '@/components/ui/sheet'
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
@@ -119,6 +121,9 @@ const QuickCaptureDialog = lazy(() =>
 )
 const NewPageDialog = lazy(() =>
   import('@/components/dialogs/NewPageDialog').then((m) => ({ default: m.NewPageDialog })),
+)
+const ImportQuestions = lazy(() =>
+  import('@/components/settings/ImportQuestions').then((m) => ({ default: m.ImportQuestions })),
 )
 const MeetingDialog = lazy(() =>
   import('@/components/attachments/MeetingDialog').then((m) => ({ default: m.MeetingDialog })),
@@ -327,6 +332,21 @@ function SearchOverlays(): ReactElement {
         </FeatureErrorBoundary>
       )}
     </>
+  )
+}
+
+/**
+ * The questions an import asks, wherever the user is once it runs. Its own
+ * component because App sits at its cyclomatic-complexity ceiling.
+ */
+function ImportQuestionsHost(): ReactElement | null {
+  if (!useHasImported()) return null
+  return (
+    <FeatureErrorBoundary name="Import" nameKey="data.importTitle">
+      <Suspense fallback={null}>
+        <ImportQuestions />
+      </Suspense>
+    </FeatureErrorBoundary>
   )
 }
 
@@ -866,6 +886,7 @@ function App() {
       {/* Find, palette and search sheet — mounted at App level so they
           float above every view without each view having to participate. */}
       <SearchOverlays />
+      <ImportQuestionsHost />
       {/* #754 — both overlays are gate-mounted so their lazy chunks stay
           off the boot path. The `?` / palette open path lives in
           `useAppDialogs` (the sheet can't open itself while unmounted);
@@ -970,6 +991,8 @@ function App() {
           </Suspense>
         </FeatureErrorBoundary>
       )}
+      {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}
+      <RepeatCancelDialog />
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}

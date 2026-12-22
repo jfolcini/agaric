@@ -47,27 +47,13 @@ import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { getSettingsTabFromUrl, setSettingsTabInUrl } from '@/lib/url-state'
 import { useNavigationStore } from '@/stores/navigation'
+import type { SettingsTab } from '@/types/settings-tab'
 
 // DataTab drags in `jszip` (~135 kB) for "Export as ZIP". The tab
 // Is rarely opened, so defer the import until the user clicks it.
 const DataTab = lazy(() =>
   import('@/components/settings/DataTab').then((m) => ({ default: m.DataTab })),
 )
-
-type SettingsTab =
-  | 'general'
-  | 'appearance'
-  | 'editor'
-  | 'keyboard'
-  | 'notifications'
-  | 'spaces'
-  | 'properties'
-  | 'agent'
-  | 'integrations'
-  | 'sync'
-  | 'data'
-  | 'help'
-  | 'status'
 
 interface TabGroup {
   /** i18n key for the section header. */

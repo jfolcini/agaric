@@ -520,8 +520,8 @@ pub struct HistoryEntry {
 ///   For history queries `id` stores `device_id` as the tie-breaker
 ///   because the op_log PK is `(device_id, seq)`.
 /// - `rank` — set by `search_fts` (keyset on `rank, id` with epsilon
-///   comparison `ABS(rank - cursor_rank) < 1e-9` to avoid exact float
-///   equality).  `id` stores `block_id` as the deterministic tiebreaker.
+///   comparison `ABS(rank - cursor_rank) <= 1e-9 * ABS(cursor_rank)` to
+///   avoid exact float equality).  `id` stores `block_id` as the deterministic tiebreaker.
 /// - `id` — always present; serves as the tie-breaker in every keyset.
 ///
 /// **Composite overload** (`list_page_history`): three slots are reused
@@ -748,7 +748,8 @@ impl Cursor {
 
     /// Cursor keyed on `(rank, id)` — used by `fts::search`, whose
     /// keyset is `(rank ASC, id ASC)` with epsilon comparison
-    /// `ABS(rank - cursor_rank) < 1e-9` to avoid exact float equality.
+    /// `ABS(rank - cursor_rank) <= 1e-9 * ABS(cursor_rank)` to avoid exact
+    /// float equality.
     /// `id` stores the `block_id` deterministic tiebreaker.
     #[must_use]
     pub fn for_id_and_rank(id: String, rank: f64) -> Self {

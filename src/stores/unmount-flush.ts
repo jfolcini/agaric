@@ -246,6 +246,7 @@ async function commitTyped(
       inlineProps,
       mySeq,
       edit: write,
+      pageStore,
       rootParentId,
     })
     if (!current()) return true

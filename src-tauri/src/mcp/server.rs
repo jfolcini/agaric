@@ -71,9 +71,12 @@ pub(crate) const ERROR_CLIP_CAP: usize = 200;
 /// waits up to this long for the in-flight future to finish before
 /// dropping it. Without the grace period the agent received no
 /// JSON-RPC reply and no `mcp:activity` event was emitted for the
-/// dropped call. The DB-layer cancellation safety story (commits
-/// happen before any further `.await`) is preserved either way — this
-/// is purely about giving the reply + activity entry a chance to land.
+/// dropped call. Dropping the connection future does not cancel the call:
+/// rmcp runs each request handler in a task of its own, which runs to its
+/// end. That is what keeps a write whole, since a command's commit is not
+/// safe to cancel (a future dropped between its engine write and the end of
+/// its commit would leave the engine ahead of SQL). The grace period is
+/// purely about giving the reply + activity entry a chance to land.
 pub(crate) const MCP_DISCONNECT_GRACE_PERIOD: std::time::Duration =
     std::time::Duration::from_secs(2);
 
@@ -632,10 +635,10 @@ async fn run_connection<S, RO, RW>(
                     // immediately. Give the current `tools/call` a
                     // bounded chance to return its JSON-RPC reply and
                     // emit its `mcp:activity` entry before the stream
-                    // is torn down. The DB layer commits before any
-                    // further `.await`, so cancellation safety is
-                    // preserved either way — this only affects whether
-                    // the agent sees the reply.
+                    // is torn down. The call itself runs in a task of
+                    // rmcp's and finishes whatever happens here (see
+                    // `MCP_DISCONNECT_GRACE_PERIOD`) — this only affects
+                    // whether the agent sees the reply.
                     tracing::info!(
                         target: "mcp",
                         grace_secs = MCP_DISCONNECT_GRACE_PERIOD.as_secs(),

@@ -1808,11 +1808,10 @@ pub async fn apply_purge_block_via_loro(
     // engine lock), so it cannot deadlock (mirrors the registry's `clear`
     // detached-engine contract). Skipped for a non-space purge.
     if purged_block_is_space {
-        state
-            .registry
-            .evict_space(&agaric_store::space::SpaceId::from_trusted(
-                p.block_id.as_str(),
-            ));
+        state.registry.evict_space(
+            &agaric_store::space::SpaceId::from_trusted(p.block_id.as_str()),
+            &state.revert,
+        );
     }
     Ok(fts_referrers)
 }
