@@ -384,7 +384,7 @@ describe('applyAutocompleteReplacement', () => {
     ['inside a quoted value', '(tag:#a OR tag:#"m|y tag")', '(tag:#a OR tag:#urgent )'],
   ])('keeps the paren closing a group with the caret %s', (_where, marked, expected) => {
     const caret = marked.indexOf('|')
-    const input = marked.replace('|', '')
+    const input = marked.slice(0, caret) + marked.slice(caret + 1)
     const anchor = detectAutocompleteAnchor(input, caret)
     const { nextValue, nextCaret } = applyAutocompleteReplacement(input, caret, anchor, 'urgent')
     expect(nextValue).toBe(expected)
