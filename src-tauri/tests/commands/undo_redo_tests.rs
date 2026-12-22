@@ -12101,12 +12101,13 @@ async fn undo_page_group_takes_an_op_whose_undo_was_reverted() {
     settle(&mat).await;
     assert_eq!(text_of(&pool, &block).await.as_deref(), Some("v2"));
 
-    for text in ["v1", "v0"] {
+    // The create and both edits, then one fewer per undo.
+    for (standing, text) in [(3, "v1"), (2, "v0")] {
         assert_eq!(
-            find_undo_group_inner(&pool, page.as_str(), 0, 0)
+            find_undo_group_inner(&pool, page.as_str(), 0, 60_000)
                 .await
                 .unwrap(),
-            1
+            standing
         );
         undo().await;
         assert_eq!(text_of(&pool, &block).await.as_deref(), Some(text));
@@ -12166,6 +12167,13 @@ async fn undo_page_group_passes_over_ops_already_undone() {
     .unwrap();
     settle(&mat).await;
     assert_eq!(text_of(&pool, &block).await.as_deref(), Some("v1"));
+    assert_eq!(
+        find_undo_group_inner(&pool, page.as_str(), 0, 60_000)
+            .await
+            .unwrap(),
+        2,
+        "the create and the redo stand"
+    );
     assert_eq!(undo().await.1, "v0", "a redone edit is undone again");
     let next = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
         .await
