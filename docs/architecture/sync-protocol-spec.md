@@ -834,10 +834,11 @@ Mechanics:
   through one `BULK_COPY_BYTES` (5 MB) buffer. A zero-length file sends **no bytes at all**.
 - `FileReceived` tells the sender to move on to the next file. It follows a
   file that was written and hash-verified, and equally one the receiver
-  skipped (no row for it, a size or hash it refuses, a failed write): the
-  offered bytes are drained and nothing is stored. A skipped file is still
-  missing, so the next sync requests it again, and the files after it in the
-  round transfer meanwhile.
+  skipped (no row for it, a size or hash it refuses, a temp file that could
+  not be opened or committed): the offered bytes are drained and nothing is
+  stored. A skipped file is still missing, so the next sync requests it again,
+  and the files after it in the round transfer meanwhile. An error while the
+  bytes themselves are being read or written still ends the file phase.
 - `FileTransferComplete` concludes one half; a side with nothing to offer
   still sends it (and an empty `FileRequest` means "I need nothing").
 - The `cancel` flag is checked between files so a large transfer can be

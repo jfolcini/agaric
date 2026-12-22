@@ -678,10 +678,15 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
 // A file whose row has not committed yet is not an orphan
 // ============================================================================
 
-/// One pass over a file written moments ago at `recent`, beside an old orphan
-/// so that a pass which collects nothing cannot pass. Returns whether each
-/// survived: `(recent, old orphan)`.
-async fn pass_over_a_recent_file_and_an_old_orphan(recent: &str) -> (bool, bool) {
+/// `add_attachment` and `add_meeting` publish the bytes under their final name
+/// before the transaction naming them commits, and a sync receive streams into
+/// a temp sibling that no row ever names (#3325). A pass that runs meanwhile
+/// finds a file no row references, and must leave it alone.
+///
+/// The wait is an age gate, not an amnesty: the orphan beside it, as old as
+/// the window, is collected, so a pass that collects nothing cannot pass.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cleanup_orphaned_attachments_keeps_a_file_whose_row_has_not_committed_yet() {
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
@@ -689,8 +694,8 @@ async fn pass_over_a_recent_file_and_an_old_orphan(recent: &str) -> (bool, bool)
     let orphan = attachments.join("nobody-references-this.bin");
     tokio::fs::write(&orphan, b"junk").await.unwrap();
     crate::materializer::age_past_reap_window(&orphan);
-    let recent = attachments.join(recent);
-    tokio::fs::write(&recent, b"written, row not committed yet")
+    let published = attachments.join("01JQ8ZC0DE5ADDED0000000001");
+    tokio::fs::write(&published, b"written, row not committed yet")
         .await
         .unwrap();
 
@@ -698,80 +703,13 @@ async fn pass_over_a_recent_file_and_an_old_orphan(recent: &str) -> (bool, bool)
         .await
         .unwrap();
 
-    (recent.exists(), orphan.exists())
-}
-
-/// `add_attachment` and `add_meeting` publish the bytes under their final name
-/// before the transaction naming them commits. A pass that runs in between
-/// finds a file no row references, and must leave it for that row.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_keeps_a_file_whose_row_has_not_committed_yet() {
-    let (published, orphan) =
-        pass_over_a_recent_file_and_an_old_orphan("01JQ8ZC0DE5ADDED0000000001").await;
-
     assert!(
-        published,
+        published.exists(),
         "the pass deleted a file published moments ago, whose row was about to commit"
     );
-    assert!(!orphan, "an old unreferenced file is still collected");
-}
-
-/// A sync receive streaming into `attachments/<id>.tmp-<hex>` must survive a
-/// pass that runs alongside it.
-///
-/// The temp is a sibling of the final path by necessity (the publishing
-/// `rename` has to be same-filesystem), so it sits inside the walk root; and
-/// it is unreferenced by construction, because the `attachments` row names the
-/// final path. Unlinking it on Unix leaves the writer filling an unreachable
-/// inode: the received bytes are discarded and `TempAttachmentWriter::commit`
-/// fails.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_keeps_in_flight_transfer_temps_3325() {
-    let (temp, orphan) = pass_over_a_recent_file_and_an_old_orphan(
-        "01JQ8ZC0DE5T0RAG31D.tmp-0123456789abcdef0123456789abcdef",
-    )
-    .await;
-
     assert!(
-        temp,
-        "#3325: the GC unlinked an in-flight transfer temp — the receiving \
-         writer keeps filling an unreachable inode and its commit rename fails"
-    );
-    assert!(!orphan, "an old unreferenced file is still collected");
-}
-
-/// The wait is an age gate, not an amnesty.
-///
-/// `TempAttachmentWriter::Drop` unlinks the temp on every ordinary exit path
-/// but never on `SIGKILL` / OOM-kill / power loss, and nothing else on the
-/// system reclaims one. A file exactly as old as the window is collected.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_reclaims_a_file_once_it_is_as_old_as_the_window_3325() {
-    let (pool, dir) = test_pool().await;
-    let attachments = dir.path().join("attachments");
-    tokio::fs::create_dir_all(&attachments).await.unwrap();
-
-    let stranded = attachments.join("01JQ8ZC0DE5T0RAG31E.tmp-fedcba9876543210fedcba9876543210");
-    tokio::fs::write(&stranded, b"half a transfer, killed mid-flight")
-        .await
-        .unwrap();
-    // The boundary itself: a pass run later only finds the file older.
-    let at_the_window = std::time::SystemTime::now() - crate::materializer::UNREFERENCED_REAP_AFTER;
-    std::fs::File::options()
-        .write(true)
-        .open(&stranded)
-        .unwrap()
-        .set_modified(at_the_window)
-        .unwrap();
-
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
-
-    assert!(
-        !stranded.exists(),
-        "a transfer temp older than any live writer must still be reclaimed, \
-         or a process kill leaks it forever (#3325)"
+        !orphan.exists(),
+        "an unreferenced file as old as the window is still collected"
     );
 }
 

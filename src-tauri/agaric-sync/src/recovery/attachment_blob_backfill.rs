@@ -398,32 +398,38 @@ mod tests {
         .unwrap()
     }
 
-    /// A blob row left naming a file that is gone must not capture a row whose
-    /// own file survives: the mapping moves to the surviving copy instead.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn backfill_moves_a_mapping_whose_file_is_gone_to_a_surviving_copy() {
+    /// Runs the backfill over one row holding its own copy
+    /// (`attachments/own.bin`) of bytes the blob store already maps to
+    /// `attachments/stored.bin`, and answers with the row's path and the
+    /// mapping's afterwards.
+    async fn backfill_over_a_stored_mapping(
+        stored_file_is_there: bool,
+    ) -> (String, Option<String>) {
         let (pool, dir) = test_pool().await;
         let app = dir.path();
         std::fs::create_dir_all(app.join("attachments")).unwrap();
 
-        let bytes = b"bytes whose first copy was lost".to_vec();
+        let bytes = b"bytes the blob store already maps".to_vec();
         let hash = blake3::hash(&bytes).to_hex().to_string();
         let size = i64::try_from(bytes.len()).unwrap();
 
         insert_block(&pool, "BLK-D").await;
-        std::fs::write(app.join("attachments/kept.bin"), &bytes).unwrap();
+        std::fs::write(app.join("attachments/own.bin"), &bytes).unwrap();
         insert_attachment(
             &pool,
-            "ATT-KEPT",
+            "ATT-OWN",
             "BLK-D",
-            "attachments/kept.bin",
+            "attachments/own.bin",
             size,
             Some(&hash),
         )
         .await;
+        if stored_file_is_there {
+            std::fs::write(app.join("attachments/stored.bin"), &bytes).unwrap();
+        }
         sqlx::query(
             "INSERT INTO attachment_blobs (content_hash, on_disk_path, size_bytes, created_at) \
-             VALUES (?, 'attachments/lost.bin', ?, 1735689600000)",
+             VALUES (?, 'attachments/stored.bin', ?, 1735689600000)",
         )
         .bind(&hash)
         .bind(size)
@@ -433,15 +439,40 @@ mod tests {
 
         backfill_attachment_blobs(&pool, app).await.unwrap();
 
+        (
+            fetch_fs_path(&pool, "ATT-OWN").await,
+            blob_path(&pool, &hash).await,
+        )
+    }
+
+    /// A blob row left naming a file that is gone must not capture a row whose
+    /// own file survives: the mapping moves to the surviving copy instead.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_moves_a_mapping_whose_file_is_gone_to_a_surviving_copy() {
+        let (row, mapping) = backfill_over_a_stored_mapping(false).await;
         assert_eq!(
-            fetch_fs_path(&pool, "ATT-KEPT").await,
-            "attachments/kept.bin",
+            row, "attachments/own.bin",
             "a row whose file survives keeps it"
         );
         assert_eq!(
-            blob_path(&pool, &hash).await.as_deref(),
-            Some("attachments/kept.bin"),
+            mapping.as_deref(),
+            Some("attachments/own.bin"),
             "the mapping names the copy that is on disk"
+        );
+    }
+
+    /// A mapping whose file is there stays the one copy: the row joins it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_follows_a_stored_mapping_whose_file_is_there() {
+        let (row, mapping) = backfill_over_a_stored_mapping(true).await;
+        assert_eq!(
+            row, "attachments/stored.bin",
+            "the row joins the stored copy"
+        );
+        assert_eq!(
+            mapping.as_deref(),
+            Some("attachments/stored.bin"),
+            "a mapping that works is left alone"
         );
     }
 
