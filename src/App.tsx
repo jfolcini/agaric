@@ -27,6 +27,7 @@ import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
 import { TabBar } from '@/components/layout/TabBar'
 import {
+  HeaderBarSlot,
   ViewHeaderOutletProvider,
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
@@ -760,6 +761,8 @@ function App() {
                 'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
                 // Room for the 44 px touch targets; a mouse window has none.
                 isTouch && phoneLayout && 'min-h-(--phone-header-h) py-1.5',
+                // A view that names itself in the bar brings its own Back.
+                'has-[[data-slot=header-bar]:not(:empty)]:[&>:not(:last-child)]:hidden',
               )}
             >
               {/* Leads the header row, before the view title, because that
@@ -784,6 +787,7 @@ function App() {
                   </>
                 ) : (
                   <>
+                    <HeaderBarSlot />
                     {/* A phone's bar names the view. From `md` up the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
@@ -791,12 +795,12 @@ function App() {
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center"
+                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
                       data-testid="header-label"
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end">
+                    <div className="flex flex-1 justify-end peer-not-empty:flex-none">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
