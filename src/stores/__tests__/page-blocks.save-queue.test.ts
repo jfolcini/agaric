@@ -312,6 +312,12 @@ describe('a save sent under an unanswered one (#7625)', () => {
     }
   }
 
+  it('a delete of several blocks does not wait for the save of a block it leaves', async () => {
+    void page.getState().edit(BLOCK, `${text}!`, { baseText: text })
+    await page.getState().removeMany([NEXT])
+    expect(sent).toEqual(['edit_block', 'delete_blocks_by_ids'])
+  })
+
   it('a delete goes out at once under an unanswered save of another block', async () => {
     void page.getState().edit(BLOCK, `${text}!`, { baseText: text })
     void page.getState().remove(NEXT)
@@ -596,5 +602,104 @@ describe('a save sent under an unanswered one (#7625)', () => {
 
     await page.getState().whenEditsSettle(BLOCK)
     expect(stored(BLOCK)).toBe(`Peer: ${text} two three`)
+  })
+
+  it('typing after a split that fails keeps the text the split had cut off', async () => {
+    const [head, tail] = [text.slice(0, 5), text.slice(5)]
+    const split = page.getState().splitOff(BLOCK, head, tail, NEW_ID, { baseText: text })
+    const typed = page.getState().edit(BLOCK, `${head}!`, { baseText: head })
+    await answer(0, 'failed')
+    await answer(1, 'stored')
+
+    expect(await Promise.all([split, typed])).toEqual([false, true])
+    expect(stored(BLOCK)).toBe(`${text}!`)
+  })
+
+  it('typing after a merge that fails leaves the other block’s text out', async () => {
+    const both = `${text}${nextText}`
+    const merge = page.getState().mergeInto(NEXT, BLOCK, both, { baseText: text })
+    const typed = page.getState().edit(BLOCK, `${both}!`, { baseText: both })
+    await answer(0, 'failed')
+    await answer(1, 'stored')
+
+    expect(await Promise.all([merge, typed])).toEqual([false, true])
+    expect([stored(BLOCK), stored(NEXT)]).toEqual([`${text}!`, nextText])
+  })
+
+  it('typing after a merge of unsaved text that fails keeps the unsaved text', async () => {
+    const refused = page.getState().edit(BLOCK, `${text} one`, { baseText: text })
+    await answer(0, 'failed')
+    await refused
+    const both = `${text} one${nextText}`
+    void page.getState().mergeInto(NEXT, BLOCK, both, { baseText: `${text} one` })
+    const typed = page.getState().edit(BLOCK, `${both}!`, { baseText: both })
+    await answer(1, 'failed')
+    await answer(2, 'stored')
+
+    expect(await typed).toBe(true)
+    expect(stored(BLOCK)).toContain(`${text} one`)
+  })
+
+  it('a reverted edit after a merge that fails puts back the text before the merge', async () => {
+    const both = `${text}${nextText}`
+    void page.getState().mergeInto(NEXT, BLOCK, both, { baseText: text })
+    const last = page
+      .getState()
+      .edit(BLOCK, `[x] ${both}`, { baseText: both, revertOnFailure: true })
+    await answer(0, 'failed')
+    await answer(1, 'failed')
+
+    expect(await last).toBe(false)
+    expect(shown(BLOCK)).toBe(text)
+  })
+
+  for (const editor of ['shows', 'does not show'] as const) {
+    it(`typing while a list style is cleared, in an editor that ${editor} a peer’s text, keeps it once`, async () => {
+      heldCommands.push('delete_property')
+      peerEdits(`${text} peer`)
+      const heading = page.getState().edit(BLOCK, `# ${text}`, { baseText: text })
+      await answer(0, 'stored')
+      await vi.waitFor(() => expect(sent).toContain('delete_property'))
+      expect(shown(BLOCK)).toBe(`# ${text} peer`)
+      const typed =
+        editor === 'shows'
+          ? page.getState().edit(BLOCK, `# ${text} peer!`, { baseText: `# ${text} peer` })
+          : page.getState().edit(BLOCK, `# ${text}!`, { baseText: text })
+      await answer(1, 'stored')
+      await answer(2, 'stored')
+
+      expect(await Promise.all([heading, typed])).toEqual([true, true])
+      expect([...(stored(BLOCK).match(/peer/g) ?? [])]).toEqual(['peer'])
+      expect(stored(BLOCK)).toContain('!')
+    })
+  }
+
+  it('typing on a peer’s text that is refused stays unsaved from that text', async () => {
+    heldCommands.push('delete_property')
+    peerEdits(`${text} peer`)
+    const heading = page.getState().edit(BLOCK, `# ${text}`, { baseText: text })
+    await answer(0, 'stored')
+    await vi.waitFor(() => expect(sent).toContain('delete_property'))
+    const typed = page.getState().edit(BLOCK, `# ${text} peer!`, { baseText: `# ${text} peer` })
+    await answer(1, 'stored')
+    await answer(2, 'failed')
+
+    expect(await Promise.all([heading, typed])).toEqual([true, false])
+    expect(unsavedEdit(BLOCK)?.base).toBe(`# ${text} peer`)
+  })
+
+  it('a peer’s text is shown once the newest save of a block has it', async () => {
+    peerEdits(`Peer: ${text}`)
+    void page.getState().edit(BLOCK, `${text} one`, { baseText: text })
+    void page.getState().edit(BLOCK, `${text} one two`, { baseText: text })
+    void page.getState().edit(BLOCK, `${text} one`, { baseText: text })
+    await answer(0, 'stored')
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    const typedOn = shown(BLOCK) ?? ''
+    const last = page.getState().edit(BLOCK, `${typedOn}!`, { baseText: typedOn })
+    for (const n of [1, 2, 3]) await answer(n, 'stored')
+
+    expect(await last).toBe(true)
+    expect([shown(BLOCK), stored(BLOCK)]).toEqual([`Peer: ${text} one!`, `Peer: ${text} one!`])
   })
 })

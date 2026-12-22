@@ -149,6 +149,14 @@ interface SavedText {
   lastSaved: string | null | undefined
 }
 
+/**
+ * What a failed split or merge that took the block's text from `previous` to
+ * `text` leaves. Typing behind it was typed on `text`: replayed from the text
+ * before, it would write the split or merge as well.
+ */
+const changedFrom = (before: SavedText, previous: string | null, text: string): SavedText =>
+  before.text === previous ? { ...before, text } : before
+
 /** What `move_block` answers. */
 type MoveAnswer = WithOps<MoveResponse>
 
@@ -225,11 +233,15 @@ export function createReducers({
       /** Await it only when there is one: a save with none ahead goes out in the caller's tick. */
       earlier,
       /** What this save starts from, given what `earlier` left. */
-      startFrom: (left?: SavedText) =>
-        left
-          ? { base: baseText === undefined ? null : left.text, before: left }
-          : { base: start.text, before: start },
-      isNewest: () => savesInFlight.get(blockId) === mine,
+      startFrom: (left?: SavedText) => {
+        if (left === undefined) return { base: start.text, before: start }
+        if (baseText === undefined) return { base: null, before: left }
+        // An editor that shows what the backend wrote was typed in from there.
+        const text = baseText === left.lastSaved ? baseText : left.text
+        return { base: text, before: { ...left, text } }
+      },
+      /** Whether no save has been queued behind this one that is still unanswered. */
+      isNewest: () => (savesInFlight.get(blockId) ?? mine) === mine,
       settle: (saved: SavedText) => {
         if (savesInFlight.get(blockId) === mine) savesInFlight.delete(blockId)
         answer(saved)
@@ -278,10 +290,16 @@ export function createReducers({
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
-   * replaced what this call wrote.
+   * replaced what this call wrote, or a save still waiting will: typed on the
+   * text taken here, an edit behind that save would write a peer's twice.
    */
-  function adoptWrittenText(blockId: string, sent: string, written: string | null): void {
-    if (typeof written !== 'string' || written === sent) return
+  function adoptWrittenText(
+    save: { isNewest: () => boolean },
+    blockId: string,
+    sent: string,
+    written: string | null,
+  ): void {
+    if (typeof written !== 'string' || written === sent || !save.isNewest()) return
     set((state) => {
       const cur = state.blocksById.get(blockId)
       if (!cur || cur.content !== sent) return {}
@@ -425,7 +443,7 @@ export function createReducers({
         )
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
-        adoptWrittenText(blockId, content, resp?.content)
+        adoptWrittenText(save, blockId, content, resp?.content)
         const cleared = await leaveListIfTextDid(blockId, before.lastSaved, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
         // One undo entry per block's typing session. A `merge: false`
@@ -563,8 +581,9 @@ export function createReducers({
     removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
       // As `remove`: a block's create and its last save must land before its delete.
       await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
-      await savesOf([...savesInFlight.keys()])
-      const { rootParentId } = get()
+      const { rootParentId, blocks: shown } = get()
+      const shownIndex = buildIndexById(shown)
+      await savesOf(ids.flatMap((id) => [id, ...getDragDescendants(shown, id, shownIndex)]))
       const spaceId = useSpaceStore.getState().currentSpaceId
       const result: RemoveManyResult = { failed: [], affectedPageIds: [], opRefs: [] }
       const committed: string[] = []
@@ -683,14 +702,14 @@ export function createReducers({
         save.settle({ text: before, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
-        adoptWrittenText(blockId, before, resp.block.content)
+        adoptWrittenText(save, blockId, before, resp.block.content)
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
           ...(await leaveListIfTextDid(blockId, previousContent, before)),
         ])
         return true
       } catch (err) {
-        save.settle(start.before)
+        save.settle(changedFrom(start.before, previousContent, before))
         settle()
         await rollbackProvisionalMove(set, get, handle)
         logger.error('page-blocks', 'Failed to split block', { blockId }, err)
@@ -722,7 +741,7 @@ export function createReducers({
         save.settle({ text: mergedText, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
         markSaved(intoId)
-        adoptWrittenText(intoId, mergedText, resp.block.content)
+        adoptWrittenText(save, intoId, mergedText, resp.block.content)
         // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])
         notifyUndoNewAction(state.rootParentId, [
@@ -737,7 +756,7 @@ export function createReducers({
         }
         return true
       } catch (err) {
-        save.settle(start.before)
+        save.settle(changedFrom(start.before, previousContent, mergedText))
         settle()
         // Exact restore when nothing landed since; otherwise reload, so a
         // concurrent write is not clobbered.

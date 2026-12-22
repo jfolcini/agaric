@@ -59,3 +59,10 @@ Its second pass, over those fixes, found three smaller gaps, each fixed with a s
 3,600 random interleavings of the store's actions, run by the reviewer, never hung.
 
 A third pass, over the last fixes and the merge with #7629, found the two faults above about the mark, both also on `main`, and a base forgotten when an edit sent without one failed behind an edit that had one. Each has a store test that was red first.
+
+A fourth check gave every typed character its own letter and looked for each exactly once in the backend. It found two regressions of this branch, each with store tests that were red first:
+
+- Typing behind a split or merge that failed was replayed from the text before it, so the split's cut text was lost or the merged block's text stored twice. It is now replayed from the text it was typed on.
+- A peer's text taken into the store while saves were still waiting was written twice by the next edit. Only the newest save puts it on screen now, and an edit whose editor started from exactly what the backend last wrote is replayed from that.
+
+A bulk delete now waits only for the saves of the blocks it removes, as the reviewer bot asked.
