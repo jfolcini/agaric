@@ -897,6 +897,8 @@ impl LoroEngineRegistry {
     /// `revert`, the purge transaction's rollback log, and a rollback puts it
     /// back as it was before the transaction: the rows the purge deleted are
     /// back too, and nothing else rebuilds the engine before the next boot.
+    /// It replaces a fresh engine a sync import created in between, which
+    /// held that import alone: the peer sends the import again.
     ///
     /// The map lock is never held with another: the engine lock is taken
     /// after it is released, to read the checkpoint the rollback rewinds to.
