@@ -39,6 +39,7 @@ import {
   navigateToView,
   openMobileSidebar,
   openSettingsTab,
+  touchLongPress,
   waitForBoot,
 } from '../helpers'
 import {
@@ -284,6 +285,12 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
       .getByRole('menuitem', { name: /Properties/ })
       .click(),
   )
+  await dismiss(page, layout)
+  await shot('task-state-menu', async () => {
+    const marker = `[data-testid="sortable-block"]:has-text("Fix the overdue badge") [data-testid="task-marker"]`
+    if (layout === 'phone') await touchLongPress(page, marker)
+    else await page.locator(marker).first().click({ button: 'right' })
+  })
   await dismiss(page, layout)
   await shot('delete-page-confirm', () => openDeletePage(page))
   await dismiss(page, layout)

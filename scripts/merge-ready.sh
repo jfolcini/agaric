@@ -2,7 +2,11 @@
 # ─────────────────────────────────────────────────────────────────────
 # "Can this PR merge now?" One line per check; exits 1 if any fails.
 #
-#   scripts/merge-ready.sh <pr-number>        (or: just merge-ready <pr-number>)
+#   scripts/merge-ready.sh <pr-number> [--tested-with <main sha>]
+#   (or: just merge-ready …)
+#
+# `--tested-with` names the main commit whose merge with the PR head the author
+# has tested (what to run: `.claude/skills/agaric-pr/SKILL.md` § Merge).
 #
 # Reads GitHub through `gh api` only (`gh pr` / `gh run` are unavailable in
 # cloud sessions). A call that fails, or a field it cannot read, is a FAIL:
@@ -22,8 +26,10 @@
 #                     computing it) and `draft` fail too
 #   main moved        no file the PR changes has changed on main since the main
 #                     commit its CI tested against (the merge base when that is
-#                     unknown, said in the line). Main moving is fine; main
-#                     changing a PR file is not: merge main first
+#                     unknown, said in the line), or since the `--tested-with`
+#                     commit, which must be on main. Main moving is fine; main
+#                     changing a PR file is not: on a conflict merge main and
+#                     push, else test the combined tree and pass its main sha
 #                     (.github/AGENTS.md § The gate). Overlaps name the PRs.
 #                     Markdown and the root `mutation-accepted.tsv` are left out,
 #                     and named: they are not what CI tests, and a full run each
@@ -39,8 +45,11 @@ REPO="jfolcini/agaric"
 REQUIRED_CHECKS=("validate / validate-all" "e2e-tauri-gate" "dco")
 
 PR="${1:-}"
-if [[ ! "$PR" =~ ^[0-9]+$ ]] || [ $# -ne 1 ]; then
-  echo "usage: scripts/merge-ready.sh <pr-number>" >&2
+TESTED_WITH="${3:-}"
+# The full sha only: a branch name would compare as main itself and always pass.
+if [[ ! "$PR" =~ ^[0-9]+$ ]] \
+  || ! { [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = "--tested-with" ] && [[ "$TESTED_WITH" =~ ^[0-9a-f]{40}$ ]]; }; }; then
+  echo "usage: scripts/merge-ready.sh <pr-number> [--tested-with <full main sha>]" >&2
   exit 2
 fi
 
@@ -188,10 +197,16 @@ pr_of() { # <path>
         | if $n then "#" + $n else .sha[0:7] end] | unique | join(", ")' 2>/dev/null
 }
 
+WAYS_OUT="if it conflicts, merge $BASE_REF into the branch and push; if it merges cleanly, test the combined tree and pass --tested-with <$BASE_REF sha>"
+
 if [ -z "$files" ]; then
   fail "main moved: not checked, the PR's changed files could not be read"
 else
-  if tested_base; then
+  if [ -n "$TESTED_WITH" ]; then
+    since="$TESTED_WITH"
+    TESTED_BASE="$TESTED_WITH"
+    BASE_LABEL="the $BASE_REF commit $(short "$since") whose merge with the PR the author, not CI, tested"
+  elif tested_base; then
     since="$TESTED_BASE"
   elif cmp_json=$(gh api "repos/$REPO/compare/$BASE_REF...$HEAD?per_page=1" 2>/dev/null) \
     && since=$(jq -er '.merge_base_commit.sha' <<<"$cmp_json" 2>/dev/null); then
@@ -204,13 +219,15 @@ else
     fail "main moved: no base to compare $BASE_REF against could be found"
   elif ! raw=$(api "repos/$REPO/compare/$since...$BASE_REF?per_page=100") || ! main_files=$(jq -s '[.[].files[]? | {filename, previous_filename}]' <<<"$raw" 2>/dev/null); then
     fail "main moved: the files changed on $BASE_REF since $(short "$since") could not be read"
+  elif [ -n "$TESTED_WITH" ] && ! jq -es 'length > 0 and all(.[]; .status == "ahead" or .status == "identical")' <<<"$raw" >/dev/null 2>&1; then
+    fail "main moved: --tested-with $(short "$since") is not a commit on $BASE_REF"
   # A rename counts under both names, so a Markdown name that either side renames from or to
   # a code file is not left out: the merge carries the other side's edit into code. The lists
   # go in on stdin, not as arguments: a compare with large patches overflowed the argument
   # limit, jq failed, and an empty overlap passed. The compare API lists at most 300 files,
   # so a list that long may be cut short.
   elif [ "$(jq 'length' <<<"$main_files")" -ge 300 ]; then
-    fail "main moved: $BASE_REF changed 300 or more files since $(short "$since"), the most the compare API lists; the overlap cannot be checked, so merge $BASE_REF into the branch"
+    fail "main moved: $BASE_REF changed 300 or more files since $(short "$since"), the most the compare API lists; the overlap cannot be checked; $WAYS_OUT"
   elif ! overlap=$(printf '%s\n%s\n' "$files" "$main_files" | jq -sr '
       def names: map(.filename, .previous_filename) | map(select(. != null)) | unique;
       def untested: endswith(".md") or . == "mutation-accepted.tsv";
@@ -220,6 +237,7 @@ else
       | ($both - $code | join(", ")), ($both - ($both - $code) | .[])'); then
     fail "main moved: comparing the PR's files with $BASE_REF's failed"
   else
+    [ -n "$TESTED_WITH" ] && BASE_CREATED=$(jq -rs '.[0].base_commit.commit.committer.date // ""' <<<"$raw")
     moved=$(jq 'length' <<<"$main_files")
     # The first line is the overlap left out, the rest the overlap that counts.
     {
@@ -229,7 +247,7 @@ else
     if [ -z "$overlap" ]; then
       pass "main moved: none of the $moved file(s) changed on $BASE_REF since $BASE_LABEL is a PR file${left_out:+ that CI tests (left out: $left_out)}; no re-merge needed"
     else
-      fail "main moved: $(wc -l <<<"$overlap" | tr -d ' ') PR file(s) changed on $BASE_REF since $BASE_LABEL; merge $BASE_REF into the branch, let CI re-run, then run this again:"
+      fail "main moved: $(wc -l <<<"$overlap" | tr -d ' ') PR file(s) changed on $BASE_REF since $BASE_LABEL; $WAYS_OUT:"
       while IFS= read -r f; do
         prs=""
         [ -n "${BASE_CREATED:-}" ] && prs=$(pr_of "$f")

@@ -198,10 +198,10 @@ verify:
 push *ARGS:
     bash scripts/push.sh {{ARGS}}
 
-# Can PR <pr> merge now? One line per check (required checks and review on the head sha, mergeable state, files moved on main, main's last completed CI run); exits non-zero on any failure. Uses `gh api` only.
+# Can PR <pr> merge now? One line per check (required checks and review on the head sha, mergeable state, files moved on main, main's last completed CI run); exits non-zero on any failure. `--tested-with <main sha>`: the main commit whose merge with the PR you tested. Uses `gh api` only.
 [group('verify')]
-merge-ready pr:
-    bash scripts/merge-ready.sh {{pr}}
+merge-ready pr *ARGS:
+    bash scripts/merge-ready.sh {{pr}} {{ARGS}}
 
 # --- Codegen ---------------------------------------------------------------
 

@@ -59,7 +59,9 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   Making a block a task takes its bullet or number off, and making a task bulleted or numbered takes its task state off; one page-level `Ctrl+Z` takes back the change with the kind it took off.
-  A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter`, the checkbox and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
+  A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
+  A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
+  Right-click it, hold it on touch, or press `Shift+F10` or the Menu key on it to pick any of the four states.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.

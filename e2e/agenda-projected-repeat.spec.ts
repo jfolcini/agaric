@@ -149,16 +149,11 @@ async function rowsOf(page: Page, pageId: string, task: string): Promise<TaskRow
   return items.filter((row) => (row.content ?? '').includes(task))
 }
 
-/** Click block `id`'s task checkbox until it reads `state`. */
-async function cycleTaskTo(page: Page, id: string, state: string): Promise<void> {
+/** Tick block `id`'s task checkbox. */
+async function tick(page: Page, id: string): Promise<void> {
   const marker = page.locator(`[data-block-id="${id}"] [data-testid="task-marker"]`)
-  for (let click = 0; click < 5; click++) {
-    const label = (await marker.getAttribute('aria-label')) ?? ''
-    if (label.startsWith(`Task: ${state}.`)) return
-    await marker.click()
-    await expect(marker).not.toHaveAttribute('aria-label', label)
-  }
-  throw new Error(`the task checkbox never reached ${state}`)
+  await marker.click()
+  await expect(marker).toHaveAttribute('aria-label', /^Task: DONE\./)
 }
 
 /** The texts of the projected entries in the Due panel of journal day `day`. */
@@ -333,7 +328,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
         `${command} put no repeat chip on its task`,
       ).toBeVisible()
     }
-    for (const id of ids) await cycleTaskTo(page, id, 'DONE')
+    for (const id of ids) await tick(page, id)
     await settleBackend(page)
 
     const next: Record<string, string | null> = {}
@@ -380,8 +375,8 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
     const boundedAfterReopen = await drawerValues(page, ['repeat-until'])
     await closePropertyDrawer(page)
 
-    await cycleTaskTo(page, ruledId, 'DONE')
-    await cycleTaskTo(page, boundedId, 'DONE')
+    await tick(page, ruledId)
+    await tick(page, boundedId)
     await settleBackend(page)
     const boundedRows = (await rowsOf(page, pageId, 'bounded task')).length
 
@@ -394,7 +389,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
     const nextOccurrence = await drawerValues(page, ['due', 'repeat', 'repeat-count', 'repeat-seq'])
     await closePropertyDrawer(page)
 
-    await cycleTaskTo(page, nextId, 'DONE')
+    await tick(page, nextId)
     await settleBackend(page)
     const ruledRows = (await rowsOf(page, pageId, 'ruled task')).length
 

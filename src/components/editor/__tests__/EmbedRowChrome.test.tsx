@@ -96,6 +96,8 @@ function installBackend(): void {
             (props[id] ?? []).map((p) => propertyRow(p.key, p.value_text)),
           ]),
         ),
+      // A task marked done is asked for its open dependencies.
+      get_property: () => null,
       set_todo_state: (args) => {
         const b = graph.get(args['blockId'] as string)
         if (!b) throw new Error('block not found')
@@ -216,7 +218,7 @@ describe('embedded row chrome', () => {
     expect(new Set(args?.blockIds)).toEqual(new Set(['TASK1', 'NOTE1', 'ITEM1']))
   })
 
-  it('ticking steps the task on its own page, and every view of it moves', async () => {
+  it('ticking marks the task done on its own page, and every view of it moves', async () => {
     const user = userEvent.setup()
     renderEmbed(true)
     await screen.findByText('Ship the release')
@@ -224,10 +226,10 @@ describe('embedded row chrome', () => {
 
     await user.click(within(embeddedRow('TASK1')).getByTestId('task-marker'))
 
-    expect(await within(embeddedRow('TASK1')).findByTestId('task-checkbox-doing')).toBeVisible()
+    expect(await within(embeddedRow('TASK1')).findByTestId('task-checkbox-done')).toBeVisible()
     // The source page's own store holds the new state, and so does the backend.
-    expect(screen.getByTestId('source-probe')).toHaveTextContent('DOING')
-    expect(graph.get('TASK1')?.todo_state).toBe('DOING')
+    expect(screen.getByTestId('source-probe')).toHaveTextContent('DONE')
+    expect(graph.get('TASK1')?.todo_state).toBe('DONE')
     expect(mockedInvoke.mock.calls.filter((c) => c[0] === 'set_todo_state')).toHaveLength(1)
     // The tick unlocks nothing: the locked embed still mounts no editable row.
     expect(screen.getByTestId('embed-tree').querySelector('[data-embed-editable]')).toBeNull()
