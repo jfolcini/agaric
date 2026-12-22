@@ -9,6 +9,7 @@
  * Selected swatch overlays the Check icon; others do not.
  *  - During the in-flight save every swatch is `disabled`.
  *  - On IPC failure: toast.error fires + previous selection is restored.
+ *  - A saved recolour refreshes the space list; a failed refresh is only logged.
  *  - The 6 swatches advertise `data-accent-token` for downstream tests.
  */
 
@@ -19,6 +20,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   ACCENT_SWATCHES,
   SpaceAccentPicker,
@@ -53,7 +55,7 @@ describe('SpaceAccentPicker', () => {
   })
 
   it('renders all 6 swatches with palette tokens', () => {
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
     const group = screen.getByRole('group', { name: t('space.accentColorLabel') })
     const swatches = within(group).getAllByRole('button', { name: /accent/i })
     expect(swatches).toHaveLength(6)
@@ -68,7 +70,7 @@ describe('SpaceAccentPicker', () => {
   })
 
   it('each swatch has an accent-specific aria-label', () => {
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
     for (const swatch of ACCENT_SWATCHES) {
       const btn = screen.getByRole('button', {
         name: t('space.accentSwatchLabel', { color: swatch.label }),
@@ -79,7 +81,7 @@ describe('SpaceAccentPicker', () => {
 
   it('clicking a swatch calls setProperty(accent_color, token)', async () => {
     const user = userEvent.setup()
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
 
     const violet = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'violet' }),
@@ -100,7 +102,7 @@ describe('SpaceAccentPicker', () => {
 
   it('flips aria-pressed on the clicked swatch only', async () => {
     const user = userEvent.setup()
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
 
     const violet = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'violet' }),
@@ -119,7 +121,7 @@ describe('SpaceAccentPicker', () => {
 
   it('overlays the Check icon on the selected swatch only', async () => {
     const user = userEvent.setup()
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
 
     const violet = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'violet' }),
@@ -141,7 +143,7 @@ describe('SpaceAccentPicker', () => {
   })
 
   it('hydrates the matching swatch as selected on mount from initialAccent', () => {
-    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-rose" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-rose" onRefresh={() => {}} />)
 
     const rose = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'rose' }),
@@ -163,7 +165,7 @@ describe('SpaceAccentPicker', () => {
   })
 
   it('renders no selection on mount when initialAccent is null/undefined', () => {
-    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent={null} />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent={null} onRefresh={() => {}} />)
     for (const swatch of ACCENT_SWATCHES) {
       const btn = screen.getByRole('button', {
         name: t('space.accentSwatchLabel', { color: swatch.label }),
@@ -174,7 +176,9 @@ describe('SpaceAccentPicker', () => {
   })
 
   it('ignores an unrecognised initialAccent token (palette drift)', () => {
-    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-unknown" />)
+    render(
+      <SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-unknown" onRefresh={() => {}} />,
+    )
     for (const swatch of ACCENT_SWATCHES) {
       const btn = screen.getByRole('button', {
         name: t('space.accentSwatchLabel', { color: swatch.label }),
@@ -185,14 +189,14 @@ describe('SpaceAccentPicker', () => {
 
   it('hydrated picker has no axe violations on mount', async () => {
     const { container } = render(
-      <SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-blue" />,
+      <SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-blue" onRefresh={() => {}} />,
     )
     expect(await axe(container)).toHaveNoViolations()
   })
 
   it('keyboard activation (Enter/Space) selects a swatch like click', async () => {
     const user = userEvent.setup()
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={() => {}} />)
 
     const violet = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'violet' }),
@@ -221,7 +225,8 @@ describe('SpaceAccentPicker', () => {
       return null
     })
     const user = userEvent.setup()
-    render(<SpaceAccentPicker spaceId="SPACE_1" />)
+    const onRefresh = vi.fn()
+    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={onRefresh} />)
 
     const violet = screen.getByRole('button', {
       name: t('space.accentSwatchLabel', { color: 'violet' }),
@@ -235,5 +240,29 @@ describe('SpaceAccentPicker', () => {
     await waitFor(() => {
       expect(violet.getAttribute('aria-pressed')).toBe('false')
     })
+    expect(violet).toBeEnabled()
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
+  it('a failed recolour goes back to the colour before it, not to the first one', async () => {
+    const user = userEvent.setup()
+    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-blue" onRefresh={() => {}} />)
+    const swatch = (color: string) =>
+      screen.getByRole('button', { name: t('space.accentSwatchLabel', { color }) })
+
+    await user.click(swatch('violet'))
+    await waitFor(() => {
+      expect(swatch('violet')).toBeEnabled()
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({ set_property: () => Promise.reject(new Error('IPC offline')) }),
+    )
+    await user.click(swatch('emerald'))
+
+    await waitFor(() => {
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.accentFailed'))
+    })
+    expect(swatch('violet').getAttribute('aria-pressed')).toBe('true')
+    expect(swatch('blue').getAttribute('aria-pressed')).toBe('false')
   })
 })

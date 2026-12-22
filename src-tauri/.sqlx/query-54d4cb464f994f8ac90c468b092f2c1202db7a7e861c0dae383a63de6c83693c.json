@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.id AS \"id!: String\" FROM spaces s\n           JOIN blocks b ON b.id = s.id\n           WHERE b.deleted_at IS NULL\n           ORDER BY s.id\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "spaces",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "54d4cb464f994f8ac90c468b092f2c1202db7a7e861c0dae383a63de6c83693c"
+}

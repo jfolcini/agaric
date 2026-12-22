@@ -237,8 +237,8 @@ async fn page_holds_token(
 /// The `space` property itself is intentionally allowed to change —
 /// this is how pages move between spaces, both when the user reassigns
 /// one (a `set_property` op on [`crate::op::SPACE_PROPERTY_KEY`]) and
-/// when the boot backfill claims an unscoped page for Personal
-/// (`agaric_engine::spaces::migrate_pages_to_personal_space`).
+/// when the boot backfill claims an unscoped page for the default space
+/// (`agaric_engine::spaces::migrate_pages_to_default_space`).
 /// The enforcement gate only applies to user-defined ref properties
 /// (`linked_page`, `project`, etc.).
 pub async fn validate_ref_property_cross_space(
@@ -547,7 +547,7 @@ mod tests {
         // The `space` property itself is the space-move carve-out —
         // pointing it at a block in a DIFFERENT space is exactly how a page
         // moves between spaces (a user reassignment, or the boot backfill
-        // `migrate_pages_to_personal_space`). The cross-space gate
+        // `migrate_pages_to_default_space`). The cross-space gate
         // MUST exempt `SPACE_PROPERTY_KEY` even when the source and target
         // live in different spaces. Every other ref key rejects that same
         // shape (`ref_property_rejects_cross_space`), so this pins the
