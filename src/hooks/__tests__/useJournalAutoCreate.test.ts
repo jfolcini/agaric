@@ -49,7 +49,7 @@ function makeOptions(overrides: Partial<Parameters<typeof useJournalAutoCreate>[
     pageMap: new Map<string, string>(),
     pageMapFetchedThisMount: false,
     hasJournalTemplate: false as boolean | undefined,
-    handleAddBlock: vi.fn(),
+    handleAddBlock: vi.fn(async (_dateStr: string) => true),
     ...overrides,
   }
 }
@@ -147,7 +147,7 @@ describe('useJournalAutoCreate', () => {
     const noPages = new Map<string, string>()
 
     /** `useCalendarPageDates` and `useJournalAutoCreate` wired as `JournalPage` wires them. */
-    function useJournalLike(handleAddBlock: (dateStr: string) => void): void {
+    function useJournalLike(handleAddBlock: (dateStr: string) => Promise<boolean>): void {
       const spaceId = useSpaceStore((s) => s.currentSpaceId)
       const currentDate = useJournalStore((s) => s.currentDate)
       const range = useMemo(() => getCalendarMonthRange(currentDate), [currentDate])
@@ -196,7 +196,9 @@ describe('useJournalAutoCreate', () => {
     })
 
     /** Mount in space A on a day other than today: nothing auto-creates, no probe runs. */
-    async function mountInSpaceA(handleAddBlock: (dateStr: string) => void): Promise<void> {
+    async function mountInSpaceA(
+      handleAddBlock: (dateStr: string) => Promise<boolean>,
+    ): Promise<void> {
       renderHook(() => useJournalLike(handleAddBlock))
       await waitFor(() => {
         expect(pageMapFetches('SPACE_A')).toHaveLength(1)
@@ -216,7 +218,7 @@ describe('useJournalAutoCreate', () => {
 
     it('does not create today’s page for the new space when it already has one', async () => {
       stubSpaces(true)
-      const handleAddBlock = vi.fn()
+      const handleAddBlock = vi.fn(async (_dateStr: string) => true)
       await mountInSpaceA(handleAddBlock)
 
       switchToSpaceB()
@@ -244,7 +246,7 @@ describe('useJournalAutoCreate', () => {
 
     it('creates today’s page once for the new space when it has none', async () => {
       stubSpaces(false)
-      const handleAddBlock = vi.fn()
+      const handleAddBlock = vi.fn(async (_dateStr: string) => true)
       await mountInSpaceA(handleAddBlock)
 
       switchToSpaceB()
@@ -262,7 +264,7 @@ describe('useJournalAutoCreate', () => {
 
     it('in the same space, going to today uses the map this mount fetched, without a probe', async () => {
       stubSpaces(false)
-      const handleAddBlock = vi.fn()
+      const handleAddBlock = vi.fn(async (_dateStr: string) => true)
       await mountInSpaceA(handleAddBlock)
 
       act(() => {
@@ -291,7 +293,7 @@ describe('useJournalAutoCreate', () => {
       useJournalStore.setState({
         currentDate: new Date(today.getFullYear(), today.getMonth() - 2, 15),
       })
-      const handleAddBlock = vi.fn()
+      const handleAddBlock = vi.fn(async (_dateStr: string) => true)
       await mountInSpaceA(handleAddBlock)
 
       act(() => {
@@ -392,6 +394,80 @@ describe('useJournalAutoCreate', () => {
     await Promise.resolve()
 
     expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+  })
+
+  it('creates today in a second space, and once in each', async () => {
+    const opts = makeOptions({ pageMapFetchedThisMount: true })
+    const { result, rerender } = renderHook((props) => useJournalAutoCreate(props), {
+      initialProps: opts,
+    })
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(1))
+
+    rerender({ ...opts, spaceId: 'SPACE_OTHER' })
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(2))
+
+    // The shortcut asks about this space, and finds the day claimed in it too.
+    const pressN = () =>
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+      })
+    pressN()
+    await waitFor(() => expect(probeCalls()).toHaveLength(1))
+    expect(probeCalls()[0]?.[1]).toMatchObject({ scope: { space_id: 'SPACE_OTHER' } })
+    await act(async () => {})
+    expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
+
+    // Its page deleted, the day can be created again; another day's deletion changes nothing.
+    act(() => result.current('2025-06-15'))
+    pressN()
+    await waitFor(() => expect(probeCalls()).toHaveLength(2))
+    await act(async () => {})
+    expect(opts.handleAddBlock).toHaveBeenCalledTimes(2)
+    act(() => result.current(todayStr))
+    pressN()
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(3))
+  })
+
+  it('n creates the day after its create failed', async () => {
+    const opts = makeOptions({
+      pageMapFetchedThisMount: true,
+      handleAddBlock: vi.fn(async (_dateStr: string) => false),
+    })
+    renderHook(() => useJournalAutoCreate(opts))
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+    })
+
+    await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledTimes(2))
+  })
+
+  it("a create that fails after a space switch leaves the other space's claim", async () => {
+    let fail: (created: boolean) => void = () => {}
+    const handleAddBlock = vi
+      .fn(async (_dateStr: string) => true)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            fail = resolve
+          }),
+      )
+    const opts = makeOptions({ pageMapFetchedThisMount: true, handleAddBlock })
+    const { rerender } = renderHook((props) => useJournalAutoCreate(props), { initialProps: opts })
+    await waitFor(() => expect(handleAddBlock).toHaveBeenCalledTimes(1))
+    rerender({ ...opts, spaceId: 'SPACE_OTHER' })
+    await waitFor(() => expect(handleAddBlock).toHaveBeenCalledTimes(2))
+    await act(async () => fail(false))
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))
+    })
+    await waitFor(() => expect(probeCalls()).toHaveLength(1))
+    await act(async () => {})
+
+    expect(handleAddBlock).toHaveBeenCalledTimes(2)
   })
 
   it('does not auto-create when the page was created while the probe was out', async () => {

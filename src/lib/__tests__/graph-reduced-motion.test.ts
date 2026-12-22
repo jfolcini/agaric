@@ -296,6 +296,25 @@ describe('graph worker under reduced motion', () => {
     expect(posted.map((m) => m.type)).toEqual(['done'])
   })
 
+  it('lays out once after a two-finger drag, when the last finger lifts', () => {
+    start()
+    posted = []
+    send({ type: 'drag', phase: 'start', nodeId: 'hub', x: 400, y: 300 })
+    send({ type: 'drag', phase: 'drag', nodeId: 'hub', x: 480, y: 340 })
+    // The second finger only holds its node.
+    send({ type: 'drag', phase: 'start', nodeId: 'a', x: 100, y: 100 })
+    send({ type: 'drag', phase: 'end', nodeId: 'hub', x: 480, y: 340 })
+    expect(posted.map((m) => m.type)).toEqual(['tick'])
+
+    send({ type: 'drag', phase: 'end', nodeId: 'a', x: 100, y: 100 })
+    expect(posted.map((m) => m.type)).toEqual(['tick', 'done'])
+
+    // The next drag starts afresh: a click alone lays nothing out.
+    send({ type: 'drag', phase: 'start', nodeId: 'a', x: 100, y: 100 })
+    send({ type: 'drag', phase: 'end', nodeId: 'a', x: 100, y: 100 })
+    expect(posted.map((m) => m.type)).toEqual(['tick', 'done'])
+  })
+
   it('posts nothing when a node is only clicked', async () => {
     start()
     posted = []

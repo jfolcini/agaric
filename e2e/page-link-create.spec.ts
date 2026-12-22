@@ -66,7 +66,7 @@ test.describe('the [[ picker’s Create row @editor @pages', () => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
     await focusBlockById(page, GS_1)
-    // Only the create answers late.
+    // The create waits for `answer-create`; the title's lookup before it runs as usual.
     await page.evaluate(() => {
       const internals = (
         window as unknown as {
@@ -75,19 +75,26 @@ test.describe('the [[ picker’s Create row @editor @pages', () => {
       ).__TAURI_INTERNALS__
       const invoke = internals.invoke.bind(internals)
       internals.invoke = async (cmd, ...rest) => {
-        if (cmd === 'create_page_in_space') await new Promise((done) => setTimeout(done, 1000))
+        if (cmd !== 'create_page_in_space') return invoke(cmd, ...rest)
+        document.body.dataset['pageCreate'] = 'asked'
+        await new Promise((done) =>
+          document.addEventListener('answer-create', done, { once: true }),
+        )
         const answer = await invoke(cmd, ...rest)
-        if (cmd === 'create_page_in_space') document.body.dataset['pageCreated'] = ''
+        document.body.dataset['pageCreate'] = 'answered'
         return answer
       }
     })
     await page.keyboard.press('End')
     await page.keyboard.type(` [[${TITLE}]]`, { delay: 20 })
+    // A block left before the lookup answers creates no page.
+    await expect(page.locator('body[data-page-create="asked"]')).toBeAttached()
     await blurEditors(page)
 
     await expect(blockRow(page, GS_1)).toContainText(`[[${TITLE}]]`)
     // The page is created all the same; the text stays as it was left.
-    await expect(page.locator('body[data-page-created]')).toBeAttached()
+    await page.evaluate(() => document.dispatchEvent(new Event('answer-create')))
+    await expect(page.locator('body[data-page-create="answered"]')).toBeAttached()
     await reopenPage(page, 'Getting Started')
     await expect(blockRow(page, GS_1)).toContainText(`[[${TITLE}]]`)
     await expect(blockRow(page, GS_1).getByTestId('block-link-chip')).toHaveCount(0)

@@ -170,6 +170,8 @@ export function useCalendarPageDates(
       // app just created is reflected the next time the dropdown opens
       // instead of being masked by a cached pre-creation snapshot.
       if (currentSpaceId != null) mergeIntoCache(currentSpaceId, dateStr, pageId)
+      // Created before a space switch: the map on screen is the new space's.
+      if (useSpaceStore.getState().currentSpaceId !== currentSpaceId) return
       setPageMap((prev) => {
         if (prev.get(dateStr) === pageId) return prev
         const next = new Map(prev)
