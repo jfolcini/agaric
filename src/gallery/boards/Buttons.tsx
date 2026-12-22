@@ -1,0 +1,75 @@
+import { Bold, Plus, Settings, Trash2 } from 'lucide-react'
+import type { ReactElement } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { Spinner } from '@/components/ui/spinner'
+import { Row } from '@/gallery/Row'
+
+const VARIANTS = ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link'] as const
+
+export function Buttons(): ReactElement {
+  return (
+    <>
+      {VARIANTS.map((variant) => (
+        <Row key={variant} label={variant}>
+          <Button variant={variant}>Save</Button>
+          <Button variant={variant} data-force="hover">
+            Hover
+          </Button>
+          <Button variant={variant} data-force="hover active">
+            Pressed
+          </Button>
+          <Button variant={variant} data-force="focus focus-visible">
+            Focus
+          </Button>
+          <Button variant={variant} disabled>
+            Disabled
+          </Button>
+          <Button variant={variant}>
+            <Plus /> New page
+          </Button>
+          <Button variant={variant} size="sm">
+            Small
+          </Button>
+          <Button variant={variant} size="xs">
+            Extra small
+          </Button>
+        </Row>
+      ))}
+      <Row label="icon only">
+        <IconButton tooltip="Settings" ariaLabel="Settings" variant="ghost">
+          <Settings />
+        </IconButton>
+        <IconButton tooltip="Hover" ariaLabel="Hover" variant="ghost" data-force="hover">
+          <Settings />
+        </IconButton>
+        <IconButton
+          tooltip="Focus"
+          ariaLabel="Focus"
+          variant="ghost"
+          data-force="focus focus-visible"
+        >
+          <Settings />
+        </IconButton>
+        <IconButton tooltip="Disabled" ariaLabel="Disabled" variant="ghost" disabled>
+          <Settings />
+        </IconButton>
+        <IconButton tooltip="Outline" ariaLabel="Outline" variant="outline" size="icon-sm">
+          <Trash2 />
+        </IconButton>
+        <IconButton tooltip="Small" ariaLabel="Small" variant="ghost" size="icon-xs">
+          <Bold />
+        </IconButton>
+      </Row>
+      <Row label="loading">
+        <Button disabled>
+          <Spinner /> Saving
+        </Button>
+        <Button variant="outline" disabled>
+          <Spinner /> Loading
+        </Button>
+      </Row>
+    </>
+  )
+}

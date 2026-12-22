@@ -179,6 +179,26 @@ test("a journal block added after a space switch is the new space's @spaces @jou
   await expect(line('personal line')).toHaveCount(0)
 })
 
+test('every space visited gets its own page for today @spaces @journal', async ({ page }) => {
+  const panel = await openSpacesSettings(page)
+  await panel.getByRole('button', { name: 'Create new space', exact: true }).click()
+  await panel.getByPlaceholder('New space name').fill('Third')
+  await panel.getByRole('button', { name: 'Create', exact: true }).click()
+  await navigateToView(page, 'Journal')
+
+  // Neither has today's page yet: switching there opens the journal, which makes it, with one
+  // block, focused.
+  for (const space of ['Work', 'Third']) {
+    await switchToSpace(page, space)
+    const rows = page.getByTestId('sortable-block')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.locator('[contenteditable="true"]')).toBeFocused()
+    await page.keyboard.type(`${space} line`)
+    await saveBlock(page, 'Escape')
+    await expect(rows).toHaveText([`${space} line`])
+  }
+})
+
 test('in the collapsed sidebar, the space badge switches to the next space @spaces @pages', async ({
   page,
 }) => {

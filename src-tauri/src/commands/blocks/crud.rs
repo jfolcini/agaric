@@ -1890,9 +1890,8 @@ fn purge_op_payload(
 /// the applied purge evicts it, after every engine write here and before the
 /// commit, so the commit saves no delta for it (`DetachedRevert::deltas`
 /// skips an engine the registry no longer holds) and no later save restores
-/// the rows `purge_subtree_tables` deleted. A commit that then fails keeps
-/// the rows but not the engine until the next boot rebuilds it from them;
-/// the applied purge makes the same trade.
+/// the rows `purge_subtree_tables` deleted. A commit that then fails puts the
+/// engine back with the rows: the rollback log holds it.
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
     for (op_record, cohort, purge_space_id) in fanout {
@@ -1921,9 +1920,10 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         }
     }
     for cohort_id in fanout.iter().flat_map(|(_, cohort, _)| cohort) {
-        state
-            .registry
-            .evict_space(&agaric_store::space::SpaceId::from_trusted(cohort_id));
+        state.registry.evict_space(
+            &agaric_store::space::SpaceId::from_trusted(cohort_id),
+            &state.revert,
+        );
     }
 }
 

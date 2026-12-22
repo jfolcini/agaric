@@ -61,6 +61,9 @@ async function openGeneral(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-panel-general')).toBeVisible()
 }
 
+/** The line under the day's title, which says its date. */
+const dateLine = (page: Page) => page.locator('[data-slot="feature-page-header-subtitle"]')
+
 test.describe('Settings › General journal preferences @settings @journal', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install({ time: NOW })
@@ -87,7 +90,7 @@ test.describe('Settings › General journal preferences @settings @journal', () 
     await expect(days.last()).toHaveAccessibleName('Journal for June 20, 2026')
 
     await page.getByRole('tab', { name: 'Daily view' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('June 17, 2026')
+    await expect(dateLine(page)).toHaveText('Today · June 17, 2026')
 
     // Back in Settings, both choices are still the selected values.
     await openGeneral(page)
@@ -118,7 +121,6 @@ test.describe('Settings › General journal preferences @settings @journal', () 
   test('Monday after Sunday restores the week, and each date format titles the day', async ({
     page,
   }) => {
-    const heading = page.getByRole('heading', { level: 1 })
     await openGeneral(page)
     await chooseSelectOption(page, 'Week starts on', 'Sunday')
     await navigateToView(page, 'Journal')
@@ -134,17 +136,18 @@ test.describe('Settings › General journal preferences @settings @journal', () 
     await expect(dayRegions(page).first()).toHaveAccessibleName('Journal for 2026-06-15')
     await expect(dayRegions(page).last()).toHaveAccessibleName('Journal for 2026-06-21')
     await page.getByRole('tab', { name: 'Daily view' }).click()
-    await expect(heading).toHaveText('2026-06-17')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday')
+    await expect(dateLine(page)).toHaveText('Today · 2026-06-17')
 
     for (const { option, title } of [
-      { option: 'Localized (e.g. Wed, Jun 17 2026)', title: 'Wed, Jun 17, 2026' },
+      { option: 'Localized (e.g. Wed, Jun 17 2026)', title: 'June 17, 2026' },
       { option: 'Ddd, Mmm D (e.g. Wed, Jun 17)', title: 'Wed, Jun 17' },
     ]) {
       await openGeneral(page)
       await chooseSelectOption(page, 'Journal date format', option)
       await navigateToView(page, 'Journal')
       await page.getByRole('tab', { name: 'Daily view' }).click()
-      await expect(heading).toHaveText(title)
+      await expect(dateLine(page)).toHaveText(`Today · ${title}`)
     }
 
     await openGeneral(page)

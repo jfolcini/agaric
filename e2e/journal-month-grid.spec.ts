@@ -118,12 +118,7 @@ test('Month on a phone draws gridlines between weeks, puts each count beside its
   await cell.tap()
   await expect(page.getByRole('button', { name: /^Journal view mode: Day/ })).toBeVisible()
   await expect(page.getByTestId('date-display')).toHaveText(
-    DAY.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
+    DAY.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )
   await expect(page.getByText(`Due on ${DAY_ISO}`)).toBeVisible()
 })

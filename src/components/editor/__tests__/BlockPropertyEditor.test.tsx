@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -157,6 +158,7 @@ vi.mock('@floating-ui/dom', () => ({
 
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import {
   BlockPropertyEditor,
   type BlockPropertyEditorProps,
@@ -164,6 +166,7 @@ import {
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
+import { overlayBackHandler } from '@/stores/back-handlers'
 import { useSpaceStore } from '@/stores/space'
 
 // Make rAF synchronous so the deferred outside-click registration runs
@@ -296,6 +299,19 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingProp).toHaveBeenCalledWith(null)
     })
     expect(mockSetProperty).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['value', 'setEditingProp', { editingProp: { key: 'effort', value: '2h' } }],
+    ['key', 'setEditingKey', { editingKey: { oldKey: 'effort', value: '2h' } }],
+  ] as const)('closes the %s popup on Android’s Back', (_popup, setter, editing) => {
+    const close = vi.fn()
+    render(<BlockPropertyEditor {...makeProps({ ...editing, [setter]: close })} />)
+
+    act(() => {
+      expect(overlayBackHandler()).toBe(true)
+    })
+    expect(close).toHaveBeenCalledWith(null)
   })
 
   it('closes on Escape key', () => {
@@ -2100,6 +2116,212 @@ describe('BlockPropertyEditor', () => {
       // Click on document.body (outside both the popup and the anchor).
       fireEvent.pointerDown(document.body)
       expect(setEditingProp).toHaveBeenCalledWith(null)
+    })
+
+    // The browser sends the outside click's pointerdown before it blurs the
+    // field, and React hears no blur from a field it is removing.
+    it('saves a typed value on an outside click, and closes again once the save answers', async () => {
+      let answer: (value: Awaited<ReturnType<typeof defaultSetProperty>>) => void = () => {}
+      mockSetProperty.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+      const setEditingProp = vi.fn()
+      const { rerender } = render(
+        <BlockPropertyEditor
+          {...makeProps({ editingProp: { key: 'effort', value: '2h' }, setEditingProp })}
+        />,
+      )
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '4h' } })
+
+      fireEvent.pointerDown(document.body)
+
+      expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith(
+        'BLOCK_1',
+        'effort',
+        expect.objectContaining({ value_text: '4h' }),
+      )
+      expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
+      rerender(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
+
+      // Page mode reads the chips on a close: one before the write alone would show the old value.
+      setEditingProp.mockClear()
+      await act(async () => answer({ status: 'ok', data: {} as never }))
+      expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
+    })
+
+    it.each([
+      {
+        what: 'value',
+        first: { editingProp: { key: 'effort', value: '2h' } },
+        other: { editingProp: { key: 'room', value: 'A1' } },
+      },
+      {
+        what: 'choice',
+        first: { editingProp: { key: 'effort', value: '2h' }, selectOptions: ['typed'] },
+        other: { editingProp: { key: 'room', value: 'A1' } },
+      },
+      {
+        what: 'page',
+        first: {
+          editingProp: { key: 'effort', value: '2h' },
+          isRefProp: true,
+          refPages: [makeBlock({ id: 'PAGE_1', content: 'typed' })],
+        },
+        other: { editingProp: { key: 'room', value: 'A1' } },
+      },
+      {
+        what: 'key',
+        first: { editingKey: { oldKey: 'effort', value: '2h' } },
+        other: { editingKey: { oldKey: 'room', value: 'A1' } },
+      },
+    ])('a $what saved after another chip was opened leaves that one open', async (chip) => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [
+          {
+            key: 'effort',
+            value_text: '2h',
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: null,
+          },
+        ],
+      })
+      let answer: (value: Awaited<ReturnType<typeof defaultSetProperty>>) => void = () => {}
+      mockSetProperty.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+      const close = vi.fn()
+      const props = { setEditingProp: close, setEditingKey: close }
+      const { rerender } = render(
+        <BlockPropertyEditor {...makeProps({ ...props, ...chip.first })} />,
+      )
+      const choice = screen.queryByText('typed')
+      if (choice) fireEvent.click(choice)
+      else fireEvent.change(screen.getByRole('textbox'), { target: { value: 'typed' } })
+      fireEvent.pointerDown(document.body)
+      await waitFor(() => expect(mockSetProperty).toHaveBeenCalledOnce())
+
+      rerender(<BlockPropertyEditor {...makeProps({ ...props, ...chip.other })} />)
+      close.mockClear()
+      await act(async () => answer({ status: 'ok', data: {} as never }))
+
+      expect(close).not.toHaveBeenCalled()
+    })
+
+    it('a choice made in a chip opened after the editor mounted is saved, and closes it', async () => {
+      const setEditingProp = vi.fn()
+      const { rerender } = render(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
+      rerender(
+        <BlockPropertyEditor
+          {...makeProps({
+            editingProp: { key: 'effort', value: '2h' },
+            selectOptions: ['4h'],
+            setEditingProp,
+          })}
+        />,
+      )
+
+      fireEvent.click(screen.getByText('4h'))
+
+      await waitFor(() => expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null))
+      expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith(
+        'BLOCK_1',
+        'effort',
+        expect.objectContaining({ value_text: '4h' }),
+      )
+    })
+
+    it('an outside click leaves the focus of a field outside the popup alone', () => {
+      const onBlur = vi.fn()
+      render(
+        <>
+          <input aria-label="Elsewhere" onBlur={onBlur} />
+          <BlockPropertyEditor
+            {...makeProps({ editingProp: { key: 'effort', value: '2h' }, setEditingProp: vi.fn() })}
+          />
+        </>,
+      )
+      screen.getByRole('textbox', { name: 'Elsewhere' }).focus()
+
+      fireEvent.pointerDown(document.body)
+
+      expect(onBlur).not.toHaveBeenCalled()
+    })
+
+    it('saves a typed key on an outside click', async () => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [
+          {
+            key: 'effort',
+            value_text: '2h',
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: null,
+          },
+        ],
+      })
+      const setEditingKey = vi.fn()
+      const { rerender } = render(
+        <BlockPropertyEditor
+          {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
+        />,
+      )
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'time' } })
+
+      fireEvent.pointerDown(document.body)
+
+      expect(setEditingKey).toHaveBeenCalledExactlyOnceWith(null)
+      rerender(<BlockPropertyEditor {...makeProps({ setEditingKey })} />)
+      await waitFor(() => expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'effort'))
+      expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith(
+        'BLOCK_1',
+        'time',
+        expect.objectContaining({ value_text: '2h' }),
+      )
+      await waitFor(() => expect(setEditingKey).toHaveBeenCalledTimes(2))
+      expect(setEditingKey).toHaveBeenLastCalledWith(null)
+    })
+
+    it('Escape still discards a typed value and a typed key', () => {
+      function Host() {
+        const [prop, setProp] = useState<BlockPropertyEditorProps['editingProp']>({
+          key: 'effort',
+          value: '2h',
+        })
+        const [key, setKey] = useState<BlockPropertyEditorProps['editingKey']>({
+          oldKey: 'effort',
+          value: '2h',
+        })
+        return (
+          <BlockPropertyEditor
+            {...makeProps({
+              editingProp: prop,
+              setEditingProp: setProp,
+              editingKey: key,
+              setEditingKey: setKey,
+            })}
+          />
+        )
+      }
+      render(<Host />)
+      for (const input of screen.getAllByRole('textbox')) {
+        fireEvent.change(input, { target: { value: 'typed' } })
+        fireEvent.keyDown(input, { key: 'Escape' })
+      }
+
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+      expect(mockSetProperty).not.toHaveBeenCalled()
+      expect(mockGetProperties).not.toHaveBeenCalled()
     })
 
     it('does not dismiss on click inside the popup', async () => {

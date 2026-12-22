@@ -19,8 +19,7 @@ import {
  * mock-backed build runs for real.
  */
 
-// `query` is what the user types after `/`; the label, not the id, is searched,
-// so the inline-code mark ("CODE — Inline code") is reached by `inline`.
+// `query` is what the user types after `/`; `code` alone picks the code block.
 const MARKS = [
   { id: 'bold', query: 'bold', tag: 'strong' },
   { id: 'italic', query: 'italic', tag: 'em' },

@@ -8,24 +8,29 @@
  */
 
 import type { Integration, IssueStatus, McpAgent, QuarantinedSlot } from '@/lib/bindings'
+import { CROCKFORD_BASE32 } from '@/lib/format'
 import type { MockLinkKind } from '@/lib/tauri-mock/link-scan'
 
 let counter = 0
 
 /**
- * Generate a deterministic, ULID-shaped fake id for newly created rows.
+ * Generate a ULID-shaped fake id for newly created rows.
  *
  * Must be 26 chars from the Crockford-base32 alphabet (`[0-9A-Z]`) so that
  * blocks created *during* a test can be `[[ULID]]` link targets — see the token
  * grammar in `./link-scan.ts`, its single owner. The old
  * 12-char `MOCK00000001` form could never match, silently making
  * test-created blocks unlinkable. We keep the `MOCK` marker (still valid
- * base32) and left-pad with `0` to the full ULID width, matching the
- * zero-padded shape of the `SEED_IDS` constants below.
+ * base32) after a ULID's ten time characters, which the app reads a page's
+ * creation date from; the counter keeps ids of one millisecond in order.
  */
 export function fakeId(): string {
   counter += 1
-  return `MOCK${String(counter).padStart(8, '0')}`.padStart(26, '0')
+  let time = ''
+  for (let ms = Date.now(); time.length < 10; ms = Math.floor(ms / 32)) {
+    time = CROCKFORD_BASE32.charAt(ms % 32) + time
+  }
+  return `${time}MOCK${String(counter).padStart(12, '0')}`
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +147,8 @@ export interface MockDraftRow {
   /** The column is nullable for rows migration 0092 backfilled; `save_draft` is
    *  the mock's only writer and always stamps it, so it is never null here. */
   draft_anchor_device: string
+  /** The text the editor started from; null when `save_draft` was given none. */
+  base_text: string | null
 }
 
 export const blockDrafts = new Map<string, MockDraftRow>()

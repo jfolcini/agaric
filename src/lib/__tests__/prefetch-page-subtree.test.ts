@@ -121,14 +121,13 @@ describe('prefetch-page-subtree', () => {
       await new Promise((r) => setTimeout(r, 0))
     })
 
-    it('consume falls back to null after a prefetch rejects', async () => {
+    it('hands a rejected prefetch to its consumer as a rejection', async () => {
       mockedLoadPageSubtree.mockReturnValueOnce(Promise.reject(new Error('ipc failed')))
       prefetchPageSubtree('SPACE_A', 'PAGE_1')
       await new Promise((r) => setTimeout(r, 0))
 
-      // The entry is still parked (rejection doesn't remove it early) — a
-      // consumer awaiting it observes the same rejection `load()`'s own
-      // catch handles.
+      // The entry is still parked (rejection doesn't remove it early); `load()`
+      // catches the rejection and reads the page itself.
       const consumed = consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')
       expect(consumed).not.toBeNull()
       await expect(consumed).rejects.toThrow('ipc failed')

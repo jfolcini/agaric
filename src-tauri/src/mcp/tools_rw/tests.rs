@@ -3447,7 +3447,32 @@ async fn move_blocks_keeps_ids_and_backlinks_5399() {
     changed.iter_mut().for_each(|pages| pages.sort());
     let mut both = vec![from, to];
     both.sort();
-    assert_eq!(changed, vec![both], "the old page and the new one reload");
+    assert_eq!(
+        changed,
+        vec![both.clone()],
+        "the old page and the new one reload"
+    );
+
+    let refs: Vec<Value> = sqlx::query_as::<_, (String, i64)>(
+        "SELECT device_id, seq FROM op_log WHERE op_type = 'move_block'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|(device_id, seq)| json!({ "device_id": device_id, "seq": seq }))
+    .collect();
+    tools
+        .call_tool(
+            "undo",
+            json!({ "op_refs": refs, "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .expect("the agent undoes its own move");
+    let mut changed = emitter.blocks_changed().pop().expect("undo emits");
+    changed.sort();
+    assert_eq!(changed, both, "undoing the move reloads both pages too");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4374,6 +4399,27 @@ fn engine_deleted(mat: &Materializer, space: &str, block: &str) -> bool {
         .expect("the engine holds the block")
 }
 
+/// Each tag op of a batch answers as the tool of its name does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn batch_tag_ops_answer_the_block_and_the_tag() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let block = mk_in_space_content_block(&pool, &mat, &space, "c").await;
+    let tag = mk_tag_in(&pool, &mat, &space).await;
+    let op = |op: &str| json!({ "op": op, "block_id": block.id.clone(), "tag_id": tag });
+
+    let result = tools
+        .call_tool(
+            "batch",
+            json!({ "ops": [op("add_tag"), op("remove_tag")], "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .expect("happy path");
+
+    let answer = json!({ "block_id": block.id.as_str(), "tag_id": tag });
+    assert_eq!(result["results"], json!([answer, answer]));
+}
+
 /// Ops that wrote in the batch's transaction are rolled back with it when a
 /// later op is refused: the refused op is one only running reveals, on the
 /// block the op before it deleted. The engine takes each op as it runs, so it
@@ -4631,6 +4677,56 @@ async fn batch_delete_takes_the_descendants_out_of_the_engine_5399() {
         engine_deleted(&mat, &space, &child),
         "G is still alive in the engine"
     );
+}
+
+/// An agent cannot be asked, so its cancel ends the series: the open occurrence
+/// made from the task goes, with what is under it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_a_completed_repeating_task_trashes_its_next_occurrence() {
+    for tool in ["set_property", "batch"] {
+        let (tools, mat, pool, space, _dir) = mk_tools().await;
+        let page = mk_page(&pool, &mat, &space, "P").await;
+        let task = mk_child_of(&pool, &mat, &page, "water").await;
+        let set = async |key: &str, slot: &str, value: &str| {
+            let mut args = json!({ "block_id": task, "key": key });
+            args[slot] = json!(value);
+            if tool == "batch" {
+                args["op"] = json!("set_property");
+                args = json!({ "ops": [args] });
+            }
+            args["space_id"] = json!(space);
+            tools
+                .call_tool(tool, args, &test_ctx_agent())
+                .await
+                .expect("set the property");
+            settle(&mat).await;
+        };
+        set("due_date", "value_date", "2025-06-15").await;
+        set("repeat", "value_text", "daily").await;
+        set("todo_state", "value_text", "DONE").await;
+        let next: String =
+            sqlx::query_scalar("SELECT id FROM blocks WHERE due_date = '2025-06-16'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let note = mk_child_of(&pool, &mat, &next, "a note").await;
+        settle(&mat).await;
+        let indexed = async || {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM fts_blocks WHERE block_id = ?")
+                .bind(&note)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        };
+        assert_eq!(indexed().await, 1, "sanity: the note is indexed");
+
+        set("todo_state", "value_text", "CANCELLED").await;
+
+        assert!(is_live(&pool, &task).await, "{tool}");
+        assert!(!is_live(&pool, &next).await, "{tool}");
+        assert!(!is_live(&pool, &note).await, "{tool}");
+        assert_eq!(indexed().await, 0, "{tool}");
+    }
 }
 
 /// The page's Markdown as the RO `get_page_markdown` hands it to an agent.

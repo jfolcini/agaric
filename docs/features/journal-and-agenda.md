@@ -19,12 +19,18 @@ Stream and Agenda are not tied to a date, so they hide the previous / next stepp
 
 Two switches in Settings › General shape Stream. *Stream: hide empty days* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
-The Day view's header works like a page's: the date, the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
+The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
+Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
+Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
+The Week view is titled by its range and the Month view by its month.
+On a phone the top bar names the date instead.
+
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.
 
 In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
 A saved day's header also has its bookmark and *Delete* buttons.
+A line down its left side marks today.
 On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
@@ -41,7 +47,7 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | --- | --- |
 | Previous day / week / month | `Alt+←` |
 | Next day / week / month | `Alt+→` |
-| Jump to today | `Alt+T`, or *Today* in the Journal header |
+| Jump to today | `Alt+T`, or *Today* in the Journal header (muted while the Day view is on today) |
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 
@@ -99,6 +105,7 @@ You can stack any combination of:
 ### Projected (future-occurrence) entries
 
 For repeating tasks, the Agenda lists their future occurrences in a *Projected* list below the tasks, as the *Tasks* panel does for its day.
+A task marked DONE or CANCELLED has none.
 Each row is dashed, labelled *Projected* and shows its date; the list keeps date order whatever the sort and grouping, has its own *Load more*, and stays out of the result count.
 A row opens its task's page; it has no task actions, since it is not a block of its own.
 
@@ -120,6 +127,7 @@ Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
 Marking it DONE creates its next occurrence as a new task; the finished one stays in the *Completed* panel and the History view.
+Marking it CANCELLED asks whether to end the series or skip this occurrence.
 A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.
 
 ## Quick capture

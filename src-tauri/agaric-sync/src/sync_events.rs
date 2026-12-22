@@ -81,9 +81,10 @@ pub enum SyncEvent {
         /// old protocol and the snapshot-catch-up path (which sends empty).
         #[serde(default)]
         changed_page_ids: Vec<String>,
-        /// #4305: how many blocks this session actually changed or purged —
-        /// the **only** field on this event that answers "did anything
-        /// happen", and the only one a "N changes" string may be built from.
+        /// #4305: how many blocks this session actually changed or purged,
+        /// plus the property definitions it changed — the **only** field on
+        /// this event that answers "did anything happen", and the only one a
+        /// "N changes" string may be built from.
         ///
         /// `ops_received` / `ops_sent` above are *protocol message* counts,
         /// one per registered space regardless of whether that space had a
@@ -97,7 +98,8 @@ pub enum SyncEvent {
         /// * `Some(0)` — the session completed and moved nothing. The
         ///   frontend **must** stay silent and skip the page-store reload:
         ///   there is nothing to tell and nothing to reload.
-        /// * `Some(n > 0)` — exactly `n` blocks changed. Safe to count.
+        /// * `Some(n > 0)` — exactly `n` blocks and property definitions
+        ///   changed. Safe to count.
         /// * `None` — content changed but the count is not enumerable. Only
         ///   the whole-space snapshot catch-up
         ///   (`sync_daemon::snapshot_transfer`) sends this: it reimports an
@@ -216,6 +218,40 @@ pub enum SyncEvent {
     /// device that the purging device had never received (#6561). They are in
     /// the Trash instead, under one page per title here.
     LocalTextKept { page_titles: Vec<String> },
+    /// A session whose exchange imported and then did not complete (it failed,
+    /// or fell back to a snapshot catch-up): what it changed is in, and no
+    /// [`Self::Complete`] names it. For the backend's listeners
+    /// ([`Self::imported`]); open views hear through `blocks:changed`.
+    ImportedBeforeFailing {
+        remote_device_id: String,
+        changed_page_ids: Vec<String>,
+        /// As [`Self::Complete`]'s: `None` is the snapshot catch-up's
+        /// "changed, count unknown".
+        changed_blocks: Option<usize>,
+    },
+}
+
+impl SyncEvent {
+    /// What the session this event ends brought in: the peer, the pages it
+    /// touched and [`Self::Complete`]'s `changed_blocks`. `None` for an event
+    /// that ends no importing session.
+    #[must_use]
+    pub fn imported(&self) -> Option<(&str, &[String], Option<usize>)> {
+        match self {
+            Self::Complete {
+                remote_device_id,
+                changed_page_ids,
+                changed_blocks,
+                ..
+            }
+            | Self::ImportedBeforeFailing {
+                remote_device_id,
+                changed_page_ids,
+                changed_blocks,
+            } => Some((remote_device_id, changed_page_ids, *changed_blocks)),
+            _ => None,
+        }
+    }
 }
 
 /// A [`SyncEvent::Error`] the frontend explains in its own words (#5728).

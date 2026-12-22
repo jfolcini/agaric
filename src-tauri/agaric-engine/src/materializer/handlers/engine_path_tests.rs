@@ -1386,6 +1386,56 @@ async fn failed_replay_chunk_rolls_back_every_op_5418() {
     );
 }
 
+/// The single-op twin of the failed chunk above: an `ApplyOp` whose SQL
+/// projection fails leaves neither its row nor its engine node.
+#[tokio::test]
+async fn failed_single_apply_op_rewinds_the_engine_6525() {
+    use crate::materializer::MaterializeTask;
+
+    const REJECTED: &str = "01HZ00000000000000006525B1";
+
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let state = crate::loro::shared::LoroState::new();
+    seed_page_via_loro(&pool, &state).await;
+    sqlx::query(
+        "CREATE TRIGGER reject_6525 BEFORE INSERT ON blocks \
+         WHEN NEW.id = '01HZ00000000000000006525B1' \
+         BEGIN SELECT RAISE(ABORT, 'injected #6525'); END",
+    )
+    .execute(&pool)
+    .await
+    .expect("trigger");
+    let payload = OpPayload::CreateBlock(CreateBlockPayload {
+        block_id: BlockId::from_trusted(REJECTED),
+        block_type: "content".into(),
+        parent_id: Some(BlockId::from_trusted(PAGE_ID)),
+        position: Some(1),
+        index: None,
+        content: "rejected".into(),
+    });
+    let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
+        .await
+        .expect("append create");
+
+    let task = MaterializeTask::ApplyOp(std::sync::Arc::new(record));
+    super::handle_foreground_task(&pool, &task, &state)
+        .await
+        .expect_err("the injected failure fails the op");
+
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
+        .bind(REJECTED)
+        .fetch_one(&pool)
+        .await
+        .expect("count");
+    assert_eq!(rows, 0, "the op's row rolls back");
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
+    let mut guard = state.registry.for_space(&space, DEVICE_ID).expect("engine");
+    assert!(
+        !guard.engine_mut().contains_block(REJECTED),
+        "the engine rewinds with the SQL"
+    );
+}
+
 /// A chunk that applies clears each op's retry row left by the
 /// previous boot; a surviving row would make the sweeper re-apply the op after
 /// every op that followed it. The row is in the plain `ApplyOp` spelling an

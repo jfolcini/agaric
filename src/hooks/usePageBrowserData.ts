@@ -123,6 +123,8 @@ interface UsePageBrowserDataResult {
    */
   isError: boolean
   hasMore: boolean
+  /** Every page is in `pages`: false before the first one, and while a failed one is missing. */
+  allLoaded: boolean
   loadMore: () => void
   reload: () => void
   displayTotalCount: number | undefined
@@ -410,6 +412,7 @@ export function usePageBrowserData({
     loading,
     isError: isError && !isFetching && !isCancellation(error),
     hasMore,
+    allLoaded: data !== undefined && !hasNextPage,
     loadMore,
     reload,
     displayTotalCount,

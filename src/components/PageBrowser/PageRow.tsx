@@ -324,7 +324,8 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
   // On a phone the row shows no checkbox until something is selected: a long
   // press selects it (Material's list multi-select), and the batch toolbar
   // that appears carries bookmark and delete. The release after the hold is
-  // no tap, so its click is swallowed.
+  // no tap: its click would land on whatever is then under the finger, the
+  // toolbar included.
   const phoneLayout = usePhoneLayout()
   const touchSelect = isTouch && phoneLayout
   const pressRef = useRef<React.PointerEvent | null>(null)
@@ -344,11 +345,8 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
           pressRef.current = e
           longPress.onPointerDown(e)
         },
-        onClickCapture: (e: React.MouseEvent) => {
-          if (!heldRef.current) return
-          heldRef.current = false
-          e.preventDefault()
-          e.stopPropagation()
+        onTouchEnd: (e: React.TouchEvent) => {
+          if (heldRef.current) e.preventDefault()
         },
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       }
@@ -386,13 +384,16 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
       style={rowStyle(virtualRowStart)}
     >
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/control-has-associated-label -- gridcell focus is delegated to the title button, which names the cell (the lint cannot see through `NewTabTarget`); CSS-grid cell would break as a <td> without a <table> */}
-      <div role="gridcell" className="flex flex-1 items-center min-w-0">
+      <div role="gridcell" className="flex flex-1 items-center self-stretch min-w-0">
         <NewTabTarget pageId={pageId} title={title}>
           <button
             type="button"
-            className="page-browser-item flex flex-1 min-w-0 items-center gap-3 border-none bg-transparent p-0 text-left text-sm cursor-pointer focus-ring-visible focus-visible:outline-offset-0"
+            // Over the row's padding, so a press anywhere on the row's height is on it.
+            className="page-browser-item -my-2.5 -mr-1.5 -ml-3 flex flex-1 min-w-0 items-center self-stretch gap-3 border-none bg-transparent py-2.5 pr-1.5 pl-3 text-left text-sm cursor-pointer focus-ring-visible focus-visible:-outline-offset-3"
             onClick={(e) => {
-              if (touchSelect && selectionActive) onToggleMultiSelect(pageId, e)
+              const selects =
+                e.ctrlKey || e.metaKey || e.shiftKey || (touchSelect && selectionActive)
+              if (selects) onToggleMultiSelect(pageId, e)
               else onSelect(pageId, title)
             }}
             // Keyboard focus intent (mirrors the row's hover intent
@@ -460,7 +461,11 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
       <div
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell focus is delegated to the inner checkbox; CSS-grid cell would break as a <td> without a <table>
         role="gridcell"
-        className={cn('flex shrink-0 items-center', touchSelect && !selectionActive && 'hidden')}
+        // The checkbox's 44 px box lies over the row's padding: showing it grows no row.
+        className={cn(
+          'flex shrink-0 items-center coarse:-my-2.5',
+          touchSelect && !selectionActive && 'hidden',
+        )}
       >
         <Checkbox
           checked={multiSelected}

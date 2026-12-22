@@ -1,6 +1,8 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
+  focusBlockById,
   ipc,
   openPage,
   reopenPage,
@@ -105,6 +107,33 @@ test.describe('Selection bubble menu (#924) @editor', () => {
     expect((await ipc<{ content: string }>(page, 'get_block', { blockId })).content).toBe(
       'hello **world**',
     )
+  })
+
+  test('the link button opens empty over plain text after another link was opened', async ({
+    page,
+  }) => {
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_1,
+      toText: '[linked](https://example.com) plain',
+    })
+    await reopenPage(page, 'Getting Started')
+    const editor = await focusBlockById(page, SEED_IDS.BLOCK_GS_1)
+    const url = page.getByTestId('link-url-input')
+    await selectEditorRange(page, 2, 2)
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(url).toHaveValue('https://example.com')
+    // A click outside closes it, as Escape does, but forgets nothing.
+    await editor.click()
+    await expect(url).toHaveCount(0)
+
+    await selectEditorRange(page, 7, 12)
+    await page
+      .getByTestId('selection-bubble-menu')
+      .getByRole('button', { name: 'External link' })
+      .click()
+
+    await expect(page.getByTestId('link-label-input')).toHaveValue('plain')
+    await expect(url).toHaveValue('')
   })
 
   test('bubble menu does NOT show when the selection is empty (caret only)', async ({ page }) => {

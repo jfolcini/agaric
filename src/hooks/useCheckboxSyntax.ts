@@ -19,7 +19,7 @@ import { commands } from '@/lib/bindings'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import type { TodoState } from '@/lib/task-states'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -55,6 +55,7 @@ export function useCheckboxSyntax({
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
       const recorded = holdUndo(rootParentId)
       setTodoState(focusedBlockId, state)
+        .finally(pageStore.getState().holdLoads())
         .then(async (set) => {
           // The state and the style it takes off are one undo entry.
           const cleared = priorTodoState === null ? await clearListStyles([focusedBlockId]) : []
@@ -77,12 +78,14 @@ export function useCheckboxSyntax({
               .catch((err) => {
                 logger.warn('useCheckboxSyntax', 'checkbox dependency check failed', undefined, err)
               })
-            void reloadIfRepeating(focusedBlockId, pageStore)
           }
+          void reloadIfRepeating(focusedBlockId, state, pageStore)
         })
         .catch((err) => {
-          logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
-          notify.error(t('blockTree.setTaskStateFailed'))
+          if (!(err instanceof TaskStateKept)) {
+            logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
+            notify.error(t('blockTree.setTaskStateFailed'))
+          }
           // Revert the optimistic mutation so UI state stays in sync
           // with the backend after a rejected `set_todo_state`.
           pageStore.setState((s) => ({

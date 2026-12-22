@@ -8,13 +8,11 @@
  * backend's-index group below.
  */
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   blurEditors,
   expect,
   expectSearchListed,
   focusBlockById,
-  ipc,
   navigateToView,
   openPage,
   openSearchView,
@@ -324,41 +322,32 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
   )
 
   // `@real-only`: the mock answers every match in one page, so only the backend's cursor pages.
-  test(
-    'Load more pages through every match and lists each block once (#5738)',
-    { tag: '@real-only' },
-    async ({ page }) => {
-      const seqs = Array.from({ length: 60 }, (_, i) => String(i + 1).padStart(2, '0'))
-      await ipc(page, 'create_blocks_batch', {
-        specs: seqs.map((seq) => ({
-          blockType: 'content',
-          content: `pagedword seq-${seq}`,
-          parentId: SEED_IDS.PAGE_PROJECTS,
-          position: null,
-        })),
-      })
+  const pagedMatches = [
+    {
+      name: 'Load more pages through every match and lists each block once (#5738)',
+      content: (seq: string) => `pagedword seq-${seq}`,
+    },
+    {
+      // Most blocks hold the word, so its weight is near zero and the ranks, set by the lengths,
+      // sit closer together than a fixed tolerance can tell apart.
+      name: 'Load more lists each block once for a word most blocks hold',
+      content: (seq: string) => `pagedword seq-${seq}${' fill'.repeat(1200 - Number(seq))}`,
+    },
+  ]
+  for (const { name, content } of pagedMatches) {
+    test(name, { tag: '@real-only' }, async ({ page }) => {
+      const seqs = Array.from({ length: 120 }, (_, i) => String(i + 1).padStart(3, '0'))
+      await seedSearchBlocks(
+        page,
+        seqs.map((seq) => ({ content: content(seq) })),
+      )
       const summary = page.getByTestId('search-result-count-summary')
       const loadMore = page.locator('.search-load-more').getByRole('button')
-      // The index is written in the background, and the view keeps its answer for a query it has
-      // run: search only once the backend's index holds every block.
-      await expect
-        .poll(
-          async () =>
-            (
-              await ipc<{ items: unknown[] }>(page, 'search_blocks', {
-                query: 'pagedword',
-                cursor: null,
-                limit: 100,
-                filter: { scope: { kind: 'spaces', space_ids: [SEED_IDS.SPACE_PERSONAL] } },
-              })
-            ).items.length,
-        )
-        .toBe(60)
       await submitSearch(page, 'pagedword')
       await expect(summary).toHaveText(/^50 matches/)
-      await expect(loadMore).toBeVisible()
       await loadMore.click()
-      await expect(summary).toHaveText(/^60 matches/)
+      await expect(summary).toHaveText(/^100 matches/)
+      await loadMore.click()
       await expect(loadMore).toHaveCount(0)
 
       // Every row of the virtualized list, read by scrolling it end to end.
@@ -380,7 +369,7 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
           }
           return [...seen.entries()].toSorted(([a], [b]) => a - b).map(([, text]) => text)
         })
-      expect(listed.map((text) => /seq-(\d{2})/.exec(text)?.[1] ?? text).toSorted()).toEqual(seqs)
-    },
-  )
+      expect(listed.map((text) => /seq-(\d{3})/.exec(text)?.[1] ?? text).toSorted()).toEqual(seqs)
+    })
+  }
 })

@@ -91,6 +91,16 @@ export const block: Record<string, string> = {
   'repeat.everyYears_other': 'cada {{count}} años',
   'repeat.needsDate':
     'No hay siguiente repetición: la repetición necesita una fecha de vencimiento o programada.',
+  'repeat.batchSkipped_one':
+    '{{count}} tarea que se repite se ha completado sin crear la siguiente. Solo se crea al completar una tarea por separado.',
+  'repeat.batchSkipped_other':
+    '{{count}} tareas que se repiten se han completado sin crear la siguiente. Solo se crea al completar una tarea por separado.',
+  'repeat.cancelTitle': 'Cancelar una tarea que se repite',
+  'repeat.cancelDescription':
+    '¿Terminar la serie, u omitir solo esta vez y crear la siguiente? Si la siguiente ya existe, terminar la serie la mueve a la papelera.',
+  'repeat.cancelKeep': 'Mantener la tarea',
+  'repeat.cancelEndSeries': 'Terminar la serie',
+  'repeat.cancelSkip': 'Omitir esta vez',
   'callout.info': 'Información',
   'callout.warning': 'Advertencia',
   'callout.tip': 'Consejo',
@@ -102,9 +112,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Sin dirección',
   'status.editAddress': 'Editar',
   'status.addressUpdated': 'Dirección actualizada',
-  'status.addressInvalid': 'Formato de dirección no válido (se esperaba host:puerto)',
+  'status.addressInvalid': 'Formato de dirección no válido (se esperaba IP:puerto)',
   'status.addressInvalidWithFormat':
-    'Formato de dirección no válido. Se esperaba host:puerto (p. ej., {{format}}).',
+    'Formato de dirección no válido. Se esperaba IP:puerto (p. ej., {{format}}).',
   'status.manualIpHint':
     'Empareja los dispositivos en la misma red local, o por internet con un código QR o un código de emparejamiento si ambos tienen activada la alternativa por internet; no puedes emparejar escribiendo una dirección. Si más adelante deja de encontrarse un dispositivo emparejado en esta red, indica su dirección abajo.',
   'status.importTitle': 'Importar',
@@ -156,7 +166,7 @@ export const block: Record<string, string> = {
   'status.exportRefusedMessage_other':
     'Los cambios de los espacios {{spaces}} no llegan a tus otros dispositivos: sus datos de sincronización y sus bases de datos no coinciden en un bloque eliminado.',
   'status.exportRefusedHint':
-    'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric y vuelve a intentar cualquier cambio que aparezca en “Cambios de sincronización que no se han podido aplicar”, en Configuración › Sincronización y dispositivos. Si después de eso sigue aquí, informa de un error desde Ayuda.',
+    'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric. Si después de eso sigue aquí, informa de un error desde Ayuda.',
   'status.syncStatusTitle': 'Estado de la sincronización',
   'status.syncIdle': 'En reposo',
   'status.syncSyncing': 'Sincronizando...',

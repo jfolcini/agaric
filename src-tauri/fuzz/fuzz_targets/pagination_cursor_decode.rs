@@ -14,9 +14,9 @@
 //! `123456789.12345679` back as the neighbouring double, one ULP away. Probed at
 //! 1138 violations across 24,882 decodable cursors, all through the `rank` slot.
 //!
-//! The drift is real but not currently reachable in production — SQLite bm25
-//! ranks are order 1, where one ULP is 2.2e-16, far under the `1e-9` epsilon the
-//! FTS keyset compares with. Tracked as #4519; do not add the assertion here
+//! The drift is real but not currently reachable in production — one ULP is
+//! about 2.2e-16 of the rank, far under the `1e-9` of the rank within which the
+//! FTS keyset calls two ranks equal. Tracked as #4519; do not add the assertion here
 //! until that is fixed.
 //!
 //! Run: `cargo +nightly fuzz run pagination_cursor_decode`.

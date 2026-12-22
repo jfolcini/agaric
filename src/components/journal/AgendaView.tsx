@@ -90,6 +90,9 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   // back into loadMoreAgendaFilters so a page fetched after midnight
   // continues page 1's predicate instead of recomputing a new one.
   const [agendaToday, setAgendaToday] = useState<Date | undefined>(undefined)
+  // Aborted once the query page 1 came from runs again: its cursor and any
+  // page still on its way belong to a list no longer on screen.
+  const [agendaSignal, setAgendaSignal] = useState<AbortSignal | null>(null)
   const [agendaPageTitles, setAgendaPageTitles] = useState<Map<string, string>>(new Map())
   // Counter to force re-fetch after inline date edits
   const [refreshKey, setRefreshKey] = useState(0)
@@ -107,7 +110,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
 
   // ── Agenda filter execution ────────────────────────────────────────
   useEffect(() => {
-    let cancelled = false
+    const run = new AbortController()
     // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the agenda filter query this effect runs; loading tracks that async request, not props or other state; see #4407
     setAgendaLoading(true)
     // Clear any prior failure at the start of a fresh run so a successful
@@ -117,13 +120,14 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     async function runFilters() {
       try {
         const result = await executeAgendaFilters(agendaFilters, currentSpaceId)
-        if (cancelled) return
+        if (run.signal.aborted) return
 
         const outcome = processFilterResult(result)
         setFilteredBlocks(outcome.blocks)
         setAgendaHasMore(outcome.hasMore)
         setAgendaCursor(outcome.cursor)
         setAgendaToday(result.today)
+        setAgendaSignal(run.signal)
         setAgendaLoading(false)
         // Page-title resolution deliberately does NOT live here — see the
         // dedicated effect below.
@@ -134,7 +138,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           undefined,
           err,
         )
-        if (cancelled) return
+        if (run.signal.aborted) return
         setFilteredBlocks([])
         setAgendaError(true)
         setAgendaLoading(false)
@@ -142,9 +146,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     }
 
     void runFilters()
-    return () => {
-      cancelled = true
-    }
+    return () => run.abort()
   }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId])
 
   // ── Page-title resolution ──────────────────────────────────
@@ -199,18 +201,20 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
    */
   const loadMoreAgenda = useCallback(
     async function loadMoreAgenda() {
-      if (!agendaCursor) return
+      if (!agendaCursor || agendaSignal?.aborted) return
       setAgendaLoading(true)
       try {
         const result =
           agendaFilters.length > 0
             ? await loadMoreAgendaFilters(agendaFilters, agendaCursor, currentSpaceId, agendaToday)
             : await loadMoreUnfilteredAgenda(agendaCursor, currentSpaceId)
+        if (agendaSignal?.aborted) return
         setFilteredBlocks((prev) => appendUniqueBlocks(prev, result.blocks))
         setAgendaHasMore(result.hasMore)
         setAgendaCursor(result.cursor)
       } catch (err) {
         logger.warn('AgendaView', 'Failed to load more agenda items', undefined, err)
+        if (agendaSignal?.aborted) return
         // A load-more failure must not silently return the button to idle with no
         // feedback or retry path. Surface a retryable toast so
         // the user can re-attempt the same page fetch.
@@ -218,7 +222,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
       }
       setAgendaLoading(false)
     },
-    [agendaCursor, agendaFilters, currentSpaceId, agendaToday],
+    [agendaCursor, agendaFilters, currentSpaceId, agendaToday, agendaSignal],
   )
 
   // Re-run the initial filter query after a failure. Reuses the
@@ -239,7 +243,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           <div className="max-w-reading mx-auto space-y-2">
             {/* In agenda mode JournalPage renders no heading of its own: the title
               lives here so it sits above the filter/sort bar in the outlet. */}
-            <FeaturePageHeader title={t('journal.agendaTab')} />
+            <FeaturePageHeader title={t('journal.agendaTab')} large />
             <AgendaFilterBuilder
               filters={agendaFilters}
               onFiltersChange={setAgendaFilters}

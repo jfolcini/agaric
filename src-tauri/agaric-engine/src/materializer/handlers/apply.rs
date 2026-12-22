@@ -118,8 +118,10 @@ pub(super) async fn apply_op_with_mode(
             effects
         }
         Err(e) => {
-            drop(tx); // roll back the SQL projection before rewinding the engine
+            // Rewound before `tx` drops and releases the write lock, so the
+            // next writer never meets an engine ahead of SQL.
             pending.revert();
+            drop(tx);
             return Err(e);
         }
     };

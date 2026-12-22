@@ -33,6 +33,27 @@ import {
 /** `MAX_QUARANTINED_SYNC_SLOTS` in `commands/sync_cmds.rs`. */
 const MAX_QUARANTINED_SYNC_SLOTS = 100
 
+/** A picture of a QR code that scans as nothing: three finder squares and fixed modules. */
+function mockQrSvg(): string {
+  const size = 21
+  let path = ''
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // The distance to the nearest finder's centre: rings 2 and 4 are its light gaps.
+      const ring = Math.min(
+        ...[
+          [3, 3],
+          [size - 4, 3],
+          [3, size - 4],
+        ].map(([cx = 0, cy = 0]) => Math.max(Math.abs(x - cx), Math.abs(y - cy))),
+      )
+      const dark = ring <= 4 ? ring !== 2 && ring !== 4 : (x * x * 3 + x * y * 5 + y * 7) % 11 < 5
+      if (dark) path += `M${x} ${y}h1v1h-1z`
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="-2 -2 25 25" shape-rendering="crispEdges"><rect x="-2" y="-2" width="25" height="25" fill="#fff"/><path d="${path}" fill="#000"/></svg>`
+}
+
 /** #4549 — the `app_settings` key `get_sync_relay_settings_inner` reads; `'1'` = on. */
 const INTERNET_RELAY_KEY = 'sync.internet_relay'
 
@@ -211,7 +232,7 @@ export const syncHandlers = {
     // The mock binds no endpoint, so its code is the passphrase-only v1 shape.
     return {
       passphrase: 'alpha bravo charlie delta',
-      qr_svg: '<svg></svg>',
+      qr_svg: mockQrSvg(),
       pairing_code: '{"v":1,"passphrase":"alpha bravo charlie delta"}',
     }
   },
@@ -333,20 +354,18 @@ export const syncHandlers = {
     const a = args as Record<string, unknown>
     const peerId = a['peerId'] as string
     const address = a['address'] as string
-    // Shape only — nothing resolves the host here. `rsplit_once(':')` on the
-    // backend, so the host must be non-empty and the port a non-zero u16.
+    // The backend takes what parses as a `SocketAddr` with a non-zero port: an
+    // IP address, v6 in brackets, and never a hostname.
     const cut = address.lastIndexOf(':')
     const host = cut === -1 ? '' : address.slice(0, cut)
     const rawPort = cut === -1 ? '' : address.slice(cut + 1)
-    // `u16::from_str` on the backend, which is stricter than `Number`: it takes
-    // DIGITS only, so `80.0`, ` 80`, `0x50` and `1e3` are refused there and
-    // would all parse here without the digits test.
-    // `+?`: `u16::from_str` accepts a leading plus, so `host:+80` parses to 80
-    // on the backend. A digits-only test refused it — the same divergence class
-    // this guard exists to close, pointing the other way.
-    const port = /^\+?\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN
-    if (host === '' || !Number.isInteger(port) || port <= 0 || port > 65535) {
-      throw validationRejection(`invalid peer address '${address}': expected host:port`)
+    // Stricter than `Number`: the backend takes DIGITS only, so `80.0`, ` 80`,
+    // `0x50` and `1e3` are refused there and would all parse here without the
+    // digits test.
+    const port = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN
+    const isIp = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-fA-F:.]+\])$/.test(host)
+    if (!isIp || !Number.isInteger(port) || port <= 0 || port > 65535) {
+      throw validationRejection(`invalid peer address '${address}': expected IP:port`)
     }
     const row = peerRefs.get(peerId)
     if (!row) throw notFoundRejection(`peer_refs (${peerId})`)

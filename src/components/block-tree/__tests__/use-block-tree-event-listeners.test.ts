@@ -54,7 +54,7 @@ function makePageStore(
   const blocksById = new Map(blocks.map((b) => [b.id, b]))
   return {
     setState: vi.fn(),
-    getState: () => ({ blocksById, blocks }),
+    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn() }),
     getInitialState: vi.fn(),
     subscribe: vi.fn(),
   } as unknown as UseBlockTreeEventListenersOptions['pageStore']
@@ -367,7 +367,11 @@ describe('useBlockTreeEventListeners', () => {
         rovingEditor: { editor: null, mount, unmount: vi.fn() } as unknown as RovingEditorHandle,
         pageStore: {
           setState: vi.fn(),
-          getState: () => ({ blocksById, blocks: [{ id: 'BLOCK_1', content }] }),
+          getState: () => ({
+            blocksById,
+            blocks: [{ id: 'BLOCK_1', content }],
+            holdLoads: () => vi.fn(),
+          }),
           getInitialState: vi.fn(),
           subscribe: vi.fn(),
         } as unknown as UseBlockTreeEventListenersOptions['pageStore'],
@@ -736,7 +740,7 @@ describe('useBlockTreeEventListeners', () => {
         const calls = mockedInvoke.mock.calls.filter((c: unknown[]) => c[0] === 'set_todo_state')
         expect(calls).toHaveLength(1)
         // DOING → DONE per the owning store; a foreign tree would send 'TODO'.
-        expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', state: 'DONE' })
+        expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', state: 'DONE', skipOccurrence: false })
       })
       expect(storeA.getState().blocksById.get('BLOCK_A')?.todo_state).toBe('DONE')
       expect(storeB.getState().blocksById.has('BLOCK_A')).toBe(false)

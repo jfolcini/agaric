@@ -205,7 +205,7 @@ describe('useAutocompleteSources', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  it('tag anchor: keeps previous items visible while a new request is in flight', async () => {
+  it('tag anchor: keeps the previous items that still match while a new request is in flight', async () => {
     mockListTagsByPrefix.mockResolvedValueOnce([tag('alpha'), tag('apple')])
     const anchor1: AutocompleteAnchor = { active: 'tag', query: 'a', anchor: 0 }
     const { result, rerender } = renderHook(
@@ -227,21 +227,22 @@ describe('useAutocompleteSources', () => {
       }),
     )
 
-    rerender({ a: { active: 'tag', query: 'ab', anchor: 0 } })
+    rerender({ a: { active: 'tag', query: 'ap', anchor: 0 } })
+    // Not even before the debounce fires does an item the query rules out show.
+    expect(result.current.items.map((i) => i.value)).toEqual(['apple'])
     // Flush the debounce so the IPC actually fires.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(150)
     })
 
-    // Items remain stale (the first batch) while the second flies.
-    expect(result.current.items.map((i) => i.value)).toEqual(['alpha', 'apple'])
+    expect(result.current.items.map((i) => i.value)).toEqual(['apple'])
     expect(result.current.loading).toBe(true)
 
     await act(async () => {
-      resolveSecond([tag('ab-tag')])
+      resolveSecond([tag('Apricot')])
       await Promise.resolve()
     })
-    expect(result.current.items).toEqual([{ value: 'ab-tag' }])
+    expect(result.current.items).toEqual([{ value: 'Apricot' }])
     expect(result.current.loading).toBe(false)
   })
 

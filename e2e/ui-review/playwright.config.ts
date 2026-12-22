@@ -4,9 +4,9 @@ import { resolve } from 'node:path'
 import { chromium, defineConfig } from '@playwright/test'
 
 /**
- * The UI review tour (`ui-review.tour.ts`): every view and state, shot on a
- * phone and a desktop in light and dark. `scripts/ui-review.mjs` (`just
- * ui-review`) builds and serves the app, points `UI_REVIEW_URL` at it and names
+ * The UI review tour (`ui-review.tour.ts`): every view, state and component, in
+ * the windows and looks each can differ in.
+ * `scripts/ui-review.mjs` (`just ui-review`) builds and serves the app, points `UI_REVIEW_URL` at it and names
  * the shot folder in `UI_REVIEW_OUT`. It asserts nothing, and the e2e suite and
  * CI do not run it: its `*.tour.ts` name matches no `testMatch` of theirs.
  */
@@ -21,6 +21,8 @@ export default defineConfig({
   tsconfig: '../../tsconfig.e2e.json',
   outputDir: resolve(out, '.playwright'),
   fullyParallel: true,
+  // Nothing else runs beside it, and most of a scene is waiting for the app to settle.
+  workers: '75%',
   retries: 0,
   timeout: 300_000,
   reporter: 'list',

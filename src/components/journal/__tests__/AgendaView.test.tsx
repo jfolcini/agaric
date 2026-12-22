@@ -162,6 +162,7 @@ vi.mock('@/lib/notify', () => ({
 }))
 
 import { makeBlock as _makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
+import { deferred } from '@/__tests__/helpers/invoke'
 import { AgendaView } from '@/components/journal/AgendaView'
 import {
   executeAgendaFilters,
@@ -231,6 +232,8 @@ beforeEach(() => {
   localStorage.removeItem('agaric:agenda:groupBy')
   localStorage.removeItem('agaric:agenda:sortBy')
 })
+
+type Page1 = Awaited<ReturnType<typeof executeAgendaFilters>>
 
 describe('AgendaView', () => {
   // 1. Smoke render with all three child sections
@@ -734,6 +737,111 @@ describe('AgendaView', () => {
       expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-has-more', 'false')
     })
   })
+
+  // 10a. A page asked for before the list was re-read belongs to the old list.
+  describe('a load-more the list has moved on from', () => {
+    const results = () => screen.getByTestId('agenda-results')
+    const other = [{ dimension: 'status', values: ['DONE'] }]
+
+    /** Page 1 of the default filters is on screen, and page 2 on its way. */
+    async function renderWithPage2OnItsWay() {
+      const page2 = deferred<Awaited<ReturnType<typeof loadMoreAgendaFilters>>>()
+      mockedExecuteAgendaFilters.mockResolvedValue({
+        blocks: [makeBlock({ id: 'OLD1' })],
+        hasMore: true,
+        cursor: 'old-page2',
+      })
+      mockedLoadMoreAgendaFilters.mockReturnValue(page2.promise)
+      render(<AgendaView />)
+      await waitFor(() => expect(results()).toHaveAttribute('data-block-count', '1'))
+      act(() => loadMoreRef.current?.())
+      return page2
+    }
+
+    const OLD_PAGE_2 = {
+      blocks: [makeBlock({ id: 'OLD2' }), makeBlock({ id: 'OLD3' })],
+      hasMore: true,
+      cursor: 'old-page3',
+    }
+
+    it.each<[string, () => void]>([
+      ['the filter', () => filterChangeRef.current?.(other)],
+      ['the space', () => useSpaceStore.setState({ currentSpaceId: 'SPACE_2' })],
+      ['a task', () => recordBlockPropertyChange()],
+    ])('%s changed: adds no row and keeps the new cursor', async (_what, change) => {
+      const page2 = await renderWithPage2OnItsWay()
+      mockedExecuteAgendaFilters.mockResolvedValue({
+        blocks: [makeBlock({ id: 'NEW1' })],
+        hasMore: true,
+        cursor: 'new-page2',
+      })
+      act(change)
+      await waitFor(() => expect(results()).toHaveAttribute('data-loading', 'false'))
+
+      await act(async () => page2.resolve(OLD_PAGE_2))
+      expect(results()).toHaveAttribute('data-block-count', '1')
+
+      act(() => loadMoreRef.current?.())
+      expect(mockedLoadMoreAgendaFilters.mock.calls.map((call) => call[1])).toEqual([
+        'old-page2',
+        'new-page2',
+      ])
+    })
+
+    it('stays loading while the new list is on its way', async () => {
+      const page2 = await renderWithPage2OnItsWay()
+      mockedExecuteAgendaFilters.mockReturnValue(new Promise(() => undefined))
+      act(() => filterChangeRef.current?.(other))
+
+      await act(async () => page2.resolve(OLD_PAGE_2))
+
+      expect(results()).toHaveAttribute('data-loading', 'true')
+    })
+
+    it('fails without a toast', async () => {
+      const page2 = await renderWithPage2OnItsWay()
+      act(() => filterChangeRef.current?.(other))
+
+      await act(async () => page2.reject(new Error('locked')))
+
+      expect(mockedNotifyRetry).not.toHaveBeenCalled()
+    })
+
+    it('is not asked for again by the Retry of a toast it left', async () => {
+      const page2 = await renderWithPage2OnItsWay()
+      await act(async () => page2.reject(new Error('locked')))
+      const retry = mockedNotifyRetry.mock.calls[0]?.[1]
+      act(() => filterChangeRef.current?.(other))
+      await waitFor(() => expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(2))
+
+      act(() => retry?.())
+
+      expect(mockedLoadMoreAgendaFilters).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it.each<[string, (page1: ReturnType<typeof deferred<Page1>>) => void]>([
+    ['answers', (page1) => page1.resolve({ blocks: [], hasMore: false, cursor: null })],
+    ['fails', (page1) => page1.reject(new Error('locked'))],
+  ])(
+    'keeps the list of the current filters when the previous one %s late',
+    async (_how, settle) => {
+      const old = deferred<Page1>()
+      mockedExecuteAgendaFilters.mockReturnValueOnce(old.promise).mockResolvedValueOnce({
+        blocks: [makeBlock({ id: 'NEW1' })],
+        hasMore: false,
+        cursor: null,
+      })
+      render(<AgendaView />)
+      act(() => filterChangeRef.current?.([{ dimension: 'status', values: ['DONE'] }]))
+      const results = await screen.findByTestId('agenda-results')
+      await waitFor(() => expect(results).toHaveAttribute('data-block-count', '1'))
+
+      await act(async () => settle(old))
+
+      expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-block-count', '1')
+    },
+  )
 
   // 10b. Load more — no filters routes through loadMoreUnfilteredAgenda,
   // which resumes the merged due/scheduled/undated windows from the

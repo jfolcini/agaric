@@ -19,6 +19,7 @@ It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group
 *More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Insert table*) and whatever does not fit when the bar is narrow.
 On touch the bar adds *Indent* and *Outdent* and keeps *New line* on the bar, since a phone's keyboard has neither Tab nor `Shift+Enter`.
 On a phone the *Date* and *More* menus open as bottom sheets.
+Closing a toolbar menu leaves you in the block with the caret where it was; `Escape` closes only the menu.
 With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text moves into the bar and `Tab` back.
 
 When you select text inside a block, a formatting bubble appears above the selection (below it only where there is no room above).
@@ -298,6 +299,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
+A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
 
 ## Read aloud
 

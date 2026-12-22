@@ -58,6 +58,19 @@ frontend	src/editor/page-mode/page-lists.ts	ArrowFunction	13	1	addStorage: () =>
 frontend	src/editor/page-mode/page-lists.ts	ObjectLiteral	20	1	addStorage: () => ({ depth: 0 }),
 # page-lists: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-lists.ts	StringLiteral	7	1	name: 'pageListKeys',
+# tauri-mock recurrence: a made-up tag id names no block, and a made-up block id has no `repeat`, so the filter or endSeries drops it
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	42	1	const tags = [...(blockTags.get(from) ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	1	const cancelled: string[] = []
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	2	const cancelled: string[] = []
+# tauri-mock recurrence: `has` has just answered for the same id, a repeating task holds its rule, and a task holds its `created_at`; each `?.` is for the type
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	41	1	.filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	19	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	53	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	52	1	if (newState === 'DONE' && fromState !== 'DONE' && properties.get(id)?.has('repeat')) {
+# repeat-cancel: a listener left on after its component unmounts only calls a React store callback that does nothing
+# RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
+frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
+frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
 # page-tasks: a state cleared reaches `showState`'s null arm only after a state was shown, which made the checkbox; the `?.` is for the type
 frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.destroy()
 # page-tasks: the `''` id a view gives TipTap's empty document's block names nothing any source holds, nor does any other text in its place
@@ -99,6 +112,15 @@ frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == n
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	17	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'invalid': {
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'invalid': {
+# autocomplete: a caret at a token's start sits after whitespace, where no anchor exists; at its end the trim loop stops at once, which returns the caret as the fallthrough does
+frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	5	1	if (caret < start || caret >= end) continue
+frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	22	1	if (caret < start || caret >= end) continue
+# TagSearchList: `true` arm: cmdk renders its empty message only while the list holds no item, whatever this check says
+frontend	src/components/filters/forms/TagSearchList.tsx	ConditionalExpression	2	1	{matching.length === 0 && !loading && (
+# usePageBrowserAutoLoad: `true` arm: `undefined >= n` is false, so the null check only satisfies the type
+frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
+# held-caret: both texts compared are built by this function, so a constant prefix leaves their equality as it was
+frontend	src/editor/held-caret.ts	ArrayDeclaration	25	1	const parts: string[] = []
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
 frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
 # enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
@@ -112,9 +134,13 @@ frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(e
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
 # jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
 frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
+# block-text: every text node the walker yields under `root` has a parent, so `parent === null` is never true; the type needs the check
+frontend	src/lib/in-page-find/block-text.ts	ConditionalExpression	5	1	if (parent === null || root.contains(parent.closest(NOT_CONTENT))) continue
 # matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
+# slash-commands: a sort reads a comparator's `undefined` as 0, so rows that match alike keep the catalogue's order either way.
+frontend	src/lib/slash-commands.ts	ArrowFunction	18	1	const baseSort = () => 0
 # remote-patch: `untouched` gets undefined only for a block page mode's tree holds and its saved map does not, which no save path leaves; the guard keeps such a block's text (kept as new) instead of throwing
 frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false
@@ -133,6 +159,9 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAtt
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
+# undo: `redo` tells `'ok'` and `'dropped'` from the rest and reads no other status, so a retained attempt with another text, or with none, ends the group the same way; the type admits neither
+frontend	src/stores/undo.ts	ObjectLiteral	8	1	return { status: 'retained' }
+frontend	src/stores/undo.ts	StringLiteral	18	1	return { status: 'retained' }
 # picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
 frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
@@ -145,7 +174,40 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# paste-into-block: `true` arm: no undo stack is kept for a null page, so the lookup finds nothing, and landPaste returns on a null pageId before it reads the entry; the `false` arm shares this key and is killed by the Undo tests
+frontend	src/components/block-tree/paste-into-block.ts	ConditionalExpression	5	1	if (pageId !== null) pushed = latestUndoEntry(pageId)
+# AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	2	if (agendaSignal?.aborted) return
+# useSpaceMove: the asks only need a number each of their own, whichever way the counter runs
+frontend	src/hooks/useSpaceMove.ts	UpdateOperator	52	1	ask({ request, losses, changed: ack !== null, ask: ++asks })
+frontend	src/hooks/useSpaceMove.ts	UpdateOperator	57	1	setConfirmation({ request, losses, changed: false, ask: ++asks })
+# SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
+frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
+# PageHeader: an element's textContent is never null; the `??` only satisfies its type
+frontend	src/components/pages/PageHeader.tsx	StringLiteral	42	1	typeTitle(e.currentTarget.textContent ?? '')
+# BlockPropertyEditor: a layout effect fills the ref before any save can read its first value
+frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const openRef = useRef({ editingProp, editingKey })
 # attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.
 rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {
+# DependencyIndicator: a blocker with neither field shows the untitled text, as one with a null title does, and the answer replaces it whole
+frontend	src/components/common/DependencyIndicator.tsx	ObjectLiteral	50	1	setBlocker((prev) => (prev?.ref === ref ? prev : { ref, title: null }))
+# use-embed-target: the attempts only need a number each of their own, whichever way the counter runs
+frontend	src/components/editor/embed/use-embed-target.ts	ArithmeticOperator	45	1	const retry = (): void => setAttempt((n) => n + 1)
+# use-embed-target: batch_resolve is asked for this one id and answers with no other row
+frontend	src/components/editor/embed/use-embed-target.ts	ConditionalExpression	38	1	const row = resolvedRows.find((r) => r.id === targetId)
+# CompactionCard: a constant in the dependency list never changes, so the callback is as stable as with none
+frontend	src/components/templates/CompactionCard.tsx	ArrayDeclaration	4	1	}, [])
+# use-embed-target: the container compares the other states and draws this one when none matched
+frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
+# import-runner: `adoptions` is only a dependency of MirrorSection's status effect, which reruns on any change of it, so counting down reads the status as counting up does
+# import-runner: the name is shown only while `currentFileIndex` is set, and both are set in one update
+# import-runner: `importAlone` clears the flag before every run, so its value at load is never read
+frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
+frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
+frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
+# derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
+rust	agaric-store/src/derivations.rs	replace Derivation::version -> i64 with 1	match self {

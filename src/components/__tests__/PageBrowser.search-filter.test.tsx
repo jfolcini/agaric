@@ -3,13 +3,18 @@
 // search/filter, the SearchInput clear button, and compound filter chips.
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makePage } from '@/__tests__/fixtures'
-import { type CommandReturns, pageList, stubPageRowInvoke } from '@/__tests__/helpers/invoke'
+import {
+  type CommandReturns,
+  deferred,
+  pageList,
+  stubPageRowInvoke,
+} from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { PageBrowser } from '@/components/PageBrowser'
 import { t } from '@/lib/i18n'
@@ -32,8 +37,9 @@ const capturedEstimateSizes: Array<EstimateSizeFn> = []
 // the top of the file before module-level `const`s, so a mock that
 // references a captured spy has to declare the spy via
 // `vi.hoisted(…)` (which IS hoisted alongside the mocks).
-const { scrollToOffsetMock } = vi.hoisted(() => ({
+const { scrollToOffsetMock, visibleRows } = vi.hoisted(() => ({
   scrollToOffsetMock: vi.fn(),
+  visibleRows: { limit: null as number | null },
 }))
 
 // Mock @tanstack/react-virtual via the shared helper
@@ -44,6 +50,7 @@ const { scrollToOffsetMock } = vi.hoisted(() => ({
 // (PageBrowser pagination UX 2026-05-14).
 vi.mock('@tanstack/react-virtual', () =>
   mockReactVirtual({
+    windowSize: () => visibleRows.limit,
     onEstimateSize: (estimateSize) => capturedEstimateSizes.push(estimateSize as EstimateSizeFn),
     scrollToOffset: scrollToOffsetMock,
   }),
@@ -70,9 +77,13 @@ function pageTitleSpan(title: string): Element | null {
 
 type PageList = CommandReturns['list_pages_with_metadata']
 
+const listPageCalls = () =>
+  mockedInvoke.mock.calls.filter(([command]) => command === 'list_pages_with_metadata')
+
 beforeEach(() => {
   vi.clearAllMocks()
   capturedEstimateSizes.length = 0
+  visibleRows.limit = null
   scrollToOffsetMock.mockClear()
   // PageBrowser pagination UX — scroll-restoration tests
   // round-trip values through sessionStorage; isolate each test.
@@ -123,6 +134,88 @@ describe('PageBrowser', () => {
       expect(pageTitleSpan('Meeting agenda')).toBeInTheDocument()
       // Non-matching page hidden
       expect(pageTitleSpan('Shopping list')).not.toBeInTheDocument()
+    })
+
+    it('finds a match past the first loaded pages, and says "none" only once all are loaded', async () => {
+      const user = userEvent.setup()
+      const page2 = deferred<PageList>()
+      const page3 = deferred<PageList>()
+      const byCursor: Record<string, Promise<PageList>> = { c2: page2.promise, c3: page3.promise }
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: (args) =>
+          byCursor[String(args['cursor'])] ??
+          pageList(
+            Array.from({ length: 20 }, (_, i) => makePage({ id: `A${i}`, content: `Alpha ${i}` })),
+            { next_cursor: 'c2', has_more: true, total_count: 22 },
+          ),
+      })
+      // Only the first rows are on screen, so nothing but the filter asks for more.
+      visibleRows.limit = 5
+
+      render(<PageBrowser />)
+      await screen.findByText('Alpha 0')
+      expect(listPageCalls()).toHaveLength(1)
+
+      await user.type(screen.getByPlaceholderText('Search pages...'), 'zeb')
+      expect(listPageCalls()).toHaveLength(2)
+      expect(screen.queryByText('No matching pages')).not.toBeInTheDocument()
+
+      await act(async () =>
+        page2.resolve(
+          pageList([makePage({ id: 'B', content: 'Beta' })], {
+            next_cursor: 'c3',
+            has_more: true,
+            total_count: 22,
+          }),
+        ),
+      )
+      await waitFor(() => expect(listPageCalls()).toHaveLength(3))
+      expect(screen.queryByText('No matching pages')).not.toBeInTheDocument()
+
+      await act(async () =>
+        page3.resolve(pageList([makePage({ id: 'Z', content: 'Zebra' })], { total_count: 22 })),
+      )
+      await waitFor(() => expect(pageTitleSpan('Zebra')).toBeInTheDocument())
+
+      await user.type(screen.getByPlaceholderText('Search pages...'), 'x')
+      expect(screen.getByText('No matching pages')).toBeInTheDocument()
+      expect(listPageCalls()).toHaveLength(3)
+    })
+
+    it('stops when a later page fails to load, and Retry finds the match', async () => {
+      const user = userEvent.setup()
+      let failing = true
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: (args) => {
+          if (args['cursor'] == null) {
+            return pageList([makePage({ id: 'A', content: 'Alpha' })], {
+              next_cursor: 'c2',
+              has_more: true,
+              total_count: 2,
+            })
+          }
+          // Bounded, so a retry loop fails the count below instead of hanging.
+          if (failing && listPageCalls().length < 20) {
+            return Promise.reject(new Error('write pool busy'))
+          }
+          return pageList([makePage({ id: 'Z', content: 'Zebra' })], { total_count: 2 })
+        },
+      })
+
+      render(<PageBrowser />)
+      await screen.findByTestId('page-browser-error-state')
+      await user.keyboard('{Shift}') // Lets a retry loop run on.
+      expect(listPageCalls()).toHaveLength(2)
+
+      await user.type(screen.getByPlaceholderText('Search pages...'), 'zeb')
+      fireEvent.scroll(screen.getByRole('grid'))
+      expect(listPageCalls()).toHaveLength(2)
+      expect(screen.queryByText('No matching pages')).not.toBeInTheDocument()
+
+      failing = false
+      await user.click(screen.getByTestId('page-browser-error-state-retry'))
+      await waitFor(() => expect(pageTitleSpan('Zebra')).toBeInTheDocument())
+      expect(screen.queryByTestId('page-browser-error-state')).not.toBeInTheDocument()
     })
 
     it('keeps the search text when the view remounts, as opening a result and going back does', async () => {

@@ -17,7 +17,7 @@ import type { InvokeArgs } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
@@ -30,7 +30,8 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import type { AppError } from '@/lib/app-error'
 import type { BlockRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
@@ -460,6 +461,7 @@ describe('PageHeader title editing', () => {
   // A failed rename must not surface a spurious success toast;
   // the existing error path (toast.error) is exercised separately.
   it('does not fire toast.success when the rename IPC rejects', async () => {
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => {})
     const user = userEvent.setup()
 
     mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -482,7 +484,275 @@ describe('PageHeader title editing', () => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to rename page')
     })
     expect(mockedToastSuccess).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledWith(
+      'PageHeader',
+      'Failed to rename page',
+      { pageId: 'PAGE_1' },
+      expect.anything(),
+    )
+    logged.mockRestore()
   })
+})
+
+/** `ui` as `renderPageHeader` wraps it, for a rerender of the same header. */
+function wrapped(ui: React.ReactElement) {
+  return (
+    <TooltipProvider>
+      <PageBlockContext.Provider value={pageStore}>{ui}</PageBlockContext.Provider>
+    </TooltipProvider>
+  )
+}
+
+const editBlockCalls = () =>
+  mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'edit_block').map(([, args]) => args)
+
+const titleField = () => screen.getByRole('textbox', { name: /page title/i })
+
+/** Types `text` over the title and leaves the field focused. */
+async function retypeTitle(text: string) {
+  const user = userEvent.setup()
+  await user.clear(titleField())
+  await user.type(titleField(), text)
+  return user
+}
+
+/** Leaves every rename unanswered until the returned gate resolves. */
+function holdRenames() {
+  const gate = deferred<void>()
+  const answer = mockedInvoke.getMockImplementation() as typeof invoke
+  mockedInvoke.mockImplementation(async (cmd, args) => {
+    if (cmd === 'edit_block') await gate.promise
+    return answer(cmd, args)
+  })
+  return gate
+}
+
+describe('PageHeader title left while it is edited', () => {
+  beforeEach(() => setupTagMock([]))
+
+  it('saves the typed title to its own page when another page takes the header', async () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    await retypeTitle('Typed')
+
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
+
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('Page renamed'))
+    expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Typed', baseText: null }])
+    expect(titleField()).toHaveTextContent(/^Second$/)
+
+    fireEvent.blur(titleField())
+    expect(editBlockCalls()).toHaveLength(1)
+  })
+
+  it("shows the next page's title over the typed one when the two pages share a title", async () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Same" />)
+    await retypeTitle('Typed')
+
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Same" />))
+
+    expect(titleField()).toHaveTextContent(/^Same$/)
+    await waitFor(() => expect(editBlockCalls()).toHaveLength(1))
+  })
+
+  it('saves the typed title when the header unmounts', async () => {
+    const { unmount } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    await retypeTitle('Typed')
+
+    unmount()
+
+    expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Typed', baseText: null }])
+  })
+
+  it('announces the rename in the space the title was typed in', async () => {
+    const changes: NameChange[] = []
+    const unsubscribe = subscribeToNameChanges((change) => changes.push(change))
+    const { unmount } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    await retypeTitle('Typed')
+
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
+    })
+    unmount()
+
+    await waitFor(() => expect(changes).toHaveLength(1))
+    expect(changes[0]).toMatchObject({ spaceId: SEED_IDS.SPACE_PERSONAL })
+    unsubscribe()
+  })
+
+  it('saves once when the page changes before a blur is answered', async () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Typed')
+
+    await user.tab()
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
+
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('Page renamed'))
+    expect(editBlockCalls()).toHaveLength(1)
+  })
+
+  it('writes nothing when the page changes with the title untouched', () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    titleField().focus()
+
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
+
+    expect(editBlockCalls()).toEqual([])
+  })
+
+  it('saves the title trimmed, as one undoable change', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Tag/old" />)
+    mockedInvoke.mockImplementation(async (cmd) =>
+      cmd === 'edit_block'
+        ? { block_type: 'page', op_refs: [{ device_id: 'dev1', seq: 9 }] }
+        : null,
+    )
+    const user = await retypeTitle('Tag/new ')
+    const tagLookups = () =>
+      mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_all_tags_in_space').length
+    const lookupsBefore = tagLookups()
+
+    await user.tab()
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('Page renamed'))
+
+    expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Tag/new', baseText: null }])
+    expect(useUndoStore.getState().pages.get('PAGE_1')?.undoStack).toHaveLength(1)
+    // One op: no tag was renamed with the page, so none is looked up.
+    expect(tagLookups()).toBe(lookupsBefore)
+  })
+
+  it('leaves a title typed back as it was alone, so the caret stays', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Old')
+    const typedNode = titleField().firstChild
+
+    await user.tab()
+    await act(async () => {})
+
+    expect(titleField().firstChild).toBe(typedNode)
+    expect(editBlockCalls()).toEqual([])
+  })
+
+  it('names the result in the language the app is in now', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const field = titleField()
+    const { language } = i18n
+    onTestFinished(async () => {
+      await i18n.changeLanguage(language)
+    })
+    // i18next's own test language: every string is its key.
+    await act(async () => {
+      await i18n.changeLanguage('cimode')
+    })
+    field.textContent = 'Typed'
+    fireEvent.input(field)
+
+    fireEvent.blur(field)
+
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('pageHeader.pageRenamed'))
+  })
+
+  it('adds a picked emoji to the title of the page now in the header', async () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="First" />)
+    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
+
+    await choosePageAction(userEvent.setup(), /insert emoji/i)
+    await userEvent.click(screen.getByTestId('mock-emoji-pick'))
+
+    await waitFor(() =>
+      expect(editBlockCalls()).toEqual([
+        { blockId: 'PAGE_2', toText: 'Second\u{1F680}', baseText: null },
+      ]),
+    )
+  })
+
+  it('keeps the typed title until its save answers', async () => {
+    const gate = holdRenames()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Typed')
+
+    await user.tab()
+    expect(titleField()).toHaveTextContent(/^Typed$/)
+
+    // Typed on before the answer: the answer to the first save leaves it be.
+    await retypeTitle('Typed more')
+    await act(async () => gate.resolve())
+    expect(titleField()).toHaveTextContent(/^Typed more$/)
+  })
+
+  it.each([
+    { what: 'saves the old title typed back', next: 'Old', saves: ['Typed', 'Old'] },
+    { what: 'does not save the new title again', next: 'Typed', saves: ['Typed'] },
+  ])('$what while the save of the new one is out', async ({ next, saves }) => {
+    const gate = holdRenames()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Typed ')
+    await user.tab()
+
+    await retypeTitle(next)
+    await user.tab()
+
+    expect(editBlockCalls()).toEqual(
+      saves.map((toText) => ({ blockId: 'PAGE_1', toText, baseText: null })),
+    )
+    // An unanswered rename would hold the undos of the tests after this one.
+    await act(async () => gate.resolve())
+  })
+})
+
+describe('PageHeader rename from elsewhere while the title is edited', () => {
+  beforeEach(() => setupTagMock([]))
+
+  // A title with a `[[` renders as chips, in another element than the field.
+  it.each(['Peer', 'Peer [[01ARZ3NDEKTSV4RRFFQ69G5FAV]]'])(
+    'keeps the typed title over %s, and saves it on blur',
+    async (peerTitle) => {
+      const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+      const user = await retypeTitle('Typed')
+
+      rerender(wrapped(<PageHeader pageId="PAGE_1" title={peerTitle} />))
+      expect(titleField()).toHaveTextContent(/^Typed$/)
+      expect(titleField()).toHaveFocus()
+
+      await user.tab()
+      await waitFor(() =>
+        expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Typed', baseText: null }]),
+      )
+    },
+  )
+
+  it('shows the new title when nothing is typed, and on leaving a field emptied or typed back', async () => {
+    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    titleField().focus()
+    rerender(wrapped(<PageHeader pageId="PAGE_1" title="Peer" />))
+    expect(titleField()).toHaveTextContent(/^Peer$/)
+
+    const user = await retypeTitle('Peer')
+    rerender(wrapped(<PageHeader pageId="PAGE_1" title="Peer again" />))
+    await user.tab()
+    expect(titleField()).toHaveTextContent(/^Peer again$/)
+
+    await user.clear(titleField())
+    await user.tab()
+    expect(titleField()).toHaveTextContent(/^Peer again$/)
+    expect(editBlockCalls()).toEqual([])
+  })
+})
+
+describe('PageHeader Enter during an IME composition', () => {
+  // WebKit reports the confirming Enter after `compositionend`, marked only by keyCode 229.
+  it.each([{ isComposing: true }, { isComposing: false, keyCode: 229 }])(
+    'leaves the field open on %o',
+    async (init) => {
+      setupTagMock([])
+      renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+      await retypeTitle('Typed')
+
+      fireEvent.keyDown(titleField(), { key: 'Enter', ...init })
+
+      expect(titleField()).toHaveFocus()
+      expect(editBlockCalls()).toEqual([])
+    },
+  )
 })
 
 describe('PageHeader duplicate-title rename (#4723)', () => {
@@ -1801,7 +2071,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
 // ── Error path tests ──────────────────────────────────────────────────────
 
 describe('PageHeader error paths', () => {
-  it('undo_page_group rejection is handled gracefully (no crash, depth rolled back)', async () => {
+  it('undo_page_group rejection is handled gracefully (no crash, nothing to redo)', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -1825,8 +2095,8 @@ describe('PageHeader error paths', () => {
       })
     })
 
-    // Store catches the error and rolls back — undo depth should be 0
-    expect(useUndoStore.getState().pages.get('PAGE_1')?.undoDepth ?? 0).toBe(0)
+    // Nothing was undone, so there is nothing to redo.
+    expect(useUndoStore.getState().canRedo('PAGE_1')).toBe(false)
   })
 
   it('redo_page_op rejection is handled gracefully (redo stack restored)', async () => {
@@ -1840,7 +2110,6 @@ describe('PageHeader error paths', () => {
           {
             undoStack: [],
             redoStack: [{ device_id: 'dev1', seq: 1 }],
-            undoDepth: 1,
             redoGroupSizes: [1],
           },
         ],
@@ -1871,7 +2140,6 @@ describe('PageHeader error paths', () => {
     // Store catches error and rolls back — redo stack should be restored
     const pageState = useUndoStore.getState().pages.get('PAGE_1')
     expect(pageState?.redoStack).toHaveLength(1)
-    expect(pageState?.undoDepth).toBe(1)
   })
 
   it('toggle template on rejection shows error toast', async () => {

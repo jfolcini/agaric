@@ -269,6 +269,31 @@ describe('SuggestionList', () => {
     expect(screen.getByText('Epsilon')).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('selects the first of as many new results, and Enter picks it', () => {
+    const ref = createRef<SuggestionListRef>()
+    const command = vi.fn()
+    const { rerender } = render(
+      <SuggestionList ref={ref} items={sampleItems} query="a" command={command} />,
+    )
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('End') })
+    })
+
+    // While the next results load, the renderer sends the new query with the old items.
+    rerender(<SuggestionList ref={ref} items={sampleItems} query="al" command={command} />)
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('End') })
+    })
+    const next: PickerItem[] = ['Alder', 'Alloy', 'Almond'].map((label) => ({ id: label, label }))
+    rerender(<SuggestionList ref={ref} items={next} query="al" command={command} />)
+
+    expect(screen.getByText('Alder')).toHaveAttribute('aria-selected', 'true')
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('Enter') })
+    })
+    expect(command).toHaveBeenCalledExactlyOnceWith(next[0])
+  })
+
   it('unrecognised key returns false from onKeyDown', () => {
     const ref = createRef<SuggestionListRef>()
     const command = vi.fn()
@@ -608,6 +633,31 @@ describe('SuggestionList', () => {
       ref.current?.onKeyDown({ event: makeKeyEvent('Enter') })
     })
     expect(command).toHaveBeenCalledWith(items[2])
+  })
+
+  it('the arrow keys walk the rows as drawn when a category comes back later in the list', () => {
+    const ref = createRef<SuggestionListRef>()
+    const command = vi.fn()
+    const items: PickerItem[] = [
+      { id: '1', label: 'TODO', category: 'slashCommand.categories.tasks' },
+      { id: '2', label: 'DATE', category: 'slashCommand.categories.dates' },
+      { id: '3', label: 'DONE', category: 'slashCommand.categories.tasks' },
+      { id: '4', label: 'DUE', category: 'slashCommand.categories.dates' },
+    ]
+    render(<SuggestionList ref={ref} items={items} command={command} />)
+    const options = screen.getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['TODO', 'DONE', 'DATE', 'DUE'])
+
+    for (const [i, id] of ['3', '2', '4'].entries()) {
+      act(() => {
+        ref.current?.onKeyDown({ event: makeKeyEvent('ArrowDown') })
+      })
+      expect(options[i + 1]).toHaveAttribute('aria-selected', 'true')
+      act(() => {
+        ref.current?.onKeyDown({ event: makeKeyEvent('Enter') })
+      })
+      expect(command.mock.lastCall?.[0].id).toBe(id)
+    }
   })
 
   it('renders separator between category groups but not before the first group', () => {

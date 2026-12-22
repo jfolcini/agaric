@@ -23,7 +23,7 @@ import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PRIORITY_CYCLE } from '@/lib/priority-levels'
-import { reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -78,7 +78,8 @@ export async function setBlockPriority(
   level: string,
 ): Promise<void> {
   try {
-    unwrap(await commands.setPriority(blockId, level))
+    const release = pageStore.getState().holdLoads()
+    unwrap(await commands.setPriority(blockId, level).finally(release))
     if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
     pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, priority: level } : b)),
@@ -180,7 +181,8 @@ export function useBlockProperties(
         return {
           patch: { todo_state: nextState },
           send: async () => (await setTodoState(blockId, nextState)).op_refs,
-          failed: () => {
+          failed: (err: unknown) => {
+            if (err instanceof TaskStateKept) return
             notify.error(i18n.t('blockTree.setTaskStateFailed'))
           },
           commit: async (stateRefs: OpRef[]) => {
@@ -200,7 +202,7 @@ export function useBlockProperties(
                 state: nextState ? stateLabel(nextState) : 'none',
               }),
             )
-            if (nextState === 'DONE') await reloadIfRepeating(blockId, pageStore)
+            await reloadIfRepeating(blockId, nextState, pageStore)
           },
         }
       }),

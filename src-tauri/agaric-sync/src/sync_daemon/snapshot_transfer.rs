@@ -564,6 +564,60 @@ async fn receive_loro_snapshot_catchup(
     first_msg: LoroSyncMessage,
     first_is_last: bool,
 ) -> Result<(), AppError> {
+    let mut merged = MergedSoFar::default();
+    let outcome = merge_snapshot_catchup(
+        recv,
+        pool,
+        materializer,
+        event_sink,
+        remote_device_id,
+        engine_reload,
+        (first_msg, first_is_last),
+        &mut merged,
+    )
+    .await;
+    let remote_device_id = remote_device_id.to_string();
+    let changed_page_ids = merged.page_ids;
+    // A whole peer state merged: page ids resolved, a block count not, and
+    // `None` is the value that means "changed, count unknown".
+    let changed_blocks = None;
+    match outcome {
+        Ok(()) => event_sink.on_sync_event(SyncEvent::Complete {
+            remote_device_id,
+            ops_received: 0,
+            ops_sent: 0,
+            changed_page_ids,
+            changed_blocks,
+        }),
+        Err(_) if merged.any => event_sink.on_sync_event(SyncEvent::ImportedBeforeFailing {
+            remote_device_id,
+            changed_page_ids,
+            changed_blocks,
+        }),
+        Err(_) => {}
+    }
+    outcome
+}
+
+/// What a catch-up has merged, for the event that ends it.
+#[derive(Default)]
+struct MergedSoFar {
+    any: bool,
+    page_ids: Vec<String>,
+}
+
+/// [`receive_loro_snapshot_catchup`], short of the event that reports it.
+#[allow(clippy::too_many_arguments)]
+async fn merge_snapshot_catchup(
+    recv: &mut RecvStream,
+    pool: &SqlitePool,
+    materializer: &dyn ApplyHost,
+    event_sink: &Arc<dyn SyncEventSink>,
+    remote_device_id: &str,
+    engine_reload: Option<EngineReloadCtx<'_>>,
+    (first_msg, first_is_last): (LoroSyncMessage, bool),
+    merged: &mut MergedSoFar,
+) -> Result<(), AppError> {
     let mut engine = engine_reload.ok_or_else(|| {
         AppError::InvalidOperation(
             "loro-snapshot catch-up requires a live engine registry to merge into; \
@@ -586,7 +640,6 @@ async fn receive_loro_snapshot_catchup(
     });
 
     let mut bytes_received = 0u64;
-    let mut changed_page_ids: Vec<String> = Vec::new();
     let mut loro_msg = first_msg;
     let mut is_last = first_is_last;
     loop {
@@ -598,9 +651,10 @@ async fn receive_loro_snapshot_catchup(
             remote_device_id,
             loro_msg,
             event_sink,
-            &mut changed_page_ids,
+            &mut merged.page_ids,
         )
         .await?;
+        merged.any = true;
         if is_last {
             break;
         }
@@ -633,17 +687,6 @@ async fn receive_loro_snapshot_catchup(
         bytes_received,
         "loro-snapshot catch-up complete: merged peer state, SQL reprojected"
     );
-    event_sink.on_sync_event(SyncEvent::Complete {
-        remote_device_id: remote_device_id.to_string(),
-        ops_received: 0,
-        ops_sent: 0,
-        changed_page_ids,
-        // As above — the loro-snapshot catch-up merges a whole peer
-        // state. It resolved page ids, but not a block count, and `None` is
-        // the value that means "changed, count unknown".
-        changed_blocks: None,
-    });
-
     Ok(())
 }
 

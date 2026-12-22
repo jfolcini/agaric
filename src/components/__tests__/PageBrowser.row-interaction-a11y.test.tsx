@@ -124,10 +124,9 @@ describe('PageBrowser', () => {
     const pageRow = screen.getByText('Focus Page').closest('.group') as HTMLElement
     const pageBtn = within(pageRow).getByRole('button', { name: /Focus Page/i })
     expect(pageBtn.className).toContain('focus-ring-visible')
-    // The ring sits on the button's edge, in the row's padding: past it the
-    // inner ScrollArea's `overflow-hidden` clips its legs, and inset it covers
-    // the title's first letter (the button has no padding).
-    expect(pageBtn).toHaveClass('focus-visible:outline-offset-0')
+    // The button fills the row, padding included: past its edge the inner
+    // ScrollArea's `overflow-hidden` would clip the ring's legs.
+    expect(pageBtn).toHaveClass('focus-visible:-outline-offset-3')
   })
   it('focused page row carries the list-cursor recipe — the inner button keeps its own focus ring', async () => {
     stubPageRowInvoke(mockedInvoke, {
@@ -158,7 +157,7 @@ describe('PageBrowser', () => {
       : null
     expect(innerBtn).not.toBeNull()
     expect(innerBtn?.className).toContain('focus-ring-visible')
-    expect(innerBtn?.className).toContain('focus-visible:outline-offset-0')
+    expect(innerBtn?.className).toContain('focus-visible:-outline-offset-3')
   })
   it('star-toggle and delete buttons draw their focus ring inside', async () => {
     stubPageRowInvoke(mockedInvoke, {

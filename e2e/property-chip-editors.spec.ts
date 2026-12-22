@@ -43,6 +43,27 @@ test.describe('property chip editors @editor', () => {
     ).toHaveText('Setting:@office')
   })
 
+  test('a click elsewhere saves the value being typed, and Escape drops it', async ({ page }) => {
+    await openPage(page, 'Meetings')
+    const input = page.getByRole('textbox', { name: 'Edit property', exact: true })
+    const chip = (value: string) =>
+      blockRow(page, MTG_1).getByRole('button', { name: `Context: ${value}`, exact: true })
+    await chip('@office').click()
+    await input.fill('@home')
+    await page.getByRole('textbox', { name: 'Page title' }).click()
+    await expect(input).toHaveCount(0)
+    await expect
+      .poll(async () => (await property(page, MTG_1, 'context'))?.value_text)
+      .toBe('@home')
+
+    await chip('@home').click()
+    await input.fill('@dropped')
+    await input.press('Escape')
+    await expect(input).toHaveCount(0)
+    await reopenPage(page, 'Meetings')
+    await expect(chip('@home')).toBeVisible()
+  })
+
   test('a select value picks from the option list', async ({ page }) => {
     await openPage(page, 'Meetings')
     await blockRow(page, MTG_1).getByRole('button', { name: 'Project: alpha', exact: true }).click()

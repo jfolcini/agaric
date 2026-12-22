@@ -95,6 +95,25 @@ test.describe('Enter key with suggestion popup @editor', () => {
     ).toBeVisible()
   })
 
+  test('[[ picker: a longer query moves the highlight back to its best match', async ({ page }) => {
+    await focusBlock(page)
+    await openPagePicker(page)
+    const items = activeSuggestionList(page).getByTestId('suggestion-item')
+
+    await page.keyboard.type('Me', { delay: 30 })
+    await expect(items.filter({ hasText: 'Meeting Notes Template' })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(items.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.type('et', { delay: 30 })
+    await expect(items.first()).toHaveAttribute('aria-selected', 'true')
+    const best = (await items.first().textContent()) ?? ''
+    await page.keyboard.press('Enter')
+
+    await expect(
+      page.locator('[data-testid="block-editor"] [data-testid="block-link-chip"]').last(),
+    ).toHaveText(best)
+  })
+
   test('@ picker: Enter selects highlighted tag', async ({ page }) => {
     await focusBlock(page)
     await openTagPicker(page)
@@ -247,7 +266,7 @@ test.describe('Arrow key navigation in popup @editor', () => {
     await openPage(page, 'Getting Started')
   })
 
-  test('ArrowDown moves selection in suggestion list', async ({ page }) => {
+  test('ArrowDown walks the slash menu row by row, as drawn', async ({ page }) => {
     await focusBlock(page)
     await openSlashPicker(page)
 
@@ -257,9 +276,15 @@ test.describe('Arrow key navigation in popup @editor', () => {
     // First item should be selected by default
     await expect(items.first()).toHaveAttribute('aria-selected', 'true')
 
-    // ArrowDown should move to second item
-    await page.keyboard.press('ArrowDown')
-    await expect(items.nth(1)).toHaveAttribute('aria-selected', 'true')
+    // Down to EMBED, whose group the menu draws long before its place in the catalogue.
+    const embed = await items.evaluateAll((rows) =>
+      rows.findIndex((row) => row.id === 'suggestion-embed'),
+    )
+    expect(embed).toBeGreaterThan(1)
+    for (let i = 1; i <= embed; i += 1) {
+      await page.keyboard.press('ArrowDown')
+      await expect(items.nth(i)).toHaveAttribute('aria-selected', 'true')
+    }
     await expect(items.first()).toHaveAttribute('aria-selected', 'false')
   })
 })
