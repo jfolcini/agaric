@@ -108,7 +108,7 @@ Marking several tasks DONE at once makes no next occurrences, and a toast says h
 
 Marking a repeating task CANCELLED asks what becomes of its series:
 
-- **Skip this occurrence** makes the next one, exactly as DONE does.
+- **Skip this occurrence** makes the next one, exactly as DONE does. A task that was DONE and has its next one already gets no second.
 - **End the series** makes none. If this task was completed before, the occurrence made from it moves to the Trash while it is still open; one undo brings it back with its sub-blocks.
 - **Keep the task**, or closing the question, leaves the task as it was.
 

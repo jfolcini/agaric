@@ -185,21 +185,32 @@ async fn series_has_open_task_on(
     .await?)
 }
 
-/// The occurrence made from each repeating task of `block_ids`, while it is
-/// open: the one that comes next in the series, in id order, since a series goes
-/// on from its last task. One in the Trash still ends the search if it was
-/// closed, because what follows it was made from it.
+/// An occurrence made from a task, and whether it is still open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NextOccurrence {
+    pub id: String,
+    pub open: bool,
+}
+
+/// The occurrence made from each repeating task of `block_ids`: the one that
+/// comes next in the series, in id order, since a series goes on from its last
+/// task. One in the Trash counts if it was closed, because what follows it was
+/// made from it. One that was purged, or trashed while open, leaves no trace, so
+/// its task answers the one after it.
 ///
 /// # Errors
 ///
 /// Returns [`AppError`] if the query fails.
-pub async fn open_next_occurrences(
+pub async fn next_occurrences(
     conn: &mut sqlx::SqliteConnection,
     block_ids: &[String],
-) -> Result<Vec<String>, AppError> {
+) -> Result<Vec<NextOccurrence>, AppError> {
     let ids_json = serde_json::to_string(block_ids)?;
-    Ok(sqlx::query_scalar!(
-        r#"SELECT next.id AS "id!: String"
+    Ok(sqlx::query_as!(
+        NextOccurrence,
+        r#"SELECT next.id AS "id!: String",
+                  (next.deleted_at IS NULL
+                   AND COALESCE(next.todo_state, '') IN ('TODO', 'DOING')) AS "open!: bool"
            FROM block_properties task
            LEFT JOIN block_properties origin
              ON origin.block_id = task.block_id AND origin.key = 'repeat-origin'
@@ -210,7 +221,6 @@ pub async fn open_next_occurrences(
                WHERE p.key = 'repeat-origin' AND p.block_id > task.block_id
                  AND p.value_ref = COALESCE(origin.value_ref, task.block_id))
            WHERE task.key = 'repeat' AND task.block_id IN (SELECT value FROM json_each(?))
-             AND next.deleted_at IS NULL AND next.todo_state IN ('TODO', 'DOING')
            ORDER BY next.id"#,
         ids_json,
     )
@@ -1158,7 +1168,12 @@ mod tests {
             let mut conn = v.pool.acquire().await.unwrap();
             let mut next = async |ids: &[&String]| {
                 let ids: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
-                open_next_occurrences(&mut conn, &ids).await.unwrap()
+                next_occurrences(&mut conn, &ids)
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .filter_map(|next| next.open.then_some(next.id))
+                    .collect::<Vec<_>>()
             };
 
             assert!(next(&[&first]).await.is_empty(), "its next one is done");
@@ -1182,6 +1197,20 @@ mod tests {
             set_second(None, "DONE").await;
             assert_eq!(next(&[&second]).await, vec![third.clone()]);
             assert!(next(&[&third]).await.is_empty(), "the last of its series");
+            let made = next_occurrences(
+                &mut v.pool.acquire().await.unwrap(),
+                std::slice::from_ref(&first),
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                made,
+                vec![NextOccurrence {
+                    id: second.clone(),
+                    open: false
+                }],
+                "a closed one is still the one made from it"
+            );
             assert_eq!(
                 next(&[&other, &second, &first]).await,
                 vec![third.clone(), others_next],

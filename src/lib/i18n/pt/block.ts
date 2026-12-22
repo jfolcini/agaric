@@ -91,9 +91,9 @@ export const block: Record<string, string> = {
   'repeat.needsDate':
     'Nenhuma próxima ocorrência: a repetição precisa de uma data de vencimento ou agendada.',
   'repeat.batchSkipped_one':
-    '{{count}} tarefa recorrente foi concluída sem a próxima ocorrência. Conclua-a separadamente para criar uma.',
+    '{{count}} tarefa recorrente foi concluída sem a próxima ocorrência. Ela só é criada quando uma tarefa é concluída separadamente.',
   'repeat.batchSkipped_other':
-    '{{count}} tarefas recorrentes foram concluídas sem a próxima ocorrência. Conclua cada uma separadamente para criar uma.',
+    '{{count}} tarefas recorrentes foram concluídas sem a próxima ocorrência. Ela só é criada quando uma tarefa é concluída separadamente.',
   'repeat.cancelTitle': 'Cancelar uma tarefa recorrente',
   'repeat.cancelDescription':
     'Encerrar a série ou pular apenas esta ocorrência e criar a próxima? Se a próxima já existir, encerrar a série a move para a lixeira.',

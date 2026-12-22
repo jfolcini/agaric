@@ -356,6 +356,51 @@ async fn skipping_a_completed_task_keeps_its_next_occurrence() {
     );
 }
 
+/// Nor when its next occurrence is on another date by now, or was completed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn skipping_a_completed_task_makes_no_second_occurrence() {
+    let v = Vault::new().await;
+    let id = v.daily("water").await;
+    v.set(&id, "DONE", false).await;
+    let next = v.next().await;
+    set_due_date_inner(
+        &v.pool,
+        DEV,
+        &v.mat,
+        next.as_str().into(),
+        Some("2025-07-01".into()),
+    )
+    .await
+    .unwrap();
+    v.set(&id, "CANCELLED", true).await;
+    assert_eq!(
+        v.tasks().await,
+        tasks(&[("CANCELLED", DAY_1), ("TODO", "2025-07-01")]),
+        "moved"
+    );
+
+    v.set(&id, "DONE", false).await;
+    v.set(&next, "DONE", false).await;
+    let before = v.tasks().await.len();
+    v.set(&id, "CANCELLED", true).await;
+    assert_eq!(v.tasks().await.len(), before, "completed");
+}
+
+/// A task completed in a batch has no next occurrence, so skipping it makes one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn skipping_a_task_completed_in_a_batch_makes_its_next_occurrence() {
+    let v = Vault::new().await;
+    let id = v.daily("water").await;
+    set_todo_state_batch_inner(&v.pool, DEV, &v.mat, vec![id.clone()], Some("DONE".into()))
+        .await
+        .unwrap();
+    v.set(&id, "CANCELLED", true).await;
+    assert_eq!(
+        v.tasks().await,
+        tasks(&[("CANCELLED", DAY_1), ("TODO", DAY_2)])
+    );
+}
+
 /// A batch that cancels a task and its next occurrence keeps both, and one
 /// occurrence nested in another goes to the Trash with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

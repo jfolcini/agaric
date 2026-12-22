@@ -91,9 +91,9 @@ export const block: Record<string, string> = {
   'repeat.needsDate':
     'Keine nächste Wiederholung: Die Wiederholung braucht ein Fälligkeits- oder Planungsdatum.',
   'repeat.batchSkipped_one':
-    '{{count}} wiederkehrende Aufgabe wurde ohne nächstes Vorkommen erledigt. Erledige sie einzeln, um eines zu erhalten.',
+    '{{count}} wiederkehrende Aufgabe wurde ohne nächstes Vorkommen erledigt. Eines entsteht nur, wenn du eine Aufgabe einzeln erledigst.',
   'repeat.batchSkipped_other':
-    '{{count}} wiederkehrende Aufgaben wurden ohne nächstes Vorkommen erledigt. Erledige jede einzeln, um eines zu erhalten.',
+    '{{count}} wiederkehrende Aufgaben wurden ohne nächstes Vorkommen erledigt. Eines entsteht nur, wenn du eine Aufgabe einzeln erledigst.',
   'repeat.cancelTitle': 'Eine wiederkehrende Aufgabe abbrechen',
   'repeat.cancelDescription':
     'Die Serie beenden oder nur dieses Vorkommen überspringen und das nächste anlegen? Gibt es das nächste schon, wandert es beim Beenden der Serie in den Papierkorb.',

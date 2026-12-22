@@ -12,6 +12,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::{ActiveBlockId, BlockId};
 use agaric_engine::loro::shared::LoroState;
+use agaric_engine::recurrence::next_occurrences;
 use agaric_store::backlink;
 use agaric_store::op::{PropertyDefState, SetPropertyDefPayload};
 use agaric_store::pagination;
@@ -388,13 +389,13 @@ pub(crate) async fn end_series_in_tx(
     cancelled: &[String],
 ) -> Result<Vec<DeleteInTx>, AppError> {
     let mut deletes: Vec<DeleteInTx> = Vec::new();
-    for next in agaric_engine::recurrence::open_next_occurrences(tx, cancelled).await? {
+    for next in next_occurrences(tx, cancelled).await? {
         // One nested in another went with it.
-        if !deletes
+        let gone = deletes
             .iter()
-            .any(|d| d.effects.deleted_cohort.contains(&next))
-        {
-            deletes.push(delete_block_in_tx(tx, loro, device_id, next).await?);
+            .any(|d| d.effects.deleted_cohort.contains(&next.id));
+        if next.open && !gone {
+            deletes.push(delete_block_in_tx(tx, loro, device_id, next.id).await?);
         }
     }
     Ok(deletes)
@@ -624,7 +625,7 @@ pub async fn set_todo_state_reporting_inner(
 /// whose task state before them was `prior`: the state, its stamps and,
 /// on the edge into DONE, the next occurrence, or none when the repeat has no
 /// date to shift ([`TodoStateSet::repeat_needs_date`]). `skip_occurrence`
-/// makes it on the edge into CANCELLED too. Shared with the page
+/// makes it on the edge into CANCELLED too, unless the task has one. Shared with the page
 /// source save, so a checkbox typed there does what a click does.
 ///
 /// # Errors
@@ -680,7 +681,13 @@ pub(crate) async fn set_todo_state_in_tx(
     // creation rolls back alongside the state change if anything below fails.
     let advances = match new_state.as_deref() {
         Some("DONE") => true,
-        Some("CANCELLED") => skip_occurrence,
+        // One already completed made its next occurrence then, whatever date that
+        // one has now; one completed in a batch did not.
+        Some("CANCELLED") if skip_occurrence => {
+            let task = std::slice::from_ref(&block_id);
+            prior.todo_state.as_deref() != Some("DONE")
+                || next_occurrences(tx, task).await?.is_empty()
+        }
         _ => false,
     };
     let mut repeat_needs_date = false;

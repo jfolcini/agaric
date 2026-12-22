@@ -12,7 +12,9 @@ Six defects in repeating tasks, found by reading the code. No issue; the evidenc
 
 ## Decisions and traps
 
-- Nothing points from a task to the occurrence made from it: `repeat-origin` names the first task of the chain and `repeat-seq` exists only beside `repeat-count`. The date is no key either, because the user may move it and `.+` counts from the day of completion. `open_next_occurrences` takes the one that follows the task in the series, in id order. One trashed after it was closed still ends the search; one purged does not, so cancelling a task whose successor was purged reaches the one after it. The Trash and one undo bound that.
+- Nothing points from a task to the occurrence made from it: `repeat-origin` names the first task of the chain and `repeat-seq` exists only beside `repeat-count`. The date is no key either, because the user may move it and `.+` counts from the day of completion. `next_occurrences` takes the one that follows the task in the series, in id order. One trashed after it was closed still ends the search; one purged does not, so cancelling a task whose successor was purged reaches the one after it. The Trash and one undo bound that.
+- Skipping a task that was DONE makes an occurrence only when it has none, which is the case after a batch. The date check alone let a moved one, or one already completed, be made twice. A reopened task goes by the date, as DONE does.
+- `repeats_skipped` counts every repeating task a batch completed, the last of a series among them, so the toast says when an occurrence is made and does not promise one.
 - A page source save ends the series after its other writes: the buffer may still edit the occurrence that goes.
 - No derivation version was bumped. `Derivation::Agenda` versions `agenda_cache`; `projected_agenda_cache` is rebuilt at every boot (`src-tauri/src/lib.rs`), so an old cache does not outlive the update.
 - Of the two places in `commands/agenda.rs`, the second is the dated half of the MCP `get_agenda`, not a projection. It hides CANCELLED too.
@@ -29,6 +31,7 @@ Each fails when the named line is put back; `just falsify <file> <old> <new> -- 
 - Item 4: `the_next_occurrence_keeps_priority_tags_and_properties` without `copy_tags` or `copy_properties`.
 - Item 5: `projected_agenda_second_page_over_a_stale_cache_is_expanded_too` with `after.is_none()` back in the fallback.
 - Item 6: `PageBrowserBatchToolbar.test.tsx` (no toast) and, on the backend, `warn_if_batch_skips_recurrence` returning `Ok(vec![])`.
+- Skipping from DONE: `skipping_a_completed_task_makes_no_second_occurrence` without the `next_occurrences` check. In the mock, the `recurrence_cancel_edges` fixture without `fromState !== 'DONE'`.
 
 ## Suites
 

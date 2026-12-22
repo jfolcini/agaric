@@ -290,7 +290,7 @@ function setSpaceProperty(
  * so the occurrence is read before the first write: a rule that cannot advance
  * refuses the whole write. The batch writers skip the occurrence, as the
  * backend's do. The edge into CANCELLED ends the series, unless `skipOccurrence`
- * makes the next occurrence.
+ * makes the next occurrence, which a DONE task may have already.
  * `repeatNeedsDate`: a repeat with no date to shift made none.
  */
 function writeTodoState<R>(
@@ -300,7 +300,9 @@ function writeTodoState<R>(
   skipOccurrence = false,
 ): { result: R; repeatNeedsDate: boolean } {
   const fromState = (blocks.get(blockId)?.['todo_state'] as string | null | undefined) ?? null
-  const advances = toState === 'DONE' || (toState === 'CANCELLED' && skipOccurrence)
+  const skips = toState === 'CANCELLED' && skipOccurrence
+  const advances =
+    toState === 'DONE' || (skips && (fromState !== 'DONE' || !occurrenceMadeFrom(blockId)))
   const next = advances && fromState !== toState ? nextOccurrence(blockId) : null
   const result = write(fromState)
   writeTaskStampTransitions(blockId, fromState, toState)
@@ -392,25 +394,29 @@ function seriesHasOpenTaskOn(blockId: string, date: string | null): boolean {
   )
 }
 
+/** `next_occurrences`, for one task: the occurrence made from it, if it repeats and has one. */
+function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
+  if (!properties.get(id)?.has('repeat')) return undefined
+  const originId = seriesOrigin(id)
+  // `blocks` holds them in the order they were made, which is the id order.
+  return [...blocks.values()].find(
+    (b) =>
+      (b['id'] as string) > id &&
+      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
+      (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
+  )
+}
+
 /**
  * `end_series_in_tx`: the open occurrence made from each repeating task of
- * `cancelled` (`open_next_occurrences`) goes to the Trash.
+ * `cancelled` goes to the Trash.
  */
 function endSeries(cancelled: string[]): void {
-  const next = cancelled.flatMap((id) => {
-    if (!properties.get(id)?.has('repeat')) return []
-    const originId = seriesOrigin(id)
-    // `blocks` holds them in the order they were made, which is the id order.
-    const made = [...blocks.values()].find(
-      (b) =>
-        (b['id'] as string) > id &&
-        properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
-        (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
-    )
-    return made !== undefined && isOpenTask(made) ? [made] : []
-  })
-  for (const block of next) {
-    if (block['deleted_at'] == null) blocksHandlers.delete_block({ blockId: block['id'] })
+  // All are read before the first goes.
+  for (const next of cancelled.map(occurrenceMadeFrom)) {
+    if (next !== undefined && next['deleted_at'] == null && isOpenTask(next)) {
+      blocksHandlers.delete_block({ blockId: next['id'] })
+    }
   }
 }
 

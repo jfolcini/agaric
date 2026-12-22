@@ -250,11 +250,11 @@ describe('setTodoStateBatch', () => {
     [undefined, null],
     [
       1,
-      '1 repeating task was completed without a next occurrence. Complete it on its own to get one.',
+      '1 repeating task was completed without a next occurrence. One is only made for a task completed on its own.',
     ],
     [
       2,
-      '2 repeating tasks were completed without a next occurrence. Complete each on its own to get one.',
+      '2 repeating tasks were completed without a next occurrence. One is only made for a task completed on its own.',
     ],
   ])('with %s repeats skipped warns %s', async (skipped, warning) => {
     stubInvoke(vi.mocked(invoke), {

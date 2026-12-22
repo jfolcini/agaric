@@ -182,9 +182,9 @@ export const block: Record<string, string> = {
   // Translators: Toast after several tasks were marked done at once, for the repeating ones among
   // them: no next copy of them was made, as marking one done by itself makes it.
   'repeat.batchSkipped_one':
-    '{{count}} repeating task was completed without a next occurrence. Complete it on its own to get one.',
+    '{{count}} repeating task was completed without a next occurrence. One is only made for a task completed on its own.',
   'repeat.batchSkipped_other':
-    '{{count}} repeating tasks were completed without a next occurrence. Complete each on its own to get one.',
+    '{{count}} repeating tasks were completed without a next occurrence. One is only made for a task completed on its own.',
   // Translators: The question a repeating task asks when it is marked cancelled, and its three
   // buttons: leave the task as it was, end the whole series, or skip this one date.
   'repeat.cancelTitle': 'Cancel a repeating task',

@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT next.id AS \"id!: String\",\n                  (next.deleted_at IS NULL\n                   AND COALESCE(next.todo_state, '') IN ('TODO', 'DOING')) AS \"open!: bool\"\n           FROM block_properties task\n           LEFT JOIN block_properties origin\n             ON origin.block_id = task.block_id AND origin.key = 'repeat-origin'\n           JOIN blocks next ON next.id = (\n               SELECT MIN(p.block_id) FROM block_properties p\n               JOIN blocks b ON b.id = p.block_id\n                AND (b.deleted_at IS NULL OR b.todo_state IN ('DONE', 'CANCELLED'))\n               WHERE p.key = 'repeat-origin' AND p.block_id > task.block_id\n                 AND p.value_ref = COALESCE(origin.value_ref, task.block_id))\n           WHERE task.key = 'repeat' AND task.block_id IN (SELECT value FROM json_each(?))\n           ORDER BY next.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "open!: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "01cedcf79541c74bb951965fcd1b82ac9141e8caaeb659a102aee3760280034a"
+}
