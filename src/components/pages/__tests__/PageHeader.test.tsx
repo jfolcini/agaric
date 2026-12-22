@@ -1777,7 +1777,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
 // ── Error path tests ──────────────────────────────────────────────────────
 
 describe('PageHeader error paths', () => {
-  it('undo_page_group rejection is handled gracefully (no crash, depth rolled back)', async () => {
+  it('undo_page_group rejection is handled gracefully (no crash, nothing to redo)', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage

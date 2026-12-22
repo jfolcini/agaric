@@ -72,7 +72,7 @@ export interface BlockHistoryItemProps {
   /**
    * Parent-owned ref attached to the expanded row's `Restore`
    * button so `HistoryPanel` can move DOM focus to it whenever
-   * `expandedSeq` changes via keyboard navigation. Only attached when
+   * `expandedKey` changes via keyboard navigation. Only attached when
    * `isExpanded` is true — collapsed rows never own this ref. The "focus
    * follows state" invariant keeps `↓`/`↑`/`Enter` deterministic: the
    * focused element is always the actionable row, so the row-level

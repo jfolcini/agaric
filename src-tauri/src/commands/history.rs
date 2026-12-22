@@ -2011,6 +2011,10 @@ async fn apply_reverses_in_order(
     let mut results_tagged: Vec<(i64, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
     let mut cohort_fanout = ReverseCohortFanout::default();
+    // The stamp each block this batch trashed carries now. Reversing a restore
+    // trashes the block anew, so the reverse of the delete before it has to
+    // name this stamp, not the delete's own.
+    let mut trashed_at: std::collections::HashMap<BlockId, i64> = std::collections::HashMap::new();
 
     for &idx in &plan.apply_order {
         let (op_ref, reverse_payload, created_at, reversed_op_type) = &reverses[idx];
@@ -2029,10 +2033,14 @@ async fn apply_reverses_in_order(
             }
             return Err(e);
         }
-        let reverse_payload =
-            &with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
-
-        let new_op_type = reverse_payload.op_type_str().to_owned();
+        let mut reverse_payload =
+            with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
+        if let OpPayload::RestoreBlock(p) = &mut reverse_payload
+            && let Some(stamp) = trashed_at.remove(&p.block_id)
+        {
+            p.deleted_at_ref = stamp;
+        }
+        let reverse_payload = &reverse_payload;
 
         // Append reverse op to log first, then apply — same order as
         // redo_page_op_inner.  The clone is needed
@@ -2051,6 +2059,9 @@ async fn apply_reverses_in_order(
         // produced by EVERY path (batch revert, group undo, ref undo,
         // restore), not just `undo_op`/`undo_ops` themselves.
         let op_ts = reverse_op_timestamp(reverse_payload);
+        if let OpPayload::DeleteBlock(p) = reverse_payload {
+            trashed_at.insert(p.block_id.clone(), op_ts);
+        }
         let op_record = op_log::append_local_undo_op_in_tx(
             tx,
             device_id,
@@ -2099,7 +2110,7 @@ async fn apply_reverses_in_order(
                     device_id: op_record.device_id.clone(),
                     seq: op_record.seq,
                 },
-                new_op_type,
+                new_op_type: reverse_payload.op_type_str().to_owned(),
                 is_redo: false,
             },
         ));
@@ -2688,8 +2699,7 @@ async fn undo_group_size(
                      ) \
                  ) \
              ) \
-               AND ol.is_undo = 0 \
-               AND ol.is_replicated = 0 \
+               AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
@@ -2699,7 +2709,9 @@ async fn undo_group_size(
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq) \
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq \
+                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1 \
+                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq)) \
          ), \
          walk(rn, device_id, created_at, count_so_far) AS ( \
              SELECT rn, device_id, created_at, 1 \
@@ -2852,6 +2864,8 @@ pub async fn undo_page_group_inner(
 /// - **No reversed op**: an op already undone or reverted has nothing left to
 ///   take back, so a caller asks for the newest op still standing with depth 0.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
+///   An undo reverted from the History view has no such stand-in (`is_undo` is
+///   set on its reverse), so the op it undid is back in.
 ///
 /// A delete whose bytes the orphan GC reclaimed is refused by
 /// `require_reverse_attachment_bytes` and aborts the whole group.
@@ -2896,8 +2910,7 @@ async fn enumerate_undo_group_in_tx(
                      )
                  )
              )
-               AND ol.is_undo = 0
-               AND ol.is_replicated = 0
+               AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -2907,7 +2920,9 @@ async fn enumerate_undo_group_in_tx(
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq)
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq
+                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1
+                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
              SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2

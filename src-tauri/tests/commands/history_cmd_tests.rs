@@ -1262,8 +1262,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                      )
                  )
              )
-               AND ol.is_undo = 0
-               AND ol.is_replicated = 0
+               AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -1273,7 +1272,9 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
-                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq)
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq
+                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1
+                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
              SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2
@@ -1335,7 +1336,9 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         for seek in [
             "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
-            "SEARCH r USING COVERING INDEX idx_op_log_reverses \
+            "SEARCH r USING INDEX idx_op_log_reverses \
+             (reverses_device_id=? AND reverses_seq=?)",
+            "SEARCH u USING INDEX idx_op_log_reverses \
              (reverses_device_id=? AND reverses_seq=?)",
         ] {
             assert!(

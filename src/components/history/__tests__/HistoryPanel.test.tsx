@@ -1152,7 +1152,7 @@ describe('HistoryPanel', () => {
 
     // Regression guard — arrow-key navigation must move DOM
     // focus to the newly-expanded row's `Restore` button (focus follows
-    // state). Before the fix, `↓`/`↑` updated `expandedSeq` but left
+    // state). Before the fix, `↓`/`↑` updated `expandedKey` but left
     // focus on the originally-focused row, so a subsequent `Enter`
     // double-fired: the row's own `handleRowKeyDown` toggled the
     // originally-focused row's expansion AND the panel handler restored

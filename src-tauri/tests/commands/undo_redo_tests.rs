@@ -11924,6 +11924,122 @@ async fn a_restore_skips_an_edit_and_a_move_of_a_block_a_peer_deleted() {
 
 /// The positional undo takes the newest op that is still in effect: past one
 /// already undone, over one a redo brought back only once.
+/// A block deleted and brought back since the target is live at the end of a
+/// restore, as it was at the target, with its children and its old text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_keeps_a_block_that_was_deleted_and_brought_back() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+
+    for (edited, by_undo) in [(true, true), (true, false), (false, true)] {
+        let what = format!("edited {edited}, brought back by undo {by_undo}");
+        let block = append_child(&pool, &mat, &page, "before").await;
+        let child = append_child(&pool, &mat, &block, "child").await;
+        let target = newest_op_ref(&pool, "create_block", child.as_str()).await;
+        if edited {
+            edit_block_inner(&pool, DEV, &mat, block.clone(), "after".into())
+                .await
+                .unwrap();
+            settle(&mat).await;
+        }
+        // Twice, so each delete finds the stamp of its own restore's reverse.
+        for _ in 0..2 {
+            let deleted = delete_block_inner(&pool, DEV, &mat, block.clone())
+                .await
+                .unwrap();
+            settle(&mat).await;
+            if by_undo {
+                let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+                undo_op_inner(&pool, DEV, &mat, delete).await.unwrap();
+            } else {
+                restore_block_inner(&pool, DEV, &mat, block.clone(), deleted.deleted_at)
+                    .await
+                    .unwrap();
+            }
+            settle(&mat).await;
+        }
+
+        let result = restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            page.as_str().to_owned(),
+            target.device_id,
+            target.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+
+        assert_eq!(
+            deleted_and_content_6051(&pool, &block).await,
+            (false, Some("before".into())),
+            "{what}"
+        );
+        assert_eq!(
+            deleted_and_content_6051(&pool, &child).await,
+            (false, Some("child".into())),
+            "{what}"
+        );
+        assert_eq!(
+            (result.ops_reverted, result.non_reversible_skipped),
+            (4 + u64::from(edited), 0),
+            "{what}"
+        );
+        assert_eq!(
+            sql_ranks(&pool, &page).await,
+            engine_ranks(&mat, &page),
+            "{what}"
+        );
+    }
+    mat.shutdown();
+}
+
+/// An undo taken back from the History view puts its op in effect again, so the
+/// page undo takes that op next, not the one before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_page_group_takes_an_op_whose_undo_was_reverted() {
+    // Two ops of one millisecond would fall in one zero-width window.
+    agaric_store::db::distinct_now_ms();
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "v0").await;
+    for text in ["v1", "v2"] {
+        edit_block_inner(&pool, DEV, &mat, block.clone(), text.into())
+            .await
+            .unwrap();
+        settle(&mat).await;
+    }
+    let undo = async || {
+        let undone = undo_page_group_inner(&pool, DEV, &mat, page.as_str().into(), 0, 0)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        undone[0].new_op_ref.clone()
+    };
+
+    let undone = undo().await;
+    revert_ops_inner(&pool, DEV, &mat, vec![undone])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert_eq!(text_of(&pool, &block).await.as_deref(), Some("v2"));
+
+    for text in ["v1", "v0"] {
+        assert_eq!(
+            find_undo_group_inner(&pool, page.as_str(), 0, 0)
+                .await
+                .unwrap(),
+            1
+        );
+        undo().await;
+        assert_eq!(text_of(&pool, &block).await.as_deref(), Some(text));
+    }
+    mat.shutdown();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_page_group_passes_over_ops_already_undone() {
     // Two ops of one millisecond would fall in one zero-width window.
