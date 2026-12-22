@@ -91,6 +91,16 @@ export const block: Record<string, string> = {
   'repeat.everyYears_other': 'tous les {{count}} ans',
   'repeat.needsDate':
     'Pas d’occurrence suivante : la répétition a besoin d’une date d’échéance ou planifiée.',
+  'repeat.batchSkipped_one':
+    '{{count}} tâche récurrente a été terminée sans occurrence suivante. Elle n’est créée que pour une tâche terminée séparément.',
+  'repeat.batchSkipped_other':
+    '{{count}} tâches récurrentes ont été terminées sans occurrence suivante. Elle n’est créée que pour une tâche terminée séparément.',
+  'repeat.cancelTitle': 'Annuler une tâche récurrente',
+  'repeat.cancelDescription':
+    'Terminer la série, ou ignorer seulement cette occurrence et créer la suivante\u00A0? Si la suivante existe déjà, terminer la série la déplace vers la corbeille.',
+  'repeat.cancelKeep': 'Garder la tâche',
+  'repeat.cancelEndSeries': 'Terminer la série',
+  'repeat.cancelSkip': 'Ignorer cette occurrence',
   'callout.info': 'Information',
   'callout.warning': 'Avertissement',
   'callout.tip': 'Astuce',

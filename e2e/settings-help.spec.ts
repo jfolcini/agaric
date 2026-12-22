@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { MOCK_APP_VERSION } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
+  answerUpdateCheck,
   clearConsoleErrors,
   expect,
   getConsoleErrors,
@@ -38,32 +39,6 @@ async function failPairing(page: Page) {
   }
   await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
   return dialog.getByRole('alert').locator('p')
-}
-
-/**
- * Answer the updater plugin's `check` as the release server would: `null` is
- * "no newer release", metadata is an available one. The mock rejects every
- * `plugin:updater|*` call by design (`PLUGIN_HANDLERS` in
- * src/lib/tauri-mock/handlers.ts), so the spec stands in for the server by
- * wrapping the live `invoke`, as `installIpcRecorder` does.
- */
-async function answerUpdateCheck(page: Page, answer: Record<string, unknown> | null) {
-  await page.evaluate((next) => {
-    const w = window as unknown as {
-      __TAURI_INTERNALS__: Record<string, unknown>
-      __updateCheckAnswer?: unknown
-      __updateCheckWrapped?: boolean
-    }
-    w.__updateCheckAnswer = next
-    if (w.__updateCheckWrapped) return
-    w.__updateCheckWrapped = true
-    const internals = w.__TAURI_INTERNALS__
-    const original = internals['invoke'] as (c: string, a?: unknown, o?: unknown) => unknown
-    internals['invoke'] = (cmd: string, args?: unknown, opts?: unknown) =>
-      cmd === 'plugin:updater|check'
-        ? Promise.resolve(w.__updateCheckAnswer)
-        : original(cmd, args, opts)
-  }, answer)
 }
 
 test.describe('Settings › Help @settings @sync @boot', () => {

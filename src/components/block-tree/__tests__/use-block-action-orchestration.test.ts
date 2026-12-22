@@ -2493,7 +2493,7 @@ describe('useBlockActionOrchestration task continuation', () => {
     })
 
     expect(shownAtCreate).toBe('TODO')
-    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO', false)
     expect(taskOf('NEW_1')).toBe('TODO')
     expect(taskOf('B')).toBe('DONE')
   })
@@ -2507,7 +2507,7 @@ describe('useBlockActionOrchestration task continuation', () => {
       await result.current.handleEnterSave()
     })
 
-    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO', false)
     expect(taskOf('NEW_1')).toBe('TODO')
   })
 
@@ -2521,8 +2521,8 @@ describe('useBlockActionOrchestration task continuation', () => {
     })
 
     expect(setTodoState.mock.calls).toEqual([
-      ['NEW_1', 'DONE'],
-      ['B', 'TODO'],
+      ['NEW_1', 'DONE', false],
+      ['B', 'TODO', false],
     ])
     expect(taskOf('NEW_1')).toBe('DONE')
     expect(taskOf('B')).toBe('TODO')
@@ -2537,7 +2537,7 @@ describe('useBlockActionOrchestration task continuation', () => {
       await result.current.handleEnterSave()
     })
 
-    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO', false)
     expect(taskOf('B')).toBe('TODO')
   })
 
@@ -2551,7 +2551,7 @@ describe('useBlockActionOrchestration task continuation', () => {
 
     expect(params.createBelow).not.toHaveBeenCalled()
     expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
-    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('B', null)
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('B', null, false)
     expect(taskOf('B')).toBeNull()
   })
 
@@ -2588,8 +2588,8 @@ describe('useBlockActionOrchestration task continuation', () => {
 
     // Cleared before the block exists, the backend would refuse it and the create's TODO win.
     expect(setTodoState.mock.calls).toEqual([
-      ['NEW_1', 'TODO'],
-      ['NEW_1', null],
+      ['NEW_1', 'TODO', false],
+      ['NEW_1', null, false],
     ])
     expect(taskOf('NEW_1')).toBeNull()
     expect(params.createBelow).toHaveBeenCalledOnce()

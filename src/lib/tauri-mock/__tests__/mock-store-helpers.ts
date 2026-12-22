@@ -71,7 +71,8 @@ export function setSpace(blockId: string, spaceId: string): void {
  */
 export function addBulkPages(count: number): void {
   for (let i = 1; i <= count; i++) {
-    const pageId = fakeId()
+    // Dated 1970, so an op-log edit is a page's only last-edited stamp.
+    const pageId = `BVPAGE${String(i).padStart(4, '0')}`.padStart(26, '0')
     const title = `Bulk Page ${String(i).padStart(3, '0')}`
     blocks.set(pageId, {
       ...makeBlock(pageId, 'page', title, null, 100 + i),

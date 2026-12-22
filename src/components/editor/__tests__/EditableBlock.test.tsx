@@ -1252,7 +1252,7 @@ describe('EditableBlock', () => {
         await Promise.resolve()
       })
 
-      expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('OLD_BLOCK', 'TODO')
+      expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('OLD_BLOCK', 'TODO', false)
       // The marker is stripped: edit() persists the cleaned content, NOT the
       // raw `- [ ] task` string an unfolded handoff would have saved.
       expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', 'task')
