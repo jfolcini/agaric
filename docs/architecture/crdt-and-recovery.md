@@ -105,7 +105,7 @@ wiped database. Both are gone. Three reasons, each sufficient:
   and encoding it buffered the whole vault against Android's ~24 MB release
   heap, on every compaction tick, for an artifact nothing consumed.
 
-Disaster recovery reprojects from `loro_doc_state` (`db/recovery/engine.rs`).
+Disaster recovery reprojects from the saved engines, `loro_doc_state` and the `loro_doc_delta` rows boot reads (`db/recovery/engine.rs`).
 
 ## Crash recovery
 
@@ -126,10 +126,10 @@ Per-draft errors are captured in a `RecoveryReport`; a single corrupt draft does
 
 Separate from `recover_at_boot` above, `init_pools` runs disaster recovery around the migration step (`src-tauri/src/db/pool.rs`, helpers in `src-tauri/src/db/recovery/`):
 
-1. `ensure_blocks_table_exists` **before migrations**: if the `blocks` table is missing (a partial blocks-rebuild migration DROP that was not rolled back, or external corruption), recreate it empty in its head shape and arm the `engine_reproject_pending` marker in the same transaction. A vault older than migration 0089, or one with no engine snapshot, is refused with a boot error that says to open it once with Agaric 1.0.10, whose op-log replay rebuilds it.
-2. `reproject_blocks_from_engine` after migrations: upserts every block, property, tag, page alias and attachment row out of the per-space Loro snapshots in `loro_doc_state`, each space's own block first so its `is_space` row registers the space before its pages are stamped into it, then rebuilds the visibility-critical caches (`blocks.page_id`, `fts_blocks`, tag inheritance) that the live sync path would normally rebuild via the materializer (which does not exist yet at `init_pools` time). A Personal or Work doc saved before its space block joined it gets the block from its fixed genesis, as every device's doc does. A block no doc holds (one whose ops all took a SQL-only fallback) is not rebuilt.
+1. `ensure_blocks_table_exists` **before migrations**: if the `blocks` table is missing (a partial blocks-rebuild migration DROP that was not rolled back, or external corruption), recreate it empty in its head shape and arm the `engine_reproject_pending` marker in the same transaction. A vault older than migration 0089, or one with no engine snapshot and no `loro_doc_delta` row boot reads, is refused with a boot error that says to open it once with Agaric 1.0.10, whose op-log replay rebuilds it.
+2. `reproject_blocks_from_engine` after migrations: upserts every block, property, tag, page alias and attachment row out of the saved per-space Loro engines, each space's own block first so its `is_space` row registers the space before its pages are stamped into it, then rebuilds the visibility-critical caches (`blocks.page_id`, `fts_blocks`, tag inheritance) that the live sync path would normally rebuild via the materializer (which does not exist yet at `init_pools` time). A Personal or Work doc saved before its space block joined it gets the block from its fixed genesis, as every device's doc does. A block no doc holds (one whose ops all took a SQL-only fallback) is not rebuilt.
 
-Step 2 runs on this boot's recovery signal or on the persisted marker, which it clears only when every space and block projected, so a crash or a skipped space retries on the next boot. Local ops authored after the last engine snapshot are replayed on top from the op_log tail by boot replay: step 2 clears the saved-rows marker, because it rebuilds SQL from the snapshots without what the `loro_doc_delta` rows hold, and so the boot that follows is a replay boot.
+Step 2 runs on this boot's recovery signal or on the persisted marker, which it clears only when every space and block projected, so a crash or a skipped space retries on the next boot. Step 2 builds each engine as the boot that follows does (`loro::snapshot::load_saved_rows`). With the `loro.boots_from_saved_rows` marker that is the snapshot and its `loro_doc_delta` rows, which hold every engine write, a peer's included, and the marker stays. Without it, or when a space's rows leave changes pending, it is the snapshot alone: step 2 clears the marker, and the replay boot that follows brings back the local ops past the snapshot from the op log.
 
 The three-truths boundary is what this encodes: **op log = audit truth, Loro engine = state truth, SQL = query truth**; only the engine can rebuild whole synced state (`a_lost_blocks_table_comes_back_with_its_spaces_7457`).
 

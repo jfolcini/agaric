@@ -249,21 +249,19 @@ struct ImportedSpace {
 
 /// What is saved for one space: its `loro_doc_state` snapshot, if a pass has
 /// written one, and its `loro_doc_delta` rows.
-struct SavedRows {
-    space_id: String,
-    snapshot: Option<Vec<u8>>,
-    deltas: Vec<Vec<u8>>,
+pub struct SavedRows {
+    pub space_id: String,
+    pub snapshot: Option<Vec<u8>>,
+    pub deltas: Vec<Vec<u8>>,
 }
 
-/// Import every space's snapshot, and with `with_deltas` its `loro_doc_delta`
-/// rows after it. `Ok(None)` when a space's rows leave changes pending: the
-/// engines must then be built without the rows.
-async fn import_spaces(
+/// Every space's snapshot, and with `with_deltas` its `loro_doc_delta` rows:
+/// what [`LoroEngine::import_saved_rows`] builds the space's engine from, at
+/// boot and when a lost `blocks` table is rebuilt.
+pub async fn load_saved_rows(
     pool: &SqlitePool,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
     with_deltas: bool,
-) -> Result<Option<Vec<ImportedSpace>>, AppError> {
+) -> Result<Vec<SavedRows>, AppError> {
     let mut deltas = if with_deltas {
         crate::loro::delta::load_deltas(pool).await?
     } else {
@@ -284,7 +282,19 @@ async fn import_spaces(
         snapshot: None,
         deltas,
     }));
+    Ok(saved)
+}
 
+/// Import every space's snapshot, and with `with_deltas` its `loro_doc_delta`
+/// rows after it. `Ok(None)` when a space's rows leave changes pending: the
+/// engines must then be built without the rows.
+async fn import_spaces(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    with_deltas: bool,
+) -> Result<Option<Vec<ImportedSpace>>, AppError> {
+    let saved = load_saved_rows(pool, with_deltas).await?;
     let mut imported = Vec::with_capacity(saved.len());
     for SavedRows {
         space_id,
