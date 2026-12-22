@@ -9,12 +9,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { select } from 'd3-selection'
-import { zoomIdentity } from 'd3-zoom'
+import { zoomIdentity, zoomTransform } from 'd3-zoom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { nodeRadius } from '@/lib/graph-forces'
 import {
   createZoomKeyHandler,
+  DEFAULT_HEIGHT,
+  DEFAULT_WIDTH,
   fitTransform,
   type NodeActions,
   packPositions,
@@ -533,6 +535,33 @@ describe('labels — one size on screen, haloed, chosen by importance (#5430)', 
       null,
     ])
     expect(onZoomEnd).toHaveBeenCalledTimes(3)
+  })
+
+  it('zooms about the middle of the canvas, and a hidden canvas still zooms', () => {
+    const svg = makeSvg()
+    // As Chromium does for the `100%` width of an element that is not laid out.
+    Object.defineProperty(svg, 'width', {
+      value: {
+        baseVal: {
+          get value() {
+            throw new DOMException('Could not resolve relative length.', 'NotSupportedError')
+          },
+        },
+      },
+    })
+    const { g } = renderGraphElements(svg, [makeNode('a', 'Alpha')], [], NO_ACTIONS)
+    const zoomBehavior = setupZoomBehavior(svg, g, () => {})
+    const zoomedOnceAt = (width: number, height: number) => {
+      Object.defineProperty(svg, 'clientWidth', { value: width, configurable: true })
+      Object.defineProperty(svg, 'clientHeight', { value: height, configurable: true })
+      zoomBehavior.transform(select(svg), zoomIdentity)
+      zoomBehavior.scaleBy(select(svg), 2)
+      const { k, x, y } = zoomTransform(svg)
+      return [k, x, y]
+    }
+
+    expect(zoomedOnceAt(400, 200)).toEqual([2, -200, -100])
+    expect(zoomedOnceAt(0, 0)).toEqual([2, -DEFAULT_WIDTH / 2, -DEFAULT_HEIGHT / 2])
   })
 
   it('haloes every label in the canvas colour, hovered or not', () => {
