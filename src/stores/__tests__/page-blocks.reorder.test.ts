@@ -124,7 +124,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => moveResp('C', null, 0) })
 
-      await store.getState().reorder('C', 0)
+      expect(await store.getState().reorder('C', 0)).toBe(true)
 
       expect(mockedInvoke).toHaveBeenCalledWith(
         'move_block',
@@ -141,7 +141,7 @@ describe('PageBlockStore', () => {
       const blockB = makeBlock({ id: 'B', position: 1 })
       store.setState({ blocks: [blockA, blockB] })
 
-      await store.getState().reorder('A', 0)
+      expect(await store.getState().reorder('A', 0)).toBe(true)
 
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
@@ -187,7 +187,7 @@ describe('PageBlockStore', () => {
     it('is no-op when blockId not found', async () => {
       store.setState({ blocks: [makeBlock({ id: 'A' })] })
 
-      await store.getState().reorder('NONEXISTENT', 0)
+      expect(await store.getState().reorder('NONEXISTENT', 0)).toBe(false)
 
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
@@ -199,7 +199,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => Promise.reject(new Error('move failed')) })
 
-      await store.getState().reorder('B', 0)
+      expect(await store.getState().reorder('B', 0)).toBe(false)
 
       const blocks = store.getState().blocks
       expect(blocks[0]?.id).toBe('A')

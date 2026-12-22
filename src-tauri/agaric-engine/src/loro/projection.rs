@@ -180,12 +180,12 @@ pub async fn reproject_dense_positions(
 /// before `first_new`.
 ///
 /// Returns `false`, having written nothing, when the sibling right before the
-/// tail is off its rank: the caller then writes the whole group. A purge
-/// reprojects nothing and leaves a gap, which lifts every later sibling above
-/// its rank. The check reads one row, so it does not prove the siblings ahead
-/// are dense: a trashed block left on a stale rank by an undone move
-/// (`history::reproject_live_sibling_group` ranks live siblings only) can
-/// cancel a gap. The tail then leaves those ranks as it found them, where the
+/// tail is off its rank: the caller then writes the whole group. A vault whose
+/// purges ran before [`rank_purged_groups`] still holds their gaps, which lift
+/// every later sibling above its rank. The check reads one row, so it does not
+/// prove the siblings ahead are dense: a trashed block left on a stale rank by
+/// an undone move (`history::reproject_live_sibling_group` ranks live siblings
+/// only) can cancel a gap. The tail then leaves those ranks as it found them, where the
 /// whole-group write would have reset them; every rank it does write is the
 /// engine's.
 pub async fn reproject_dense_tail(
@@ -681,6 +681,68 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
     Ok(())
 }
 
+/// Record the sibling groups a purge takes blocks from, before its `DELETE
+/// FROM blocks`. `cte_prefix`, `members` and `bind` name the purged ids as in
+/// `delete_blocks_in_subtree`. A group is a parent, or a space for its
+/// top-level pages and tags; one whose parent is purged too is left out.
+pub async fn record_purged_groups(
+    conn: &mut SqliteConnection,
+    cte_prefix: &str,
+    members: &str,
+    bind: Option<&str>,
+) -> Result<(), AppError> {
+    // dynamic-sql: a TEMP table, which the macros cannot check.
+    sqlx::query("DROP TABLE IF EXISTS _purged_groups")
+        .execute(&mut *conn)
+        .await?;
+    // dynamic-sql: a TEMP table, which the macros cannot check.
+    sqlx::query("CREATE TEMP TABLE _purged_groups (parent_id TEXT, space_id TEXT)")
+        .execute(&mut *conn)
+        .await?;
+    // dynamic-sql: the callers' runtime membership shapes.
+    let mut insert = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{cte_prefix}INSERT INTO _purged_groups (parent_id, space_id) \
+         SELECT DISTINCT parent_id, space_id FROM blocks \
+         WHERE id IN ({members}) \
+           AND (parent_id IS NULL OR parent_id NOT IN ({members}))"
+    )));
+    if let Some(bind) = bind {
+        insert = insert.bind(bind.to_owned());
+    }
+    insert.execute(&mut *conn).await?;
+    Ok(())
+}
+
+/// Rank the groups [`record_purged_groups`] recorded densely again, in their
+/// stored order, once the purged rows are gone. An import writes the engine's
+/// dense rank to the blocks it changed alone, so over a gap that rank collides
+/// with an untouched sibling's and SQL orders the two apart from the engine.
+pub async fn rank_purged_groups(conn: &mut SqliteConnection) -> Result<(), AppError> {
+    // dynamic-sql: a TEMP table, which the macros cannot check.
+    sqlx::query(
+        "UPDATE blocks SET position = r.rank \
+         FROM ( \
+             SELECT id, ROW_NUMBER() OVER ( \
+                        PARTITION BY parent_id, \
+                                     CASE WHEN parent_id IS NULL THEN space_id END \
+                        ORDER BY position, id \
+                    ) AS rank \
+             FROM blocks \
+             WHERE parent_id IN (SELECT parent_id FROM _purged_groups) \
+                OR (parent_id IS NULL AND space_id IN ( \
+                       SELECT space_id FROM _purged_groups WHERE parent_id IS NULL)) \
+         ) AS r \
+         WHERE blocks.id = r.id AND blocks.position IS NOT r.rank",
+    )
+    .execute(&mut *conn)
+    .await?;
+    // dynamic-sql: a TEMP table, which the macros cannot check.
+    sqlx::query("DROP TABLE _purged_groups")
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
 /// Project a remote-purge delta into SQL by hard-deleting an EXPLICIT id set.
 ///
 /// Unlike [`project_purge_block_to_sql`] (which clears only the three engine
@@ -749,12 +811,14 @@ pub async fn project_purge_blocks_to_sql(
     // `defer_foreign_keys = ON`).
     delete_purge_ids_relation_rows(&mut *conn).await?;
     delete_purge_ids_derived_rows(&mut *conn).await?;
+    record_purged_groups(&mut *conn, "", "SELECT id FROM _purge_ids", None).await?;
     sqlx::query(
         "DELETE FROM blocks \
          WHERE id IN (SELECT id FROM _purge_ids)",
     )
     .execute(&mut *conn)
     .await?;
+    rank_purged_groups(&mut *conn).await?;
     sqlx::query("DROP TABLE _purge_ids")
         .execute(&mut *conn)
         .await?;
@@ -3092,6 +3156,71 @@ mod tests {
         .await
         .expect("fetch post");
         assert_eq!(post, (0, 0, 0), "purge must cascade to all three tables");
+    }
+
+    /// The siblings a purge leaves, and their ranks, after each purge path.
+    async fn ranks_after_purge(inbound: bool) -> Vec<(String, i64)> {
+        const PARENT: &str = "01HZ0000000000000000000PAR";
+        let kids = [
+            "01HZ000000000000000000K001",
+            "01HZ000000000000000000K002",
+            "01HZ000000000000000000K003",
+            "01HZ000000000000000000K004",
+        ];
+        let (pool, _dir) = fresh_pool().await;
+        sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'page', 'P')")
+            .bind(PARENT)
+            .execute(&pool)
+            .await
+            .expect("seed parent");
+        for (rank, kid) in (1_i64..).zip(kids) {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+                 VALUES (?, 'content', 'x', ?, ?)",
+            )
+            .bind(kid)
+            .bind(PARENT)
+            .bind(rank)
+            .execute(&pool)
+            .await
+            .expect("seed kid");
+        }
+        let mut conn = pool.acquire().await.expect("acquire");
+        if inbound {
+            project_purge_blocks_to_sql(&mut conn, &[kids[1]])
+                .await
+                .expect("inbound purge");
+        } else {
+            crate::apply::loro_apply::purge_block_sql_cascade(
+                &mut conn,
+                &agaric_store::op::PurgeBlockPayload {
+                    block_id: agaric_core::ulid::BlockId::from_trusted(kids[1]),
+                    space_id: None,
+                    descendants: Vec::new(),
+                    page_id: None,
+                },
+            )
+            .await
+            .expect("local purge");
+        }
+        sqlx::query_as("SELECT id, position FROM blocks WHERE parent_id = ? ORDER BY position")
+            .bind(PARENT)
+            .fetch_all(&mut *conn)
+            .await
+            .expect("ranks")
+    }
+
+    /// Both purge paths rank the siblings they leave densely again, so an
+    /// import ranking the group from a later index finds no gap to collide with.
+    #[tokio::test]
+    async fn a_purge_ranks_the_siblings_it_leaves_densely() {
+        let dense = vec![
+            ("01HZ000000000000000000K001".to_owned(), 1),
+            ("01HZ000000000000000000K003".to_owned(), 2),
+            ("01HZ000000000000000000K004".to_owned(), 3),
+        ];
+        assert_eq!(ranks_after_purge(false).await, dense, "local purge");
+        assert_eq!(ranks_after_purge(true).await, dense, "inbound purge");
     }
 
     /// `project_purge_blocks_to_sql` deletes an EXPLICIT seed +
