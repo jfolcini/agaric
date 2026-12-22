@@ -102,7 +102,7 @@ function setCaret(within: Locator, offset: number): Promise<void> {
   }, offset)
 }
 
-test.describe('a page link from the quick switcher @search @editor @links', () => {
+test.describe('a page link from the quick switcher @search @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -165,7 +165,7 @@ test.describe('a page link from the quick switcher @search @editor @links', () =
     expect(await storedBlocks(page, pageId)).toEqual([`Before **bold** ${link}`])
   })
 
-  test('is text in a code block, which stays whole, in a block and in page mode @pages', async ({
+  test('is text in a code block, which stays whole, in a block and in page mode', async ({
     page,
   }) => {
     const { pageId, blockId } = await seedPage(page, '```\nab\nc\n```')
