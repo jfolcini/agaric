@@ -2,8 +2,10 @@
  * MonthlyView — 7-column CSS Grid calendar for the entire month.
  *
  * A compact calendar grid of the month.
- * Each cell is a MonthlyDayCell showing date number, colored count dots,
- * and click-to-navigate.
+ * Each cell is a MonthlyDayCell showing date number, a mark when the day has
+ * a page, colored count dots, and click-to-navigate. Where the pane is wide
+ * enough, a cell also has the day's first words and its open tasks, and the
+ * grid fills the pane's height.
  */
 
 import {
@@ -20,13 +22,25 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
+import { isOverdue, tasksByDay } from '@/components/agenda/task-buckets'
+import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
+import { useFirstBlocks } from '@/hooks/useFirstBlocks'
+import { useOpenTasks } from '@/hooks/useOpenTasks'
+import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
+import { untitledOr } from '@/lib/block-title'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
+import { firstLineText } from '@/lib/first-line-text'
+import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
+import { useResolveStore } from '@/stores/resolve'
+
+/** 720 px of grid, where a day is about 100 px wide, and the pane's two 24 px gutters. */
+const WORDS_MIN_PANE_WIDTH = 768
 
 interface MonthlyViewProps {
   makeDayEntry: (d: Date) => DayEntry
@@ -49,6 +63,36 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [currentDate, makeDayEntry, weekStartsOn])
 
   const { agendaCounts, agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
+
+  const phoneLayout = usePhoneLayout()
+  const wide = usePaneAtLeast(WORDS_MIN_PANE_WIDTH) && !phoneLayout
+  const { tasks: openTasks } = useOpenTasks(wide)
+  const firstBlocks = useFirstBlocks(wide ? entries.flatMap((e) => e.pageId ?? []) : [])
+  const resolveTitle = useResolveStore((s) => s.resolveTitle)
+  const resolveVersion = useResolveStore((s) => s.version)
+  const details = useMemo(() => {
+    const byDay = tasksByDay(openTasks)
+    const textOf = (content: string | null) =>
+      firstLineText(content ?? '', { title: resolveTitle, tagName: resolveTitle })
+    return new Map(
+      entries.map(({ dateStr, pageId }): [string, MonthDayDetail] => {
+        const first = pageId ? firstBlocks[pageId] : undefined
+        return [
+          dateStr,
+          {
+            firstBlock: first && { id: first.id, text: textOf(first.content) },
+            tasks: (byDay.get(dateStr) ?? []).map((task) => ({
+              id: task.id,
+              text: untitledOr(textOf(task.content)),
+              state: task.todo_state,
+              late: isOverdue(task, todayStr),
+            })),
+          },
+        ]
+      }),
+    )
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolveTitle` reads a cache that changes under it
+  }, [entries, openTasks, firstBlocks, todayStr, resolveTitle, resolveVersion])
 
   // Day-of-week headers.
   //
@@ -201,7 +245,11 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
       aria-label={t('journal.monthlyCalendarLabel')}
       // The 1px gaps between rows and between cells let `bg-border` show
       // through as the gridlines.
-      className="flex flex-col gap-px rounded-lg overflow-hidden border border-border bg-border"
+      className={cn(
+        'gap-px rounded-lg overflow-hidden border border-border bg-border',
+        // Every week is as tall as the fullest one, so none clips its days.
+        wide ? 'grid flex-1 grid-rows-[auto] auto-rows-fr' : 'flex flex-col',
+      )}
       // Programmatically focusable (not a tab stop) so the grid can host the
       // arrow-key handler; the roving cell keeps the single tabindex 0.
       tabIndex={-1}
@@ -226,8 +274,12 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
       {weeks.map((week) => {
         const weekKey = week[0]?.dateStr ?? ''
         return (
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid row on a CSS-grid div; a real <tr> requires <table>/<tbody> ancestry that would break the grid-cols-7 layout
-          <div key={weekKey} role="row" className="grid grid-cols-7 gap-px">
+          <div
+            key={weekKey}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid row on a CSS-grid div; a real <tr> requires <table>/<tbody> ancestry that would break the grid-cols-7 layout
+            role="row"
+            className={cn('grid grid-cols-7 gap-px', wide && 'min-h-24')}
+          >
             {week.map((entry) => {
               const isToday = entry.dateStr === todayStr
               const isCurrentMonth = isSameMonth(entry.date, currentDate)
@@ -247,6 +299,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
                     agendaCountsBySource: entryAgendaBySource,
                   })}
                   backlinkCount={backlinkCount}
+                  detail={wide ? details.get(entry.dateStr) : undefined}
                   onNavigateToDate={handleNavigateToDate}
                   tabIndex={isCurrentMonth && entry.dateStr === focusedDate ? 0 : -1}
                   onFocus={() => setFocusedDate(entry.dateStr)}

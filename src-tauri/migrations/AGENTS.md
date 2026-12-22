@@ -32,6 +32,7 @@ With `foreign_keys = ON`, `DROP TABLE <parent>` deletes every row of every `ON D
 - The `_new_<table>` DDL must point self-FKs at `_new_<table>` (0085: `parent_id TEXT REFERENCES _new_blocks(id)`) or the DROP aborts the same way; the `RENAME` rewrites them back.
 
 The DROP empties the derived caches in `REBUILT_CACHES` (`scripts/check-migrations-rebuild-cascade.mjs`) until their rebuild tasks run.
+A migration that rebuilds `blocks` ends with `DELETE FROM app_settings WHERE key LIKE 'derivation.%';`: boot reruns only the caches whose derivation record is missing or old (`agaric-store/src/derivations.rs`), so without it they stay empty.
 
 0085's header calls its pure `INSERT … SELECT` rebuild safe; it is not, so do not copy it. 0089's header says `block_properties`, `block_tags` and `attachments` re-materialize at the next boot through `recover_derived_state_from_op_log`. Only Agaric 0.5.0 had that step. No later build refills a table a migration emptied, so `init_pools` refuses a vault below 0089 (`OLDEST_UPGRADABLE_SCHEMA`, `src/db/pool.rs`), and a new migration never relies on boot to restore rows. A rebuild of a table with inbound CASCADE FKs snapshots each authoritative child before the DROP and restores it after the RENAME. For `blocks`, copy this recipe in full (`CREATE TEMP TABLE … AS SELECT` carries no types, so STRICT does not apply):
 

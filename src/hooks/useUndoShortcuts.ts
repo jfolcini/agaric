@@ -29,7 +29,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
-import { forEachLivePageStoreGroup, getPageStore } from '@/stores/page-blocks'
+import { forEachLivePageStoreGroup } from '@/stores/page-blocks'
 import { renamePage } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -70,7 +70,13 @@ import { useUndoStore } from '@/stores/undo'
  * are dropped together by `invalidateDerivedCaches`, as after a sync.
  */
 export async function refreshAfterUndoRedo(pageId: string, spaceId: string | null): Promise<void> {
-  await getPageStore(pageId)?.getState().load()
+  // Every mounted page, not `pageId`'s alone: what came back may have been moved
+  // to or from another one (*Move to page…*), and an undo names no pages.
+  const loads: Promise<void>[] = []
+  forEachLivePageStoreGroup((_, stores) => {
+    for (const store of stores) loads.push(store.getState().load())
+  })
+  await Promise.all(loads)
   invalidateDerivedCaches()
   try {
     const pageBlock = unwrap(await commands.getBlock(pageId))

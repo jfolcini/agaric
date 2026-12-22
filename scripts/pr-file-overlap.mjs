@@ -292,8 +292,9 @@ export function renderComment(result) {
         `> self-consistent version and the merge of the two still be wrong — that is`,
         `> the #3724 near-miss, where a baseline re-anchored from a stale base was`,
         `> green on its own branch and would have made \`main\` red for a change`,
-        `> neither PR made incorrectly. Merge \`origin/main\` in and re-run`,
-        `> \`prek --all-files\` on the combined tree before merging this.`,
+        `> neither PR made incorrectly. Before merging this, merge it`,
+        `> with \`origin/main\` locally and run \`prek run --all-files\` on the`,
+        `> combined tree.`,
         '',
       )
     }
@@ -330,8 +331,8 @@ export function renderComment(result) {
         '> be. #3724 was one merge from leaving `main` red on the dynamic-SQL guard',
         '> for a change neither PR made incorrectly, and it was caught only because a',
         '> human merged `origin/main` in and re-ran the guard on the combined tree.',
-        '> Do that here before merging: the check that catches it is',
-        '> `prek --all-files`, not a test suite.',
+        '> Do that locally before merging: the check that catches it is',
+        '> `prek run --all-files`, not a test suite.',
         '',
       )
     }

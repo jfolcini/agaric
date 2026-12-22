@@ -100,15 +100,20 @@ export const pages: Record<string, string> = {
   'journal.backlinkCountBadge_other': '{{count}} references, click to view',
 
   // Screen-reader density suffix appended to a monthly day cell's aria-label
-  // when the day has agenda items and/or backlinks. The decorative
-  // dots/badge are aria-hidden, so these counts would otherwise be silent.
+  // when the day has a journal page, agenda items and/or backlinks. The decorative
+  // mark/dots/badge are aria-hidden, so these would otherwise be silent.
   // Translators: Journal Month view: screen-reader suffix after a day cell's full date, e.g.
-  // "Monday, June 17, 2026, 2 agenda items, 1 reference". Starts lowercase; joined with commas.
+  // "Monday, June 17, 2026, has notes, 2 agenda items, 1 reference". Starts lowercase; joined
+  // with commas. "has notes" = the day has a journal page.
   // Agenda items = tasks dated that day; references = links to that day.
+  'journal.dayCellHasNotes': 'has notes',
   'journal.dayCellAgendaCount_one': '{{count}} agenda item',
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',
   'journal.dayCellBacklinkCount_one': '{{count}} reference',
   'journal.dayCellBacklinkCount_other': '{{count}} references',
+  // Translators: Journal Month view: under the two tasks a day shows, how many more it has.
+  'journal.dayCellMoreTasks_one': '{{count}} more',
+  'journal.dayCellMoreTasks_other': '{{count}} more',
 
   // Translators: PageHeader (title bar of an open page): screen-reader name (aria-label) of the
   // editable page title.

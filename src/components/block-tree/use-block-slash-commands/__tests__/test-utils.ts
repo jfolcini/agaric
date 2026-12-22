@@ -78,6 +78,7 @@ export function makeSyntheticCtx(overrides?: {
     openPropertyDrawer,
     openVoiceNoteRecorder,
     openMeetingDialog: vi.fn(),
+    openMoveToPage: vi.fn(),
   }
 
   return {
