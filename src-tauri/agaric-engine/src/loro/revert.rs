@@ -48,9 +48,7 @@
 //! [`with_engine`](crate::loro::registry::LoroEngineRegistry::with_engine) and
 //! other readers through plain
 //! [`for_space`](crate::loro::registry::LoroEngineRegistry::for_space), neither
-//! of which records. The engine write that follows a commit records into a log
-//! of its own ([`write_engines`](crate::loro::delta::write_engines)), never this
-//! one. Arming a log that is already armed is a bug (nested write tx) and
+//! of which records. Arming a log that is already armed is a bug (nested write tx) and
 //! panics in every build: the un-keyed log would silently merge two txs'
 //! checkpoints and rewind the wrong one on abort.
 //!

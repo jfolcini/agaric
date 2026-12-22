@@ -142,14 +142,18 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
   // The header bar names the day on a phone, and the in-content title is
   // screen-reader-only there, so the block text is the edge to check.
   test('Journal: block and task text sit on the gutter', async ({ page }) => {
-    const today = page.locator('section[id^="journal-"]').first()
     await expect(block(page, 'Morning standup')).toBeVisible()
 
     await expect.poll(() => textLeft(block(page, 'Morning standup')), 'block text').toBe(GUTTER)
     await expect.poll(() => textLeft(block(page, 'Buy groceries')), 'task text').toBe(TASK_TEXT)
     expect(await checkboxEdges(page, 'Buy groceries')).toEqual({ left: GUTTER, clear: 4 })
-    // Today's tint runs to the screen edge rather than stopping 4 px short of it.
-    await expect.poll(async () => (await today.boundingBox())?.x, 'Today band left edge').toBe(0)
+
+    // Week marks today with a line, which has only the gutter to stand in there.
+    await page.getByRole('button', { name: /^Journal view mode/ }).tap()
+    await page.getByRole('button', { name: 'Week', exact: true }).tap()
+    await expect
+      .poll(async () => (await page.getByTestId('today-rule').boundingBox())?.x, 'today line')
+      .toBe(0)
   })
 
   // The scrollbar overlays the scroller's right edge, so the right inset counts from the bar.

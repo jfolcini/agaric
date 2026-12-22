@@ -61,6 +61,7 @@ export const references: Record<string, string> = {
   'embed.expand': 'Expandir la incrustación',
   'embed.loading': 'Cargando contenido incrustado…',
   'embed.loadingLabel': 'Cargando contenido incrustado',
+  'embed.loadFailed': 'No se pudo cargar el contenido incrustado',
   'embed.sourceDeleted': 'Origen eliminado',
   'embed.deletedLabel': 'Bloque incrustado eliminado: {{title}}',
   'embed.restore': 'Restaurar desde la papelera',

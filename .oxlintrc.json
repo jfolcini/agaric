@@ -92,6 +92,7 @@
               "CalloutBlock",
               "DiagramViewer",
               "FeaturePageHeader",
+              "JournalHeader",
               "MenuSheet",
               "NewTabTarget",
               "PageEditor",

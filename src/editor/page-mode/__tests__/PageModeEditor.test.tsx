@@ -4489,11 +4489,12 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     const { container } = renderPageMode(pageId)
     await editorIn(container)
 
-    for (const id of [ids[0], ids[1]] as string[]) {
-      expect(await inBlock(container, id).findByTestId('embed-unresolved')).toHaveTextContent(
-        t('embed.unresolved'),
-      )
-    }
+    const missing = await inBlock(container, ids[0] as string).findByTestId('embed-unresolved')
+    expect(missing).toHaveTextContent(t('embed.unresolved'))
+    expect(within(missing).queryByRole('button')).toBeNull()
+    const unread = await inBlock(container, ids[1] as string).findByTestId('embed-failed')
+    expect(unread).toHaveTextContent(t('embed.loadFailed'))
+    expect(within(unread).getByRole('button', { name: t('action.retry') })).toBeVisible()
     expect(warn).toHaveBeenCalledWith(
       'EmbedContainer',
       'embed target fetch failed',

@@ -12,6 +12,7 @@ import { pageSlashCommandCatalog } from '@/editor/page-mode/page-slash-commands'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
+import { commandName } from '@/lib/slash-commands'
 
 /** The i18n key of command `id`'s one-line description: `repeat-.+daily` → `…repeatFromDoneDaily`. */
 export function slashCommandDescriptionKey(id: string): string {
@@ -20,11 +21,6 @@ export function slashCommandDescriptionKey(id: string): string {
     .replace('++', 'catch-up-')
     .replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
   return `slashCommand.description.${segment}`
-}
-
-/** What the menu shows a command as: its label up to the dash. */
-function commandName(command: PickerItem): string {
-  return command.label.split(' — ')[0] ?? command.label
 }
 
 function shortcutOf(command: PickerItem): string {

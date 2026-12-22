@@ -279,15 +279,15 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel: warning about spaces (separate notebooks)
   // whose changes do not reach other devices; {{spaces}} = space names separated by commas,
-  // {{count}} = how many. In the hint, the quoted “…” section title, "Settings › Sync &
-  // devices" and "Help" name other parts of the app: keep them matching those labels.
+  // {{count}} = how many. In the hint, "Help" names another part of the app: keep it
+  // matching that label.
   // A space whose changes are held back from other devices.
   'status.exportRefusedMessage_one':
     'Changes in the space {{spaces}} are not reaching your other devices: its sync data and its database disagree about a deleted block.',
   'status.exportRefusedMessage_other':
     'Changes in the spaces {{spaces}} are not reaching your other devices: their sync data and their database disagree about a deleted block.',
   'status.exportRefusedHint':
-    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric, and retry any change listed under “Sync changes that could not be applied” in Settings › Sync & devices. If it is still here after that, report a bug from Help.',
+    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric. If it is still here after that, report a bug from Help.',
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.

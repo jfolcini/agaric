@@ -287,26 +287,22 @@ async fn heal_and_replay(
 /// Returns the three figures [`RecoveryReport`] carries for this step; a
 /// hard failure of the walk itself is swallowed (logged, reported as 0) so
 /// boot still completes.
-async fn replay_sync_inbox_with_quarantine_census(
+pub(super) async fn replay_sync_inbox_with_quarantine_census(
     pool: &SqlitePool,
     registry: &agaric_engine::loro::registry::LoroEngineRegistry,
     device_id: &str,
     materializer: &Materializer,
 ) -> SyncInboxOutcome {
-    // Bracket the walk with the quarantine census so the report can say
-    // BOTH "n slots gave up this boot" and "n blobs are stuck right now".
-    // Boot recovery holds exclusive write access (see the module contract), so
-    // nothing else can move rows in or out between these two reads and the
-    // delta is exactly what this walk quarantined. A failed census is not worth
-    // failing boot over — but it must not INVENT a delta either: a failed
-    // "before" read defaulting to 0 would make every pre-existing quarantined
-    // blob look like it was quarantined by THIS boot. So the failure is kept as
-    // `None` and the delta is reported as 0 (unknown), while the walk's own
-    // per-move `tracing::error!` still carries the signal.
-    let quarantined_before =
-        crate::sync_protocol::loro_sync_quarantine::count_quarantined_slots(pool)
-            .await
-            .ok();
+    // The report says both "n slots gave up this boot" and "n blobs are stuck
+    // right now". The walk moves rows both ways: it quarantines slots, and it
+    // re-admits the blobs the engine holds, which leave quarantine or return to
+    // it. So the first figure counts the rows the walk added from slots that
+    // were in the inbox before it, not a difference of two censuses. A failed
+    // read here is not worth failing boot over, and is reported as 0 (unknown):
+    // the walk's own per-move `tracing::error!` still carries the signal.
+    let walk_start = crate::sync_protocol::loro_sync_quarantine::walk_start(pool)
+        .await
+        .ok();
 
     let sync_inbox_replayed =
         match super::sync_inbox::replay_sync_inbox(pool, registry, device_id, materializer).await {
@@ -320,11 +316,13 @@ async fn replay_sync_inbox_with_quarantine_census(
     let sync_inbox_quarantine_pending =
         crate::sync_protocol::loro_sync_quarantine::count_quarantined_slots(pool)
             .await
-            .unwrap_or(quarantined_before.unwrap_or(0));
-    let sync_inbox_quarantined = match quarantined_before {
-        Some(before) => sync_inbox_quarantine_pending.saturating_sub(before),
-        // The "before" census failed, so no honest delta exists. Report 0
-        // rather than attributing the whole standing backlog to this boot.
+            .unwrap_or(0);
+    let sync_inbox_quarantined = match &walk_start {
+        Some(start) => {
+            crate::sync_protocol::loro_sync_quarantine::count_first_quarantined_since(pool, start)
+                .await
+                .unwrap_or(0)
+        }
         None => 0,
     };
     if sync_inbox_quarantine_pending > 0 {
@@ -366,10 +364,10 @@ async fn replay_sync_inbox_with_quarantine_census(
 }
 
 /// What the boot sync-inbox step produced, straight into [`RecoveryReport`].
-struct SyncInboxOutcome {
-    replayed: u64,
-    quarantined: u64,
-    quarantine_pending: u64,
+pub(super) struct SyncInboxOutcome {
+    pub(super) replayed: u64,
+    pub(super) quarantined: u64,
+    pub(super) quarantine_pending: u64,
 }
 
 /// Walk `block_drafts` and recover every unflushed draft, deleting only the
