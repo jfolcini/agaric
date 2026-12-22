@@ -8405,16 +8405,28 @@ async fn pair_killed_before_the_tag_refresh(
     }
     let (bytes, slot) = pending_update(pool, &registry_a, &registry_b, space).await;
 
-    // Polled first, the import takes the write lock for its projection. The
-    // second lock request queues behind it and is granted at the commit, where
-    // it holds off the refresh, which needs the lock too.
+    // The gate holds the writers' queue while the import joins it, and then
+    // the kill behind the import. Opened, it lets the import project. At that
+    // commit the queue hands the lock to the kill, ahead of the import's own
+    // request for the refresh. A poll alone cannot place the kill: under load
+    // one poll can carry the import through its commit.
+    let gate = agaric_store::db::begin_immediate_logged(pool, "test_gate")
+        .await
+        .expect("the gate");
     let mut import = Box::pin(import_on_b(pool, &registry_b, space, &bytes, slot));
-    assert!((&mut import).now_or_never().is_none());
+    assert!(
+        (&mut import).now_or_never().is_none(),
+        "the import waits behind the gate"
+    );
     let mut lock = Box::pin(agaric_store::db::begin_immediate_logged(
         pool,
         "test_kill_point",
     ));
-    assert!((&mut lock).now_or_never().is_none());
+    assert!(
+        (&mut lock).now_or_never().is_none(),
+        "the kill waits behind the import"
+    );
+    gate.rollback().await.expect("open the gate");
     let held = tokio::select! {
         biased;
         () = &mut import => panic!("the import cannot finish while the lock is held"),
