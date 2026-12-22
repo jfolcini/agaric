@@ -739,13 +739,15 @@ describe('UnlinkedReferences', () => {
 
   it.each([
     ['a table cell', '| see my page | x |', '| see [[PAGE1\\|my page]] | x |'],
+    // A cell ends at any pipe left bare, the title's own included.
+    ['a title with a pipe', '| my|page | x |', '| [[PAGE1\\|my\\|page]] | x |', 'My|Page'],
     ['a table in a quote', '> | my page |', '> | [[PAGE1\\|my page]] |'],
     ['a table row under text', 'intro\n| my page |', 'intro\n| [[PAGE1\\|my page]] |'],
     ['text under a table', '| a |\n\nmy page', '| a |\n\n[[PAGE1|my page]]'],
     ['text after a pipe', 'a | my page', 'a | [[PAGE1|my page]]'],
   ])(
     '"Link it" keeps the words, and escapes the pipe only in a table row: %s',
-    async (_name, content, expected) => {
+    async (_name, content, expected, pageTitle = 'My Page') => {
       const user = userEvent.setup()
       mockedListUnlinked.mockResolvedValue({
         groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content }])],
@@ -755,7 +757,7 @@ describe('UnlinkedReferences', () => {
         filtered_count: 1,
         truncated: false,
       })
-      renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
+      renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle })
 
       await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
       await user.click(await screen.findByRole('button', { name: /link it/i }))

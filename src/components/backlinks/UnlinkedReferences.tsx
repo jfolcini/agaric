@@ -140,7 +140,7 @@ function linkMention(content: string, mention: RegExpExecArray, id: string, titl
   const line = before.slice(before.lastIndexOf('\n') + 1)
   return (
     before +
-    (TABLE_ROW_START_RE.test(line) ? link.replace('|', '\\|') : link) +
+    (TABLE_ROW_START_RE.test(line) ? link.replaceAll('|', '\\|') : link) +
     content.slice(mention.index + words.length)
   )
 }

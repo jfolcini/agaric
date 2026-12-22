@@ -11,7 +11,7 @@ Set out from a brief with no issue: seven findings of a UI review, each to be ch
 
 **Filling an offered field lost the focus.** The saved row leaves, and the focus went to the body with it. It now goes to the next offered row, unless the user has put it somewhere else by then. The rows sit under one *From #book* heading per tag.
 
-**"Link it" replaced the person's words with the page's title.** Words that differ from the title (case, an alias) become the link's label, through `blockLinkToken` and `storableLinkLabel`. In a table row the label's `|` is escaped, or it ends the cell; a row is recognised by the start of its line, behind a quote's marks or an indent.
+**"Link it" replaced the person's words with the page's title.** Words that differ from the title (case, an alias) become the link's label, through `blockLinkToken` and `storableLinkLabel`. In a table row every `|` of the link is escaped, one in the words included (CodeQL found the first version escaped only the first), or it ends the cell; a row is recognised by the start of its line, behind a quote's marks or an indent.
 
 **`/assignee`, `/location` and their *Custom…*** open the drawer on that field in both modes: a draft row when the block lacks the key, its value selected when it holds one. Enter in the property search takes the only match.
 
