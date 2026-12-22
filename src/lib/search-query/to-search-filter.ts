@@ -26,6 +26,7 @@
  * query. The `not-state:none` chip flips to `col IS NOT NULL`.
  */
 
+import type { LastEditedSpec } from '@/lib/bindings'
 import { splitTopLevelCommas } from '@/lib/search-query/glob-validate'
 import type {
   DateFilterValue,
@@ -51,6 +52,7 @@ export interface AstFilterProjection {
   excludedPriorityFilter: string[]
   dueFilter: DateFilterValue | null
   scheduledFilter: DateFilterValue | null
+  lastEdited: LastEditedSpec | null
   propertyFilters: SearchPropertyFilter[]
   excludedPropertyFilters: SearchPropertyFilter[]
 }
@@ -67,6 +69,7 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
   const excludedPriorityFilter: string[] = []
   let dueFilter: DateFilterValue | null = null
   let scheduledFilter: DateFilterValue | null = null
+  let lastEdited: LastEditedSpec | null = null
   const propertyFilters: SearchPropertyFilter[] = []
   const excludedPropertyFilters: SearchPropertyFilter[] = []
   for (const f of ast.filters) {
@@ -81,13 +84,13 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
         // composed stored tag (U+00E9) without this. Normalise once,
         // here, so both `tag:` and bare-`#tag` tokens funnel through it.
         const tagValue = f.value.normalize('NFC')
-        if (!tagNames.includes(tagValue)) tagNames.push(tagValue)
+        pushNew(tagNames, tagValue)
         if (f.kind === 'under') tagsMatchInlineAndInherited = true
         break
       }
       case 'notTag': {
         const tagValue = f.value.normalize('NFC')
-        if (!excludedTagNames.includes(tagValue)) excludedTagNames.push(tagValue)
+        pushNew(excludedTagNames, tagValue)
         break
       }
       case 'pathInclude': {
@@ -102,22 +105,22 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
         break
       }
       case 'state': {
-        if (!stateFilter.includes(f.value)) stateFilter.push(f.value)
+        pushNew(stateFilter, f.value)
         break
       }
       case 'notState': {
         // Project to `excluded_state_filter`; the backend
         // emits `(todo_state IS NULL OR todo_state NOT IN (...))`.
-        if (!excludedStateFilter.includes(f.value)) excludedStateFilter.push(f.value)
+        pushNew(excludedStateFilter, f.value)
         break
       }
       case 'priority': {
-        if (!priorityFilter.includes(f.value)) priorityFilter.push(f.value)
+        pushNew(priorityFilter, f.value)
         break
       }
       case 'notPriority': {
         // Symmetric to `notState`.
-        if (!excludedPriorityFilter.includes(f.value)) excludedPriorityFilter.push(f.value)
+        pushNew(excludedPriorityFilter, f.value)
         break
       }
       case 'due': {
@@ -128,6 +131,10 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
       }
       case 'scheduled': {
         scheduledFilter = f.value
+        break
+      }
+      case 'edited': {
+        lastEdited = f.value
         break
       }
       case 'prop': {
@@ -156,9 +163,14 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
     excludedPriorityFilter,
     dueFilter,
     scheduledFilter,
+    lastEdited,
     propertyFilters,
     excludedPropertyFilters,
   }
+}
+
+function pushNew(values: string[], value: string): void {
+  if (!values.includes(value)) values.push(value)
 }
 
 function splitCommas(value: string): string[] {

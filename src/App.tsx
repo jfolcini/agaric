@@ -848,7 +848,7 @@ function App() {
              */}
             {/* The hairline is the header's own (each is a centred column), so it runs
                 the column's width, not the window's. */}
-            <ViewHeaderOutletSlot className="px-(--pane-gutter) pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
+            <ViewHeaderOutletSlot className="pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
             <ScrollArea
               viewportRef={setMainContentViewport}
               className="flex-1"
@@ -879,7 +879,7 @@ function App() {
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 className={cn(
-                  'flex flex-1 min-h-0 flex-col',
+                  'flex flex-1 min-h-0 flex-col pr-(--side-room)',
                   fadeVisible
                     ? 'opacity-100 transition-opacity duration-normal ease-smooth'
                     : 'opacity-0',

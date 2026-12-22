@@ -324,6 +324,63 @@ async fn rename_refuses_in_order_and_appends_nothing_5841() {
     );
 }
 
+/// A name a list still holds is taken as one a single value holds: the rename
+/// would merge the two items, and its undo would rename both back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rename_refuses_a_name_a_list_holds() {
+    use agaric_store::op::{PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields};
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    let labels = PropertyDefState {
+        value_type: "select".into(),
+        options: Some(r#"["red","green","blue"]"#.into()),
+        multiple: true,
+        description: None,
+    };
+    create_property_def_state_inner(&pool, DEV, &mat, TEST_SPACE_ID, "labels".into(), labels)
+        .await
+        .unwrap();
+    let one = page(&pool, &mat, "One").await;
+    let held = PropertyList(
+        ["red", "blue"]
+            .map(|item| PropertyListItem::Text(item.to_owned()))
+            .to_vec(),
+    );
+    let value = PropertyValueFields {
+        value_list: Some(held.clone()),
+        ..Default::default()
+    };
+    set_property_list_inner(&pool, DEV, &mat, one.clone().into(), "labels".into(), value)
+        .await
+        .unwrap();
+    update_property_def_options_inner(
+        &pool,
+        DEV,
+        &mat,
+        TEST_SPACE_ID,
+        "labels".into(),
+        r#"["red","green"]"#.into(),
+    )
+    .await
+    .unwrap();
+    let before = op_count(&pool).await;
+
+    let refused = rename_option(&pool, &mat, "labels", "red", "blue").await;
+    assert!(
+        matches!(&refused, Err(AppError::Validation { message, .. })
+            if message.contains("'blue' is already held by 1 block(s) of this space")),
+        "got {refused:?}"
+    );
+    assert_eq!(op_count(&pool).await, before, "the refusal appends no op");
+    assert_eq!(
+        doc_value(&mat, &one, "labels"),
+        Some(PropertyValue::List(held)),
+        "the list keeps both items"
+    );
+}
+
 /// Boot replay applies the rename a second time; it finds nothing left to
 /// rename, so values and options stay as the first apply left them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

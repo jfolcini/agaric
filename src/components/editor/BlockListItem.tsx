@@ -5,8 +5,8 @@
  *
  * A clickable `<li>`, read in one order everywhere:
  *   [checkbox or state icon] → [title] → [metadata chips] → [source page]
- * On one line from `sm` up; below it the title keeps the checkbox's line and
- * the chips and source wrap under it.
+ * On one line, or on two (`two-line`, `index.css`): the title keeps the
+ * checkbox's line and the chips and source wrap under it.
  *
  * The leading control and the chips are rendered from typed primitive props
  * (`taskState`, `priority`, `dueDate`, `scheduledDate`, `dependencyBlockId`,
@@ -33,7 +33,7 @@ import { StatusIcon } from '@/components/ui/status-icon'
 import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import { useTaskStateCycle } from '@/hooks/useTaskStateCycle'
+import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
 import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -129,15 +129,11 @@ function RowLead({
   showCompletedIcon,
   completedIconClassName,
 }: RowLeadProps): React.ReactElement {
-  const cycleTaskState = useTaskStateCycle()
+  const setTaskState = useSetRowTaskState()
   return (
     <>
       {taskState && blockId && (
-        <TaskMarkerButton
-          blockId={blockId}
-          todoState={taskState}
-          onToggleTodo={(id) => void cycleTaskState(id, taskState)}
-        />
+        <TaskMarkerButton blockId={blockId} todoState={taskState} onSetTodo={setTaskState} />
       )}
 
       {statusIconState !== undefined && (
@@ -217,7 +213,7 @@ const RowMetadata = memo(RowMetadataInner)
 RowMetadata.displayName = 'RowMetadata'
 
 /**
- * Below `sm` the title keeps the first line, after the leading status icon
+ * On two lines the title keeps the first, after the leading status icon
  * (the row's only `svg` child) or task checkbox, and the chips and source wrap
  * under it: on one line a 360 px phone squeezed the title to a few characters
  * a line. The leading control hangs in the row's padding (a negative margin as
@@ -232,13 +228,13 @@ function leadHangClass({
 }: Omit<RowLeadProps, 'blockId' | 'completedIconClassName'>): string | undefined {
   if (taskState) {
     // The checkbox's 1.125em box and its p-0.5, then the row's gap-2.
-    return 'max-sm:pl-[calc(0.75rem+1.875rem)] max-sm:[&>.task-marker]:-ml-[1.875rem] max-sm:[&>.task-marker]:self-start'
+    return 'two-line:pl-[calc(0.75rem+1.875rem)] two-line:[&>.task-marker]:-ml-[1.875rem] two-line:[&>.task-marker]:self-start'
   }
   const hasIcon =
     showCompletedIcon === true ||
     (statusIconState !== undefined && !(statusIconState === 'DONE' && statusIconShowDone === false))
   return hasIcon
-    ? 'max-sm:pl-[calc(0.75rem+1.5rem)] max-sm:[&>svg]:-ml-6 max-sm:[&>svg]:self-start max-sm:[&>svg]:mt-0.5'
+    ? 'two-line:pl-[calc(0.75rem+1.5rem)] two-line:[&>svg]:-ml-6 two-line:[&>svg]:self-start two-line:[&>svg]:mt-0.5'
     : undefined
 }
 
@@ -254,8 +250,8 @@ export interface BlockListItemProps {
   // ── Typed metadata primitives (perf-review Tier 1.4 metadata half) ──
 
   /**
-   * The block's task state, drawn as the block's own checkbox, which cycles it.
-   * Toggles the block `dueDateBlockId ?? blockId` names; omit, or pass
+   * The block's task state, drawn as the block's own checkbox, which sets it
+   * on the block `dueDateBlockId ?? blockId` names; omit, or pass
    * `null` for a block that is not a task, to draw none.
    */
   taskState?: string | null
@@ -465,9 +461,9 @@ function BlockListItemInner({
       data-index={dataIndex}
       className={cn(
         listRowVariants({
-          // Two lines below `sm`, so less padding around them: the row stays
+          // On two lines there is less padding around them: the row stays
           // near one touch target tall.
-          className: 'gap-2 cursor-pointer max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5',
+          className: 'gap-2 cursor-pointer two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
         }),
         leadHang,
         blockId && 'cursor-grab',
@@ -502,7 +498,7 @@ function BlockListItemInner({
           (e.g. SearchPanel). Agenda shows full content. */}
       <span
         className={cn(
-          'tag-chip-row text-block-sm min-w-0 max-sm:basis-full bidi-plaintext',
+          'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
           contentClassName,
         )}
       >
@@ -524,11 +520,11 @@ function BlockListItemInner({
       {pageId && (
         <span
           className={cn(
-            // Below `sm` it takes what the chips leave of their line, and
+            // On two lines it takes what the chips leave of their line, and
             // shortens before it wraps onto a line of its own. The padding,
             // taken back by the margin, holds the link's focus ring (a 2 px
             // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto max-sm:max-w-none max-sm:min-w-16 max-sm:flex-1 max-sm:basis-0',
+            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
             breadcrumbClassName,
           )}
         >
@@ -549,7 +545,7 @@ function BlockListItemInner({
               type="button"
               // Its 44 px target is the invisible hit area: as a 44 px box it
               // made every row two targets tall.
-              className="reschedule-btn hidden coarse:inline-flex shrink-0 items-center justify-center rounded-md p-0.5 max-sm:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent transition-colors touch-hit-area focus-ring-visible"
+              className="reschedule-btn hidden coarse:inline-flex shrink-0 items-center justify-center rounded-md p-0.5 two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent transition-colors touch-hit-area focus-ring-visible"
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}

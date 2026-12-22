@@ -47,6 +47,7 @@ export const pages: Record<string, string> = {
   'journal.agendaCountBadge_other': '{{count}} éléments ({{label}}), cliquez pour afficher',
   'journal.backlinkCountBadge_one': '{{count}} référence, cliquez pour afficher',
   'journal.backlinkCountBadge_other': '{{count}} références, cliquez pour afficher',
+  'journal.dayCellHasNotes': 'avec des notes',
   'journal.dayCellAgendaCount_one': '{{count}} élément d’agenda',
   'journal.dayCellAgendaCount_other': '{{count}} éléments d’agenda',
   'journal.dayCellBacklinkCount_one': '{{count}} référence',

@@ -43,7 +43,7 @@ export function classifyWord(tok: Extract<RawToken, { kind: 'word' }>): FilterTo
 }
 
 /**
- * Only the LAST due:/scheduled: token of the filters at `indices` (one AND
+ * Only the LAST due:/scheduled:/edited: token of the filters at `indices` (one AND
  * run) applies (see astToFilterProjection's "last wins"). Flag the earlier,
  * shadowed tokens as invalid so the rendered chips agree with the
  * effective query instead of showing filters that silently don't apply.
@@ -56,7 +56,7 @@ export function flagShadowedDates(
   // A run lists its indices in source order, as `filters` is.
   const inRun = new Set(indices)
   const run = [...filters.entries()].filter(([i]) => inRun.has(i))
-  for (const kind of ['due', 'scheduled'] as const) {
+  for (const kind of ['due', 'scheduled', 'edited'] as const) {
     for (const [i, f] of run.filter(([, token]) => token.kind === kind).slice(0, -1)) {
       filters[i] = {
         kind: 'invalid',

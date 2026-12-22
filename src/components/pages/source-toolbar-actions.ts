@@ -133,6 +133,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
   merge:
     'Backspace at the start of a line is the buffer’s merge: it joins the line to the one above, keeping that block.',
+  moveToPage: 'It moves saved blocks; the buffer’s lines are cut and pasted into the other page.',
   collapse: 'Folding hides a block’s children in the tree; the buffer shows every line.',
   zoomIn: 'Zoom shows one block’s subtree in the tree; the buffer is the whole page.',
   history: 'It lists the saved block’s versions, and restoring one would write behind the buffer.',

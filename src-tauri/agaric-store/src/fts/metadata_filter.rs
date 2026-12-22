@@ -95,7 +95,7 @@ pub struct MetadataPredicates {
     /// AND-joined exclude property predicates. Each entry becomes one
     /// `NOT EXISTS (...)` sub-select.
     pub property_excludes: Vec<SearchPropertyFilter>,
-    /// #1320-C — resolved `last-edited:` time-window predicate. `None`
+    /// #1320-C — resolved `edited:` time-window predicate. `None`
     /// means "no filter". Unlike the other fields here, this one is NOT
     /// emitted by `append_metadata_sql` — it is compiled through
     /// `SearchProjection::compile_last_edited` and spliced via the
@@ -317,7 +317,7 @@ pub fn prepare_metadata_with_today(
     out.property_includes = filter.property_filters.clone();
     out.property_excludes = filter.excluded_property_filters.clone();
 
-    // #1320-C — `last-edited:` window. The builder splices it through
+    // #1320-C — `edited:` window. The builder splices it through
     // `SearchProjection::compile_last_edited`, which panics on a malformed
     // `Range` bound, so the bounds are validated here first.
     if let Some(spec) = &filter.last_edited {
@@ -334,38 +334,36 @@ pub fn prepare_metadata_with_today(
     Ok(out)
 }
 
-/// Refuse a [`SearchFilter::filter_expr`] nested past [`FilterExpr::MAX_DEPTH`]
-/// or holding a leaf the search syntax never writes: `SearchProjection` would
+/// Refuse a [`SearchFilter::filter_expr`] nested past [`FilterExpr::MAX_DEPTH`],
+/// one holding a leaf the search syntax never writes: `SearchProjection` would
 /// compile the toggles' and grooming leaves to placeholders that bind nothing
-/// or match the page view's columns.
+/// or match the page view's columns; or a [`LastEditedSpec`] with a malformed
+/// bound, which would panic there.
 fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
     expr.validate_depth()?;
-    fn leaves_ok(expr: &FilterExpr) -> bool {
+    fn validate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
         match expr {
-            FilterExpr::Leaf { primitive } => matches!(
-                primitive,
+            FilterExpr::Leaf { primitive } => match primitive {
+                FilterPrimitive::LastEdited { spec } => spec.validate(),
                 FilterPrimitive::Tag { .. }
-                    | FilterPrimitive::TagUnder { .. }
-                    | FilterPrimitive::PathGlob { .. }
-                    | FilterPrimitive::State { .. }
-                    | FilterPrimitive::Priority { .. }
-                    | FilterPrimitive::HasProperty { .. }
-                    | FilterPrimitive::DueDate { .. }
-                    | FilterPrimitive::Scheduled { .. }
-            ),
+                | FilterPrimitive::TagUnder { .. }
+                | FilterPrimitive::PathGlob { .. }
+                | FilterPrimitive::State { .. }
+                | FilterPrimitive::Priority { .. }
+                | FilterPrimitive::HasProperty { .. }
+                | FilterPrimitive::DueDate { .. }
+                | FilterPrimitive::Scheduled { .. } => Ok(()),
+                _ => Err(AppError::validation(
+                    "filter_expr holds a filter search does not run".into(),
+                )),
+            },
             FilterExpr::And { children } | FilterExpr::Or { children } => {
-                children.iter().all(leaves_ok)
+                children.iter().try_for_each(validate_leaves)
             }
-            FilterExpr::Not { child } => leaves_ok(child),
+            FilterExpr::Not { child } => validate_leaves(child),
         }
     }
-    if leaves_ok(expr) {
-        Ok(())
-    } else {
-        Err(AppError::validation(
-            "filter_expr holds a filter search does not run".into(),
-        ))
-    }
+    validate_leaves(expr)
 }
 
 /// Resolve one [`DateFilter`] into a [`DatePredicate`].
@@ -601,13 +599,37 @@ mod tests {
         assert_eq!(m.filter_expr, Some(either));
         assert!(!m.is_empty());
 
+        let edited = |start: &str| FilterExpr::Or {
+            children: vec![
+                tag(),
+                FilterExpr::leaf(FilterPrimitive::LastEdited {
+                    spec: LastEditedSpec::Range {
+                        start: start.into(),
+                        end: "2026-03-01".into(),
+                    },
+                }),
+            ],
+        };
+        let m = prepare_metadata_with_today(&with(edited("2026-02-01")), fixed_today()).unwrap();
+        assert_eq!(m.filter_expr, Some(edited("2026-02-01")));
+        // The projection compiler panics on a bound it cannot parse.
+        match prepare_metadata_with_today(&with(edited("not-a-date")), fixed_today()) {
+            Err(AppError::Validation { code, .. }) => {
+                assert_eq!(code, Some(ValidationCode::InvalidDateFilter));
+            }
+            other => panic!("expected Err(Validation), got {other:?}"),
+        }
+
         let orphan = FilterExpr::Or {
             children: vec![tag(), FilterExpr::leaf(FilterPrimitive::Orphan)],
         };
         let deep = (0..=FilterExpr::MAX_DEPTH).fold(tag(), |child, _| FilterExpr::Not {
             child: Box::new(child),
         });
-        for refused in [orphan, deep] {
+        let negated = FilterExpr::Not {
+            child: Box::new(orphan.clone()),
+        };
+        for refused in [orphan, negated, deep] {
             assert!(
                 matches!(
                     prepare_metadata_with_today(&with(refused.clone()), fixed_today()),

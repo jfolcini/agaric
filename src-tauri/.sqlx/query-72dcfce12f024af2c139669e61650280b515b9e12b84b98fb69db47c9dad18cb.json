@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT block_type, COALESCE(content, '') AS \"content!\" FROM blocks WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_type",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "block_type"
+          }
+        }
+      },
+      {
+        "name": "content!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "72dcfce12f024af2c139669e61650280b515b9e12b84b98fb69db47c9dad18cb"
+}

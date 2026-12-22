@@ -9,7 +9,7 @@
 
 import { devices, type Page } from '@playwright/test'
 
-import { blockRow, runSlashCommand } from './domain'
+import { blockRow, runSlashCommand, stateMenu } from './domain'
 import {
   blurEditors,
   expect,
@@ -20,6 +20,7 @@ import {
   reopenPage,
   seedSearchBlocks,
   test,
+  touchLongPress,
   waitForBoot,
 } from './helpers'
 
@@ -73,7 +74,8 @@ test.describe('with a mouse @editor @journal', () => {
     await marker.click()
     await expect(rows(page)).toHaveCount(2)
 
-    await marker.click()
+    await marker.click({ button: 'right' })
+    await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).click()
     await question(page).getByRole('button', { name: 'End the series' }).click()
 
     await expect(rows(page)).toHaveCount(1)
@@ -100,13 +102,17 @@ test.describe('by touch @editor @mobile', () => {
     await marker.tap()
     await expect(rows(page)).toHaveCount(2)
 
-    await marker.tap()
+    const cancel = async () => {
+      await touchLongPress(page, `[data-block-id="${task}"] [data-testid="task-marker"]`)
+      await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).tap()
+    }
+    await cancel()
     await question(page).getByRole('button', { name: 'Keep the task' }).tap()
     await expect(question(page)).toBeHidden()
     await expect(blockRow(page, task).getByTestId('task-checkbox-done')).toHaveCount(1)
     expect(await stateOf(page, task)).toBe('DONE')
 
-    await marker.tap()
+    await cancel()
     await question(page).getByRole('button', { name: 'End the series' }).tap()
     await expect(rows(page)).toHaveCount(1)
     expect(await stateOf(page, task)).toBe('CANCELLED')

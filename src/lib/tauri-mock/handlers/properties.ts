@@ -39,6 +39,7 @@ import {
   assertValidDateValue,
   assertValidListValue,
   assertValidReservedPropertyValue,
+  assertSelectOption,
   assertValidSetPropertyValue,
   definitionSpaceOf,
   isLiveSpace,
@@ -49,6 +50,7 @@ import {
   propertyDefinition,
   rejectNonSpaceHolder,
   returnEmptyPage,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   refInclusiveTags,
@@ -64,6 +66,7 @@ import {
   refuseInternalKey,
   renamePropertyKey,
   renamePropertyOption,
+  retypeKey,
   validatePropertyDefShape,
 } from '@/lib/tauri-mock/property-keys'
 import {
@@ -165,7 +168,7 @@ function writePropertyRow(
     value_date: null,
     value_ref: null,
     value_bool: null,
-    ...value,
+    ...storedPropertyFields(blockId, key, value),
   })
   return pushOp('set_property', {
     block_id: blockId,
@@ -367,7 +370,7 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
 /** `series_origin`: the first task of the series `blockId` belongs to. */
 function seriesOrigin(blockId: string): string {
   return (
-    (properties.get(blockId)?.get('repeat-origin')?.['value_ref'] as string | null | undefined) ??
+    (properties.get(blockId)?.get('repeat-origin')?.['value_text'] as string | null | undefined) ??
     blockId
   )
 }
@@ -402,7 +405,7 @@ function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
   return [...blocks.values()].find(
     (b) =>
       (b['id'] as string) > id &&
-      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
+      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_text'] === originId &&
       (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
   )
 }
@@ -877,6 +880,7 @@ export const propertiesHandlers = {
     // block's space's definitions apply.
     const defSpace = definitionSpaceOf(blockId)
     assertValidSetPropertyValue(defSpace, key, v.valueText)
+    if (v.valueRef !== null) assertSelectOption(defSpace, key, v.valueRef)
     // `validate_set_property`: one value, or none to clear a reserved column.
     const valueCount = Object.values(v).filter((x) => x !== null).length
     if (valueCount > 1 || (valueCount === 0 && RESERVED_PROPERTY_COLUMN[key] === undefined)) {
@@ -1348,6 +1352,8 @@ export const propertiesHandlers = {
     }
     const op = pushPropertyDefOp(spaceId, key, def, null)
     spacePropertyDefs(spaceId).set(key, def)
+    // The days and block ids the key held as text become dates and refs.
+    retypeKey(spaceId, key, undefined)
     return { ...def, builtin: false, op_refs: [op] }
   },
 

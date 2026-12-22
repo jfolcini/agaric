@@ -21,6 +21,7 @@ import {
   CircleDot,
   Code,
   CopyPlus,
+  FileOutput,
   Grid3x3,
   Hash,
   Heading1,
@@ -100,7 +101,7 @@ interface TaskSlashCommandMetadata {
 
 /**
  * Exhaustive task-command metadata. `order` preserves the established menu order, which
- * intentionally differs from the click cycle's DONE/CANCELLED tail.
+ * intentionally differs from the Ctrl+Enter cycle's DONE/CANCELLED tail.
  */
 const TASK_SLASH_COMMAND_METADATA = {
   TODO: {
@@ -328,6 +329,12 @@ export const SLASH_COMMANDS: PickerItem[] = [
     label: 'DUPLICATE — Copy this block and its subtree',
     category: 'slashCommand.categories.structure',
     icon: CopyPlus,
+  },
+  {
+    id: 'move',
+    label: 'MOVE — Move this block to another page',
+    category: 'slashCommand.categories.structure',
+    icon: FileOutput,
   },
   {
     id: 'query',

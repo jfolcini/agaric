@@ -168,6 +168,8 @@ export interface UseDuePanelDataReturn {
   /** On today's page and later ones: every open task (TODO, DOING), dated or not. */
   openTasks: BlockRow[]
   openTasksLoading: boolean
+  /** One of the reads failed, so no rows does not mean none exist. */
+  readFailed: boolean
   /** The page is today's or a later one's, which list every open task under tabs. */
   fromToday: boolean
   loadMore: () => void
@@ -231,6 +233,7 @@ export function useDuePanelData({
   const [projectedLoading, setProjectedLoading] = useState(false)
   const [openTasks, setOpenTasks] = useState<BlockRow[]>([])
   const [openTasksLoading, setOpenTasksLoading] = useState(false)
+  const [readFailed, setReadFailed] = useState(false)
 
   const todayStr = useToday()
   const fromToday = date >= todayStr
@@ -253,7 +256,9 @@ export function useDuePanelData({
       })
       .catch((err: unknown) => {
         logger.warn('useDuePanelData', 'open tasks fetch failed', { date }, err)
-        if (!stale) setOpenTasks([])
+        if (stale) return
+        setOpenTasks([])
+        setReadFailed(true)
       })
       .finally(() => {
         if (!stale) setOpenTasksLoading(false)
@@ -296,6 +301,7 @@ export function useDuePanelData({
     requestIdRef.current += 1
     // oxlint-disable-next-line react/set-state-in-effect -- marks the agenda refetch in flight as date or space changes, alongside the token bump that voids stale pages; see #4407
     setLoading(true)
+    setReadFailed(false)
     setNextCursor(null)
     setHasMore(false)
     // A property change reads the same day again: its rows stay until the new
@@ -324,6 +330,7 @@ export function useDuePanelData({
         )
       } catch (err) {
         logger.warn('useDuePanelData', 'block fetch failed', undefined, err)
+        if (!cancelled) setReadFailed(true)
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -415,6 +422,7 @@ export function useDuePanelData({
         // same contract as the nested handler above.
         if (stale) return
         setProjectedEntries([])
+        setReadFailed(true)
         notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
       })
       .finally(() => {
@@ -456,6 +464,7 @@ export function useDuePanelData({
     projectedLoading,
     openTasks: filteredOpenTasks,
     openTasksLoading,
+    readFailed,
     fromToday,
     loadMore,
   }

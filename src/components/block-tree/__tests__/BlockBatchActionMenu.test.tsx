@@ -33,6 +33,7 @@ interface Overrides {
   batchDeleteConfirm?: boolean
   onBatchSetTodo?: (state: string | null) => void
   onBatchSetPriority?: (() => void) | undefined
+  onMoveToPage?: () => void
   onBatchDelete?: () => void
   onSetBatchDeleteConfirm?: (open: boolean) => void
   onClearSelection?: () => void
@@ -45,6 +46,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
     batchDeleteConfirm: false,
     onBatchSetTodo: vi.fn(),
     onBatchSetPriority: vi.fn(),
+    onMoveToPage: vi.fn(),
     onBatchDelete: vi.fn(),
     onSetBatchDeleteConfirm: vi.fn(),
     onClearSelection: vi.fn(),
@@ -162,6 +164,13 @@ describe('BlockBatchActionMenu', () => {
     expect(
       screen.queryByRole('button', { name: t('contextMenu.cyclePrioritySelected') }),
     ).not.toBeInTheDocument()
+  })
+
+  it('asks where the selection goes to', async () => {
+    const user = userEvent.setup()
+    const { props } = renderToolbar()
+    await user.click(screen.getByRole('button', { name: t('contextMenu.moveToPage') }))
+    expect(props.onMoveToPage).toHaveBeenCalledTimes(1)
   })
 
   it('DONE button calls onBatchSetTodo with "DONE"', async () => {

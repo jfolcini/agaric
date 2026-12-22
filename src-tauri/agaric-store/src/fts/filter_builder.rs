@@ -131,7 +131,8 @@ fn meta_date_to_primitive(pred: &MetaDatePredicate) -> DatePredicate {
 ///    `block_properties.value_num`, bound as [`Bind::Real`]). Non-finite
 ///    spellings (`inf`/`NaN`) fall through to the next rule.
 /// 2. A valid ISO `YYYY-MM-DD` date → [`PropertyValue::Date`] (compared
-///    against `value_date`).
+///    against `value_date`, and against `value_text` too, where a key with
+///    no definition holds a day).
 /// 3. Else → [`PropertyValue::Text`] (compared against `value_text`).
 ///
 /// [`PropertyValue::Ref`] is deliberately NOT inferred: search has no ref
@@ -153,7 +154,7 @@ fn infer_property_value(raw: &str) -> PropertyValue {
 
 /// Shared `AND ` glue prefix for every projection-routed metadata clause
 /// spliced by [`StructuralFilterBuilder::add_metadata`] — `state:`,
-/// `priority:`, `due-date:`, `scheduled:`, `last-edited:`, and property
+/// `priority:`, `due-date:`, `scheduled:`, `edited:`, and property
 /// predicates. The 11-space indent matches the other `AND` fragments of the
 /// `search_fts` fetch query (see `fts::search::fetch`'s `PREFIX`). The toggle
 /// builders glue their other fragments at 13 spaces; the mismatch is
@@ -279,7 +280,7 @@ impl StructuralFilterBuilder {
         }
     }
 
-    /// `last-edited:` window filter routed through
+    /// `edited:` window filter routed through
     /// [`SearchProjection`] (`compile_last_edited`, which delegates to
     /// `PagesProjection`). The projection emits a
     /// `COALESCE(<last_edited_ms_sql(b.id)>, 0) <op> ?` comparison against
@@ -608,7 +609,7 @@ impl StructuralFilterBuilder {
     /// that order.
     pub(super) fn add_metadata(&mut self, metadata: &MetadataPredicates, alias: &str) {
         // EVERY metadata leaf (`state:` / `priority:` / `due-date:` /
-        // `scheduled:` / `last-edited:` / `prop:`) is routed through
+        // `scheduled:` / `edited:` / `prop:`) is routed through
         // `SearchProjection`. These projections emit a hardcoded `b.` / `b.id`
         // alias, so they require `alias == "b"` (all three FTS builders splice
         // metadata with `"b"`). A property matches a SINGLE typed column chosen
@@ -670,7 +671,7 @@ impl StructuralFilterBuilder {
             self.add_scheduled_via_projection(METADATA_AND_PREFIX, pred);
         }
 
-        // The `last-edited:` window compiles through
+        // The `edited:` window compiles through
         // `SearchProjection::compile_last_edited` (hardcoded `b.` alias).
         if let Some(spec) = &metadata.last_edited {
             self.add_last_edited_via_projection(METADATA_AND_PREFIX, spec);
@@ -925,7 +926,8 @@ mod tests {
         );
     }
 
-    /// ISO-date value → `value_date = ?` (typed Date), bound as text.
+    /// ISO-date value → `value_date = ?` (typed Date), bound as text, or the
+    /// same day held as text.
     #[test]
     fn property_iso_date_via_projection_matches_value_date() {
         let pf = SearchPropertyFilter {
@@ -934,11 +936,18 @@ mod tests {
         };
         let routed = projection_property_fragment(&pf, false);
         assert!(
-            routed.sql().contains("key = ?6 AND (value_date = ?7 OR"),
-            "ISO YYYY-MM-DD value compiles to a value_date column match, got: {}",
+            routed
+                .sql()
+                .contains("key = ?6 AND (value_date = ?7 OR value_text = ?8 OR EXISTS"),
+            "ISO YYYY-MM-DD value compiles to a value_date or value_text match, got: {}",
             routed.sql()
         );
-        assert!(matches!(routed.binds.get(1), Some(ScalarBind::Str(s)) if s == "2026-05-17"));
+        for held in [1, 2, 3] {
+            assert!(
+                matches!(routed.binds.get(held), Some(ScalarBind::Str(s)) if s == "2026-05-17")
+            );
+        }
+        assert_eq!(routed.binds.len(), 4, "the key, then the day three times");
     }
 
     /// Empty value, include → `EXISTS … key = ?` key-presence (Exists).
@@ -1347,7 +1356,7 @@ mod tests {
         // ("\n           AND "); the bodies + `?N` numbers below are the exact
         // renumber output over this call sequence.
         let last_edited_body = format!(
-            "COALESCE({}, 0) >= (CAST(strftime('%s', 'now', ?33) AS INTEGER) * 1000)",
+            "COALESCE({}, 0) >= (CAST(strftime('%s', 'now', ?34) AS INTEGER) * 1000)",
             crate::filters::last_edited_ms_sql("b.id")
         );
         let (tag_leaf_7, tag_leaf_8) = (tag_leaf(7), tag_leaf(8));
@@ -1365,20 +1374,20 @@ mod tests {
             "(b.priority IS NOT NULL AND b.priority NOT IN (?18))",
             "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?19 AND (value_text = ?20 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?21)))",
             "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?22 AND (value_num = ?23 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value = ?24)))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?25 AND (value_date = ?26 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?27)))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?28)",
-            "NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?29)",
-            "(b.due_date IS NOT NULL AND b.due_date <= ?30)",
-            "(b.scheduled_date IS NOT NULL AND b.scheduled_date BETWEEN ?31 AND ?32)",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?25 AND (value_date = ?26 OR value_text = ?27 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?28)))",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?29)",
+            "NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?30)",
+            "(b.due_date IS NOT NULL AND b.due_date <= ?31)",
+            "(b.scheduled_date IS NOT NULL AND b.scheduled_date BETWEEN ?32 AND ?33)",
             last_edited_body.as_str(),
         ];
         let expected: String = bodies.iter().map(|b| format!("{FTS_PREFIX}{b}")).collect();
         assert_eq!(fb.sql(), expected, "assembled SQL must be byte-identical");
-        assert_eq!(fb.next_param(), 34, "next free slot after ?33");
+        assert_eq!(fb.next_param(), 35, "next free slot after ?34");
         assert_eq!(
             fb.bind_count(),
-            28,
-            "28 binds appended in placeholder order"
+            29,
+            "29 binds appended in placeholder order"
         );
 
         let bind_vals: Vec<String> = fb
@@ -1411,6 +1420,7 @@ mod tests {
             "F:1.5",
             "F:1.5",
             "S:deadline",
+            "S:2026-05-17",
             "S:2026-05-17",
             "S:2026-05-17",
             "S:notes",
