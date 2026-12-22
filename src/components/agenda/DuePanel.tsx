@@ -273,6 +273,12 @@ export function DuePanel({
     virtual: { key: React.Key; index: number; style: React.CSSProperties },
   ) => {
     const rowHandlers = getRowHandlers(block)
+    const headingDate = underToday.has(block.id) ? todayStr : undefined
+    // Its second line would hold only the calendar button, so that joins the title.
+    const oneLine =
+      inPageGroup &&
+      !block.priority &&
+      [block.due_date, block.scheduled_date].every((day) => !day || day === headingDate)
     return (
       <BlockListItem
         key={virtual.key}
@@ -288,10 +294,14 @@ export function DuePanel({
         priorityBadgeClassName="due-panel-priority"
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
-        {...(underToday.has(block.id) && { headingDate: todayStr })}
+        {...(headingDate !== undefined && { headingDate })}
         pageId={block.page_id}
         pageTitle={block.page_id ? (pageTitles.get(block.page_id) ?? t('duePanel.untitled')) : ''}
-        className={cn('due-panel-item hover:bg-muted/50 active:bg-muted/70', OUTLINE_ROW_CLASS)}
+        className={cn(
+          'due-panel-item hover:bg-muted/50 active:bg-muted/70',
+          OUTLINE_ROW_CLASS,
+          oneLine && 'two-line:flex-nowrap two-line:[&>.task-marker]:self-auto',
+        )}
         contentClassName="due-panel-item-text"
         // Under its page's heading a row does not name the page again.
         breadcrumbClassName={cn(

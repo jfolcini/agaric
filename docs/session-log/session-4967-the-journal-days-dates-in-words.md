@@ -1,0 +1,20 @@
+# Session 4967 — the journal day's dates in words
+
+PR 3 of #7590, the last of its four, on top of #7633.
+
+## What changed
+
+- A date chip says how near its day is: "9d ago", "Yesterday", "Today", "Tomorrow", a weekday, then "Dec 2". The full date is in its tooltip and its name. The "(9d overdue)" and "(9d ago)" notes are gone.
+- On today's journal page a block's chip for today shows only while the block has focus, in both views. A row under *Today* has none, and its calendar button changes the date.
+- The arrow before a page's name in a task row is gone.
+
+## Decisions
+
+- The chip's name opens with the words on it, then the full date, since voice control presses what it reads. A date that already holds its word ("Due Friday, …") is not said twice.
+- A closed task's past date stays a date: how late it is no longer matters.
+- `RestingDayContext` carries the day to a block, wherever the day's page is drawn: Day, Week and Stream. A block embedded from another page is under it too, and leaves out the same date.
+- Grouped by page, a row with no chip takes one line. Its second line held only the calendar button, hidden until pointed at.
+
+## Traps
+
+- A chip that shows only on focus is not there to press at rest: a spec or a user reaches it by focusing the block first.

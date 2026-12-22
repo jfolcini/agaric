@@ -565,7 +565,7 @@ test.describe('Block interactions @editor @journal', () => {
     })
     await expect(next).toHaveCount(1)
     await expect(next.locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
-    await expect(next.locator('.due-date-chip')).toHaveText('Jun 22, 2025')
+    await expect(next.locator('.due-date-chip time')).toHaveAttribute('datetime', '2025-06-22')
     await expect(next.locator('.repeat-indicator')).toBeVisible()
     await expect(task.locator('[data-testid="task-checkbox-done"]')).toBeVisible()
   })

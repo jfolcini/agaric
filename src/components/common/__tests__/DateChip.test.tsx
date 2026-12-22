@@ -88,6 +88,11 @@ describe('DateChip — the words near today (#7590)', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName(name)
   })
 
+  it('shows a date it cannot read as it is', () => {
+    const { container } = render(<DateChip kind="due" date="not-a-date" />)
+    expect(chipOf(container)).toHaveTextContent('not-a-datenot-a-date')
+  })
+
   it('shows the full date in a tooltip', async () => {
     vi.useRealTimers()
     render(<DateChip kind="scheduled" date="2099-06-16" onClick={() => undefined} />)

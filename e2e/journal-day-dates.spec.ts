@@ -4,7 +4,7 @@
  * that chip is on the task after leaving the view and coming back.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -84,3 +84,29 @@ test('a task under Today has no chip for today, and its calendar button changes 
   await leaveAndReturn(page)
   await expect(row.locator('.due-date-chip')).toHaveText('Tomorrow')
 })
+
+for (const [where, viewport] of [
+  ['beside the notes', { width: 1440, height: 900 }],
+  ['on a phone', { width: 400, height: 900 }],
+] as const) {
+  test(`grouped by page ${where}, a row under Today with no chip takes one line @journal @mobile`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('agaric:duePanel:groupBy', 'page'))
+    await waitForBoot(page)
+    await seedSearchBlocks(page, [{ content: 'Post the parcel', todo: 'TODO', due: 0 }])
+    await leaveAndReturn(page)
+    await page.setViewportSize(viewport)
+    const panel = page.getByTestId('due-panel')
+    const row = panel.getByTestId('due-panel-item').filter({ hasText: 'Post the parcel' })
+    const middle = (el: Locator) =>
+      el.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        return box.top + box.height / 2
+      })
+    const text = await middle(row.locator('.due-panel-item-text'))
+    for (const control of [row.getByTestId('task-marker'), row.getByTestId('reschedule-btn')]) {
+      expect(Math.abs(text - (await middle(control)))).toBeLessThanOrEqual(3)
+    }
+  })
+}
