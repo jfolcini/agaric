@@ -12,7 +12,8 @@
  * existing behaviour byte-equivalently.
  */
 
-import type { Content, Editor } from '@tiptap/core'
+import type { ChainedCommands, Content, Editor, Range } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
 import type { PluginKey, Transaction } from '@tiptap/pm/state'
 import { Suggestion, type SuggestionOptions } from '@tiptap/suggestion'
 
@@ -62,7 +63,8 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
     char: cfg.char,
     ...(cfg.allowSpaces !== undefined ? { allowSpaces: cfg.allowSpaces } : {}),
     ...(cfg.allowedPrefixes !== undefined ? { allowedPrefixes: cfg.allowedPrefixes } : {}),
-    ...(cfg.allow !== undefined ? { allow: cfg.allow } : {}),
+    // Text already being made a token opens no picker, though it still reads as one's query.
+    allow: (props) => !isPending(cfg.editor, props.range) && (cfg.allow?.(props) ?? true),
     items: async ({ query }) => {
       try {
         return await cfg.items(query)
@@ -77,106 +79,67 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
   })
 }
 
-// ── ──────────────────────────────────────────────────────────────
+// Text on its way to being a token.
 //
-// Position tracking across the async window.
+// A typed `[[Name]]`, `#name` or `((text))`, and the name of a page or tag
+// being created, stays in the document as typed until its lookup answers and
+// the token takes its place. Whatever saves or splits the block meanwhile then
+// has the text, and an answer that brings no token leaves it as it is.
 //
-// The roving editor is a SINGLETON: switching blocks swaps the document
-// in-place (`replaceDocSilently` dispatches a full-doc `replaceWith`)
-// without destroying the editor, so neither `editor.isDestroyed` nor a
-// doc-size check can detect that the captured offset now points into a
-// DIFFERENT block's document. Map the offset through every transaction
-// instead: a doc swap (or any edit that removes the surrounding text)
-// deletes the position on both sides (`deletedAcross`), which is the
-// signal to drop the pending insertion rather than splice a token into
-// an unrelated document. Same-block edits merely shift the offset, and
-// the mapped position keeps the insertion anchored correctly. Text typed
-// AT the offset while the lookup runs (`#[[tag]]` and then a space) stays
-// after it, so the token lands before that text.
+// The roving editor is a singleton: switching blocks swaps the document
+// in-place (`replaceDocSilently`), so an offset taken before the lookup can
+// point into another block when it answers. It is mapped through every
+// transaction instead, and the token lands only where the typed text still is.
 
-interface TrackedInsertPosition {
-  /** Mapped offset, or `null` once the position was deleted across. */
-  readonly pos: number | null
-  /** Detach the transaction listener. Always call when settled. */
-  stop: () => void
+interface PendingText {
+  /** Where the text starts; `null` once it was deleted across, as a block switch does. */
+  from: number | null
+  readonly size: number
 }
 
-function trackInsertPosition(editor: Editor, initialPos: number): TrackedInsertPosition {
-  let pos: number | null = initialPos
+const pendingTexts = new WeakMap<Editor, Set<PendingText>>()
+
+function isPending(editor: Editor, range: Range): boolean {
+  return [...(pendingTexts.get(editor) ?? [])].some(
+    ({ from, size }) => from !== null && range.from < from + size && range.to > from,
+  )
+}
+
+function trackPendingText(editor: Editor, range: Range) {
+  const pending: PendingText = { from: range.from, size: range.to - range.from }
+  const texts = pendingTexts.get(editor) ?? new Set()
+  pendingTexts.set(editor, texts.add(pending))
   const onTransaction = ({ transaction }: { transaction: Transaction }) => {
-    if (pos === null) return
-    const mapped = transaction.mapping.mapResult(pos, -1)
-    pos = mapped.deletedAcross ? null : mapped.pos
+    if (pending.from === null) return
+    const mapped = transaction.mapping.mapResult(pending.from)
+    pending.from = mapped.deletedAcross ? null : mapped.pos
   }
-  // Unit-test doubles pass minimal `{ chain, state }` editors without the
-  // event emitter; skip tracking there (the doc-size staleness check in the
-  // callers still applies, preserving the untracked fallback behaviour).
-  const canTrack = typeof editor.on === 'function' && typeof editor.off === 'function'
-  if (canTrack) editor.on('transaction', onTransaction)
+  editor.on('transaction', onTransaction)
   return {
-    get pos() {
-      return pos
-    },
+    pending,
     stop: () => {
-      if (canTrack) editor.off('transaction', onTransaction)
+      editor.off('transaction', onTransaction)
+      texts.delete(pending)
     },
   }
 }
 
-// ── ──────────────────────────────────────────────────────────────
-//
-// Shared async resolve-and-insert path for the 3 token-inserting pickers
-// (AtTagPicker `#TAG`, BlockLinkPicker `[[ULID]]`, BlockRefPicker `((ULID))`).
-//
-// All three implement the same race-condition guard:
-//   - capture `insertPos` *before* the async resolve fires and TRACK it
-//     through transactions (see `trackInsertPosition`) — if the position
-//     is deleted (roving block switch, surrounding text removed), the
-//     insertion is DROPPED instead of landing in the wrong document
-//   - on resolve, check `insertPos <= editor.state.doc.content.size` —
-//     `insertContentAt` clamps silently when the offset is past doc end,
-//     so a stale offset would *not* surface via the existing try/catch
-//   - on stale offset, fall back to plain-text insertion at the *current*
-//     cursor (`insertContent`) instead of the captured `insertPos`
-//
-// The helper accepts:
-//   - `matchItem(items, text)` — per-picker exact-match predicate
-//     (block-link recognises `aliasText === text` in addition to label
-//     matching; at-tag and block-ref only check label).
-//   - `tokenFor(id)` — builds the TipTap content node descriptor for the
-//     token (`{ type: 'tag_ref'|'block_link'|'block_ref', attrs: { id } }`).
-//   - `onCreate?(text)` — optional "no match, create new" branch
-//     (at-tag and block-link have it; block-ref does not).
-//
-// Branch coverage:
-//   - happy path (exact match → token inserted),
-//   - onCreate path (no match, onCreate resolves → token inserted),
-//   - plain-text fallback (no match, no onCreate),
-//   - error fallback (`items` throws),
-//   - stale `insertPos` fallback (each insertContentAt branch),
-//   - editor destroyed mid-resolve (defensive early return).
-// Covered by the existing per-picker `__tests__/*-picker.test.ts` suites
-// + the focused `__tests__/picker-plugin.test.ts` cases.
 export interface ResolveAndInsertPickerTokenOptions {
   /** Live editor reference. */
   editor: Editor
   /** The name searched for and created (e.g. `myTag`, `My Page`). */
   text: string
-  /**
-   * What goes back as plain text whenever no token lands (no match and no
-   * create, a failed lookup, a stale offset): the whole typed token, e.g.
-   * `[[My Page|label]]`. Defaults to `text`.
-   */
-  typed?: string | undefined
-  /** Captured insertion offset (the original `range.from`). */
-  insertPos: number
-  /** Async items lookup. */
-  items: (query: string) => PickerItem[] | Promise<PickerItem[]>
+  /** The text the token replaces, e.g. `[[My Page|label]]`. */
+  typed: string
+  /** Where `typed` is, or will be once an input rule's keystroke lands. */
+  range: Range
+  /** Async items lookup; none creates `text` at once. */
+  items?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /**
    * Per-picker exact-match predicate. Returns the matched item; `undefined`
    * when nothing matches (create, when the picker can).
    */
-  matchItem: (items: PickerItem[], text: string) => PickerItem | undefined
+  matchItem?: (items: PickerItem[], text: string) => PickerItem | undefined
   /**
    * Builds the TipTap content descriptor for the resolved id; `item` is the
    * matched picker item, absent on the create path.
@@ -186,15 +149,20 @@ export interface ResolveAndInsertPickerTokenOptions {
   onCreate?: ((text: string) => Promise<string>) | undefined
   /** Component name passed to `logger.warn` (e.g. `'BlockLinkPicker'`). */
   loggerComponent: string
-  /** Error message used when the `items` callback throws. */
+  /** Error message used when the `items` callback or the create throws. */
   errorMessage: string
 }
 
+/**
+ * Look up what `typed` names, or create it, and put its token in the text's
+ * place. The text stays when nothing is found, when the lookup fails, and when
+ * it was edited, or its block left, before the answer came.
+ */
 export async function resolveAndInsertPickerToken({
   editor,
   text,
-  typed = text,
-  insertPos,
+  typed,
+  range,
   items,
   matchItem,
   tokenFor,
@@ -202,176 +170,58 @@ export async function resolveAndInsertPickerToken({
   loggerComponent,
   errorMessage,
 }: ResolveAndInsertPickerTokenOptions): Promise<void> {
-  // Track the captured offset through every transaction so a roving
-  // block switch (full-doc replace) or removal of the surrounding text
-  // is detected — `tracked.pos === null` means the insertion has nowhere
-  // legitimate to land and must be dropped, NOT applied to whatever
-  // document is mounted now.
-  const tracked = trackInsertPosition(editor, insertPos)
-
-  // Every insertion leaves the caret where the user has it, which can be past
-  // the insertion point: after a typed tag's terminator, or further on when
-  // typing went on during the lookup.
-  //
-  // InsertContentAt clamps silently when the offset is past the doc's end
-  // (only reachable when tracking is unavailable — mapped positions are
-  // always in range), so the existing try/catch never fires on that path.
-  // Validate before each insertContentAt call; on a stale offset, fall
-  // back to plain text at the current cursor.
-  const isStale = (pos: number) => pos > editor.state.doc.content.size
-  const insertPlainAtCursor = () => {
-    editor.chain().focus().insertContent(typed).run()
+  const { pending, stop } = trackPendingText(editor, range)
+  const place = (): Range | null => {
+    if (editor.isDestroyed) return null
+    const { from, size } = pending
+    const { doc } = editor.state
+    // `textBetween` throws past the document's end, where a shortened text's range can run.
+    const end = Math.min((from ?? 0) + size, doc.content.size)
+    if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
+    logger.warn(loggerComponent, 'typed text edited or left before its lookup answered', { text })
+    return null
   }
-  const isGone = () => {
-    if (tracked.pos !== null) return false
-    logger.warn(
-      loggerComponent,
-      'insert position deleted while resolve was in flight (block switched or text removed); dropping insertion',
-      { text, insertPos },
-    )
-    return true
+  const insert = (token: Content) => {
+    const at = place()
+    if (!at) return
+    editor
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        // One undo brings back the typed text.
+        closeHistory(tr)
+        return true
+      })
+      // The caret stays after anything typed while the lookup ran.
+      .insertContentAt(at, token, { updateSelection: false })
+      .run()
   }
 
   try {
-    const resolved = await items(text)
-    if (editor.isDestroyed) return
-    const exactMatch = matchItem(resolved, text)
-    if (exactMatch) {
-      if (isGone()) return
-      const pos = tracked.pos ?? insertPos
-      if (isStale(pos)) {
-        logger.warn(
-          loggerComponent,
-          'insertPos stale after items resolved; falling back to plain text at cursor',
-          { text, insertPos, docSize: editor.state.doc.content.size },
-        )
-        insertPlainAtCursor()
-        return
-      }
-      editor
-        .chain()
-        .focus()
-        .insertContentAt(pos, tokenFor(exactMatch.id, exactMatch), { updateSelection: false })
-        .run()
-    } else if (onCreate) {
-      // Bail BEFORE the create IPC — minting a page/tag whose token can no
-      // longer be inserted would leave an orphan entity behind.
-      if (isGone()) return
-      const newId = await onCreate(text)
-      if (editor.isDestroyed) return
-      if (isGone()) return
-      const pos = tracked.pos ?? insertPos
-      if (isStale(pos)) {
-        logger.warn(
-          loggerComponent,
-          'insertPos stale after onCreate resolved; falling back to plain text at cursor',
-          { text, insertPos, docSize: editor.state.doc.content.size },
-        )
-        insertPlainAtCursor()
-        return
-      }
-      editor.chain().focus().insertContentAt(pos, tokenFor(newId), { updateSelection: false }).run()
-    } else {
-      // No match and no onCreate: the text goes back as typed.
-      if (isGone()) return
-      const pos = tracked.pos ?? insertPos
-      if (isStale(pos)) {
-        insertPlainAtCursor()
-        return
-      }
-      editor.chain().focus().insertContentAt(pos, typed, { updateSelection: false }).run()
-    }
+    const match = items && matchItem?.(await items(text), text)
+    if (match) insert(tokenFor(match.id, match))
+    // A page or tag whose token has no place left is not created.
+    else if (onCreate && place()) insert(tokenFor(await onCreate(text)))
   } catch (err) {
     logger.warn(loggerComponent, errorMessage, { text }, err)
-    if (editor.isDestroyed) return
-    // On error, re-insert as plain text so the user doesn't lose content —
-    // unless the position is gone (the text belongs to another block now).
-    if (isGone()) return
-    const pos = tracked.pos ?? insertPos
-    if (isStale(pos)) {
-      insertPlainAtCursor()
-      return
-    }
-    editor.chain().focus().insertContentAt(pos, typed, { updateSelection: false }).run()
   } finally {
-    tracked.stop()
+    stop()
   }
 }
 
-// ── ──────────────────────────────────────────────────────────────
-//
-// Shared `isCreate` selection path for the Suggestion-command pickers
-// (AtTagPicker `@`, BlockLinkPicker `[[`). Two races are closed here:
-//
-//   1. The trigger range is deleted SYNCHRONOUSLY, before the create IPC
-//      is awaited (mirroring slash-command). Deleting the range breaks the
-//      Suggestion match, so the popup exits immediately and a second
-//      Enter / row click cannot re-fire the create while it is in flight
-//      (double page/tag creation + double deleteRange corruption).
-//   2. The insertion offset is tracked through transactions (see
-//      `trackInsertPosition`), so a roving block switch mid-create drops
-//      the token instead of running stale offsets against another block's
-//      document.
-//
-// On create failure the captured trigger text is re-inserted at the
-// tracked position so the user's typing isn't lost.
-export interface CreatePickerTokenFromCommandOptions {
-  /** Live editor reference. */
-  editor: Editor
-  /** Suggestion command range covering the trigger char(s) + query. */
-  range: { from: number; to: number }
-  /** Label the new entity is created with (the picker item's label). */
-  label: string
-  /** Create IPC — resolves the new entity's id. */
-  onCreate: (label: string) => Promise<string>
-  /** Builds the TipTap content for the created id. */
-  tokenFor: (id: string) => Content
-  /** Component name passed to the logger (e.g. `'AtTagPicker'`). */
-  loggerComponent: string
-  /** Error message used when `onCreate` rejects. */
-  errorMessage: string
-}
-
-export function createPickerTokenFromCommand({
-  editor,
-  range,
-  label,
-  onCreate,
-  tokenFor,
-  loggerComponent,
-  errorMessage,
-}: CreatePickerTokenFromCommandOptions): void {
-  // Capture the raw trigger text (e.g. `@projx`) BEFORE deleting it, so a
-  // failed create can restore it. U+FFFC is textBetween's leaf placeholder
-  // for non-text nodes (same convention as emoji-picker's allow gate).
-  const triggerText = editor.state.doc.textBetween(range.from, range.to, undefined, '\uFFFC')
-  editor.chain().focus().deleteRange(range).run()
-  const tracked = trackInsertPosition(editor, range.from)
-
-  onCreate(label)
-    .then((newId) => {
-      if (editor.isDestroyed) return
-      const pos = tracked.pos
-      if (pos === null) {
-        logger.warn(
-          loggerComponent,
-          'insert position deleted while create was in flight (block switched or text removed); dropping token',
-          { label },
-        )
-        return
-      }
-      // The caret stays after anything typed while the create ran.
-      editor.chain().focus().insertContentAt(pos, tokenFor(newId), { updateSelection: false }).run()
-    })
-    .catch((err: unknown) => {
-      logger.error(loggerComponent, errorMessage, undefined, err)
-      if (editor.isDestroyed) return
-      const pos = tracked.pos
-      if (pos === null) return
-      // Restore the trigger text so the user's typing isn't lost.
-      editor.chain().focus().insertContentAt(pos, triggerText, { updateSelection: false }).run()
-    })
-    .finally(() => {
-      tracked.stop()
-    })
+/**
+ * {@link resolveAndInsertPickerToken} for text the document already holds: a
+ * selection, or a picker's trigger and query. The caret goes to its end, and
+ * as pending text it closes the popup, so a second Enter or click in it does
+ * not run again. A command passes its own `chain`, whose transaction would
+ * otherwise put the selection back.
+ */
+export function resolveRangeToPickerToken(
+  options: Omit<ResolveAndInsertPickerTokenOptions, 'typed'>,
+  chain: () => ChainedCommands = () => options.editor.chain(),
+): void {
+  const { editor, range } = options
+  const typed = editor.state.doc.textBetween(range.from, range.to)
+  void resolveAndInsertPickerToken({ ...options, typed })
+  chain().focus().setTextSelection(range.to).run()
 }

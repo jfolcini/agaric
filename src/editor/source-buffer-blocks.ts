@@ -35,6 +35,7 @@ import { type BlockTypeToken, convertBlockText, detectBlockType } from '@/lib/bl
 import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { type ListStyle, listStyleForBlockType } from '@/lib/list-style'
 import { PRIORITY_CYCLE } from '@/lib/priority-levels'
+import { takesBuiltQuery } from '@/lib/query-utils'
 import { nextTaskState, type TodoState } from '@/lib/task-states'
 
 /** The positions where `doc`'s lines start, before each one's first character. */
@@ -143,6 +144,9 @@ export function blockAt(doc: PMNode, index: number): SourceBlock | null {
 export function blockAtCursor(state: EditorState): SourceBlock | null {
   return blockAt(state.doc, state.selection.$head.index(0))
 }
+
+/** {@link Written.from} of a block the buffer does not hold yet. */
+const NEW_BLOCK = -1
 
 /** A block of the buffer as it is written again. */
 interface Written {
@@ -293,7 +297,7 @@ function writeBlocks(
     for (const property of block.properties) lines.push(place.childIndent + property.trimStart())
     out.heads.set(block.from, { line: head, count: lines.length - head })
     while (ids.length < lines.length) ids.push(null)
-    ids[head] = buffer.ids[(buffer.spans[block.from] as SourceBlock).line] ?? null
+    ids[head] = buffer.spans[block.from]?.id ?? null
   }
   return out
 }
@@ -396,8 +400,8 @@ function lineNode(state: EditorState, text: string, blockId: string | null = nul
 /** The positions before line `from` and after line `to - 1`. */
 function lineRange(doc: PMNode, from: number, to: number): [number, number] {
   const starts = lineStarts(doc)
-  const after = (starts[to] ?? doc.content.size + 1) - 1
-  return [(starts[from] as number) - 1, after]
+  const before = (line: number): number => (starts[line] ?? doc.content.size + 1) - 1
+  return [before(from), before(to)]
 }
 
 /**
@@ -457,9 +461,38 @@ export function turnInto(block: SourceBlock, type: BlockTypeToken, calloutType?:
   }))
 }
 
-/** Replace `block`'s text with `text`, as a divider or a query from the builder does. */
+/** Replace `block`'s text with `text`, as a divider does. */
 export function setBlockText(block: SourceBlock, text: string): Command {
   return rewriteBlock(block, (read) => ({ ...read, content: text }))
+}
+
+/**
+ * Write `query` from the builder where the block editor does (`takesBuiltQuery`):
+ * in place of `block`'s text, or in a new block after `block` and its children,
+ * with no list style. The numbered blocks after a new one count from 1 again.
+ */
+export function insertQuery(block: SourceBlock, query: string): Command {
+  return (state, dispatch) => {
+    const buffer = readBuffer(state.doc)
+    const at = indexOf(buffer, block)
+    const read = buffer.blocks[at]
+    if (read === undefined) return true
+    if (takesBuiltQuery(read.content)) return setBlockText(block, query)(state, dispatch)
+    const { depth } = read
+    const end = buffer.subtreeEnds[at] as number
+    const to = numberedRunEnd(buffer, end, depth)
+    const added: Written = {
+      from: NEW_BLOCK,
+      depth,
+      content: query,
+      listStyle: null,
+      todoState: null,
+      properties: [],
+    }
+    const run = Array.from({ length: to - end }, (_, i) => written(buffer, end + i))
+    dispatch?.(rewrite(state, buffer, [end, to], [added, ...run], NEW_BLOCK))
+    return true
+  }
 }
 
 /**

@@ -45,6 +45,7 @@ import { startTransition, useCallback, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
+import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 
@@ -62,6 +63,8 @@ interface UseBlockDialogsParams {
    * taking focus.
    */
   preserveEmptyBlockIds: RefObject<Set<string>>
+  /** Unfold a folded heading, whose section a query put below it lands in. */
+  unfoldHeading: (blockId: string) => void
 }
 
 export interface UseBlockDialogsResult {
@@ -87,11 +90,32 @@ export interface UseBlockDialogsResult {
   handleQuerySave: (expression: string) => Promise<void>
 }
 
+/**
+ * Write the query the builder made for `blockId`: into a new block below one
+ * holding text, a folded heading unfolded to show it, else in place of what the
+ * block holds, nothing or a query. `false` when the write failed, which the
+ * store has told.
+ */
+export async function writeBuiltQuery(
+  pageStore: StoreApi<PageBlockState>,
+  blockId: string,
+  expression: string,
+  unfoldHeading: (blockId: string) => void,
+): Promise<boolean> {
+  const { blocksById, createBelow, edit } = pageStore.getState()
+  const query = `{{query ${expression}}}`
+  if (takesBuiltQuery(blocksById.get(blockId)?.content ?? '')) return edit(blockId, query)
+  if ((await createBelow(blockId, query)) === null) return false
+  unfoldHeading(blockId)
+  return true
+}
+
 export function useBlockDialogs({
   focusedBlockId,
   pageStore,
   load,
   preserveEmptyBlockIds,
+  unfoldHeading,
 }: UseBlockDialogsParams): UseBlockDialogsResult {
   // ── History sheet state ────────────────────────────────────────────
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
@@ -99,8 +123,8 @@ export function useBlockDialogs({
   // ── Property drawer state ──────────────────────────────────────────
   const [propertyDrawerBlockId, setPropertyDrawerBlockId] = useState<string | null>(null)
 
-  // ── Query builder: /query opens the visual builder; on save we
-  // write `{{query …}}` to the block it was launched from. ──────────────
+  // ── Query builder: /query opens the visual builder; on save we write
+  // `{{query …}}` to the block it was launched from, or below it. ────────
   const [queryBuilderOpen, setQueryBuilderOpen] = useState(false)
   const [queryBuilderBlockId, setQueryBuilderBlockId] = useState<string | null>(null)
 
@@ -159,7 +183,7 @@ export function useBlockDialogs({
   )
 
   // ── Query builder — /query opens the modal for the focused block;
-  // on save, write the generated `{{query …}}` expression to that block. ──
+  // on save, `writeBuiltQuery` writes the generated `{{query …}}`. ─────────
   const openQueryBuilder = () => {
     setQueryBuilderBlockId(focusedBlockId)
     // The `{{` picker and `/query` both consumed their trigger text,
@@ -208,12 +232,9 @@ export function useBlockDialogs({
     // from closure and may change while we await the write.
     const blockId = queryBuilderBlockId
     if (!blockId) return
-    // `edit()` handles its own error path (rollback + generic save-failed
-    // toast) and resolves `false` on failure rather than throwing. Keep the
-    // dialog open in that case so the user doesn't lose the query they built;
-    // only close + reload once the write actually landed.
-    const ok = await pageStore.getState().edit(blockId, `{{query ${expression}}}`)
-    if (!ok) return
+    // A failed write keeps the dialog open so the user doesn't lose the query
+    // they built; only close + reload once it actually landed.
+    if (!(await writeBuiltQuery(pageStore, blockId, expression, unfoldHeading))) return
     // Re-validate after the await: if the dialog closed or moved to a
     // different block mid-flight, don't clobber the now-current state.
     if (queryBuilderBlockId !== blockId) return

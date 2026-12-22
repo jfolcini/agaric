@@ -29,7 +29,7 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
 import {
   loadCollapsedIds,
@@ -42,6 +42,7 @@ import {
   depthOf,
   firstTokenPos,
   PAGE_BLOCK,
+  REMOTE_PATCH,
   startOf,
 } from '@/editor/page-mode/page-document'
 import { blockIdOf } from '@/editor/token-ids'
@@ -243,6 +244,16 @@ export function toggleFold(id: string): Command {
   }
 }
 
+/** Expand block `id` if it is a heading: its section holds what comes in below it. */
+export function unfoldHeading(
+  { state, dispatch }: Pick<EditorView, 'state' | 'dispatch'>,
+  id: string,
+): void {
+  const index = blockIndex(state.doc, id)
+  if (index === null || headingLevelOf(state.doc.child(index)) === null) return
+  dispatch(state.tr.setMeta(pageCollapseKey, [id]))
+}
+
 function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return ids.has(id) ? ids : new Set([...ids, id])
 }
@@ -341,7 +352,11 @@ export const PageCollapse = Extension.create<PageCollapseOptions>({
             return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc) }
           },
         },
-        appendTransaction: (_transactions, before, after) => keepHidden(before, after),
+        // A change from elsewhere made no block here: what a peer moved out of the block stays moved.
+        appendTransaction: (transactions, before, after) =>
+          transactions.some((tr) => tr.getMeta(REMOTE_PATCH) === true)
+            ? null
+            : keepHidden(before, after),
         view: () => ({
           update: (view, previous) => {
             const now = stateOf(view.state).collapsed

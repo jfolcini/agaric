@@ -929,6 +929,35 @@ describe('useDraftAutosave', () => {
       expect(mockedSaveDraft).not.toHaveBeenCalled()
     })
 
+    // A row for a block nobody edited is written to it at the next start, as a recovered draft.
+    it('does not save a block that holds the stored text on hidden or pagehide', () => {
+      const { ref } = makeEditor({ markdown: 'hello', storedMarkdown: 'hello' })
+      renderAutosave(ref)
+
+      setVisibility('hidden')
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'))
+      })
+
+      expect(mockedSaveDraft).not.toHaveBeenCalled()
+    })
+
+    it('writes the stored text over a row that holds text since taken back', () => {
+      const { ref, state } = makeEditor({ markdown: 'hello', storedMarkdown: 'hello' })
+      const { result } = renderAutosave(ref)
+      state.markdown = 'hello world'
+      act(() => {
+        result.current.onContentChange()
+        vi.advanceTimersByTime(2000)
+      })
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello world')
+      state.markdown = 'hello'
+
+      setVisibility('hidden')
+
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello')
+    })
+
     it('does not save when no block is focused (blockId null)', () => {
       const { ref } = makeEditor({ markdown: 'stale content' })
       renderAutosave(ref, null)

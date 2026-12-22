@@ -361,7 +361,7 @@ describe('toolbar actions at the cursor', () => {
     expect(lineOf(ed, 'Agaric')[0]).toBe(`Welcome🎉 to Agaric! ${WELCOME_TEXT.slice(19)}`)
   })
 
-  it('Insert query replaces the block’s text with the query built, as the block editor writes it', async () => {
+  it('Insert query keeps the block’s text and puts the query built in a new block below, as the block editor does', async () => {
     const { onClose, store } = renderEditor()
     const ed = await loadedEditor()
     const user = userEvent.setup()
@@ -371,9 +371,15 @@ describe('toolbar actions at the cursor', () => {
     await user.type(await screen.findByLabelText(t('queryBuilder.tagPrefix')), 'work')
     await user.click(screen.getByRole('button', { name: t('queryBuilder.insertButton') }))
 
-    expect(lineOf(ed, '{{query')).toEqual(['{{query type:tag expr:work}}', GS3])
+    expect(lineOf(ed, '{{query')).toEqual(['{{query type:tag expr:work}}', null])
     await saveAndClose(onClose)
-    expect(store.getState().blocksById.get(GS3)?.content).toBe('{{query type:tag expr:work}}')
+    const { blocks } = store.getState()
+    const asked = blocks.findIndex((block) => block.id === GS3)
+    expect(blocks.slice(asked, asked + 3).map((block) => block.content)).toEqual([
+      'Create new blocks by pressing Enter at the end of any block.',
+      '{{query type:tag expr:work}}',
+      expect.stringContaining('Try tagging blocks'),
+    ])
   })
 
   it('Turn into rewrites the block as the block editor’s Turn into does, and the save keeps it', async () => {

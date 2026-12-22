@@ -31,9 +31,9 @@ import { type EditorState, PluginKey } from '@tiptap/pm/state'
 
 import {
   createPickerPlugin,
-  createPickerTokenFromCommand,
   type PickerPluginConfig,
   resolveAndInsertPickerToken,
+  resolveRangeToPickerToken,
 } from '@/editor/extensions/picker-plugin'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
@@ -53,7 +53,7 @@ export interface AtTagPickerOptions {
 export interface CompletedTag {
   /** The trimmed name the tag resolves. */
   name: string
-  /** The token as typed, `#name` or `#[[name]]`: what goes back when no tag lands. */
+  /** The token as typed, `#name` or `#[[name]]`: what stays when no tag lands. */
   typed: string
   /** The character that ended a bare `#name`, which stays after the tag; empty for `#[[name]]`. */
   terminator: string
@@ -117,13 +117,10 @@ function tagPicker(
           .slice(trigger.char.length)
           .replace(/\]+$/, '')
           .trim()
-        // Shared create path: deletes the trigger range synchronously
-        // (closing the popup and the double-create window) and tracks
-        // the insertion offset across the async create IPC.
-        createPickerTokenFromCommand({
+        resolveRangeToPickerToken({
           editor,
           range,
-          label: typed || item.label,
+          text: typed || item.label,
           // A stale row's name was not checked against the tags; link one the
           // typed name already is instead of creating a twin.
           onCreate:
@@ -203,18 +200,14 @@ export const AtTagPicker = Extension.create<AtTagPickerOptions>({
           const matched = tag.typed + tag.terminator
           return { index: text.length - matched.length, text: matched, data: tag }
         },
-        handler: ({ state, range, match }) => {
+        handler: ({ range, match }) => {
           const tag = match.data as CompletedTag
-          // The range is what the typed text replaces: the token, a selection
-          // typed over, and the terminator once an IME composition has put it
-          // in the document. The terminator alone takes its place.
-          state.tr.insertText(tag.terminator, range.from, range.to)
-
+          // The document is left to the keystroke; the lookup replaces the tag.
           void resolveAndInsertPickerToken({
             editor,
             text: tag.name,
             typed: tag.typed,
-            insertPos: range.from,
+            range: { from: range.from, to: range.from + tag.typed.length },
             items: extensionOptions.items,
             matchItem: (items, text) =>
               items.find((item) => !item.isCreate && nameKey(item.label) === nameKey(text)),
