@@ -1,0 +1,168 @@
+/**
+ * Under a Windows contrast theme (`forced-colors: active`) the engine paints
+ * every background and border in system colours, so a state shown only by a
+ * fill reads the same as its opposite. Each test compares what the two states
+ * compute to, because only a browser forces the colours.
+ */
+
+import type { Locator } from '@playwright/test'
+
+import {
+  expect,
+  focusBlock,
+  ipc,
+  navigateToView,
+  openPage,
+  openSettingsTab,
+  test,
+  typeSlashCommand,
+  waitForBoot,
+} from './helpers'
+
+// Without transitions, so a reading is never a colour on its way to another.
+test.use({ forcedColors: 'active', contextOptions: { reducedMotion: 'reduce' } })
+
+/**
+ * What is seen of a control: its outline, the borders that have a width, its
+ * fill, its glyph. Each colour is laid over the page's own ground first, since
+ * forcing keeps a fill's alpha and `rgba(255, 255, 255, 0)` looks like white.
+ */
+function seen(el: Locator, pseudo?: '::before') {
+  return el.evaluate((node, pseudoElement) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('no 2d context')
+    const ground = getComputedStyle(document.body).backgroundColor
+    const rgb = (color: string) => {
+      for (const layer of [ground, color]) {
+        ctx.fillStyle = layer
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      return ctx.getImageData(0, 0, 1, 1).data.slice(0, 3).join(',')
+    }
+    const s = getComputedStyle(node, pseudoElement)
+    const border = (width: string, color: string) => (Number.parseFloat(width) ? rgb(color) : '-')
+    return {
+      outline: s.outlineStyle === 'none' ? '-' : `${s.outlineWidth} ${rgb(s.outlineColor)}`,
+      border: [
+        border(s.borderTopWidth, s.borderTopColor),
+        border(s.borderBottomWidth, s.borderBottomColor),
+      ].join(' '),
+      fill: rgb(s.backgroundColor),
+      glyph: rgb(s.color),
+    }
+  }, pseudo)
+}
+
+async function expectApart(on: Locator, off: Locator): Promise<void> {
+  expect(await seen(on)).not.toEqual(await seen(off))
+}
+
+test.beforeEach(async ({ page }) => {
+  await waitForBoot(page)
+})
+
+test('a switch shows whether it is on, and its thumb @settings', async ({ page }) => {
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Tasks & reminders')
+  const control = page.getByRole('switch', { name: 'Remind me about due tasks' })
+  const thumb = control.locator('[data-slot="switch-thumb"]')
+
+  const before = await seen(control)
+  expect((await seen(thumb)).fill).not.toBe(before.fill)
+  const wasOn = await control.isChecked()
+  await control.click()
+  await expect(control).toBeChecked({ checked: !wasOn })
+  const after = await seen(control)
+  expect((await seen(thumb)).fill).not.toBe(after.fill)
+  expect(after.fill).not.toBe(before.fill)
+})
+
+test('the keyboard cursor of a list shows, and only once the keyboard moves it @pages', async ({
+  page,
+}) => {
+  await navigateToView(page, 'Pages')
+  const rows = page.locator('[data-page-item]')
+  const cursor = page.locator('[data-page-item][aria-selected="true"]')
+  await expect(cursor).toHaveCount(1)
+  const other = rows.and(page.locator('[aria-selected="false"]')).first()
+  expect(await seen(cursor)).toEqual(await seen(other))
+
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator(':root[data-list-cursor]')).toBeAttached()
+  await expect(cursor).toHaveCount(1)
+  expect((await seen(cursor, '::before')).fill).not.toBe((await seen(cursor)).fill)
+})
+
+test('the current nav row, the chosen view and the selected tab stand out @settings @pages', async ({
+  page,
+}) => {
+  await openPage(page, 'Getting Started')
+  const editorMode = page.getByRole('radiogroup').filter({ hasText: 'Blocks' })
+  await expectApart(
+    editorMode.getByRole('radio', { checked: true }),
+    editorMode.getByRole('radio', { checked: false }),
+  )
+
+  await navigateToView(page, 'Pages')
+  const sidebar = page.locator('[data-slot="sidebar"]')
+  await expectApart(
+    sidebar.getByRole('button', { name: 'Pages', exact: true }),
+    sidebar.getByRole('button', { name: 'Journal', exact: true }),
+  )
+
+  await navigateToView(page, 'Settings')
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  await openSettingsTab(page, 'Appearance')
+  await expectApart(tab('Appearance'), tab('General'))
+  const selected = await seen(tab('Appearance'))
+
+  // Keyboard focus on the selected tab is told from the selection alone.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowDown')
+  await expect(tab('Appearance')).toBeFocused()
+  await expect(tab('Appearance')).toHaveAttribute('aria-selected', 'true')
+  expect(await seen(tab('Appearance'))).not.toEqual(selected)
+})
+
+test('the highlighted row of the slash menu stands out @editor', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  await focusBlock(page)
+  const list = await typeSlashCommand(page, 'todo')
+  const options = list.getByRole('option')
+  await expectApart(options.nth(0), options.nth(1))
+})
+
+test('the highlighted row of the command palette stands out @search', async ({ page }) => {
+  await page.keyboard.press('Control+p')
+  const palette = page.getByTestId('command-palette')
+  await expectApart(
+    palette.getByRole('option', { selected: true }).first(),
+    palette.getByRole('option', { selected: false }).first(),
+  )
+})
+
+test('a pressed formatting button stands out @editor', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  await focusBlock(page)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Control+b')
+  const bubble = page.getByTestId('selection-bubble-menu')
+  await expectApart(
+    bubble.getByRole('button', { name: 'Bold', exact: true }),
+    bubble.getByRole('button', { name: 'Italic', exact: true }),
+  )
+})
+
+test('a done task keeps its tick @editor @tasks', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  const block = page.getByTestId('block-static').first()
+  const blockId = await block.getAttribute('data-block-id')
+  await ipc(page, 'set_todo_state', { blockId, state: 'DONE', repeatAnchor: null })
+  await navigateToView(page, 'Pages')
+  await page.getByText('Getting Started', { exact: true }).click()
+  const box = page.getByTestId('task-checkbox-done').first()
+  await expect(box).toBeVisible()
+  expect((await seen(box.locator('svg'))).glyph).not.toBe((await seen(box)).fill)
+})
