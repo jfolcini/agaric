@@ -25,7 +25,6 @@ import {
   SpaceAccentPicker,
 } from '@/components/settings/SpacesTab/SpaceAccentPicker'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -262,29 +261,5 @@ describe('SpaceAccentPicker', () => {
     })
     expect(swatch('violet').getAttribute('aria-pressed')).toBe('true')
     expect(swatch('blue').getAttribute('aria-pressed')).toBe('false')
-  })
-
-  it('a refresh that fails after a saved recolour is logged, not reported as a failed recolour', async () => {
-    const user = userEvent.setup()
-    const onRefresh = vi.fn(() => Promise.reject(new Error('refresh failed')))
-    render(<SpaceAccentPicker spaceId="SPACE_1" onRefresh={onRefresh} />)
-
-    const violet = screen.getByRole('button', {
-      name: t('space.accentSwatchLabel', { color: 'violet' }),
-    })
-    await user.click(violet)
-
-    await waitFor(() => {
-      expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-        'components/settings/SpacesTab/SpaceAccentPicker',
-        'refresh after recolour failed',
-        { spaceId: 'SPACE_1' },
-        expect.any(Error),
-      )
-    })
-    expect(onRefresh).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
-    expect(violet.getAttribute('aria-pressed')).toBe('true')
-    expect(violet).toBeEnabled()
   })
 })

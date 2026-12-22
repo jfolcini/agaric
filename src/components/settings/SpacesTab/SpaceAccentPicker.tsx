@@ -92,12 +92,7 @@ export function SpaceAccentPicker({
       } finally {
         setSavingAccent(false)
       }
-      // The colour is saved from here on: a failed refresh is not a failed recolour.
-      try {
-        await onRefresh()
-      } catch (err) {
-        logger.warn(LOG_MODULE, 'refresh after recolour failed', { spaceId }, err)
-      }
+      await onRefresh()
     },
     [accent, spaceId, onRefresh, t],
   )

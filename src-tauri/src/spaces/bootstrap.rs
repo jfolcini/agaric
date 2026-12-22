@@ -786,10 +786,10 @@ mod tests {
         (placed, held)
     }
 
-    /// The boot backfill hydrates each page into Personal's engine in
-    /// its transaction, so a failure part-way must rewind the engine with the
-    /// SQL, or the pages it hydrated stay in Personal's doc while SQL says
-    /// they have no space.
+    /// The boot backfill hydrates each page into the default space's engine
+    /// in its transaction, so a failure part-way must rewind the engine with
+    /// the SQL, or the pages it hydrated stay in that doc while SQL says they
+    /// have no space.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_failed_boot_backfill_leaves_no_page_in_the_engine() {
         let (pool, mat, _tmp) = boot_pool().await;
