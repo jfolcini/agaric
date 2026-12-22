@@ -3716,6 +3716,63 @@ async fn rebuild_fts_index_populates_empty_table() {
 // rebuild_fts_index_split tests
 // ======================================================================
 
+/// A cohort repair runs on the foreground queue and in commands, beside the
+/// background queue's full rebuild. The row of one that commits between the
+/// rebuild's clear and its refill is the block's only row afterwards, with
+/// the repair's text, which is newer than what the rebuild read.
+#[tokio::test]
+async fn rebuild_fts_index_split_keeps_the_row_a_repair_wrote_meanwhile() {
+    let (pool, _dir) = test_pool().await;
+    insert_block(&pool, BLOCK_A, "content", "alpha content", None, Some(0)).await;
+    update_fts_for_block(&pool, BLOCK_A).await.unwrap();
+
+    // The rebuild reads through this pool's one connection, so holding it
+    // stops the rebuild between its clear and its first read.
+    let read_pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    let mut held = read_pool.acquire().await.unwrap();
+    let rebuild = tokio::spawn({
+        let (write_pool, read_pool) = (pool.clone(), read_pool.clone());
+        async move { rebuild_fts_index_split(&write_pool, &read_pool).await }
+    });
+    let indexed = || async {
+        sqlx::query_scalar::<_, String>("SELECT stripped FROM fts_blocks")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while !indexed().await.is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("the rebuild clears the index");
+
+    // An open read transaction keeps that connection on the block as it is
+    // now, so the rebuild reads what a read just before the repair would.
+    sqlx::query("BEGIN").execute(&mut *held).await.unwrap();
+    sqlx::query("SELECT content FROM blocks")
+        .fetch_all(&mut *held)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE blocks SET content = 'beta content' WHERE id = ?")
+        .bind(BLOCK_A)
+        .execute(&pool)
+        .await
+        .unwrap();
+    reindex_fts_for_ids(&pool, &[BLOCK_A.to_owned()])
+        .await
+        .unwrap();
+    drop(held);
+    rebuild.await.unwrap().unwrap();
+
+    assert_eq!(indexed().await, ["beta content"]);
+}
+
 #[tokio::test]
 async fn rebuild_fts_index_split_indexes_all_active_blocks() {
     let (pool, _dir) = test_pool().await;
@@ -4686,7 +4743,7 @@ async fn search_last_edited_no_op_log_block_excluded_from_rolling() {
 // D — Chunked rebuild_fts_index regression test
 // ======================================================================
 //
-// Before D, `rebuild_fts_index_impl` ran the entire DELETE + per-row
+// Before D, `rebuild_fts_index` ran the entire DELETE + per-row
 // INSERT loop inside one BEGIN…COMMIT, holding the writer lock for
 // several seconds on a 100k-block vault. Now the rebuild splits into
 // `FTS_REINDEX_CHUNK`-sized batches with a fresh transaction per chunk.

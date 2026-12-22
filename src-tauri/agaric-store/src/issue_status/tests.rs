@@ -720,6 +720,43 @@ async fn a_link_the_provider_does_not_know_is_cached_as_nothing() {
     assert_eq!(wire.asked(), 1, "a dead link is not asked about again");
 }
 
+/// A token saved since may see what the last one could not.
+#[tokio::test]
+async fn a_forgotten_miss_is_asked_about_again_and_a_found_status_is_not() {
+    let (pool, _dir) = test_pool().await;
+    let configured = [github_with(Some(TOKEN))];
+    let asked_for = urls(&[ISSUE, PULL]);
+    let mut unseen = github_answer(&[Value::Null, merged_pr("Here")]);
+    unseen["errors"] = json!([{
+        "type": "NOT_FOUND",
+        "path": ["l0", "issueOrPullRequest"],
+        "message": "Could not resolve to an issue or pull request with the number of 123.",
+    }]);
+    let wire = Wire::answering([Ok(unseen), Ok(github_answer(&[open_issue("Seen now")]))]);
+    statuses(&pool, &pool, &configured, &asked_for, NOW, wire.fetch())
+        .await
+        .unwrap();
+
+    cache::forget_misses(&pool).await.unwrap();
+
+    let later = NOW + 60_000;
+    let again = statuses(&pool, &pool, &configured, &asked_for, later, wire.fetch())
+        .await
+        .unwrap();
+    assert_eq!(
+        again,
+        [
+            status(ISSUE, IssueState::IssueOpen, "Seen now"),
+            status(PULL, IssueState::PrMerged, "Here"),
+        ]
+    );
+    assert_eq!(
+        issue_row(&pool, PULL).await,
+        Some((Some("pr_merged".into()), Some("Here".into()), NOW)),
+        "the status that was found keeps its age: it was not asked about again"
+    );
+}
+
 #[tokio::test]
 async fn a_token_without_projects_access_reruns_the_request_once_without_them() {
     let (pool, _dir) = test_pool().await;

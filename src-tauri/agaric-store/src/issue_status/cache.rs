@@ -84,3 +84,19 @@ pub(super) async fn write(
     .await?;
     Ok(())
 }
+
+/// Forget every cached "nothing there", so the next lookup asks again: a
+/// token saved since may see what the last one could not.
+///
+/// # Errors
+/// The write failed.
+pub async fn forget_misses(pool: &SqlitePool) -> Result<(), AppError> {
+    // dynamic-sql: link_metadata is queried at runtime by its module's convention
+    sqlx::query(
+        "UPDATE link_metadata SET issue_state_fetched_at_ms = 0 \
+         WHERE issue_state IS NULL AND issue_state_fetched_at_ms > 0",
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
