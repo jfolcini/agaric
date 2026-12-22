@@ -1770,7 +1770,7 @@ pub(super) async fn fan_out_swept_tombstones(
             tracing::warn!(
                 error = %err,
                 "engine tombstone fan-out applied without its loro_doc_delta row; \
-                 the next snapshot pass saves its space"
+                 the full pass it owes saves its space"
             );
         }
         if let Err(err) = fanout_result {

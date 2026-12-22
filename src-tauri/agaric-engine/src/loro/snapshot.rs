@@ -668,15 +668,17 @@ async fn write_pass(
                 .execute(&mut **tx)
                 .await?;
         }
-        if sets_marker && !crate::materializer::retry_queue::has_parked_apply_ops(&mut **tx).await?
-        {
+        let sets_marker = sets_marker
+            && !crate::materializer::retry_queue::has_parked_apply_ops(&mut **tx).await?;
+        if sets_marker {
             crate::loro::delta::set_marker(&mut tx).await?;
         }
         tx.commit().await?;
-        Ok::<_, AppError>(())
+        Ok::<_, AppError>(sets_marker)
     }
     .await;
-    if committed.is_err() && sets_marker {
+    // Not set: the next full pass still owes it.
+    if sets_marker && !matches!(committed, Ok(true)) {
         registry.marker_cleared();
     }
     committed?;
@@ -2170,6 +2172,38 @@ mod tests {
 
         assert_eq!(compact_when_due(&pool, &materializer).await, 2);
         assert!(marker(&pool).await, "the next pass sets the marker");
+        materializer.shutdown();
+    }
+
+    /// While an op is parked the full pass leaves the marker absent, and still
+    /// owed to the full pass that follows the op's retry.
+    #[tokio::test]
+    async fn a_full_pass_with_an_op_parked_leaves_the_marker_to_a_later_one_6525() {
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+        let state = materializer.loro_state();
+        create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
+        rewind_past_an_import(state, &SpaceId::from_trusted(SPACE_A));
+        create_saving_its_delta(&pool, state, SPACE_B, "NEXT_COMMIT").await;
+        assert!(!marker(&pool).await, "the commit cleared the marker");
+        sqlx::query(
+            "INSERT INTO materializer_retry_queue (block_id, task_kind, next_attempt_at) \
+             VALUES ('PARKED', 'ApplyOp:7:device-1', 9999999999999)",
+        )
+        .execute(&pool)
+        .await
+        .expect("park an op");
+        assert_eq!(compact_when_due(&pool, &materializer).await, 2);
+        assert!(!marker(&pool).await, "an op is in no engine");
+        sqlx::query("DELETE FROM materializer_retry_queue")
+            .execute(&pool)
+            .await
+            .expect("the retry applied the op");
+
+        state.registry.owe_full_pass();
+        assert_eq!(compact_when_due(&pool, &materializer).await, 2);
+
+        assert!(marker(&pool).await, "the later full pass sets the marker");
         materializer.shutdown();
     }
 
