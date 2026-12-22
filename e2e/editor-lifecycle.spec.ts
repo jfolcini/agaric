@@ -492,6 +492,81 @@ test.describe('Editor blur by a press or a key @editor @mobile @journal', () => 
 
 const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 
+// A write of the block that the editor's baseline did not follow: the next commit, sent from the
+// older baseline, is replayed on the text that write stored, and the backend keeps both.
+test.describe('A save behind the editor leaves its text written once @editor', () => {
+  const editorRow = '[data-testid="block-editor"]'
+  const stored = async (page: import('@playwright/test').Page, blockId: string) =>
+    (await ipc<{ content: string }>(page, 'get_block', { blockId })).content
+  const setVisibility = (page: import('@playwright/test').Page, state: 'hidden' | 'visible') =>
+    page.evaluate((s) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+
+  test('a window switch with the tag picker open on a new block, then a pick', async ({ page }) => {
+    const tagged = /^call #\[[0-9A-Z]{26}\] ?$/
+    await waitForBoot(page)
+    await openGettingStarted(page)
+    await page.getByRole('button', { name: /add block/i }).click()
+    const editor = page.locator(`${editorRow} [contenteditable="true"]`)
+    await expect(editor).toBeFocused()
+    const blockId = (await page.locator(editorRow).getAttribute('data-block-id')) as string
+    await editor.pressSequentially('call #wor', { delay: 30 })
+    await expect(page.getByRole('option', { name: /work/ })).toBeVisible()
+
+    // The window loses the focus with the picker open: the new block's text is saved.
+    await editor.evaluate((el) => (el as HTMLElement).blur())
+    await expect.poll(() => stored(page, blockId)).toBe('call #wor')
+    await editor.focus()
+    await page.keyboard.press('Enter')
+    await expect(editor.getByTestId('tag-ref-chip')).toHaveText('work')
+
+    // The pick's own save, once typing pauses.
+    await expect.poll(() => stored(page, blockId), { timeout: 8000 }).toMatch(tagged)
+    await page.keyboard.press('Escape')
+    await openGettingStarted(page)
+    expect(await stored(page, blockId)).toMatch(tagged)
+  })
+
+  test('the window hidden in the middle of typing keeps a draft, and typing goes on from it', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await waitForBoot(page)
+    await ipc(page, 'edit_block', { blockId: SEED_GS_1, toText: 'note' })
+    await openGettingStarted(page)
+    const editor = await focusBlockById(page, SEED_GS_1)
+    await editor.press('End')
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    // A key every 600 ms: the text's own save (700 ms idle) never runs, and past 5 s of that the
+    // draft row is written.
+    for (const key of ' typed on') {
+      await page.keyboard.type(key)
+      await page.clock.runFor(600)
+    }
+    await page.keyboard.type('!')
+    await page.clock.runFor(1)
+    const drafts = () => ipc<Array<{ block_id: string; content: string }>>(page, 'list_drafts', {})
+    await expect.poll(drafts).toEqual([expect.objectContaining({ content: 'note typed on!' })])
+    await page.keyboard.type('?')
+
+    await setVisibility(page, 'hidden')
+    // What a kill in the background leaves for the next start to recover.
+    await expect
+      .poll(drafts)
+      .toEqual([expect.objectContaining({ block_id: SEED_GS_1, content: 'note typed on!?' })])
+    await setVisibility(page, 'visible')
+    await page.keyboard.type('.')
+    await page.clock.runFor(700)
+
+    await expect.poll(() => stored(page, SEED_GS_1)).toBe('note typed on!?.')
+    await page.keyboard.press('Escape')
+    await openGettingStarted(page)
+    expect(await stored(page, SEED_GS_1)).toBe('note typed on!?.')
+  })
+})
+
 test.describe('Editor lifecycle on touch @editor @mobile @pages', () => {
   test.use(pixel7)
 

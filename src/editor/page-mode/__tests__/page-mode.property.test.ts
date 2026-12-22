@@ -7,8 +7,8 @@
  * cleared, a `- ` or `1. ` list prefix typed at a block's start, and
  * undo, Enter and Backspace on list blocks among them, each step perhaps
  * followed by a peer's change (an edit, or a block created, moved or deleted) brought in
- * as a reload does, and perhaps by a save whose commands fail before a clean
- * one. A step may instead be one where the backend refuses by content the
+ * as a reload does, at once or only after a save that ran without knowing of
+ * it (`late`), and perhaps by a save whose commands fail before a clean one. A step may instead be one where the backend refuses by content the
  * creates of some blocks (a pasted link to another space's page): the save
  * goes on without them and what depends on them, and the next clean save
  * writes what was held. No save, clean or not, takes a block the document
@@ -45,6 +45,9 @@
  *   edited here; a block a peer created stays; a block a peer deleted stays
  *   deleted (text edited here into it lives on under a new id); a block a peer
  *   moved, while only text changed here, stays under the parent it was moved to.
+ *   Of a change brought in late, a created block is kept from the reload on
+ *   (the save before it may have deleted its parent), and a deleted one stays
+ *   deleted unless that save restored a block under it.
  *
  * The backend is `src/lib/tauri-mock`, the conformance-pinned stand-in for the
  * real one, driven through its own command handlers. It accepts a create of an
@@ -382,6 +385,8 @@ const stepArb = fc.record({
   peer: fc.option(peerArb, { freq: 3 }),
   failures: fc.option(fc.integer({ min: 1, max: 0xffff }), { freq: 4 }),
   refuse: fc.integer({ min: 0, max: 3 }).map((n) => n === 0),
+  /** The peer's change is brought in only after a save. */
+  late: fc.integer({ min: 0, max: 3 }).map((n) => n === 0),
 })
 type Step = typeof stepArb extends fc.Arbitrary<infer T> ? T : never
 
@@ -401,9 +406,12 @@ const B2 = blockId(2)
  * cut text came back under a new one (`restoredIds` in `page-block-ids.ts`).
  * And a task marker typed in a bullet block, or in the bullet block Enter made:
  * the task's commit takes the list style off, and the page brought in
- * after it shows none.
+ * after it shows none. And a block a peer created before an undo's restore
+ * read the page, brought in after it: the next save deleted it.
  */
-const EXAMPLES: Array<[Row[], Array<Omit<Step, 'refuse'> & { refuse?: boolean }>]> = [
+const EXAMPLES: Array<
+  [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
+> = [
   [
     [
       [B1, 0, ''],
@@ -545,6 +553,21 @@ const EXAMPLES: Array<[Row[], Array<Omit<Step, 'refuse'> & { refuse?: boolean }>
         peer: null,
         failures: null,
         refuse: true,
+      },
+    ],
+  ],
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'beta'],
+    ],
+    [
+      { action: { kind: 'backspace', block: 1 }, peer: null, failures: null },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'create', parent: 0, at: 0, text: 'peer ' },
+        failures: null,
+        late: true,
       },
     ],
   ],
@@ -827,10 +850,7 @@ type PeerMark =
   | { kind: 'deleted'; id: string }
   | { kind: 'moved'; id: string; parent: string }
 
-/**
- * Make `change` as a peer, then bring the page in as a reload does; resolves
- * what the change left, if anything is the peer's to keep.
- */
+/** Make `change` as a peer; resolves what it left, if anything is the peer's to keep. */
 function peerChange(
   page: MockPage,
   ed: Editor,
@@ -838,7 +858,6 @@ function peerChange(
   change: PeerChange,
   textOnly: boolean,
   nextId: () => string,
-  mintKept: () => string,
 ): PeerMark | null {
   const rows = page.rows()
   const ids = rows.map((row) => row.id)
@@ -889,7 +908,27 @@ function peerChange(
       if (textOnly) mark = { kind: 'moved', id, parent }
     }
   }
+  return mark
+}
+
+/**
+ * Bring the page in as a reload does; resolves `mark` as it is to be kept from
+ * here on. `late`: a save ran since the change, which may have deleted a block
+ * the peer created (with its parent) or restored one the peer deleted (with a
+ * block under it), before page mode knew of either.
+ */
+function bringIn(
+  page: MockPage,
+  ed: Editor,
+  save: PageSaveState,
+  mark: PeerMark | null,
+  late: boolean,
+  mintKept: () => string,
+): PeerMark | null {
+  const live = new Set(page.rows().map((row) => row.id))
   applyRemote(ed.view, save, page.rows(), mintKept)
+  if (late && mark?.kind === 'created' && !live.has(mark.id)) return null
+  if (late && mark?.kind === 'deleted' && live.has(mark.id)) return null
   if (mark?.kind === 'text') {
     const shown = nodeById(ed.state.doc, mark.id)
     expect(shown === null ? null : markdownOf(shown)).toBe(serialize(parse(mark.markdown)))
@@ -1257,7 +1296,7 @@ describe('page mode against the mock backend', () => {
           const props = new Map<string, string>()
           const loaded = trackLoaded(ed)
 
-          for (const [stepIndex, { action, peer, failures, refuse }] of steps.entries()) {
+          for (const [stepIndex, { action, peer, failures, refuse, late }] of steps.entries()) {
             // The last step is clean, so every run ends with the held writes written.
             const refusing = refuse && stepIndex < steps.length - 1
             const before = idsOf(ed.state.doc)
@@ -1278,9 +1317,12 @@ describe('page mode against the mock backend', () => {
             // Not a peer's edit while a change here is held back: the local one can win, and an undo
             // of it back to the text last saved leaves the peer's in the backend alone until the
             // next reload. Holding makes that wait long; it is no part of what a hold does.
-            if (peer !== null && (peer.kind !== 'edit' || !(held || refusing))) {
-              const textOnly = action.kind === 'type'
-              const mark = peerChange(page, ed, save, peer, textOnly, nextPeerId, mintKept)
+            const changed = peer !== null && (peer.kind !== 'edit' || !(held || refusing))
+            const made = changed
+              ? peerChange(page, ed, save, peer, action.kind === 'type', nextPeerId)
+              : null
+            const bringPeerIn = (): void => {
+              const mark = bringIn(page, ed, save, made, late, mintKept)
               // Where both sides changed the same text of a block the local change wins at the
               // next save, so a peer's change made while writes are held back is not one to keep.
               if (mark !== null && !held && !refusing) {
@@ -1288,6 +1330,7 @@ describe('page mode against the mock backend', () => {
               }
               for (const id of idsOf(ed.state.doc)) seen.add(id)
             }
+            if (changed && !late) bringPeerIn()
 
             // A block given a style is created even if empty, as the editor's `afterSave` keeps it.
             for (const { id } of writes) save.keep.add(id)
@@ -1304,13 +1347,19 @@ describe('page mode against the mock backend', () => {
               await saveChecked()
               page.failWith(null)
             }
-            let result = await saveChecked()
-            if (result.error !== undefined) {
+            const saveAsEditor = async (): Promise<Awaited<ReturnType<typeof savePage>>> => {
+              const first = await saveChecked()
+              if (first.error === undefined) return first
               // As the editor does: read the page again, bring it in, save once more.
-              const { failed } = result
+              const { failed } = first
               const refused = failed?.kind === 'create' || failed?.kind === 'restore'
               applyRemote(ed.view, save, page.rows(), mintKept, new Set(refused ? [failed.id] : []))
-              result = await saveChecked()
+              return saveChecked()
+            }
+            let result = await saveAsEditor()
+            if (changed && late) {
+              bringPeerIn()
+              result = await saveAsEditor()
             }
             held = refusing
             if (refusing) {
@@ -1362,7 +1411,7 @@ describe('page mode against the mock backend', () => {
         numRuns: EXAMPLES.length + 50,
         examples: EXAMPLES.map(([rows, steps]): [Row[], Step[]] => [
           rows,
-          steps.map((step) => ({ refuse: false, ...step })),
+          steps.map((step) => ({ refuse: false, late: false, ...step })),
         ]),
       },
     )
