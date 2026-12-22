@@ -1,4 +1,4 @@
-# Session 4959 — typed text is not lost to a failed save, a slow overlay or the welcome dialog
+# Session 4960 — typed text is not lost to a failed save, a slow overlay or the welcome dialog
 
 Three ways typed text went missing, from a maintainer's working note with no issue behind it.
 
