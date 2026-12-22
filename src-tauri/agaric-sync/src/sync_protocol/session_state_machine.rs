@@ -2643,6 +2643,102 @@ mod tests {
         assert_eq!(rows, 0, "the purge reached SQL by the session's end");
     }
 
+    /// A block written on a page while its purge waited is kept by the sweep
+    /// that ends the pull. The session counts it with the purged blocks, and
+    /// hands it to the host as changed, so the screen is refreshed for a sweep
+    /// that kept more than it purged.
+    #[tokio::test]
+    async fn a_pull_whose_sweep_keeps_a_block_counts_it_and_fans_it_out() {
+        use agaric_engine::loro::shared::LoroState;
+
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        let local_state = Arc::new(LoroState::new());
+        let peer_state = LoroState::new();
+        seed_spaces(&local_state, "DEV_LOCAL");
+        seed_spaces(&peer_state, "DEV_PEER");
+        let (page, written) = ("01HZ0000000000000000PAGE58", "01HZ00000000000000WRITTEN58");
+        let steps = ["01HZ00000000000000STEP0A58", "01HZ00000000000000STEP0B58"];
+        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        // The kept page goes to the space of the page it replaces.
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'space', ?1)",
+            "INSERT INTO spaces (id) VALUES (?1)",
+        ] {
+            sqlx::query(sql)
+                .bind(TWO_SPACES[0])
+                .execute(&pool)
+                .await
+                .expect("register the space");
+        }
+        {
+            let mut guard = peer_state
+                .registry
+                .for_space(&space, "DEV_PEER")
+                .expect("peer engine");
+            let engine = guard.engine_mut();
+            engine
+                .apply_create_block(page, "page", "Plan", None, 0)
+                .expect("page");
+            for step in steps {
+                engine
+                    .apply_create_block(step, "content", "step", Some(page), 0)
+                    .expect("step");
+            }
+        }
+        pull_from(&pool, &local_state, &peer_state).await;
+        peer_state
+            .registry
+            .for_space(&space, "DEV_PEER")
+            .expect("peer engine")
+            .engine_mut()
+            .apply_purge_block(page)
+            .expect("the peer purges the page");
+        let mut pull = open_pull(&pool, &local_state, &peer_state).await;
+        pull.deliver_next().await;
+        // A local create that reached SQL alone, as one under a page no
+        // engine holds does.
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, page_id, position, space_id) \
+             SELECT ?1, 'content', 'written since', id, id, 9, space_id FROM blocks WHERE id = ?2",
+        )
+        .bind(written)
+        .bind(page)
+        .execute(&pool)
+        .await
+        .expect("write under the page awaiting its purge");
+
+        pull.deliver_rest().await;
+
+        let kept_page: String = sqlx::query_scalar(
+            "SELECT parent_id FROM blocks WHERE id = ? AND deleted_at IS NOT NULL",
+        )
+        .bind(written)
+        .fetch_one(&pool)
+        .await
+        .expect("the written block is in the Trash under its kept page");
+        let mut kept = vec![written, kept_page.as_str()];
+        kept.sort_unstable();
+        let rebuilds = pull.host.inbound_rebuilds();
+        let last = rebuilds.last().expect("the sweep fans out");
+        let mut changed: Vec<&str> = last
+            .changed_blocks
+            .iter()
+            .map(agaric_core::ulid::BlockId::as_str)
+            .collect();
+        changed.sort_unstable();
+        let mut purged: Vec<&str> = last
+            .purged_blocks
+            .iter()
+            .map(agaric_core::ulid::BlockId::as_str)
+            .collect();
+        purged.sort_unstable();
+        assert_eq!(
+            (pull.complete().1, changed, purged),
+            (Some(5), kept, vec![page, steps[0], steps[1]]),
+            "three blocks purged, and the written block and its kept page changed"
+        );
+    }
+
     /// Pulls from two peers run at the same time. The one that ends
     /// first must not purge what the other deferred and is about to claim,
     /// and the one that ends last purges whatever nobody claimed.

@@ -1704,8 +1704,10 @@ async fn sweep_under_the_lock(
     )
     .execute(&mut **tx)
     .await?;
-    // After the purge, so the seed reads no row it took. Dropped unarmed on
-    // an error, which rewinds the engines with the transaction.
+    // After the purge, so the seed reads no row it took. Dropped still armed
+    // on an error, which rewinds the engines with the transaction. A seed
+    // that fails here fails the whole sweep: the purge above is in this
+    // transaction, which can no longer keep one page back.
     let log = RevertLog::new();
     let engine_writes = RevertScope::arm_log(&log);
     let mut kept = Vec::with_capacity(rescued.kept.len());
