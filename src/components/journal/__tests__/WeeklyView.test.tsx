@@ -313,10 +313,10 @@ describe('WeeklyView — the week’s open tasks (#7591)', () => {
     return () => vi.useRealTimers()
   })
 
-  const task = (id: string, due: string | null, page = 'OTHER') =>
+  const task = (content: string, due: string | null, page = 'OTHER') =>
     makeBlock({
-      id,
-      content: id,
+      id: content.toUpperCase().replaceAll(/\W/g, '_'),
+      content,
       todo_state: 'TODO',
       due_date: due,
       scheduled_date: null,
