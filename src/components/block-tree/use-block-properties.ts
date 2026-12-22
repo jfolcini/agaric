@@ -78,7 +78,8 @@ export async function setBlockPriority(
   level: string,
 ): Promise<void> {
   try {
-    unwrap(await commands.setPriority(blockId, level))
+    const release = pageStore.getState().holdLoads()
+    unwrap(await commands.setPriority(blockId, level).finally(release))
     if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
     pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, priority: level } : b)),

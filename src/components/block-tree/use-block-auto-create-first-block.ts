@@ -64,6 +64,7 @@ export function useBlockAutoCreateFirstBlock({
 
     const seeding = commands
       .createBlock('content', '', rootParentId, null, requireActiveScope(spaceId), null)
+      .finally(pageStore.getState().holdLoads())
       .then(unwrap)
       .then((result): string | null => {
         const current = pageStore.getState()

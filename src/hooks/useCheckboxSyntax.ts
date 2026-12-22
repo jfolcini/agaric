@@ -55,6 +55,7 @@ export function useCheckboxSyntax({
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
       const recorded = holdUndo(rootParentId)
       setTodoState(focusedBlockId, state)
+        .finally(pageStore.getState().holdLoads())
         .then(async (set) => {
           // The state and the style it takes off are one undo entry.
           const cleared = priorTodoState === null ? await clearListStyles([focusedBlockId]) : []

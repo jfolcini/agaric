@@ -23,6 +23,7 @@
 
 import { act, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -415,6 +416,62 @@ describe('PdfViewerDialog', () => {
       )
       expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
       expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+  })
+
+  describe('closing while Save runs', () => {
+    /** The dialog in a host that closes it when asked, as every host does; Save is on its way. */
+    async function saveInHost() {
+      // Destroying the document drops the save it is writing, as pdf.js does.
+      const bytes = deferred<Uint8Array<ArrayBuffer>>()
+      mockSaveDocument.mockReturnValue(bytes.promise)
+      mockGetDocument.mockReturnValue({
+        promise: Promise.resolve(mockPdfDoc),
+        destroy: vi.fn(() => bytes.reject(new Error('Worker was terminated.'))),
+      })
+      function Host() {
+        const [open, setOpen] = useState(true)
+        return (
+          <PdfViewerDialog
+            open={open}
+            onOpenChange={setOpen}
+            fileUrl="blob:t"
+            filename="report.pdf"
+            blockId="block-1"
+            attachmentId="att-1"
+          />
+        )
+      }
+      const user = userEvent.setup()
+      render(<Host />)
+      await screen.findByTestId('pdf-save')
+      act(() => {
+        lastEventBus?.dispatch('editingstateschanged', { details: { isEmpty: false } })
+      })
+      await user.click(screen.getByTestId('pdf-save'))
+      return { bytes, user }
+    }
+
+    it('keeps the reader open until the copy is written, then closes', async () => {
+      const { bytes, user } = await saveInHost()
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      bytes.resolve(new Uint8Array([1, 2, 3]))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(mockAddAttachmentWithBytes).toHaveBeenCalledTimes(1)
+      expect(mockNotify.error).not.toHaveBeenCalled()
+    })
+
+    it('closes on Escape again once the save failed', async () => {
+      const { bytes, user } = await saveInHost()
+      bytes.reject(new Error('disk full'))
+      await waitFor(() => expect(screen.getByTestId('pdf-save')).toBeEnabled())
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 

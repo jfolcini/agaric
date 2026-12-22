@@ -107,12 +107,15 @@ export async function clearTaskStates(
   const tasks = ids.filter((id) => (blocksById.get(id)?.todo_state ?? null) !== null)
   if (tasks.length === 0) return true
   let cleared: WithOps<TodoStateBatch>
+  const release = pageStore.getState().holdLoads()
   try {
     cleared = unwrap(await commands.setTodoStateBatch(tasks, null))
   } catch (err) {
     logger.error('BlockTree', 'Failed to clear the task states of new list blocks', { ids }, err)
     notify.error(i18n.t('blockTree.setTaskStateFailed'))
     return false
+  } finally {
+    release()
   }
   if (rootParentId !== null) useUndoStore.getState().onNewAction(rootParentId, cleared.op_refs)
   const taskSet = new Set(tasks)
@@ -304,14 +307,16 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         // Serve a parked hover/focus prefetch only on the first load
         // (`generation === 1`). Every later `load()` is a reload fired
         // to show new state (sync, undo, a move), and a prefetch parked for the
-        // open page would hand it the pre-mutation snapshot.
+        // open page would hand it the pre-mutation snapshot. One that failed is
+        // no answer: the page is read as if nobody had hovered it.
+        const read = () =>
+          commands.loadPageSubtree(rootParentId, { kind: 'active', space_id: spaceId }).then(unwrap)
         const subtree = await traceInteraction(
           INTERACTIONS.PAGE_OPEN,
           () =>
-            (generation === 1 ? consumePrefetchedPageSubtree(spaceId, rootParentId) : null) ??
-            commands
-              .loadPageSubtree(rootParentId, { kind: 'active', space_id: spaceId })
-              .then(unwrap),
+            (generation === 1
+              ? consumePrefetchedPageSubtree(spaceId, rootParentId)?.catch(read)
+              : null) ?? read(),
         )
         const allBlocks = subtree.blocks
         if (get().rootParentId !== rootParentId) return
