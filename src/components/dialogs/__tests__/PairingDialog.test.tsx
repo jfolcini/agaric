@@ -2160,6 +2160,68 @@ describe('PairingDialog', () => {
       }
     })
 
+    // A device still listed here whose own side dropped the pairing: the list
+    // marks it, the user pairs again, and the session that revives the pair
+    // clears the mark. The row's id and pin never change.
+    const listedPeer = { ...newPeer, peer_id: 'peer-listed-1', endpoint_id: 'key-1' }
+
+    it('host: pairing again with a listed device that had unpaired this one reports success', async () => {
+      const onOpenChange = vi.fn()
+      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: 1_700_000_000_000 as number | null }]
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return peerRows
+        return undefined
+      })
+
+      vi.useFakeTimers()
+      try {
+        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+        expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
+
+        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null }]
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+        expect(onOpenChange).toHaveBeenCalledWith(false)
+
+        // The peer was pinned already, so no bind consumed this device's
+        // window: the close still tears it down.
+        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+        expect(countInvokes('cancel_pairing')).toBe(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('host: a listed device syncing in the background is not a pairing', async () => {
+      const onOpenChange = vi.fn()
+      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 1 }]
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return peerRows
+        return undefined
+      })
+
+      vi.useFakeTimers()
+      try {
+        render(<PairingDialog open onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+
+        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 2 }]
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        expect(toast.success).not.toHaveBeenCalled()
+        expect(onOpenChange).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     // -------------------------------------------------------------------
     // The host's QR screen is a live pairing window, exactly as
     // the joiner's wait is. Since #3610 an Esc/backdrop close genuinely

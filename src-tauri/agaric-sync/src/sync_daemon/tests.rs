@@ -2133,6 +2133,36 @@ fn spawn_scripted_responder(
     })
 }
 
+/// Play the responder for the next inbound session on `harness`: read the
+/// initiator's `HeadExchange`, send `frames` one after another without waiting
+/// on the initiator, and close the stream.
+fn spawn_unprompted_responder(
+    harness: &ServiceHarness,
+    frames: Vec<SyncMessage>,
+) -> tokio::task::JoinHandle<()> {
+    let service = harness.service.clone();
+    tokio::spawn(async move {
+        let mut session = service
+            .accept()
+            .await
+            .expect("the accept loop does not error")
+            .expect("an inbound connection is admitted")
+            .establish()
+            .await
+            .expect("the initiator opens its stream");
+        recv_sync_message(&mut session.recv)
+            .await
+            .expect("the initiator's opening frame arrives");
+        for frame in &frames {
+            send_sync_message(&mut session.send, frame)
+                .await
+                .expect("the frame is sent");
+        }
+        session.send.finish().expect("the stream closes");
+        session.conn.closed().await;
+    })
+}
+
 /// One `try_sync_with_peer` against a scripted responder on `harness`; the
 /// initiator's events and the failures it booked against `peer_ref`'s peer.
 async fn dial_scripted_responder(
@@ -2406,6 +2436,59 @@ async fn a_snapshot_that_forks_this_devices_own_history_is_coded_6523() {
         "the text, which keys the once-per-streak report, carries no counter"
     );
     assert_eq!(failures, 1, "and booked like any failure");
+}
+
+/// A session whose peer goes away after one space was imported says what it
+/// imported: no `Complete` names it, and the next session finds nothing new
+/// to report.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_that_fails_after_importing_says_what_it_imported() {
+    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::registry::LoroEngineRegistry;
+    use agaric_store::space::SpaceId;
+
+    const PEER: &str = "RESP_GONE_MID_STREAM";
+    const PAGE: &str = "01HZ0000000000000000PAGE91";
+    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let peer_registry = LoroEngineRegistry::new();
+    let bytes = {
+        let mut held = peer_registry.for_space(&space, PEER).expect("for_space");
+        let engine = held.engine_mut();
+        engine
+            .apply_create_block(PAGE, "page", "Plan", None, 0)
+            .expect("create");
+        engine.export_snapshot().expect("export")
+    };
+    let first_space_of_several = SyncMessage::LoroSync {
+        msg: LoroSyncMessage::Snapshot {
+            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
+            space_id: space,
+            bytes,
+        },
+        is_last: false,
+    };
+    // More spaces were to follow, and the peer closes or gives up instead.
+    let gives_up = SyncMessage::Error {
+        message: "gave up".into(),
+    };
+    let harness = ServiceHarness::new().await;
+    for rest in [vec![], vec![gives_up]] {
+        let (pool, _dir) = test_pool().await;
+        let materializer = Materializer::new(pool.clone());
+        let mut frames = vec![first_space_of_several.clone()];
+        frames.extend(rest);
+        let responder = spawn_unprompted_responder(&harness, frames);
+        let (events, failures) =
+            dial_responder_from(&harness, responder, make_peer_ref(PEER), pool, materializer).await;
+
+        assert_eq!(failures, 1, "the session failed, got {events:?}");
+        let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
+        assert_eq!(
+            imported,
+            vec![(PEER, &[PAGE.to_owned()][..], Some(1))],
+            "got {events:?}"
+        );
+    }
 }
 
 /// The fork above fails the same way at every retry, and the whole
@@ -13519,7 +13602,9 @@ struct PairingClaimRun4230 {
 ///   fixture: a device impersonating the victim runs as the victim.
 /// * `prebind_joiner_as` — `Some(id)` binds the joiner's key to that peer row on
 ///   the host *before* the session, which puts the responder on the BOUND branch
-///   (and leaves the host's pairing window closed, since nothing needs it).
+///   (and leaves the host's pairing window closed, since nothing needs it). The
+///   joiner then lists the host, as a device whose key a host holds does: a
+///   joiner that did not would decline a host that admits it on that key.
 ///   `None` is the pairing branch: a window is armed and no row names the key.
 /// * `expected_peer` — the id whose row the run is expected to key bookkeeping
 ///   on; its post-run row and frontier are returned for the caller to judge.
@@ -13697,9 +13782,20 @@ async fn drive_pairing_claim_4230(
         relay_url: None,
     };
     let peer = discovered_service_peer(HOST_DEV_4230, &harness);
+    let mut listed_by_joiner = Vec::new();
+    if prebind_joiner_as.is_some() {
+        peer_refs::upsert_peer_ref(&joiner_pool, HOST_DEV_4230)
+            .await
+            .unwrap();
+        listed_by_joiner.extend(
+            peer_refs::get_peer_ref(&joiner_pool, HOST_DEV_4230)
+                .await
+                .unwrap(),
+        );
+    }
     let was_cancelled = tokio::time::timeout(
         std::time::Duration::from_secs(30),
-        try_sync_with_peer(&ctx, &peer, &[], None),
+        try_sync_with_peer(&ctx, &peer, &listed_by_joiner, None),
     )
     .await
     .expect("try_sync_with_peer must finish inside its own connect budget");
@@ -15365,3 +15461,5 @@ mod endpoint_follows_network;
 mod rewound_device_6524;
 
 mod relayed_first_pair_7414;
+
+mod pairing_admission;

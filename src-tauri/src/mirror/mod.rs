@@ -572,17 +572,13 @@ impl MirrorState {
     }
 }
 
-/// Feed a completed sync's pages to the mirror, when the app runs one.
+/// Feed the pages a sync imported to the mirror, when the app runs one.
 pub fn on_sync_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: &SyncEvent) {
     use tauri::Manager;
-    if let SyncEvent::Complete {
-        changed_page_ids,
-        changed_blocks,
-        ..
-    } = event
+    if let Some((_, pages, changed)) = event.imported()
         && let Some(mirror) = app.try_state::<MirrorState>()
     {
-        mirror.note_sync(changed_page_ids, *changed_blocks);
+        mirror.note_sync(pages, changed);
     }
 }
 

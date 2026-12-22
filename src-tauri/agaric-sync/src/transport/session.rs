@@ -97,8 +97,45 @@ fn wire_err(msg: impl Into<String>) -> AppError {
 /// bytes exceed [`MAX_LORO_SYNC_PAYLOAD_SIZE`] (refused before anything is written), or
 /// the stream is closed / reset by the peer.
 pub async fn send_sync_message(send: &mut SendStream, msg: &SyncMessage) -> Result<(), AppError> {
+    send_message(send, msg, None).await
+}
+
+/// The first frame of the answering device's reply: its message, and whether
+/// the caller was admitted by the pairing passphrase proof rather than on a
+/// key the answerer already holds.
+///
+/// The word rides the frame, whichever message that is, because a reply opens
+/// with any of several and the caller must read the word before it merges
+/// one. It is a key beside the message's own: a peer that predates it ignores
+/// it, and one that never sends it reads as `None`.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct FirstReply<M> {
+    #[serde(flatten)]
+    msg: M,
+    #[serde(default)]
+    admitted_by_proof: Option<bool>,
+}
+
+/// [`send_sync_message`] for the first frame of the answering device's reply
+/// ([`FirstReply`]).
+///
+/// # Errors
+/// As [`send_sync_message`].
+pub async fn send_first_reply(
+    send: &mut SendStream,
+    msg: &SyncMessage,
+    admitted_by_proof: bool,
+) -> Result<(), AppError> {
+    send_message(send, msg, Some(admitted_by_proof)).await
+}
+
+async fn send_message(
+    send: &mut SendStream,
+    msg: &SyncMessage,
+    admitted_by_proof: Option<bool>,
+) -> Result<(), AppError> {
     let SyncMessage::LoroSync { msg, is_last } = msg else {
-        return send_frame(send, msg).await;
+        return send_json(send, msg, admitted_by_proof).await;
     };
     let (header, bytes) = LoroSyncChunkedHeader::split(msg);
     if header.size_bytes() > MAX_LORO_SYNC_PAYLOAD_SIZE {
@@ -109,14 +146,31 @@ pub async fn send_sync_message(send: &mut SendStream, msg: &SyncMessage) -> Resu
         )));
     }
     let is_last = *is_last;
-    send_frame(send, &SyncMessage::LoroSyncChunked { header, is_last }).await?;
+    let chunked = SyncMessage::LoroSyncChunked { header, is_last };
+    send_json(send, &chunked, admitted_by_proof).await?;
     send.write_all(bytes)
         .await
         .map_err(|e| wire_err(format!("write Loro bytes: {e}")))
 }
 
-async fn send_frame(send: &mut SendStream, msg: &SyncMessage) -> Result<(), AppError> {
-    let payload = serde_json::to_vec(msg).map_err(|e| wire_err(format!("serialize: {e}")))?;
+/// `msg` as one JSON frame, a [`FirstReply`] when it carries the word.
+async fn send_json(
+    send: &mut SendStream,
+    msg: &SyncMessage,
+    admitted_by_proof: Option<bool>,
+) -> Result<(), AppError> {
+    if admitted_by_proof.is_none() {
+        return send_frame(send, msg).await;
+    }
+    let first = FirstReply {
+        msg,
+        admitted_by_proof,
+    };
+    send_frame(send, &first).await
+}
+
+async fn send_frame(send: &mut SendStream, frame: &impl serde::Serialize) -> Result<(), AppError> {
+    let payload = serde_json::to_vec(frame).map_err(|e| wire_err(format!("serialize: {e}")))?;
     let len = payload.len() as u64;
     if len > MAX_FRAME_SIZE {
         return Err(wire_err(format!(
@@ -273,7 +327,32 @@ pub async fn recv_sync_message_within(
 /// exceeds [`MAX_FRAME_SIZE`] or the announced Loro bytes
 /// [`MAX_LORO_SYNC_PAYLOAD_SIZE`], or the body does not deserialise.
 pub async fn recv_sync_message(recv: &mut RecvStream) -> Result<SyncMessage, AppError> {
-    match recv_frame(recv).await? {
+    let frame = recv_frame(recv).await?;
+    with_loro_bytes(recv, frame).await
+}
+
+/// [`recv_sync_message`] for the first frame of the answering device's reply,
+/// with what it said of how it admitted this device ([`FirstReply`]).
+///
+/// # Errors
+/// As [`recv_sync_message`].
+pub async fn recv_first_reply(
+    recv: &mut RecvStream,
+) -> Result<(SyncMessage, Option<bool>), AppError> {
+    let FirstReply {
+        msg,
+        admitted_by_proof,
+    } = recv_frame(recv).await?;
+    Ok((with_loro_bytes(recv, msg).await?, admitted_by_proof))
+}
+
+/// `frame` as the message it stands for: a `LoroSyncChunked` with the Loro
+/// bytes that follow it on the stream, any other as it is.
+async fn with_loro_bytes(
+    recv: &mut RecvStream,
+    frame: SyncMessage,
+) -> Result<SyncMessage, AppError> {
+    match frame {
         SyncMessage::LoroSyncChunked { header, is_last } => {
             let bytes = read_loro_bytes(recv, header.size_bytes()).await?;
             Ok(SyncMessage::LoroSync {
@@ -308,7 +387,7 @@ async fn read_loro_bytes<R: BodyReader>(
     Ok(bytes)
 }
 
-async fn recv_frame(recv: &mut RecvStream) -> Result<SyncMessage, AppError> {
+async fn recv_frame<T: serde::de::DeserializeOwned>(recv: &mut RecvStream) -> Result<T, AppError> {
     let mut prefix = [0u8; LEN_PREFIX_BYTES];
     recv.read_exact(&mut prefix)
         .await
@@ -1046,6 +1125,54 @@ mod tests {
                 .expect("the message is received");
             assert_eq!(&got, msg, "what arrives is what was sent");
         }
+    }
+
+    /// The answering device's word crosses on the first frame of its reply,
+    /// whichever message that is. A peer that predates the word reads that
+    /// frame as it always did, and a frame from such a peer, or one with a key
+    /// from a later version, reads as saying nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_first_reply_says_how_the_caller_was_admitted() {
+        let mut pair = quic_pair().await;
+        let (send, recv) = (&mut pair.server.send, &mut pair.client.recv);
+        let openings = [
+            loro_sync(true, vec![0xff, 0x00, 0x10]),
+            SyncMessage::OpLogBatch {
+                records: Vec::new(),
+                is_last: true,
+            },
+            SyncMessage::SyncComplete {
+                last_hash: "h".to_owned(),
+            },
+            SyncMessage::ResetRequired {
+                reason: "compacted".to_owned(),
+            },
+        ];
+        for msg in &openings {
+            for said in [true, false] {
+                send_first_reply(send, msg, said).await.unwrap();
+                let got = recv_first_reply(recv).await.unwrap();
+                assert_eq!(got, (msg.clone(), Some(said)));
+
+                send_first_reply(send, msg, said).await.unwrap();
+                let read_by_an_older_peer = recv_sync_message(recv).await.unwrap();
+                assert_eq!(&read_by_an_older_peer, msg);
+            }
+            send_sync_message(send, msg).await.unwrap();
+            let sent_by_an_older_peer = recv_first_reply(recv).await.unwrap();
+            assert_eq!(sent_by_an_older_peer, (msg.clone(), None));
+        }
+
+        let from_a_later_version = serde_json::json!({
+            "type": "SyncComplete",
+            "last_hash": "h",
+            "a_key_not_yet_invented": 1,
+        });
+        send_frame(send, &from_a_later_version).await.unwrap();
+        assert_eq!(
+            recv_first_reply(recv).await.unwrap(),
+            (openings[2].clone(), None)
+        );
     }
 
     /// A stream that ends inside the Loro bytes is an error, never a short `LoroSync`.

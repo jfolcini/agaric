@@ -216,6 +216,39 @@ pub enum SyncEvent {
     /// device that the purging device had never received (#6561). They are in
     /// the Trash instead, under one page per title here.
     LocalTextKept { page_titles: Vec<String> },
+    /// A session that imported and then failed: what it changed is in, and no
+    /// [`Self::Complete`] follows to say so. For the backend's listeners
+    /// ([`Self::imported`]); open views hear through `blocks:changed`.
+    ImportedBeforeFailing {
+        remote_device_id: String,
+        changed_page_ids: Vec<String>,
+        /// As [`Self::Complete`]'s: `None` is the snapshot catch-up's
+        /// "changed, count unknown".
+        changed_blocks: Option<usize>,
+    },
+}
+
+impl SyncEvent {
+    /// What the session this event ends brought in: the peer, the pages it
+    /// touched and [`Self::Complete`]'s `changed_blocks`. `None` for an event
+    /// that ends no importing session.
+    #[must_use]
+    pub fn imported(&self) -> Option<(&str, &[String], Option<usize>)> {
+        match self {
+            Self::Complete {
+                remote_device_id,
+                changed_page_ids,
+                changed_blocks,
+                ..
+            }
+            | Self::ImportedBeforeFailing {
+                remote_device_id,
+                changed_page_ids,
+                changed_blocks,
+            } => Some((remote_device_id, changed_page_ids, *changed_blocks)),
+            _ => None,
+        }
+    }
 }
 
 /// A [`SyncEvent::Error`] the frontend explains in its own words (#5728).

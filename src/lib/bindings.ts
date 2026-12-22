@@ -5437,7 +5437,18 @@ reason_key: string | null } |
  *  device that the purging device had never received (#6561). They are in
  *  the Trash instead, under one page per title here.
  */
-{ type: "local_text_kept"; page_titles: string[] };
+{ type: "local_text_kept"; page_titles: string[] } | 
+/**
+ *  A session that imported and then failed: what it changed is in, and no
+ *  [`Self::Complete`] follows to say so. For the backend's listeners
+ *  ([`Self::imported`]); open views hear through `blocks:changed`.
+ */
+{ type: "imported_before_failing"; remote_device_id: string; changed_page_ids: string[]; 
+/**
+ *  As [`Self::Complete`]'s: `None` is the snapshot catch-up's
+ *  "changed, count unknown".
+ */
+changed_blocks: number | null };
 
 /**
  *  Streaming progress payload carried over the sync channel.

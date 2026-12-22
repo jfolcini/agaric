@@ -68,7 +68,9 @@ use agaric_core::error::AppError;
 
 use crate::sync_constants::{CANCEL_POLL_INTERVAL, HANDSHAKE_TIMEOUT};
 use crate::sync_protocol::{SyncMessage, SyncOrchestrator, SyncState};
-use crate::transport::session::{RECV_TIMEOUT, recv_sync_message, send_sync_message};
+use crate::transport::session::{
+    RECV_TIMEOUT, recv_first_reply, recv_sync_message, send_first_reply, send_sync_message,
+};
 
 /// Which end of a session this side drives, and — for the responder — the frame it has
 /// already been handed.
@@ -102,6 +104,10 @@ pub enum Role {
         /// The peer's first frame. [`run_session`] dispatches this before its first
         /// receive, so whatever authorization the caller owes has already run.
         opening: SyncMessage,
+        /// Whether that authorization was the pairing passphrase proof, and not
+        /// a key this device already holds: the first frame of the reply says
+        /// so ([`send_first_reply`]).
+        admitted_by_proof: bool,
     },
 }
 
@@ -299,7 +305,27 @@ pub async fn run_session(
     cancel: Option<&AtomicBool>,
     limits: SessionLimits,
 ) -> Result<SessionEnd, AppError> {
+    let end = drive_to_terminal(role, orch, send, recv, cancel, limits).await;
+    let failed = match &end {
+        Ok(end) => matches!(end.state, SyncState::Failed(_)),
+        Err(_) => true,
+    };
+    if failed {
+        orch.report_imported_before_failing();
+    }
+    end
+}
+
+async fn drive_to_terminal(
+    role: Role,
+    orch: &mut SyncOrchestrator,
+    send: &mut SendStream,
+    recv: &mut RecvStream,
+    cancel: Option<&AtomicBool>,
+    limits: SessionLimits,
+) -> Result<SessionEnd, AppError> {
     let mut spoke_last = false;
+    let mut awaits_first_reply = role == Role::Initiator;
 
     match role {
         Role::Initiator => {
@@ -307,7 +333,10 @@ pub async fn run_session(
             send_sync_message(send, &opening).await?;
             spoke_last = true;
         }
-        Role::Responder { opening } => {
+        Role::Responder {
+            opening,
+            admitted_by_proof,
+        } => {
             // The caller received this frame and authorized it. Dispatching it here
             // rather than receiving it here is what makes an unauthorized opening frame
             // unable to reach `handle_message` at all — see [`Role`].
@@ -317,12 +346,15 @@ pub async fn run_session(
             // soft-deleted read and VV decodes, all while holding a responder permit
             // and the per-peer lock.
             let reply = dispatch_within(limits.dispatch, orch.handle_message(opening)).await?;
-            if let Some(reply) = reply {
-                send_sync_message(send, &reply).await?;
-                spoke_last = true;
-            }
-            while let Some(queued) = orch.next_message() {
-                send_sync_message(send, &queued).await?;
+            let mut first = Some(admitted_by_proof);
+            let answers = reply
+                .into_iter()
+                .chain(std::iter::from_fn(|| orch.next_message()));
+            for answer in answers {
+                match first.take() {
+                    Some(by_proof) => send_first_reply(send, &answer, by_proof).await?,
+                    None => send_sync_message(send, &answer).await?,
+                }
                 spoke_last = true;
             }
         }
@@ -338,18 +370,30 @@ pub async fn run_session(
         // cancel-ownership proof on this exact `AtomicBool` and on `SeqCst`, and a
         // second representation bridged to it could fail as a cancel that silently
         // does not land.
-        let receive = tokio::time::timeout(limits.recv, recv_sync_message(recv));
+        let first_reply = std::mem::take(&mut awaits_first_reply);
+        let receive = tokio::time::timeout(limits.recv, async {
+            if first_reply {
+                recv_first_reply(recv).await
+            } else {
+                recv_sync_message(recv).await.map(|msg| (msg, None))
+            }
+        });
         let Some(received) = unless_cancelled(cancel, receive).await else {
             return Err(AppError::InvalidOperation(
                 "[transport::driver] session cancelled".to_owned(),
             ));
         };
-        let incoming = received.map_err(|_| {
+        let (incoming, admitted_by_proof) = received.map_err(|_| {
             AppError::InvalidOperation(format!(
                 "[transport::driver] peer sent nothing for {}s",
                 limits.recv.as_secs()
             ))
         })??;
+        // Before the frame is dispatched, so a reply this device declines is
+        // one it has merged nothing of.
+        if first_reply {
+            orch.accept_admission(admitted_by_proof)?;
+        }
 
         let reply = dispatch_within(limits.dispatch, orch.handle_message(incoming)).await?;
         spoke_last = false;
@@ -574,6 +618,7 @@ mod tests {
                         opening: SyncMessage::ResetRequired {
                             reason: "handed in by the caller, not read off the wire".to_owned(),
                         },
+                        admitted_by_proof: false,
                     },
                     &mut orch,
                     &mut send,
@@ -668,7 +713,10 @@ mod tests {
                     .expect("the initiator's opening frame arrives");
 
                 let end = run_session(
-                    Role::Responder { opening },
+                    Role::Responder {
+                        opening,
+                        admitted_by_proof: false,
+                    },
                     &mut orch,
                     &mut send,
                     &mut recv,
