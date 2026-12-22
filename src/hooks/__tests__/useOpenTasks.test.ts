@@ -141,6 +141,13 @@ describe('useOpenTasks', () => {
     await waitFor(() => expect(result.current.tasks.map((task) => task.id)).toEqual(['NEW']))
   })
 
+  it('waits for nothing while no space is chosen', () => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    const { result } = renderHook(() => useOpenTasks(true))
+    expect(vi.mocked(invoke)).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ tasks: [], loading: false, failed: false })
+  })
+
   it('is not loading once disabled in the middle of a read', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({ query_by_property: () => new Promise(() => {}) }),

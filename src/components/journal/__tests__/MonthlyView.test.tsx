@@ -494,6 +494,8 @@ describe('MonthlyView', () => {
       const call = { id: 'TASK', text: 'Call Ana', state: 'DOING', late: true }
       await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call]))
       expect(detailOf('2025-01-14').tasks).toEqual([call])
+      // Nothing is left of counts that are not in yet.
+      expect(detailOf('2025-01-14').otherCounts).toEqual({})
       expect(detailOf('2025-01-15').tasks).toEqual([
         { id: 'BLANK', text: 'Untitled', state: 'TODO', late: false },
       ])
