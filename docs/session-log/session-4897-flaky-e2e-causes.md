@@ -11,6 +11,7 @@ Went through the runs of `ci.yml`, `e2e-tauri-weekly.yml` and `scheduled-deep-ch
 - **A pull lost between two devices** (`sync-two-device.e2e.ts`, found while repeating it). The test peer asks once; a request that lands while it serves the app is dropped with no backoff. The peer now asks again when its pull has not started within a second and no session is open.
 - **A restart that ends the page before the click is answered** (`snapshot-restore.e2e.ts`, found the same way). The app exits on the click, so WebDriver can lose its reply. `clickToRestart` takes that one error as the restart it is.
 - **Rust tests that lean on the clock**, found by reading: the failed-snapshot test read the date twice, so midnight between made it a new day; `undo_page_group_needs_no_second_writer_6976` tied its edit with its creates when all landed in one millisecond; `prev_edit_uses_latest_op…` slept 2 ms to keep two stamps apart and now orders by `seq`; the #5712 pull test slept 100 ms for nothing. `acquire_logged` had no caller but its own timing test, so both are gone.
+- **A double tap slower than a double tap** (`CanvasView.edit.test.tsx`, *a finger's double tap on a card's text…*, once on a loaded machine). The two taps ran on the real clock, so a first tap that rendered for over 300 ms made them two. Both taps now land at one pinned time, in `CanvasView.touch.test.tsx` as well.
 
 `e2e/coverage-map.json` is the artifact of run 50793122008: that lane is red until the committed map holds the two specs added on 2026-12-21.
 
@@ -24,6 +25,7 @@ Went through the runs of `ci.yml`, `e2e-tauri-weekly.yml` and `scheduled-deep-ch
 - The old peer against a *Sync now* pressed on both sides at once: the pull never comes. The new one gets through 20 of 20, a lost pull about 1.5 s late.
 - The old `snapshot-restore.e2e.ts` under seven busy loops: 1 of 12 fails with `session deleted because of page crash or hang`. The new one passes 12 of 12, four of which lost the reply.
 - The snapshot test with its second tick a day later, and the undo test with its edit's stamp tied to the creates': both red.
+- The old double-tap tests with 350 ms between the taps: no editor opens, in either file. The new ones pass with the same 350 ms.
 
 ## Traps
 
