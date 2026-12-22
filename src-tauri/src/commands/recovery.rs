@@ -1,4 +1,4 @@
-//! Boot-recovery status command.
+//! Boot-recovery status command, and why a boot that failed did.
 //!
 //! `recover_at_boot`'s boot-time op-log replay can fail wholesale (a corrupted
 //! `op_log`, a stuck foreground queue, or the multi-device hard-abort).
@@ -36,9 +36,46 @@ pub async fn get_recovery_status(
     Ok(guard.clone())
 }
 
+/// Why boot failed, kept for the web view on a platform with no native
+/// dialog to show it: a phone, where a process that exits takes the window
+/// with it and leaves nothing on screen.
+pub struct BootFailure(pub String);
+
+/// Tauri command: why the backend failed to start; `null` while it is
+/// starting and once it has started.
+///
+/// Reads no other state, so it answers while every command that needs the
+/// vault is still refused: the frontend asks it between those refusals, and
+/// shows the answer in place of waiting on a start that has already failed.
+#[tauri::command]
+#[specta::specta]
+#[tracing::instrument(skip_all, err(level = "info"))]
+pub fn get_boot_failure<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<Option<String>, AppError> {
+    use tauri::Manager;
+    Ok(app
+        .try_state::<BootFailure>()
+        .map(|failure| failure.0.clone()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_boot_failure_is_null_until_one_is_kept_then_its_text() {
+        use tauri::Manager;
+        let app = tauri::test::mock_app();
+        assert_eq!(get_boot_failure(app.handle().clone()).unwrap(), None);
+
+        app.manage(BootFailure("the vault is too old".to_owned()));
+
+        assert_eq!(
+            get_boot_failure(app.handle().clone()).unwrap().as_deref(),
+            Some("the vault is too old")
+        );
+    }
 
     #[test]
     fn status_state_round_trips_degraded() {
@@ -46,6 +83,7 @@ mod tests {
             degraded: true,
             replay_errors: vec!["replay aborted: boom".to_string()],
             sync_quarantined_this_boot: 0,
+            restore_given_up: None,
         }));
         let got = state.0.lock().unwrap().clone();
         assert!(got.degraded);

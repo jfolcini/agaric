@@ -43,6 +43,9 @@ import { useBootStore } from '@/stores/boot'
 /** No-op boot function to prevent the useEffect from transitioning state. */
 const noopBoot = vi.fn(async () => {})
 
+/** The store's own `boot`, for a test that runs after one that swapped in the no-op. */
+const realBoot = useBootStore.getState().boot
+
 beforeEach(() => {
   vi.clearAllMocks()
   useBootStore.setState({ state: 'booting', error: null })
@@ -81,6 +84,89 @@ describe('BootGate', () => {
 
     expect(screen.getByText(/Starting Agaric/)).toBeInTheDocument()
     expect(screen.getByTestId('loader-icon')).toBeInTheDocument()
+    expect(screen.queryByText('App content')).not.toBeInTheDocument()
+  })
+
+  it('a start still going after 3 seconds says the notes are being made ready and to keep Agaric open', () => {
+    vi.useFakeTimers()
+    try {
+      useBootStore.setState({ state: 'booting', error: null, boot: noopBoot })
+      render(
+        <BootGate>
+          <p>App content</p>
+        </BootGate>,
+      )
+
+      act(() => {
+        vi.advanceTimersByTime(2_999)
+      })
+      expect(screen.getByText(/Starting Agaric/)).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(screen.queryByText(/Starting Agaric/)).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Getting your notes ready… After an update this can take a few minutes. Keep Agaric open.',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a retry after a quick failure starts over: the plain text first, then the slow one 3 seconds in', () => {
+    vi.useFakeTimers()
+    try {
+      useBootStore.setState({ state: 'booting', error: null, boot: noopBoot })
+      render(
+        <BootGate>
+          <p>App content</p>
+        </BootGate>,
+      )
+      act(() => {
+        vi.advanceTimersByTime(1_000)
+        useBootStore.setState({ state: 'error', error: 'database is locked' })
+      })
+      act(() => {
+        vi.advanceTimersByTime(3_000)
+        useBootStore.setState({ state: 'booting', error: null })
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Starting Agaric')
+
+      act(() => {
+        vi.advanceTimersByTime(3_000)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Getting your notes ready')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a backend that failed to start shows why, in place of waiting on it', async () => {
+    useBootStore.setState({ boot: realBoot })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        list_spaces: () =>
+          Promise.reject(
+            'state not managed for field `pool` on command `list_spaces`. You must call `.manage()` before using this command',
+          ),
+        get_boot_failure: () =>
+          "Invalid operation: This vault's database is at version 47. The vault was not changed.",
+      }),
+    )
+
+    render(
+      <BootGate>
+        <p>App content</p>
+      </BootGate>,
+    )
+
+    const failure = await screen.findByRole('alert')
+    expect(failure).toHaveTextContent('Failed to start')
+    expect(failure).toHaveTextContent(
+      "This vault's database is at version 47. The vault was not changed.",
+    )
+    expect(failure).not.toHaveTextContent('Invalid operation')
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
   })
 

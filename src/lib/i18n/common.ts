@@ -11,6 +11,11 @@ export const common: Record<string, string> = {
   // and the heading of the error screen shown when startup fails.
   'boot.starting': 'Starting Agaric\u2026',
   'boot.failedToStart': 'Failed to start',
+  // Translators: replaces "Starting Agaric…" on the same screen when the start takes more than a
+  // few seconds, which happens after an update while the notes are backed up and converted.
+  // Calm, and it must ask the person not to close the app.
+  'boot.preparingNotes':
+    'Getting your notes ready\u2026 After an update this can take a few minutes. Keep Agaric open.',
 
   // Translators: toast (brief pop-up) at startup: unsaved typing from before the app last closed
   // was recovered; {{count}} = number of recovered drafts.
@@ -39,6 +44,12 @@ export const common: Record<string, string> = {
     '{{count}} change from another device could not be applied. It has been kept, not lost.',
   'boot.syncQuarantinedBody_other':
     '{{count}} changes from another device could not be applied. They have been kept, not lost.',
+
+  // Translators: warning toast after a start, which stays until closed. The person pressed
+  // Restore in Settings › Data, Agaric restarted, and the snapshot (a daily copy of the notes)
+  // could not be put back. {{reason}} = the error, in English; {{snapshot}} = the file's path.
+  'boot.restoreGivenUp':
+    'The snapshot was not restored, and your notes are as they were. What stopped it: {{reason}}. The snapshot: {{snapshot}}',
 
   // Translators: error message on the BootGate startup-error screen, under "Failed to start".
   // A space is a separate set of pages, such as "Personal" or "Work".

@@ -8,6 +8,13 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useBootStore } from '@/stores/boot'
 
+/**
+ * How long a start may take before the screen says the notes are being made
+ * ready and asks to keep the app open: a start that long is a backend that
+ * is still backing up and updating the notes, which closing only restarts.
+ */
+const SLOW_START_MS = 3_000
+
 export function BootGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const { state, error, boot } = useBootStore(
@@ -16,6 +23,13 @@ export function BootGate({ children }: { children: React.ReactNode }) {
   const [retrying, setRetrying] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [slowStart, setSlowStart] = useState(false)
+
+  useEffect(() => {
+    if (state !== 'booting') return undefined
+    const id = setTimeout(() => setSlowStart(true), SLOW_START_MS)
+    return () => clearTimeout(id)
+  }, [state])
 
   const diagnostics = useMemo(() => {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'n/a'
@@ -53,7 +67,9 @@ export function BootGate({ children }: { children: React.ReactNode }) {
         role="status"
       >
         <Spinner size="xl" className="text-muted-foreground" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">{t('boot.starting')}</p>
+        <p className="max-w-sm px-4 text-center text-sm text-muted-foreground">
+          {t(slowStart ? 'boot.preparingNotes' : 'boot.starting')}
+        </p>
       </div>
     )
   }
