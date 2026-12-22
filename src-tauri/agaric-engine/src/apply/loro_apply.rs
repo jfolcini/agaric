@@ -1329,17 +1329,18 @@ pub async fn apply_delete_block_via_loro(
 /// may differ from the requested one (a cyclic/unknown-parent move keeps the
 /// current parent), so the authoritative new parent is the post-apply
 /// snapshot's `parent_id`.
-type MoveEngineResult = (
+pub type MoveEngineResult = (
     crate::loro::engine::BlockSnapshot,
     Option<String>,
     Vec<String>,
     Vec<String>,
 );
 
-/// [`apply_move_block_via_loro`]'s engine scope. `None` requests the SQL-only
+/// The engine scope of [`apply_move_block_via_loro`] and of the undo of a
+/// move. `None` requests the SQL-only
 /// fallback (handled after the guard scope closes, since an `.await` cannot
 /// cross the non-`Send` `EngineGuard`).
-fn move_block_in_engine(
+pub fn move_block_in_engine(
     state: &crate::loro::shared::LoroState,
     device_id: &str,
     space_id: &agaric_store::space::SpaceId,

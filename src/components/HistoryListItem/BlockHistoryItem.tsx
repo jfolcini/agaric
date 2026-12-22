@@ -39,6 +39,7 @@ import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { entryKey } from '@/hooks/useHistorySelection'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -210,7 +211,7 @@ export function BlockHistoryItem({
     <li
       data-testid={`block-history-item-${index}`}
       data-block-history-item
-      data-seq={entry.seq}
+      data-entry-key={entryKey(entry)}
       className={cn(
         'flex flex-col gap-1.5 px-2 py-2 border-b border-border/20',
         isRestorable && 'hover:bg-accent/20',

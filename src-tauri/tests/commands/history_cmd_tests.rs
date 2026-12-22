@@ -1272,11 +1272,11 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                        AND json_extract(prior.payload, '$.key') = 'space'
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
+               AND NOT EXISTS (SELECT 1 FROM op_log r
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq)
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
-             SELECT rn, device_id, seq, created_at, 1
-             FROM ordered_ops
-             WHERE rn = ?2
+             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2
              UNION ALL
              SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
              FROM walk w
@@ -1286,8 +1286,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                AND w.count_so_far < ?4
          )
          SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
-         FROM walk
-         ORDER BY count_so_far"#;
+         FROM walk ORDER BY count_so_far"#;
 
 /// Migration 0135: the block arm seeks `idx_op_log_block_created` and the
 /// attachment arm `idx_op_log_attachment_ops`, so the enumeration, which runs
@@ -1336,6 +1335,8 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         for seek in [
             "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
+            "SEARCH r USING COVERING INDEX idx_op_log_reverses \
+             (reverses_device_id=? AND reverses_seq=?)",
         ] {
             assert!(
                 lines.iter().any(|l| l == seek),

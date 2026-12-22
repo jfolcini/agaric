@@ -25,6 +25,7 @@ import { HistoryFilterBar } from '@/components/history/HistoryFilterBar'
 import { BlockHistoryItem } from '@/components/HistoryListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
+import { entryKey } from '@/hooks/useHistorySelection'
 import { unwrap } from '@/lib/app-error'
 import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -68,9 +69,9 @@ function isRestorable(entry: HistoryEntry): boolean {
  * content is visible immediately — otherwise the on-screen block keeps its
  * stale content and the next roving-editor mount/flush would silently
  * overwrite the restore on disk (mirrors `applyContentEdit` in
- * useBlockSlashCommands/helpers.ts). Also reset the page's undo anchors via
- * `onNewAction`: restore is a new user mutation, so the positional
- * `undoDepth` and stale `redoStack` must not survive it — the contract every
+ * useBlockSlashCommands/helpers.ts). Also clear the page's redo via
+ * `onNewAction`: restore is a new user mutation, so a stale `redoStack` must
+ * not survive it — the contract every
  * other content-edit mutation honors (see `notifyUndoNewAction` in
  * page-blocks-reducers.ts). `opRefs` threads the restore edit's `op_refs` so
  * the restore itself lands as a ref-addressed entry on the page's undo stack
@@ -94,18 +95,18 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   const { t } = useTranslation()
   const [opTypeFilter, setOpTypeFilter] = useState<string | null>(null)
   // Only one row is expanded at a time (`null` ⇒ collapsed/idle). Tracked by
-  // `seq` (stable per device) instead of index so cursor pagination doesn't
-  // shuffle expansion to the wrong row when new entries are loaded.
-  const [expandedSeq, setExpandedSeq] = useState<number | null>(null)
-  const { expandedKeys, diffCache, loadingDiffs, handleToggleDiff } = useHistoryDiffToggle<number>(
-    (entry) => entry.seq,
-  )
+  // `entryKey` instead of index so cursor pagination doesn't shuffle expansion
+  // to the wrong row when new entries are loaded; `seq` alone repeats across
+  // devices.
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const { expandedKeys, diffCache, loadingDiffs, handleToggleDiff } =
+    useHistoryDiffToggle<string>(entryKey)
   const listRef = useRef<HTMLUListElement | null>(null)
   // Ref attached to the currently-expanded row's primary `Restore` button;
-  // only the row whose `seq === expandedSeq` receives it.
+  // only the row whose key is `expandedKey` receives it.
   const restoreButtonRef = useRef<HTMLButtonElement | null>(null)
   // Latched true by `handlePanelKeyDown` whenever an arrow key changes
-  // `expandedSeq`; consumed by the focus-on-expand effect below. A ref so
+  // `expandedKey`; consumed by the focus-on-expand effect below. A ref so
   // toggling it doesn't re-render. It covers the unmount-blur race where
   // collapsing the previously-expanded row drops `document.activeElement`
   // back to `<body>` before the new row's button mounts; without it the
@@ -196,7 +197,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // filter), but not on a cursor-page load-more.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- collapses the expanded row when the fetch identity (`blockId`/filter) changes; the row is expanded by user clicks, so nothing derives it; see #4407
-    setExpandedSeq(null)
+    setExpandedKey(null)
   }, [blockId, opTypeFilter])
 
   // The backend applies `op_type_filter` in SQL, so entries arrive pre-filtered.
@@ -322,7 +323,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   const handlePanelKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLUListElement>) => {
       if (restorableEntries.length === 0) return
-      const currentIdx = restorableEntries.findIndex((entry) => entry.seq === expandedSeq)
+      const currentIdx = restorableEntries.findIndex((entry) => entryKey(entry) === expandedKey)
 
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -332,7 +333,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           // Latch keyboard-nav intent BEFORE the state update so the
           // post-render focus effect knows this came from arrow keys.
           pendingKeyboardFocusRef.current = true
-          setExpandedSeq(target.seq)
+          setExpandedKey(entryKey(target))
         }
         return
       }
@@ -342,7 +343,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         const target = restorableEntries[prev]
         if (target) {
           pendingKeyboardFocusRef.current = true
-          setExpandedSeq(target.seq)
+          setExpandedKey(entryKey(target))
         }
         return
       }
@@ -353,31 +354,31 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         if (target) void handleRestore(target)
       }
     },
-    [restorableEntries, expandedSeq, handleRestore],
+    [restorableEntries, expandedKey, handleRestore],
   )
 
   // Scroll the expanded row into view when it changes via keyboard.
   useEffect(() => {
-    if (expandedSeq == null || !listRef.current) return
+    if (expandedKey == null || !listRef.current) return
     if (!listRef.current.contains(document.activeElement)) return
     const el = listRef.current.querySelector(
-      `[data-block-history-item][data-seq="${expandedSeq}"]`,
+      `[data-block-history-item][data-entry-key="${expandedKey}"]`,
     ) as HTMLElement | null
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ block: 'nearest' })
     }
-  }, [expandedSeq])
+  }, [expandedKey])
 
-  // Keep DOM focus in sync with `expandedSeq`. Without this, `↓`/`↑` move
+  // Keep DOM focus in sync with `expandedKey`. Without this, `↓`/`↑` move
   // expansion state but focus stays on the originally-focused row, so a
   // subsequent `Enter` double-fires: the focused row's `handleRowKeyDown`
   // toggles ITS expansion AND `handlePanelKeyDown` restores the (different)
   // expanded row. Focus moves when `pendingKeyboardFocusRef` was latched
   // (covering the unmount-blur race) or focus is already inside the list;
   // never when the expansion came from a click outside the list, and never
-  // when `expandedSeq` is null.
+  // when `expandedKey` is null.
   useEffect(() => {
-    if (expandedSeq == null) return
+    if (expandedKey == null) return
     if (!listRef.current) return
     const fromKeyboard = pendingKeyboardFocusRef.current
     pendingKeyboardFocusRef.current = false
@@ -385,7 +386,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
     if (!fromKeyboard && !focusInList) return
     const btn = restoreButtonRef.current
     if (btn) btn.focus()
-  }, [expandedSeq])
+  }, [expandedKey])
 
   const handleExpandToggle = useCallback(
     (entry: HistoryEntry, opening: boolean) => {
@@ -393,13 +394,14 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
       // clicking the active row again collapses it. Expanding also lazily
       // hydrates the `t('history.diffMode.justThisChange')` diff so the bottom
       // toggle has data ready when the user switches modes.
+      const key = entryKey(entry)
       if (opening) {
-        setExpandedSeq(entry.seq)
-        if (entry.op_type === 'edit_block' && !expandedKeys.has(entry.seq)) {
+        setExpandedKey(key)
+        if (entry.op_type === 'edit_block' && !expandedKeys.has(key)) {
           void handleToggleDiff(entry)
         }
       } else {
-        setExpandedSeq((cur) => (cur === entry.seq ? null : cur))
+        setExpandedKey((cur) => (cur === key ? null : cur))
       }
     },
     [expandedKeys, handleToggleDiff],
@@ -431,16 +433,17 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
             data-testid="history-panel-list"
           >
             {items.map((entry, i) => {
-              const isExpanded = expandedSeq === entry.seq
+              const key = entryKey(entry)
+              const isExpanded = expandedKey === key
               return (
                 <BlockHistoryItem
-                  key={entry.seq}
+                  key={key}
                   blockId={blockId}
                   entry={entry}
                   index={i}
                   isExpanded={isExpanded}
-                  isLoadingDiff={loadingDiffs.has(entry.seq)}
-                  diffSpans={diffCache.get(entry.seq)}
+                  isLoadingDiff={loadingDiffs.has(key)}
+                  diffSpans={diffCache.get(key)}
                   onExpandToggle={handleExpandToggle}
                   onRestore={(restored) => void handleRestore(restored)}
                   // Only the expanded row gets the ref so the focus effect

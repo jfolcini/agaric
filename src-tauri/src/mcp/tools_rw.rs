@@ -2105,13 +2105,18 @@ async fn handle_undo(
     let space_id = normalize_ulid_arg(&args.space_id);
     let block_ids = own_op_block_ids(pool, &args.op_refs).await?;
     let guarded: Vec<String> = block_ids.iter().map(|id| id.as_str().to_owned()).collect();
+    // Resolved before the revert: a move undone leaves its page, which reloads too.
+    let old_pages =
+        agaric_sync::sync_protocol::loro_sync::resolve_changed_page_ids(pool, &block_ids).await?;
     let undone = with_space_guard(
         &space_id,
         guarded,
         revert_ops_inner(pool, device_id, materializer, args.op_refs),
     )
     .await?;
-    emit_blocks_changed_for_all(pool, emitter, &block_ids).await;
+    let mut seeds = block_ids;
+    seeds.extend(old_pages.iter().map(|id| BlockId::from_trusted(id)));
+    emit_blocks_changed_for_all(pool, emitter, &seeds).await;
     to_tool_result(&json!({ "undone": undone }))
 }
 

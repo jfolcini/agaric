@@ -174,7 +174,6 @@ describe('a write that appended local ops drops the page’s undo and redo (#731
     expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
       undoStack: [],
       redoStack: [],
-      undoDepth: 0,
       redoGroupSizes: [],
     })
     expect(useUndoStore.getState().canRedo('PAGE_1')).toBe(false)
