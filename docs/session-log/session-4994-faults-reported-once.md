@@ -1,4 +1,4 @@
-# Session 4989 — thirteen faults reported once
+# Session 4994 — thirteen faults reported once
 
 Issue #7584 lists thirteen small faults that one reviewer each had seen. Each was first shown failing, then fixed, then shown gone. Two were gone already with #7628 and needed no code: a code block that moved when clicked (`e2e/focus-moves-no-text.spec.ts` pins it), and the properties drawer that missed a tag typed a moment ago (`e2e/typed-tag-suggestions.spec.ts` passes on the real backend).
 
