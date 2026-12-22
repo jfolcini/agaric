@@ -22,15 +22,20 @@ Ten findings from a code read, none reproduced beforehand. Each got a test that 
 
 ## Independent review
 
-Five findings on the first pushed version, all fixed here:
+Two rounds, eight findings, all fixed here:
 
-- **A restore trashed a block that was deleted and brought back since the target.** Reversing the restore stamps a new `deleted_at`, and the reverse of the delete before it looked for the old one. With an edit in the range, `main` failed whole and this branch skipped the edit; without one, both trashed the block and reported nothing. The batch now hands the new stamp on.
+- **A restore trashed a block that was deleted and brought back since the target.** Its restore was reversed, and the reverse of the delete before it looked for the delete's own stamp. With an edit in the range, `main` failed whole and this branch skipped the edit; without one, both trashed the block and reported nothing. The sweep now leaves out the restore of a delete later than the target, which also covers a delete a peer made. A peer's delete carries the peer's clock, so a badly skewed one can misjudge it.
+- **A History revert of both a delete and the restore after it** had the same end. The batch hands the new stamp on.
 - **Ctrl+Z passed over an op whose undo was reverted from the History view**, and took back an older edit. Such an op is in the stream again. The mock refuses `revert_ops`, so it cannot reach this state and keeps its rule.
-- Two comments still named `expandedSeq`, and a test title named the depth counter.
+- Stale names: `expandedSeq` in two comments, the depth counter in a test title, the attachment preflight in three test comments, and a doc comment left on the wrong test.
+
+## Checks
+
+- **Reds.** Ten backend tests before the fixes, then one for each review finding above. The three `restore_block` rules were also broken one at a time, in both sweeps, and caught.
+- **Mutants, Rust:** 76 on the changed lines, 65 caught, 9 unviable, 2 survived. One survivor was a second copy of the attachment-bytes check, which is deleted; the other now has a test, `undoing_a_move_the_engine_lacks_ranks_the_live_blocks_of_both_groups`. Variants that differ only in the placeholder they return were left out.
+- **Mutants, frontend:** on the changed lines of `undo.ts` two survive, both equivalent and in `mutation-accepted.tsv`. In `HistoryPanel.tsx` the nine survivors were guards nothing could observe, and are deleted.
 
 ## Left alone
-
-- A block a peer deleted after the target, then restored here, goes back to the trash on a restore: the peer's delete is not in the sweep, so only the restore is reversed. `main` does the same.
 
 - The redo path has no preflight: redoing an `add_tag` whose tag was purged is refused with a database error.
 - A space's own block has no `space_id`, so its undo skips the engine. No user can reach that.

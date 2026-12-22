@@ -99,8 +99,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // to the wrong row when new entries are loaded; `seq` alone repeats across
   // devices.
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
-  const { expandedKeys, diffCache, loadingDiffs, handleToggleDiff } =
-    useHistoryDiffToggle<string>(entryKey)
+  const { diffCache, loadingDiffs, handleToggleDiff } = useHistoryDiffToggle<string>(entryKey)
   const listRef = useRef<HTMLUListElement | null>(null)
   // Ref attached to the currently-expanded row's primary `Restore` button;
   // only the row whose key is `expandedKey` receives it.
@@ -393,15 +392,14 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
       // clicking the active row again collapses it. Expanding also lazily
       // hydrates the `t('history.diffMode.justThisChange')` diff so the bottom
       // toggle has data ready when the user switches modes.
-      const key = entryKey(entry)
       if (opening) {
-        setExpandedKey(key)
-        if (!expandedKeys.has(key)) void handleToggleDiff(entry)
+        setExpandedKey(entryKey(entry))
+        void handleToggleDiff(entry)
       } else {
         setExpandedKey(null)
       }
     },
-    [expandedKeys, handleToggleDiff],
+    [handleToggleDiff],
   )
 
   if (!blockId) {

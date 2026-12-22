@@ -2298,6 +2298,9 @@ pub async fn restore_page_to_op_inner(
 /// transaction), not the bare pool, so the membership read and the revert are
 /// atomic.
 ///
+/// Left out: the restore of a delete later than the target. The block was live
+/// at the target, so reversing that restore would trash it.
+///
 /// NOTE: We intentionally do NOT filter by deleted_at IS NULL in the blocks
 /// subquery. We need to find ops on blocks that may have been deleted after
 /// the target point, since restoring to that point means un-deleting those
@@ -2321,6 +2324,7 @@ async fn select_ops_after_target(
             // an otherwise-legitimate point-in-time restore.
             "SELECT device_id, seq, op_type FROM op_log \
              WHERE is_replicated = 0 \
+             AND NOT (op_type = 'restore_block' AND json_extract(payload, '$.deleted_at_ref') > ?1) \
              AND (created_at > ?1 OR (created_at = ?1 AND (seq > ?2 OR (seq = ?2 AND device_id > ?3)))) \
              ORDER BY created_at DESC, seq DESC, device_id DESC",
             target_ts,
@@ -2366,6 +2370,7 @@ async fn select_ops_after_target(
                )) \
              ) \
              AND o.is_replicated = 0 \
+             AND NOT (o.op_type = 'restore_block' AND json_extract(o.payload, '$.deleted_at_ref') > ?2) \
              AND (o.created_at > ?2 OR (o.created_at = ?2 AND (o.seq > ?3 OR (o.seq = ?3 AND o.device_id > ?4)))) \
              ORDER BY o.created_at DESC, o.seq DESC, o.device_id DESC",
             subtree_json,

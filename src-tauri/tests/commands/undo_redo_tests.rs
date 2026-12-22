@@ -11922,18 +11922,25 @@ async fn a_restore_skips_an_edit_and_a_move_of_a_block_a_peer_deleted() {
     }
 }
 
-/// The positional undo takes the newest op that is still in effect: past one
-/// already undone, over one a redo brought back only once.
 /// A block deleted and brought back since the target is live at the end of a
 /// restore, as it was at the target, with its children and its old text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_restore_keeps_a_block_that_was_deleted_and_brought_back() {
+    // The peer's delete has to be later than the target, not in its millisecond.
+    agaric_store::db::distinct_now_ms();
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let page = space_page(&pool, &mat).await;
 
-    for (edited, by_undo) in [(true, true), (true, false), (false, true)] {
-        let what = format!("edited {edited}, brought back by undo {by_undo}");
+    for (how, edited) in [
+        ("undone", true),
+        ("restored", true),
+        ("restored", false),
+        ("a peer's, restored", true),
+        ("a peer's, restored", false),
+    ] {
+        let what = format!("a delete {how}, edited {edited}");
+        let by_peer = how.starts_with("a peer's");
         let block = append_child(&pool, &mat, &page, "before").await;
         let child = append_child(&pool, &mat, &block, "child").await;
         let target = newest_op_ref(&pool, "create_block", child.as_str()).await;
@@ -11943,28 +11950,38 @@ async fn a_restore_keeps_a_block_that_was_deleted_and_brought_back() {
                 .unwrap();
             settle(&mat).await;
         }
-        // Twice, so each delete finds the stamp of its own restore's reverse.
-        for _ in 0..2 {
-            let deleted = delete_block_inner(&pool, DEV, &mat, block.clone())
+        let deleted_at = if by_peer {
+            // As an import projects it: rows, no local op.
+            let stamp = agaric_store::db::now_ms();
+            sqlx::query("UPDATE blocks SET deleted_at = ?1 WHERE id = ?2 OR parent_id = ?2")
+                .bind(stamp)
+                .bind(block.as_str())
+                .execute(&pool)
                 .await
                 .unwrap();
-            settle(&mat).await;
-            if by_undo {
-                let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
-                undo_op_inner(&pool, DEV, &mat, delete).await.unwrap();
-            } else {
-                restore_block_inner(&pool, DEV, &mat, block.clone(), deleted.deleted_at)
-                    .await
-                    .unwrap();
-            }
-            settle(&mat).await;
+            stamp
+        } else {
+            delete_block_inner(&pool, DEV, &mat, block.clone())
+                .await
+                .unwrap()
+                .deleted_at
+        };
+        settle(&mat).await;
+        if how == "undone" {
+            let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+            undo_op_inner(&pool, DEV, &mat, delete).await.unwrap();
+        } else {
+            restore_block_inner(&pool, DEV, &mat, block.clone(), deleted_at)
+                .await
+                .unwrap();
         }
+        settle(&mat).await;
 
         let result = restore_page_to_op_inner(
             &pool,
             DEV,
             &mat,
-            page.as_str().to_owned(),
+            if edited { page.as_str() } else { "__all__" }.to_owned(),
             target.device_id,
             target.seq,
         )
@@ -11984,13 +12001,59 @@ async fn a_restore_keeps_a_block_that_was_deleted_and_brought_back() {
         );
         assert_eq!(
             (result.ops_reverted, result.non_reversible_skipped),
-            (4 + u64::from(edited), 0),
+            (u64::from(edited) + u64::from(!by_peer), 0),
             "{what}"
         );
         assert_eq!(
             sql_ranks(&pool, &page).await,
             engine_ranks(&mat, &page),
             "{what}"
+        );
+    }
+    mat.shutdown();
+}
+
+/// A block that was in the trash at the target goes back there, and one revert
+/// of a delete and the restore after it leaves the block live, as before both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reversing_a_restore_trashes_the_block_unless_its_delete_goes_too() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let block = append_child(&pool, &mat, &page, "text").await;
+    let deleted = delete_block_inner(&pool, DEV, &mat, block.clone())
+        .await
+        .unwrap();
+    settle(&mat).await;
+    restore_block_inner(&pool, DEV, &mat, block.clone(), deleted.deleted_at)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    let delete = newest_op_ref(&pool, "delete_block", block.as_str()).await;
+    let restore = newest_op_ref(&pool, "restore_block", block.as_str()).await;
+
+    revert_ops_inner(&pool, DEV, &mat, vec![restore, delete.clone()])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert!(!deleted_and_content_6051(&pool, &block).await.0);
+
+    let page_ids = [page.as_str(), "__all__"];
+    for page_id in page_ids {
+        restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            page_id.into(),
+            delete.device_id.clone(),
+            delete.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+        assert!(
+            deleted_and_content_6051(&pool, &block).await.0,
+            "{page_id}: in the trash at the target"
         );
     }
     mat.shutdown();
@@ -12040,6 +12103,8 @@ async fn undo_page_group_takes_an_op_whose_undo_was_reverted() {
     mat.shutdown();
 }
 
+/// The positional undo takes the newest op that is still in effect: past one
+/// already undone, over one a redo brought back only once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_page_group_passes_over_ops_already_undone() {
     // Two ops of one millisecond would fall in one zero-width window.
