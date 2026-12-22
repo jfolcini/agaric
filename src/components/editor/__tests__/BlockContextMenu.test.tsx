@@ -2160,6 +2160,21 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(props.onTogglePriority).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['the whole selection', SELECTION],
+    ['the one block outside a selection', ['BLOCK_01']],
+  ])('asks where to for %s', async (_, ids) => {
+    const user = userEvent.setup()
+    const onMoveToPage = vi.fn()
+    const selected = ids === SELECTION ? { selectedBlockIds: SELECTION } : {}
+    renderMenu({ ...selected, actions: { onMoveToPage } }, onPage())
+
+    await expandMoveArrange(user)
+    await user.click(screen.getByText(t('contextMenu.moveToPage')))
+
+    expect(onMoveToPage).toHaveBeenCalledExactlyOnceWith(ids)
+  })
+
   it('keeps a single block’s move on the per-block action when the bag has a batch one', async () => {
     const user = userEvent.setup()
     const onBatchMove = vi.fn()

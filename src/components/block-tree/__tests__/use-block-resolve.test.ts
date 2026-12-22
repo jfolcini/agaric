@@ -2992,15 +2992,38 @@ describe('searchPages — alias prefix matching', () => {
     expect(nonCreate[0]).toEqual({
       id: 'PAGE_A',
       label: 'WGM (alias: wgm)',
+      title: 'WGM',
       isAlias: true,
       aliasText: 'wgm',
     })
     expect(nonCreate[1]).toEqual({
       id: 'PAGE_B',
       label: 'Weekly Review (alias: weekly)',
+      title: 'Weekly Review',
       isAlias: true,
       aliasText: 'weekly',
     })
+  })
+
+  it.each([
+    ["another page's whole alias, in any case", 'Oporto', false],
+    ['only the start of an alias', 'opor', true],
+  ])('offers to create a page for %s: %s → %s', async (_what, query, offered) => {
+    mockedSearchBlocks.mockResolvedValueOnce({
+      items: [],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    mockedListPageAliasesByPrefix.mockResolvedValueOnce([['PAGE_A', 'oporto', 'Porto']])
+
+    const { result } = renderHook(() => useBlockResolve())
+    let items: Awaited<ReturnType<typeof result.current.searchPages>> = []
+    await act(async () => {
+      items = await result.current.searchPages(query)
+    })
+
+    expect(items.map((i) => i.id)).toEqual(offered ? ['PAGE_A', '__create__'] : ['PAGE_A'])
   })
 
   it('dedupes alias match when page already present from FTS', async () => {
@@ -3093,6 +3116,7 @@ describe('searchPages — alias prefix matching', () => {
     expect(nonCreate).toEqual({
       id: 'ALIAS_PAGE_3',
       label: 'Untitled (alias: mystery)',
+      title: '',
       isAlias: true,
       aliasText: 'mystery',
     })
@@ -3123,6 +3147,7 @@ describe('searchPages — alias prefix matching', () => {
     expect(nonCreate).toEqual({
       id: 'ALIAS_PAGE_4',
       label: `${t('block.untitled')} (alias: blank-page)`,
+      title: '   ',
       isAlias: true,
       aliasText: 'blank-page',
     })
@@ -3189,7 +3214,9 @@ describe('searchPages — strategy priority ordering', () => {
       has_more: false,
       total_count: null,
     })
-    mockedListPageAliasesByPrefix.mockResolvedValueOnce([['ALIAS_ONLY', 'meeting', 'Aliased Page']])
+    mockedListPageAliasesByPrefix.mockResolvedValueOnce([
+      ['ALIAS_ONLY', 'meetings', 'Aliased Page'],
+    ])
 
     const { result } = renderHook(() => useBlockResolve())
 
@@ -3202,9 +3229,10 @@ describe('searchPages — strategy priority ordering', () => {
     expect(items).toHaveLength(4)
     expect(items[0]).toEqual({
       id: 'ALIAS_ONLY',
-      label: 'Aliased Page (alias: meeting)',
+      label: 'Aliased Page (alias: meetings)',
+      title: 'Aliased Page',
       isAlias: true,
-      aliasText: 'meeting',
+      aliasText: 'meetings',
     })
     expect(items[1]?.id).toBe('FTS_HIT_1')
     expect(items[2]?.id).toBe('FTS_HIT_2')
@@ -3212,7 +3240,7 @@ describe('searchPages — strategy priority ordering', () => {
   })
 
   it('orders results: alias first, then cache matches, then create last (short query)', async () => {
-    mockedListPageAliasesByPrefix.mockResolvedValueOnce([['ALIAS_SHORT', 'ab', 'Alias Target']])
+    mockedListPageAliasesByPrefix.mockResolvedValueOnce([['ALIAS_SHORT', 'abc', 'Alias Target']])
 
     const { result } = renderHook(() => useBlockResolve())
 

@@ -5848,7 +5848,15 @@ export type ValidationCode =
  *  Renaming a tag whose page would move onto a title another page of the
  *  space holds (#6755).
  */
-"TagPageTitleTaken";
+"TagPageTitleTaken" | 
+/**
+ *  Moving a block under itself or a block below it (`validate_move_in_tx`).
+ *  Coded, like [`Self::MoveTooDeep`], so *Move to page…* can say why
+ *  nothing moved.
+ */
+"MoveUnderItself" | 
+/**  A move that would nest a block past `MAX_BLOCK_DEPTH`. */
+"MoveTooDeep";
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware

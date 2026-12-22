@@ -3,7 +3,8 @@
  * under the notes (a chevron, a tab, a group's name, a checkbox) starts where
  * the notes' text does, and what follows it (a section's name, a task's text)
  * where a task's text does in the notes. Measured, at the widths and font sizes
- * that move the column and the checkbox.
+ * that move the column and the checkbox. In a wide window the tasks stand in a
+ * column of their own beside the notes, on the same two edges from its start.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -84,10 +85,29 @@ for (const width of [1100, 1440, 1680]) {
       await outgoing.click()
       const row = panel(page).getByTestId('due-panel-item')
 
+      // Beside the notes: a 48 px gap, the hairline and 24 px, then 335 px of tasks.
+      const right = (await ends(day)).right
+      const beside = width > 1100
+      const taskColumn = beside ? right + 73 : column
+      const taskText = taskColumn + text - column
+      const taskRight = beside ? taskColumn + 335 : right
+
       expectOn(column, {
-        'Tasks chevron': (await ends(chevron(tasks))).left,
         'Linked chevron': (await ends(chevron(linked))).left,
         'Outgoing chevron': (await ends(chevron(outgoing))).left,
+        'linked page chevron': (await ends(chevron(linkedGroup))).left,
+        'outgoing page chevron': (await ends(chevron(outgoingGroup))).left,
+      })
+      expectOn(text, {
+        'Linked name': (await textEnds(linked)).left,
+        'Outgoing name': (await textEnds(outgoing)).left,
+        'linked page': (await textEnds(linkedGroup)).left,
+        'linked text': (await textEnds(page.locator('.linked-reference-item-text'))).left,
+        'outgoing page': (await textEnds(outgoingGroup)).left,
+        'outgoing text': (await textEnds(page.locator('.outgoing-links li'))).left,
+      })
+      expectOn(taskColumn, {
+        'Tasks chevron': (await ends(chevron(tasks))).left,
         'Completed chevron': (await ends(chevron(done))).left,
         'first tab': (await textEnds(panel(page).getByRole('tab'))).left,
         'tabs hairline': (await ends(panel(page).getByRole('tablist'))).left,
@@ -95,22 +115,14 @@ for (const width of [1100, 1440, 1680]) {
         'Completed page heading': (await textEnds(page.locator('.done-panel-group-header'))).left,
         checkbox: (await ends(row.locator('.task-checkbox'))).left,
         'Completed check': (await ends(page.locator('.done-panel-check'))).left,
-        'linked page chevron': (await ends(chevron(linkedGroup))).left,
-        'outgoing page chevron': (await ends(chevron(outgoingGroup))).left,
       })
-      expectOn(text, {
+      expectOn(taskText, {
         'Tasks name': (await textEnds(tasks)).left,
-        'Linked name': (await textEnds(linked)).left,
-        'Outgoing name': (await textEnds(outgoing)).left,
         'Completed name': (await textEnds(done)).left,
         'task text': (await textEnds(row.locator('.due-panel-item-text'))).left,
         'completed text': (await textEnds(page.locator('.done-panel-item-text'))).left,
-        'linked page': (await textEnds(linkedGroup)).left,
-        'linked text': (await textEnds(page.locator('.linked-reference-item-text'))).left,
-        'outgoing page': (await textEnds(outgoingGroup)).left,
-        'outgoing text': (await textEnds(page.locator('.outgoing-links li'))).left,
       })
-      expectOn((await ends(day)).right, {
+      expectOn(taskRight, {
         Group: (await ends(page.getByTestId('due-panel-group'))).right,
         'tabs hairline': (await ends(panel(page).getByRole('tablist'))).right,
         'page name': (await textEnds(row.locator('.due-panel-breadcrumb').getByRole('link'))).right,

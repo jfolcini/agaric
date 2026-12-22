@@ -236,6 +236,7 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         'bullet-list': (ctx) => handleListStyle(ctx, 'bullet', 'slash.bulletListFailed'),
         // Duplicate the current block + its subtree.
         duplicate: (ctx) => handleDuplicate(ctx),
+        move: (ctx) => ctx.openMoveToPage(ctx.blockId),
         divider: (ctx) => handleDivider(ctx),
         // Opens the size grid at the caret; the grid inserts the table.
         table: (ctx) => ctx.openTablePicker(),

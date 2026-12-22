@@ -61,7 +61,7 @@ describe('edit from a stale editor (#6533)', () => {
     expect(await storedText()).toBe(`Peer: ${loadedText} one two`)
   })
 
-  it('sends an edit started under one still in flight as it is, writing nothing twice', async () => {
+  it('sends an edit started under one still in flight after it, writing nothing twice', async () => {
     // A debounced commit and the blur that overtakes it both start from the
     // loaded text: the second holds the first's change already.
     const first = page.getState().edit(BLOCK, `${loadedText} one`, { baseText: loadedText })

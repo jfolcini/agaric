@@ -91,6 +91,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockSlashCo
     openPropertyDrawer: vi.fn(),
     openVoiceNoteRecorder: vi.fn(),
     openMeetingDialog: vi.fn(),
+    openMoveToPage: vi.fn(),
     ...overrides,
   }
 }
