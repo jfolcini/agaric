@@ -256,8 +256,8 @@ pub struct BaseBlock {
     /// The promoted `scheduled_date` property (migration 0013). Same shape and
     /// role as `due_date`, at a lower agenda precedence.
     scheduled_date: Option<String>,
-    /// The promoted TODO state. `Some("DONE")` takes a repeating block out of
-    /// the projected agenda entirely.
+    /// The promoted TODO state. `DONE` and `CANCELLED` take a repeating block
+    /// out of the projected agenda entirely.
     todo_state: Option<String>,
     /// The promoted priority. Read only to compare against the engine.
     priority: Option<String>,
@@ -3194,7 +3194,7 @@ async fn dump_projected_agenda_cache(
 ///     that guard is deliberately not mirrored: `project_block_dates`
 ///     normalises and returns on an empty rule anyway, so mirroring it would add
 ///     a branch no test could redden;
-///   * `todo_state = 'DONE'` removes the block entirely;
+///   * `todo_state` `DONE` or `CANCELLED` removes the block entirely;
 ///   * the block must carry at least one of `due_date` / `scheduled_date`;
 ///   * the same template exclusion as `agenda_cache`: a block whose owning page
 ///     carries a `template` property contributes nothing;
@@ -3264,7 +3264,8 @@ fn fold_projected_agenda_from_base(
 
     let mut out = BTreeSet::new();
     for block in blocks {
-        if block.deleted_at.is_some() || block.todo_state.as_deref() == Some("DONE") {
+        let finished = matches!(block.todo_state.as_deref(), Some("DONE" | "CANCELLED"));
+        if block.deleted_at.is_some() || finished {
             continue;
         }
         if block.due_date.is_none() && block.scheduled_date.is_none() {

@@ -207,6 +207,29 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['CANCELLED', ['BLOCK_1', 'BLOCK_2']],
+    ['DONE', ['BLOCK_1', 'BLOCK_2', 'BLOCK_3']],
+  ])('%s reloads the page only for an occurrence it trashed', async (state, left) => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+    // The page as the backend has it once BLOCK_3, the next occurrence, is in the Trash.
+    stubMultiSelectInvoke({
+      load_page_subtree: () => ({
+        blocks: ['BLOCK_1', 'BLOCK_2'].map((id) => makeBlockRow({ id, parent_id: 'PAGE_1' })),
+        truncated: false,
+        total: 2,
+      }),
+    })
+    const { result } = renderHook(() => useBlockMultiSelect(makeDefaultParams()), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo(state)
+    })
+
+    expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(left)
+    expect(result.current.batchInProgress).toBe(false)
+  })
+
   it('sets null state to clear todo', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })

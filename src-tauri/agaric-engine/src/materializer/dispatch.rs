@@ -3084,8 +3084,8 @@ mod tests {
     }
 
     /// #2037 regression: `todo_state` (→ `blocks.todo_state`) feeds ONLY the
-    /// projected cache's `todo_state != 'DONE'` filter — marking a repeating
-    /// block DONE must drop it from `projected_agenda_cache`. It does NOT feed
+    /// projected cache's DONE / CANCELLED filter — marking a repeating
+    /// block either must drop it from `projected_agenda_cache`. It does NOT feed
     /// the flat agenda cache.
     #[test]
     fn invalidations_for_op_set_property_todo_state_rebuilds_projected_only() {

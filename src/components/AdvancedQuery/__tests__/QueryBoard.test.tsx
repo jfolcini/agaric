@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePropertyRow } from '@/__tests__/fixtures'
 import { dragToTarget, moveOver, releasePointer } from '@/__tests__/helpers/pointer-drag'
+import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import { type BoardColumn, boardColumns } from '@/components/AdvancedQuery/board-columns'
 import { QueryBoard } from '@/components/AdvancedQuery/QueryBoard'
@@ -321,7 +323,7 @@ describe('QueryBoard', () => {
     function serveBoard(
       columns: BoardColumn[],
       values: Record<string, string | null>,
-      { failWrites = false } = {},
+      { failWrites = false, repeats = false } = {},
     ): Record<string, string | null> {
       const options = new Set(columns.map((c) => c.value))
       const boardKey = columns[0]?.propertyKey ?? 'todo_state'
@@ -365,6 +367,8 @@ describe('QueryBoard', () => {
               .map((id) => row(id)),
           )
         },
+        get_property: () =>
+          repeats ? makePropertyRow({ key: 'repeat', value_text: 'weekly' }) : null,
         set_todo_state: (a) => write(a['blockId'] as string, a['state'] as string | null),
         set_property: (a) =>
           write(a['blockId'] as string, (a['value'] as SetPropertyArgs).value_text ?? null),
@@ -381,7 +385,12 @@ describe('QueryBoard', () => {
         if (!handler) throw new Error(`unexpected command ${cmd}`)
         const a = args as Args
         // The one write this board may make: a state board never sets a property, nor the reverse.
-        const wrote = cmd === 'set_todo_state' ? 'todo_state' : (a?.['key'] as string | undefined)
+        const wrote =
+          cmd === 'set_todo_state'
+            ? 'todo_state'
+            : cmd === 'get_property'
+              ? undefined
+              : (a?.['key'] as string | undefined)
         if (wrote !== undefined && wrote !== boardKey) throw new Error(`${cmd} wrote ${wrote}`)
         return handler(a)
       })
@@ -585,7 +594,9 @@ describe('QueryBoard', () => {
         await waitFor(() => expect(ids('DONE')).toEqual(['T1']))
         expect(ids('TODO')).toEqual(['T2'])
         expect(values).toEqual({ T1: 'DONE', T2: 'TODO' })
-        expect(writes()).toEqual([['set_todo_state', { blockId: 'T1', state: 'DONE' }]])
+        expect(writes()).toEqual([
+          ['set_todo_state', { blockId: 'T1', state: 'DONE', skipOccurrence: false }],
+        ])
         expect(movedToast('DONE').action.label).toBe(t('action.undo'))
         expect(latestUndoEntry('PAGE001')?.refs).toEqual([{ device_id: 'DEV', seq: 1 }])
         expect(column('TODO')).toHaveFocus()
@@ -650,6 +661,20 @@ describe('QueryBoard', () => {
         await waitFor(() => expect(outlined()).toEqual([]))
         releasePointer()
       })
+    })
+
+    it('leaves the card where it was, without an error, when a repeating task is kept', async () => {
+      const values = serveBoard(STATE_COLUMNS, { T1: 'TODO' }, { repeats: true })
+      const user = userEvent.setup()
+      renderColumns(STATE_COLUMNS)
+
+      await waitFor(() => expect(ids('TODO')).toEqual(['T1']))
+      await move(user, 'TODO', 'CANCELLED')
+      await answerRepeatCancel(null)
+
+      expect(values).toEqual({ T1: 'TODO' })
+      expect(ids('TODO')).toEqual(['T1'])
+      expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     })
 
     it('has no a11y violations with the move menu open', async () => {
