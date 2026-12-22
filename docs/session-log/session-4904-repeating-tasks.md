@@ -37,4 +37,4 @@ Each fails when the named line is put back; `just falsify <file> <old> <new> -- 
 
 - The pre-push verify over the branch: vitest and nextest `--workspace`, both whole and green; the sqlx check; the MCP smoke.
 - `e2e/task-repeat-cancel.spec.ts` on the bridge. The whole Playwright, bridge and WebdriverIO lanes are CI's.
-- One vitest failure on a loaded machine, in a canvas double-tap test this diff does not touch: it taps twice on the real clock against a 300 ms window. Reported to the orchestrator, not fixed here.
+- One vitest failure on a loaded machine, in a canvas double-tap test this diff does not touch: it taps twice on the real clock against a 300 ms window. #7566 fixed it on `main`.

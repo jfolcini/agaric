@@ -133,10 +133,6 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAtt
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
-# repeat-cancel: a listener left on after its component unmounts only calls a React store callback that does nothing
-# RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
-frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
-frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
 # use-block-swipe-actions: every touchstart replaces the whole ref before a move or an end reads it, so its first value is never seen
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1	const stateRef = useRef<SwipeState>({
 frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
@@ -153,3 +149,7 @@ frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	41	1	.filter
 frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	19	1	const rows = [...(properties.get(from)?.values() ?? [])]
 frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	53	1	const rows = [...(properties.get(from)?.values() ?? [])]
 frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	52	1	if (newState === 'DONE' && fromState !== 'DONE' && properties.get(id)?.has('repeat')) {
+# repeat-cancel: a listener left on after its component unmounts only calls a React store callback that does nothing
+# RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
+frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
+frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
