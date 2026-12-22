@@ -1,17 +1,39 @@
 /**
  * MonthlyDayCell — compact day cell for the monthly calendar grid.
  * Shows date number, a mark when the day has a page, colored count dots, and
- * handles click-to-navigate.
+ * handles click-to-navigate. A wide cell also has the day's first words and tasks.
  */
 
 import { format } from 'date-fns'
 import type React from 'react'
 
+import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
 import { getDateLocale } from '@/lib/date-locale'
 import { getSourceColor } from '@/lib/date-property-colors'
 import type { DayEntry } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+
+/** An open task as a cell writes it. */
+export interface MonthTask {
+  id: string
+  text: string
+  state: string | null
+  late: boolean
+}
+
+/** What a wide cell writes out. */
+export interface MonthDayDetail {
+  /** The first block of the day's page; its text is '' when it has no words. */
+  firstBlock: { id: string; text: string } | undefined
+  /** The open tasks due or scheduled that day. */
+  tasks: MonthTask[]
+}
+
+const MAX_TASKS = 2
+
+/** The agenda sources whose blocks a wide cell writes out as tasks. */
+const TASK_SOURCES = new Set(['column:due_date', 'column:scheduled_date'])
 
 interface MonthlyDayCellProps {
   entry: DayEntry
@@ -20,6 +42,8 @@ interface MonthlyDayCellProps {
   agendaCount: number
   agendaCountsBySource?: Record<string, number>
   backlinkCount: number
+  /** Absent where a cell is too narrow for words: it then has only dots. */
+  detail?: MonthDayDetail | undefined
   onNavigateToDate: (dateStr: string) => void
   /**
    * Roving tabindex: MonthlyView drives a single tab stop across the
@@ -34,6 +58,92 @@ interface MonthlyDayCellProps {
   ref?: React.Ref<HTMLDivElement>
 }
 
+/** One dot per agenda source and one for links, with their count. */
+function CountDots({
+  sources,
+  hasLinks,
+  count,
+  className,
+}: {
+  sources: string[]
+  hasLinks: boolean
+  count: number
+  className: string
+}): React.ReactElement {
+  return (
+    <div className={cn('flex flex-wrap items-center gap-0.5', className)}>
+      {/* The -foreground color tokens, for WCAG contrast against the cell
+          background in both light and dark modes. */}
+      {sources.map((source) => {
+        const color = getSourceColor(source)
+        // Derive a bg-* class from the high-contrast text-*-foreground
+        // class (e.g. "text-date-due-foreground" → "bg-date-due-foreground").
+        // The foreground tokens are designed for readable text on the pill
+        // background, which gives us L~0.39-0.48 in light mode and L~0.80-0.84
+        // in dark mode — both meet WCAG 3:1 contrast on cell bg.
+        const textClass = color.light.split(' ').find((c) => c.startsWith('text-'))
+        const bgClass = textClass
+          ? textClass.replace(/^text-/, 'bg-')
+          : (color.light.split(' ').find((c) => c.startsWith('bg-')) ?? 'bg-muted-foreground')
+        return (
+          <span
+            key={source}
+            className={cn('w-1.5 h-1.5 rounded-full', bgClass)}
+            aria-hidden="true"
+          />
+        )
+      })}
+      {hasLinks && (
+        // Full opacity muted-foreground so backlink dots are visible in both modes.
+        <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" aria-hidden="true" />
+      )}
+      {/* The count, right after its dots so it reads as theirs (#7040). */}
+      <span className="ml-0.5 text-xs coarse:text-sm text-muted-foreground">{count}</span>
+    </div>
+  )
+}
+
+/** A line for each of `tasks`, its checkbox a picture of its state, and how many `more` there are. */
+function TaskLines({ tasks, more }: { tasks: MonthTask[]; more: number }): React.ReactElement {
+  return (
+    <>
+      {tasks.map((task) => (
+        <div key={task.id} className="flex items-center gap-1 px-1 text-xs">
+          <span className="shrink-0" aria-hidden="true">
+            <TaskCheckbox state={task.state} />
+          </span>
+          <span className={cn('truncate', task.late && 'text-alert-error-foreground')}>
+            {task.text}
+          </span>
+        </div>
+      ))}
+      {more > 0 && (
+        <p className="px-1 text-xs text-muted-foreground">
+          {t('journal.dayCellMoreTasks', { count: more })}
+        </p>
+      )}
+    </>
+  )
+}
+
+/**
+ * The decorative mark and dots are aria-hidden, and an aria-label overrides any
+ * inner text, so the cell's name says what the day has.
+ */
+function dayLabel(
+  entry: DayEntry,
+  words: string,
+  agendaCount: number,
+  backlinkCount: number,
+): string {
+  const parts = [format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })]
+  if (words) parts.push(words)
+  else if (entry.pageId) parts.push(t('journal.dayCellHasNotes'))
+  if (agendaCount > 0) parts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
+  if (backlinkCount > 0) parts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
+  return parts.join(', ')
+}
+
 export function MonthlyDayCell({
   entry,
   isToday,
@@ -41,28 +151,17 @@ export function MonthlyDayCell({
   agendaCount,
   agendaCountsBySource,
   backlinkCount,
+  detail,
   onNavigateToDate,
   tabIndex,
   onFocus,
   ref,
 }: MonthlyDayCellProps): React.ReactElement {
   const dayNumber = entry.date.getDate()
-  const totalCount = agendaCount + backlinkCount
-  const fullDate = format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })
-
-  // The decorative mark and dots are aria-hidden, and the explicit aria-label
-  // below overrides any inner text, so a screen-reader user gets no indication
-  // of a day's density. Surface the page and the counts in the label.
-  const labelParts = [fullDate]
-  if (entry.pageId) labelParts.push(t('journal.dayCellHasNotes'))
-  if (agendaCount > 0) {
-    labelParts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
-  }
-  if (backlinkCount > 0) {
-    labelParts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
-  }
-  const ariaLabel = labelParts.join(', ')
-
+  const tasks = detail?.tasks.slice(0, MAX_TASKS) ?? []
+  const firstBlock = detail?.firstBlock
+  const words =
+    firstBlock && !tasks.some((task) => task.id === firstBlock.id) ? firstBlock.text.trim() : ''
   const handleClick = () => {
     if (isCurrentMonth) onNavigateToDate(entry.dateStr)
   }
@@ -80,12 +179,26 @@ export function MonthlyDayCell({
   // back to the historical "0 for current month, -1 for adjacent" behaviour.
   const resolvedTabIndex = !isCurrentMonth ? -1 : (tabIndex ?? 0)
 
+  const dotSources = Object.entries(agendaCountsBySource ?? {}).filter(
+    ([source]) => !(detail && TASK_SOURCES.has(source)),
+  )
+  const dotCount =
+    backlinkCount + (detail ? dotSources.reduce((sum, [, count]) => sum + count, 0) : agendaCount)
+  const dots = dotCount > 0 && (
+    <CountDots
+      className={detail ? 'ml-auto' : 'mt-1'}
+      sources={dotSources.map(([source]) => source)}
+      hasLinks={backlinkCount > 0}
+      count={dotCount}
+    />
+  )
+
   return (
     <div
       ref={ref}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA grid cell on a CSS-grid div; a real <td> requires <table>/<tr> ancestry that would break the calendar grid layout
       role="gridcell"
-      aria-label={ariaLabel}
+      aria-label={dayLabel(entry, words, agendaCount, backlinkCount)}
       tabIndex={resolvedTabIndex}
       data-date={entry.dateStr}
       className={cn(
@@ -97,7 +210,8 @@ export function MonthlyDayCell({
       onKeyDown={handleKeyDown}
       onFocus={onFocus}
     >
-      {/* Date number, and at the end of its line the mark of a day with a page */}
+      {/* Date number, and at the end of its line the mark of a day with a page whose
+          words are not shown */}
       <div className="flex items-center justify-between">
         <span
           className={cn(
@@ -109,50 +223,33 @@ export function MonthlyDayCell({
         >
           {dayNumber}
         </span>
-        {entry.pageId && (
+        {detail && dots}
+        {entry.pageId && !words && (
           <span
             data-testid="day-has-page"
             // Square and grey, apart from the round, coloured dots of the counts. On
             // a 360 px phone it keeps off today's disc by going into the cell's padding.
-            className="size-1.5 shrink-0 max-sm:-mr-0.75 rounded-[1px] bg-foreground/60 forced-colors:bg-[CanvasText]"
+            className={cn(
+              'size-1.5 shrink-0 max-sm:-mr-0.75 rounded-[1px] bg-foreground/60 forced-colors:bg-[CanvasText]',
+              detail && 'ml-1',
+            )}
             aria-hidden="true"
           />
         )}
       </div>
 
-      {/* Count dots — use the -foreground color tokens for WCAG contrast
-          against the cell background in both light and dark modes. */}
-      {totalCount > 0 && (
-        <div className="flex flex-wrap items-center gap-0.5 mt-1">
-          {agendaCountsBySource &&
-            Object.entries(agendaCountsBySource).map(([source, count]) => {
-              if (count <= 0) return null
-              const color = getSourceColor(source)
-              // Derive a bg-* class from the high-contrast text-*-foreground
-              // class (e.g. "text-date-due-foreground" → "bg-date-due-foreground").
-              // The foreground tokens are designed for readable text on the pill
-              // background, which gives us L~0.39-0.48 in light mode and L~0.80-0.84
-              // in dark mode — both meet WCAG 3:1 contrast on cell bg.
-              const textClass = color.light.split(' ').find((c) => c.startsWith('text-'))
-              const bgClass = textClass
-                ? textClass.replace(/^text-/, 'bg-')
-                : (color.light.split(' ').find((c) => c.startsWith('bg-')) ?? 'bg-muted-foreground')
-              return (
-                <span
-                  key={source}
-                  className={cn('w-1.5 h-1.5 rounded-full', bgClass)}
-                  aria-hidden="true"
-                />
-              )
-            })}
-          {backlinkCount > 0 && (
-            // Full opacity muted-foreground so backlink dots are visible in both modes.
-            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" aria-hidden="true" />
+      {!detail && dots}
+      {words && (
+        <p
+          className={cn(
+            'px-1 text-xs wrap-anywhere',
+            tasks.length > 0 ? 'line-clamp-1' : 'line-clamp-3',
           )}
-          {/* Total count, right after its dots so it reads as theirs (#7040). */}
-          <span className="ml-0.5 text-xs coarse:text-sm text-muted-foreground">{totalCount}</span>
-        </div>
+        >
+          {words}
+        </p>
       )}
+      {detail && <TaskLines tasks={tasks} more={detail.tasks.length - tasks.length} />}
     </div>
   )
 }

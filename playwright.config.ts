@@ -106,6 +106,7 @@ const REAL_BACKEND_SPECS = [
   'inner-links.spec.ts',
   'journal-add-block-reuses-empty.spec.ts',
   'journal-delete-page.spec.ts',
+  'journal-month-words.spec.ts',
   'journal-monthly.spec.ts',
   'journal-page-mode.spec.ts',
   'journal-panels.spec.ts',

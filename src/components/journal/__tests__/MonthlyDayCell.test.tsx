@@ -12,7 +12,8 @@
  *  8. Has aria-label with full date
  *  9. Has tabIndex 0 for current month, -1 for adjacent
  *  10. Marks a day that has a journal page
- *  11. axe audit
+ *  11. In a wide cell: the first words, two tasks, and other dates' dots
+ *  12. axe audit
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
@@ -21,7 +22,7 @@ import { es } from 'date-fns/locale/es'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
+import { MonthlyDayCell, type MonthTask } from '@/components/journal/MonthlyDayCell'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { registerDateLocale, __unregisterDateLocaleForTests } from '@/lib/i18n/locales'
@@ -333,6 +334,183 @@ describe('MonthlyDayCell', () => {
     it('a day without one has no mark', () => {
       render(<MonthlyDayCell {...defaultProps} agendaCount={3} />)
       expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('a wide cell writes out the day (#7592)', () => {
+    const written = { ...defaultProps, entry: makeEntry('2025-01-15', 'PAGE_15') }
+    const note = { id: 'NOTE', text: 'Walked to the lake' }
+    const task = (n: number, over: Partial<MonthTask> = {}): MonthTask => ({
+      id: `T${n}`,
+      text: `Task ${n}`,
+      state: 'TODO',
+      late: false,
+      ...over,
+    })
+    const cell = () => screen.getByRole('gridcell')
+    const DATE = 'Wednesday, January 15, 2025'
+
+    it('keeps the mark on a page whose first block has no words', () => {
+      render(
+        <MonthlyDayCell {...written} detail={{ firstBlock: { id: 'N', text: ' ' }, tasks: [] }} />,
+      )
+      expect(screen.getByTestId('day-has-page')).toBeInTheDocument()
+      expect(cell()).toHaveTextContent(/^15$/)
+      expect(cell()).toHaveAccessibleName(`${DATE}, has notes`)
+    })
+
+    it('shows up to three lines of the first words in place of the mark', () => {
+      render(<MonthlyDayCell {...written} detail={{ firstBlock: note, tasks: [] }} />)
+      expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-3', 'text-xs')
+      expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
+      expect(cell()).toHaveAccessibleName(`${DATE}, Walked to the lake`)
+    })
+
+    it('gives the words one line when the day has a task', () => {
+      render(
+        <MonthlyDayCell
+          {...written}
+          agendaCount={1}
+          agendaCountsBySource={{ 'column:due_date': 1 }}
+          detail={{ firstBlock: note, tasks: [task(1)] }}
+        />,
+      )
+      expect(screen.getByText('Walked to the lake')).toHaveClass('line-clamp-1')
+      expect(screen.getByText('Task 1')).toHaveClass('truncate')
+      expect(cell()).toHaveAccessibleName(`${DATE}, Walked to the lake, 1 agenda item`)
+    })
+
+    it('writes one task on a day without a page', () => {
+      render(
+        <MonthlyDayCell {...defaultProps} detail={{ firstBlock: undefined, tasks: [task(1)] }} />,
+      )
+      expect(cell()).toHaveTextContent(/^15Task 1$/)
+      expect(screen.queryByTestId('day-has-page')).not.toBeInTheDocument()
+    })
+
+    it('writes two tasks, and counts the rest', () => {
+      const { rerender } = render(
+        <MonthlyDayCell
+          {...defaultProps}
+          detail={{ firstBlock: undefined, tasks: [task(1), task(2)] }}
+        />,
+      )
+      expect(cell()).toHaveTextContent(/^15Task 1Task 2$/)
+
+      rerender(
+        <MonthlyDayCell
+          {...defaultProps}
+          detail={{ firstBlock: undefined, tasks: [task(1), task(2), task(3), task(4)] }}
+        />,
+      )
+      expect(cell()).toHaveTextContent(/^15Task 1Task 22 more$/)
+    })
+
+    it('does not repeat a listed task as the words, but does one behind "more"', () => {
+      const tasks = [task(1), task(2), task(3)]
+      const { rerender } = render(
+        <MonthlyDayCell
+          {...written}
+          detail={{ firstBlock: { id: 'T2', text: 'Task 2' }, tasks }}
+        />,
+      )
+      expect(screen.getAllByText('Task 2')).toHaveLength(1)
+      expect(screen.getByTestId('day-has-page')).toBeInTheDocument()
+
+      rerender(
+        <MonthlyDayCell
+          {...written}
+          detail={{ firstBlock: { id: 'T3', text: 'Task 3' }, tasks }}
+        />,
+      )
+      expect(screen.getByText('Task 3')).toHaveClass('line-clamp-1')
+    })
+
+    it('writes a late task in the error colour, and only that one', () => {
+      render(
+        <MonthlyDayCell
+          {...defaultProps}
+          detail={{ firstBlock: undefined, tasks: [task(1, { late: true }), task(2)] }}
+        />,
+      )
+      expect(screen.getByText('Task 1')).toHaveClass('text-alert-error-foreground')
+      expect(screen.getByText('Task 2')).not.toHaveClass('text-alert-error-foreground')
+    })
+
+    it("pictures each task's state, with nothing in the cell to focus", () => {
+      render(
+        <MonthlyDayCell
+          {...defaultProps}
+          detail={{ firstBlock: undefined, tasks: [task(1), task(2, { state: 'DOING' })] }}
+        />,
+      )
+      expect(screen.getByTestId('task-checkbox-todo').closest('[aria-hidden]')).not.toBeNull()
+      expect(screen.getByTestId('task-checkbox-doing')).toBeInTheDocument()
+      expect(cell().querySelector('button, input, a, [tabindex]')).toBeNull()
+    })
+
+    it('keeps the dots of other dates and links on the number’s line with their own count', () => {
+      render(
+        <MonthlyDayCell
+          {...defaultProps}
+          agendaCount={6}
+          agendaCountsBySource={{
+            'column:due_date': 3,
+            'column:scheduled_date': 1,
+            'property:birthday': 2,
+          }}
+          backlinkCount={1}
+          detail={{ firstBlock: undefined, tasks: [task(1)] }}
+        />,
+      )
+      const line = screen.getByText('15').parentElement as HTMLElement
+      expect(line).toHaveTextContent(/^153$/)
+      expect(cell()).toHaveTextContent(/^153Task 1$/)
+      expect(line.querySelector('.bg-date-property-foreground')).toBeInTheDocument()
+      expect(line.querySelector('.bg-muted-foreground')).toBeInTheDocument()
+      expect(cell().querySelector('.bg-date-due-foreground')).toBeNull()
+      expect(cell().querySelector('.bg-date-scheduled-foreground')).toBeNull()
+      expect(cell()).toHaveAccessibleName(`${DATE}, 6 agenda items, 1 reference`)
+    })
+
+    it('has no dots where every date is a due or scheduled one', () => {
+      render(
+        <MonthlyDayCell
+          {...defaultProps}
+          agendaCount={1}
+          agendaCountsBySource={{ 'column:due_date': 1 }}
+          detail={{ firstBlock: undefined, tasks: [task(1)] }}
+        />,
+      )
+      expect(cell()).toHaveTextContent(/^15Task 1$/)
+    })
+
+    it('dims a neighbouring month’s day, its words and tasks too', () => {
+      render(
+        <MonthlyDayCell
+          {...written}
+          isCurrentMonth={false}
+          detail={{ firstBlock: note, tasks: [task(1)] }}
+        />,
+      )
+      expect(cell()).toHaveClass('[&>*]:opacity-40', 'pointer-events-none')
+      expect(cell()).toHaveTextContent(/^15Walked to the lakeTask 1$/)
+    })
+
+    it('has no a11y violations', async () => {
+      const { container } = render(
+        <div role="grid">
+          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- test wrapper; row role mirrors MonthlyView's grid inside role="grid" */}
+          <div role="row">
+            <MonthlyDayCell
+              {...written}
+              backlinkCount={1}
+              detail={{ firstBlock: note, tasks: [task(1, { late: true }), task(2), task(3)] }}
+            />
+          </div>
+        </div>,
+      )
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 

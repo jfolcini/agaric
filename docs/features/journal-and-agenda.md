@@ -11,7 +11,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
-| **Month** | A calendar grid; a day with a page carries a small grey square, one with dated entries or links coloured dots and a count, and clicking a day opens it. |
+| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two open tasks due or scheduled that day, a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 

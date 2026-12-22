@@ -11,6 +11,7 @@
  *  7. Re-renders on month change
  *  8. axe audit
  *  9. Week start preference changes header order
+ *  10. A wide pane reads each day's first words and tasks; a narrow one or a phone nothing
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -19,13 +20,17 @@ import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale/es'
 import type React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
 import { useJournalStore } from '@/stores/journal'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
 
 // A synthetic tag rather than a real one, so the assertion proves
 // the headers TRACK `i18n.language` rather than matching a locale the code
@@ -72,6 +77,7 @@ vi.mock('@/components/journal/MonthlyDayCell', () => ({
         data-is-current-month={String(isCurrentMonth)}
         data-agenda-count={String(props['agendaCount'])}
         data-backlink-count={String(props['backlinkCount'])}
+        data-detail={JSON.stringify(props['detail'])}
         aria-label={entry.displayDate}
         tabIndex={!isCurrentMonth ? -1 : (tabIndex ?? 0)}
         onFocus={props['onFocus'] as React.FocusEventHandler<HTMLDivElement> | undefined}
@@ -412,5 +418,126 @@ describe('MonthlyView', () => {
       expect(cell).toHaveAttribute('data-agenda-count', '0')
       expect(cell).toHaveAttribute('data-backlink-count', '0')
     }
+  })
+
+  describe("a wide pane's words and tasks (#7592)", () => {
+    const LINKED = '01ABCDEFGHJKLMNPQRSTUVWXYZ'
+    const reads = () =>
+      vi
+        .mocked(invoke)
+        .mock.calls.filter(([command]) =>
+          ['first_child_for_blocks', 'query_by_property'].includes(command),
+        )
+    const detailOf = (day: string) =>
+      JSON.parse(screen.getByTestId(`monthly-cell-${day}`).dataset['detail'] ?? 'null')
+
+    function mountPane(width: number) {
+      const pane = document.createElement('div')
+      pane.dataset['slot'] = 'main-content'
+      Object.defineProperty(pane, 'clientWidth', { value: width })
+      document.body.append(pane)
+    }
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date(2025, 0, 15, 12))
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      useResolveStore.setState({ cache: new Map(), version: 0 })
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          first_child_for_blocks: () => ({
+            'page-2025-01-10': makeBlockRow({ id: 'NOTE', content: `**Met** [[${LINKED}]]` }),
+            'page-2025-01-11': makeBlockRow({ id: 'EMPTY', content: '' }),
+          }),
+          query_by_property: () => ({
+            items: [
+              makeBlockRow({
+                id: 'TASK',
+                content: `Call [[${LINKED}]]`,
+                todo_state: 'DOING',
+                due_date: '2025-01-14',
+                scheduled_date: '2025-01-13',
+              }),
+              makeBlockRow({
+                id: 'BLANK',
+                content: '![](x.png)',
+                todo_state: 'TODO',
+                due_date: '2025-01-15',
+              }),
+            ],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+          batch_resolve: () => [{ id: LINKED, title: 'Ana', block_type: 'page', deleted: false }],
+        }),
+      )
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+      document.querySelector('[data-slot="main-content"]')?.remove()
+    })
+
+    it('reads the first blocks of the whole grid once, and gives each day its words and tasks', async () => {
+      mountPane(768)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+
+      await waitFor(() =>
+        expect(detailOf('2025-01-10').firstBlock).toEqual({ id: 'NOTE', text: 'Met Ana' }),
+      )
+      expect(detailOf('2025-01-11').firstBlock).toEqual({ id: 'EMPTY', text: '' })
+      expect(detailOf('2025-01-12')).toEqual({ tasks: [] })
+      const call = { id: 'TASK', text: 'Call Ana', state: 'DOING', late: true }
+      await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call]))
+      expect(detailOf('2025-01-14').tasks).toEqual([call])
+      expect(detailOf('2025-01-15').tasks).toEqual([
+        { id: 'BLANK', text: 'Untitled', state: 'TODO', late: false },
+      ])
+
+      const firstBlockReads = reads().filter(([command]) => command === 'first_child_for_blocks')
+      expect(firstBlockReads).toHaveLength(1)
+      const grid = screen.getAllByRole('gridcell').map((cell) => `page-${cell.dataset['date']}`)
+      expect(grid).toHaveLength(35)
+      expect(firstBlockReads[0]?.[1]).toEqual({ blockIds: grid })
+    })
+
+    it('asks for no page that is not there', async () => {
+      mountPane(1000)
+      render(
+        <MonthlyView
+          makeDayEntry={(d) => ({
+            ...makeDayEntry(d),
+            pageId: d.getDate() === 20 ? 'ONLY' : null,
+          })}
+        />,
+      )
+      await waitFor(() => expect(reads()).toHaveLength(2))
+      expect(reads().find(([command]) => command === 'first_child_for_blocks')?.[1]).toEqual({
+        blockIds: ['ONLY'],
+      })
+    })
+
+    it.each([
+      ['a pane too narrow for words', 767, false],
+      ['a phone on its side', 900, true],
+    ])('reads nothing in %s, and gives its cells no words', async (_, width, phone) => {
+      if (phone) {
+        const match = (query: string) => ({
+          matches: query.includes('max-device-height') || query.includes('coarse'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        })
+        vi.stubGlobal('matchMedia', match)
+        vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
+      }
+      mountPane(width)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      await act(async () => {})
+      expect(reads()).toEqual([])
+      expect(detailOf('2025-01-10')).toBeNull()
+    })
   })
 })
