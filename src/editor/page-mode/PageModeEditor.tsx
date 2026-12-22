@@ -87,6 +87,7 @@ import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
+import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -94,6 +95,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
+import { unfoldHeading } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -969,10 +971,14 @@ function PageModeDocument({
         let ran = false
         let saved = false
         return afterSave(id, async () => {
+          // The text just saved, and its place among the blocks: a save leaves the store alone.
+          await read()
           ran = true
-          saved = await pageStore.getState().edit(id, `{{query ${expression}}}`)
+          saved = await writeBuiltQuery(pageStore, id, expression, () =>
+            unfoldHeading(editor.view, id),
+          )
         }).then(() => {
-          // The block was gone, or its save failed: say so, as the store's refused edit does.
+          // The block was gone, or its save failed: say so, as the store's refused write does.
           if (!ran) notify.error(t('error.saveFailed'))
           return saved
         })

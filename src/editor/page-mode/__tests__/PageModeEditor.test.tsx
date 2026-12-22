@@ -26,6 +26,7 @@ import {
   SCOPE,
   seedPage,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
 import { PageModeEditor, type PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
 import { blockIdOf } from '@/editor/token-ids'
@@ -440,6 +441,37 @@ describe('PageModeEditor', () => {
       [ids[0], 'first'],
       [ids[2], 'third'],
     ])
+  })
+
+  it('a page name typed and left before its page is created is saved as typed', async () => {
+    useSpaceStore.setState({ isReady: true })
+    const { pageId, ids } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    let create = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      create = resolve
+    })
+    const creating = vi.fn()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'create_page_in_space') {
+        creating()
+        await held
+      }
+      return dispatch(cmd, args)
+    })
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 0, 5))
+      typeText(editor, ' [[Slow topic]]')
+    })
+    await waitFor(() => expect(creating).toHaveBeenCalledOnce())
+    unmount()
+
+    await waitFor(() => {
+      expect(backendText(ids[0] as string)).toBe('first \\[\\[Slow topic\\]\\]')
+    })
+    create()
   })
 
   it('tells the user when a save fails, and the next save writes the text', async () => {
@@ -4481,6 +4513,31 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     expect(screen.queryByRole('button', { name: 'save query' })).toBeNull()
   })
 
+  it('the builder’s Save replaces a query typed over a block’s text since the page was read', async () => {
+    const { pageId, ids } = seedPage(['first', 'my notes'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    act(() => {
+      editor.commands.insertContentAt(
+        { from: at(editor, 1, 0), to: at(editor, 1, 'my notes'.length) },
+        '{{query tag:work}}',
+      )
+    })
+    caretTo(editor, 0)
+    await waitFor(() => {
+      expect(resultsIn(container, ids[1] as string)).toHaveLength(4)
+    })
+
+    await saveFromBuilder(container, ids[1] as string)
+
+    await waitFor(() => {
+      expect(backendPage(pageId)).toEqual([
+        [ids[0], 'first'],
+        [ids[1], '{{query tag:personal}}'],
+      ])
+    })
+  })
+
   it('a builder Save the backend refuses says so, and the builder and the text stay', async () => {
     const { pageId, ids } = seedPage(['first', '{{query tag:work}}'])
     const { container } = renderPageMode(pageId)
@@ -5112,27 +5169,67 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     })
   })
 
-  it('`{{` opens block mode’s builder, whose Save writes the query to the caret’s block', async () => {
-    const { pageId, ids } = seedPage(['first', 'second'])
+  it.each([
+    ['fills an empty block', '', ['{{query tag:personal}}', 'last']],
+    ['fills a block holding a query', '{{query tag:work}} ', ['{{query tag:personal}}', 'last']],
+    [
+      'puts it below a block with text, which keeps it',
+      'my notes ',
+      ['my notes ', '{{query tag:personal}}', 'last'],
+    ],
+  ])('`{{` opens block mode’s builder, whose Save %s', async (_what, text, after) => {
+    const { pageId, ids } = seedPage(['first', '', 'last'])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
 
-    typeIn(editor, 1, 6, ' {{')
+    typeIn(editor, 1, 0, text)
+    typeIn(editor, 1, text.length, '{{')
     await pick(/Insert query/)
     await act(async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'save query' }))
     })
     await waitFor(() => {
-      expect(backendText(ids[1] as string)).toBe('{{query tag:personal}}')
+      expect(backendPage(pageId).map(([, content]) => content)).toEqual(['first', ...after])
     })
     await waitFor(() => {
-      expect(docTexts(editor)).toEqual(['first', '{{query tag:personal}}'])
+      expect(docTexts(editor)).toEqual(['first', ...after])
     })
+    expect(backendPage(pageId)[1]?.[0]).toBe(ids[1])
     expect(screen.queryByRole('button', { name: 'save query' })).toBeNull()
     caretTo(editor, 0)
+    const query = backendPage(pageId)[after.length - 1]?.[0] as string
     await waitFor(() => {
-      expect(resultsIn(container, ids[1] as string)).toHaveLength(2)
+      expect(resultsIn(container, query)).toHaveLength(2)
     })
+  })
+
+  it.each([
+    ['a folded heading, which unfolds to show it', '## Tasks', 'Tasks', 0],
+    ['a folded block’s child, which stays folded', 'my notes', 'my notes', 1],
+  ])('the builder’s Save puts the query below %s', async (_what, text, shown, stillHidden) => {
+    const { pageId, ids } = seedPage([text, 'last'])
+    const first = ids[0] as string
+    dispatch('create_block', {
+      blockType: 'content',
+      content: 'child',
+      parentId: first,
+      scope: SCOPE,
+    })
+    localStorage.setItem(`collapsed_ids:${pageId}`, JSON.stringify([first]))
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    expect(hiddenBlocks(editor.state).size).toBeGreaterThan(0)
+
+    typeIn(editor, 0, shown.length, ' {{')
+    await pick(/Insert query/)
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'save query' }))
+    })
+
+    await waitFor(() => {
+      expect(docTexts(editor)).toEqual([`${text} `, 'child', '{{query tag:personal}}', 'last'])
+    })
+    expect(hiddenBlocks(editor.state).size).toBe(stillHidden)
   })
 
   it('/attach opens the file dialog inside the pick, and the file chosen is attached once the block is saved', async () => {
