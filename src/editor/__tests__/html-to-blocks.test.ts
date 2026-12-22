@@ -184,7 +184,7 @@ describe('htmlBodyToOutline — inline content outside a paragraph', () => {
     ['<span><i>x</i> y<div>a</div></span>', ['_x_ y', 'a']],
     ['<header><h2>a</h2>b</header>', ['## a', 'b']],
     ['a<b><p>b</p></b>c', ['a', 'b', 'c']],
-    // A phrase, then a word of it in bold, as Google Docs copies them.
+    // Google Docs wraps a copied phrase in a `<b>` styled plain; bold inside such a tag stays.
     ['<b style="font-weight:normal;" id="docs-internal-guid-1"><span>plain</span></b>', ['plain']],
     ['<strong style="font-weight:400">a <b>b</b></strong>', ['a **b**']],
     ['<em style="font-weight:400">a</em>', ['_a_']],
