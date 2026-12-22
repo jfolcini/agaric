@@ -21,3 +21,5 @@ Red first: `an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order` sh
 The same PR turns `main`'s lint job green: knip 6.56 imports `stryker.vitest.config.mjs`, which threw without `STRYKER_MODULE`. It now names no tests instead.
 
 CI then showed the Tauri mock and seven conformance fixtures still pinning the gap. The mock's purge ranks the same groups again, and the fixtures were re-authored by the backend; each change closes a gap.
+
+`phone-block-lists.spec.ts` also failed in CI, on the calendar rather than on this change: tomorrow's two agenda counts wrap the add button beside a wide date. It now measures the days without a scheduled count.
