@@ -23,6 +23,7 @@ import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-uti
 import type { TodoState } from '@/lib/task-states'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UseCheckboxSyntaxParams {
   focusedBlockId: string | null
@@ -52,6 +53,7 @@ export function useCheckboxSyntax({
       // Snapshot prior todo_state so the optimistic mutation can be
       // reverted if `set_todo_state` rejects.
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
+      const recorded = holdUndo(rootParentId)
       setTodoState(focusedBlockId, state)
         .then(async (set) => {
           // The state and the style it takes off are one undo entry.
@@ -95,6 +97,7 @@ export function useCheckboxSyntax({
           // Reset the re-entrancy guard once the in-flight call settles so a
           // subsequent checkbox toggle on the same block is allowed.
           inProgress.current = false
+          recorded()
         })
       pageStore.setState((s) => ({
         blocks: s.blocks.map((b) => (b.id === focusedBlockId ? { ...b, todo_state: state } : b)),

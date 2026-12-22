@@ -22,7 +22,7 @@ import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { invalidateDomains } from '@/hooks/derived-caches'
@@ -328,6 +328,30 @@ describe('PageHeader title editing', () => {
         baseText: null,
       })
     })
+  })
+
+  it('holds an undo pressed before the rename answered until its entry is pushed', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    const answer = mockedInvoke.getMockImplementation() as typeof invoke
+    const gate = deferred<void>()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'edit_block') await gate.promise
+      return cmd.startsWith('undo_') ? [] : answer(cmd, args)
+    })
+    const undos = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('undo_'))
+
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old Title" />)
+    await user.type(screen.getByRole('textbox', { name: /page title/i }), ' 2')
+    await user.tab()
+    const undone = useUndoStore.getState().undo('PAGE_1')
+    expect(undos()).toEqual([])
+
+    gate.resolve()
+    await act(async () => {
+      await undone
+    })
+    expect(undos()).toHaveLength(1)
   })
 
   it('offers Insert emoji in the page-actions menu', async () => {

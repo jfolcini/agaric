@@ -63,6 +63,8 @@ use agaric_sync::sync_scheduler::{PeerSyncGuard, SyncScheduler};
 /// How long a command waits on the app: the lane's `ACTION_TIMEOUT`.
 const WAIT: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(250);
+/// Long past `DEBOUNCE`, so a pull asked for this long ago is running or lost.
+const PULL_START: Duration = Duration::from_secs(1);
 /// The app's own debounce for a change notification.
 const DEBOUNCE: Duration = Duration::from_millis(250);
 /// Longer than any run, so this vault pulls only when told to: a `sync` then
@@ -256,6 +258,18 @@ struct Attachment {
 fn pull_now(scheduler: &SyncScheduler, app_id: &str) {
     scheduler.clear_peer_backoff(app_id);
     scheduler.notify_change();
+}
+
+/// Ask again for a pull that is not running. A wake is lost without a trace when
+/// it lands while this vault serves the app, and by a busy refusal when the two
+/// dials cross; the app dials again on its periodic resync, which
+/// `NO_PERIODIC_PULL` takes away here. True once it has asked.
+fn pull_again_if_lost(scheduler: &SyncScheduler, app_id: &str, asked_for: Duration) -> bool {
+    let lost = asked_for >= PULL_START && !scheduler.has_active_session();
+    if lost {
+        pull_now(scheduler, app_id);
+    }
+    lost
 }
 
 fn parse_command(line: &str) -> Result<Command, String> {
@@ -478,10 +492,17 @@ impl Peer {
             .await?
             .and_then(|row| row.synced_at);
         pull_now(&self.scheduler, app_id);
+        let asked = std::cell::Cell::new(tokio::time::Instant::now());
         self.wait_for_app(
             app_id,
             "this vault's pull from the app",
-            &|row: &PeerRef| row.synced_at > before,
+            &|row: &PeerRef| {
+                let pulled = row.synced_at > before;
+                if !pulled && pull_again_if_lost(&self.scheduler, app_id, asked.get().elapsed()) {
+                    asked.set(tokio::time::Instant::now());
+                }
+                pulled
+            },
         )
         .await?;
         self.materializer.flush_foreground().await?;
@@ -982,6 +1003,31 @@ mod tests {
             scheduler.change_count(),
             asked + 1,
             "the daemon is woken for one round"
+        );
+    }
+
+    #[test]
+    fn a_pull_is_asked_for_again_only_when_it_was_lost() {
+        let scheduler = SyncScheduler::with_intervals(DEBOUNCE, NO_PERIODIC_PULL);
+        pull_now(&scheduler, "APP");
+        scheduler.record_failure("APP");
+        let asked = scheduler.change_count();
+
+        assert!(!pull_again_if_lost(&scheduler, "APP", DEBOUNCE));
+        let running = scheduler.begin_session_activity();
+        assert!(!pull_again_if_lost(&scheduler, "APP", PULL_START));
+        assert_eq!(
+            scheduler.change_count(),
+            asked,
+            "a pull about to start, or running, is not doubled"
+        );
+
+        drop(running);
+        assert!(pull_again_if_lost(&scheduler, "APP", PULL_START));
+        assert_eq!(
+            (scheduler.change_count(), scheduler.may_retry("APP")),
+            (asked + 1, true),
+            "a lost pull is asked for again, past its backoff"
         );
     }
 

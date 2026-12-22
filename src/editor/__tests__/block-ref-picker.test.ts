@@ -8,8 +8,10 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { inlineOf, pickerEditor, settle } from '@/editor/__tests__/picker-editor'
 import { BlockRef } from '@/editor/extensions/block-ref'
 import { BlockRefPicker } from '@/editor/extensions/block-ref-picker'
+import { type } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 
 describe('BlockRefPicker', () => {
   it('creates an extension with the correct name', () => {
@@ -42,13 +44,16 @@ describe('BlockRefPicker', () => {
 // Capture the options passed to Suggestion() by mocking the module.
 let capturedSuggestionOpts: Record<string, unknown> | undefined
 
-vi.mock('@tiptap/suggestion', () => ({
-  Suggestion: (opts: Record<string, unknown>) => {
-    capturedSuggestionOpts = opts
-    // Return a minimal ProseMirror plugin stub
-    return { key: opts['pluginKey'] }
-  },
-}))
+vi.mock('@tiptap/suggestion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tiptap/suggestion')>()
+  return {
+    ...actual,
+    Suggestion: (opts: Parameters<typeof actual.Suggestion>[0]) => {
+      capturedSuggestionOpts = opts as unknown as Record<string, unknown>
+      return actual.Suggestion(opts)
+    },
+  }
+})
 
 describe('BlockRefPicker suggestion config', () => {
   function buildPlugins() {
@@ -280,422 +285,102 @@ describe('BlockRefPicker input rule ((c))', () => {
     expect('(())'.match(regex)).toBeNull()
   })
 
-  it('inserts block_ref node at captured position on exact match', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
+  const ref = (id: string) => ({ type: 'block_ref', attrs: { id } })
 
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'BLOCK_ULID_1', label: 'Some Block', isCreate: false }])
-
-    const ext = BlockRefPicker.configure({ items: mockItems })
-
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    expect(rules).toHaveLength(1)
-    const rule = rules[0]
-
-    const deleteCalls: Array<{ from: number; to: number }> = []
-    const mockState = {
-      tr: { delete: (from: number, to: number) => deleteCalls.push({ from, to }) },
-    }
-    const mockRange = { from: 5, to: 19 } // ((Some Block)) occupies 14 chars
-    const mockMatch = ['((Some Block))', 'Some Block']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    expect(deleteCalls).toEqual([{ from: 5, to: 19 }])
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([
-      { pos: 5, content: { type: 'block_ref', attrs: { id: 'BLOCK_ULID_1' } } },
-    ])
+  it('replaces the typed ((token)) with the block it names', async () => {
+    const items = () => [{ id: 'BLOCK_ULID_1', label: 'Some Block', isCreate: false }]
+    const editor = pickerEditor(BlockRefPicker.configure({ items }), 'see ')
+    type(editor, '((some block))')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual(['see ', ref('BLOCK_ULID_1')]))
   })
 
-  it('puts the typed ((token)) back at its captured position when nothing matches', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([])
-
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    const mockRange = { from: 3, to: 10 }
-    const mockMatch = ['((Foo))', 'Foo']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // The typed token goes back at the captured position, as `[[` and `#[` put theirs back
-    expect(insertContentAtCalls).toEqual([{ pos: 3, content: '((Foo))' }])
+  it.each([
+    ['nothing matches', []],
+    [
+      'several matches are none exact',
+      [
+        { id: 'B1', label: "Alice's notes", isCreate: false },
+        { id: 'B2', label: 'alice meeting', isCreate: false },
+        { id: 'B3', label: 'alice 2024-01-01', isCreate: false },
+      ],
+    ],
+  ])('leaves the typed ((token)) when %s', async (_when, found) => {
+    const items = vi.fn(async () => found)
+    const editor = pickerEditor(BlockRefPicker.configure({ items }))
+    type(editor, '((alice))')
+    await vi.waitFor(() => expect(items).toHaveBeenLastCalledWith('alice'))
+    await settle()
+    expect(inlineOf(editor)).toEqual(['((alice))'])
   })
 
-  it('puts the typed ((token)) back when several matches are none exact', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    // Three near-matches, none exactly equal to "alice" (case-insensitive)
-    const mockItems = vi.fn().mockResolvedValue([
-      { id: 'B1', label: "Alice's notes", isCreate: false },
-      { id: 'B2', label: 'alice meeting', isCreate: false },
-      { id: 'B3', label: 'alice 2024-01-01', isCreate: false },
-    ])
-
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    const mockRange = { from: 0, to: 9 }
-    const mockMatch = ['((alice))', 'alice']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // No exact match → the typed token goes back (no block_ref node inserted)
-    expect(insertContentAtCalls).toEqual([{ pos: 0, content: '((alice))' }])
-  })
-
-  it('puts the typed ((token)) back and logs a warning when the items callback fails', async () => {
+  it('leaves the typed ((token)) and logs a warning when the items callback fails', async () => {
     const { logger } = await import('@/lib/logger')
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const items = vi.fn().mockRejectedValue(new Error('items failed'))
+    const editor = pickerEditor(BlockRefPicker.configure({ items }))
+    type(editor, '((Broken))')
 
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockRejectedValue(new Error('items failed'))
-
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    const mockRange = { from: 7, to: 18 }
-    const mockMatch = ['((Broken))', 'Broken']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([{ pos: 7, content: '((Broken))' }])
-    expect(warnSpy).toHaveBeenCalledWith(
-      'BlockRefPicker',
-      expect.stringContaining('input rule'),
-      { text: 'Broken' },
-      expect.any(Error),
+    await vi.waitFor(() =>
+      expect(warnSpy).toHaveBeenCalledWith(
+        'BlockRefPicker',
+        expect.stringContaining('input rule'),
+        { text: 'Broken' },
+        expect.any(Error),
+      ),
     )
-
+    expect(inlineOf(editor)).toEqual(['((Broken))'])
     warnSpy.mockRestore()
-  })
-})
-
-// ── ──────────────────────────────────────────────────────────────
-//
-// `insertContentAt(insertPos, ...)` clamps silently rather than throwing
-// when `insertPos` is past the doc's end. The user can edit (or clear) the
-// doc between the picker capturing `insertPos` and the async resolve
-// landing — so the existing try/catch fallback never fires on that path.
-// The picker must validate `insertPos <= doc.content.size` before calling
-// `insertContentAt`, and put the typed token back at the current cursor
-// when the offset is stale.
-
-describe('BlockRefPicker stale-insertPos guard ()', () => {
-  it('puts the typed ((token)) back at the cursor when insertPos > doc.content.size', async () => {
-    const insertContentCalls: unknown[] = []
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (content: unknown) => {
-        insertContentCalls.push(content)
-        return chainProxy
-      },
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    // Simulate the doc shrinking after the picker captured insertPos: the
-    // captured offset (10) is greater than the live doc.content.size (5).
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 5 } } },
-    } as unknown
-
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'BLOCK_ULID_1', label: 'Some Block', isCreate: false }])
-    const ext = BlockRefPicker.configure({ items: mockItems })
-
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    rule.handler({
-      state: mockState,
-      range: { from: 10, to: 24 },
-      match: ['((Some Block))', 'Some Block'],
-    })
-
-    // Wait for the async resolve to land on the cursor-fallback path.
-    await vi.waitFor(() => expect(insertContentCalls.length).toBeGreaterThan(0))
-
-    // The typed token inserted at the current cursor (insertContent),
-    // NOT the inline node at the stale offset.
-    expect(insertContentCalls).toEqual(['((Some Block))'])
-    expect(insertContentAtCalls).toEqual([])
   })
 })
 
 // ── resolveBlockRefFromSelection command ((c)) ─────────────────
 
 describe('resolveBlockRefFromSelection command ((c))', () => {
-  /** Helper: create a chainProxy that tracks deleteRange + insertContentAt calls. */
-  function createChainProxy() {
-    const deleteRangeCalls: Array<{ from: number; to: number }> = []
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      deleteRange: (range: { from: number; to: number }) => {
-        deleteRangeCalls.push(range)
-        return chainProxy
-      },
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    return { chainProxy, deleteRangeCalls, insertContentAtCalls }
-  }
-
-  /** Helper: get the resolveBlockRefFromSelection command function. */
-  function getCommand(ext: ReturnType<typeof BlockRefPicker.configure>) {
-    const addCommands = ext.config.addCommands
-    expect(addCommands).toBeDefined()
-    const commands = (
-      addCommands as unknown as (...args: unknown[]) => {
-        resolveBlockRefFromSelection: () => (...a: unknown[]) => unknown
-      }
-    ).call({ options: ext.options })
-    return commands.resolveBlockRefFromSelection
-  }
-
-  it('returns false when selection is collapsed (no selection)', () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 5 },
-        doc: { textBetween: () => '', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const ext = BlockRefPicker.configure({ items: vi.fn().mockResolvedValue([]) })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(false)
-    expect(insertContentAtCalls).toHaveLength(0)
+  it.each([
+    ['no selection', 'text', false],
+    ['a whitespace-only selection', '   ', true],
+  ])('returns false for %s', (_what, text, selected) => {
+    const items = vi.fn(async () => [])
+    const editor = pickerEditor(BlockRefPicker.configure({ items }), text, selected)
+    expect(editor.commands.resolveBlockRefFromSelection()).toBe(false)
+    expect(items).not.toHaveBeenCalled()
   })
 
-  it('returns false for whitespace-only selection', () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 10 },
-        doc: { textBetween: () => '   ', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const ext = BlockRefPicker.configure({ items: vi.fn().mockResolvedValue([]) })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(false)
-    expect(insertContentAtCalls).toHaveLength(0)
+  it('replaces the selection with the block it names, the caret after it', async () => {
+    const items = async () => [{ id: 'BLOCK_42', label: 'Some Block', isCreate: false }]
+    const editor = pickerEditor(BlockRefPicker.configure({ items }), 'Some Block', true)
+    expect(editor.commands.resolveBlockRefFromSelection()).toBe(true)
+    // Typed while the lookup runs: after the text, not over it.
+    type(editor, '!')
+    await vi.waitFor(() =>
+      expect(inlineOf(editor)).toEqual([{ type: 'block_ref', attrs: { id: 'BLOCK_42' } }, '!']),
+    )
   })
 
-  it('resolves exact match and inserts block_ref at captured position', async () => {
-    const { chainProxy, deleteRangeCalls, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 15 },
-        doc: { textBetween: () => 'Some Block', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'BLOCK_42', label: 'Some Block', isCreate: false }])
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-    expect(deleteRangeCalls).toEqual([{ from: 5, to: 15 }])
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([
-      { pos: 5, content: { type: 'block_ref', attrs: { id: 'BLOCK_42' } } },
-    ])
+  it('leaves the text when no exact match is found (no onCreate)', async () => {
+    const items = vi.fn(async () => [])
+    const editor = pickerEditor(BlockRefPicker.configure({ items }), 'New Block', true)
+    expect(editor.commands.resolveBlockRefFromSelection()).toBe(true)
+    await settle()
+    expect(items).toHaveBeenCalledWith('New Block')
+    expect(inlineOf(editor)).toEqual(['New Block'])
   })
 
-  it('falls back to plain text when no exact match is found (no onCreate)', async () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 3, to: 11 },
-        doc: { textBetween: () => 'New Block', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([])
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // No node inserted — plain-text fallback at captured position
-    expect(insertContentAtCalls).toEqual([{ pos: 3, content: 'New Block' }])
-  })
-
-  it('falls back to plain text on items callback error and logs a warning', async () => {
+  it('leaves the text on items callback error and logs a warning', async () => {
     const { logger } = await import('@/lib/logger')
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 2, to: 12 },
-        doc: { textBetween: () => 'Error Block', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi.fn().mockRejectedValue(new Error('network error'))
-    const ext = BlockRefPicker.configure({ items: mockItems })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([{ pos: 2, content: 'Error Block' }])
-    expect(warnSpy).toHaveBeenCalledWith(
-      'BlockRefPicker',
-      expect.stringContaining('resolveBlockRefFromSelection'),
-      { text: 'Error Block' },
-      expect.any(Error),
+    const items = vi.fn().mockRejectedValue(new Error('network error'))
+    const editor = pickerEditor(BlockRefPicker.configure({ items }), 'Error Block', true)
+    expect(editor.commands.resolveBlockRefFromSelection()).toBe(true)
+    await vi.waitFor(() =>
+      expect(warnSpy).toHaveBeenCalledWith(
+        'BlockRefPicker',
+        expect.stringContaining('resolveBlockRefFromSelection'),
+        { text: 'Error Block' },
+        expect.any(Error),
+      ),
     )
-
+    expect(inlineOf(editor)).toEqual(['Error Block'])
     warnSpy.mockRestore()
   })
 })

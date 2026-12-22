@@ -26,6 +26,7 @@ import { useBlockStore } from '@/stores/blocks'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 import { classifyUnmountFlush } from '@/stores/unmount-flush'
 
 /**
@@ -1023,6 +1024,8 @@ export function useBlockActionOrchestration({
     const previousEnter = enterInFlight.current
     enterInFlight.current = enter
     let focusedOnSettle: string | null = null
+    // Over the writes' own holds, or an undo runs between the create and the task it makes.
+    const recorded = holdUndo(pageStore.getState().rootParentId)
     try {
       // Capture content before flush so we can re-mount on failure
       const savedContent = rovingEditorRef.current.getMarkdown?.() ?? ''
@@ -1163,11 +1166,13 @@ export function useBlockActionOrchestration({
       await continueTask(createdId, createdTask)
       await continueListStyle(createdId, listStyle, shownStyle)
     } finally {
+      recorded()
       if (enterInFlight.current === enter) enterInFlight.current = null
       settle(focusedOnSettle)
     }
   }, [
     focusedBlockId,
+    pageStore,
     handleFlush,
     createBelow,
     firstChildOnEnter,

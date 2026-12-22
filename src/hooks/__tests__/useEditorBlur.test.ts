@@ -121,6 +121,7 @@ function makeRovingEditor(
     unmount: () => string | null
     editor: RovingEditorHandle['editor']
     markCommitted: (markdown: string) => void
+    readAsTyped: (untyped: string) => void
   }> = {},
 ) {
   return {
@@ -131,6 +132,7 @@ function makeRovingEditor(
     unmount: overrides.unmount ?? vi.fn<() => string | null>(() => null),
     editor: overrides.editor ?? null,
     markCommitted: overrides.markCommitted ?? vi.fn<(markdown: string) => void>(),
+    readAsTyped: overrides.readAsTyped ?? vi.fn<(untyped: string) => void>(),
   }
 }
 
@@ -764,11 +766,19 @@ describe('useEditorBlur', () => {
       /** A new block whose editor holds `doc`, blurred with a picker open. */
       function blurIntoPicker(edit: (id: string, content: string) => Promise<boolean>) {
         const editor = { state: { doc: {} } }
+        // The baselines move as the roving editor's do.
         const roving = makeRovingEditor({
           activeBlockId: 'B1',
           getMarkdown: () => 'typed text',
           originalMarkdown: '',
           editor: editor as unknown as RovingEditorHandle['editor'],
+          markCommitted: (markdown) => {
+            roving.originalMarkdown = markdown
+            roving.storedMarkdown = markdown
+          },
+          readAsTyped: (untyped) => {
+            roving.originalMarkdown = untyped
+          },
         })
         const popup = document.createElement('div')
         popup.setAttribute('data-editor-portal', '')
@@ -788,8 +798,64 @@ describe('useEditorBlur', () => {
           act(() => {
             result.current.handleBlur(makeFocusEvent())
           })
-        return { editor, blur }
+        return { editor, roving, popup, blur }
       }
+
+      // A commit sent later from the old baseline is replayed on the text this
+      // write stored, and the backend keeps both: the text twice.
+      it('moves the stored baseline to the text written once the write landed, still read as typed', async () => {
+        const { roving, blur } = blurIntoPicker(() => Promise.resolve(true))
+
+        blur()
+        expect(roving.storedMarkdown).toBe('')
+        await act(async () => {})
+
+        expect(roving.storedMarkdown).toBe('typed text')
+        expect(roving.originalMarkdown).toBe('')
+      })
+
+      it('leaves the baseline when the write failed', async () => {
+        const { roving, blur } = blurIntoPicker(() => Promise.resolve(false))
+
+        blur()
+        await act(async () => {})
+
+        expect(roving.storedMarkdown).toBe('')
+      })
+
+      it('leaves a baseline a newer commit moved meanwhile', async () => {
+        const { roving, blur } = blurIntoPicker(() => Promise.resolve(true))
+
+        blur()
+        roving.markCommitted('typed text and more')
+        await act(async () => {})
+
+        expect(roving.storedMarkdown).toBe('typed text and more')
+        expect(roving.originalMarkdown).toBe('typed text and more')
+      })
+
+      it('leaves the baseline of another block the editor moved to meanwhile', async () => {
+        const { roving, blur } = blurIntoPicker(() => Promise.resolve(true))
+
+        blur()
+        roving.activeBlockId = 'B2'
+        await act(async () => {})
+
+        expect(roving.storedMarkdown).toBe('')
+      })
+
+      it('does not write the same document again when the block is then left for good', async () => {
+        const edit = vi.fn(() => Promise.resolve(true))
+        const { roving, popup, blur } = blurIntoPicker(edit)
+        roving.unmount = () => 'typed text'
+
+        blur()
+        await act(async () => {})
+        popup.remove()
+        blur()
+
+        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text')
+      })
 
       it('writes an unchanged document once', async () => {
         const edit = vi.fn(() => Promise.resolve(true))

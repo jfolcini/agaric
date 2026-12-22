@@ -27,6 +27,7 @@ import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-uti
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * Display label for a task state, for screen-reader announcements, resolved at
@@ -117,6 +118,7 @@ export async function cyclePriorityOnBlocks(
   }
 
   const release = pageStore.getState().holdLoads()
+  const recorded = holdUndo(rootParentId)
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) =>
       target.has(b.id) ? { ...b, priority: target.get(b.id) ?? null } : b,
@@ -146,6 +148,7 @@ export async function cyclePriorityOnBlocks(
   } finally {
     release()
     if (rootParentId && written.size > 0) useUndoStore.getState().onNewAction(rootParentId)
+    recorded()
   }
 }
 
