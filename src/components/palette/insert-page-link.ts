@@ -1,20 +1,40 @@
 /**
- * `[[Page Title]]` insertion into the previously-focused element.
+ * Page-link insertion into what was being edited when the palette opened.
  * Extracted from CommandPalette.tsx.
  */
 
+import type { Editor } from '@tiptap/react'
+
 import { getActiveEditor } from '@/editor/active-editor'
+import type { ReopenHeldCaret } from '@/editor/held-caret'
 import { logger } from '@/lib/logger'
 
+interface LinkedPage {
+  id: string
+  title: string
+}
+
+/** The link chip the editor's own `[[` picker inserts: inserted as text, `[[Title]]` is saved escaped. */
+function insertChip(editor: Editor, pageId: string): boolean {
+  return editor.chain().focus().insertBlockLink(pageId).run()
+}
+
 /**
- * Insert a `[[Page Title]]` link into the previously focused element,
+ * Insert a page link into the block that was being edited, which opening the
+ * palette saved and left; false when there is none to reopen.
+ */
+export function insertPageLinkAtHeldCaret(reopen: ReopenHeldCaret | null, pageId: string): boolean {
+  const editor = reopen?.() ?? null
+  return editor !== null && insertChip(editor, pageId)
+}
+
+/**
+ * Insert a page link into the previously focused element,
  * If any. Three branches (#82):
  *   - `<input>` / `<textarea>` — native `value` splice + `input` event.
  *   - TipTap-managed contenteditable (a `.ProseMirror` descendant, the
- *     block editor's primary surface) — `editor.chain().focus()
- *     .insertContent(text).run()` via the active-editor registry. This
- *     joins the undo history and replaces the deprecated
- *     `document.execCommand('insertText')`.
+ *     block editor's primary surface) — the link chip, through the active-editor
+ *     registry, so it joins the undo history.
  *   - any other contenteditable — Selection / Range API fallback
  *     (`range.insertNode`), which does NOT join the undo stack ("Path A"
  *     trade-off); such surfaces are rare.
@@ -29,7 +49,7 @@ import { logger } from '@/lib/logger'
  */
 export function insertPageLinkInto(
   target: HTMLElement | null,
-  pageTitle: string,
+  { id: pageId, title: pageTitle }: LinkedPage,
   snapshotRange: Range | null,
 ): boolean {
   if (target == null || !document.body.contains(target)) return false
@@ -62,8 +82,7 @@ export function insertPageLinkInto(
   const editor = getActiveEditor()
   if (editor != null && !editor.isDestroyed && target.closest('.ProseMirror') != null) {
     try {
-      editor.chain().focus().insertContent(text).run()
-      return true
+      return insertChip(editor, pageId)
     } catch (err) {
       logger.warn('CommandPalette', 'failed to insert page link via TipTap', { pageTitle }, err)
       return false

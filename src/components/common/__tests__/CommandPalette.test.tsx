@@ -1351,20 +1351,20 @@ describe('CommandPalette — [[page]] autocomplete', () => {
     })
   })
 
-  it('inserts [[Page Title]] into a TipTap block via the editor command (#82, undo-safe)', async () => {
+  it('inserts a link chip into a TipTap block via the editor command (#82, undo-safe)', async () => {
     // The block editor renders inside a `.ProseMirror` node. #82 routes
-    // that case through the active-editor registry + `insertContent` so
+    // that case through the active-editor registry + `insertBlockLink` so
     // the insert joins the undo history (replacing the deprecated
     // `execCommand`). We register a fluent-chain mock and assert it is
     // driven with the link payload.
-    const chainCalls = { focus: vi.fn(), insertContent: vi.fn(), run: vi.fn() }
+    const chainCalls = { focus: vi.fn(), insertBlockLink: vi.fn(), run: vi.fn() }
     const chainObj: any = {
       focus: (...a: unknown[]) => {
         chainCalls.focus(...a)
         return chainObj
       },
-      insertContent: (...a: unknown[]) => {
-        chainCalls.insertContent(...a)
+      insertBlockLink: (...a: unknown[]) => {
+        chainCalls.insertBlockLink(...a)
         return chainObj
       },
       run: (...a: unknown[]) => {
@@ -1391,7 +1391,7 @@ describe('CommandPalette — [[page]] autocomplete', () => {
     await userEvent.keyboard('{Enter}')
 
     expect(chainCalls.focus).toHaveBeenCalled()
-    expect(chainCalls.insertContent).toHaveBeenCalledWith('[[Alpha]]')
+    expect(chainCalls.insertBlockLink).toHaveBeenCalledWith('PAGE_A')
     expect(chainCalls.run).toHaveBeenCalled()
 
     setActiveEditor(null)

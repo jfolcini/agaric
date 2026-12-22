@@ -61,7 +61,10 @@ import {
   pageLinkQuery,
   routePrefixToMode,
 } from '@/components/palette/input-modes'
-import { insertPageLinkInto } from '@/components/palette/insert-page-link'
+import {
+  insertPageLinkAtHeldCaret,
+  insertPageLinkInto,
+} from '@/components/palette/insert-page-link'
 import { ModeChipRow, PaletteFooterHint } from '@/components/palette/ModeChipRow'
 import { type PaletteAction, PaletteActionMenu } from '@/components/palette/PaletteActionMenu'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
@@ -235,6 +238,7 @@ export function PaletteBody({
     setPendingViewQuery,
     previousFocusedElement,
     previousSelectionRange,
+    reopenHeldCaret,
   } = useCommandPaletteStore(
     useShallow((s) => ({
       query: s.query,
@@ -245,6 +249,7 @@ export function PaletteBody({
       setPendingViewQuery: s.setPendingViewQuery,
       previousFocusedElement: s.previousFocusedElement,
       previousSelectionRange: s.previousSelectionRange,
+      reopenHeldCaret: s.reopenHeldCaret,
     })),
   )
 
@@ -553,7 +558,13 @@ export function PaletteBody({
 
   function handleNavigateToPage(pageId: string, pageTitle: string, newTab: boolean): void {
     if (linkMode) {
-      const ok = insertPageLinkInto(previousFocusedElement, pageTitle, previousSelectionRange)
+      const ok =
+        insertPageLinkAtHeldCaret(reopenHeldCaret, pageId) ||
+        insertPageLinkInto(
+          previousFocusedElement,
+          { id: pageId, title: pageTitle },
+          previousSelectionRange,
+        )
       if (ok) {
         onClose()
         return

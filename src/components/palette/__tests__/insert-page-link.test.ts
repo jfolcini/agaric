@@ -2,7 +2,7 @@
  * `insertPageLinkInto` liveness guard for the active-editor branch.
  *
  * Mirrors the CommandPalette active-editor insertion test: register a fluent
- * `chain().focus().insertContent().run()` stub and assert the link is routed
+ * `chain().focus().insertBlockLink().run()` stub and assert the link is routed
  * through it on a LIVE editor, but that a destroyed/absent editor degrades
  * cleanly (it must not throw into the swallowing catch, and must not drive the
  * dead chain). We use `Editor.isDestroyed`, not `editor.view.isDestroyed`.
@@ -11,8 +11,13 @@
 import type { Editor } from '@tiptap/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { insertPageLinkInto } from '@/components/palette/insert-page-link'
+import {
+  insertPageLinkAtHeldCaret,
+  insertPageLinkInto,
+} from '@/components/palette/insert-page-link'
 import { setActiveEditor } from '@/editor/active-editor'
+
+const ALPHA = { id: 'PAGE_A', title: 'Alpha' }
 
 afterEach(() => {
   setActiveEditor(null)
@@ -20,14 +25,14 @@ afterEach(() => {
 })
 
 function makeChainSpy(isDestroyed = false) {
-  const calls = { focus: vi.fn(), insertContent: vi.fn(), run: vi.fn() }
+  const calls = { focus: vi.fn(), insertBlockLink: vi.fn(), run: vi.fn() }
   const chainObj: any = {
     focus: (...a: unknown[]) => {
       calls.focus(...a)
       return chainObj
     },
-    insertContent: (...a: unknown[]) => {
-      calls.insertContent(...a)
+    insertBlockLink: (...a: unknown[]) => {
+      calls.insertBlockLink(...a)
       return chainObj
     },
     run: (...a: unknown[]) => {
@@ -53,9 +58,9 @@ describe('insertPageLinkInto active-editor branch (#1064)', () => {
     setActiveEditor(editor)
     const pm = makeProseMirrorTarget()
 
-    expect(insertPageLinkInto(pm, 'Alpha', null)).toBe(true)
+    expect(insertPageLinkInto(pm, ALPHA, null)).toBe(true)
     expect(calls.focus).toHaveBeenCalled()
-    expect(calls.insertContent).toHaveBeenCalledWith('[[Alpha]]')
+    expect(calls.insertBlockLink).toHaveBeenCalledWith('PAGE_A')
     expect(calls.run).toHaveBeenCalled()
   })
 
@@ -74,8 +79,8 @@ describe('insertPageLinkInto active-editor branch (#1064)', () => {
     setActiveEditor(dead)
     const pm = makeProseMirrorTarget()
 
-    expect(() => insertPageLinkInto(pm, 'Alpha', null)).not.toThrow()
-    expect(insertPageLinkInto(pm, 'Alpha', null)).toBe(false)
+    expect(() => insertPageLinkInto(pm, ALPHA, null)).not.toThrow()
+    expect(insertPageLinkInto(pm, ALPHA, null)).toBe(false)
     expect(calls.run).not.toHaveBeenCalled()
   })
 
@@ -84,7 +89,21 @@ describe('insertPageLinkInto active-editor branch (#1064)', () => {
     const pm = makeProseMirrorTarget()
     // No selection planted → the Selection/Range fallback finds no range and
     // returns false, without throwing.
-    expect(() => insertPageLinkInto(pm, 'Alpha', null)).not.toThrow()
-    expect(insertPageLinkInto(pm, 'Alpha', null)).toBe(false)
+    expect(() => insertPageLinkInto(pm, ALPHA, null)).not.toThrow()
+    expect(insertPageLinkInto(pm, ALPHA, null)).toBe(false)
+  })
+})
+
+describe('insertPageLinkAtHeldCaret', () => {
+  it('links the page in the reopened block', () => {
+    const { calls, editor } = makeChainSpy()
+    expect(insertPageLinkAtHeldCaret(() => editor, 'PAGE_A')).toBe(true)
+    expect(calls.insertBlockLink).toHaveBeenCalledWith('PAGE_A')
+    expect(calls.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports that no block was reopened', () => {
+    expect(insertPageLinkAtHeldCaret(null, 'PAGE_A')).toBe(false)
+    expect(insertPageLinkAtHeldCaret(() => null, 'PAGE_A')).toBe(false)
   })
 })

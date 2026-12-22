@@ -11,4 +11,7 @@ Findings from reading the search, Pages and palette code, none reproduced before
 - **`AddFilterRow`** asked for every tag to preselect the first; it asks for one.
 - **Not a bug**: a late tag answer winning over a newer one. All four tag searches already have a latest-wins guard; the palette's had no test and now has one.
 
-**Trap, left alone:** in the block editor the palette's `[[` never inserts. Opening the palette blurs the block and unmounts its editor, so the insert finds no target and Enter opens the page. It works in page mode, where the new e2e test runs.
+- **The link from a block** never worked: leaving a block has unmounted its editor since before the palette existed, and Ctrl+O, the one key that opens the palette from inside a block, came later; the tests stubbed the editor. `holdCaret` (`editor/held-caret.ts`) keeps the block, its document and the selection when the palette opens, and Enter mounts the block again there, only if its stored text still parses to that document; else Enter opens the page. A new blank block is deleted when it is left, so that cleanup now waits for the palette to close (`paletteClosed`).
+- **The link itself was never stored** in any block editor, page mode included: it was inserted as the text `[[Title]]`, which the serializer escapes. It is the chip the editor's own `[[` picker inserts now. *Edit as Markdown*, whose text is the source, still takes the text.
+
+**Trap:** a text that leaving the block rewrites (a typed `[ ] ` or `key:: value`, a second paragraph that splits off) no longer matches the held document, so Enter opens the page there.
