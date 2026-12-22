@@ -2,8 +2,8 @@
  * MonthlyView — 7-column CSS Grid calendar for the entire month.
  *
  * A compact calendar grid of the month.
- * Each cell is a MonthlyDayCell showing date number, colored count dots,
- * and click-to-navigate.
+ * Each cell is a MonthlyDayCell showing date number, a mark when the day has
+ * a page, colored count dots, and click-to-navigate.
  */
 
 import {

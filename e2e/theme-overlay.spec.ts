@@ -149,7 +149,7 @@ for (const theme of ['light', 'dark'] as const) {
     })
     const numeral = page
       .getByRole('grid', { name: 'Monthly calendar' })
-      .locator(`[role="gridcell"][data-date="${today}"] > span`)
+      .locator(`[role="gridcell"][data-date="${today}"] span`)
       .first()
     const ink = await tokenColor(page, '--foreground')
     expect(ink).not.toBe(await tokenColor(page, '--brand'))
