@@ -70,10 +70,13 @@ pub(super) struct InboundLinks {
 
 impl InboundLinks {
     /// Record `id`'s title: the snapshot's, or `created_as` for a page this
-    /// pass created.
+    /// pass created, titled by the spelling resolved first: the first in sort
+    /// order, as [`resolve_page_refs`] collects the names.
     fn remember_title(&mut self, id: &str, matches: &LinkMatches, created_as: &str) {
         let title = matches.titles.get(id).map_or(created_as, String::as_str);
-        self.titles.insert(id.to_string(), title.to_string());
+        self.titles
+            .entry(id.to_string())
+            .or_insert_with(|| title.to_string());
     }
 
     fn defer_anchor(&mut self, name: String, deferred: DeferredAnchor) {
@@ -328,9 +331,10 @@ pub(super) async fn snapshot_page_link_matches(
 /// Resolve one wiki-link BASE name to a page ULID, creating the page when the
 /// snapshot holds no match.
 ///
-/// `resolved_base_links` remembers this pass's own resolutions so two distinct
-/// tokens sharing one base (`[[Page#h1]]`, `[[Page#h2]]`) resolve to the SAME
-/// page and create it AT MOST once.
+/// `resolved_base_links` remembers this pass's own resolutions by
+/// [`name_key`](agaric_core::tag_norm::name_key), so two distinct tokens
+/// sharing one base (`[[Page#h1]]`, `[[page#h2]]`) resolve to the SAME page
+/// and create it AT MOST once.
 async fn resolve_or_create_link_target(
     ctx: &mut NameCtx<'_>,
     tx: &mut CommandTx,
@@ -338,12 +342,13 @@ async fn resolve_or_create_link_target(
     link_matches: &LinkMatches,
     resolved_base_links: &mut HashMap<String, String>,
 ) -> Result<String, AppError> {
-    if let Some(ulid) = resolved_base_links.get(&base) {
+    let key = agaric_core::tag_norm::name_key(&base);
+    if let Some(ulid) = resolved_base_links.get(&key) {
         return Ok(ulid.clone());
     }
     if let Some(found) = link_matches.find(&base) {
         let found = found.to_owned();
-        resolved_base_links.insert(base, found.clone());
+        resolved_base_links.insert(key, found.clone());
         return Ok(found);
     }
     // A page under `Tag/` brings its tag, its name dashed when it holds
@@ -361,7 +366,7 @@ async fn resolve_or_create_link_target(
         && let Some(held) = find_live_page_by_name(tx, ctx.space_id, &title, None).await?
     {
         let held = held.into_id();
-        resolved_base_links.insert(base, held.clone());
+        resolved_base_links.insert(key, held.clone());
         return Ok(held);
     }
     // Create the missing target page inside this chunk's tx, then stamp its
@@ -390,7 +395,7 @@ async fn resolve_or_create_link_target(
     )
     .await?;
     ctx.created.push(new_page);
-    resolved_base_links.insert(base, new_page_id.clone());
+    resolved_base_links.insert(key, new_page_id.clone());
     Ok(new_page_id)
 }
 

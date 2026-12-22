@@ -77,6 +77,7 @@ describe('useBlockTouchLongPress', () => {
     const hook = setup()
     expect(Object.keys(hook.result.current).toSorted()).toEqual([
       'handleContextMenu',
+      'handleTouchCancel',
       'handleTouchEnd',
       'handleTouchMove',
       'handleTouchStart',

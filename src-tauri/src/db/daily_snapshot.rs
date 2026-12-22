@@ -110,7 +110,14 @@ async fn snapshot_given_free_space(
 /// vaults a restore replaced are pruned by the same attempt
 /// ([`super::snapshot_restore::prune_replaced_vaults`]).
 pub async fn daily_snapshot_tick(db_path: &Path, last_attempt_day: &AtomicI32) {
-    let now = chrono::Local::now();
+    daily_snapshot_tick_at(db_path, last_attempt_day, chrono::Local::now()).await;
+}
+
+async fn daily_snapshot_tick_at(
+    db_path: &Path,
+    last_attempt_day: &AtomicI32,
+    now: chrono::DateTime<chrono::Local>,
+) {
     let today = now.date_naive();
     let day_number = today.num_days_from_ce();
     if last_attempt_day.swap(day_number, Ordering::Relaxed) == day_number {
@@ -341,7 +348,8 @@ mod tests {
     #[tokio::test]
     async fn a_failed_snapshot_is_logged_by_the_tick_and_not_tried_again_that_day() {
         let (dir, db_path) = vault().await;
-        let today = chrono::Local::now().date_naive();
+        let now = chrono::Local::now();
+        let today = now.date_naive();
         let blocked = |day: NaiveDate| {
             dir.path().join(format!(
                 "notes.db.daily-{}.partial",
@@ -353,16 +361,16 @@ mod tests {
         assert!(take_daily_snapshot(&db_path, day(1)).await.is_err());
 
         let this_launch = AtomicI32::new(0);
-        daily_snapshot_tick(&db_path, &this_launch).await;
+        daily_snapshot_tick_at(&db_path, &this_launch, now).await;
         assert_eq!(last_daily_snapshot_ms(&db_path).unwrap(), None);
 
         // The way is clear again, but the day's one attempt is spent.
         std::fs::remove_dir(blocked(today)).unwrap();
-        daily_snapshot_tick(&db_path, &this_launch).await;
+        daily_snapshot_tick_at(&db_path, &this_launch, now).await;
         assert_eq!(last_daily_snapshot_ms(&db_path).unwrap(), None);
 
         let next_launch = AtomicI32::new(0);
-        daily_snapshot_tick(&db_path, &next_launch).await;
+        daily_snapshot_tick_at(&db_path, &next_launch, now).await;
         assert!(last_daily_snapshot_ms(&db_path).unwrap().is_some());
     }
 

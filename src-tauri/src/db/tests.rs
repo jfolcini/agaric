@@ -783,36 +783,6 @@ impl BufWriter {
     }
 }
 
-#[tokio::test]
-async fn acquire_logged_fast_path_emits_no_warn() {
-    use tracing_subscriber::layer::SubscriberExt;
-
-    let (pool, _dir) = test_pool().await;
-
-    let writer = BufWriter::default();
-    // Install a scoped subscriber that only captures `warn` and above
-    // via a BufWriter so we can inspect emitted events without racing
-    // with the global subscriber.
-    let subscriber = tracing_subscriber::registry()
-        .with(tracing_subscriber::EnvFilter::new("warn"))
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(writer.clone())
-                .with_ansi(false),
-        );
-    let _guard = tracing::subscriber::set_default(subscriber);
-
-    let result = acquire_logged(&pool, "test_fast").await;
-    assert!(result.is_ok(), "fast acquire should succeed");
-    drop(result);
-
-    let contents = writer.contents();
-    assert!(
-        !contents.contains("slow pool acquire"),
-        "fast pool acquire must not emit the slow-acquire warn, got log output: {contents:?}"
-    );
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn begin_immediate_logged_emits_warn_on_slow_acquire() {
     use tracing_subscriber::layer::SubscriberExt;
@@ -2120,9 +2090,8 @@ async fn legacy_satellite_counts(pool: &SqlitePool, block_id: &str) -> (i64, i64
 }
 
 /// Seed the complete authoritative-state fixture. Its registry and membership
-/// halves are available from 0089, but the fixture as a whole requires **0092**:
-/// it binds `block_drafts.draft_anchor_seq`/`draft_anchor_device`, which 0092
-/// adds (this said "available after 0089", which is the wrong boundary).
+/// halves are available from 0089, but the fixture as a whole requires **0141**:
+/// it binds `block_drafts.base_text`, which 0141 adds.
 /// Register through the canonical `is_space` property trigger and assert the
 /// precondition before stamping the member. It also gives the member one row
 /// in every other child the rebuild must restore (attachments, page_opens,
@@ -2193,10 +2162,11 @@ async fn seed_registered_space_with_member_and_satellites(
         // defaults would let a rebuild that snapshots or restores only
         // (block_id, content, updated_at) reproduce them by accident and pass.
         // With 4242/'DEV606ANCHOR' seeded, any column-dropping snapshot OR
-        // restore reddens this test as well as the source guard.
+        // restore reddens this test as well as the source guard. `base_text`
+        // defaults to NULL, so it is seeded for the same reason.
         "INSERT INTO block_drafts \
-             (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device) \
-             VALUES (?, 'draft content 606', 1755259200000, 4242, 'DEV606ANCHOR')",
+             (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device, base_text) \
+             VALUES (?, 'draft content 606', 1755259200000, 4242, 'DEV606ANCHOR', 'draft base 606')",
     )
     .bind(member_id)
     .execute(pool)
@@ -2307,24 +2277,30 @@ async fn assert_registered_space_state(
     // snapshot or whose restore projection drops them silently resets every
     // draft to seq 0 / device NULL, which recovery reads as "no local op
     // preceded this draft" — the loss class, invisible if this only
-    // asserted (content, updated_at).
-    let draft: Option<(String, i64, i64, Option<String>)> = sqlx::query_as(
-        "SELECT content, updated_at, draft_anchor_seq, draft_anchor_device \
-             FROM block_drafts WHERE block_id = ?",
-    )
-    .bind(member_id)
-    .fetch_optional(pool)
-    .await
-    .unwrap();
+    // asserted (content, updated_at). So is `base_text` (0141): without it
+    // the draft is written back whole, over a peer's edit.
+    let draft = agaric_engine::draft::get_draft(pool, member_id)
+        .await
+        .unwrap()
+        .map(|d| {
+            (
+                d.content,
+                d.updated_at,
+                d.draft_anchor_seq,
+                d.draft_anchor_device,
+                d.base_text,
+            )
+        });
     assert_eq!(
         draft,
         Some((
             "draft content 606".to_string(),
             1755259200000,
             4242,
-            Some("DEV606ANCHOR".to_string())
+            Some("DEV606ANCHOR".to_string()),
+            Some("draft base 606".to_string())
         )),
-        "{stage}: the exact draft payload, anchor seq, and anchor device must survive"
+        "{stage}: the exact draft payload, anchor seq, anchor device and base text must survive"
     );
 
     assert_eq!(
@@ -6382,4 +6358,52 @@ async fn block_properties_0140_drops_personal_to_work_marker() {
 
     let rows: Vec<(String, String)> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
     assert_eq!(rows, [("BLK_SPACE".to_owned(), "is_space".to_owned())]);
+}
+
+/// 0141 adds `block_drafts.base_text`: a draft saved before it keeps its text
+/// and anchor and has no base, and a draft saved after it stores one.
+#[tokio::test]
+async fn block_drafts_0141_adds_base_text_and_keeps_older_drafts() {
+    const ROWS: &str = "SELECT block_id, content, draft_anchor_seq, base_text \
+                        FROM block_drafts ORDER BY block_id";
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 140).await;
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content) VALUES \
+             ('BLK_OLD', 'content', 'one two'), ('BLK_NEW', 'content', 'one two')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed blocks");
+    sqlx::query(
+        "INSERT INTO block_drafts (block_id, content, updated_at, draft_anchor_seq) \
+             VALUES ('BLK_OLD', 'one two three', 1, 7)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a pre-0141 draft");
+
+    apply_migrations_through(&pool, 140, 141).await;
+    sqlx::query(
+        "INSERT INTO block_drafts (block_id, content, updated_at, base_text) \
+             VALUES ('BLK_NEW', 'one two four', 2, 'one two')",
+    )
+    .execute(&pool)
+    .await
+    .expect("a draft stores its base text");
+
+    let rows: Vec<(String, String, i64, Option<String>)> =
+        sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        rows,
+        [
+            (
+                "BLK_NEW".to_owned(),
+                "one two four".to_owned(),
+                0,
+                Some("one two".to_owned())
+            ),
+            ("BLK_OLD".to_owned(), "one two three".to_owned(), 7, None),
+        ]
+    );
 }

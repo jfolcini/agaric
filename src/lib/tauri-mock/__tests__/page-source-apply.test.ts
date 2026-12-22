@@ -833,6 +833,13 @@ describe('tauri-mock apply_page_source front matter (#5160 S8)', () => {
     expect(pageKeys()).toEqual({ stage: 'done', template: 'x', owner: 'ann' })
   })
 
+  it('reads a key with no value as left out: a shown one is deleted, a new one not set', () => {
+    const report = apply(source().replace('stage: open\n', 'stage:\nowner:\n'))
+
+    expect(report).toMatchObject({ properties_set: 0, properties_deleted: 1, warnings: [] })
+    expect(pageKeys()).toEqual({ template: 'x' })
+  })
+
   it('replaces the aliases and tags, creating a tag no tag of the space names', () => {
     const report = apply(
       source().replace('aliases: [Home base]', 'aliases: [HQ]').replace('[work]', '[idea]'),
@@ -876,6 +883,72 @@ describe('tauri-mock apply_page_source front matter (#5160 S8)', () => {
       'line 1: the front matter this `---` opens has no closing `---`',
     )
     expect(opLog).toHaveLength(0)
+  })
+
+  // `apply_page_source_merges_each_property_by_what_either_side_did` in
+  // `page_front_matter_tests.rs` walks the same table on the backend.
+  it.each<[string, string | null, string | null, string | null, string | null, string | null]>([
+    // name, loaded, buffer, page now, page after, warning
+    ['changed in the buffer', 'open', 'mine', 'open', 'mine', null],
+    ['changed on the page', 'open', 'open', 'page', 'page', null],
+    ['changed alike', 'open', 'same', 'same', 'same', null],
+    [
+      'changed both ways',
+      'open',
+      'mine',
+      'page',
+      'mine',
+      "property 'mood' was changed here and on the page; your 'mine' kept, not the page's 'page'",
+    ],
+    ['deleted in the buffer', 'open', null, 'open', null, null],
+    ['deleted on the page', 'open', 'open', null, null, null],
+    ['deleted alike', 'open', null, null, null, null],
+    [
+      'deleted on the page, changed in the buffer',
+      'open',
+      'mine',
+      null,
+      null,
+      "property 'mood' was deleted on the page; your 'mine' was not saved",
+    ],
+    [
+      'deleted in the buffer, changed on the page',
+      'open',
+      null,
+      'page',
+      'page',
+      "property 'mood' changed on the page to 'page'; your delete was not applied",
+    ],
+    ['added in the buffer', null, 'mine', null, 'mine', null],
+    ['added on the page', null, null, 'page', 'page', null],
+    [
+      'added both ways',
+      null,
+      'mine',
+      'page',
+      'mine',
+      "property 'mood' was changed here and on the page; your 'mine' kept, not the page's 'page'",
+    ],
+  ])('merges a property %s', (_name, loaded, buffer, now, after, warning) => {
+    const hold = (value: string | null) =>
+      value === null
+        ? properties.get(PAGE)?.delete('mood')
+        : properties.get(PAGE)?.set('mood', textRow('mood', value))
+    hold(loaded)
+    const base = source()
+    hold(buffer)
+    const typed = source()
+    hold(now)
+
+    const report = dispatch('apply_page_source', {
+      pageId: PAGE,
+      ...byLine(typed),
+      baseSource: base,
+      merge: true,
+    }) as Report
+
+    expect(pageKeys()['mood'] ?? null).toBe(after)
+    expect(report['warnings']).toEqual(warning === null ? [] : [warning])
   })
 
   it('merged, keeps what the page changed since the buffer was loaded', () => {

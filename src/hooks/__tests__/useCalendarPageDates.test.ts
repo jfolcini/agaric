@@ -343,6 +343,20 @@ describe('useCalendarPageDates', () => {
     expect(mockedInvoke.mock.calls.length).toBe(callsBefore)
   })
 
+  it('addPage from before a space switch leaves the new space’s days alone', async () => {
+    const { result } = renderHook(() => useCalendarPageDates(RANGE))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const { addPage } = result.current
+
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => addPage('2025-06-20', 'PNEW'))
+
+    expect(result.current.pageMap.has('2025-06-20')).toBe(false)
+  })
+
   it('addPage is a no-op when the entry already matches', async () => {
     journalPagesResponse = () => [makePage({ id: 'P1', content: '2025-06-15' })]
 

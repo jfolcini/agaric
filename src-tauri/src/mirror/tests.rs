@@ -1232,10 +1232,7 @@ impl Fx {
     }
 
     async fn paused_as_older(&self) -> bool {
-        let status = self.status().await;
-        status
-            .paused
-            .is_some_and(|why| why.contains("older than the folder"))
+        self.status().await.paused.as_deref() == Some(BEHIND)
     }
 
     /// Alpha and Beta written to the folder, then the vault restored from a

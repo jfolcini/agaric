@@ -56,6 +56,7 @@ import type {
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * Record a successful local write: push the undo entry (by the command's
@@ -167,6 +168,7 @@ export function createReducers({
   | 'createBelow'
   | 'edit'
   | 'whenEditsSettle'
+  | 'editInFlight'
   | 'remove'
   | 'removeMany'
   | 'splitBlock'
@@ -275,6 +277,7 @@ export function createReducers({
 
       const anchorCreate = heldBlocks.get(afterBlockId)
       const settle = hold([newId])
+      const recorded = holdUndo(rootParentId)
       try {
         // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
         if (anchorCreate) await anchorCreate
@@ -309,6 +312,8 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to create block', { afterBlockId }, err)
         notify.error(i18n.t('error.createBlockFailed'))
         return null
+      } finally {
+        recorded()
       }
     },
 
@@ -321,6 +326,7 @@ export function createReducers({
       const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
       // Counted before the text is in the store, which a waiter may be watching.
       editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
+      const recorded = holdUndo(rootParentId)
       try {
         // Copy only the edited slot and key: rows memo on block object identity,
         // and a whole-array walk or Map rebuild per keystroke fans out to every
@@ -360,6 +366,7 @@ export function createReducers({
         notify.error(i18n.t('error.saveFailed'))
         return false
       } finally {
+        recorded()
         const others = (editsInFlight.get(blockId) ?? 1) - 1
         if (others > 0) {
           editsInFlight.set(blockId, others)
@@ -377,6 +384,8 @@ export function createReducers({
         else editsSettled.set(blockId, [...(editsSettled.get(blockId) ?? []), settled])
       }),
 
+    editInFlight: (blockId: string) => editsInFlight.has(blockId),
+
     remove: async (blockId: string, options?: DeleteBlockOptions) => {
       // Before the splice too: the create's reconcile would find the row gone
       // and reload the page.
@@ -393,6 +402,7 @@ export function createReducers({
       let provBlocks: FlatBlock[] | null = null
       let removedIds: string[] = [blockId]
       const spaceId = useSpaceStore.getState().currentSpaceId
+      const recorded = holdUndo(rootParentId)
       set((state) => {
         prevBlocks = state.blocks
         prevById = state.blocksById
@@ -438,6 +448,8 @@ export function createReducers({
         if (needsReload) await get().load()
         logger.error('page-blocks', 'Failed to delete block', { blockId }, err)
         notify.error(i18n.t('error.deleteBlockFailed'))
+      } finally {
+        recorded()
       }
     },
 
@@ -489,6 +501,8 @@ export function createReducers({
       // A re-entrant duplicate persisted nothing; `false` is the safe answer.
       if (splitInProgress.has(blockId)) return false
       splitInProgress.add(blockId)
+      // Over the steps' own holds, or an undo runs between two of them.
+      const recorded = holdUndo(get().rootParentId)
       try {
         const plan = planSplit(markdown)
         if (plan.kind === 'noop') return true
@@ -519,6 +533,7 @@ export function createReducers({
         }
         return true
       } finally {
+        recorded()
         splitInProgress.delete(blockId)
       }
     },
@@ -547,6 +562,7 @@ export function createReducers({
         return { blocks }
       })
       const settle = hold([blockId, newId])
+      const recorded = holdUndo(rootParentId)
       try {
         if (earlier) await earlier
         const resp = await retryOnPoolBusy(() =>
@@ -568,6 +584,8 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to split block', { blockId }, err)
         notify.error(i18n.t('error.createBlockFailed'))
         return false
+      } finally {
+        recorded()
       }
     },
 
@@ -583,6 +601,7 @@ export function createReducers({
       const spaceId = useSpaceStore.getState().currentSpaceId
       set({ blocks: merged.blocks, blocksById: buildBlocksById(merged.blocks) })
       const settle = hold([intoId])
+      const recorded = holdUndo(state.rootParentId)
       try {
         await Promise.all(earlier)
         const resp = await retryOnPoolBusy(() =>
@@ -619,20 +638,22 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to merge blocks', { blockId, intoId }, err)
         notify.error(i18n.t('blockTree.mergeBlocksFailed'))
         return false
+      } finally {
+        recorded()
       }
     },
 
     reorder: (blockId: string, newIndex: number) =>
-      optimisticWrite<MoveAnswer, void>(blockId, ({ blocks, rootParentId }) => {
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, rootParentId }) => {
         const block = blocks.find((b) => b.id === blockId)
-        if (!block) return { skip: undefined }
+        if (!block) return { skip: false }
         const parentId = block.parent_id
 
         // `newIndex` is a slot among the block's other siblings, `siblingSlot`
         // counts self; at the block's own slot the two agree, so equality means
         // a no-op.
         const currentSlot = siblingSlot(blocks, block)
-        if (newIndex === currentSlot) return { skip: undefined }
+        if (newIndex === currentSlot) return { skip: true }
 
         return {
           // A same-parent reorder splices locally before the IPC, without a
@@ -684,16 +705,18 @@ export function createReducers({
             if ((resp.new_parent_id ?? null) !== (parentId ?? null)) await get().load()
             else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
           },
           failed: (err) => {
             logger.error('page-blocks', 'Failed to reorder block', { blockId }, err)
             notify.error(i18n.t('error.reorderBlockFailed'))
+            return false
           },
         }
       }),
 
     moveToParent: (blockId: string, newParentId: string | null, newIndex: number) =>
-      optimisticWrite<MoveAnswer, void>(blockId, ({ rootParentId, blocks }) => {
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ rootParentId, blocks }) => {
         // Splice optimistically only when the block is loaded and the target is
         // root or a loaded block outside the moved subtree; a caller can
         // still ask for its own subtree. Otherwise move, then reload.
@@ -713,6 +736,7 @@ export function createReducers({
         const failed = (err: unknown) => {
           logger.error('page-blocks', 'Failed to move block to new parent', { blockId }, err)
           notify.error(i18n.t('error.moveBlockFailed'))
+          return false
         }
         if (!canSplice) {
           return {
@@ -720,6 +744,7 @@ export function createReducers({
             commit: async (resp: MoveAnswer) => {
               await get().load()
               notifyUndoNewAction(rootParentId, resp.op_refs)
+              return true
             },
             failed,
           }
@@ -788,6 +813,7 @@ export function createReducers({
             if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) await get().load()
             else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
           },
           failed,
         }

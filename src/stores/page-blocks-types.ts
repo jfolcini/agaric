@@ -178,6 +178,8 @@ export interface PageBlockState {
    * by then.
    */
   whenEditsSettle: (blockId: string) => Promise<void>
+  /** Whether an `edit` of `blockId` is still unanswered, so sent with no `baseText`. */
+  editInFlight: (blockId: string) => boolean
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
   /**
@@ -228,16 +230,17 @@ export interface PageBlockState {
 
   /**
    * Move a block to sibling slot `newIndex` (0 = first) under the same parent,
-   * splicing locally without a `load()`.
+   * splicing locally without a `load()`. `false` when the move failed (toasted,
+   * rolled back) or the block is not loaded.
    */
-  reorder: (blockId: string, newIndex: number) => Promise<void>
+  reorder: (blockId: string, newIndex: number) => Promise<boolean>
 
   /**
    * Move a block under a new parent at sibling slot `newIndex`, splicing
    * optimistically when the target is loaded and outside its subtree, else
-   * reloading.
+   * reloading. `false` when the move failed (toasted, rolled back).
    */
-  moveToParent: (blockId: string, newParentId: string | null, newIndex: number) => Promise<void>
+  moveToParent: (blockId: string, newParentId: string | null, newIndex: number) => Promise<boolean>
 
   /**
    * Move the selection roots `ids` under `newParentId`, landing contiguously

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 interface DailyViewProps {
   entry: DayEntry
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
-  onAddBlock: (dateStr: string) => void | Promise<void>
+  onAddBlock: (dateStr: string) => Promise<boolean>
   onPageDeleted?: ((dateStr: string) => void) | undefined
   /** See `DaySection`'s `templatePreview`. */
   templatePreview?: readonly JournalTemplatePreviewBlock[] | null | undefined
