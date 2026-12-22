@@ -245,6 +245,7 @@ const REAL_BACKEND_SPECS = [
   'unanswered-save-peer-edit.spec.ts',
   'undo-redo-blocks.spec.ts',
   'unlinked-references.spec.ts',
+  'unsaved-text-kept.spec.ts',
   'voice-typing.spec.ts',
   'week-cross-day-clipboard.spec.ts',
 ]

@@ -1376,7 +1376,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocksById.get('A')?.content).toBe('newer typed text')
     })
 
-    it('#824 — a rejected edit does NOT roll back over newer typed text', async () => {
+    it('#824 — a rejected edit that reverts does NOT roll back over newer typed text', async () => {
       store.setState({
         blocks: [makeBlock({ id: 'A', content: 'old' })],
       })
@@ -1389,7 +1389,7 @@ describe('PageBlockStore', () => {
         },
       })
 
-      const ok = await store.getState().edit('A', 'new')
+      const ok = await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       expect(ok).toBe(false)
       // Rolling back to 'old' would clobber the newer text the user typed
@@ -1400,25 +1400,25 @@ describe('PageBlockStore', () => {
       expect(toast.error).toHaveBeenCalledWith('Failed to save')
     })
 
-    it('rolls back optimistic content and resolves false on backend error', async () => {
+    it('rolls back optimistic content and resolves false on backend error, asked to revert', async () => {
       store.setState({
         blocks: [makeBlock({ id: 'A', content: 'old' })],
       })
       stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
 
-      const ok = await store.getState().edit('A', 'new')
+      const ok = await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       expect(ok).toBe(false)
       expect(store.getState().blocks[0]?.content).toBe('old')
     })
 
-    it('shows toast.error on backend failure', async () => {
+    it('shows toast.error on backend failure, asked to revert', async () => {
       store.setState({
         blocks: [makeBlock({ id: 'A', content: 'old' })],
       })
       stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
 
-      await store.getState().edit('A', 'new')
+      await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       expect(toast.error).toHaveBeenCalledWith('Failed to save')
     })
@@ -1460,7 +1460,7 @@ describe('PageBlockStore', () => {
         },
       })
 
-      await store.getState().edit('A', 'new')
+      await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       // The page id is the pre-await one; the trailing arms come from
       // `edit_block`'s real `WithOps` echo and #2600's per-block coalesce key.
@@ -1545,7 +1545,7 @@ describe('PageBlockStore', () => {
       store.setState({ blocks: [blockA, blockB] })
       stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
 
-      await store.getState().edit('A', 'new')
+      await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       const { blocks } = store.getState()
       expect(blocks[1]).toBe(blockB)

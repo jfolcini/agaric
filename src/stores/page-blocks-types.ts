@@ -164,8 +164,10 @@ export interface PageBlockState {
     firstChild?: boolean,
   ) => Promise<string | null>
   /**
-   * Edit a block's content; `false` when the write failed (rolled back and
-   * toasted), so a caller can show its own error. `merge: false` makes the edit
+   * Edit a block's content; `false` when the write failed and was told. The
+   * text of a failed write stays in the block as not saved (`unsaved-edits`),
+   * as typed text must; `revertOnFailure` puts the block's text back instead,
+   * for a change that is no one's typing. `merge: false` makes the edit
    * an undo entry of its own, as a paste is, instead of joining the block's
    * typing session. `undoGroup` joins the edit to the entry of earlier edits
    * with the same key, whatever block they changed (a replace-all); with
@@ -179,7 +181,7 @@ export interface PageBlockState {
   edit: (
     blockId: string,
     content: string,
-    options?: { merge?: boolean; undoGroup?: string; baseText?: string },
+    options?: { merge?: boolean; undoGroup?: string; baseText?: string; revertOnFailure?: boolean },
   ) => Promise<boolean>
   /**
    * Show `content` in the block and write it as it is, after the block's

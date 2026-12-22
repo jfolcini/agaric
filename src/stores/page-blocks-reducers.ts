@@ -34,6 +34,7 @@ import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildIndexById, type FlatBlock, getDragDescendants } from '@/lib/tree-utils'
+import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import {
   buildBlocksById,
   cloneBlocksByIdWith,
@@ -269,6 +270,25 @@ export function createReducers({
   }
 
   /**
+   * The base a text write of `blockId` sends, for the backend to replay the
+   * change from. None while an edit of the block is still on its way: it has
+   * not moved the editor's baseline yet, and rebased from the older text this
+   * write would put that edit's change in a second time. A block whose last
+   * save failed sends that save's base, as the backend still holds its text.
+   */
+  function baseToSend(blockId: string, baseText: string | undefined): string | null {
+    if (editsInFlight.has(blockId)) return null
+    const unsaved = unsavedEdit(blockId)
+    return unsaved ? unsaved.base : (baseText ?? null)
+  }
+
+  /** `sent` reached the backend: nothing of `blockId` is unsaved, unless it holds newer text. */
+  function textLanded(blockId: string, sent: string): void {
+    const live = get().blocksById.get(blockId)?.content
+    if (live === undefined || live === sent) markSaved(blockId)
+  }
+
+  /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
    * replaced what this call wrote.
@@ -432,8 +452,7 @@ export function createReducers({
               : {},
           )
         }
-        logger.error('page-blocks', 'Failed to edit block', { blockId }, err)
-        notify.error(i18n.t('error.saveFailed'))
+        // Otherwise a newer edit wrote the block, and its own answer tells.
         return false
       } finally {
         release()
@@ -598,26 +617,23 @@ export function createReducers({
         }
         // Create the after-parts before shortening the original: a `[[link]]`
         // to another space is accepted only while a live block of this page
-        // holds it. Any failure deletes what was created and leaves the
-        // original whole, reporting `false` so the draft survives.
+        // holds it. Any failure deletes what was created and saves the whole
+        // text in the original, which keeps it if that fails too.
         const createdIds: string[] = []
+        const keepWhole = async (): Promise<false> => {
+          for (const id of createdIds) await get().remove(id)
+          await get().edit(blockId, markdown)
+          return false
+        }
         let lastId = blockId
         for (const content of plan.rest) {
           const newId = await get().createBelow(lastId, content)
-          if (newId === null) {
-            // createBelow logged + toasted.
-            for (const id of createdIds) await get().remove(id)
-            return false
-          }
+          // createBelow logged + toasted.
+          if (newId === null) return await keepWhole()
           createdIds.push(newId)
           lastId = newId
         }
-        // A failed `edit()` restores the original, which the after-parts would
-        // then duplicate.
-        if (!(await get().edit(blockId, plan.first))) {
-          for (const id of createdIds) await get().remove(id)
-          return false
-        }
+        if (!(await get().edit(blockId, plan.first))) return await keepWhole()
         return true
       } finally {
         recorded()
@@ -661,6 +677,7 @@ export function createReducers({
         save.settle({ text: before, shown: resp.block.content })
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
+        textLanded(blockId, before)
         adoptWrittenText(blockId, before, resp.block.content)
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
@@ -699,6 +716,7 @@ export function createReducers({
         )
         save.settle({ text: mergedText, shown: resp.block.content })
         settle()
+        textLanded(intoId, mergedText)
         adoptWrittenText(intoId, mergedText, resp.block.content)
         // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])

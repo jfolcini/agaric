@@ -23,6 +23,18 @@ test.describe('Keyboard shortcuts sheet @settings', () => {
     await waitForBoot(page)
   })
 
+  test('typing as the sheet opens lands in its filter', async ({ page }) => {
+    // The overlay chunks load once the app is idle.
+    await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
+    await page.waitForLoadState('networkidle')
+    await page.locator('header').first().click()
+
+    await page.keyboard.type('?sidebar', { delay: 40 })
+    await expect(activeSheet(page).getByRole('textbox', { name: 'Filter shortcuts' })).toHaveValue(
+      'sidebar',
+    )
+  })
+
   test('the filter narrows the shortcuts and says when none matches', async ({ page }) => {
     const sheet = await openShortcutsSheet(page)
     const actions = sheet.getByTestId('shortcuts-list-table').locator('tr:has(kbd) td:last-child')

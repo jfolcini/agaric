@@ -26,7 +26,9 @@ State lives in Zustand stores under `src/stores/`, one store per concern. The co
 
 ## Store-action failure contract
 
-Page-block store actions (`src/stores/page-blocks-reducers.ts`, wired into the factory in `src/stores/page-blocks.ts`) never reject on a failed command. Every mutating action — `createBelow`, `edit`, `remove`, `splitBlock`, `splitOff`, `mergeInto`, `reorder`, `moveToParent`, `moveBlocks`, `indent`/`dedent`/`moveUp`/`moveDown`, `pasteBlocks` — catches a failed `invoke()` itself (its own `try/catch`, or for the block movers `optimisticWrite`'s in `page-blocks-optimistic.ts`), and on failure: (1) logs a structured error (`logger.error('page-blocks', ...)`), (2) shows a user-visible toast (`notify.error(i18n.t('error.xFailed'))`), (3) rolls back whatever optimistic write it applied (e.g. `edit` restores `previousContent` only if the live content still matches what it wrote), and (4) **resolves, never rejects** — `false`/`void`, or (for the id-returning `createBelow`/`pasteBlocks`) `null`/`[]` (empty or partial) on failure.
+Page-block store actions (`src/stores/page-blocks-reducers.ts`, wired into the factory in `src/stores/page-blocks.ts`) never reject on a failed command. Every mutating action — `createBelow`, `edit`, `remove`, `splitBlock`, `splitOff`, `mergeInto`, `reorder`, `moveToParent`, `moveBlocks`, `indent`/`dedent`/`moveUp`/`moveDown`, `pasteBlocks` — catches a failed `invoke()` itself (its own `try/catch`, or for the block movers `optimisticWrite`'s in `page-blocks-optimistic.ts`), and on failure: (1) logs a structured error (`logger.error('page-blocks', ...)`), (2) shows a user-visible toast (`notify.error(i18n.t('error.xFailed'))`), (3) rolls back whatever optimistic write it applied, and (4) **resolves, never rejects** — `false`/`void`, or (for the id-returning `createBelow`/`pasteBlocks`) `null`/`[]` (empty or partial) on failure.
+
+`edit` is the exception to (3): the text of a failed write is the person's typing, so it stays in the block as not saved (`src/lib/unsaved-edits.ts`), with a draft row, and is sent again with the block's next edit and when its page is left. A caller whose change is not typing passes `revertOnFailure`, and `edit` then puts the earlier text back, unless a newer edit wrote the block since.
 
 A handler written for a throw-on-failure contract has a dead failure path: a Backspace-merge once deleted a source block whose merged content never saved. `src/components/block-tree/__tests__/use-block-action-orchestration.test.ts` pins the contract under `describe('merge honors mergeInto() resolving false (store contract)')` with `vi.fn(async () => false)`. **Any new failure-path test must mock the store the same way**: `mockResolvedValue(false)` / `vi.fn(async () => false)`, never `mockRejectedValue` — a rejecting mock tests a contract the store doesn't implement.
 
@@ -43,7 +45,7 @@ Actions whose result gates a caller's follow-up decision resolve a **boolean**; 
 
 ### `pool_busy` retry policy
 
-`pool_busy` is a first-class `AppError` kind (`src/lib/app-error.ts`) for a busy writer: sqlx's pool timeout or SQLite's `SQLITE_BUSY`. Every mutating IPC call inside `page-blocks-reducers.ts`, plus the autosave writes in `src/hooks/useDraftAutosave.ts` and the failed-save draft re-save in `EditableBlock.tsx`, wraps its `invoke()` in `retryOnPoolBusy` (`DEFAULT_POOL_BUSY_DELAYS_MS` in `src/lib/app-error.ts`) **before** the surrounding `try/catch`. The policy is uniform, not per-call-site: `retryOnPoolBusy` re-throws every non-`pool_busy` error immediately, and once its own retries are exhausted it throws the last `pool_busy` `AppError` too — at which point it's handled by that action's ordinary catch block exactly like any other backend failure (logged, generic `error.xFailed` toast, rollback). No FE path surfaces `pool_busy` to the user as a distinct case; `isPoolBusy` is used in exactly one place (`useDraftAutosave.ts`) purely to label a post-exhaustion log line, not to branch the user-facing outcome.
+`pool_busy` is a first-class `AppError` kind (`src/lib/app-error.ts`) for a busy writer: sqlx's pool timeout or SQLite's `SQLITE_BUSY`. Every mutating IPC call inside `page-blocks-reducers.ts`, plus the autosave writes in `src/hooks/useDraftAutosave.ts` and the draft writes of `src/lib/unsaved-edits.ts`, wraps its `invoke()` in `retryOnPoolBusy` (`DEFAULT_POOL_BUSY_DELAYS_MS` in `src/lib/app-error.ts`) **before** the surrounding `try/catch`. The policy is uniform, not per-call-site: `retryOnPoolBusy` re-throws every non-`pool_busy` error immediately, and once its own retries are exhausted it throws the last `pool_busy` `AppError` too — at which point it's handled by that action's ordinary catch block exactly like any other backend failure (logged, generic `error.xFailed` toast, rollback). No FE path surfaces `pool_busy` to the user as a distinct case; `isPoolBusy` is used in exactly one place (`useDraftAutosave.ts`) purely to label a post-exhaustion log line, not to branch the user-facing outcome.
 
 ### Storage failures
 
@@ -53,7 +55,7 @@ A full disk, a read-only data folder and a damaged database fail every command t
 
 1. Wrap the `invoke()` call (via `retryOnPoolBusy` if it's a plain write) in `try/catch`. Never let an IPC rejection propagate out of the action.
 2. On failure: `logger.error('page-blocks', ...)`, then `notify.error(i18n.t('error.<action>Failed'))` — add the i18n key.
-3. Roll back the optimistic update, guarded so a newer in-flight write for the same block isn't clobbered (see `edit`'s `cur.content !== content` check).
+3. Roll back the optimistic update, guarded so a newer in-flight write for the same block isn't clobbered (see `edit`'s `live === content` check).
 4. Resolve `true`/`false` if any caller will ever need to gate follow-up work on the outcome (draft discard, cascading delete, announcing success to assistive tech); resolve `void` only if truly nothing downstream depends on knowing whether the write landed. Document the choice in the action's JSDoc in `page-blocks-types.ts`, matching the existing entries.
 5. Never `throw`.
 
@@ -115,9 +117,9 @@ Page membership lives in the native, indexed `blocks.space_id` column — the so
 
 ### Data model
 
-- **Seeded spaces** — Personal and Work are seeded on first boot. Both use deterministic ULIDs (`SPACE_PERSONAL_ULID` / `SPACE_WORK_ULID` constants) so peer devices converge without a name match.
+- **Seeded spaces** — Personal and Work are seeded at the launch of a vault that holds no space (`has_a_space`), which is a new one. Both use deterministic ULIDs (`SPACE_PERSONAL_ULID` / `SPACE_WORK_ULID` constants) so peer devices converge without a name match. They are deleted like any other space, and a later launch does not bring one back, in the Trash state or purged.
 - **Legacy migration** — pre-spaces pages are routed to Personal or Work by a time-gated boot migration (one-shot, idempotent).
-- **Bootstrap re-runs every boot** — `pages_without_space` backfill is defensive: any page lacking a `space_id` gets Personal through a `SetProperty(space)` op applied in the bootstrap transaction, which also hydrates the page into Personal's engine (`bootstrap.rs`, handles peer-synced or future-bypass cases).
+- **Bootstrap re-runs every boot** — `pages_without_space` backfill is defensive: any page lacking a `space_id` gets the default space (`default_space`: the first live space by id, so Personal, then Work, then the oldest other one) through a `SetProperty(space)` op applied in the bootstrap transaction, which also hydrates the page into that space's engine (`bootstrap.rs`, handles peer-synced or future-bypass cases). With no live space it places nothing. The same launch restores, in its doc, a Personal or Work that an older build's launch brought back in SQL only.
 
 ### Scoping rules
 
