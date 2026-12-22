@@ -43,6 +43,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # No `environment:`: it would change the OIDC token's subject from
+    # `repo:…:ref:refs/heads/main`, the one the identity pool trusts.
     permissions:
       contents: read # gh release download
       id-token: write # the OIDC token Google's workload identity pool trusts in place of a key

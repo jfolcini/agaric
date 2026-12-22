@@ -461,27 +461,28 @@ So edit the listing between releases and submit it from Partner Center, or the n
 
 `packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, and releases it to `stable`. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
 
-**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
+**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`; dispatch it from `main`, the only branch its environment accepts. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
 
 One-time setup:
 
 1. Create an Ubuntu One account and sign in to the [Snapcraft dashboard](https://dashboard.snapcraft.io/) with it.
 2. Register the name: `sudo snap install snapcraft --classic`, then `snapcraft login` and `snapcraft register agaric`. The store can hold a name for manual review; the dashboard shows when it is yours.
-3. Export credentials that can only upload this snap and release it to `stable`, and store them as the repository secret `SNAPCRAFT_STORE_CREDENTIALS`:
+3. Create the environment `snap-store` (*Settings › Environments › New environment*). Under *Deployment branches and tags* choose *Selected branches and tags* and add the branch `main`, so a workflow changed on another branch cannot read the secret. A job that names a missing environment creates it without that limit, so do this first.
+4. Export credentials that can only upload this snap and release it to `stable`, and store them as that environment's secret `SNAPCRAFT_STORE_CREDENTIALS`:
 
    ```bash
    snapcraft export-login --snaps=agaric --channels=stable \
      --acls package_access,package_push,package_update,package_release creds.txt
-   gh secret set SNAPCRAFT_STORE_CREDENTIALS < creds.txt && rm creds.txt
+   gh secret set SNAPCRAFT_STORE_CREDENTIALS --env snap-store < creds.txt && rm creds.txt
    ```
 
-4. Publish the current release: `gh workflow run publish-snap.yml -f tag=<version> -f publish=true`.
+5. Publish the current release: `gh workflow run publish-snap.yml -f tag=<version> -f publish=true`.
 
 The snap declares no interface the store reviews by hand: a second launch reaches the running window through the app's own lock file and socket (`src-tauri/src/snap_single_instance.rs`), not a `dbus` slot. snapd leaves `camera` (scanning a pairing QR code) and `audio-record` (voice notes) unconnected, so a user connects them once: `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
 
 **The listing.** The summary, description, links and licence come from `snapcraft.yaml`, and the dashboard's Listing page (`snapcraft.io/agaric/listing`) holds a copy of them that a change to the yaml should repeat. The category, screenshots, banner and video exist only on that page. The dashboard's Builds tab, Canonical's build service, stays unlinked: it would build the repository on Launchpad, where the yaml finds no `agaric.deb`. The store page's Security tab takes Build, Commit and the SBOM from Canonical's build records, so they show as unavailable here; the release's SBOMs and provenance are on GitHub, which the description links.
 
-From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 3, then re-run the failed job.
+From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 4, then re-run the failed job.
 
 None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
 
