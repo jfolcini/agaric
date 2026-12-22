@@ -139,6 +139,8 @@ frontend	src/lib/in-page-find/block-text.ts	ConditionalExpression	5	1	if (parent
 # matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
+# slash-commands: a sort reads a comparator's `undefined` as 0, so rows that match alike keep the catalogue's order either way.
+frontend	src/lib/slash-commands.ts	ArrowFunction	18	1	const baseSort = () => 0
 # remote-patch: `untouched` gets undefined only for a block page mode's tree holds and its saved map does not, which no save path leaves; the guard keeps such a block's text (kept as new) instead of throwing
 frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false

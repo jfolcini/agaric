@@ -18,9 +18,10 @@
  * keydown listeners on document).
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -207,6 +208,56 @@ describe('BlockDatePicker', () => {
     // After parent re-renders with isOpen=false, the dialog should unmount
     rerender(<Harness />)
     expect(screen.queryByRole('dialog', { name: 'Date picker' })).not.toBeInTheDocument()
+  })
+
+  // ── Focus on close ────────────────────────────────────────────────
+
+  function OpenedFromEditor({ onClosed }: { onClosed?: () => void }) {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <textarea aria-label="Editor" onKeyDown={() => setOpen(true)} />
+        <input aria-label="Elsewhere" />
+        {open && (
+          <BlockDatePicker
+            onSelect={vi.fn()}
+            onClose={() => {
+              setOpen(false)
+              onClosed?.()
+            }}
+          />
+        )}
+      </>
+    )
+  }
+
+  it('gives the focus back to what had it, though no trigger opened it', async () => {
+    const user = userEvent.setup()
+    render(<OpenedFromEditor />)
+    const editor = screen.getByRole('textbox', { name: 'Editor' })
+    await user.click(editor)
+    await user.keyboard('/')
+    expect(await screen.findByRole('textbox', { name: 'Type a date' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(editor).toHaveFocus())
+  })
+
+  it('leaves the focus where the close moved it', async () => {
+    const user = userEvent.setup()
+    const elsewhere = () => screen.getByLabelText('Elsewhere')
+    render(<OpenedFromEditor onClosed={() => queueMicrotask(() => elsewhere().focus())} />)
+    const editor = screen.getByRole('textbox', { name: 'Editor' })
+    await user.click(editor)
+    await user.keyboard('/')
+    await screen.findByRole('textbox', { name: 'Type a date' })
+    const refocused = vi.spyOn(editor, 'focus')
+
+    await user.keyboard('{Escape}')
+    // Radix hands the focus back one timer after the content unmounts.
+    await act(() => new Promise((resolve) => setTimeout(resolve)))
+    expect(elsewhere()).toHaveFocus()
+    expect(refocused).not.toHaveBeenCalled()
   })
 
   // ── 9. Tab cycles interactive elements inside the dialog ───────────
