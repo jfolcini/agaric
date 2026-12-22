@@ -1,6 +1,6 @@
 # Session 4968 — the journal day's tasks stand beside its notes
 
-PR 4 of #7590, shipped before PR 3, which waits for #7584.
+PR 4 of #7590, shipped before PR 3, which waits for #7633.
 
 ## What changed
 
