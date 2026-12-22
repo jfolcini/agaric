@@ -137,18 +137,17 @@ for (const width of [320, 360, 412]) {
       const more = page.getByRole('button', { name: 'Page actions', exact: true })
       await expect(more).toHaveCount(1)
       await expect(more).toBeVisible()
+      // Before the menu opens: its sheet hides the whole bar from a query by role.
+      await expect(inBar).toHaveCount(width >= 400 ? 1 : 0)
       await more.tap()
       const row = activeSheet(page).getByRole('menuitem', { name: /bookmark/i })
       if (width >= 400) {
         await expect(row).toBeHidden()
-        await page.keyboard.press('Escape')
-        await expect(inBar).toBeVisible()
         return
       }
       await expect(row).toHaveText('Bookmark this page')
       await expect(activeSheet(page).getByRole('menuitem').first()).toHaveText('Bookmark this page')
       await row.tap()
-      await expect(inBar).toBeHidden()
       // Read back after the day was left.
       await navigateMobile(page, 'Pages')
       await navigateMobile(page, 'Journal')
