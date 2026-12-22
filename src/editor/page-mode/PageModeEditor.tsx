@@ -163,13 +163,7 @@ import { notify } from '@/lib/notify'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
-import {
-  copyMyTextAction,
-  markSaved,
-  markUnsaved,
-  unsavedBlockIds,
-  unsavedEdit,
-} from '@/lib/unsaved-edits'
+import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -301,12 +295,13 @@ function treeRows(blocks: readonly FlatBlock[]): TreeRow[] {
 
 /**
  * The block commands, retried while the database is busy, as the page store's actions are.
- * Text an edit could not save is kept as block mode keeps it (`unsaved-edits`): `undrafted`
- * gets the blocks whose draft could not be written either.
+ * Text an edit could not save is kept as block mode keeps it (`unsaved-edits`): `refusedEdits`
+ * gets those blocks, and `undrafted` the ones whose draft could not be written either.
  */
 function commandsApi(
   pageId: string,
   read: () => Promise<TreeRow[]>,
+  refusedEdits: Set<string>,
   undrafted: Set<string>,
 ): PageSaveApi {
   const space = (): string => spaceId() ?? ''
@@ -353,9 +348,11 @@ function commandsApi(
         const written = await retryOnPoolBusy(() =>
           commands.editBlock(id, markdown, sent).then(unwrap),
         )
+        refusedEdits.delete(id)
         markSaved(id)
         return written.op_refs
       } catch (err) {
+        refusedEdits.add(id)
         if (await markUnsaved(id, markdown, sent)) undrafted.delete(id)
         else undrafted.add(id)
         throw err
@@ -743,6 +740,7 @@ function PageModeDocument({
     const save = createSaveState(pageId, treeRows(blocks), editor.state.doc)
     // Text a save was refused before this editor opened: the store shows it, the backend lacks it.
     for (const id of save.saved.keys()) if (unsavedEdit(id) !== undefined) save.retry.add(id)
+    const refusedEdits = new Set<string>()
     const undrafted = new Set<string>()
     // Set by the cleanup: the save it starts outlives the document.
     let pageLeft = false
@@ -785,7 +783,7 @@ function PageModeDocument({
       if (now === was) throw new Error('page mode could not read the page')
       return now
     }
-    const api = commandsApi(pageId, async () => treeRows(await read()), undrafted)
+    const api = commandsApi(pageId, async () => treeRows(await read()), refusedEdits, undrafted)
     const cursorBlock = (): string | null => caretOf(editor)?.blockId ?? null
     // The blocks changed whose task markers and `#name`s are not committed yet,
     // each as it was before (`commitPageTask`), and the caret's block.
@@ -878,8 +876,10 @@ function PageModeDocument({
           notifyUndoNewAction(pageId, result.refs, coalesce, { merge: !result.restored })
         }
         if (result.error === undefined) {
-          // Every text of the page is saved, also one taken back to what the backend held.
-          for (const id of unsavedBlockIds()) if (save.saved.has(id)) markSaved(id)
+          // Every text this document could not save is saved now, also one taken back to what
+          // the backend held. Not text block mode could not save, which this document never sends.
+          for (const id of refusedEdits) markSaved(id)
+          refusedEdits.clear()
         } else {
           logger.warn(
             'PageModeEditor',
