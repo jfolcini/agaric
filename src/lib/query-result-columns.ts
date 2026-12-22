@@ -43,27 +43,18 @@ export function propertyRowDisplay(row: PropertyRow): string | null {
   return null
 }
 
-/** The value a property row sorts by: a list its first item, as that
- * item shows alone; any other row its display value. */
-export function propertyRowSortValue(row: PropertyRow): string | null {
-  const first = row.value_list?.[0]
-  return first === undefined ? propertyRowDisplay(row) : String(first)
-}
-
 /** Build a per-block map of custom-property key → display value from a
  * `getBatchProperties` result, dropping reserved/internal keys and rows with
- * no displayable value; `value` gives the sort values instead
- * ([`propertyRowSortValue`]). */
+ * no displayable value. */
 export function buildCustomPropsMap(
   batch: Record<string, PropertyRow[]>,
-  value: (row: PropertyRow) => string | null = propertyRowDisplay,
 ): Map<string, Map<string, string>> {
   const byBlock = new Map<string, Map<string, string>>()
   for (const [blockId, rows] of Object.entries(batch)) {
     const props = new Map<string, string>()
     for (const row of rows) {
       if (isExcludedColumnKey(row.key)) continue
-      const display = value(row)
+      const display = propertyRowDisplay(row)
       if (display == null) continue
       props.set(row.key, display)
     }
@@ -72,20 +63,23 @@ export function buildCustomPropsMap(
   return byBlock
 }
 
-/** Resolve the sort/display value for any column key against a block. Custom
- * columns (prefixed) read from the side map; everything else reads the block
- * field. */
-export function columnValue(
+/** The value a block sorts by under a column: its own field, or its property,
+ * a number as one, a page by its title (`titleOf`, which answers any other
+ * text as it is), a list by its first item. */
+export function columnSortValue(
   block: BlockRow,
   columnKey: string,
-  customProps: Map<string, Map<string, string>>,
-): string | null {
-  if (columnKey === 'content') return block.content
-  if (columnKey.startsWith(CUSTOM_COLUMN_PREFIX)) {
-    const propKey = columnKey.slice(CUSTOM_COLUMN_PREFIX.length)
-    return customProps.get(block.id)?.get(propKey) ?? null
+  propertyRows: Record<string, PropertyRow[]>,
+  titleOf: (id: string) => string,
+): string | number | null {
+  if (!columnKey.startsWith(CUSTOM_COLUMN_PREFIX)) {
+    return (block[columnKey as keyof BlockRow] as string | null) ?? null
   }
-  return (block[columnKey as keyof BlockRow] as string | null) ?? null
+  const propKey = columnKey.slice(CUSTOM_COLUMN_PREFIX.length)
+  const row = propertyRows[block.id]?.find((r) => r.key === propKey)
+  if (!row) return null
+  const value = row.value_list?.[0] ?? row.value_num ?? propertyRowDisplay(row)
+  return typeof value === 'string' ? titleOf(value) : value
 }
 
 /** A text query names its columns as `columns:a,b`, beside `table:true`. */

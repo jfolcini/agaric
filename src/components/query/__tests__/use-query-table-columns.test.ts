@@ -89,6 +89,20 @@ describe('useQueryTableColumns', () => {
     expect(headings()).toEqual(['Content', 'Status', 'Due date', 'Author'])
     expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled', 'Author'])
 
+    // Also when more columns come than have gone.
+    const props = { B1: { genre: 'a', isbn: 'b', pages: 'c', rating: 'd' } }
+    rerender({ results: emptied, props })
+    expect(headings()).toEqual([
+      'Content',
+      'Status',
+      'Due date',
+      'Author',
+      'Genre',
+      'Isbn',
+      'Pages',
+      'Rating',
+    ])
+
     rerender({ expression: `${TABLE} type:tag`, results: emptied })
     expect(headings()).toEqual(['Content'])
     expect(pickable()).toEqual(['Status', 'Priority', 'Due date', 'Scheduled'])

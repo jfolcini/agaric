@@ -36,8 +36,9 @@ export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
 /**
  * An editor laid over its cell (`relative` on the `td`): the control takes the
  * cell's box and the value's place in it, and its ring stays inside, where the
- * table's scroll box cannot clip it. A date's preview goes above, over the row
- * before it or the headings.
+ * table's scroll box cannot clip it. A number's arrows would cover the digits of
+ * a narrow column. A date's preview goes above, over the row before it or the
+ * headings.
  */
 const IN_CELL_CLASS = cn(
   'absolute inset-0 flex items-center bg-background',
@@ -45,6 +46,7 @@ const IN_CELL_CLASS = cn(
   '[&>:is(input,button)]:text-xs [&>:is(input,button)]:shadow-none',
   '[&>:is(input,button)]:focus-visible:-outline-offset-3',
   '[&>button]:overflow-hidden [&>button>svg]:hidden',
+  '[&>input::-webkit-inner-spin-button]:appearance-none',
   '[&>div]:px-3',
   '[&>p]:absolute [&>p]:bottom-full [&>p]:left-0 [&>p]:z-10 [&>p]:rounded-sm [&>p]:border [&>p]:bg-popover [&>p]:px-2 [&>p]:py-0.5 [&>p]:whitespace-nowrap',
 )
@@ -77,7 +79,9 @@ function CellEditor({
 }): React.ReactElement {
   const { t } = useTranslation()
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const cancelled = useRef(false)
+  /** Closed by a commit or by Escape: the blur that follows writes nothing. */
+  const settled = useRef(false)
+  const pressingEnter = useRef(false)
   const done = t('queryResult.cell.updated', { column: label })
   const valueLabel = t('pageProperty.valueLabel', { key: label })
   const current = readCurrentValue(prop)
@@ -89,8 +93,12 @@ function CellEditor({
   })
 
   const commit = (value: string): void => {
-    if (cancelled.current) return
-    onClose(true)
+    if (settled.current) return
+    // Going from a date to its time writes the date and leaves the popover open.
+    if (inCell || pressingEnter.current) {
+      settled.current = true
+      onClose(true)
+    }
     if (value === current) return
     if (prop.key === 'todo_state') {
       // `set_todo_state` stamps and recurs; `set_property` is for the other keys.
@@ -144,6 +152,9 @@ function CellEditor({
     <div
       ref={wrapperRef}
       className={inCell ? IN_CELL_CLASS : undefined}
+      onKeyDownCapture={(e) => {
+        pressingEnter.current = e.key === 'Enter'
+      }}
       onKeyDown={(e) => {
         // Enter commits a field, by blurring it, or picks a select's option,
         // which hands the focus back to the cell's button; unprevented, the same
@@ -151,7 +162,9 @@ function CellEditor({
         if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) e.preventDefault()
         if (e.key !== 'Escape') return
         e.stopPropagation()
-        cancelled.current = true
+        // From a list's page picker or options, Escape closes those alone.
+        if (!inCell && !(e.target instanceof Node && e.currentTarget.contains(e.target))) return
+        settled.current = true
         onClose(true)
       }}
       onBlur={(e) => {

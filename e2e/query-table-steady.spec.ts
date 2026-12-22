@@ -1,7 +1,7 @@
 /**
  * Opening a query table's cell moves nothing around it: its column keeps its
- * width, its row its height, and the field fills the cell with its focus ring
- * drawn inside. What does not fit a cell (a list's items, a date with a time)
+ * width, its row its height, and the field fills the cell, shows its whole value
+ * and draws its focus ring inside. What does not fit a cell (a list's items, a date with a time)
  * opens over the table.
  */
 
@@ -29,6 +29,8 @@ const KEYS: ReadonlyArray<{
 }> = [
   { key: 'author', type: 'text', value: { value_text: 'Frank Herbert' } },
   { key: 'pages', type: 'number', value: { value_num: 412 } },
+  // The narrowest column there is: its heading and its value are two characters.
+  { key: 'nr', type: 'number', value: { value_num: 12 } },
   { key: 'bought', type: 'date', value: { value_date: '2099-01-15' } },
   { key: 'shelf', type: 'select', value: { value_text: 'left' }, options: ['left', 'right'] },
   { key: 'series', type: 'ref', value: { value_ref: SEED_IDS.PAGE_GETTING_STARTED } },
@@ -114,6 +116,11 @@ for (const [where, viewport] of [
             `${column} opened: ${side} edge ${n}`,
           ).toBeLessThanOrEqual(1)
         }
+      }
+      const field = cell.locator('input')
+      if ((await field.count()) > 0) {
+        const cut = await field.evaluate((el) => el.scrollWidth - el.clientWidth)
+        expect(cut, `${column} opened: what of its value is cut off`).toBe(0)
       }
       await page.keyboard.press('Escape')
       await expect(closed).toBeFocused()

@@ -13,9 +13,13 @@ Set out to build PR 1 of #7612, on top of #7628, which makes query tables scroll
 **Also fixed here**, because the cell was in hand:
 - A property that points to a page showed the page's id in its cell; it shows the title, as a list of pages did.
 - A cell holding a list of pages opened the page picker at once, and closing the picker closed the cell, so no page could be removed from the list there. The cell now opens on its pages and stays open after each change.
+- A page column sorted by the pages' ids and a number column as text; they sort by title and by size. The titles come from the resolve store, so the rows sort again when one arrives.
+- Going from a date to its time closed the popover, so the time could not follow. Leaving a field there writes it and leaves the popover open; Enter writes and closes.
+- Escape in the page picker or the options of a list's popover closed the list too; it closes only what it was pressed in.
 - Picking an option with Enter wrote it and opened the cell again: the list closed, the cell's button took the focus, and the same key press pressed it. The cell already kept Enter in a field from doing that; now it does for an option too.
 
 **Traps.**
+- A number field's arrows take 15 px, more than a two-digit column has: the field showed arrows and no digits. Measuring boxes did not show it, a picture did. The steady spec now has such a column and checks that no field cuts its value off.
 - `under:` in a query takes a tag, not a page, and the specs on `REAL_BACKEND_SPECS` do not run on the mock at all: a run without the bridge says "No tests found".
 - A select's list ignores an arrow key for a moment after it opens, so a spec waits for the focus before each key.
 - The old tests read *Due Date*: an i18n test in the same file put that back into the catalog instead of *Due date*, and the others had come to rely on it.

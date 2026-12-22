@@ -6,8 +6,7 @@ import type { FilterExpr } from '@/lib/bindings'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import {
   buildCustomPropsMap,
-  columnValue,
-  propertyRowSortValue,
+  columnSortValue,
   propertyRowDisplay,
   readQueryColumns,
   writeQueryColumns,
@@ -90,34 +89,33 @@ describe('buildCustomPropsMap', () => {
   })
 })
 
-describe('columnValue', () => {
+describe('columnSortValue', () => {
   const block = makeBlock({ id: 'B1', content: 'Hi', todo_state: 'TODO' })
-  const customProps = new Map([['B1', new Map([['area', 'fe']])]])
+  const rows = {
+    B1: [
+      row({ key: 'area', value_text: 'fe' }),
+      row({ key: 'authors', value_list: ['Zed', 'Ann'] }),
+      row({ key: 'pages', value_num: 0 }),
+    ],
+  }
+  const value = (key: string, of = block) =>
+    columnSortValue(of, key, rows, (id) => (id === 'fe' ? 'Frontend' : id))
 
-  it('reads content, block fields, and custom props', () => {
-    expect(columnValue(block, 'content', customProps)).toBe('Hi')
-    expect(columnValue(block, 'todo_state', customProps)).toBe('TODO')
-    expect(columnValue(block, 'prop:area', customProps)).toBe('fe')
+  it('reads a block field as it is', () => {
+    expect(value('content')).toBe('Hi')
+    expect(value('todo_state')).toBe('TODO')
+    expect(value('priority')).toBeNull()
   })
 
-  // A list sorts by its first item, as that item shows alone, and
-  // shows as its items joined.
-  it('reads a list column as its first item from the sort map', () => {
-    const rows = {
-      B1: [
-        row({ key: 'authors', value_list: ['Zed', 'Ann'] }),
-        row({ key: 'area', value_text: 'fe' }),
-      ],
-    }
-    const sort = buildCustomPropsMap(rows, propertyRowSortValue)
-    expect(columnValue(block, 'prop:authors', sort)).toBe('Zed')
-    expect(columnValue(block, 'prop:area', sort)).toBe('fe')
-    expect(columnValue(block, 'prop:authors', buildCustomPropsMap(rows))).toBe('Zed, Ann')
+  it('reads a property: a title for an id, a number as one, a list by its first item', () => {
+    expect(value('prop:area')).toBe('Frontend')
+    expect(value('prop:authors')).toBe('Zed')
+    expect(value('prop:pages')).toBe(0)
   })
 
-  it('returns null for a missing custom prop', () => {
-    expect(columnValue(block, 'prop:missing', customProps)).toBeNull()
-    expect(columnValue(makeBlock({ id: 'B2' }), 'prop:area', customProps)).toBeNull()
+  it('is null without a value', () => {
+    expect(value('prop:missing')).toBeNull()
+    expect(value('prop:area', makeBlock({ id: 'B2' }))).toBeNull()
   })
 })
 

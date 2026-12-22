@@ -288,6 +288,28 @@ describe('a query table cell against the mock backend', () => {
     expect(add).toBeInTheDocument()
   })
 
+  it('closes only the page picker on Escape there, then the list on the next', async () => {
+    await holdList('reviewers', 'ref', [SEED_IDS.PAGE_GETTING_STARTED])
+    const user = userEvent.setup()
+    render(<QueryResult expression={`${QUERY} columns:reviewers`} />)
+
+    await user.click(await editCell('Reviewers', 'Getting Started'))
+    const list = screen.getByRole('dialog', { name: 'Reviewers' })
+    await user.click(
+      within(list).getByRole('button', { name: t('property.addListItem', { key: 'reviewers' }) }),
+    )
+    await screen.findByRole('button', { name: 'Projects' })
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Projects' })).not.toBeInTheDocument(),
+    )
+    expect(list).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(list).not.toBeInTheDocument())
+    expect(writes()).toEqual([])
+  })
+
   it('opens a list over the table, and a press between its items leaves it open', async () => {
     await holdList('authors', 'text', ['Ann', 'Bob'])
     const user = userEvent.setup()
@@ -300,33 +322,68 @@ describe('a query table cell against the mock backend', () => {
     expect(within(popover).getByText('Bob')).toBeInTheDocument()
   })
 
-  it('writes a date and time left in its fields by a press outside', async () => {
-    await invoke('create_property_def', {
-      spaceId: SEED_IDS.SPACE_PERSONAL,
-      key: 'lent',
-      valueType: 'datetime',
-      options: null,
-    })
-    await invoke('set_property', {
-      blockId: SEED_IDS.BLOCK_MTG_1,
-      key: 'lent',
-      value: { ...makePropertyRow({ key: 'lent' }), value_date: '2099-01-15T09:30Z' },
-    })
-    mockedInvoke.mockClear()
-    const user = userEvent.setup()
-    render(<QueryResult expression={`${QUERY} columns:lent`} />)
-
+  describe('a date with a time', () => {
     const before = formatDatetimeForDisplay('2099-01-15T09:30Z')
-    await user.click(await editCell('Lent', before))
-    const date = within(screen.getByRole('dialog', { name: 'Lent' })).getByRole('textbox')
-    expect(date).toHaveFocus()
-    await user.clear(date)
-    await user.keyboard('2099-01-20')
-    await user.click(screen.getByRole('columnheader', { name: /Lent/ }))
 
-    expect(await editCell('Lent', before.replace('01-15', '01-20'))).toBeInTheDocument()
-    expect(writes()).toEqual(['set_property'])
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    async function openLent(user: ReturnType<typeof userEvent.setup>) {
+      await invoke('create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'lent',
+        valueType: 'datetime',
+        options: null,
+      })
+      await invoke('set_property', {
+        blockId: SEED_IDS.BLOCK_MTG_1,
+        key: 'lent',
+        value: { ...makePropertyRow({ key: 'lent' }), value_date: '2099-01-15T09:30Z' },
+      })
+      mockedInvoke.mockClear()
+      render(<QueryResult expression={`${QUERY} columns:lent`} />)
+      await user.click(await editCell('Lent', before))
+      const popover = screen.getByRole('dialog', { name: 'Lent' })
+      const date = within(popover).getByRole('textbox')
+      expect(date).toHaveFocus()
+      await user.clear(date)
+      await user.keyboard('2099-01-20')
+      return popover
+    }
+
+    it('is written by a press outside', async () => {
+      const user = userEvent.setup()
+      await openLent(user)
+      await user.click(screen.getByRole('columnheader', { name: /Lent/ }))
+
+      expect(await editCell('Lent', before.replace('01-15', '01-20'))).toBeInTheDocument()
+      expect(writes()).toEqual(['set_property'])
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it('stays open from the date to the time, and Enter writes and closes it', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.tab()
+      const day = before.replace('01-15', '01-20')
+      expect(await editCell('Lent', day)).toBeInTheDocument()
+      const time = within(popover).getByLabelText(/time/i)
+      expect(time).toHaveFocus()
+      fireEvent.change(time, { target: { value: '23:45' } })
+      await user.keyboard('{Enter}')
+
+      const cell = await editCell('Lent', day.replace(/\d\d:\d\d/, '23:45'))
+      expect(popover).not.toBeInTheDocument()
+      expect(cell).toHaveFocus()
+      expect(writes()).toEqual(['set_property', 'set_property'])
+    })
+
+    it('keeps its value on Escape', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => expect(popover).not.toBeInTheDocument())
+      expect(await editCell('Lent', before)).toHaveFocus()
+      expect(writes()).toEqual([])
+    })
   })
 
   it('shows an error toast and keeps the value when the write is rejected', async () => {
