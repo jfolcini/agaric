@@ -868,7 +868,7 @@ async fn handle_recurrence_sets_repeat_origin_on_sibling() {
         "sibling should have repeat-origin property"
     );
     assert_eq!(
-        origin_prop.unwrap().value_ref.as_deref(),
+        origin_prop.unwrap().value_text.as_deref(),
         Some(block.id.as_str()),
         "repeat-origin should point to the original block"
     );

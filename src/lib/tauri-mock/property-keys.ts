@@ -556,6 +556,15 @@ function reprojectKey(spaceId: string, key: string): void {
 }
 
 /**
+ * `retype_moves_str_values`, for a definition written over `from` (no type
+ * when the key had no definition): the key's strings move when the slot or
+ * the reading changed.
+ */
+export function retypeKey(spaceId: string, key: string, from: unknown): void {
+  if (slotOrReadingChanged(from, declaredType(spaceId, key))) reprojectKey(spaceId, key)
+}
+
+/**
  * Whether a key's other strings move on a change from `from` to `to`: its
  * slot changed, or it is `date` ↔ `datetime`, which share `value_date` but
  * read it differently, so a day under datetime goes to `value_text`.

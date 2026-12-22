@@ -10250,15 +10250,17 @@ async fn create_blocks_batch_lands_a_nested_template_with_typed_properties_6530(
     use agaric_lib::commands::SetPropertyArgs;
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    // In a space that declares `kickoff` a date: with no definition a date is
-    // text.
+    // In a space that declares `kickoff` a date and `related` a ref: with no
+    // definition each is text.
     let page = super::page_cmd_tests::dup_page(&pool, &mat, "Monday")
         .await
         .into_string();
-    let (kickoff, date) = ("kickoff".into(), "date".into());
-    create_property_def_inner(&pool, DEV, &mat, TEST_SPACE_ID, kickoff, date, None)
-        .await
-        .unwrap();
+    for (key, value_type) in [("kickoff", "date"), ("related", "ref")] {
+        let (key, value_type) = (key.into(), value_type.into());
+        create_property_def_inner(&pool, DEV, &mat, TEST_SPACE_ID, key, value_type, None)
+            .await
+            .unwrap();
+    }
 
     let mut todo = template_spec("Prepare slides", Some(&page), None);
     for (key, value) in [

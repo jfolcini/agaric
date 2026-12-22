@@ -88,6 +88,13 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
 
   test('a tap on a blocked task’s indicator says what blocks it', async ({ page }) => {
     await waitForBoot(page)
+    // Declared a ref: under any other key a ref is its id as text.
+    await ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'blocked_by',
+      valueType: 'ref',
+      options: null,
+    })
     await ipc(page, 'set_property', {
       blockId: FIX_LOGIN_BUG,
       key: 'blocked_by',

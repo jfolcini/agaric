@@ -42,6 +42,7 @@ use crate::db::CommandTx;
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_engine::repair::RepairOp;
+use agaric_engine::repair::as_text::move_dates_and_refs_to_text;
 use agaric_engine::repair::attachments::hydrate_attachments_into_engine;
 use agaric_engine::repair::completed_at::repair_completed_at;
 use agaric_engine::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
@@ -49,7 +50,6 @@ use agaric_engine::repair::journal_duplicates::repair_journal_duplicates;
 use agaric_engine::repair::orphans::repair_orphans;
 use agaric_engine::repair::page_aliases::repair_page_aliases;
 use agaric_engine::repair::property_definitions::repair_property_definitions;
-use agaric_engine::repair::undeclared_dates::move_undeclared_dates_to_text;
 
 pub mod name_collisions;
 
@@ -110,10 +110,10 @@ pub async fn repair_unreachable_content_at_boot(
 
     run_or_log(pool, device_id, materializer, Repair::Attachments).await;
     run_or_log(pool, device_id, materializer, Repair::PropertyDefinitions).await;
-    if let Err(e) = move_undeclared_dates(pool, read_pool).await {
+    if let Err(e) = move_dates_and_refs(pool, read_pool).await {
         tracing::error!(
             error = %e,
-            "undeclared date repair failed — boot continues; the next boot retries it"
+            "moving dates and refs to text failed — boot continues; the next boot retries it"
         );
     }
 
@@ -129,11 +129,12 @@ pub async fn repair_unreachable_content_at_boot(
     }
 }
 
-/// Move the dates held in `value_date` under a key with no definition to text,
-/// then rebuild the agenda rows they left.
-async fn move_undeclared_dates(pool: &SqlitePool, read_pool: &SqlitePool) -> Result<(), AppError> {
+/// Move the dates and refs a reprojection holds as text to text
+/// ([`agaric_engine::repair::as_text`]), then rebuild the agenda rows the
+/// dates left.
+async fn move_dates_and_refs(pool: &SqlitePool, read_pool: &SqlitePool) -> Result<(), AppError> {
     let mut conn = pool.acquire().await?;
-    let moved = move_undeclared_dates_to_text(&mut conn).await?;
+    let moved = move_dates_and_refs_to_text(&mut conn).await?;
     drop(conn);
     if moved > 0 {
         agaric_store::cache::rebuild_agenda_cache_split(pool, read_pool).await?;

@@ -2596,15 +2596,8 @@ fn stored_cell(row: &BaseProperty) -> Option<PropertyCell> {
 ///   block has a row, no row when that block has none (the FK guard, and the
 ///   purge cascade that deletes a row its target takes with it), else
 ///   `value_text`;
-/// * a string under any other type, or none: `value_text`, or `value_ref`
-///   when a local write named that slot. The local apply writes a ref in the
-///   payload's slot, `validate_declared_type` lets text, select and an
-///   undeclared key take one, and no retype between types whose strings land
-///   in `value_text` (`str_column_for`) moves the row. A re-projection writes
-///   `value_text`, so devices already differ here: a ULID can be in
-///   `value_ref`, or no row once its block is purged. The cost: a projection
-///   that wrongly sends such a string to `value_ref` reads as a local write
-///   and is not reported. A date is text here on every path.
+/// * a string under any other type, or none: `value_text`. A date or a ref
+///   written there is text on every path.
 fn admissible_rows(
     value: &PropertyValue,
     value_type: Option<&str>,
@@ -2655,7 +2648,7 @@ fn admissible_rows(
             text
         }],
         Some("ref") => vec![as_ref.unwrap_or(text)],
-        _ => std::iter::once(text).chain(as_ref).collect(),
+        _ => vec![text],
     }
 }
 

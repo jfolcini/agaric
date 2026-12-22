@@ -4809,7 +4809,7 @@ async fn recurrence_sets_repeat_origin_on_sibling() {
     let origin_prop = props.iter().find(|p| p.key == "repeat-origin");
     assert!(origin_prop.is_some(), "sibling should have repeat-origin");
     assert_eq!(
-        origin_prop.unwrap().value_ref.as_deref(),
+        origin_prop.unwrap().value_text.as_deref(),
         Some(block.id.as_str()),
         "repeat-origin should point to original block"
     );
@@ -4909,7 +4909,7 @@ async fn recurrence_preserves_repeat_origin_across_chain() {
         .unwrap();
     let origin1 = props1.iter().find(|p| p.key == "repeat-origin");
     assert_eq!(
-        origin1.unwrap().value_ref.as_deref(),
+        origin1.unwrap().value_text.as_deref(),
         Some(block.id.as_str()),
         "first sibling repeat-origin should point to original"
     );
@@ -4919,7 +4919,7 @@ async fn recurrence_preserves_repeat_origin_across_chain() {
         .unwrap();
     let origin2 = props2.iter().find(|p| p.key == "repeat-origin");
     assert_eq!(
-        origin2.unwrap().value_ref.as_deref(),
+        origin2.unwrap().value_text.as_deref(),
         Some(block.id.as_str()),
         "sibling2's repeat-origin should still point to the ORIGINAL block, not sibling1"
     );
@@ -10247,4 +10247,118 @@ async fn meeting_date_is_a_builtin_date_listed_once_over_a_users_row_5364() {
         .unwrap()
         .unwrap();
     assert_eq!((got.value_type.as_str(), got.builtin), ("date", true));
+}
+
+/// A ref under a key with no definition is its id as text, as every other
+/// device holds it, and stays when its target is purged. Declaring the key a
+/// ref moves each id to the ref column, and undoing the definition makes them
+/// text again. A text that is no block of the space keeps the refusal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_ref_under_an_undeclared_key_is_text_until_the_key_is_declared_a_ref() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = super::page_cmd_tests::dup_page(&pool, &mat, "Refs").await;
+    let holder = super::page_cmd_tests::dup_child(&pool, &mat, &page, "holder").await;
+    let target = super::page_cmd_tests::dup_child(&pool, &mat, &page, "target").await;
+    let held =
+        async |block: &agaric_core::ulid::BlockId, key: &str| -> (Option<String>, Option<String>) {
+            sqlx::query_as(
+                "SELECT value_text, value_ref FROM block_properties WHERE block_id = ? AND key = ?",
+            )
+            .bind(block.as_str())
+            .bind(key)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        };
+    let set = async |block: &agaric_core::ulid::BlockId,
+                     key: &str,
+                     text: Option<&str>,
+                     to: Option<&str>| {
+        set_property_inner(
+            &pool,
+            DEV,
+            &mat,
+            block.as_str().into(),
+            key.into(),
+            text.map(str::to_owned),
+            None,
+            None,
+            to.map(str::to_owned),
+            None,
+            None,
+        )
+        .await
+    };
+    let declare = async |key: &str| {
+        capture_op_refs(create_property_def_inner(
+            &pool,
+            DEV,
+            &mat,
+            TEST_SPACE_ID,
+            key.into(),
+            "ref".into(),
+            None,
+        ))
+        .await
+    };
+    let id = || Some(target.as_str().to_owned());
+
+    set(&holder, "source", None, Some(target.as_str()))
+        .await
+        .unwrap();
+    set(&page, "source", Some(target.as_str()), None)
+        .await
+        .unwrap();
+    set(&holder, "mixed", None, Some(target.as_str()))
+        .await
+        .unwrap();
+    set(&page, "mixed", Some("no block"), None).await.unwrap();
+    assert_eq!(held(&holder, "source").await, (id(), None));
+
+    let refused = declare("mixed").await.unwrap_err().to_string();
+    assert!(
+        refused.contains("cannot declare property 'mixed' as 'ref'")
+            && refused.contains("2 stored as text"),
+        "a text that is no block keeps the refusal: {refused}"
+    );
+    ensure_test_space_b(&pool).await;
+    set(&page, "abroad", Some(TEST_SPACE_B_ID), None)
+        .await
+        .unwrap();
+    let refused = declare("abroad").await.unwrap_err().to_string();
+    assert!(
+        refused.contains("1 stored as text"),
+        "and so does the id of a block of another space: {refused}"
+    );
+
+    let declared = declare("source")
+        .await
+        .expect("every text under the key is a block of the space");
+    mat.flush_background().await.unwrap();
+    assert_eq!(held(&holder, "source").await, (None, id()));
+    assert_eq!(
+        held(&page, "source").await,
+        (None, id()),
+        "an id written as text moves too"
+    );
+
+    undo_ops_inner(&pool, DEV, &mat, declared.op_refs)
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
+    assert_eq!(held(&holder, "source").await, (id(), None));
+
+    delete_block_inner(&pool, DEV, &mat, target.clone())
+        .await
+        .unwrap();
+    purge_block_inner(&pool, DEV, &mat, target.as_str().into())
+        .await
+        .unwrap();
+    assert_eq!(
+        held(&holder, "source").await,
+        (id(), None),
+        "the id outlives its target"
+    );
+    mat.shutdown();
 }

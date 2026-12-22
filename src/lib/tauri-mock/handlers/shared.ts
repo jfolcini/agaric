@@ -508,7 +508,8 @@ export function propertyDefinition(
 
 /**
  * A property row's columns as `project_property_row` stores them: a date
- * under a key with no definition is text.
+ * under a key with no definition, and a ref under a key not declared a ref,
+ * is text.
  */
 export function storedPropertyFields(
   blockId: string,
@@ -516,11 +517,15 @@ export function storedPropertyFields(
   fields: Record<string, unknown>,
 ): Record<string, unknown> {
   const date = fields['value_date']
-  if (date == null) return fields
+  const ref = fields['value_ref']
+  if (date == null && ref == null) return fields
   const block = blocks.get(blockId)
   const spaceId = block ? ((block['space_id'] as string | null) ?? ownerSpaceOf(block)) : null
-  if (propertyDefinition(spaceId, key)) return fields
-  return { ...fields, value_text: date, value_date: null }
+  const declared = propertyDefinition(spaceId, key)?.['value_type']
+  if (ref != null) {
+    return declared === 'ref' ? fields : { ...fields, value_text: ref, value_ref: null }
+  }
+  return declared === undefined ? { ...fields, value_text: date, value_date: null } : fields
 }
 
 /**
@@ -593,6 +598,15 @@ export function assertValidSetPropertyValue(
       message: `repeat rule '${valueText}' is not valid`,
     })
   }
+  assertSelectOption(spaceId, key, valueText)
+}
+
+/**
+ * `validate_property_value`'s options check: under a select with declared
+ * options, `text` is one of them. A ref's id is held to them too, since it is
+ * stored as text there.
+ */
+export function assertSelectOption(spaceId: string | null, key: string, text: string): void {
   const def = propertyDefinition(spaceId, key)
   if (def?.['value_type'] !== 'select') return
   const rawOptions = def['options'] as string | null
@@ -604,9 +618,9 @@ export function assertValidSetPropertyValue(
   // the backend (a false gate).
   if (rawOptions === null) return
   const options = JSON.parse(rawOptions) as string[]
-  if (!options.includes(valueText)) {
+  if (!options.includes(text)) {
     throw validationRejection(
-      `set_property.value_text.invalid_option: '${valueText}' not in [${options.join(', ')}]`,
+      `set_property.value_text.invalid_option: '${text}' not in [${options.join(', ')}]`,
     )
   }
 }

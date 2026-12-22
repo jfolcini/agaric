@@ -1,5 +1,5 @@
 {
-  "description": "Set typed user properties (Num/Text/Date/Ref/Bool) on a content block via set_property. Checks property value typing in the block_properties projection. Uses freeform (undefined) keys to avoid property_definitions select validation, so the date is held as text; value_ref points at seed page S1 (same space).",
+  "description": "Set typed user properties (Num/Text/Date/Ref/Bool) on a content block via set_property. Checks property value typing in the block_properties projection. The freeform (undefined) keys hold the date and the ref as text; `owner`, declared a ref, holds its ref as one, and `stage`, a select with options, refuses an id that is no option. value_ref points at seed page S1 (same space).",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -31,7 +31,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 5,
+      "count": 8,
       "ops": [
         {
           "key": "estimate",
@@ -52,6 +52,16 @@
         {
           "key": "starred",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "key": "owner",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
         }
       ]
     },
@@ -72,8 +82,8 @@
       {
         "block_id": "B2",
         "key": "linked",
-        "value": "B1",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S1",
+        "value_type": "Text"
       },
       {
         "block_id": "B2",
@@ -83,12 +93,38 @@
       },
       {
         "block_id": "B2",
+        "key": "owner",
+        "value": "B1",
+        "value_type": "Ref"
+      },
+      {
+        "block_id": "B2",
         "key": "starred",
         "value": true,
         "value_type": "Bool"
       }
     ]
   },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "define_owner_a_ref",
+      "returns": ["owner#value_type=ref#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "define_stage_a_select",
+      "returns": ["stage#value_type=select#options=[\"open\"]#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "an_id_that_is_no_option_is_refused",
+      "returns": []
+    }
+  ],
   "name": "properties_typed",
   "ops": [
     {
@@ -140,6 +176,53 @@
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "key": "owner",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "comment": "Declared a ref, so the value set under it is one: under any other key a ref is its id as text.",
+      "name": "define_owner_a_ref",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "owner",
+        "value": {
+          "value_ref": "000000000000000000000000S1"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "key": "stage",
+        "options": "[\"open\"]",
+        "spaceId": "$SPACE",
+        "valueType": "select"
+      },
+      "command": "create_property_def",
+      "name": "define_stage_a_select",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "stage",
+        "value": {
+          "value_ref": "000000000000000000000000S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "A ref under a select is stored as its id, which is no option.",
+      "expect_error": "validation",
+      "name": "an_id_that_is_no_option_is_refused",
+      "via": "command"
     }
   ],
   "scenarios": ["property-typed-value-columns"],

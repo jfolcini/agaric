@@ -1102,6 +1102,12 @@ describe('PageModeEditor', () => {
   it('opens a ref property’s chip as block mode does', async () => {
     const other = seedPage(['elsewhere'], 'Other page')
     const { pageId, ids } = seedPage(['task'])
+    dispatch('create_property_def', {
+      spaceId: SCOPE.space_id,
+      key: 'owner',
+      valueType: 'ref',
+      options: null,
+    })
     dispatch('set_property', {
       blockId: ids[0],
       key: 'owner',

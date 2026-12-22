@@ -207,12 +207,12 @@ After a sync, the renames are the device's notice, `pages:renamed`.
 A definition that moves a key's string values to another `block_properties` column (`date` over text, its delete, an undo of either) re-types the space's values under the key from the engine, on the device that wrote it and on every device that imports it.
 A new space's defaults are ops in its doc, and rows written before #5841 are backfilled at boot as `set_property_def` ops under the housekeeping origin (`repair::property_definitions`).
 
-**A date under a key with no definition is text.**
-The engine holds a date as a string, and a reprojection puts a string in the column its key's declared type names, so `project_set_property_to_sql` writes an op's `value_date` to `value_text` when neither a built-in nor the block's space declares the key: every device then holds the same row.
-The op keeps `value_date`.
-Rows written before are moved at boot, in SQL alone (`repair::undeclared_dates`), and the agenda is rebuilt when one moved.
-`create_property_def` for a `date` takes a key whose every text is a day (`conflicting_existing_values`): the definition's apply moves them to `value_date` as above, and undoing it makes them text again.
-A ref under such a key stays in `value_ref` on the device that wrote it and is text elsewhere, which the integrity check admits (`admissible_rows`).
+**A date under a key with no definition, and a ref under a key not declared a ref, is text.**
+The engine holds a date and a ref as a string, and a reprojection puts a string in the column its key's declared type names, so `project_set_property_to_sql` writes an op's `value_date` to `value_text` when neither a built-in nor the block's space declares the key, and its `value_ref` to `value_text`, as the id, unless one of them declares the key a `ref`: every device then holds the same row.
+The op keeps its slot.
+A ref held as text needs no row for its target, so it outlives a purge of it; `validate_property_value` holds it to a select's options as it holds any text, so an id that is no option is refused.
+Rows written before are moved at boot, in SQL alone (`repair::as_text`), and the agenda is rebuilt when a date moved.
+`create_property_def` takes a `date` over a key whose every text is a day, and a `ref` over one whose every text is the id of a block of the space (`conflicting_existing_values`): the definition's apply moves them to their column as above, and undoing it makes them text again.
 
 **Renaming and merging keys (#5841).**
 `rename_property_key` appends one `rename_property_key`, filed under the space like a definition op, and refuses a built-in or app-internal key on either side (`INTERNAL_PROPERTY_KEYS`), an undeclared old key, and a new key the space declares or holds on any block, the Trash's included.

@@ -10323,8 +10323,13 @@ async fn op_refs_of_type(pool: &SqlitePool, op_type: &str, block: &str) -> Vec<O
 /// Write a value into every column-backed key and every typed
 /// `block_properties` slot of `target`, straight to the tables: no local op
 /// sets them, as when a peer's sync projected them. The date is under a
-/// built-in key: under one with no definition it is text.
+/// built-in key and the ref under a key the block's space declares a ref:
+/// under a key with no definition each is text.
 async fn seed_values_no_op_set(pool: &SqlitePool, target: &str, ref_target: &str) {
+    assign_all_to_test_space(pool).await;
+    create_test_property_def(pool, "p_ref".into(), "ref".into(), None)
+        .await
+        .unwrap();
     sqlx::query(
         "UPDATE blocks SET todo_state = 'TODO', priority = '2', due_date = '2026-09-10', \
          scheduled_date = '2026-09-11' WHERE id = ?",

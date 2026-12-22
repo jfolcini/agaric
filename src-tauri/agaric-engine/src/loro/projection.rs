@@ -413,27 +413,41 @@ async fn declared_value_type(
 
 /// [`project_set_property_to_sql`]'s non-reserved arm: the `block_properties`
 /// row, replaced by the payload's value, or by no row for a cleared value and
-/// for a ref whose target has none. A date under a key with no definition is
-/// written as text, where a reprojection puts the engine's string.
+/// for a ref whose target has none. A date under a key with no definition,
+/// and a ref under a key not declared a ref, is written as text, where a
+/// reprojection puts the engine's string.
 async fn project_property_row(
     conn: &mut SqliteConnection,
     payload: &SetPropertyPayload,
 ) -> Result<(), AppError> {
     let value_bool_int: Option<i64> = payload.value_bool.map(i64::from);
     let block_id = payload.block_id.as_str();
-    let declared = if payload.value_list.is_some() || payload.value_date.is_some() {
+    let declared = if payload.value_list.is_some()
+        || payload.value_date.is_some()
+        || payload.value_ref.is_some()
+    {
         declared_value_type(conn, block_id, &payload.key).await?
     } else {
         None
     };
+    let is_ref = declared.as_deref() == Some("ref");
     let value_list = match &payload.value_list {
-        Some(list) => list_column_text(conn, list, declared.as_deref() == Some("ref")).await?,
+        Some(list) => list_column_text(conn, list, is_ref).await?,
         None => None,
     };
+    let payload_ref = payload
+        .value_ref
+        .as_ref()
+        .map(agaric_core::ulid::BlockId::as_str);
+    let value_ref = payload_ref.filter(|_| is_ref);
+    let ref_as_text = payload_ref.filter(|_| !is_ref);
     let (value_text, value_date) = if declared.is_none() && payload.value_date.is_some() {
         (payload.value_date.as_deref(), None)
     } else {
-        (payload.value_text.as_deref(), payload.value_date.as_deref())
+        (
+            payload.value_text.as_deref().or(ref_as_text),
+            payload.value_date.as_deref(),
+        )
     };
     // The row is replaced whole, and both ways of holding no row below leave
     // it deleted: the engine holds the new value either way.
@@ -485,11 +499,11 @@ async fn project_property_row(
         value_text,
         payload.value_num,
         value_date,
-        payload.value_ref,
+        value_ref,
         value_bool_int,
         value_list,
-        payload.value_ref,
-        payload.value_ref,
+        value_ref,
+        value_ref,
     )
     .execute(&mut *conn)
     .await?;
@@ -3027,6 +3041,19 @@ mod tests {
         );
     }
 
+    /// `related` declared a ref where `BLOCK_A` is its own space: only a key
+    /// declared a ref holds its value in `value_ref`.
+    async fn declare_related_a_ref(pool: &SqlitePool) {
+        sqlx::query(
+            "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+             VALUES (?, 'related', 'ref', '2026-01-01T00:00:00.000Z')",
+        )
+        .bind(BLOCK_A)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
     /// A non-reserved `SetProperty` whose `value_ref` points at a
     /// block with no `blocks` row (a since-purged target, or an op replayed
     /// via undo against a now-gone block) must NOT raise FK 787 (`value_ref`
@@ -3046,6 +3073,7 @@ mod tests {
         .await
         .unwrap();
 
+        declare_related_a_ref(&pool).await;
         // An earlier value the dangling write replaces: the engine holds the
         // new ref, so the row must not keep showing the old text.
         sqlx::query(
@@ -3111,6 +3139,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        declare_related_a_ref(&pool).await;
 
         let ref_payload = SetPropertyPayload {
             block_id: BlockId::from_trusted(BLOCK_A),
@@ -7093,6 +7122,94 @@ mod tests {
                 row(RENAME_SPACE, "deadline", None, day()),
             ],
             "a date is text under a key its block's space does not declare"
+        );
+    }
+
+    /// A ref lands where a reprojection puts the engine's string: in
+    /// `value_ref` under a key declared a ref, and as the id in `value_text`
+    /// under any other key, where it needs no row for its target.
+    #[tokio::test]
+    async fn a_ref_under_a_key_not_declared_a_ref_projects_as_text() {
+        const HOLDER: &str = "01HZ0000000000000000000RF1";
+        const TARGET: &str = "01HZ0000000000000000000RF2";
+        const GONE: &str = "01HZ0000000000000000000RF3";
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        for (key, value_type) in [("owner", "ref"), ("note", "text"), ("kind", "select")] {
+            sqlx::query(
+                "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+                 VALUES (?, ?, ?, '2026-01-01T00:00:00.000Z')",
+            )
+            .bind(RENAME_SPACE)
+            .bind(key)
+            .bind(value_type)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        seed_holder(&pool, HOLDER, RENAME_SPACE, None, &[]).await;
+        seed_holder(&pool, TARGET, RENAME_SPACE, None, &[]).await;
+
+        let mut conn = pool.acquire().await.unwrap();
+        for (key, target) in [
+            ("owner", TARGET),
+            ("link", TARGET),
+            ("note", TARGET),
+            ("kind", TARGET),
+            ("repeat-origin", TARGET),
+            ("lost", GONE),
+            ("lost-owner", GONE),
+        ] {
+            if key == "lost-owner" {
+                sqlx::query(
+                    "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+                     VALUES (?, 'lost-owner', 'ref', '2026-01-01T00:00:00.000Z')",
+                )
+                .bind(RENAME_SPACE)
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+            }
+            let payload = SetPropertyPayload {
+                value_ref: Some(BlockId::from_trusted(target)),
+                ..SetPropertyPayload::with_value(
+                    BlockId::from_trusted(HOLDER),
+                    key.into(),
+                    agaric_store::op::PropertyValueFields::default(),
+                )
+            };
+            project_set_property_to_sql(&mut conn, &payload)
+                .await
+                .unwrap();
+        }
+        drop(conn);
+
+        let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT key, value_text, value_ref FROM block_properties \
+             WHERE block_id = ? ORDER BY key",
+        )
+        .bind(HOLDER)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let row = |key: &str, text: Option<&str>, target: Option<&str>| {
+            (
+                key.to_owned(),
+                text.map(str::to_owned),
+                target.map(str::to_owned),
+            )
+        };
+        assert_eq!(
+            rows,
+            vec![
+                row("kind", Some(TARGET), None),
+                row("link", Some(TARGET), None),
+                row("lost", Some(GONE), None),
+                row("note", Some(TARGET), None),
+                row("owner", None, Some(TARGET)),
+                row("repeat-origin", Some(TARGET), None),
+            ],
+            "a ref is the id as text under a key not declared a ref"
         );
     }
 }

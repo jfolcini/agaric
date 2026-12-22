@@ -133,7 +133,7 @@ pub async fn build_recurrence_sibling_in_tx(
 
     // --- Resolve repeat-origin for the chain ---
     let repeat_origin: Option<String> = sqlx::query_scalar!(
-        "SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
+        "SELECT value_text FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
         block_id
     )
     .fetch_optional(&mut **tx)

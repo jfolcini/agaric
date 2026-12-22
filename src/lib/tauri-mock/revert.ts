@@ -25,6 +25,7 @@ import { pageNameHolder, pageNameRefusal, rejectTakenPageNames } from '@/lib/tau
 import {
   forwardPropertyKey,
   listField,
+  retypeKey,
   revertPropertyKeyOp,
   rowOf,
 } from '@/lib/tauri-mock/property-keys'
@@ -367,15 +368,18 @@ function revertPageAlias(
  */
 function revertPropertyDef(opType: string, payload: Record<string, unknown>): void {
   if (opType !== 'set_property_def') return
-  const defs = spacePropertyDefs(payload['space_id'] as string)
+  const spaceId = payload['space_id'] as string
+  const defs = spacePropertyDefs(spaceId)
   const key = payload['key'] as string
   const prior = payload['prior'] as { value_type: string; options: string | null } | null
+  const from = defs.get(key)?.['value_type']
   if (prior === null) {
     defs.delete(key)
-    return
+  } else {
+    const createdAt = defs.get(key)?.['created_at'] ?? new Date().toISOString()
+    defs.set(key, { key, ...prior, created_at: createdAt })
   }
-  const createdAt = defs.get(key)?.['created_at'] ?? new Date().toISOString()
-  defs.set(key, { key, ...prior, created_at: createdAt })
+  retypeKey(spaceId, key, from)
 }
 
 // ---------------------------------------------------------------------------

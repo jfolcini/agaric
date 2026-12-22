@@ -908,12 +908,17 @@ pub(crate) fn validate_property_value(
         // Options membership validation for select-type
         // properties. When the definition declares a non-NULL options
         // array, the supplied value_text must be one of the listed
-        // options. A NULL options column means "no restriction" — a
+        // options, and so must a ref's id, which is stored as text here. A
+        // NULL options column means "no restriction" — a
         // select-type definition without options is treated permissively
         // so custom keys stay flexible.
+        let text = payload
+            .value_text
+            .as_deref()
+            .or(payload.value_ref.as_ref().map(BlockId::as_str));
         if expected_type == "select"
             && let Some(opts_json) = decl.options.as_ref()
-            && let Some(ref actual) = payload.value_text
+            && let Some(actual) = text
         {
             validate_select_option(&payload.key, opts_json, actual)?;
         }
@@ -1820,6 +1825,26 @@ mod validate_property_value_tests {
             ),
             other => panic!("expected AppError::Validation, got {other:?}"),
         }
+    }
+
+    /// A ref under a select is stored as its id, so the id is held to the
+    /// options as any other text is.
+    #[test]
+    fn validate_property_value_select_holds_a_ref_to_its_options() {
+        const ID: &str = "01HJK0000000000000000000AA";
+        let mut p = empty_payload("status");
+        p.value_ref = Some(ID.into());
+        let err = validate_property_value(&p, Some(&decl("select", Some(r#"["todo"]"#))))
+            .expect_err("an id that is no option is refused");
+        assert!(
+            err.to_string().contains("not in allowed options"),
+            "unexpected error: {err}"
+        );
+        let listed = format!(r#"["todo","{ID}"]"#);
+        validate_property_value(&p, Some(&decl("select", Some(&listed))))
+            .expect("an id the options list passes");
+        validate_property_value(&p, Some(&decl("select", None)))
+            .expect("a select with no options takes any id");
     }
 
     // --- reserved-key field-shape checks (step 3) -------------------------

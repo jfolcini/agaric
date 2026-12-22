@@ -1,0 +1,213 @@
+{
+  "description": "A definition created over values its key already holds. Under a key with no definition a date and a ref are text; declaring the key a date or a ref moves each value to that type's column, and undoing the definition makes it text again. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 7,
+      "ops": [
+        {
+          "key": "ends",
+          "op_type": "set_property"
+        },
+        {
+          "key": "source",
+          "op_type": "set_property"
+        },
+        {
+          "key": "kept",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "ends",
+        "value": "2026-03-04",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B2",
+        "key": "kept",
+        "value": "2026-03-05",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B2",
+        "key": "source",
+        "value": "B1",
+        "value_type": "Ref"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_ends_a_date",
+      "returns": ["ends#value_type=date#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_source_a_ref",
+      "returns": ["source#value_type=ref#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_kept_a_date",
+      "returns": ["kept#value_type=date#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_declaration",
+      "returns": [
+        "undo_ops#reversed_op_type=set_property_def#new_op_type=set_property_def#is_redo=false"
+      ]
+    }
+  ],
+  "name": "property_def_over_held_values",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "ends",
+        "value": {
+          "value_date": "2026-03-04"
+        }
+      },
+      "command": "set_property",
+      "comment": "O1. No definition: the day is text."
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "source",
+        "value": {
+          "value_ref": "000000000000000000000000S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "O2. No definition: the ref is its id as text."
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "kept",
+        "value": {
+          "value_date": "2026-03-05"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3."
+    },
+    {
+      "args": {
+        "key": "ends",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "comment": "O4. Every text under the key is a day, so each becomes a date.",
+      "name": "declare_ends_a_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "source",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "comment": "O5. Every text under the key is a block of the space, so each becomes a ref.",
+      "name": "declare_source_a_ref",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "kept",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "comment": "O6.",
+      "name": "declare_kept_a_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O6"]
+      },
+      "command": "undo_ops",
+      "comment": "The definition is gone and its value is text again.",
+      "name": "undo_the_declaration",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "card",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

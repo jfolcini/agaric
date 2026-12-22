@@ -35,6 +35,7 @@ import {
   assertValidDateValue,
   assertValidListValue,
   assertValidReservedPropertyValue,
+  assertSelectOption,
   assertValidSetPropertyValue,
   definitionSpaceOf,
   isLiveSpace,
@@ -61,6 +62,7 @@ import {
   refuseInternalKey,
   renamePropertyKey,
   renamePropertyOption,
+  retypeKey,
   validatePropertyDefShape,
 } from '@/lib/tauri-mock/property-keys'
 import {
@@ -347,7 +349,7 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
   const seq = read('repeat-seq', 'value_num') as number | null
   if (count !== null && Math.trunc(seq ?? 0) >= Math.trunc(count)) return null
   if (original['due_date'] == null && original['scheduled_date'] == null) return NEEDS_DATE
-  const originId = (read('repeat-origin', 'value_ref') as string | null) ?? blockId
+  const originId = (read('repeat-origin', 'value_text') as string | null) ?? blockId
   return { original, rule, due, scheduled, until, count, seq, originId }
 }
 
@@ -784,6 +786,7 @@ export const propertiesHandlers = {
     // block's space's definitions apply.
     const defSpace = definitionSpaceOf(blockId)
     assertValidSetPropertyValue(defSpace, key, v.valueText)
+    if (v.valueRef !== null) assertSelectOption(defSpace, key, v.valueRef)
     // `validate_set_property`: one value, or none to clear a reserved column.
     const valueCount = Object.values(v).filter((x) => x !== null).length
     if (valueCount > 1 || (valueCount === 0 && RESERVED_PROPERTY_COLUMN[key] === undefined)) {
@@ -1233,6 +1236,8 @@ export const propertiesHandlers = {
     }
     const op = pushPropertyDefOp(spaceId, key, def, null)
     spacePropertyDefs(spaceId).set(key, def)
+    // The days and block ids the key held as text become dates and refs.
+    retypeKey(spaceId, key, undefined)
     return { ...def, builtin: false, op_refs: [op] }
   },
 

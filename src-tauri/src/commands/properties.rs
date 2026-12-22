@@ -1537,13 +1537,15 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
 /// a stored `value_text` outside the list is just as un-writable as a
 /// wrong-shaped one.
 ///
-/// # A date over days held as text
+/// # A date over days, a ref over ids, held as text
 ///
-/// A date under a key with no definition is stored as text, so declaring the
-/// key a `date` is how its values become dates. When every text the key
-/// holds is a day, nothing is orphaned: the definition's apply moves each to
-/// `value_date` (`retype_moves_str_values`), as a type change from text to
-/// date does. One text that is no day keeps the refusal for them all.
+/// A date under a key with no definition, and a ref under a key not declared
+/// a ref, is stored as text, so declaring the key a `date` or a `ref` is how
+/// its values become dates or refs. When every text the key holds is a day,
+/// or the id of a block of the space, nothing is orphaned: the definition's
+/// apply moves each to its column (`retype_moves_str_values`), as a type
+/// change from text does. One text that is neither keeps the refusal for
+/// them all.
 ///
 /// # Deliberately no `blocks.deleted_at` filter
 ///
@@ -1587,7 +1589,11 @@ async fn conflicting_existing_values(
         return Ok(None);
     }
 
-    let days_as_text = value_type == "date" && texts_are_days(conn, space_id, key).await?;
+    let texts_convert = match value_type {
+        "date" => texts_are_days(conn, space_id, key).await?,
+        "ref" => texts_are_blocks(conn, space_id, key).await?,
+        _ => false,
+    };
     let mut offending: i64 = 0;
     let mut parts: Vec<String> = Vec::new();
     for (n, shape) in [
@@ -1599,7 +1605,7 @@ async fn conflicting_existing_values(
     ] {
         // A definition that holds a list takes no single value.
         let admitted =
-            declared_type_admits_shape(value_type, shape) || (shape == "text" && days_as_text);
+            declared_type_admits_shape(value_type, shape) || (shape == "text" && texts_convert);
         if n > 0 && (def.multiple || !admitted) {
             offending += n;
             parts.push(format!("{n} stored as {shape}"));
@@ -1660,6 +1666,28 @@ async fn texts_are_days(
     Ok(texts
         .into_iter()
         .all(|text| coerce(&PropertyValue::Str(text), "date").is_some()))
+}
+
+/// Whether every `value_text` `space_id` holds under `key` is the id of a
+/// block of that space, as the projection reads one under a `ref` key.
+async fn texts_are_blocks(
+    conn: &mut sqlx::SqliteConnection,
+    space_id: &str,
+    key: &str,
+) -> Result<bool, AppError> {
+    let others = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "n!: i64"
+           FROM block_properties bp
+           JOIN blocks b ON b.id = bp.block_id
+           WHERE bp.key = ?1 AND b.space_id = ?2 AND bp.value_text IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM blocks t
+                             WHERE t.id = bp.value_text AND t.space_id = ?2)"#,
+        key,
+        space_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(others == 0)
 }
 
 /// The `value_text` rows `space_id` holds under `key` outside `opts` (a JSON

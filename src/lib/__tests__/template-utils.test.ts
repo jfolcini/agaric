@@ -1200,6 +1200,9 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     const [todo] = unwrap(
       await commands.loadPageSubtree(tpl, { kind: 'active', space_id: SPACE }),
     ).blocks
+    // Declared, so each keeps its type: with no definition a date and a ref are text.
+    unwrap(await commands.createPropertyDef(SPACE, 'kickoff', 'date', null, null, null))
+    unwrap(await commands.createPropertyDef(SPACE, 'related', 'ref', null, null, null))
     unwrap(await commands.setProperty(todo?.id as string, 'reviewed', { value_bool: true }))
     unwrap(await commands.setProperty(todo?.id as string, 'kickoff', { value_date: '2026-11-01' }))
     unwrap(await commands.setProperty(todo?.id as string, 'related', { value_ref: tpl }))
@@ -1235,6 +1238,7 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     unwrap(await commands.setPriority(full, '2'))
     unwrap(await commands.setDueDate(full, '2026-12-01'))
     unwrap(await commands.setScheduledDate(full, '2026-11-30'))
+    unwrap(await commands.createPropertyDef(SPACE, 'kickoff', 'date', null, null, null))
     unwrap(await commands.setProperty(full, 'effort', { value_num: 3 }))
     unwrap(await commands.setProperty(full, 'kickoff', { value_date: '2026-11-01' }))
     unwrap(await commands.setProperty(full, 'done', { value_bool: false }))
