@@ -29,6 +29,10 @@
 //! * [`attachments`](crate::repair::attachments) — `attachments` rows written
 //!   before attachments were in the engine. Each row's fields enter its
 //!   block's doc.
+//! * [`as_text`](crate::repair::as_text) — dates a local write kept in
+//!   `value_date` under a key with no definition, and refs it kept in
+//!   `value_ref` under a key not declared a ref, which every other device
+//!   holds as text. Each moves to `value_text`.
 //!
 //! # Every change is an op
 //!
@@ -42,7 +46,8 @@
 //! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
 //! [`attachments`](crate::repair::attachments) are the exceptions: their rows
 //! already have their ops, so they write none and bring the engine up to the
-//! rows. No new op can put back a lost node, and a second `AddAttachment` would
+//! rows. [`as_text`](crate::repair::as_text) brings rows up
+//! to the engine, as a reprojection would. No new op can put back a lost node, and a second `AddAttachment` would
 //! restamp its row and double what History and undo read. SQL takes only the
 //! dense positions the block seed reprojects.
 //!
@@ -76,6 +81,7 @@ use crate::apply::kernel::apply_op_projected;
 use crate::block_ops::{create_block_in_tx, live_child_count, set_property_in_tx};
 use crate::loro::shared::LoroState;
 
+pub mod as_text;
 pub mod attachments;
 pub mod completed_at;
 pub mod engine_missing_blocks;

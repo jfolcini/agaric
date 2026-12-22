@@ -1013,8 +1013,8 @@
       {
         "block_id": "B16",
         "key": "repeat-origin",
-        "value": "B2",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S2",
+        "value_type": "Text"
       },
       {
         "block_id": "B17",
@@ -1025,8 +1025,8 @@
       {
         "block_id": "B17",
         "key": "repeat-origin",
-        "value": "B4",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S4",
+        "value_type": "Text"
       },
       {
         "block_id": "B18",
@@ -1037,8 +1037,8 @@
       {
         "block_id": "B18",
         "key": "repeat-origin",
-        "value": "B5",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S5",
+        "value_type": "Text"
       },
       {
         "block_id": "B19",
@@ -1049,8 +1049,8 @@
       {
         "block_id": "B19",
         "key": "repeat-origin",
-        "value": "B5",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S5",
+        "value_type": "Text"
       },
       {
         "block_id": "B20",
@@ -1061,8 +1061,8 @@
       {
         "block_id": "B20",
         "key": "repeat-origin",
-        "value": "B6",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S6",
+        "value_type": "Text"
       },
       {
         "block_id": "B21",
@@ -1073,8 +1073,8 @@
       {
         "block_id": "B21",
         "key": "repeat-origin",
-        "value": "B6",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S6",
+        "value_type": "Text"
       },
       {
         "block_id": "B22",
@@ -1085,8 +1085,8 @@
       {
         "block_id": "B22",
         "key": "repeat-origin",
-        "value": "B7",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S7",
+        "value_type": "Text"
       },
       {
         "block_id": "B23",
@@ -1097,8 +1097,8 @@
       {
         "block_id": "B23",
         "key": "repeat-origin",
-        "value": "B8",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S8",
+        "value_type": "Text"
       },
       {
         "block_id": "B24",
@@ -1109,8 +1109,8 @@
       {
         "block_id": "B24",
         "key": "repeat-origin",
-        "value": "B8",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S8",
+        "value_type": "Text"
       },
       {
         "block_id": "B25",
@@ -1121,8 +1121,8 @@
       {
         "block_id": "B25",
         "key": "repeat-origin",
-        "value": "B9",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S9",
+        "value_type": "Text"
       },
       {
         "block_id": "B26",
@@ -1133,8 +1133,8 @@
       {
         "block_id": "B26",
         "key": "repeat-origin",
-        "value": "B9",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S9",
+        "value_type": "Text"
       },
       {
         "block_id": "B27",
@@ -1145,8 +1145,8 @@
       {
         "block_id": "B27",
         "key": "repeat-origin",
-        "value": "B13",
-        "value_type": "Ref"
+        "value": "00000000000000000000000S13",
+        "value_type": "Text"
       },
       {
         "block_id": "B28",
@@ -1157,8 +1157,8 @@
       {
         "block_id": "B28",
         "key": "repeat-origin",
-        "value": "B13",
-        "value_type": "Ref"
+        "value": "00000000000000000000000S13",
+        "value_type": "Text"
       },
       {
         "block_id": "B29",
@@ -1169,8 +1169,8 @@
       {
         "block_id": "B29",
         "key": "repeat-origin",
-        "value": "B10",
-        "value_type": "Ref"
+        "value": "00000000000000000000000S10",
+        "value_type": "Text"
       },
       {
         "block_id": "B30",
@@ -1181,8 +1181,8 @@
       {
         "block_id": "B30",
         "key": "repeat-origin",
-        "value": "B11",
-        "value_type": "Ref"
+        "value": "00000000000000000000000S11",
+        "value_type": "Text"
       },
       {
         "block_id": "B31",
@@ -1193,8 +1193,8 @@
       {
         "block_id": "B31",
         "key": "repeat-origin",
-        "value": "B15",
-        "value_type": "Ref"
+        "value": "00000000000000000000000S15",
+        "value_type": "Text"
       }
     ]
   },

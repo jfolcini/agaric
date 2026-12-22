@@ -512,6 +512,28 @@ export function propertyDefinition(
 }
 
 /**
+ * A property row's columns as `project_property_row` stores them: a date
+ * under a key with no definition, and a ref under a key not declared a ref,
+ * is text.
+ */
+export function storedPropertyFields(
+  blockId: string,
+  key: string,
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  const date = fields['value_date']
+  const ref = fields['value_ref']
+  if (date == null && ref == null) return fields
+  const block = blocks.get(blockId)
+  const spaceId = block ? ((block['space_id'] as string | null) ?? ownerSpaceOf(block)) : null
+  const declared = propertyDefinition(spaceId, key)?.['value_type']
+  if (ref != null) {
+    return declared === 'ref' ? fields : { ...fields, value_text: ref, value_ref: null }
+  }
+  return declared === undefined ? { ...fields, value_text: date, value_date: null } : fields
+}
+
+/**
  * Mirror the backend's reserved-key value VALIDATION (NOT
  * normalization: `validate_property_value` in `agaric-engine/block_ops.rs` and
  * `validate_set_property` in `agaric-store/op.rs` only validate — they never
@@ -581,6 +603,15 @@ export function assertValidSetPropertyValue(
       message: `repeat rule '${valueText}' is not valid`,
     })
   }
+  assertSelectOption(spaceId, key, valueText)
+}
+
+/**
+ * `validate_property_value`'s options check: under a select with declared
+ * options, `text` is one of them. A ref's id is held to them too, since it is
+ * stored as text there.
+ */
+export function assertSelectOption(spaceId: string | null, key: string, text: string): void {
   const def = propertyDefinition(spaceId, key)
   if (def?.['value_type'] !== 'select') return
   const rawOptions = def['options'] as string | null
@@ -592,9 +623,9 @@ export function assertValidSetPropertyValue(
   // the backend (a false gate).
   if (rawOptions === null) return
   const options = JSON.parse(rawOptions) as string[]
-  if (!options.includes(valueText)) {
+  if (!options.includes(text)) {
     throw validationRejection(
-      `set_property.value_text.invalid_option: '${valueText}' not in [${options.join(', ')}]`,
+      `set_property.value_text.invalid_option: '${text}' not in [${options.join(', ')}]`,
     )
   }
 }
@@ -1531,6 +1562,19 @@ export function propertyEqMatches(
   return heldValues(prop, vc).some((held) => sameProperty(held, vc.wanted))
 }
 
+/**
+ * `compile_property_eq`, the `Eq` Pages, Search and the advanced query share:
+ * {@link propertyEqMatches}, and a day also equals the same day held as text,
+ * as a key with no definition holds one.
+ */
+function propertyEqOrDayAsText(
+  prop: StoredProp,
+  value: Record<string, unknown> | undefined,
+): boolean {
+  if (value?.['type'] === 'Date' && prop?.['value_text'] === value['value']) return true
+  return propertyEqMatches(prop, value)
+}
+
 /** `Lt`/`Gt`/`Lte`/`Gte`: ordered compare, value column guarded `IS NOT NULL`, or of a
  * list item. */
 export function propertyCompareMatches(
@@ -1626,12 +1670,12 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
       return prop == null
     }
     case 'Eq': {
-      return propertyEqMatches(prop, value)
+      return propertyEqOrDayAsText(prop, value)
     }
     case 'Ne': {
       // NOT EXISTS — true when the key is absent OR present-but-different, a
       // list holding no equal item included.
-      return !propertyEqMatches(prop, value)
+      return !propertyEqOrDayAsText(prop, value)
     }
     case 'Lt':
     case 'Gt':

@@ -391,7 +391,7 @@ describe('PageBrowser', () => {
       await user.type(input, 'My Custom Page{Enter}')
 
       await waitFor(() => {
-        expect(onPageSelect).toHaveBeenCalledWith('P_NEW', 'My Custom Page')
+        expect(onPageSelect).toHaveBeenCalledWith('P_NEW', 'My Custom Page', undefined)
       })
       expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_page_in_space')).toEqual([
         [
