@@ -52,16 +52,16 @@ export interface LinkedReferencesProps {
 
 /**
  * A reference section's controls (the kind toggle, the filter row) start under
- * its header's title, past the chevron (`CollapsiblePanelHeader`), and end where
- * its groups' counts do. A touch screen spaces the rows a 44 px target apart.
+ * its header's title, on the outline's text edge (`--block-task-shift`). A touch
+ * screen spaces the rows a 44 px target apart.
  */
-export const REFERENCE_CONTROLS_CLASS = 'mt-1 pl-6 pr-3 coarse:mt-2'
+export const REFERENCE_CONTROLS_CLASS = 'mt-1 pl-(--block-task-shift) coarse:mt-2'
 
 /**
- * A reference section's groups, inset so each group's chevron sits under the
- * section header's title (`GROUP_HEADER_CLASS` pads the chevron by `px-3`).
+ * A reference section's groups, hung by a group header's `px-3` so its chevron
+ * starts the column's edge under the section's own.
  */
-export const REFERENCE_CONTENT_CLASS = 'mt-1 space-y-2 pl-3'
+export const REFERENCE_CONTENT_CLASS = 'mt-1 space-y-2 -mx-3'
 
 /** The ToggleGroup value standing in for "every kind" (`null`). */
 const ALL_KINDS = 'all'
