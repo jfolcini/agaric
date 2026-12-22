@@ -2,11 +2,9 @@
  * SpaceAccentPicker — 6-swatch accent-color grid for an existing space.
  *
  * Extracted from `SpaceRowEditor`. Click writes a
- * `setProperty(accent_color, token)` op against the space block. The
- * selection state is local — the parent's only concern is providing
- * `spaceId`; nothing flows back up because the accent token is not
- * surfaced anywhere else in the tab (`refreshAvailableSpaces`
- * picks it up via the next `list_spaces` call).
+ * `setProperty(accent_color, token)` op against the space block, then
+ * refreshes the space list, which the switcher's dot and the top stripe
+ * read the colour from.
  *
  * Behaviour preservation contract:
  *  - Optimistic update: local `accent` flips immediately on click.
@@ -54,6 +52,8 @@ interface SpaceAccentPickerProps {
    * Unrecognised tokens (palette drift) hydrate to "no selection".
    */
   initialAccent?: string | null
+  /** Refresh callback after a successful recolour. */
+  onRefresh: () => Promise<void> | void
 }
 
 function asAccentToken(value: string | null | undefined): AccentToken | null {
@@ -63,6 +63,7 @@ function asAccentToken(value: string | null | undefined): AccentToken | null {
 export function SpaceAccentPicker({
   spaceId,
   initialAccent,
+  onRefresh,
 }: SpaceAccentPickerProps): React.JSX.Element {
   const { t } = useTranslation()
   const [accent, setAccent] = useState<AccentToken | null>(() => asAccentToken(initialAccent))
@@ -87,11 +88,18 @@ export function SpaceAccentPicker({
         logger.error(LOG_MODULE, 'accent color update failed', { spaceId }, err)
         notify.error(t('space.accentFailed'))
         setAccent(previous)
+        return
       } finally {
         setSavingAccent(false)
       }
+      // The colour is saved from here on: a failed refresh is not a failed recolour.
+      try {
+        await onRefresh()
+      } catch (err) {
+        logger.warn(LOG_MODULE, 'refresh after recolour failed', { spaceId }, err)
+      }
     },
-    [accent, spaceId, t],
+    [accent, spaceId, onRefresh, t],
   )
 
   return (

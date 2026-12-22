@@ -9,6 +9,8 @@
  *  - A disabled button's reason opens from the ⓘ beside it.
  *  - When emptiness=null (probe in flight): button disabled.
  *  - On IPC failure: toast.error fires and dialog stays open.
+ *  - The confirmation counts the space's Trash, which the delete strands;
+ *    it does not open while the count fails.
  *  - SpaceDeleteBlockedHint renders only when emptiness=false &&
  *    !isLastSpace; otherwise returns null.
  */
@@ -47,11 +49,20 @@ function renderWithProvider(ui: React.ReactNode) {
 beforeEach(() => {
   vi.clearAllMocks()
   mockedUseIsMobile.mockReturnValue(false)
-  mockedInvoke.mockImplementation(async (cmd: string) => {
-    if (cmd === 'delete_block') return { affected_count: 1 }
-    return null
-  })
+  mockedInvoke.mockImplementation(backend())
 })
+
+/** `delete_block` succeeds; `count_trash` answers `trashed` for SPACE_1's scope alone. */
+function backend(trashed = 0) {
+  return async (cmd: string, args?: unknown) => {
+    if (cmd === 'delete_block') return { affected_count: 1 }
+    if (cmd === 'count_trash') {
+      const { scope } = args as { scope: { kind: string; space_id: string } }
+      return scope.kind === 'active' && scope.space_id === 'SPACE_1' ? trashed : 0
+    }
+    return null
+  }
+}
 
 describe('SpaceDeleteButton', () => {
   it('button is enabled when emptiness=true and not last space', () => {
@@ -220,6 +231,73 @@ describe('SpaceDeleteButton', () => {
     })
   })
 
+  it.each([1, 3])(
+    'the confirmation says its Trash holds %i item(s) that can no longer be restored',
+    async (trashed) => {
+      mockedInvoke.mockImplementation(backend(trashed))
+      const user = userEvent.setup()
+      renderWithProvider(
+        <SpaceDeleteButton
+          spaceId="SPACE_1"
+          spaceName="Personal"
+          isLastSpace={false}
+          emptiness
+          onRefresh={() => {}}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+        t('space.deleteConfirmTrashDescription', { count: trashed }),
+      )
+    },
+  )
+
+  it('the confirmation of a space with an empty Trash does not mention it', async () => {
+    const user = userEvent.setup()
+    renderWithProvider(
+      <SpaceDeleteButton
+        spaceId="SPACE_1"
+        spaceName="Personal"
+        isLastSpace={false}
+        emptiness
+        onRefresh={() => {}}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(t('space.deleteConfirmDescription'))
+    expect(dialog).not.toHaveTextContent(t('sidebar.trash'))
+  })
+
+  it('does not ask to confirm while its Trash cannot be counted', async () => {
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'count_trash') throw new Error('IPC offline')
+      return null
+    })
+    const user = userEvent.setup()
+    renderWithProvider(
+      <SpaceDeleteButton
+        spaceId="SPACE_1"
+        spaceName="Personal"
+        isLastSpace={false}
+        emptiness
+        onRefresh={() => {}}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+
+    await waitFor(() => {
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.deleteFailed'))
+    })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
+  })
+
   it('a refresh that fails after a successful delete is logged, not reported as a failed delete', async () => {
     const user = userEvent.setup()
     const onRefresh = vi.fn(() => Promise.reject(new Error('refresh failed')))
@@ -309,7 +387,7 @@ describe('SpaceDeleteButton', () => {
   it('surfaces toast.error on deleteBlock IPC failure', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'delete_block') throw new Error('IPC offline')
-      return null
+      return 0
     })
     const user = userEvent.setup()
     renderWithProvider(

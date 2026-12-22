@@ -82,6 +82,10 @@ export const common: Record<string, string> = {
   'space.deleteDisabledInfo': 'Por qué no se puede eliminar este espacio',
   'space.deleteConfirmTitle': "¿Eliminar el espacio '{{name}}'?",
   'space.deleteConfirmDescription': 'Este espacio ya debe estar vacío. No se puede deshacer.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} elemento de la Papelera de este espacio ya no se podrá restaurar. No se puede deshacer.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} elementos de la Papelera de este espacio ya no se podrán restaurar. No se puede deshacer.',
   'space.deleteFailed': 'No se ha podido eliminar el espacio',
   'space.renameFailed': 'No se ha podido renombrar el espacio',
   'space.accentFailed': 'No se ha podido actualizar el color de acento',

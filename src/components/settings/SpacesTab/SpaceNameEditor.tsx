@@ -3,7 +3,7 @@
  *
  * Extracted from `SpaceRowEditor`. Owns its own draft
  * `name` state; commits via `editBlock` on blur or Enter. Escape
- * reverts the draft to the canonical `space.name` and blurs.
+ * blurs and reverts the draft to the canonical `space.name`.
  *
  * Draft-resync policy: this editor re-syncs its draft from the
  * canonical `spaceName` prop when that prop changes (e.g. an external
@@ -54,6 +54,8 @@ export function SpaceNameEditor({
   // edit). Held in a ref so toggling it never triggers a re-render and
   // so the resync effect reads the latest value without depending on it.
   const isFocusedRef = useRef(false)
+  // Escape blurs the input, and that blur must revert, not commit.
+  const escapedRef = useRef(false)
   const renameInputId = useId()
 
   // Re-sync local state when the upstream `spaceName` changes — for
@@ -82,19 +84,16 @@ export function SpaceNameEditor({
     }
   }, [name, spaceName, spaceId, onRefresh, t])
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        ;(e.target as HTMLInputElement).blur()
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        setName(spaceName)
-        ;(e.target as HTMLInputElement).blur()
-      }
-    },
-    [spaceName],
-  )
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      ;(e.target as HTMLInputElement).blur()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      escapedRef.current = true
+      ;(e.target as HTMLInputElement).blur()
+    }
+  }, [])
 
   return (
     <>
@@ -110,6 +109,11 @@ export function SpaceNameEditor({
         }}
         onBlur={() => {
           isFocusedRef.current = false
+          if (escapedRef.current) {
+            escapedRef.current = false
+            setName(spaceName)
+            return
+          }
           void handleCommit()
         }}
         onKeyDown={handleKeyDown}
