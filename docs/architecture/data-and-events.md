@@ -305,6 +305,7 @@ A bibliography import declares `authors` a list of text and writes one item per 
 **Draft lifecycle.**
 `block_drafts` is the only mutable scratch table — it stores the in-flight content of focused blocks so a crash mid-edit doesn't lose work.
 `INSERT OR REPLACE` semantics; entries are reconciled at boot (see Recovery).
+A block whose save failed owns its row from that save to the one that lands (`src/lib/unsaved-edits.ts`): every other delete of a draft goes through its `dropDraft`, which leaves that row.
 
 ## Materializer
 

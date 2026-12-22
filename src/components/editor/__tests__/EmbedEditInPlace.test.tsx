@@ -43,6 +43,7 @@ import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
 import { useEmbedRowEditorValue } from '@/components/editor/embed/use-embed-row-editor'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { unsavedEdit } from '@/lib/unsaved-edits'
 import { __resetBlockCommandBus, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -443,7 +444,7 @@ describe('editing in place', () => {
     expect(await screen.findByText('Edited in place')).toBeInTheDocument()
   })
 
-  it('rolls the row back and keeps the embed rendering when the save IPC rejects', async () => {
+  it('keeps the text typed and the embed rendering when the save IPC rejects', async () => {
     const user = userEvent.setup()
     const handle = makeHandle()
     renderEmbed(handle)
@@ -461,13 +462,14 @@ describe('editing in place', () => {
     await waitFor(() => {
       expect(editBlockCalls).toHaveLength(1)
     })
-    // The store's rollback is what the user sees: the pre-edit text is back in
-    // the embed, and the container is still there to try again in.
+    // The text typed stays in the embed, and the container is still there to
+    // edit it in again.
     await waitFor(() => {
-      expect(getPageStore('PAGE_S')?.getState().blocksById.get('B1')?.content).toBe('Target block')
+      expect(unsavedEdit('B1')?.content).toBe('Edited in place')
     })
+    expect(getPageStore('PAGE_S')?.getState().blocksById.get('B1')?.content).toBe('Edited in place')
     expect(screen.getByTestId('embed-container')).toBeInTheDocument()
-    expect(await embedRow('Target block')).toBeInTheDocument()
+    expect(await embedRow('Edited in place')).toBeInTheDocument()
   })
 })
 
