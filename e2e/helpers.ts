@@ -727,7 +727,7 @@ export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
   // An open page has Back in the menu button's place, so the way to the drawer is another view.
   if (await phoneMenuOrBack(page)) {
-    await (await phoneNavBar(page)).getByRole('button', { name: 'Journal', exact: true }).click()
+    await tapPhoneNavCell(page, 'Journal')
   }
   await expect(trigger).toBeVisible()
   await trigger.click()

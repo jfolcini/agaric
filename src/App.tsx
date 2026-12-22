@@ -830,7 +830,7 @@ function App() {
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end peer-not-empty:flex-none">
+                    <div className="flex flex-1 justify-end peer-not-empty:hidden">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />

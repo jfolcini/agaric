@@ -203,6 +203,8 @@ test.describe("a page in the phone's top bar @mobile @pages", () => {
       .boundingBox()
     expect(name.cut).toBe(true)
     expect(name.right).toBeLessThanOrEqual(bookmark?.x ?? 0)
+    const more = await page.getByRole('button', { name: 'Page actions', exact: true }).boundingBox()
+    expect((more?.x ?? 0) + (more?.width ?? 0)).toBe(320 - 4)
     for (const action of ['Bookmark this page', 'Page actions'])
       await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(1)
 
@@ -233,6 +235,16 @@ test.describe('a phone on its side has no top bar while a block is typed in @mob
     ...touchPhone,
     viewport: { width: 915, height: 412 },
     screen: { width: 915, height: 412 },
+  })
+
+  test("the day's heading stands clear of its first note", async ({ page }) => {
+    await waitForBoot(page)
+    const heading = await page.locator('.journal-page-header').boundingBox()
+    const note = await page
+      .locator('.journal-day-page [data-testid="sortable-block"]')
+      .first()
+      .boundingBox()
+    expect((note?.y ?? 0) - ((heading?.y ?? 0) + (heading?.height ?? 0))).toBeGreaterThanOrEqual(16)
   })
 
   test('the bar goes with the tap, the cursor lands where the tap was, and the bar comes back', async ({
