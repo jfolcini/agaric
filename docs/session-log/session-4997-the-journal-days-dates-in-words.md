@@ -1,4 +1,4 @@
-# Session 4967 — the journal day's dates in words
+# Session 4997 — the journal day's dates in words
 
 PR 3 of #7590, the last of its four, on top of #7633.
 
