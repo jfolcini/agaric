@@ -6,8 +6,8 @@ import { BOARD_NAMES } from '@/gallery/board-names'
 
 import type { Scene } from './app'
 
-/** The boards a theme can break, in one sheet: the other themes and more contrast get no more. */
-const SHEET = ['buttons', 'fields', 'choices', 'surfaces', 'badges', 'callouts']
+/** The boards with colours of their own, in one sheet: the other themes and more contrast get no more. */
+const SHEET = ['buttons', 'fields', 'choices', 'surfaces', 'badges', 'tasks', 'alerts', 'callouts']
 
 async function openBoards(page: Page, boards: readonly string[]): Promise<void> {
   await page.goto(`/?boards=${boards.join(',')}#gallery`)
