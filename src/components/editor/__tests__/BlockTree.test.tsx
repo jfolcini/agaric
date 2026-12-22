@@ -4242,6 +4242,17 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     expect(mockMarkCommitted).toHaveBeenLastCalledWith('hello')
   })
 
+  it('a failed Turn into gives back text the serializer writes in another form', async () => {
+    await turnIntoAndFail({
+      typed: 'hello _world_',
+      whileWriting: () => {
+        mockGetMarkdownReturn = '# hello *world*'
+      },
+    })
+
+    expect(mockMount).toHaveBeenLastCalledWith('b1', 'hello _world_')
+  })
+
   it('a failed Turn into keeps what was typed on top of the converted text', async () => {
     await turnIntoAndFail({
       whileWriting: () => {

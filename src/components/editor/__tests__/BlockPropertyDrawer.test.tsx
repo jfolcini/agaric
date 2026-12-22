@@ -1589,6 +1589,84 @@ describe('PropertyField', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith('')
   })
 
+  // Another field's save reloads every property, so a value synced since lands in a mounted field.
+  describe('when the stored value changes under the field', () => {
+    async function mountThenChange(
+      from: string,
+      to: string,
+      before: (input: HTMLElement, user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+      inputType = 'text',
+    ) {
+      const user = userEvent.setup()
+      const onSave = vi.fn()
+      const field = (value: string) => (
+        <PropertyField
+          label="Name"
+          value={value}
+          inputType={inputType}
+          ariaLabel="Name value"
+          onSave={onSave}
+        />
+      )
+      const { rerender } = render(field(from))
+      const input = screen.getByLabelText('Name value')
+      await before(input, user)
+      rerender(field(to))
+      return { user, onSave, input }
+    }
+
+    it.each([
+      { inputType: 'text', from: 'old', to: 'synced' },
+      { inputType: 'date', from: '2026-06-15', to: '2026-06-20' },
+    ])('an untouched $inputType field shows it and writes nothing', async (row) => {
+      const { user, onSave, input } = await mountThenChange(
+        row.from,
+        row.to,
+        async (el, u) => u.click(el),
+        row.inputType,
+      )
+      expect(input).toHaveValue(row.to)
+      await user.tab()
+      await user.click(input)
+      await user.tab()
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it('keeps the text being typed, and writes it when left', async () => {
+      const { user, onSave, input } = await mountThenChange('old', 'synced', async (el, u) => {
+        await u.click(el)
+        await u.type(el, 'er')
+      })
+      expect(input).toHaveValue('older')
+      await user.tab()
+      expect(onSave).toHaveBeenCalledExactlyOnceWith('older')
+    })
+
+    it('shows it over an edit that was already left', async () => {
+      const { user, onSave, input } = await mountThenChange('1', '2', async (el, u) => {
+        await u.type(el, '.0')
+        await u.tab()
+      })
+      expect(onSave).toHaveBeenCalledExactlyOnceWith('1.0')
+      expect(input).toHaveValue('2')
+      await user.click(input)
+      await user.tab()
+      expect(onSave).toHaveBeenCalledOnce()
+    })
+  })
+
+  it('writes an edit again when left again, as after a save that failed', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<PropertyField label="Name" value="old" ariaLabel="Name value" onSave={onSave} />)
+    const input = screen.getByLabelText('Name value')
+    await user.type(input, 'er')
+    await user.tab()
+    await user.click(input)
+    await user.tab()
+    expect(onSave.mock.calls).toEqual([['older'], ['older']])
+  })
+
   it('calls onSave via Enter key', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

@@ -14,6 +14,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { X } from 'lucide-react'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
@@ -35,7 +36,7 @@ export interface PropertyFieldProps {
   icon?: LucideIcon | undefined
   /** The property's name, shown as the row's label. */
   label: string
-  /** Current value for the input field (used as defaultValue). */
+  /** The stored value. A new one shows at once, except over text being typed. */
   value: string
   /** HTML input type (e.g. "date", "text"). Defaults to the browser default (text). */
   inputType?: string
@@ -70,10 +71,17 @@ export function PropertyField({
   forceSaveOnBlur = false,
 }: PropertyFieldProps): React.ReactElement {
   const { t } = useTranslation()
+  const [draft, setDraft] = useState(value)
+  const [editing, setEditing] = useState(false)
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) {
+    setLastValue(value)
+    if (!editing) setDraft(value)
+  }
   // Writing the untouched value back could overwrite a newer one that just synced in, be refused
   // or rewritten to fit, or write a ref's title as text.
-  const save = (draft: string): void => {
-    if (forceSaveOnBlur || draft !== value) onSave(draft)
+  const save = (next: string): void => {
+    if (forceSaveOnBlur || next !== value) onSave(next)
   }
   const isDate = inputType === 'date'
   const isRepeat = propKey === 'repeat'
@@ -95,10 +103,24 @@ export function PropertyField({
       type={isDate ? 'text' : inputType}
       aria-label={ariaLabel}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
-      {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { defaultValue: value })}
+      {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { value: draft })}
       placeholder={isDate ? t('property.datePlaceholder') : undefined}
-      onBlur={isDate ? handleDateBlur : (e) => save(e.target.value)}
-      onChange={isDate ? handleDateChange : undefined}
+      onBlur={
+        isDate
+          ? handleDateBlur
+          : () => {
+              setEditing(false)
+              save(draft)
+            }
+      }
+      onChange={
+        isDate
+          ? handleDateChange
+          : (e) => {
+              setEditing(true)
+              setDraft(e.target.value)
+            }
+      }
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
       }}

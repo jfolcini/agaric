@@ -86,6 +86,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { pageFootnotes } from '@/editor/footnotes'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -827,7 +828,8 @@ export function BlockTree({
         const live = editorHere()
         if (!live) return
         // What was typed on top of the converted text stays, the conversion with it.
-        if (live.getMarkdown() === newContent) live.mount(blockId, unsaved?.typed ?? text)
+        const untouched = live.getMarkdown() === serialize(parse(newContent))
+        if (untouched) live.mount(blockId, unsaved?.typed ?? text)
         // Against the text the backend holds, so the next leave writes the rest.
         live.markCommitted(unsaved?.stored ?? text)
         return

@@ -476,8 +476,6 @@ function ValueField({
         : '')
   return (
     <PropertyField
-      // The input reads `value` once: a title resolved later must remount it.
-      key={refTitle ?? ''}
       propKey={prop.key}
       icon={Icon}
       label={Icon ? formatPropertyName(prop.key) : prop.key}
