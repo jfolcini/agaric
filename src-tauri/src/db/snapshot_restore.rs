@@ -46,6 +46,7 @@ use sqlx::{ConnectOptions, Connection, SqliteConnection};
 
 use super::daily_snapshot::snapshot_file;
 use crate::mirror::store::{READ_BACK_KEY, RESTORED_KEY, forget_everything, write_atomic};
+use crate::recovery::RestoreGivenUp;
 
 /// How long a replaced vault and its attachment files are kept.
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 3600);
@@ -144,7 +145,8 @@ fn rename_if_any(from: &Path, to: &Path) -> std::io::Result<()> {
 /// moved; a kept vault with no copy left means the swap was done, and what
 /// follows it is done again, each step skipping what is already done. A
 /// restore that fails before the vault has moved is given up: logged, its
-/// marker removed, the vault unchanged.
+/// marker removed, the vault unchanged, and returned for the app to tell the
+/// person who asked for it.
 ///
 /// # Errors
 ///
@@ -152,15 +154,16 @@ fn rename_if_any(from: &Path, to: &Path) -> std::io::Result<()> {
 /// mirror's states could not be dropped. Boot must stop there: opening the
 /// database would create an empty vault, and the mirror would remove files
 /// by those states. The next launch tries again.
-pub async fn restore_pending(db_path: &Path) -> Result<(), AppError> {
+pub async fn restore_pending(db_path: &Path) -> Result<Option<RestoreGivenUp>, AppError> {
     let marker = marker_file(db_path);
     let Some((day, asked_at)) = pending(&marker)? else {
-        return Ok(());
+        return Ok(None);
     };
     let kept = beside(db_path, &format!("{KEPT_INFIX}{asked_at}"));
     let copy = beside(db_path, ".restoring");
     if !kept.try_exists()? {
-        let started = match prepare(db_path, &snapshot_file(db_path, day), &copy).await {
+        let snapshot = snapshot_file(db_path, day);
+        let started = match prepare(db_path, &snapshot, &copy).await {
             Ok(()) => rename_if_any(db_path, &kept).map_err(AppError::from),
             failed => failed,
         };
@@ -168,7 +171,10 @@ pub async fn restore_pending(db_path: &Path) -> Result<(), AppError> {
             tracing::error!(error = %e, %day, "the daily snapshot could not be restored; the vault is unchanged");
             remove_database(&copy);
             remove_marker(&marker);
-            return Ok(());
+            return Ok(Some(RestoreGivenUp {
+                reason: e.to_string(),
+                snapshot: snapshot.display().to_string(),
+            }));
         }
     }
     if copy.try_exists()? {
@@ -183,7 +189,7 @@ pub async fn restore_pending(db_path: &Path) -> Result<(), AppError> {
     }
     remove_marker(&marker);
     tracing::warn!(%day, kept = %kept.display(), "the vault was restored from its daily snapshot");
-    Ok(())
+    Ok(None)
 }
 
 /// Copy `snapshot` to `copy` and write into it what a restored vault needs
@@ -575,9 +581,34 @@ mod tests {
         let (dir, db_path) = vault_with_snapshot().await;
         std::fs::write(dir.path().join("notes.db.daily-2026-03-02"), b"no database").unwrap();
 
-        for marker in ["2026-03-03 100", "2026-03-02 200", "restore everything"] {
+        let gone = dir.path().join("notes.db.daily-2026-03-03");
+        let no_database = dir.path().join("notes.db.daily-2026-03-02");
+        // The system's own words for a file that is not there.
+        let not_there = std::fs::File::open(&gone).unwrap_err().to_string();
+        for (marker, told) in [
+            ("2026-03-03 100", Some((&gone, not_there.as_str()))),
+            (
+                "2026-03-02 200",
+                Some((&no_database, "file is not a database")),
+            ),
+            ("restore everything", None),
+        ] {
             std::fs::write(marker_file(&db_path), marker).unwrap();
-            restore_pending(&db_path).await.unwrap();
+            let given_up = restore_pending(&db_path).await.unwrap();
+
+            match told {
+                Some((snapshot, reason)) => {
+                    let given_up =
+                        given_up.unwrap_or_else(|| panic!("{marker:?} is given up, and says so"));
+                    assert_eq!(given_up.snapshot, snapshot.display().to_string());
+                    assert!(
+                        given_up.reason.contains(reason),
+                        "the reason after {marker:?}: {}",
+                        given_up.reason
+                    );
+                }
+                None => assert_eq!(given_up, None, "{marker:?} names no snapshot"),
+            }
 
             assert_eq!(left_over(&db_path), [""; 0], "after {marker:?}");
             assert_eq!(siblings(&db_path, ".pre-restore-"), [""; 0]);

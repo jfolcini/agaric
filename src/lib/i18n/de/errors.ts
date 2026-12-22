@@ -13,6 +13,11 @@ export const errors: Record<string, string> = {
   'error.loadFailed': 'Daten konnten nicht geladen werden',
   'error.spacesLoadFailed': 'Bereiche konnten nicht aktualisiert werden',
   'error.saveFailed': 'Speichern fehlgeschlagen',
+  'error.blockNotSaved':
+    'Dieser Block konnte nicht gespeichert werden. Dein Text bleibt darin stehen, als „Nicht gespeichert“ markiert, und wird bei deiner nächsten Bearbeitung oder beim Verlassen der Seite erneut gespeichert.',
+  'error.blockNotSavedNoDraft':
+    'Dieser Block konnte nicht gespeichert werden, und es konnte keine Sicherheitskopie deines Textes angelegt werden. Er steht nur noch auf dem Bildschirm: Kopiere ihn jetzt.',
+  'error.copyMyText': 'Meinen Text kopieren',
   'error.createBlockFailed': 'Block konnte nicht erstellt werden',
   'error.blockNotFound': 'Dieser Block wurde auf der Seite nicht gefunden',
   'error.sectionCrashed': '{{section}}: Es ist ein Fehler aufgetreten',

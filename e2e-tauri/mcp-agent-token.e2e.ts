@@ -115,6 +115,11 @@ class Bridge {
     return JSON.parse(text) as Record<string, unknown>
   }
 
+  /** The bridge's exit code, `null` while it runs. */
+  exitCode(): number | null {
+    return this.child.exitCode
+  }
+
   close(): void {
     this.child.kill()
   }
@@ -348,13 +353,13 @@ describe('Agaric real-backend MCP agent token @mcp @spaces @settings', () => {
       await waitForToast('Disconnected all active sessions')
 
       // The app drops the connection once the grace period for an in-flight
-      // call is up. The bridge lingers until the client writes again (tokio
-      // cannot cancel its blocking stdin read), so the next call is what
-      // finds the socket gone: it gets no reply and the bridge exits.
+      // call is up, and the bridge exits with its socket.
       await waitForConnections(0, 'the app still counts the connection after Disconnect all')
-      await expect(
-        bridge.request('tools/call', { name: 'list_spaces', arguments: {} }),
-      ).rejects.toThrow('agaric-mcp exited with code 0')
+      await browser.waitUntil(() => bridge.exitCode() !== null, {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'agaric-mcp still runs after the app closed its connection',
+      })
+      expect(bridge.exitCode()).toBe(0)
     } finally {
       bridge.close()
     }

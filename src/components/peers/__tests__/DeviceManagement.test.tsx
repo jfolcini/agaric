@@ -716,12 +716,11 @@ describe('DeviceManagement', () => {
     expect(syncBtn?.parentElement?.className).not.toContain('gap-1')
   })
 
-  // The peer row used to be a single never-stacking flex row. On a 360px
-  // phone the three `whitespace-nowrap` action buttons claimed their width
-  // first, squeezing the device name to a few characters and wrapping the
-  // "Last: …" line over three lines. The row now stacks below `sm` and only
-  // becomes a row at `sm:` and up — the same idiom as `TrashRowItem`.
-  it('peer row stacks vertically below the sm breakpoint', async () => {
+  // In a row the three `whitespace-nowrap` action buttons claim their width
+  // first, which squeezes the device name out of a narrow card. The card
+  // stacks until its own width (`@2xl`) holds both, on a phone or beside the
+  // side pane; `e2e/sync-peer-progress.spec.ts` measures it.
+  it('peer row stacks until its own width holds a row', async () => {
     mockInvokeByCommand({
       get_device_id: () => mockDeviceId,
       list_peer_refs: () => mockPeers,
@@ -734,7 +733,8 @@ describe('DeviceManagement', () => {
     const row = container.querySelector('.device-peer-item')
     expect(row).toBeTruthy()
     expect(row?.className).toContain('flex-col')
-    expect(row?.className).toContain('sm:flex-row')
+    expect(row?.className).toContain('@2xl:flex-row')
+    expect(row?.parentElement?.className).toContain('@container')
   })
 
   it('keeps the "Last synced" line on a single line', async () => {
@@ -1600,8 +1600,8 @@ describe('DeviceManagement', () => {
   // a tall stack was the bug, not the fix. Measured in a real browser, the
   // card is only ~230px wide at a 360px viewport (~196px of action area) while
   // `Sync now` + `Unpair` need 264px side by side — so they stack full-width
-  // on mobile and become a row at `sm:`.
-  it('peer action buttons stack full-width on mobile and become a row at sm', async () => {
+  // in a narrow card and become a row with it.
+  it('peer action buttons stack full-width in a narrow card and become a row with it', async () => {
     mockInvokeByCommand({
       get_device_id: () => mockDeviceId,
       list_peer_refs: () => mockPeers,
@@ -1614,8 +1614,8 @@ describe('DeviceManagement', () => {
     expect(actions).toBeTruthy()
     expect(actions?.className).toContain('w-full')
     expect(actions?.className).toContain('flex-col')
-    expect(actions?.className).toContain('sm:w-auto')
-    expect(actions?.className).toContain('sm:flex-row')
+    expect(actions?.className).toContain('@2xl:w-auto')
+    expect(actions?.className).toContain('@2xl:flex-row')
     expect(actions?.className).not.toContain('flex-wrap')
 
     // Sync / Unpair own the full mobile width instead of overflowing the card.
@@ -1623,7 +1623,7 @@ describe('DeviceManagement', () => {
       const btn = container.querySelector(sel)
       expect(btn?.parentElement).toBe(actions)
       expect(btn?.className).toContain('w-full')
-      expect(btn?.className).toContain('sm:w-auto')
+      expect(btn?.className).toContain('@2xl:w-auto')
       expect(btn?.className).not.toContain('flex-1')
       // `touch-target`'s min-width:44px would replace the flex item's implicit
       // min-width:auto and let the button shrink below its nowrap label.

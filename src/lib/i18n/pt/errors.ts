@@ -13,6 +13,11 @@ export const errors: Record<string, string> = {
   'error.loadFailed': 'Não foi possível carregar os dados',
   'error.spacesLoadFailed': 'Não foi possível atualizar os espaços',
   'error.saveFailed': 'Não foi possível salvar',
+  'error.blockNotSaved':
+    'Não foi possível salvar este bloco. Seu texto continua nele, marcado como “Não salvo”, e será salvo novamente na sua próxima edição ou quando você sair da página.',
+  'error.blockNotSavedNoDraft':
+    'Não foi possível salvar este bloco nem guardar uma cópia de segurança do seu texto. Ele está apenas na tela: copie-o agora.',
+  'error.copyMyText': 'Copiar meu texto',
   'error.createBlockFailed': 'Não foi possível criar o bloco',
   'error.blockNotFound': 'Não foi possível localizar esse bloco na página',
   'error.sectionCrashed': '{{section}} encontrou um erro',

@@ -56,6 +56,9 @@ export const block: Record<string, string> = {
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
   // Translators: Screen-reader description of a block on phones.
   'block.swipeRowDescription': 'Swipe left to delete this block',
+  // Translators: Small label under a block whose text could not be saved yet. It is still on screen
+  // and is saved again later.
+  'block.notSaved': 'Not saved',
 
   // Translators: Block controls: the selection checkbox shown on hover (label and tooltip; Ctrl and
   // Shift are keys), the delete button revealed by swiping a block left on phones, and the arrow

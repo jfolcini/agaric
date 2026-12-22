@@ -67,7 +67,7 @@ async function saveBlock(
   const store = storeOf(container, blockId)
   if (store === undefined) return false
   const baseline = reloadBaseline(blockId)
-  const saved = await store.getState().edit(blockId, content, options)
+  const saved = await store.getState().edit(blockId, content, { ...options, revertOnFailure: true })
   // Only once saved: an editor holding refused text would commit it on the next keystroke.
   if (saved) takeReloadedText(blockId, content, baseline)
   return saved

@@ -102,8 +102,6 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { announce } from '@/lib/announcer'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -120,11 +118,13 @@ import {
   planRunMove,
   selectionRuns,
 } from '@/lib/tree-utils'
+import { dropDraft } from '@/lib/unsaved-edits'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import {
   clearTaskStates,
+  saveUnsavedEdits,
   storeOwnsBlock,
   usePageBlockStore,
   usePageBlockStoreApi,
@@ -851,7 +851,7 @@ export function BlockTree({
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
       // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const written = edit(blockId, newContent)
+      const written = edit(blockId, newContent, { revertOnFailure: true })
       // Not once the write answers: what is typed meanwhile would be lost, and
       // the editor may be on another block by then.
       editor?.mount(blockId, newContent)
@@ -1020,23 +1020,18 @@ export function BlockTree({
   useLayoutEffect(() => {
     leaveOnUnmount.current = () => {
       const re = rovingEditorRef.current
-      const id = re?.activeBlockId
-      if (!re || !id || !storeOwnsBlock(pageStore, id)) return
-      if (useBlockStore.getState().focusedBlockId !== id) return
-      persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+      const id = re?.activeBlockId ?? null
+      if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
+        persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+      }
+      // After the leave: the block it saves is not sent a second time.
+      if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
     }
   })
   useLayoutEffect(() => () => leaveOnUnmount.current(), [])
 
   // ── Draft discard callback (Discard, caret split) ─────────────────────
-  const handleDiscardDraft = useCallback((blockId: string) => {
-    commands
-      .deleteDraft(blockId)
-      .then(unwrap)
-      .catch((err: unknown) => {
-        logger.warn('BlockTree', 'Failed to delete draft on discard', { blockId }, err)
-      })
-  }, [])
+  const handleDiscardDraft = useCallback((blockId: string) => void dropDraft(blockId), [])
 
   // A move steps over a folded heading and its section, and a folded
   // heading's move carries its section, as their drags do (`foldedMove`).

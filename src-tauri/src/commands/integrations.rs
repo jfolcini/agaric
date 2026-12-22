@@ -24,8 +24,12 @@ pub fn list_integrations_inner(app_data_dir: &Path) -> Result<Vec<Integration>, 
 }
 
 /// `fetch` is the network: [`issue_status::post_graphql`] outside tests.
+///
+/// A link the last token could not see is cached as having no status; the
+/// save forgets those answers, so the new token is asked about them.
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_integration_inner<F, Fut>(
+    write_pool: &SqlitePool,
     app_data_dir: &Path,
     host: &str,
     provider: IntegrationProvider,
@@ -36,7 +40,9 @@ where
     F: Fn(GraphqlRequest) -> Fut,
     Fut: Future<Output = Result<Value, FetchError>>,
 {
-    integrations::set(app_data_dir, host, provider, token, fetch).await
+    let saved = integrations::set(app_data_dir, host, provider, token, fetch).await?;
+    issue_status::forget_misses(write_pool).await?;
+    Ok(saved)
 }
 
 #[tracing::instrument(skip_all, err(level = "info"))]
@@ -92,12 +98,14 @@ pub async fn list_integrations<R: tauri::Runtime>(
 #[specta::specta]
 pub async fn set_integration<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
+    write_pool: State<'_, WritePool>,
     host: String,
     provider: IntegrationProvider,
     token: Option<String>,
 ) -> Result<Integration, AppError> {
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     set_integration_inner(
+        &write_pool.0,
         &app_data_dir,
         &host,
         provider,

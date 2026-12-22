@@ -72,6 +72,11 @@ export interface PageSaveState {
   writes: number
   /** New blocks to create although empty: one about to take a task state. */
   keep: Set<string>
+  /**
+   * Blocks whose text an earlier save was refused, before this document opened:
+   * written by the next save although the document shows what `saved` holds.
+   */
+  retry: Set<string>
 }
 
 /** One live block of the page, as the backend lists it: parents before children, siblings in order. */
@@ -159,6 +164,7 @@ export function createSaveState(
     deletedAt: new Map(),
     writes: 0,
     keep: new Set(),
+    retry: new Set(),
   }
 }
 
@@ -405,9 +411,10 @@ export function planEdits(desired: readonly DesiredBlock[], state: PageSaveState
   const ops: SaveOp[] = []
   for (const { id, node } of desired) {
     const saved = state.saved.get(id)
-    if (saved === undefined || saved.node === node) continue
+    const retry = state.retry.has(id)
+    if (saved === undefined || (saved.node === node && !retry)) continue
     const delta = computeContentDelta(saved.markdown, blockDocJson(node))
-    if (!delta.changed) ops.push({ kind: 'settle', id, node })
+    if (!delta.changed && !retry) ops.push({ kind: 'settle', id, node })
     else if (!sources.has(id) || !losesText(saved.node, node)) {
       ops.push({ kind: 'edit', id, markdown: delta.newMarkdown, node, base: saved.markdown })
     }
@@ -504,6 +511,7 @@ async function run(op: SaveOp, state: PageSaveState, api: PageSaveApi): Promise<
     case 'edit': {
       const refs = await api.edit(op.id, op.markdown, op.base)
       state.saved.set(op.id, { node: op.node, markdown: op.markdown })
+      state.retry.delete(op.id)
       return refs
     }
     case 'settle': {

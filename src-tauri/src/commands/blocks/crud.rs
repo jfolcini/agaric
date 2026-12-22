@@ -2166,6 +2166,7 @@ pub async fn restore_all_deleted_inner(
     // harmless: engine `apply_restore_block` is idempotent.
     for (op_record, cohort) in &restore_fanout {
         restore_root_onto_engine(&mut tx, materializer.loro_state(), op_record, cohort, &[]).await;
+        crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, &[]).await?;
     }
 
     // Commit + drain enqueued background dispatches in FIFO order.
@@ -2621,6 +2622,7 @@ async fn restore_roots(
     for (op_record, cohort, ancestors) in &restore_fanout {
         let state = materializer.loro_state();
         restore_root_onto_engine(&mut tx, state, op_record, cohort, ancestors).await;
+        crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, ancestors).await?;
     }
 
     // Commit + drain enqueued background dispatches.
@@ -4173,6 +4175,54 @@ mod saturation_probe_tests {
             "restore_all_deleted_inner: every restored descendant must be searchable again"
         );
         mat.shutdown();
+    }
+
+    /// The search and link repairs still owed, as `(kind, block)`.
+    async fn owed_cohort_repairs(pool: &SqlitePool) -> Vec<(String, String)> {
+        sqlx::query_as(
+            "SELECT task_kind, block_id FROM materializer_retry_queue \
+             WHERE task_kind IN ('UpdateFtsBlock', 'ReindexBlockLinks') \
+             ORDER BY task_kind, block_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    /// With no index to write, the repair that follows the commit fails, which
+    /// leaves what a kill before it leaves: the restore's own transaction must
+    /// have recorded the repair of every block it un-deleted.
+    #[tokio::test]
+    async fn a_restore_command_owes_the_search_repair_it_could_not_run() {
+        for restore_all in [false, true] {
+            let (pool, _dir) = test_pool().await;
+            let mat = Materializer::new(pool.clone());
+            seed_fts_subtree(&pool).await;
+            let deleted_at = delete_p_and_assert_de_indexed(&pool, &mat).await;
+            sqlx::query("DROP TABLE fts_blocks")
+                .execute(&pool)
+                .await
+                .unwrap();
+
+            if restore_all {
+                restore_all_deleted_inner(&pool, DEV, &mat).await.unwrap();
+            } else {
+                restore_block_inner(&pool, DEV, &mat, BlockId::from_trusted(FTS_P), deleted_at)
+                    .await
+                    .unwrap();
+            }
+
+            let owed: Vec<(String, String)> = [FTS_C, FTS_G, FTS_P]
+                .iter()
+                .map(|id| ("UpdateFtsBlock".to_owned(), (*id).to_owned()))
+                .collect();
+            assert_eq!(
+                owed_cohort_repairs(&pool).await,
+                owed,
+                "restore_all: {restore_all}: the search repair is owed, and the link repair, which ran, is not"
+            );
+            mat.shutdown();
+        }
     }
 
     // ── #2849 PR2: client-supplied block id (optimistic create) ───────────
