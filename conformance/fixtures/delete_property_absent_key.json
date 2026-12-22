@@ -77,7 +77,7 @@
       "error": null,
       "name": "the_group_undo_reverts_the_create",
       "returns": [
-        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B3"
       ]
     }
   ],

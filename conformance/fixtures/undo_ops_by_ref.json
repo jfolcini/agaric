@@ -90,8 +90,8 @@
       "error": null,
       "name": "undo_two_ops_by_ref",
       "returns": [
-        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
       ]
     },
     {
@@ -99,7 +99,7 @@
       "error": null,
       "name": "redo_one_of_the_two_undos",
       "returns": [
-        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true"
+        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true#block_id=B2"
       ]
     }
   ],

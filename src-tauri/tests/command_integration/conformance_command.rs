@@ -131,25 +131,25 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     (
         "undo_op",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
+        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
         &[],
     ),
     (
         "undo_ops",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
+        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
         &[],
     ),
     (
         "revert_ops",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
+        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
         &[],
     ),
     (
         "redo_page_op",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
+        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
         &[],
     ),
     // A COUNT envelope over a list. The per-op detail rides in
@@ -168,7 +168,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     (
         "undo_page_group",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
+        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
         &[],
     ),
     // The draft writers answer with `()`, so their whole record is the

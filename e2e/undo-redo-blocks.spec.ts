@@ -8,6 +8,7 @@ import {
   expect,
   focusBlock,
   ipc,
+  navigateToView,
   openPage,
   outlastUndoGroup,
   reopenPage,
@@ -56,7 +57,7 @@ async function openGettingStarted(page: Page): Promise<void> {
 }
 
 /** Press a page undo or redo chord and wait for its toast. */
-async function pageHistory(page: Page, chord: string, toast: string | RegExp): Promise<void> {
+async function pageHistory(page: Page, chord: string, toast: string): Promise<void> {
   await page.keyboard.press(chord)
   await expect(page.getByLabel('Notifications alt+T').getByText(toast)).toBeVisible()
 }
@@ -145,7 +146,7 @@ test.describe('Block-level undo/redo @editor', () => {
     await pageHistory(page, 'Control+z', 'Undid create block')
     await expect.poll(() => storedText(page, id)).toBeNull()
 
-    await pageHistory(page, 'Control+y', /^Redid /)
+    await pageHistory(page, 'Control+y', 'Redid create block')
     await expect.poll(() => storedText(page, id)).toBe('')
     await pageHistory(page, 'Control+y', 'Redid edit')
     await expect.poll(() => storedText(page, id)).toBe('added, undone and redone')
@@ -193,6 +194,35 @@ test.describe('Block-level undo/redo @editor', () => {
     await openPage(page, 'Getting Started')
     await expect(row(page, typed)).toHaveText('typed on the first visit')
     await expect(row(page, SEED_IDS.BLOCK_GS_1)).toHaveCount(0)
+  })
+
+  test('the undo message names the block, its Redo and Undo go back and forth, and it leaves with the page', async ({
+    page,
+  }) => {
+    await openGettingStarted(page)
+    const id = await addTypedBlock(page, 'a line to delete')
+    await outlastUndoGroup()
+    await deleteBlockViaContextMenu(page, row(page, id))
+    await expect.poll(() => storedText(page, id)).toBeNull()
+    await blurEditors(page)
+    const messages = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: /Undid|Redid|Nothing left/ })
+
+    await pageHistory(page, 'Control+z', 'Undid delete: “a line to delete”')
+    await expect.poll(() => storedText(page, id)).toBe('a line to delete')
+    await messages.getByRole('button', { name: 'Redo', exact: true }).click()
+    await expect(messages).toHaveText([/Redid delete: “a line to delete”/])
+    await expect.poll(() => storedText(page, id)).toBeNull()
+    await messages.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(messages).toHaveText([/Undid delete: “a line to delete”/])
+    await expect.poll(() => storedText(page, id)).toBe('a line to delete')
+
+    // Sooner than the five seconds the message stays.
+    await navigateToView(page, 'Tags')
+    await expect(messages).toHaveCount(0, { timeout: 2_000 })
+    await openPage(page, 'Getting Started')
+    await expect(row(page, id)).toHaveText('a line to delete')
   })
 
   // The block menu's "Set as TODO" is one `set_todo_state`, which the page's undo reverses

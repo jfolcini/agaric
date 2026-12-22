@@ -23,19 +23,21 @@ import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { t as translate } from '@/lib/i18n'
+import { blockFindText } from '@/lib/in-page-find/block-text'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lastInteractedTree } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { clampText } from '@/lib/text-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
-import { forEachLivePageStoreGroup } from '@/stores/page-blocks'
+import { forEachLivePageStoreGroup, getPageStore } from '@/stores/page-blocks'
 import { renamePage } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
-import { NOTHING_LEFT, useUndoStore } from '@/stores/undo'
+import { type HistoryStep, NOTHING_LEFT, useUndoStore } from '@/stores/undo'
 
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
@@ -103,30 +105,111 @@ function snakeToCamel(s: string | null | undefined): string {
   return s.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase())
 }
 
-/** Every change of this visit is undone: say so, and offer the page's older ones. */
-function notifyNothingLeft(pageId: string): void {
-  notify(translate('undo.nothingLeft'), {
-    // One message, renewed by each further press.
-    id: 'undo-nothing-left',
+let messageNumber = 0
+let stopWatching = (): void => {}
+
+/** The message is on its way out, so the next one needs an id its exit cannot take along. */
+function retireMessage(): void {
+  stopWatching()
+  messageNumber += 1
+}
+
+/** The one message of page undo and redo: each press replaces the last one's. */
+function showMessage(message: string, label: string, onClick: () => void): string {
+  stopWatching()
+  const id = `page-undo-${messageNumber}`
+  notify(message, {
+    id,
     duration: 5000,
     action: {
-      label: translate('undo.openHistory'),
+      label,
       onClick: () => {
-        const navigation = useNavigationStore.getState()
-        const title = useResolveStore.getState().resolveTitle(pageId)
-        navigation.setPendingHistoryPage({ id: pageId, title })
-        navigation.setView('history')
+        retireMessage()
+        onClick()
       },
     },
   })
+  return id
+}
+
+/** Every change of this visit is undone: say so, and offer the page's older ones. */
+function notifyNothingLeft(pageId: string): void {
+  showMessage(translate('undo.nothingLeft'), translate('undo.openHistory'), () => {
+    const navigation = useNavigationStore.getState()
+    const title = useResolveStore.getState().resolveTitle(pageId)
+    navigation.setPendingHistoryPage({ id: pageId, title })
+    navigation.setView('history')
+  })
+}
+
+type Direction = 'undo' | 'redo'
+
+/** What the message's button would take: the newest undone step, or the newest step if a redo made it. */
+function buttonTarget(pageId: string, direction: Direction): unknown {
+  const page = useUndoStore.getState().pages.get(pageId)
+  if (direction === 'undo') return page?.redoStack[0]
+  const newest = page?.undoStack[0]
+  return newest?.redone ? newest : undefined
+}
+
+const blocksOf = (pageId: string) => getPageStore(pageId)?.getState().blocksById
+
+/** `what` names the step, and `text`, the block's, tells which block it was. */
+function stepMessage(step: HistoryStep, direction: Direction, text: string): string {
+  if (step.changeCount > 1) {
+    return translate(`${direction}.changes`, { count: step.changeCount })
+  }
+  const what = translate(`${direction}.op.${snakeToCamel(step.changeType)}`, {
+    defaultValue: translate(direction === 'undo' ? 'undo.undoneMessage' : 'undo.redoneMessage'),
+  })
+  return text === '' ? what : translate('undo.named', { what, text })
+}
+
+/** The first line of a block as it reads on screen, shortened to fit the message. */
+function shownText(content: string | null | undefined): string {
+  const firstLine = content?.split('\n')[0] ?? ''
+  const text = blockFindText(firstLine, (id) => useResolveStore.getState().resolveTitle(id))
+  return clampText(text.trim(), 40)
 }
 
 /**
- * Undo the last page op of this visit for `pageId` and surface the standard feedback
- * (per-op-type toast, store reload). Shared by
- * the Ctrl+Z keyboard shortcut, the page menu and the swipe-to-delete "Undo"
- * toast action so all routes are byte-for-byte identical — the gesture's
- * safety net replays the exact same reverse op the keyboard would.
+ * Run one page undo or redo, reload what it changed, and say what it did with a
+ * button for the way back. The message goes once that button would do something
+ * else: the page was left, or changed again.
+ */
+async function runStep(pageId: string, direction: Direction): Promise<boolean> {
+  // Every route into here (the shortcuts, the page menu, a toast's Undo)
+  // reaches this line synchronously from the user's gesture, so this is the last
+  // point before the first `await` and the space the user decided to undo IN.
+  // See `@/stores/page-rename`.
+  const spaceId = useSpaceStore.getState().currentSpaceId
+  const before = blocksOf(pageId)
+  const step = await useUndoStore.getState()[direction](pageId)
+  if (step === NOTHING_LEFT) notifyNothingLeft(pageId)
+  if (step === NOTHING_LEFT || !step) return false
+  const target = buttonTarget(pageId, direction)
+  await refreshAfterUndoRedo(pageId, spaceId)
+  if (target === undefined || buttonTarget(pageId, direction) !== target) return true
+
+  // The step may have taken the block off the page, or emptied it.
+  const textIn = (blocks: typeof before) => shownText(blocks?.get(step.block_id ?? '')?.content)
+  const message = stepMessage(step, direction, textIn(blocksOf(pageId)) || textIn(before))
+  const back = direction === 'undo' ? 'redo' : 'undo'
+  const id = showMessage(message, translate(`action.${back}`), () => {
+    void (back === 'redo' ? performPageRedo(pageId) : performPageUndo(pageId))
+  })
+  stopWatching = useUndoStore.subscribe(() => {
+    // Another press the same way keeps a target, and replaces this message itself.
+    if (buttonTarget(pageId, direction) !== undefined) return
+    retireMessage()
+    notify.dismiss(id)
+  })
+  return true
+}
+
+/**
+ * Undo the last step of this visit to `pageId` and say so (`runStep`). Every
+ * route shares it: Ctrl+Z, the page menu, and the toasts that offer *Undo*.
  *
  * Uses the standalone `t` (not the React `useTranslation` hook) so it is
  * safe to call from a toast action callback outside the component tree.
@@ -134,20 +217,8 @@ function notifyNothingLeft(pageId: string): void {
  * op was reversed (rejections are surfaced as an error toast and swallowed).
  */
 export async function performPageUndo(pageId: string): Promise<boolean> {
-  // Every route into here (the Ctrl+Z handler, `performActivePageUndo`
-  // and the swipe-to-delete toast action) reaches this line synchronously from
-  // the user's gesture, so this is the last point before the first `await`
-  // and the space the user decided to undo IN. See `@/stores/page-rename`.
-  const spaceId = useSpaceStore.getState().currentSpaceId
   try {
-    const result = await useUndoStore.getState().undo(pageId)
-    if (result === NOTHING_LEFT) notifyNothingLeft(pageId)
-    if (result === NOTHING_LEFT || !result) return false
-    const opKey = `undo.op.${snakeToCamel(result.reversed_op_type)}`
-    const message = translate(opKey, { defaultValue: translate('undo.undoneMessage') })
-    notify(message, { duration: 1500 })
-    await refreshAfterUndoRedo(pageId, spaceId)
-    return true
+    return await runStep(pageId, 'undo')
   } catch {
     notify.error(translate('undo.undoFailedMessage'))
     return false
@@ -172,16 +243,8 @@ export function runBlockPageHistory(run: () => Promise<void>): void {
 
 /** The redo twin of `performPageUndo`, shared by Ctrl+Y / Ctrl+Shift+Z here and in a block, and the page menu. */
 export async function performPageRedo(pageId: string): Promise<boolean> {
-  // Capture the space in the gesture's own tick, before the redo IPC
-  // awaits. See `@/stores/page-rename`.
-  const spaceId = useSpaceStore.getState().currentSpaceId
   try {
-    const result = await useUndoStore.getState().redo(pageId)
-    if (!result) return false
-    const opKey = `redo.op.${snakeToCamel(result.reversed_op_type)}`
-    notify(translate(opKey, { defaultValue: translate('undo.redoneMessage') }), { duration: 1500 })
-    await refreshAfterUndoRedo(pageId, spaceId)
-    return true
+    return await runStep(pageId, 'redo')
   } catch {
     notify.error(translate('undo.redoFailedMessage'))
     return false

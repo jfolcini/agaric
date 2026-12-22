@@ -87,7 +87,9 @@
       "code": null,
       "error": null,
       "name": "undo_the_move_of_the_appended_block",
-      "returns": ["undo_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B4"
+      ]
     }
   ],
   "expected_queries": [

@@ -306,6 +306,11 @@ export const history: Record<string, string> = {
 
   // Translators: Toast after an undo, naming the kind of change that was undone ("Undid" = undo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
+  // `undo.named` puts the changed block's first line after it, also after a redo: {{what}} is one of
+  // these texts.
+  'undo.named': '{{what}}: “{{text}}”',
+  'undo.changes_one': 'Undid {{count}} change',
+  'undo.changes_other': 'Undid {{count}} changes',
   'undo.op.createBlock': 'Undid create block',
   'undo.op.editBlock': 'Undid edit',
   'undo.op.deleteBlock': 'Undid delete',
@@ -326,6 +331,8 @@ export const history: Record<string, string> = {
 
   // Translators: Toast after a redo, naming the kind of change that was redone ("Redid" = redo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
+  'redo.changes_one': 'Redid {{count}} change',
+  'redo.changes_other': 'Redid {{count}} changes',
   'redo.op.createBlock': 'Redid create block',
   'redo.op.editBlock': 'Redid edit',
   'redo.op.deleteBlock': 'Redid delete',

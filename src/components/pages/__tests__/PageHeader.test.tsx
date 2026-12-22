@@ -1707,7 +1707,7 @@ describe('PageHeader page-level undo/redo', () => {
     await waitFor(() => {
       expect(toast).toHaveBeenCalledWith(
         'Nothing left to undo from this visit.',
-        expect.objectContaining({ id: 'undo-nothing-left' }),
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Open history' }) }),
       )
     })
   })

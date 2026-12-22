@@ -2108,6 +2108,7 @@ async fn apply_reverses_in_order(
             UndoResult {
                 reversed_op: op_ref.clone(),
                 reversed_op_type: reversed_op_type.clone(),
+                block_id: reverse_payload.block_id().map(str::to_owned),
                 new_op_ref: OpRef {
                     device_id: op_record.device_id.clone(),
                     seq: op_record.seq,
@@ -2528,6 +2529,7 @@ pub async fn redo_page_op_inner(
     Ok(UndoResult {
         reversed_op: undo_ref,
         reversed_op_type: undo_op_type,
+        block_id: reverse_payload.block_id().map(str::to_owned),
         new_op_ref: OpRef {
             device_id: new_op_device_id,
             seq: new_op_seq,
