@@ -12,17 +12,20 @@ import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { type BlockRow, commands } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -62,7 +65,7 @@ async function settleSearch(): Promise<void> {
 
 interface HarnessProps {
   initialTitle?: string
-  onOpenPage?: (pageId: string, title: string) => void
+  onOpenPage?: (pageId: string, title: string, blockId?: string) => void
 }
 
 /** Gate-mounts the dialog behind an opener, the way App does. */
@@ -248,7 +251,7 @@ describe('NewPageDialog', () => {
     const created = unwrap(
       await commands.listAllPagesInSpace({ kind: 'active', space_id: SPACE }, null),
     ).find((page) => page.content === 'Meeting minutes')
-    expect(onOpenPage).toHaveBeenCalledWith(created?.id, 'Meeting minutes')
+    expect(onOpenPage).toHaveBeenCalledWith(created?.id, 'Meeting minutes', undefined)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -294,6 +297,13 @@ describe('NewPageDialog', () => {
     expect(onOpenPage).not.toHaveBeenCalled()
     expect(await spacePageTitles()).toEqual(before)
     expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
+
+    // The same window makes the page once the create goes through.
+    mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))
+    await user.click(createButton())
+    await settleSearch()
+    expect(onOpenPage).toHaveBeenCalledTimes(1)
+    expect(await spacePageTitles()).toContain('Doomed page')
   })
 
   it('disables Create while the page is being created', async () => {
@@ -392,7 +402,7 @@ describe('NewPageDialog on a phone', () => {
     await settleSearch()
 
     expect((await spacePageTitles()).filter((title) => title === 'Phone page')).toHaveLength(1)
-    expect(onOpenPage).toHaveBeenCalledWith(expect.any(String), 'Phone page')
+    expect(onOpenPage).toHaveBeenCalledWith(expect.any(String), 'Phone page', undefined)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -411,6 +421,311 @@ describe('NewPageDialog on a phone', () => {
       t('pageBrowser.createFailed', { error: 'disk full' }),
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+// The seed's Personal space has one template, `Meeting Notes Template`; Work has none.
+describe('NewPageDialog, started from a template', () => {
+  const inSpace = { kind: 'active', space_id: SPACE } as const
+  const startFrom = (): HTMLSelectElement | null =>
+    screen.queryByRole<HTMLSelectElement>('combobox', { name: t('newPageDialog.startFrom') })
+  const offered = (): string[] =>
+    Array.from(startFrom()?.options ?? []).map((option) => option.textContent)
+
+  async function addBlock(parentId: string, content: string): Promise<BlockRow> {
+    return unwrap(await commands.createBlock('content', content, parentId, null, inSpace, null))
+  }
+
+  /** `Trip`: a heading naming the page, a task with a due date, and a line under the task. */
+  async function addTripTemplate(taskText = 'Book the train', title = 'Trip'): Promise<string> {
+    const id = unwrap(await commands.createPageInSpace(null, title, SPACE))
+    unwrap(
+      await commands.setProperty(id, 'template', {
+        value_text: 'true',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      }),
+    )
+    await addBlock(id, '# <% page title %>')
+    const task = await addBlock(id, taskText)
+    unwrap(await commands.setTodoState(task.id, 'TODO', null))
+    unwrap(await commands.setDueDate(task.id, '2027-03-01'))
+    await addBlock(task.id, 'Window seat')
+    return id
+  }
+
+  /** The page's lines in order: text, task state, due date, and how many lines stand over it. */
+  async function linesOf(pageId: string): Promise<unknown[]> {
+    const { blocks } = unwrap(await commands.loadPageSubtree(pageId, inSpace))
+    const under = (parentId: string, depth: number): unknown[] =>
+      blocks
+        .filter((block) => block.parent_id === parentId)
+        .toSorted((x, y) => (x.position ?? 0) - (y.position ?? 0))
+        .flatMap((block) => {
+          const line: unknown = [block.content, block.todo_state, block.due_date, depth]
+          return [line].concat(under(block.id, depth + 1))
+        })
+    return under(pageId, 0)
+  }
+
+  async function pageTitled(title: string): Promise<string> {
+    const pages = unwrap(await commands.listAllPagesInSpace(inSpace, null))
+    const found = pages.filter((page) => page.content === title)
+    expect(found).toHaveLength(1)
+    return found[0]?.id ?? ''
+  }
+
+  it('has no row in a space without templates', async () => {
+    useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
+    await openDialog()
+    await settleSearch()
+
+    expect(startFrom()).toBeNull()
+  })
+
+  it('offers an empty page, chosen, then the templates by name', async () => {
+    await addTripTemplate(undefined, 'Trip')
+    await addTripTemplate(undefined, 'Client')
+    const { view } = await openDialog()
+    await settleSearch()
+
+    expect(startFrom()).toHaveDisplayValue(t('newPageDialog.emptyPage'))
+    expect(offered()).toEqual([
+      t('newPageDialog.emptyPage'),
+      'Client',
+      'Meeting Notes Template',
+      'Trip',
+    ])
+    expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
+  })
+
+  it('makes an empty page while Empty page is chosen', async () => {
+    const { user, input } = await openDialog()
+    await settleSearch()
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    expect(await linesOf(await pageTitled('Lisbon'))).toEqual([])
+  })
+
+  it('makes the page with the lines of the chosen template, before it opens', async () => {
+    const template = await addTripTemplate()
+    const templateLines = await linesOf(template)
+    let linesWhenOpened: Promise<unknown[]> = Promise.resolve([])
+    const onOpenPage = vi.fn((pageId: string) => {
+      linesWhenOpened = linesOf(pageId)
+    })
+    const { user, input } = await openDialog({ onOpenPage })
+    await settleSearch()
+
+    await user.selectOptions(startFrom() as HTMLElement, 'Trip')
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    const lines = [
+      ['# Lisbon', null, null, 0],
+      ['Book the train', 'TODO', '2027-03-01', 0],
+      ['Window seat', null, null, 1],
+    ]
+    expect(await linesWhenOpened).toEqual(lines)
+    // No `{{cursor}}` in the template: the page opens without a block to go to.
+    expect(onOpenPage.mock.calls).toEqual([[await pageTitled('Lisbon'), 'Lisbon', undefined]])
+    expect(await linesOf(template)).toEqual(templateLines)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the page at the {{cursor}} of the template', async () => {
+    await addTripTemplate('Book {{cursor}}')
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+    await settleSearch()
+
+    await user.selectOptions(startFrom() as HTMLElement, 'Trip')
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    const pageId = await pageTitled('Lisbon')
+    const { blocks } = unwrap(await commands.loadPageSubtree(pageId, inSpace))
+    const caret = blocks.find((block) => block.content === 'Book ')
+    expect(caret).toBeDefined()
+    expect(onOpenPage.mock.calls).toEqual([[pageId, 'Lisbon', caret?.id]])
+  })
+
+  it('names the page in its lines as it was created, not as it was typed', async () => {
+    unwrap(await commands.createPageInSpace(null, 'Untitled', SPACE))
+    await addTripTemplate()
+    const { user, input } = await openDialog()
+    await settleSearch()
+
+    await user.selectOptions(startFrom() as HTMLElement, 'Trip')
+    await user.type(input, '{Enter}')
+    await settleSearch()
+
+    expect((await linesOf(await pageTitled('Untitled 2')))[0]).toEqual([
+      '# Untitled 2',
+      null,
+      null,
+      0,
+    ])
+  })
+
+  it('one undo takes the lines away and leaves the page', async () => {
+    await addTripTemplate()
+    const { user, input } = await openDialog()
+    await settleSearch()
+    await user.selectOptions(startFrom() as HTMLElement, 'Trip')
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+    const pageId = await pageTitled('Lisbon')
+    expect(await linesOf(pageId)).toHaveLength(3)
+    // One step that names what it wrote: without the names the undo guesses by time.
+    const steps = useUndoStore.getState().pages.get(pageId)?.undoStack ?? []
+    expect(steps.map((step) => (step.refs ?? []).length > 0)).toEqual([true])
+
+    await useUndoStore.getState().undo(pageId)
+
+    expect(await linesOf(pageId)).toEqual([])
+    expect(await pageTitled('Lisbon')).toBe(pageId)
+  })
+
+  it('is off while the title is the title of a page', async () => {
+    const { user, view, input } = await openDialog()
+    await settleSearch()
+    expect(startFrom()).toBeEnabled()
+
+    await user.type(input, 'Meetings')
+    await settleSearch()
+
+    expect(startFrom()).toBeDisabled()
+    expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
+  })
+
+  // The dialog's own check can miss the page (the search failed, or the page
+  // came after it); the create then answers with the page that was there.
+  it('puts nothing into a page that was there before', async () => {
+    const before = await linesOf(SEED_IDS.PAGE_MEETINGS)
+    expect(before.length).toBeGreaterThan(0)
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          search_blocks: () => Promise.reject(new Error('search down')),
+          list_all_pages_in_space: () => Promise.reject(new Error('search down')),
+        },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+    await settleSearch()
+    await user.selectOptions(startFrom() as HTMLElement, 'Meeting Notes Template')
+    await user.type(input, 'Meetings{Enter}')
+    await settleSearch()
+
+    expect(onOpenPage.mock.calls).toEqual([[SEED_IDS.PAGE_MEETINGS, 'Meetings', undefined]])
+    expect(await linesOf(SEED_IDS.PAGE_MEETINGS)).toEqual(before)
+  })
+
+  it('opens the page empty and says so when the lines cannot be put in', async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        { create_blocks_batch: () => Promise.reject(new Error('disk full')) },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+    await settleSearch()
+    await user.selectOptions(startFrom() as HTMLElement, 'Meeting Notes Template')
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    const pageId = await pageTitled('Lisbon')
+    expect(onOpenPage.mock.calls).toEqual([[pageId, 'Lisbon', undefined]])
+    expect(await linesOf(pageId)).toEqual([])
+    expect(vi.mocked(toast.error).mock.calls.map(([message]) => message)).toEqual([
+      t('slash.templateInsertFailed'),
+    ])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a second Enter while the lines are put in makes nothing more', async () => {
+    let putIn: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      putIn = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {},
+        {
+          fallback: async (cmd, args) => {
+            if (cmd === 'create_blocks_batch') await held
+            return dispatch(cmd, args)
+          },
+        },
+      ),
+    )
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+    await settleSearch()
+    await user.selectOptions(startFrom() as HTMLElement, 'Meeting Notes Template')
+    const before = await spacePageTitles()
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    expect(createButton()).toBeDisabled()
+    // The form submits on Enter whether or not its button is off.
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    await settleSearch()
+    expect(onOpenPage).not.toHaveBeenCalled()
+    // Taken as a new submit it would find the page just made and call it a duplicate.
+    expect(queryDialogStatus()).toBeNull()
+    await act(async () => {
+      putIn()
+    })
+    await settleSearch()
+
+    expect(onOpenPage).toHaveBeenCalledTimes(1)
+    expect(await spacePageTitles()).toHaveLength(before.length + 1)
+    expect(await linesOf(await pageTitled('Lisbon'))).toHaveLength(3)
+  })
+
+  it('offers the templates of the space the page is made in, after a change of space', async () => {
+    const { user, input } = await openDialog()
+    await settleSearch()
+    await user.selectOptions(startFrom() as HTMLElement, 'Meeting Notes Template')
+
+    await act(async () => {
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
+    })
+    await settleSearch()
+    expect(startFrom()).toBeNull()
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+
+    const work = { kind: 'active', space_id: SEED_IDS.SPACE_WORK } as const
+    const made = unwrap(await commands.listAllPagesInSpace(work, null)).find(
+      (page) => page.content === 'Lisbon',
+    )
+    expect(made).toBeDefined()
+    expect(unwrap(await commands.loadPageSubtree(made?.id ?? '', work)).blocks).toEqual([])
+  })
+
+  it('still creates pages when the templates cannot be read', async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        { query_by_property: () => Promise.reject(new Error('disk gone')) },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+    const { user, input } = await openDialog()
+    await settleSearch()
+
+    expect(startFrom()).toBeNull()
+    await user.type(input, 'Lisbon{Enter}')
+    await settleSearch()
+    expect(await linesOf(await pageTitled('Lisbon'))).toEqual([])
   })
 })
 
