@@ -26,7 +26,7 @@ The Week and Stream views always edit in blocks.
 In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips; finished and cancelled tasks are left out), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
 A saved day's header also has its bookmark and *Delete* buttons.
 On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
-Dropping it on its own day changes nothing.
+Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 

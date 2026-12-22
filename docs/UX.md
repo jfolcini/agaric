@@ -28,7 +28,7 @@ Three rules dominate everything below:
    Enforced in `Button`, `Input`, `SelectTrigger`, `Switch` and `ToggleGroup`.
    The `max-sm:` divergence on inline indicators is documented in `docs/UI-MAP.md` § Mobile/a11y.
    Chips inside block text keep their drawn size, where a taller hit area would take taps and caret placement from the lines above and below; a tag chip in a list row reaches 44 px in height through `touch-hit-area`, laid under the row's own text and chips so that where the text wraps, a tap on another line reaches that line (#6532).
-   A date chip under a task's title takes 32 px, downwards only (`touch-hit-below`): centred, or any taller, it took the taps on the title above or the next row's below.
+   The date chip and the calendar button under a task's title are the exception to the 44 px height, decided by the maintainer on 2026-12-22: 44 px wide, but 32 px tall and downwards only (`touch-hit-below`). Centred, or any taller, they took the taps on the title above or on the next row's.
 
 Source layout:
 

@@ -15,7 +15,7 @@ Ten small defects from an audit of the task surfaces, checked in the code and sh
 ## What the brief had wrong
 
 - Quick capture's text did not survive for a second reason: `App` unmounted the closed dialog. It now stays mounted once opened (`quickCaptureOpened`), still loaded on first use.
-- A 36 px chip area still took taps on the next row's title. Chromium moves a tap to the best control its touch box covers, so the largest height that left both titles alone was measured with real touch events over the Agenda at 360 px: 32 px.
+- A 36 px chip area still took taps on the next row's title. Chromium moves a tap to the best control its touch box covers, so the largest height that left both titles alone was measured with real touch events over the Agenda at 360 px: 32 px. The maintainer confirmed it on 2026-12-22, an exception to #7165 U5's 44 px.
 
 ## Traps
 
