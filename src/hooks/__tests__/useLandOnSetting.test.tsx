@@ -24,8 +24,11 @@ beforeEach(() => {
       }
     },
   )
-  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-    scrolled(this)
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+    this: Element,
+    options,
+  ) {
+    scrolled(this, options)
   })
 })
 afterEach(() => {
@@ -61,7 +64,7 @@ describe('useLandOnSetting', () => {
   it('scrolls to the row, focuses it and tints it for a moment', () => {
     render(<Section landing={THEME} rows={['Zoom', 'Theme']} />)
 
-    expect(scrolled.mock.calls).toEqual([[rowOf('Theme')]])
+    expect(scrolled.mock.calls).toEqual([[rowOf('Theme'), { block: 'center' }]])
     expect(rowOf('Theme')).toHaveFocus()
     expect(rowOf('Theme')).toHaveAttribute('data-landed')
     expect(rowOf('Zoom')).not.toHaveAttribute('data-landed')
@@ -98,15 +101,17 @@ describe('useLandOnSetting', () => {
     act(() => {
       resized?.()
     })
-    expect(scrolled.mock.calls).toEqual([[rowOf('Theme')], [rowOf('Theme')]])
+    expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(scrolled).toHaveBeenLastCalledWith(rowOf('Theme'), { block: 'center' })
     // Scrolled again, but the focus the user moved on stays theirs.
     expect(rowOf('Theme')).not.toHaveFocus()
 
-    // The tint gets its whole time, past the wait for the row.
+    // The tint, and the watch on the rows, get their whole time, past the wait for the row.
     act(() => {
       vi.advanceTimersByTime(1999)
     })
     expect(rowOf('Theme')).toHaveAttribute('data-landed')
+    expect(resized).not.toBeNull()
   })
 
   it('stops waiting for a row that never comes', () => {
@@ -121,13 +126,12 @@ describe('useLandOnSetting', () => {
     expect(resized).toBeNull()
   })
 
-  it('a section itself takes the focus on its title; without a landing nothing moves', () => {
+  it('a section itself keeps the focus on its title; without a landing nothing moves', () => {
     const { rerender } = render(<Section landing={null} rows={['Theme']} />)
     expect(document.body).toHaveFocus()
 
-    rerender(<Section landing={{ tab: 'appearance', label: null }} rows={['Theme']} />)
+    rerender(<Section landing={{ tab: 'appearance', label: 'Appearance' }} rows={['Theme']} />)
     expect(screen.getByRole('heading')).toHaveFocus()
-    expect(resized).toBeNull()
     expect(scrolled).not.toHaveBeenCalled()
   })
 

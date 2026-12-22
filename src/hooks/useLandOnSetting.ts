@@ -1,7 +1,8 @@
 /**
  * Takes the user to a setting they searched for: once its section has rendered,
  * its row is scrolled into view, focused and tinted (`SettingRow` styles
- * `data-landed`). Until the row is there the section's title holds the focus.
+ * `data-landed`). Until the row is there the section's title holds the focus, and
+ * it keeps it when the section itself was chosen, whose name no row has.
  */
 
 import { useEffect } from 'react'
@@ -10,8 +11,8 @@ import type { SettingsTab } from '@/types/settings-tab'
 
 export interface SettingLanding {
   readonly tab: SettingsTab
-  /** The row's label as shown, or `null` for the section itself. */
-  readonly label: string | null
+  /** What the search listed: a row's label, or the section's name. */
+  readonly label: string
 }
 
 const TINT_MS = 2000
@@ -30,7 +31,7 @@ export function useLandOnSetting(landing: SettingLanding | null): void {
     document.getElementById('settings-section-title')?.focus()
     const { tab, label } = landing
     const panel = document.getElementById(`settings-panel-${tab}`)
-    if (panel === null || label === null) return
+    if (panel === null) return
 
     let landed: HTMLElement | undefined
     let timer = setTimeout(() => observer.disconnect(), GIVE_UP_MS)
@@ -41,7 +42,7 @@ export function useLandOnSetting(landing: SettingLanding | null): void {
       if (row === landed) return
       landed = row
       row.tabIndex = -1
-      row.focus({ preventScroll: true })
+      row.focus()
       row.dataset['landed'] = ''
       clearTimeout(timer)
       timer = setTimeout(stop, TINT_MS)

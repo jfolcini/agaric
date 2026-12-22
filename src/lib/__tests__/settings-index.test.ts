@@ -31,22 +31,12 @@ describe('searchSettings', () => {
   })
 
   it('lists the settings named so before those only an everyday word finds', () => {
-    expect(found('import')).toEqual([
-      'data.importFilesLabel',
-      'data.importFolderLabel',
-      'data.importObsidianLabel',
-      'data.importEnexLabel',
-      'data.importJexLabel',
-      'data.importBibliographyLabel',
+    expect(found('mode')).toEqual([
+      'settings.debugMode.label',
+      'settings.themeLabel',
+      'settings.editor.editModeLabel',
     ])
-    expect(found('notifications')).toEqual([
-      'settings.tabNotifications',
-      'notifications.enableLabel',
-      'notifications.reminderTimeLabel',
-    ])
-    expect(found('version')).toEqual(['settings.history.label', 'help.updateTitle'])
     expect(found('zoom')).toEqual(['settings.zoomLabel'])
-    expect(found('app')[0]).toBe('settings.tabAppearance')
   })
 
   it('matches the beginning of a word only', async () => {

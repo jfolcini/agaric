@@ -177,7 +177,7 @@ export function SettingsView(): React.ReactElement {
   const chooseSetting = ({ tab, labelKey }: SettingEntry) => {
     setActiveTab(tab)
     setListOpen(false)
-    setLanding({ tab, label: labelKey === SETTINGS_TAB_LABEL_KEYS[tab] ? null : t(labelKey) })
+    setLanding({ tab, label: t(labelKey) })
   }
 
   // Android's system back leaves a section for the list before it leaves Settings.
