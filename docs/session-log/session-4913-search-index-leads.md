@@ -43,6 +43,7 @@ cargo-mutants 27.1.0 over the branch diff, per package (the app crate with `--te
 - A test that must stop a rebuild between its read and its write holds the writer's turn (`begin_immediate_logged`) and watches a one-connection lazy read pool go idle; a test that must stop it after its clear holds that pool's only connection. To make a rebuild read what it would have read before a commit, open a read transaction on that held connection first: the pool hands it back with its snapshot.
 - `DROP TABLE fts_blocks` makes the post-commit FTS repair fail without touching the restore's transaction, which is how the tests see the rows a kill would leave.
 - The stub-binary tests need `cargo build --bin agaric-mcp` first and `--features ci-smoke`.
+- `e2e-tauri/mcp-agent-token.e2e.ts` pinned item 5's old behaviour: after *Disconnect all* it wrote once more and expected the bridge to exit only then. Nothing local runs that lane, and the first two heads' runs were cancelled, so CI's real-binary run on the third was the first to say so. The spec now waits for the bridge to exit on its own with code 0. A grep for the old claim ("lingers until the client writes again") across `e2e-tauri/` would have found it before the first push.
 - `cargo mutants --in-diff` wants paths relative to the workspace: `git diff --relative` from `src-tauri`.
 - `rebuild_fts_index` seeds the SLO probes' fixtures (`interactive_slo`), so item 1 needed a `bench-slo` dispatch on the branch (`src-tauri/benches/AGENTS.md`).
 
