@@ -268,9 +268,10 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    on `fts.rank` and is **rejected unless** a `fulltext` term is present. Every
    sort terminates in the `b.id` tiebreaker so the keyset is total; the default
    is `b.id DESC` (newest-first), or relevance-first when full-text is present.
-   The opaque cursor encodes the full sort tuple of the last row (with a `1e-9`
-   epsilon band on the float rank so precision drift never skips or re-emits a
-   boundary row).
+   The opaque cursor encodes the full sort tuple of the last row (with an
+   epsilon band of `1e-9` times the rank on the float rank, so precision drift
+   never skips or re-emits a boundary row, and different ranks stay apart
+   however small they are).
 7. **Count** — `total_count` (and the global `aggregates`) are computed over the
    same predicate on the **first** page only; cursor pages skip them.
 

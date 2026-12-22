@@ -141,6 +141,48 @@ describe('TagSearchList', () => {
     expect(optionNames()).toEqual(['work', 'workout'])
   })
 
+  it('drops the rows the typed text rules out before the new search answers', async () => {
+    render(<TagSearchList onSelect={vi.fn()} />)
+    const spinner = () => document.querySelector('.animate-spin')
+    expect(spinner()).toBeInTheDocument()
+    await settleSearch()
+    expect(spinner()).not.toBeInTheDocument()
+
+    typeQuery('WO ')
+    expect(optionNames()).toEqual(['work', 'workout'])
+    expect(spinner()).not.toBeInTheDocument()
+
+    typeQuery('x')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(spinner()).toBeInTheDocument()
+    expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
+
+    await settleSearch()
+    expect(spinner()).not.toBeInTheDocument()
+    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
+  })
+
+  it.each([
+    ['before', 0],
+    ['after', 300],
+  ])(
+    'does not report "none" when the answer to older text arrives %s the new search starts',
+    async (_when, wait) => {
+      const pending = new Map<string, (rows: TagCacheRow[]) => void>()
+      stubTagSearch((prefix) => new Promise((resolve) => pending.set(prefix, resolve)))
+      render(<TagSearchList onSelect={vi.fn()} />)
+      await settleSearch()
+
+      typeQuery('wo')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(wait)
+        pending.get('')?.([WIKI])
+      })
+
+      expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
+    },
+  )
+
   it('logs a failed search and shows the empty state', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     stubTagSearch(() => Promise.reject(new Error('tag backend unavailable')))

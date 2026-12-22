@@ -181,6 +181,10 @@ export function FilterHelperPopover({
   function handleTagQueryChange(v: string) {
     setTagQuery(v)
     setActiveIndex(-1)
+    // The listed tags, and any answer still on its way, are for the older text.
+    requestSeq.current++
+    setTagSuggestions([])
+    setTagLoading(true)
     debouncedFetch.schedule(v)
   }
 

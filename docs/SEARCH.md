@@ -26,9 +26,10 @@ The palette has no filter chips and no toggles.
 - **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the row, `Esc` closes.
 - **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
 - **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
-- **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts `[[Page Title]]` where your cursor was.
+- **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts a link to the page where your cursor was, in a block, page mode, a canvas card or *Edit as Markdown*. In a code block it writes the plain text `[[Title]]`.
   From inside a block, open the palette with `Ctrl+O` (in the editor `Ctrl+K` inserts a link instead).
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
+  To open a page while linking, take *Open* or *Open in new tab* from its row actions.
 - **Footer**: *Search in all pages* opens the Search view with the query filled in.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
