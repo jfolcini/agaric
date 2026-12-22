@@ -142,18 +142,9 @@ mod desktop {
         let Some(window) = app.get_webview_window("main") else {
             return;
         };
-        let hidden_at = match window.is_visible() {
-            Ok(false) => window.outer_position().ok(),
-            _ => None,
-        };
         for (step, result) in [
             ("unminimize", window.unminimize()),
             ("show", window.show()),
-            // An X11 window manager places a window that comes back as a new one.
-            (
-                "move",
-                hidden_at.map_or(Ok(()), |at| window.set_position(at)),
-            ),
             ("focus", window.set_focus()),
         ] {
             if let Err(e) = result {
@@ -163,10 +154,19 @@ mod desktop {
     }
 
     fn hide_window<R: Runtime>(app: &AppHandle<R>) {
-        if let Some(window) = app.get_webview_window("main")
-            && let Err(e) = window.hide()
-        {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        #[cfg(target_os = "linux")]
+        let place = window.outer_position();
+        if let Err(e) = window.hide() {
             tracing::warn!(error = %e, "could not hide the window");
+        }
+        // An X11 window manager places a window that comes back as a new one,
+        // unless it asks for its place.
+        #[cfg(target_os = "linux")]
+        if let Err(e) = place.and_then(|at| window.set_position(at)) {
+            tracing::warn!(error = %e, "could not keep the window's place");
         }
     }
 

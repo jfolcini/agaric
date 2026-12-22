@@ -30,8 +30,8 @@ export function readKeepRunning(): Promise<boolean> {
 
 /**
  * Turn the switch on or off; on again puts the words of `t` on the menu. A
- * failure puts the switch back and says so: the backend has stored off when the
- * icon could not be made.
+ * failure is said, and the switch shows what the backend has stored: off when
+ * the icon could not be made.
  */
 export async function setKeepRunning(enabled: boolean, t: TFunction): Promise<void> {
   queryClient.setQueryData(keepRunningQuery.queryKey, enabled)
@@ -46,7 +46,10 @@ export async function setKeepRunning(enabled: boolean, t: TFunction): Promise<vo
     )
   } catch (err) {
     logger.error('useKeepRunning', 'setting up the tray icon failed', { enabled }, err)
-    queryClient.setQueryData(keepRunningQuery.queryKey, !enabled)
+    await queryClient.invalidateQueries({
+      queryKey: keepRunningQuery.queryKey,
+      refetchType: 'all',
+    })
     notify.error(t('settings.keepRunning.failed'))
   }
 }

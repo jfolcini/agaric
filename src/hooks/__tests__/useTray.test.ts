@@ -118,15 +118,26 @@ describe('useTray at start', () => {
 
   it('says so when the icon cannot be made at start', async () => {
     stored = true
-    mockSet.mockResolvedValue({
-      status: 'error',
-      error: { kind: 'invalid_operation', message: 'no session bus' },
+    mockSet.mockImplementation(async () => {
+      stored = false
+      return { status: 'error', error: { kind: 'invalid_operation', message: 'no session bus' } }
     })
     renderHook(() => useTray())
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledExactlyOnceWith(t('settings.keepRunning.failed')),
     )
     expect(queryClient.getQueryData(['keepRunning'])).toBe(false)
+  })
+
+  it('stays on when the setting could not be written, as the backend has it', async () => {
+    stored = true
+    mockSet.mockResolvedValue({
+      status: 'error',
+      error: { kind: 'database', message: 'database is locked' },
+    })
+    renderHook(() => useTray())
+    await waitFor(() => expect(notify.error).toHaveBeenCalledOnce())
+    expect(queryClient.getQueryData(['keepRunning'])).toBe(true)
   })
 
   it('asks nothing on a phone', async () => {

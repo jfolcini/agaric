@@ -8,7 +8,7 @@ The issue's main trap was the Linux library: `libappindicator-sys` panics when n
 - `tauri build` asks for an appindicator library whichever backend is on, and names it in the `.deb`. The build machines install the ayatana one, because Debian 12 and 13 no longer have `libappindicator3-1`.
 - Hiding tells the frontend first, which runs the `pagehide` handlers that save what is being typed.
 - Our plugin was called `tray` at first. Tauri has one of that name and registers it later, so ours was replaced without a word and closing still ended the app.
-- An X11 window manager places a window that comes back from hidden as a new one, so it is moved back to where it was.
+- An X11 window manager places a window that comes back from hidden as a new one, so hiding asks for the place it had. Only on Linux: on Windows, setting the position takes a maximized window out of maximized.
 
 **Seen red**
 
@@ -18,3 +18,12 @@ The issue's main trap was the Linux library: `libappindicator-sys` panics when n
 - Frontend: 16 single mutations in `useTray.ts`, `useKeepRunning.ts`, `KeepRunningRow.tsx` and `NotificationsTab.tsx`, each caught by the test written for it.
 
 **A trap in the spec**: a WebDriver call that lands while the page is being hidden is never answered. The spec asks X whether the window is shown; 60 rounds of close and open passed that way.
+
+**Independent review**, seven findings:
+
+- Fixed: a maximized window, and one closed while minimized, would have come back wrong on Windows (read in tao's source, not seen).
+- Fixed: the global quick capture shortcut brought the window back elsewhere. The place is now kept when hiding, so every way back has it.
+- Fixed: on macOS a link opened while the window is hidden did not show it. Not tried on a Mac.
+- Fixed: after a failed write the switch showed the opposite of what was asked, not what is stored. Seen red both ways in `useTray.test.ts` and `KeepRunningRow.test.tsx`.
+- Fixed: a PR that changes only the tray files did not run the real-binary spec (`scripts/classify-changes.sh`, `scripts/lib/e2e-areas.sh`).
+- Noted: the frontend mutations above are counted, not listed; the reviewer repeated five of its own choice.
