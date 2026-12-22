@@ -220,7 +220,7 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['note', 'callout-note'],
     ['audio', 'voice'],
     ['math', undefined],
-    ['move', undefined],
+    ['move', 'move'],
     ['delete', undefined],
     ['timer', undefined],
     ['now', undefined],

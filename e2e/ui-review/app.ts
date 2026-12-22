@@ -136,7 +136,7 @@ export async function dismiss(page: Page, layout: Layout, presses = 2): Promise<
  * Enter `text` in the focused field as a soft keyboard does: committed text,
  * no keydown, on a phone; key presses on desktop.
  */
-async function enterText(page: Page, layout: Layout, text: string): Promise<void> {
+export async function enterText(page: Page, layout: Layout, text: string): Promise<void> {
   if (layout === 'desktop') {
     await page.keyboard.type(text, { delay: 30 })
     return
