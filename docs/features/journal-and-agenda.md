@@ -62,6 +62,10 @@ On a touch screen, swiping left or right over the days changes the month.
 The Day view's *Tasks* panel lists the day's open tasks.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
 
+Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
+There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
+In a narrower view both panels are under the notes.
+
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
   A task is under one tab at most.
 - **Overdue**: what is late today, on every page: its due date has passed, or its scheduled date when it has no due date.

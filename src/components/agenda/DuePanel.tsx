@@ -18,7 +18,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
-import { OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
+import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
+import { PanelLoading } from '@/components/agenda/PanelLoading'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import {
   bucketTasks,
@@ -242,7 +243,9 @@ export function DuePanel({
   const anyLoading = loading || projectedLoading || openTasksLoading
   // Nothing until there is a row: a panel shown while the reads are in flight
   // only to vanish when they come back empty blinks under the page.
-  if (blocks.length + openTasks.length + uniqueProjected.length === 0) return null
+  if (blocks.length + openTasks.length + uniqueProjected.length === 0) {
+    return anyLoading ? <PanelLoading /> : null
+  }
 
   /** A tab's name, its heading's too: the shown day's own is named after that day. */
   const tabLabel = (value: Tab): string =>
@@ -297,7 +300,10 @@ export function DuePanel({
         className={cn('due-panel-item hover:bg-muted/50 active:bg-muted/70', OUTLINE_ROW_CLASS)}
         contentClassName="due-panel-item-text"
         // Under its page's heading a row does not name the page again.
-        breadcrumbClassName={cn('due-panel-breadcrumb', inPageGroup && 'hidden')}
+        breadcrumbClassName={cn(
+          'due-panel-breadcrumb tasks-beside:text-end',
+          inPageGroup && 'hidden',
+        )}
         testId="due-panel-item"
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
@@ -314,7 +320,7 @@ export function DuePanel({
     // container carries no `tabIndex`; keydown bubbles up from the row.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
     <div
-      className="due-panel-content mt-1 space-y-2"
+      className={cn('due-panel-content mt-1 space-y-2', COLUMN_FILL_CLASS)}
       ref={listRef}
       onKeyDown={(e) => {
         if (navHandleKeyDown(e)) e.preventDefault()
@@ -325,11 +331,11 @@ export function DuePanel({
       )}
       {virtualRows.length > 0 && (
         <ScrollArea
-          className="-mx-3"
+          className="-mx-3 tasks-beside:min-h-0"
           viewportRef={scrollParentRef}
           // The padding keeps the last row's chips their whole hit area, which
           // reaches below the row: the viewport clips there.
-          viewportClassName="due-panel-scroll max-h-[calc(100dvh-260px)] pb-2"
+          viewportClassName="due-panel-scroll max-h-[calc(100dvh-260px)] pb-2 tasks-beside:max-h-none"
         >
           <ul
             className="due-panel-blocks relative m-0 list-none p-0"
@@ -412,7 +418,11 @@ export function DuePanel({
   )
 
   return (
-    <section className="due-panel" aria-label={t('duePanel.duePanelLabel')} data-testid="due-panel">
+    <section
+      className={cn('due-panel', COLUMN_FILL_CLASS)}
+      aria-label={t('duePanel.duePanelLabel')}
+      data-testid="due-panel"
+    >
       <div className="flex items-center gap-2">
         <CollapsiblePanelHeader
           isCollapsed={collapsed}
@@ -454,16 +464,28 @@ export function DuePanel({
         (buckets === null ? (
           list
         ) : (
-          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-            {/* Six tabs do not fit a phone's width: the row scrolls sideways. */}
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as Tab)}
+            className={COLUMN_FILL_CLASS}
+          >
+            {/* Six tabs do not fit a phone's width: the row scrolls sideways. Beside the
+                notes they stand in two rows of three. */}
             {/* `px-3` in the hung viewport: the first tab's focus ring, clear of the clip. */}
-            <ScrollArea orientation="horizontal" className="-mx-3" viewportClassName="px-3 pb-1">
-              <TabsList className="w-max min-w-full" aria-label={t('duePanel.tabsLabel')}>
+            <ScrollArea
+              orientation="horizontal"
+              className="-mx-3 shrink-0"
+              viewportClassName="px-3 pb-1"
+            >
+              <TabsList
+                className="w-max min-w-full tasks-beside:grid tasks-beside:grid-cols-[repeat(3,auto)] tasks-beside:auto-rows-[2.125rem] tasks-beside:gap-x-3 tasks-beside:gap-y-0"
+                aria-label={t('duePanel.tabsLabel')}
+              >
                 {(['all', ...TASK_BUCKETS] as const).map((value) => (
                   <TabsTrigger
                     key={value}
                     value={value}
-                    className="px-0"
+                    className="px-0 tasks-beside:justify-self-start"
                     data-testid={`due-panel-tab-${value}`}
                   >
                     <SectionCount label={tabLabel(value)} count={tabCount(value)} />
@@ -472,7 +494,7 @@ export function DuePanel({
               </TabsList>
             </ScrollArea>
             {/* Hung like the rows, so its focus ring goes round their tint. */}
-            <TabsContent value={tab} className="-mx-3 px-3">
+            <TabsContent value={tab} className={cn('-mx-3 px-3', COLUMN_FILL_CLASS)}>
               {list}
             </TabsContent>
           </Tabs>
