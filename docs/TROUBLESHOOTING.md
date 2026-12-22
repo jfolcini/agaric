@@ -251,14 +251,22 @@ the guard still catches accidental large additions elsewhere.
 ### Symptom
 
 On desktop, a dialog titled *Agaric failed to start* says Agaric could not open
-your vault, shows the error, and links this section. Agaric quits when you close
-it. *Open data folder* opens the folder that holds the vault; *Copy details*
-copies the version, the platform, the error and this section's address. Paste
-them before you close the dialog: on Linux the copy can go when Agaric quits.
+your vault, shows the error, names the copies of the vault the data folder
+holds (or says it holds none), and links this section. Agaric quits when you
+close it. *Open data folder* opens the folder that holds the vault; *Copy
+details* copies the version, the platform, the error and this section's
+address. Paste them before you close the dialog: on Linux the copy can go when
+Agaric quits.
 
-On Android nothing shows: Agaric closes as it starts. The error follows
+On Android Agaric stays open on a *Failed to start* screen that shows the
+error. *Retry* there gets the same answer: to start again, remove Agaric from
+the recent apps and open it. The error also follows
 `fatal error during application setup` in `adb logcat | grep RustStdoutStderr`,
 which works on a release build.
+
+A start that only takes long is not this: after an update Agaric can show
+*Getting your notes ready…* for minutes while it upgrades the vault, and opens
+when it is done.
 
 ### Cause
 

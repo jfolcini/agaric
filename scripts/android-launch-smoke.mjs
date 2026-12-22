@@ -4,7 +4,8 @@
 // 0.15.0 crashed on every Android launch (Tauri 2.12 initialised `ndk_context`
 // twice under `panic = "abort"`) with CI green: nothing launched a release
 // build. This installs the APK, starts the main activity, holds for a few
-// seconds, and fails when the process died or logcat shows a crash.
+// seconds, and fails when the process died or logcat shows a crash or a start
+// that failed.
 //
 // A debug build unwinds on panic and would not reproduce the abort, so the
 // caller must hand this a release-profile APK (`.github/workflows/android-launch-smoke.yml`).
@@ -32,6 +33,12 @@ const CRASH_SHAPES = [
   {
     name: 'Rust panic',
     matches: (line) => line.includes('RustStdoutStderr') && line.includes('panicked'),
+  },
+  // A phone keeps its window up to show why the start failed (`setup_app`),
+  // so the process outlives a start that opened no vault.
+  {
+    name: 'failed start',
+    matches: (line) => line.includes('fatal error during application setup'),
   },
 ]
 
