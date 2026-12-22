@@ -56,11 +56,14 @@ fn sender_or_closed(
 /// convergence by one drain. The strictly dependency-correct order is in
 /// `cache::rebuild_all_caches` (test-only).
 ///
-/// One pair cannot lean on that: a restore re-adds `block_tag_refs`
-/// rows that only the same set's `RebuildTagsCache` would count. The set
-/// is enqueued one task at a time and the consumer drains what has
+/// Two pairs cannot lean on that, because nothing owes a later drain: a
+/// restore re-adds `block_tag_refs` rows that only the same set's
+/// `RebuildTagsCache` would count, and an inbound sync or a purge leaves a
+/// `blocks.page_id` that only the same set's agenda rebuilds would read. The
+/// set is enqueued one task at a time and the consumer drains what has
 /// arrived, so it can split across drains, where `dedup_tasks` cannot
-/// reorder it. So `RebuildBlockTagRefsCache` comes first.
+/// reorder it. So `RebuildPageIds` comes first, and
+/// `RebuildBlockTagRefsCache` before `RebuildTagsCache`.
 pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
     // First: the agenda rebuilds leave out a template page's blocks by
     // `blocks.page_id`, and the pages and page-link caches group by it.

@@ -31,7 +31,7 @@ With `foreign_keys = ON`, `DROP TABLE <parent>` deletes every row of every `ON D
 - A `NO ACTION` or `RESTRICT` child with referencing rows makes the DROP abort with `FOREIGN KEY constraint failed`.
 - The `_new_<table>` DDL must point self-FKs at `_new_<table>` (0085: `parent_id TEXT REFERENCES _new_blocks(id)`) or the DROP aborts the same way; the `RENAME` rewrites them back.
 
-The DROP empties the derived caches in `REBUILT_CACHES` (`scripts/check-migrations-rebuild-cascade.mjs`) until their rebuild tasks run.
+The DROP empties the derived caches in `REBUILT_CACHES` (`scripts/check-migrations-rebuild-cascade.mjs`) until their rebuild tasks run. Boot reruns a cache that has a `Derivation` (`src-tauri/agaric-store/src/derivations.rs`) only when its record is gone, so the migration deletes the record of each such cache it empties (`DELETE FROM app_settings WHERE key = 'derivation.tag_inheritance'`).
 
 0085's header calls its pure `INSERT … SELECT` rebuild safe; it is not, so do not copy it. A rebuild of a table with inbound CASCADE FKs snapshots each authoritative child before the DROP and restores it after the RENAME. For `blocks`, copy this recipe in full (`CREATE TEMP TABLE … AS SELECT` carries no types, so STRICT does not apply):
 
