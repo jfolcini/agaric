@@ -20,6 +20,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   ACCENT_SWATCHES,
   SpaceAccentPicker,
@@ -253,7 +254,9 @@ describe('SpaceAccentPicker', () => {
     await waitFor(() => {
       expect(swatch('violet')).toBeEnabled()
     })
-    mockedInvoke.mockRejectedValue(new Error('IPC offline'))
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({ set_property: () => Promise.reject(new Error('IPC offline')) }),
+    )
     await user.click(swatch('emerald'))
 
     await waitFor(() => {
