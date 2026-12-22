@@ -10,6 +10,7 @@ The one exception is restoring an all-spaces export, below.
 
 While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files.
 Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, and an expandable list names each file that failed, with the reason, and each warning.
+A file that cannot be read is one of those: the rest of the folder still imports, except that a Logseq graph whose `logseq/config.edn` cannot be read imports nothing, since that file says how its journals are dated.
 A warning does not say which file it came from.
 
 - **Files and folders.**
@@ -190,6 +191,7 @@ A file keeps its own formatting (`*` bullets, indents, key order) until a block 
 *Read changes back* (on by default) reads outside changes in once a file stops changing:
 
 - An edited file updates its page as an *Edit as Markdown* save would; changes made in Agaric meanwhile are kept, and a block both sides changed is kept twice, with a warning.
+  A property both sides changed takes the file's value, and one that a side deleted and the other changed stays as the page has it; a warning gives the value lost.
 - A new `.md` file in a space's folder becomes a page titled by its path; a file whose title is taken, or whose name starts with a dot, is not read.
 - A renamed or moved file renames or moves its page, to another space if it moved into that space's folder.
   A move the page cannot make (the title is taken) is not made, and the file is listed.
@@ -209,6 +211,7 @@ Renaming a well-linked note in Obsidian can trigger this; turn off *Ask before r
 The mirror never empties or rolls back your notes.
 It pauses, writing and reading nothing, with the reason in Settings, when the folder is missing or emptied, its `.agaric-mirror` marker is gone or names another device, or the notes are older than the folder (after a restore from a backup, or a [daily snapshot restore](#daily-snapshot-settings--data)).
 Choosing the folder again resumes it: every page is written, no file is removed, and a file that differs from its page is listed rather than read in.
+A folder opened in place (below) does not resume that way: put its files back if it was emptied; if the notes are older, turn the mirror off and open the folder again, which imports it into another new space.
 A folder whose marker names another device, as when two devices mirror one synced folder, does not resume: give each device an empty folder of its own.
 
 **Open a folder of notes.**
@@ -234,6 +237,7 @@ A restore interrupted after the notes were moved aside ends in the *Agaric faile
 
 After a restore the Markdown mirror pauses and *Read changes back* is turned off.
 Sync with your paired devices first, then choose the folder again to resume; files that differ from their pages are listed, not read in.
+A folder of notes opened in place is turned off and [opened again](#markdown-mirror-settings--data) instead.
 
 **Do not copy a snapshot over `notes.db` by hand on a device that has synced:** only *Restore…* gives the device the new sync identity that lets its paired devices send back newer edits, and a hand copy can break sync for good or silently lose edits.
 If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open), which also covers the `notes.db.pre-migration-<time>` backups taken before an update; on a synced device, re-import an export instead ([Export-as-ZIP](#export-as-zip-settings--data)).

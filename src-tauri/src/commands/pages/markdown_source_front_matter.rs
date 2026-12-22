@@ -97,7 +97,9 @@ impl FrontMatterEdit {
 
     /// The property writes: each value the buffer changed that the page does
     /// not hold already, and each key the buffer left out that the page still
-    /// holds. A key with no value is left out.
+    /// holds. A key with no value is left out. Of a property changed on both
+    /// sides the buffer's value is written; of one that a side deleted and the
+    /// other changed, the page's side stays. `warnings` names the value lost.
     ///
     /// # Errors
     ///
@@ -107,11 +109,19 @@ impl FrontMatterEdit {
         &self,
         now: &FrontMatter,
         lines: &PropertyLines,
+        warnings: &mut Vec<String>,
     ) -> Result<PropertyChanges, AppError> {
         let (from, to, now) = (valued(&self.from), valued(&self.to), valued(now));
         let mut changes = PropertyChanges::default();
         for (&key, &value) in &to {
-            if from.get(key) == Some(&value) || now.get(key) == Some(&value) {
+            let (loaded, held) = (from.get(key), now.get(key));
+            if loaded == Some(&value) || held == Some(&value) {
+                continue;
+            }
+            if loaded.is_some() && held.is_none() {
+                warnings.push(format!(
+                    "property '{key}' was deleted on the page; your '{value}' was not saved"
+                ));
                 continue;
             }
             if let Err(reason) = lines.read(HeldBy::FrontMatter, key, value) {
@@ -119,13 +129,28 @@ impl FrontMatterEdit {
                 let why = format!("`{typed}: {value}` cannot be saved: {reason}");
                 return Err(at_line(*line, AppError::validation(why)));
             }
+            if let Some(theirs) = held
+                && held != loaded
+            {
+                warnings.push(format!(
+                    "property '{key}' was changed here and on the page; your '{value}' kept, not \
+                     the page's '{theirs}'"
+                ));
+            }
             changes.set.push((key.to_owned(), value.to_owned()));
         }
-        changes.deleted = from
-            .keys()
-            .filter(|key| !to.contains_key(*key) && now.contains_key(*key))
-            .map(|key| (*key).to_owned())
-            .collect();
+        for (&key, loaded) in &from {
+            if to.contains_key(key) {
+                continue;
+            }
+            match now.get(key) {
+                None => {}
+                Some(held) if held == loaded => changes.deleted.push(key.to_owned()),
+                Some(held) => warnings.push(format!(
+                    "property '{key}' changed on the page to '{held}'; your delete was not applied"
+                )),
+            }
+        }
         Ok(changes)
     }
 }
@@ -143,7 +168,7 @@ fn valued(front: &FrontMatter) -> BTreeMap<&str, &str> {
 /// Write what the buffer's front matter changed from the source the edit
 /// started from over the page, which holds `now`: a key or item the buffer
 /// left as it was writes nothing, so a merge keeps what the page changed
-/// since. The properties are written as a block's `key::` lines are, the
+/// since, and `warnings` names each property value a merge loses. The properties are written as a block's `key::` lines are, the
 /// aliases as the alias editor writes them, and the tags are added and
 /// removed. Returns the tags created.
 ///
@@ -159,7 +184,7 @@ pub(super) async fn write_front_matter(
     warnings: &mut Vec<String>,
 ) -> Result<(CommandTx, Vec<BlockRow>), AppError> {
     let page = data.page.id.as_str();
-    let changes = edit.property_changes(now, save.lines)?;
+    let changes = edit.property_changes(now, save.lines, warnings)?;
     let prior = PriorTaskState::default();
     let held_by = HeldBy::FrontMatter;
     Box::pin(write_properties(

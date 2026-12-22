@@ -1,5 +1,5 @@
 {
-  "description": "#5071 keeps the markdown grammar in Rust, so `markdown_imports` is backend-only on the mock. This fixture compares the one input both importers read alike: plain paragraphs, one of them holding a `[[id]]` token. The token names S1, trashed before the import, so the import writes no edge to it and owes one instead (`block_links_unresolved`).",
+  "description": "#5071 keeps the markdown grammar in Rust, so `markdown_imports` is backend-only on the mock. This fixture compares the one input both importers read alike: plain paragraphs, one of them holding a `[[id]]` token. The token names S1, trashed before the import, so the import writes no edge to it and owes one instead (`block_links_unresolved`). Two spellings of one new name in a text make one page, titled by the first.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -67,10 +67,49 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Spellings",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Brand New",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "See [[C6]], [[C6]] and [[C6|brand new]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B6",
+        "parent_id": "B6",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 13,
+      "count": 18,
       "ops": [
         {
           "op_type": "create_block"
@@ -113,10 +152,34 @@
         },
         {
           "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "space",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "space",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
         }
       ]
     },
-    "page_links": [],
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B8",
+        "source_page_id": "B6",
+        "target_id": "B7"
+      }
+    ],
     "properties": [
       {
         "block_id": "B2",
@@ -150,6 +213,12 @@
       "error": null,
       "name": "two_paragraphs",
       "returns": ["B3#page_title=Plain#blocks_created=2#properties_set=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "two_spellings_of_a_new_name_make_one_page",
+      "returns": ["B6#page_title=Spellings#blocks_created=1#properties_set=0"]
     }
   ],
   "name": "import_markdown_plain",
@@ -191,6 +260,18 @@
       },
       "command": "import_markdown",
       "name": "two_paragraphs",
+      "via": "command"
+    },
+    {
+      "args": {
+        "content": "See [[Brand New]], [[brand new]] and [[Brand New|brand new]]\n",
+        "dialect": "Markdown",
+        "filename": "Spellings.md",
+        "spaceId": "C1"
+      },
+      "command": "import_markdown",
+      "comment": "The links name the one page the first makes, titled as it is spelled there, so a label spelled otherwise stays.",
+      "name": "two_spellings_of_a_new_name_make_one_page",
       "via": "command"
     }
   ],
