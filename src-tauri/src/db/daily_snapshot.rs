@@ -166,6 +166,10 @@ pub async fn daily_snapshot_tick(db_path: &Path, last_attempt_day: &AtomicI32) {
 /// one the peers hold. A commit that cleared the marker owes the pass that
 /// saves every engine and sets it again; the check runs that pass
 /// (`compact_when_due`), so the copy is not taken in between.
+///
+/// Still copied without the marker: a vault whose boot left it absent, one
+/// whose owed pass wrote nothing (a rollback or a purge during it), and one
+/// whose marker a commit cleared between the pass and the copy.
 pub async fn save_engines_and_snapshot(
     db_path: &Path,
     pool: &sqlx::SqlitePool,
