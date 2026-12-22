@@ -612,6 +612,7 @@ pub async fn quick_capture_block_inner(
         block.id.into_string(),
         &PriorTaskState::default(),
         Some(state.to_owned()),
+        false,
     )
     .await?;
     tx.commit_and_dispatch(materializer).await?;
