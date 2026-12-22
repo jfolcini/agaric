@@ -109,6 +109,12 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
   )
   await dismiss(page, layout)
   await shot('new-page-dialog', () => typeNewPageTitle(page, layout, 'Meeting notes'), dialog)
+  await shot(
+    'new-page-start-from',
+    () => page.getByRole('combobox', { name: 'Start from' }).click(),
+    { crop: page.locator('[role="dialog"]').last(), around: 120 },
+  )
+  await dismiss(page, layout)
   await dismiss(page, layout)
   await shot(
     'pages-filter',

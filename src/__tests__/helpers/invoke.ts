@@ -108,10 +108,10 @@ export function takeUnstubbedInvokes(): string[] {
   return unique
 }
 
-/** The Pages view's own page-property reads: its bookmarks and its saved views. */
+/** The Pages view's page-property reads: its bookmarks, its saved views, its New page dialog's templates. */
 function isPagesViewPropertyQuery(args: unknown): boolean {
   const request = (args as { request?: { key?: unknown } } | undefined)?.request
-  return request?.key === 'bookmark' || request?.key === 'saved_view'
+  return ['bookmark', 'saved_view', 'template'].includes(String(request?.key))
 }
 
 /**
@@ -126,9 +126,10 @@ function isPagesViewPropertyQuery(args: unknown): boolean {
  * mock slot, and then falling through to a fallback resolving `undefined`, is
  * exactly what #3217 was.
  *
- * The Pages view reads the space's bookmarks and saved views
- * (`query_by_property` on the `bookmark` and `saved_view` keys); it
- * answers none. A suite that asserts either stubs that query itself.
+ * The Pages view reads the space's bookmarks and saved views, and its New page
+ * dialog the templates (`query_by_property` on the `bookmark`, `saved_view` and
+ * `template` keys); it answers none. A suite that asserts one stubs that query
+ * itself.
  *
  * Everything else still goes to {@link strictInvokeFallback}.
  */
