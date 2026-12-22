@@ -316,7 +316,9 @@ async fn dispatch_restore_effects(
 /// The repair runs after the commit ([`reindex_restored_cohort_links`],
 /// [`reindex_restored_cohort_fts`]) and clears these rows once it has
 /// succeeded. Killed before that, or failed, the rows are what the sweeper
-/// runs: boot fans out again for the seed alone.
+/// runs: boot fans out again for the seed alone. The blocks that mention a
+/// restored page or tag are not seeded: their text waits for their next edit
+/// or the next full rebuild.
 ///
 /// # Errors
 /// Returns [`AppError`] if the insert fails.

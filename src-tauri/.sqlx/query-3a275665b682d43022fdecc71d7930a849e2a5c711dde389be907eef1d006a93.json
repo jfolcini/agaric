@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT c0 AS \"block_id!: String\" FROM fts_blocks_content\n               WHERE c0 IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id!: String",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": {
+          "Table": {
+            "table": "fts_blocks_content",
+            "name": "c0"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3a275665b682d43022fdecc71d7930a849e2a5c711dde389be907eef1d006a93"
+}

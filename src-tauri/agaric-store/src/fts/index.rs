@@ -18,8 +18,8 @@
 //!   delete and restore cohort fan-outs.
 //! - [`remove_fts_for_blocks`] — one batched DELETE, for a deleted cohort.
 //! - [`rebuild_fts_index_split_impl`] — full `DELETE FROM fts_blocks` up
-//!   front ([`clear_fts_index`]), then per chunk a DELETE of its ids and a
-//!   multi-row INSERT.
+//!   front ([`clear_fts_index`]), then per chunk a multi-row INSERT of the
+//!   ids that have no row: one written since the clear is a repair's.
 //!
 //! A future writer that `INSERT`s without first `DELETE`ing the existing
 //! row(s) would **silently** produce duplicate rows for a `block_id`, which
@@ -631,9 +631,19 @@ async fn rebuild_fts_index_split_impl(
             serde_json::to_string(&chunk.iter().map(|row| row.id.as_str()).collect::<Vec<_>>())?;
         let mut tx =
             crate::db::begin_immediate_logged(write_pool, "fts_rebuild_index_chunk_write").await?;
-        // A cohort repair (`reindex_fts_for_ids`) runs beside this rebuild and
-        // may have given a block its row since the clear.
-        delete_fts_rows_query(&ids_json).execute(&mut **tx).await?;
+        // A cohort repair (`reindex_fts_for_ids`) runs beside this rebuild. A
+        // row it wrote since the clear stays: it may be newer than what this
+        // rebuild read, and a later change to the block indexes it again.
+        let repaired: std::collections::HashSet<String> = sqlx::query_scalar!(
+            r#"SELECT c0 AS "block_id!: String" FROM fts_blocks_content
+               WHERE c0 IN (SELECT value FROM json_each(?))"#,
+            ids_json
+        )
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .collect();
+        to_insert.retain(|(id, _)| !repaired.contains(id));
         insert_fts_rows_tx(&mut tx, &to_insert).await?;
         tx.commit().await?;
         total += chunk.len() as u64;

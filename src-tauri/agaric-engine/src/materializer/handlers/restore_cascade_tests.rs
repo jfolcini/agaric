@@ -334,8 +334,12 @@ async fn owed_repairs(pool: &SqlitePool) -> Vec<(String, String)> {
 }
 
 async fn append_restore_of_the_page(pool: &SqlitePool) -> std::sync::Arc<OpRecord> {
+    append_restore_of(pool, PAGE_ID).await
+}
+
+async fn append_restore_of(pool: &SqlitePool, block_id: &str) -> std::sync::Arc<OpRecord> {
     let payload = OpPayload::RestoreBlock(agaric_store::op::RestoreBlockPayload {
-        block_id: BlockId::from_trusted(PAGE_ID),
+        block_id: BlockId::from_trusted(block_id),
         deleted_at_ref: DELETED_AT,
     });
     std::sync::Arc::new(
@@ -374,23 +378,26 @@ async fn a_committed_restore_owes_every_restored_block_its_search_and_link_repai
 }
 
 /// Once the repair has run, nothing is owed: a row left behind would have the
-/// sweeper index the whole cohort a second time.
+/// sweeper index the whole cohort a second time. Restoring a child brings its
+/// page back with it, as an ancestor rather than a cohort member.
 #[tokio::test]
 async fn a_restore_whose_repair_ran_owes_nothing() {
-    let (pool, _dir) = fresh_pool().await;
-    seed_deleted_subtree(&pool).await;
-    let state = fresh_loro_state();
-    seed_engine_with_deleted_subtree(&state);
-    let record = append_restore_of_the_page(&pool).await;
+    for restored in [PAGE_ID, CHILD_1] {
+        let (pool, _dir) = fresh_pool().await;
+        seed_deleted_subtree(&pool).await;
+        let state = fresh_loro_state();
+        seed_engine_with_deleted_subtree(&state);
+        let record = append_restore_of(&pool, restored).await;
 
-    super::apply_op(&pool, &record, &state).await.unwrap();
+        super::apply_op(&pool, &record, &state).await.unwrap();
 
-    assert_eq!(owed_repairs(&pool).await, Vec::new());
-    let indexed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(indexed, 4);
+        assert_eq!(owed_repairs(&pool).await, Vec::new(), "{restored}");
+        let indexed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(indexed, 4, "{restored}");
+    }
 }
 
 /// A repair that fails keeps what it owes, for the sweeper: each half its
