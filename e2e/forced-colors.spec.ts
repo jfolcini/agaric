@@ -181,7 +181,7 @@ test('a pressed formatting button stands out @editor', async ({ page }) => {
   )
 })
 
-test('a done task keeps its tick @editor @tasks', async ({ page }) => {
+test('a done task keeps its tick @editor', async ({ page }) => {
   await openPage(page, 'Getting Started')
   const block = page.getByTestId('block-static').first()
   const blockId = await block.getAttribute('data-block-id')
@@ -194,7 +194,7 @@ test('a done task keeps its tick @editor @tasks', async ({ page }) => {
 })
 
 // The badge is `aria-pressed` whenever it shows, so an outline would say nothing.
-test('a priority badge takes no outline @editor @tasks', async ({ page }) => {
+test('a priority badge takes no outline @editor', async ({ page }) => {
   await ipc(page, 'set_priority', { blockId: SEED_IDS.BLOCK_GS_1, level: '1' })
   await openPage(page, 'Getting Started')
   const badge = page.getByTestId('priority-badge').first()
