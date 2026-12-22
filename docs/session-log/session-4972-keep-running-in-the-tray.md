@@ -7,3 +7,14 @@ The issue's main trap was the Linux library: `libappindicator-sys` panics when n
 - The icon decides what closing does: the window hides only while the icon exists (`src-tauri/src/tray.rs`).
 - `tauri build` asks for an appindicator library whichever backend is on, and names it in the `.deb`. The build machines install the ayatana one, because Debian 12 and 13 no longer have `libappindicator3-1`.
 - Hiding tells the frontend first, which runs the `pagehide` handlers that save what is being typed.
+- Our plugin was called `tray` at first. Tauri has one of that name and registers it later, so ours was replaced without a word and closing still ended the app.
+- An X11 window manager places a window that comes back from hidden as a new one, so it is moved back to where it was.
+
+**Seen red**
+
+- `just falsify src-tauri/src/tray.rs 'if app.tray_by_id(TRAY_ID).is_some() =>' '=>'` with `cargo nextest run -p agaric --lib -E 'test(tray::tests)'`: `closing_without_an_icon_ends_the_app`, "the app kept running with no icon to say so".
+- The same tests with an unset switch read as on (`!= Some("0")`), and with the `store(pool, false)` after a failed icon removed: `assertion failed: !keep_running(…)` in the other two.
+- `e2e-tauri/keep-running.e2e.ts`, on a rebuilt app: the plugin called `tray` (six of the seven tests), `set_position` left out ("the window came back somewhere else"), the `today` and `capture` events not sent (no date, no dialog), `app.exit(0)` left out ("the app is still running"), `remove_tray_by_id` left out ("the icon outlived the switch").
+- Frontend: 16 single mutations in `useTray.ts`, `useKeepRunning.ts`, `KeepRunningRow.tsx` and `NotificationsTab.tsx`, each caught by the test written for it.
+
+**A trap in the spec**: a WebDriver call that lands while the page is being hidden is never answered. The spec asks X whether the window is shown; 60 rounds of close and open passed that way.
