@@ -26,8 +26,9 @@
  *
  * Tables and code fences are MULTI-LINE markdown but each stays ONE block (the
  * parser builds a single `table` / `codeBlock` node from the multi-line
- * string); the Document writer keeps a block's lines together. Anything still
- * not recognised contributes its text only.
+ * string); the Document writer keeps a block's lines together. Any other
+ * element is descended into where it holds blocks, and is inline content where
+ * it does not.
  *
  * Security: the HTML is UNTRUSTED and there is no sanitizer in the paste path,
  * so the Turndown instance must be built via {@link createInlineTurndown},
@@ -70,6 +71,18 @@ export function outlineLine(block: OutlineBlock): string {
 
 const HEADING_TAGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
 const BLOCK_CONTAINER_TAGS = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'BODY', 'HTML'])
+/** What makes an element not listed here a wrapper of blocks rather than inline content. */
+const BLOCK_SELECTOR = [
+  ...HEADING_TAGS,
+  ...BLOCK_CONTAINER_TAGS,
+  'P',
+  'UL',
+  'OL',
+  'TABLE',
+  'PRE',
+  'BLOCKQUOTE',
+  'HR',
+].join(',')
 /**
  * Executable / presentational elements whose CONTENT must never leak into a
  * block (untrusted HTML). Dropped in the DOM walk itself — `el.innerHTML` of a
@@ -328,12 +341,27 @@ function walkTaskList(
   }
 }
 
+/** `holder`, an empty element, with copies of `nodes` in it. */
+function holding(holder: Node, nodes: Iterable<Node>): Element {
+  const element = holder as Element
+  element.append(...Array.from(nodes, (node) => node.cloneNode(true)))
+  return element
+}
+
+/** `inline` for the blocks `link` holds: a block cannot sit in a link, so its text does. */
+function linkedInline(link: Element, inline: InlineToMarkdown): InlineToMarkdown {
+  return (el) =>
+    el.textContent.trim()
+      ? inline(holding(el.cloneNode(), [holding(link.cloneNode(), el.childNodes)]))
+      : inline(el)
+}
+
 /**
  * Walk the children of `parent`, appending one {@link OutlineBlock} per
- * recognised block-level element at the given `depth`. Unrecognised inline-ish
- * containers (`div`/`section`/…) are descended into so their block children are
- * still found; bare inline content directly under such a container is collected
- * into a single paragraph block.
+ * recognised block-level element at the given `depth`. A container
+ * (`div`/`section`/…), or any other element holding blocks (`<b><p>…</p></b>`),
+ * is descended into so its block children are still found; each run of inline
+ * content directly under one is a paragraph block.
  */
 function walkChildren(
   parent: ParentNode,
@@ -341,19 +369,21 @@ function walkChildren(
   inline: InlineToMarkdown,
   out: OutlineBlock[],
 ): void {
-  // Inline content sitting directly between block elements (e.g. loose text in
-  // a `<div>`) is buffered into an implicit paragraph and flushed when a real
-  // block element is hit or the container ends.
-  let inlineBuffer = ''
+  // Converted once, as one element's content: on its own an inline element
+  // would lose its mark or link, and the spaces at its edges.
+  let inlineRun: Node[] = []
   const flushInline = (): void => {
-    const md = squashWhitespace(inlineBuffer)
+    const [first] = inlineRun
+    if (first === undefined) return
+    const holder = (first.ownerDocument as Document).createElement('p')
+    const md = squashWhitespace(inline(holding(holder, inlineRun)))
     if (md.length > 0) out.push({ content: md, depth })
-    inlineBuffer = ''
+    inlineRun = []
   }
 
   for (const node of Array.from(parent.childNodes)) {
     if (node.nodeType === node.TEXT_NODE) {
-      inlineBuffer += node.textContent ?? ''
+      inlineRun.push(node)
       continue
     }
     if (node.nodeType !== node.ELEMENT_NODE) continue
@@ -434,10 +464,13 @@ function walkChildren(
       continue
     }
 
-    // Any other element (a stray inline element directly under the container,
-    // e.g. `<a>`/`<strong>`/`<span>` loose text) contributes to the buffered
-    // paragraph via its Turndown inline rendering.
-    inlineBuffer += inline(el)
+    if (el.querySelector(BLOCK_SELECTOR)) {
+      flushInline()
+      walkChildren(el, depth, tag === 'A' ? linkedInline(el, inline) : inline, out)
+      continue
+    }
+
+    inlineRun.push(el)
   }
 
   flushInline()

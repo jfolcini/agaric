@@ -86,6 +86,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { pageFootnotes } from '@/editor/footnotes'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -123,6 +124,7 @@ import {
 } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
+import { runUnmountFlush } from '@/stores/unmount-flush'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker and the template list load on first use, not boot.
@@ -490,6 +492,20 @@ export function BlockTree({
   // the block's text, then a modal writes back). The cleanup effect consumes.
   const preserveEmptyBlockIds = useRef(new Set<string>())
 
+  const isFoldedHeading = useCallback(
+    (id: string) => collapsedIds.has(id) && headingLevel(blocksById.get(id)?.content) !== null,
+    [collapsedIds, blocksById],
+  )
+
+  // A block made below a folded heading is its section's first line, so it
+  // unfolds rather than hide it.
+  const unfoldHeading = useCallback(
+    (id: string) => {
+      if (isFoldedHeading(id)) expandBlock(id)
+    },
+    [isFoldedHeading, expandBlock],
+  )
+
   // ── Block-level dialog surfaces ────────────────────────────────────
   // State and handlers for the block-history sheet, property drawer, query
   // builder, emoji picker and voice-note recorder; the mounts render in
@@ -515,7 +531,13 @@ export function BlockTree({
     openMeetingDialog,
     handleEmojiSelect,
     handleQuerySave,
-  } = useBlockDialogs({ focusedBlockId, pageStore, load, preserveEmptyBlockIds })
+  } = useBlockDialogs({
+    focusedBlockId,
+    pageStore,
+    load,
+    preserveEmptyBlockIds,
+    unfoldHeading,
+  })
 
   // ── Extracted hooks ────────────────────────────────────────────────
   const resolve = useBlockResolve()
@@ -781,24 +803,57 @@ export function BlockTree({
   // the shared `convertBlockContent`, as the `/turn` slash command does.
   const handleTurnInto = useCallback(
     async (blockId: string, blockType: BlockTypeToken, calloutType?: string) => {
+      const editorHere = () => {
+        const editor = rovingEditorRef.current
+        return editor?.activeBlockId === blockId ? editor : null
+      }
       // The context menu opens without flushing (its data-editor-portal
       // suppresses the blur persist), so the store content of a focused block can
       // lag live typing. Flush the mounted editor first so the conversion reads
-      // the live text, and remount with the converted content after, or the
-      // still-mounted editor keeps the old doc and its next blur overwrites the
-      // conversion.
-      const isLive = rovingEditorRef.current?.activeBlockId === blockId
-      if (isLive) handleFlush()
+      // the live text.
+      const editor = editorHere()
+      // In this order: `unmount()` clears the other two.
+      const left = editor && {
+        loaded: editor.originalMarkdown,
+        stored: editor.storedMarkdown,
+        typed: editor.unmount(),
+      }
+      const flushed =
+        left && left.typed !== null
+          ? runUnmountFlush({
+              blockId,
+              loaded: left.loaded,
+              changed: left.typed,
+              base: left.stored,
+              edit,
+              splitBlock,
+              rootParentId,
+              pageStore,
+            }).outcome
+          : undefined
       const current = pageStore.getState().blocksById.get(blockId)
       if (!current) return
-      const newContent = convertBlockContent(current.content ?? '', blockType, calloutType)
+      const text = current.content ?? ''
+      const newContent = convertBlockContent(text, blockType, calloutType)
       // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
       // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const ok = await pageStore.getState().edit(blockId, newContent)
-      if (!ok) return
-      if (isLive) rovingEditorRef.current?.mount(blockId, newContent)
+      const written = edit(blockId, newContent)
+      // Not once the write answers: what is typed meanwhile would be lost, and
+      // the editor may be on another block by then.
+      editor?.mount(blockId, newContent)
+      if (!(await written)) {
+        const unsaved = (await flushed) === false ? left : null
+        const live = editorHere()
+        if (!live) return
+        // What was typed on top of the converted text stays, the conversion with it.
+        const untouched = live.getMarkdown() === serialize(parse(newContent))
+        if (untouched) live.mount(blockId, unsaved?.typed ?? text)
+        // Against the text the backend holds, so the next leave writes the rest.
+        live.markCommitted(unsaved?.stored ?? text)
+        return
+      }
       // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
       // for the two list targets, cleared for every other target, so converting
       // a styled block away from a list does not leave it flagged as one. See
@@ -817,7 +872,7 @@ export function BlockTree({
       if (style !== 'none') await clearTaskStates(pageStore, [blockId])
       await load()
     },
-    [pageStore, load, handleFlush, t],
+    [pageStore, load, edit, splitBlock, rootParentId, t],
   )
 
   // Duplicate a block and its subtree, inserting the copy right after the
@@ -970,11 +1025,6 @@ export function BlockTree({
         logger.warn('BlockTree', 'Failed to delete draft on discard', { blockId }, err)
       })
   }, [])
-
-  const isFoldedHeading = useCallback(
-    (id: string) => collapsedIds.has(id) && headingLevel(blocksById.get(id)?.content) !== null,
-    [collapsedIds, blocksById],
-  )
 
   // A move steps over a folded heading and its section, and a folded
   // heading's move carries its section, as their drags do (`foldedMove`).
@@ -1140,12 +1190,10 @@ export function BlockTree({
     t,
   })
 
-  // Enter on a folded heading unfolds its section, so the block Enter makes is
-  // the section's first line, not hidden in it.
   const handleEnter = useCallback(() => {
-    if (focusedBlockId !== null && isFoldedHeading(focusedBlockId)) expandBlock(focusedBlockId)
+    if (focusedBlockId !== null) unfoldHeading(focusedBlockId)
     return handleEnterSave()
-  }, [focusedBlockId, isFoldedHeading, expandBlock, handleEnterSave])
+  }, [focusedBlockId, unfoldHeading, handleEnterSave])
 
   // ── Multi-selection handler (Ctrl+Click / Shift+Click) ──────────────
   const handleSelect = useCallback(

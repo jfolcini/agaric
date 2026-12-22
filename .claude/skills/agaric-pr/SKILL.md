@@ -63,7 +63,7 @@ One log per PR, written when you commit it, in the shape [session-log](reference
 
 ## Open the PR
 
-Open it ready for review: `gh api repos/jfolcini/agaric/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@<path>`. The body says `Closes #N` only when the PR finishes the issue; partial work says `Refs #N` and leaves a status comment on the issue. GitHub ignores negation, so "not `Closes #N`" still closes it. Write the body to the path `scripts/scratch-file.sh new pr-body` prints and pass that literal path: the scratchpad is shared by every agent in the session, so a generic name or a path found again with `ls -t` can ship another PR's body. Replace a wrong body at once: `gh api -X PATCH repos/jfolcini/agaric/pulls/<n> -F body=@<path>`.
+Open it ready for review, never as a draft, even where a cloud session's own defaults say draft: the reviewer skips a draft and `just merge-ready` fails it. `gh api repos/jfolcini/agaric/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@<path>`. The body says `Closes #N` only when the PR finishes the issue; partial work says `Refs #N` and leaves a status comment on the issue. GitHub ignores negation, so "not `Closes #N`" still closes it. Write the body to the path `scripts/scratch-file.sh new pr-body` prints and pass that literal path: the scratchpad is shared by every agent in the session, so a generic name or a path found again with `ls -t` can ship another PR's body. Replace a wrong body at once: `gh api -X PATCH repos/jfolcini/agaric/pulls/<n> -F body=@<path>`.
 
 ## The reviewer bot's notes
 
@@ -73,7 +73,7 @@ After each push that answers the bot, add the `re-review` label (`gh api repos/j
 
 ## Merge
 
-Merging is this workflow's step; the ruleset needs no human approval, only agaric-reviewer's approval on the head.
+Merge every PR you opened as soon as it is ready, without asking the maintainer: the ruleset needs no human approval, only agaric-reviewer's approval on the head, and a Markdown-only diff, which the reviewer skips, needs none.
 
 1. `just merge-ready <pr>` passes; read CI through it.
 2. `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head it checked>`, so a push after the check is refused instead of merged unseen.
