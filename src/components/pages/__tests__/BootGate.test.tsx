@@ -127,6 +127,8 @@ describe('BootGate', () => {
         vi.advanceTimersByTime(1_000)
         useBootStore.setState({ state: 'error', error: 'database is locked' })
       })
+      // The start that ended leaves no timer to fire after it.
+      expect(vi.getTimerCount()).toBe(0)
       act(() => {
         vi.advanceTimersByTime(3_000)
         useBootStore.setState({ state: 'booting', error: null })
@@ -137,6 +139,15 @@ describe('BootGate', () => {
         vi.advanceTimersByTime(3_000)
       })
       expect(screen.getByRole('status')).toHaveTextContent('Getting your notes ready')
+
+      // The same after a start that was slow before it failed.
+      act(() => {
+        useBootStore.setState({ state: 'error', error: 'database is locked' })
+      })
+      act(() => {
+        useBootStore.setState({ state: 'booting', error: null })
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Starting Agaric')
     } finally {
       vi.useRealTimers()
     }

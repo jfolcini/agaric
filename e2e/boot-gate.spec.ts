@@ -14,9 +14,9 @@ const FAULT = 'database is locked'
 /** What Tauri answers a command with while `setup` has not registered its state. */
 const BACKEND_STARTING =
   'state not managed for field `pool` on command `list_spaces`. You must call `.manage()` before using this command'
-/** `vault_too_old_refusal` (`src-tauri/src/db/pool.rs`) on a phone, as the command hands it over. */
+/** `vault_too_old_refusal` (`src-tauri/src/db/pool.rs`) on a phone, as `setup_app` keeps it for the command. */
 const TOO_OLD =
-  "Invalid operation: This vault's database is at version 47: it was last opened by Agaric 0.4.0 or older, or by an update to 0.5.0 that did not finish. This version of Agaric cannot upgrade it without losing its properties, tags and attachments. A phone cannot go back to Agaric 0.5.0 to upgrade it. If this phone is paired with another device that has your notes, uninstall Agaric, install it again and pair the two again: the notes come back from the other device, without what this phone had not synced. If this phone was never paired, do not uninstall Agaric or clear its storage: either deletes your notes. The vault was not changed."
+  "Invalid operation: This vault's database is at version 47: it was last opened by Agaric 0.4.0 or older, or by an update to 0.5.0 that did not finish. This version of Agaric cannot upgrade it without losing its properties, tags and attachments. A phone cannot go back to Agaric 0.5.0 to upgrade it. If this phone is paired with another device that has your notes, uninstall Agaric, install it again and pair the two again: the notes come back from the other device, without what this phone had not synced. If this phone was never paired, do not uninstall Agaric or clear its storage: either deletes your notes. The vault was not changed.\n\nRetry will show this again. To start Agaric again, remove it from the recent apps and open it."
 
 declare global {
   interface Window {
@@ -121,7 +121,7 @@ test('a slow start says the notes are being made ready, then opens on the saved 
 })
 
 test.describe('A backend that could not start, on a phone @boot @mobile', () => {
-  test.use({ viewport: { width: 412, height: 915 } })
+  test.use({ viewport: { width: 360, height: 640 } })
 
   test('the gate shows the reason the backend gave, and what a phone can do about it', async ({
     page,
@@ -134,7 +134,15 @@ test.describe('A backend that could not start, on a phone @boot @mobile', () => 
 
     const gate = page.getByRole('alert').filter({ hasText: 'Failed to start' })
     await expect(gate).toContainText('If this phone was never paired, do not uninstall Agaric')
+    await expect(gate).toContainText('To start Agaric again, remove it from the recent apps')
     await expect(gate).not.toContainText('Invalid operation')
     await expectNoHorizontalOverflow(page)
+
+    // With the details open the screen is taller than the phone: its top stays in reach.
+    await gate.getByRole('button', { name: 'Show details', exact: true }).click()
+    await expect(page.getByTestId('boot-diagnostics')).toBeVisible()
+    const heading = gate.getByRole('heading', { name: 'Failed to start', exact: true })
+    await heading.scrollIntoViewIfNeeded()
+    await expect(heading).toBeInViewport()
   })
 })

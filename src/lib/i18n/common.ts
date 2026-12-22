@@ -54,7 +54,7 @@ export const common: Record<string, string> = {
   // Translators: error message on the BootGate startup-error screen, under "Failed to start".
   // A space is a separate set of pages, such as "Personal" or "Work".
   // Generic fallback shown on the BootGate error screen when
-  // `refreshAvailableSpaces()` hard-fails during boot (no prior snapshot)
+  // `refreshAvailableSpaces()` hard-fails during boot (no space list loaded)
   // and the caught value carries no readable message of its own.
   'boot.spacesLoadFailed': 'Could not load your spaces. Check your connection and try again.',
 

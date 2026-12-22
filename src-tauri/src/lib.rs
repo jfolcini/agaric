@@ -3393,13 +3393,17 @@ fn boot_failure_details(error: &dyn std::fmt::Display) -> String {
 }
 
 /// Keep why [`boot`] failed for the web view to ask for (`get_boot_failure`),
-/// where the start screen shows it.
+/// where the start screen shows it. That screen's *Retry* asks this process,
+/// which starts only once, so the text says how to start again.
 fn keep_boot_failure_for_the_web_view<R: tauri::Runtime>(
     app: &tauri::App<R>,
     error: &dyn std::fmt::Display,
 ) {
     use tauri::Manager;
-    app.manage(commands::recovery::BootFailure(error.to_string()));
+    app.manage(commands::recovery::BootFailure(format!(
+        "{error}\n\nRetry will show this again. To start Agaric again, remove it from the \
+         recent apps and open it."
+    )));
 }
 
 /// The Tauri `setup` hook: run [`boot`] and turn any failure into a native
@@ -3418,6 +3422,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         // it: the app closed as it opened, with the reason only in logcat.
         // Its web view is already up and its commands already answer, so
         // the window stays, with no vault state, and shows the reason.
+        // No host test reaches this arm: `cfg!(mobile)` is false there.
         if cfg!(mobile) {
             keep_boot_failure_for_the_web_view(app, &e);
             return Ok(());
@@ -4321,7 +4326,10 @@ mod boot_path_tests {
             crate::commands::get_boot_failure(app.handle().clone())
                 .unwrap()
                 .as_deref(),
-            Some("IO error: the disk is gone")
+            Some(
+                "IO error: the disk is gone\n\nRetry will show this again. To start Agaric \
+                 again, remove it from the recent apps and open it."
+            )
         );
     }
 
