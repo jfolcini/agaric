@@ -241,6 +241,7 @@ mod purge_derived_tables_tests {
         drop(conn);
 
         // GC must NOT unlink the file: block B's row still references it.
+        crate::materializer::handlers::age_past_reap_window(&dir.path().join(rel));
         crate::materializer::handlers::cleanup_orphaned_attachments(&pool, None, dir.path())
             .await
             .expect("gc");

@@ -2897,6 +2897,8 @@ async fn shared_blob_fixture() -> SharedBlobFixture {
         .into_iter()
         .find(|path| path != &canonical_rel)
         .expect("one generated path must be the unreferenced duplicate");
+    // Old enough that the GC takes an unreferenced one as an orphan.
+    agaric_lib::materializer::age_past_reap_window(&attachment_dir);
 
     soft_delete::cascade_soft_delete(&pool, &mat, DEV, "DOOMBLK")
         .await
@@ -3056,6 +3058,8 @@ async fn purge_block_reclaims_genuinely_unreferenced_attachment_bytes() {
     )
     .await
     .unwrap();
+
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join(&attachment.fs_path));
 
     // Soft-delete then purge (purge requires a prior soft-delete).
     soft_delete::cascade_soft_delete(&pool, &mat, DEV, "PURGEATT")
@@ -6132,6 +6136,7 @@ async fn delete_attachment_removes_row() {
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join("attachments"));
     agaric_lib::materializer::cleanup_orphaned_attachments(&pool, None, app_data_dir)
         .await
         .unwrap();
@@ -6218,6 +6223,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join("attachments"));
     agaric_lib::materializer::cleanup_orphaned_attachments(&pool, None, app_data_dir)
         .await
         .unwrap();
@@ -7288,6 +7294,7 @@ async fn add_attachment_with_bytes_dedups_identical_bytes_1993() {
 
     // Run GC → the unreferenced redundant duplicate is reclaimed race-free,
     // leaving exactly one file for the shared bytes.
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join("attachments"));
     agaric_lib::materializer::cleanup_orphaned_attachments(&pool, None, app_data_dir)
         .await
         .unwrap();
@@ -7301,6 +7308,70 @@ async fn add_attachment_with_bytes_dedups_identical_bytes_1993() {
         read_attachment_inner(&pool, app_data_dir, row_a.id.clone())
             .await
             .unwrap(),
+        bytes
+    );
+
+    mat.shutdown();
+}
+
+/// Bytes whose stored file was lost are stored again when they are re-added:
+/// the new row names a file that is on disk, and the blob mapping follows it,
+/// so the fresh copy is referenced and a GC pass keeps it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn re_adding_bytes_whose_stored_file_is_gone_stores_them_again() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let app_data_dir = _dir.path();
+
+    let block = create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "a".into(),
+        None,
+        Some(1),
+    )
+    .await
+    .unwrap();
+    let bytes: Vec<u8> = b"bytes whose first copy goes missing".to_vec();
+    let add = || {
+        add_attachment_with_bytes_inner(
+            &pool,
+            DEV,
+            &mat,
+            app_data_dir,
+            block.id.clone(),
+            "x.bin".into(),
+            "application/zip".into(),
+            bytes.clone(),
+        )
+    };
+
+    let lost = add().await.expect("first add succeeds");
+    std::fs::remove_file(app_data_dir.join(&lost.fs_path)).unwrap();
+    let again = add().await.expect("re-adding the bytes succeeds");
+
+    assert_eq!(
+        read_attachment_inner(&pool, app_data_dir, again.id.clone())
+            .await
+            .expect("the re-added attachment reads back"),
+        bytes
+    );
+    let mapped: String = sqlx::query_scalar("SELECT on_disk_path FROM attachment_blobs")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(mapped, again.fs_path, "the mapping follows the fresh copy");
+
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join("attachments"));
+    agaric_lib::materializer::cleanup_orphaned_attachments(&pool, None, app_data_dir)
+        .await
+        .unwrap();
+    assert_eq!(
+        read_attachment_inner(&pool, app_data_dir, again.id.clone())
+            .await
+            .expect("the fresh copy survives a GC pass"),
         bytes
     );
 
@@ -7396,6 +7467,7 @@ async fn delete_attachment_keeps_shared_blob_1993() {
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
+    agaric_lib::materializer::age_past_reap_window(&app_data_dir.join("attachments"));
     agaric_lib::materializer::cleanup_orphaned_attachments(&pool, None, app_data_dir)
         .await
         .unwrap();

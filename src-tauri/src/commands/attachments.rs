@@ -178,6 +178,7 @@ async fn persist_attachment(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
+    app_data_dir: &Path,
     block_id: BlockId,
     filename: String,
     mime_type: String,
@@ -193,6 +194,7 @@ async fn persist_attachment(
         &mut tx,
         materializer,
         device_id,
+        app_data_dir,
         block_id,
         StoredBytes {
             filename,
@@ -241,6 +243,7 @@ pub(crate) async fn persist_attachment_in_tx(
     tx: &mut CommandTx,
     materializer: &Materializer,
     device_id: &str,
+    app_data_dir: &Path,
     block_id: BlockId,
     stored: StoredBytes,
 ) -> Result<AttachmentRow, AppError> {
@@ -269,7 +272,8 @@ pub(crate) async fn persist_attachment_in_tx(
         )));
     }
 
-    let row_fs_path = resolve_attachment_blob(tx, &fs_path, size_bytes, &content_hash, now).await?;
+    let row_fs_path =
+        resolve_attachment_blob(tx, app_data_dir, &fs_path, size_bytes, &content_hash, now).await?;
 
     // `fs_path` is the canonical blob path (which may differ from the
     // supplied path on a dedup reuse), so every read/sync path resolves the
@@ -310,6 +314,11 @@ pub(crate) async fn persist_attachment_in_tx(
 /// commit). Otherwise this is the first copy of these bytes — create the blob
 /// row pointing at the supplied `fs_path`.
 ///
+/// A blob row whose file is gone or cut short does not count as existing: the
+/// row would name bytes that are not there, and the copy just written, being
+/// unreferenced, would go to the GC. The mapping moves to the supplied
+/// `fs_path` instead, which is what makes re-attaching a lost file repair it.
+///
 /// Returns the path the attachment row will store.
 ///
 /// The bytes left redundant by a reuse are deliberately NOT reported back for
@@ -323,32 +332,33 @@ pub(crate) async fn persist_attachment_in_tx(
 /// referenced-path membership test and unlink are colocated).
 async fn resolve_attachment_blob(
     tx: &mut CommandTx,
+    app_data_dir: &Path,
     fs_path: &str,
     size_bytes: i64,
     content_hash: &str,
     now: i64,
 ) -> Result<String, AppError> {
-    let existing_blob = sqlx::query_scalar!(
-        "SELECT on_disk_path FROM attachment_blobs WHERE content_hash = ?",
-        content_hash
-    )
-    .fetch_optional(&mut ***tx)
-    .await?;
-
     // Reuse the canonical blob file. When it differs from `fs_path` the
     // just-written duplicate is now redundant and is left to the GC (see this
     // function's doc comment); when it is the same path (a re-add of the exact
     // same `fs_path`) there is nothing redundant. Both answer with the
     // canonical path.
-    if let Some(canonical) = existing_blob {
+    if let Some(canonical) =
+        agaric_sync::sync_files::local_blob_path_if_present(&mut ***tx, app_data_dir, content_hash)
+            .await
+    {
         return Ok(canonical);
     }
 
-    // First copy of these bytes — register the blob owning them.
+    // First whole copy of these bytes — register the blob owning them.
     sqlx::query!(
         "INSERT INTO attachment_blobs \
          (content_hash, on_disk_path, size_bytes, created_at) \
-         VALUES (?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?) \
+         ON CONFLICT(content_hash) DO UPDATE SET \
+           on_disk_path = excluded.on_disk_path, \
+           size_bytes   = excluded.size_bytes, \
+           created_at   = excluded.created_at",
         content_hash,
         fs_path,
         size_bytes,
@@ -591,6 +601,7 @@ pub async fn add_attachment_with_bytes_inner(
         pool,
         device_id,
         materializer,
+        app_data_dir,
         block_id,
         filename,
         mime_type,

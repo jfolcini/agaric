@@ -1058,218 +1058,6 @@ async fn protocol_empty_transfer_when_no_missing_files() {
     assert_eq!(sender_stats.bytes_sent, 0);
 }
 
-/// Hash mismatch must NOT ACK and must surface an Err so the
-/// daemon closes the connection and retries on the next cycle. The
-/// receiver writes nothing to disk.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn protocol_hash_mismatch_no_ack_returns_err() {
-    let initiator_dir = TempDir::new().unwrap();
-    let initiator_pool = init_pool(&initiator_dir.path().join("test.db"))
-        .await
-        .unwrap();
-
-    let file_data = b"the actual file content";
-    let wrong_hash = "0".repeat(64); // deliberately wrong
-
-    // Initiator has the attachment record but NOT the file on disk
-    insert_test_attachment(
-        &initiator_pool,
-        "ATT01",
-        "attachments/photo.jpg",
-        i64::try_from(file_data.len()).expect("invariant: test fixture file size fits in i64"),
-    )
-    .await;
-
-    let mut pair = quic_pair().await;
-
-    let (client, server) = (&mut pair.client, &mut pair.server);
-
-    // Responder side: manually drive the protocol with a bad hash and
-    // assert that no FileReceived ACK is delivered before the
-    // receiver gives up on the transfer.
-    let server_side = async move {
-        // 1. Receive FileRequest
-        let msg = recv_sync_message(&mut server.recv).await.unwrap();
-        match msg {
-            SyncMessage::FileRequest { attachment_ids } => {
-                assert_eq!(attachment_ids, vec!["ATT01".to_string()]);
-            }
-            other => panic!("expected FileRequest, got {other:?}"),
-        }
-
-        // 2. Send FileOffer with WRONG blake3_hash
-        send_sync_message(
-            &mut server.send,
-            &SyncMessage::FileOffer {
-                attachment_id: "ATT01".into(),
-                size_bytes: u64::try_from(file_data.len())
-                    .expect("invariant: test fixture file size fits in u64"),
-                blake3_hash: wrong_hash,
-                content_hash: None,
-            },
-        )
-        .await
-        .unwrap();
-
-        // 3. Send the payload. The offer told the peer exactly how many
-        //    bytes to expect, so the count must match it exactly.
-        send_bulk(
-            &mut server.send,
-            &file_data[..],
-            u64::try_from(file_data.len()).expect("test fixture size fits in u64"),
-            |_| {},
-        )
-        .await
-        .unwrap();
-
-        // 4. Confirm we never receive a FileReceived ACK — the receiver
-        //    must abandon the transfer instead (or we'll time out).
-        let ack: Result<SyncMessage, _> = tokio::time::timeout(
-            std::time::Duration::from_millis(500),
-            recv_sync_message(&mut server.recv),
-        )
-        .await
-        .unwrap_or_else(|_| Err(AppError::InvalidOperation("recv timed out".into())));
-        assert!(
-            !matches!(ack, Ok(SyncMessage::FileReceived { .. })),
-            "receiver must NOT send FileReceived ACK on hash mismatch (got {ack:?})"
-        );
-    };
-
-    let cancel_init = AtomicBool::new(false);
-    let ((), initiator_result) = tokio::join!(
-        server_side,
-        request_and_receive_files(
-            &mut client.send,
-            &mut client.recv,
-            &initiator_pool,
-            initiator_dir.path(),
-            &cancel_init,
-            None,
-        ),
-    );
-
-    // Receiver returns Err so the daemon's `try_sync_with_peer`
-    // records a failure and reconnects.
-    assert!(
-        initiator_result.is_err(),
-        "hash mismatch must surface as Err, got Ok"
-    );
-    let err = initiator_result.unwrap_err();
-    let err_str = err.to_string();
-    assert!(
-        err_str.to_lowercase().contains("hash"),
-        "expected hash-mismatch error, got: {err_str}"
-    );
-
-    // File must NOT have been written.
-    assert!(
-        !initiator_dir.path().join("attachments/photo.jpg").exists(),
-        "corrupt file must not be written to disk"
-    );
-}
-
-/// A `FileOffer` whose `size_bytes` disagrees with the local
-/// `attachments.size_bytes` row must be rejected without an ACK.
-/// The function returns `Err` and no file is written to disk.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn protocol_size_mismatch_no_ack_returns_err() {
-    let initiator_dir = TempDir::new().unwrap();
-    let initiator_pool = init_pool(&initiator_dir.path().join("test.db"))
-        .await
-        .unwrap();
-
-    // Local DB says the attachment is 100 bytes — peer will lie and
-    // say 200 bytes (a sender-side bug — `u32` truncation regression).
-    let stored_size: i64 = 100;
-    insert_test_attachment(
-        &initiator_pool,
-        "ATT_SIZE",
-        "attachments/sizecheck.bin",
-        stored_size,
-    )
-    .await;
-
-    let mut pair = quic_pair().await;
-
-    let (client, server) = (&mut pair.client, &mut pair.server);
-
-    let server_side = async move {
-        let msg = recv_sync_message(&mut server.recv).await.unwrap();
-        match msg {
-            SyncMessage::FileRequest { attachment_ids } => {
-                assert_eq!(attachment_ids, vec!["ATT_SIZE".to_string()]);
-            }
-            other => panic!("expected FileRequest, got {other:?}"),
-        }
-
-        // Lie about the size — DB has 100 bytes, peer claims 200.
-        // Hash is correct for the (truthful) bytes but it doesn't
-        // matter because the size check rejects the offer first.
-        //
-        // Note the bytes are never put on the wire: the receiver rejects
-        // the offer before reading a single one of them. Under QUIC that
-        // over-sized announcement would *also* be refused by `recv_bulk`
-        // (200 > the row's 100-byte cap), but the cross-check below the
-        // offer parse gets there first, which is what this test pins.
-        let bytes = vec![0xAAu8; 200];
-        let hash = blake3::hash(&bytes).to_hex().to_string();
-        send_sync_message(
-            &mut server.send,
-            &SyncMessage::FileOffer {
-                attachment_id: "ATT_SIZE".into(),
-                size_bytes: 200,
-                blake3_hash: hash,
-                content_hash: None,
-            },
-        )
-        .await
-        .unwrap();
-
-        // Confirm no ACK arrives — the receiver returns Err before
-        // touching the stream.
-        let ack: Result<SyncMessage, _> = tokio::time::timeout(
-            std::time::Duration::from_millis(500),
-            recv_sync_message(&mut server.recv),
-        )
-        .await
-        .unwrap_or_else(|_| Err(AppError::InvalidOperation("recv timed out".into())));
-        assert!(
-            !matches!(ack, Ok(SyncMessage::FileReceived { .. })),
-            "receiver must NOT send FileReceived ACK on size mismatch (got {ack:?})"
-        );
-    };
-
-    let cancel_init = AtomicBool::new(false);
-    let ((), initiator_result) = tokio::join!(
-        server_side,
-        request_and_receive_files(
-            &mut client.send,
-            &mut client.recv,
-            &initiator_pool,
-            initiator_dir.path(),
-            &cancel_init,
-            None,
-        ),
-    );
-
-    let err = initiator_result.expect_err(" must return Err on size mismatch");
-    let msg = err.to_string();
-    assert!(
-        msg.contains("file_offer.size_mismatch"),
-        "error message should be tagged file_offer.size_mismatch, got {msg}"
-    );
-
-    // File must NOT have been written.
-    assert!(
-        !initiator_dir
-            .path()
-            .join("attachments/sizecheck.bin")
-            .exists(),
-        "rejected size-mismatched file must not be written to disk"
-    );
-}
-
 // ── An offer is held to the hash the attachment was added with ──
 
 /// A row naming the hash of `bytes`, as a peer's row does once the add op
@@ -1362,36 +1150,6 @@ async fn offer_file_5608(
     (result, acked)
 }
 
-/// Bytes the sender hashed fresh but that are not the bytes the attachment was
-/// added with (a same-size corruption on a sender whose row had no hash yet)
-/// are refused before anything is written, and not ACKed.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_offer_of_other_bytes_than_the_add_is_refused_5608() {
-    let dir = TempDir::new().unwrap();
-    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
-    insert_attachment_added_with(
-        &pool,
-        "ATT_H",
-        "attachments/h.bin",
-        b"the bytes that were added!",
-    )
-    .await;
-
-    let (result, acked) =
-        offer_file_5608(&pool, dir.path(), "ATT_H", b"other bytes of that length").await;
-
-    let err = result.expect_err("bytes other than the added ones must be refused");
-    assert!(
-        err.to_string().contains("file_offer.hash_mismatch"),
-        "the refusal names the hash mismatch, got {err}"
-    );
-    assert!(!acked, "a refused offer is not ACKed");
-    assert!(
-        !dir.path().join("attachments/h.bin").exists(),
-        "nothing is written for a refused offer"
-    );
-}
-
 /// The refusal comes before the content-addressed link: a blob this device
 /// holds under the OFFERED hash is not linked to a row added with other bytes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1418,8 +1176,11 @@ async fn an_offer_of_other_bytes_is_not_linked_to_a_blob_held_under_its_hash_560
 
     let (result, acked) = offer_file_5608(&pool, dir.path(), "ATT_H", other).await;
 
-    assert!(result.is_err(), "the mismatch is refused, got {result:?}");
-    assert!(!acked, "a refused offer is not ACKed");
+    assert_eq!(
+        result.expect("a refused offer is skipped").files_received,
+        0
+    );
+    assert!(acked, "a skipped offer is ACKed, so the sender moves on");
     let fs_path: String = sqlx::query_scalar("SELECT fs_path FROM attachments WHERE id = 'ATT_H'")
         .fetch_one(&pool)
         .await
@@ -1449,6 +1210,193 @@ async fn an_offer_of_the_added_bytes_is_accepted_5608() {
         std::fs::read(dir.path().join("attachments/h.bin")).unwrap(),
         added
     );
+}
+
+// ── A refused offer is skipped, and the round's later files still arrive ──
+
+/// Offer `refused` for `ATT_BAD` (its announced hash, then its bytes), then
+/// `good` truthfully for `ATT_GOOD`, through the production receive loop.
+/// Returns the receiver's result and how many offers it ACKed.
+async fn offer_refused_then_good(
+    pool: &SqlitePool,
+    app_data_dir: &std::path::Path,
+    refused: (String, &[u8]),
+    good: &[u8],
+) -> (Result<FileTransferStats, AppError>, u32) {
+    let mut pair = quic_pair().await;
+    let (client, server) = (&mut pair.client, &mut pair.server);
+    let (refused_hash, refused_bytes) = (refused.0, refused.1.to_vec());
+    let offers = [
+        ("ATT_BAD", refused_hash, refused_bytes),
+        (
+            "ATT_GOOD",
+            blake3::hash(good).to_hex().to_string(),
+            good.to_vec(),
+        ),
+    ];
+    let (receiver_done, mut receiver_done_rx) = tokio::sync::oneshot::channel::<()>();
+    let sender = async move {
+        let request = recv_sync_message(&mut server.recv).await.unwrap();
+        let SyncMessage::FileRequest { mut attachment_ids } = request else {
+            panic!("the receiver asks for its missing files first, got {request:?}");
+        };
+        attachment_ids.sort();
+        assert_eq!(attachment_ids, ["ATT_BAD", "ATT_GOOD"]);
+
+        let mut acked = 0;
+        for (attachment_id, hash, payload) in offers {
+            let size = u64::try_from(payload.len()).unwrap();
+            send_sync_message(
+                &mut server.send,
+                &SyncMessage::FileOffer {
+                    attachment_id: attachment_id.into(),
+                    size_bytes: size,
+                    blake3_hash: hash.clone(),
+                    content_hash: Some(hash),
+                },
+            )
+            .await
+            .unwrap();
+            send_bulk(
+                &mut server.send,
+                std::io::Cursor::new(payload),
+                size,
+                |_| {},
+            )
+            .await
+            .unwrap();
+            // The receiver ACKs this offer or ends the file phase; its end,
+            // not a clock, closes the wait.
+            let reply = tokio::select! {
+                reply = recv_sync_message(&mut server.recv) => reply.ok(),
+                _ = &mut receiver_done_rx => None,
+            };
+            match reply {
+                Some(SyncMessage::FileReceived { attachment_id: id }) if id == attachment_id => {
+                    acked += 1;
+                }
+                _ => return acked,
+            }
+        }
+        send_sync_message(&mut server.send, &SyncMessage::FileTransferComplete)
+            .await
+            .unwrap();
+        acked
+    };
+    let cancel = AtomicBool::new(false);
+    let receiver = async {
+        let result = request_and_receive_files(
+            &mut client.send,
+            &mut client.recv,
+            pool,
+            app_data_dir,
+            &cancel,
+            None,
+        )
+        .await;
+        let _ = receiver_done.send(());
+        result
+    };
+    let (acked, result) = tokio::join!(sender, receiver);
+    (result, acked)
+}
+
+/// The outcome every refusal must have: the refused file is ACKed so the
+/// sender moves on, nothing is written for it, and the file after it lands.
+fn assert_refused_file_skipped_and_good_file_received(
+    app_data_dir: &std::path::Path,
+    outcome: (Result<FileTransferStats, AppError>, u32),
+    good: &[u8],
+) {
+    let (result, acked) = outcome;
+    let stats = result.expect("one refused file must not end the file phase");
+    assert_eq!(acked, 2, "both offers are ACKed, so the sender moves on");
+    assert_eq!(stats.files_received, 1, "only the good file is counted");
+    assert_eq!(stats.bytes_received, u64::try_from(good.len()).unwrap());
+    assert_eq!(
+        std::fs::read(app_data_dir.join("attachments/good.bin")).unwrap(),
+        good
+    );
+    assert!(
+        !app_data_dir.join("attachments/bad.bin").exists(),
+        "nothing is written for the refused file"
+    );
+}
+
+const GOOD_BYTES: &[u8] = b"the file after the bad one in the round";
+
+/// A sender whose copy changed since the add (hashed fresh, so the offer names
+/// other bytes than the row) is refused, and the next file still arrives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_offer_of_other_bytes_does_not_block_the_files_after_it() {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    insert_attachment_added_with(
+        &pool,
+        "ATT_BAD",
+        "attachments/bad.bin",
+        b"the bytes that were added!",
+    )
+    .await;
+    insert_attachment_added_with(&pool, "ATT_GOOD", "attachments/good.bin", GOOD_BYTES).await;
+
+    let other = b"other bytes of that length";
+    let outcome = offer_refused_then_good(
+        &pool,
+        dir.path(),
+        (blake3::hash(other).to_hex().to_string(), other),
+        GOOD_BYTES,
+    )
+    .await;
+
+    assert_refused_file_skipped_and_good_file_received(dir.path(), outcome, GOOD_BYTES);
+}
+
+/// A sender whose copy is a different length than the row records is refused,
+/// and the next file still arrives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_offer_of_another_size_does_not_block_the_files_after_it() {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    // Hashless, so the offer reaches the size check.
+    insert_test_attachment(&pool, "ATT_BAD", "attachments/bad.bin", 100).await;
+    insert_attachment_added_with(&pool, "ATT_GOOD", "attachments/good.bin", GOOD_BYTES).await;
+
+    let truncated = [0xAAu8; 60];
+    let outcome = offer_refused_then_good(
+        &pool,
+        dir.path(),
+        (blake3::hash(&truncated).to_hex().to_string(), &truncated),
+        GOOD_BYTES,
+    )
+    .await;
+
+    assert_refused_file_skipped_and_good_file_received(dir.path(), outcome, GOOD_BYTES);
+}
+
+/// A sender that offers its stored hash over bytes that no longer match it (a
+/// same-size corruption) fails the commit's hash check, and the next file
+/// still arrives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bytes_that_fail_the_offered_hash_do_not_block_the_files_after_them() {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    let added = b"the bytes that were added!";
+    insert_attachment_added_with(&pool, "ATT_BAD", "attachments/bad.bin", added).await;
+    insert_attachment_added_with(&pool, "ATT_GOOD", "attachments/good.bin", GOOD_BYTES).await;
+
+    let outcome = offer_refused_then_good(
+        &pool,
+        dir.path(),
+        (
+            blake3::hash(added).to_hex().to_string(),
+            b"other bytes of that length",
+        ),
+        GOOD_BYTES,
+    )
+    .await;
+
+    assert_refused_file_skipped_and_good_file_received(dir.path(), outcome, GOOD_BYTES);
 }
 
 /// An offer for an attachment with no local DB row must NOT stall
@@ -4151,6 +4099,7 @@ async fn gc_cannot_orphan_a_live_rows_content_hash_after_a_second_path_receive_3
         .execute(&pool)
         .await
         .unwrap();
+    agaric_engine::materializer::age_past_reap_window(&dir.path().join("attachments"));
     agaric_engine::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
         .await
         .unwrap();
