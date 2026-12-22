@@ -42,7 +42,7 @@ export interface StaticBlockAttachmentsProps {
   blockId: string
   /** The block's attachments — always non-empty (StaticBlock gates on hasAttachments). */
   attachments: AttachmentRendererProps['attachments']
-  /** The attachments the block's text draws as pictures (`inlineImageIds`). */
+  /** The attachments the block's text names as pictures (`inlineImageIds`). */
   inlineImages: readonly string[]
 }
 
@@ -68,7 +68,7 @@ export function StaticBlockAttachments({
   const [imageHovered, setImageHovered] = useState(false)
   const shown = hasImageProperties
     ? attachments
-    : attachments.filter((a) => !inlineImages.includes(a.id))
+    : attachments.filter((a) => !a.mime_type.startsWith('image/') || !inlineImages.includes(a.id))
 
   // PDF viewer dialog state
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false)
