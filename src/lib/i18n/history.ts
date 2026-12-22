@@ -262,6 +262,9 @@ export const history: Record<string, string> = {
   'trash.batchRestoreConfirmTitle_one': 'Restore {{count}} item?',
   'trash.batchRestoreConfirmTitle_other': 'Restore {{count}} items?',
 
+  // Translators: under the Trash title: a line, then the button that opens the list of past edits.
+  'trash.editHistoryHint': 'Changed something rather than deleted it? See every edit.',
+  'trash.editHistoryButton': 'Edit history',
   // Translators: Screen-reader name of the whole Trash view.
   'trash.regionLabel': 'Trash',
 

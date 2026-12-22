@@ -107,6 +107,7 @@ export const editor: Record<string, string> = {
   'slash.templateInserted': 'Modelo inserido',
   'slash.templateInsertFailed': 'Não foi possível inserir o modelo',
   'slash.templatePicker': 'Selecionar modelo',
+  'slash.manageTemplates': 'Gerenciar modelos…',
   'slash.selectTemplate': 'Selecione um modelo',
   'slash.calloutFailed': 'Não foi possível inserir o destaque',
   'slash.numberedListFailed': 'Não foi possível inserir a lista numerada',

@@ -18,6 +18,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   `#` and a space at the start of a block still make a heading.
 - **Tag chip**: a tag is one chip wherever it shows (a block's text, the page header, the Tags list), tinted in the tag's colour where it has one.
   Click it to open the tag's page.
+- **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches.
 - **Managing tags**: the Tags view creates a tag (*Add tag*), and each row recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
 - **Notes on a tag**: a tag's page opens on **Notes**; **Add notes** starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.

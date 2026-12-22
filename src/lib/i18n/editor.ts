@@ -201,6 +201,8 @@ export const editor: Record<string, string> = {
   'slash.templateInserted': 'Template inserted',
   'slash.templateInsertFailed': 'Failed to insert template',
   'slash.templatePicker': 'Select template',
+  // Translators: last row of the /template picker; opens the Templates view.
+  'slash.manageTemplates': 'Manage templates…',
   'slash.selectTemplate': 'Select a template',
 
   // Translators: error toasts when a slash command or toolbar button fails to change a block.

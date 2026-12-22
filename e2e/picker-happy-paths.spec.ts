@@ -5,6 +5,7 @@ import {
   activeSuggestionList,
   expect,
   focusBlockById,
+  ipc,
   openPage,
   reopenPage,
   saveBlock,
@@ -70,6 +71,27 @@ test('[[ offers a page by an alias its title lacks, and links the page @editor',
   })
   await expect(byAlias).toBeVisible()
   await byAlias.click()
+  await expect(editor.getByTestId('block-link-chip')).toHaveText('Meetings')
+  await saveBlock(page, 'Escape')
+
+  await reopenPage(page, GETTING_STARTED)
+  await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveText('Meetings')
+})
+
+test('[[ with nothing typed lists named pages above a month of days @editor', async ({ page }) => {
+  for (let day = 1; day <= 30; day++) {
+    await ipc(page, 'create_page_in_space', {
+      parentId: null,
+      content: `2020-06-${String(day).padStart(2, '0')}`,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+  }
+  await openPage(page, GETTING_STARTED)
+  const editor = await focusBlockById(page, GS_1)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' [[', { delay: 30 })
+  const list = await pickerNamed(page, 'Page links')
+  await list.getByRole('option', { name: 'Meetings', exact: true }).click()
   await expect(editor.getByTestId('block-link-chip')).toHaveText('Meetings')
   await saveBlock(page, 'Escape')
 

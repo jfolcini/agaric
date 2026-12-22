@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { unwrap } from '@/lib/app-error'
 import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
@@ -69,7 +70,7 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): (block: BlockRow) => st
       if (resolved === null || (resolved.deleted && resolved.title === null)) {
         return t('trash.deletedPage')
       }
-      const title = resolved.title ?? t('common.untitled')
+      const title = displayPageTitle(resolved.title ?? t('common.untitled'))
       return resolved.deleted ? t('trash.deletedPageNamed', { page: title }) : title
     },
     [pageMap, t],

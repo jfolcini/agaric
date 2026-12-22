@@ -152,6 +152,8 @@ export const history: Record<string, string> = {
     '{{count}} Blöcke (samt allen mit ihnen gelöschten Unterblöcken) werden an ihrem ursprünglichen Ort wiederhergestellt.',
   'trash.batchRestoreConfirmTitle_one': '{{count}} Element wiederherstellen?',
   'trash.batchRestoreConfirmTitle_other': '{{count}} Elemente wiederherstellen?',
+  'trash.editHistoryHint': 'Etwas geändert statt gelöscht? Hier steht jede Änderung.',
+  'trash.editHistoryButton': 'Bearbeitungsverlauf',
   'trash.regionLabel': 'Papierkorb',
   'trash.filterPlaceholder': 'Gelöschte Elemente filtern (Inhalt des Stammblocks)...',
   'trash.showingCount': '{{filtered}} von {{total}} gelöschten Elementen',

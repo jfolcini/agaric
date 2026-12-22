@@ -131,7 +131,7 @@ It is a side sheet on the focused block, a bottom sheet on a phone.
 - Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type.
+- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the property of the name you typed, else the first match.
 
 ## Inline display
 

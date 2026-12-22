@@ -38,6 +38,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { displayPageTitle } from '@/lib/date-utils'
 import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
@@ -173,7 +174,7 @@ export function QuickAccessBar(): React.ReactElement | null {
               // (`max-w-[160px]`) and full namespaced paths overflow fast, so
               // a chip shows the LEAF only; the command palette's recent pages
               // list shows the full path.
-              const fullTitle = ref.title || t('recent.untitled')
+              const fullTitle = displayPageTitle(ref.title || t('recent.untitled'))
               const displayTitle = getPageDisplayName(fullTitle, 'leaf').label
               return (
                 <NewTabTarget key={ref.pageId} pageId={ref.pageId} title={ref.title} dragsPage>

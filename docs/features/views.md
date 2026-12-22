@@ -5,9 +5,8 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold).
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
-Templates is not in the sidebar: it opens from Settings › General.
-Tags and Advanced Query open from buttons in the Pages header (in its ⋮ menu in a narrow window).
-History opens from Settings › Data › *Open edit history*, or for one page from its menu.
+Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
+History opens from the *Edit history* button in the Trash, or for one page from its menu.
 Every view is space-scoped — switching the active space refreshes what each shows.
 See [spaces.md](spaces.md) for the partition model.
 
@@ -111,11 +110,12 @@ Deletes don't purge immediately — they land here.
   Every purge asks first, and so does restoring more than five items at once.
 - Each row names the page the block was deleted from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
+- **Edit history**, under the header, opens [History](#history), for something you changed rather than deleted.
 
 ## History
 
 Global operation log — every edit Agaric has applied, in reverse chronological order.
-Opened from Settings › Data › *Open edit history*.
+Opened from the Trash's *Edit history* button.
 
 - **Page history**: the page menu's *Page history* opens the view scoped to that page.
   It names the page, lists and restores that page's operations only, and *Show all pages* goes back to the whole log.
@@ -144,7 +144,7 @@ Pages marked as templates.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
 - **Create** a template from the name field and its *Create template* button beside it; *Remove template status* on a row keeps the page.
 - **Make a page a template**: the page menu's *Save as template*; *Remove template status* undoes it.
-- **Insert a template**: in any block, type `/template` and pick one.
+- **Insert a template**: in any block, type `/template` and pick one; the picker's last row, *Manage templates…*, opens this view.
   The template's blocks, with their task states, priorities, dates and properties, are added after the current block's siblings; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.

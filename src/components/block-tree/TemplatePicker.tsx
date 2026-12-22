@@ -14,6 +14,7 @@ import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { isTabKey } from '@/lib/keyboard-config/keys'
+import { useNavigationStore } from '@/stores/navigation'
 
 export interface TemplatePickerProps {
   templatePages: Array<{ id: string; content: string; preview: string | null }>
@@ -150,6 +151,16 @@ export function TemplatePicker({
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            className={menuRowVariants({ className: 'text-muted-foreground' })}
+            onClick={() => {
+              onClose()
+              useNavigationStore.getState().setView('templates')
+            }}
+          >
+            {t('slash.manageTemplates')}
+          </button>
         </ScrollArea>
       </div>
     </>

@@ -24,7 +24,9 @@ import {
   resolveStoreTitle,
   unresolvedBlockLabel,
   unresolvedTagLabel,
+  untitledOr,
 } from '@/lib/block-title'
+import { displayPageTitle } from '@/lib/date-utils'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { t as translate } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -888,12 +890,20 @@ export function useBlockResolve(): UseBlockResolveReturn {
         // BLOCK content for the `((` picker, a different surface with its
         // own truncation rules — not a page title (see `makePagePickerItem`'s
         // docblock).
-        const firstLine = blockFirstLineOr(b.content)
+        const firstLine =
+          b.block_type === 'page'
+            ? displayPageTitle(untitledOr(b.content))
+            : blockFirstLineOr(b.content)
         const label = firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine
         const parentTitle = b.parent_id
           ? cacheRef.current.get(keyFor(parentSpaceId, b.parent_id))?.title
           : undefined
-        return { id: b.id, label, icon: Hash, breadcrumb: parentTitle }
+        return {
+          id: b.id,
+          label,
+          icon: Hash,
+          breadcrumb: parentTitle && displayPageTitle(parentTitle),
+        }
       })
 
       // Populate resolve cache, gated behind the captured-space guard.

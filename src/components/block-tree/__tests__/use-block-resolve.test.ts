@@ -61,9 +61,12 @@ import {
   notifyTagRenamed,
   subscribeToNameChanges,
 } from '@/lib/name-change-bus'
+import { useNavigationStore } from '@/stores/navigation'
 import { renamePage } from '@/stores/page-rename'
+import { useRecentPagesStore } from '@/stores/recent-pages'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -1183,6 +1186,59 @@ describe('searchPages — short query (<=2 chars)', () => {
     // All 30 match "a" but capped at 20, plus possible "Create new"
     const nonCreate = items.filter((i) => !i.isCreate)
     expect(nonCreate).toHaveLength(20)
+  })
+})
+
+describe('searchPages — nothing typed', () => {
+  const page = (id: string, content: string | null) => ({ id, content })
+
+  beforeEach(() => {
+    mockedListAllPagesInSpace.mockResolvedValue([
+      page('BLANK', null),
+      page('D1', '2026-11-04'),
+      page('D2', '2026-11-05'),
+      page('D3', '2026-11-06'),
+      page('APPLE', 'Apple'),
+      page('PEAR', 'Pear'),
+      page('ZEBRA', 'Zebra'),
+    ])
+    const recent = [
+      { pageId: 'ZEBRA', title: 'Zebra' },
+      { pageId: 'GONE', title: 'Deleted since' },
+      { pageId: 'D1', title: '2026-11-04' },
+    ]
+    useRecentPagesStore.setState({ recentPagesBySpace: { SPACE_TEST: recent } })
+  })
+
+  afterEach(() => {
+    useRecentPagesStore.setState({ recentPagesBySpace: {} })
+    useNavigationStore.setState({ currentView: 'journal' })
+    useTabsStore.setState({ tabs: [{ id: '0', pageStack: [], label: '' }], activeTabIndex: 0 })
+  })
+
+  async function listed(): Promise<string[]> {
+    const { result } = renderHook(() => useBlockResolve())
+    let ids: string[] = []
+    await act(async () => {
+      ids = (await result.current.searchPages('')).map((item) => item.id)
+    })
+    return ids
+  }
+
+  it('lists the pages used last, named pages, days from the newest, then untitled ones', async () => {
+    expect(await listed()).toEqual(['ZEBRA', 'D1', 'APPLE', 'PEAR', 'D3', 'D2', 'BLANK'])
+  })
+
+  it.each([
+    ['page-editor', ['D1', 'APPLE', 'PEAR', 'ZEBRA', 'D3', 'D2', 'BLANK']],
+    ['journal', ['ZEBRA', 'D1', 'APPLE', 'PEAR', 'D3', 'D2', 'BLANK']],
+  ] as const)('leaves the tab’s page out of the first group only in %s', async (view, order) => {
+    useNavigationStore.setState({ currentView: view })
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId: 'ZEBRA', title: 'Zebra' }], label: 'Zebra' }],
+      activeTabIndex: 0,
+    })
+    expect(await listed()).toEqual(order)
   })
 })
 
@@ -3561,6 +3617,29 @@ describe('searchBlockRefs — icons', () => {
     expect(items[0]?.icon).toBeDefined()
   })
 
+  it('names a journal day as the rest of the app does, as a row and as the page above one', async () => {
+    useResolveStore.getState().set('DAY', '2026-11-04', false)
+    const row = { position: 0, deleted_at: null, todo_state: null, priority: null }
+    mockedSearchBlocks.mockResolvedValueOnce({
+      items: [
+        { ...row, id: 'DAY', block_type: 'page', content: '2026-11-04', parent_id: null },
+        { ...row, id: 'B', block_type: 'content', content: '2026-11-04', parent_id: 'DAY' },
+      ],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    const { result } = renderHook(() => useBlockResolve())
+    let items: Awaited<ReturnType<typeof result.current.searchBlockRefs>> = []
+    await act(async () => {
+      items = await result.current.searchBlockRefs('2026')
+    })
+    expect(items.map(({ label, breadcrumb }) => [label, breadcrumb])).toEqual([
+      ['Wed, Nov 4, 2026', undefined],
+      ['2026-11-04', 'Wed, Nov 4, 2026'],
+    ])
+  })
+
   it('shows parent page title as breadcrumb when available', async () => {
     // Pre-populate the resolve cache with a parent page
     useResolveStore.getState().set('PARENT_PAGE', 'My Page Title', false)
@@ -4218,16 +4297,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
       renamePage('P_Z', 'Zebra', 'SPACE_TEST')
     })
 
-    let items: Awaited<ReturnType<typeof result.current.searchPages>> = []
-    await act(async () => {
-      items = await result.current.searchPages('')
-    })
-
-    expect(items.filter((i) => !i.isCreate).map((i) => i.label)).toEqual([
-      'Untitled',
-      'Apple',
-      'Zebra',
-    ])
+    expect(result.current.pagesListRef.current.map((p) => p.id)).toEqual(['P_NULL', 'P_A', 'P_Z'])
     expect(mockedListAllPagesInSpace).toHaveBeenCalledTimes(1)
   })
 

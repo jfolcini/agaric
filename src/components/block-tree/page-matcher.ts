@@ -16,13 +16,16 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { displayPageTitle } from '@/lib/date-utils'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
 import { searchBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
+import { useNavigationStore } from '@/stores/navigation'
+import { getRecentPagesForSpace } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 // ── Strategy helpers ────────────────────────────────────────────────────
 //
@@ -260,9 +263,7 @@ async function searchPagesViaCache(
   // uses), and place real matches first unconditionally, so a placeholder row
   // can only fill a slot no real match wanted.
   //
-  // Only for a non-empty query. An empty `q` means "everything matches", and
-  // `source` is already in title-sort order with blank rows FIRST.
-  // Partitioning unconditionally would silently reorder that listing.
+  // Only for a non-empty query; an empty one lists by `orderForEmptyQuery`.
   // The blank-row comparison takes no per-row input, so it is hoisted to a
   // single value evaluated once rather than once per blank row: the
   // placeholder is recomputed per call rather than cached at module scope,
@@ -271,7 +272,7 @@ async function searchPagesViaCache(
   //
   // ONE pass over `source`, and ONE statement of the blank/non-blank branch
   // (`isBlankPageRow`, inside `partitionPageRows`).
-  let filtered = source
+  let filtered: readonly PageRow[]
   if (q) {
     const blankRowsMatch = matchesBlankRowFolded(foldForSearch(q), foldedUntitledPlaceholder())
     const { real, blank } = partitionPageRows(
@@ -280,11 +281,44 @@ async function searchPagesViaCache(
       () => blankRowsMatch,
     )
     filtered = [...matchSorter(real, q, { keys: ['title'] }), ...blank]
+  } else {
+    filtered = orderForEmptyQuery(source)
   }
   // Copy rather than hand back `pagesListRef.current`'s own objects — the
   // dispatcher and the cache seed both read these, and aliasing the ref's
   // entries would let a future consumer mutate the lazily-filled cache.
   return filtered.slice(0, 20).map((p) => ({ id: p.id, title: p.title }))
+}
+
+/**
+ * What the picker lists before anything is typed: the pages used last, then named pages by title,
+ * then days from the newest, then untitled pages. The page on screen is left out of the first
+ * group, since a link to it is the one least wanted.
+ */
+function orderForEmptyQuery(source: readonly PageRow[]): PageRow[] {
+  const onScreen =
+    useNavigationStore.getState().currentView === 'page-editor'
+      ? selectPageStack(useTabsStore.getState()).at(-1)?.pageId
+      : undefined
+  const byId = new Map(source.map((row) => [row.id, row]))
+  const recent = getRecentPagesForSpace().flatMap(({ id }) => {
+    const row = byId.get(id)
+    return row && id !== onScreen ? [row] : []
+  })
+  const recentIds = new Set(recent.map((row) => row.id))
+  const rest = source.filter((row) => !recentIds.has(row.id))
+  const { real, blank } = partitionPageRows(
+    rest,
+    () => true,
+    () => true,
+  )
+  const days = real.filter((row) => isDateFormattedPage(row.title))
+  return [
+    ...recent,
+    ...real.filter((row) => !isDateFormattedPage(row.title)),
+    ...days.toSorted((a, b) => (a.title < b.title ? 1 : -1)),
+    ...blank,
+  ]
 }
 
 /**

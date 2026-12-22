@@ -420,6 +420,16 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     seedRecentPagesStore([{ pageId: 'PAGE_R', title: 'Recent', visitedAt: '2026-05-19T00:00:00Z' }])
   }
 
+  it('names a recent journal day as the rest of the app does', async () => {
+    seedRecentPagesStore([{ pageId: 'DAY', title: '2026-11-04', visitedAt: '' }])
+    render(<CommandPalette />)
+    openPalette()
+    expect(await screen.findByTestId('palette-recent-DAY')).toHaveTextContent('Wed, Nov 4, 2026')
+    expect(screen.getByTestId('palette-recent-bookmark-DAY')).toHaveAccessibleName(
+      t('palette.bookmarkPage', { title: 'Wed, Nov 4, 2026' }),
+    )
+  })
+
   it('Tab on a focused recent row opens the action menu', async () => {
     seedRecents()
     render(<CommandPalette />)

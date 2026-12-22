@@ -4,6 +4,7 @@ import {
   activeRoleDialog,
   chooseSelectOption,
   expect,
+  expectViewLoaded,
   focusBlock,
   ipc,
   navigateToView,
@@ -76,6 +77,22 @@ async function openTemplatePicker(page: import('@playwright/test').Page) {
   await expect(dialog).toBeVisible({ timeout: 5000 })
   return dialog
 }
+
+test('the template picker leads to Templates, and what was typed stays @editor @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await focusBlock(page)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' kept words ')
+  const dialog = await openTemplatePicker(page)
+  await dialog.getByRole('button', { name: 'Manage templates…', exact: true }).click()
+  await expectViewLoaded(page, 'Templates')
+
+  await openPage(page, 'Getting Started')
+  await expect(page.getByTestId('block-static').first()).toContainText('kept words')
+})
 
 // ===========================================================================
 // 1. Save a page as template

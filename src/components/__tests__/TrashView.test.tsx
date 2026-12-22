@@ -35,8 +35,10 @@ import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
 } from '@/lib/graph-structure-events'
+import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
+import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -170,6 +172,17 @@ describe('TrashView', () => {
     expect(
       await screen.findByText(/Nothing in trash\. Deleted items will appear here\./),
     ).toBeInTheDocument()
+  })
+
+  it('leads to the edit history, with the bin empty too', async () => {
+    const user = userEvent.setup()
+    useNavigationStore.setState({ currentView: 'trash' })
+    stubInvoke({ list_trash: () => emptyPage, trash_descendant_counts: () => ({}) })
+    render(<TrashView />)
+    await screen.findByText(/Nothing in trash/)
+    expect(screen.getByText(t('trash.editHistoryHint'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('trash.editHistoryButton') }))
+    expect(useNavigationStore.getState().currentView).toBe('history')
   })
 
   // Space switching is an in-place store update (no route remount), so

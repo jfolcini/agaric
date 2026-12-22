@@ -68,13 +68,13 @@ App
 | --- | --- | --- |
 | **Journal** | Eager-mounted; dated modes use the cursor to scope content, while Stream and Agenda hide the previous/next stepper and date display. | Sidebar |
 | **Search** | Debounced + cursor-paginated FTS; filter chips for page-path globs, tags and the other filter-DSL tokens. `Ctrl+Shift+F` also focuses it (`Ctrl+F` is in-page find, not this view). | Sidebar |
-| **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Tags and Query buttons. | Sidebar |
-| **Tags** | Tag CRUD + colour picker. | Sidebar, Pages header |
+| **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Templates and Query buttons. | Sidebar |
+| **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
 | **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
-| **History** | Global op log; multi-select revert; diff toggle. | Settings › Data |
-| **Templates** | Template-tagged pages with first-block preview. | Settings › General |
+| **History** | Global op log; multi-select revert; diff toggle. | Trash |
+| **Templates** | Template-tagged pages with first-block preview. | Pages header, template picker |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |
 | **PageEditor** | Single page (title + BlockTree). Reached by navigation, not the sidebar. | — |
 

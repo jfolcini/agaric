@@ -85,6 +85,12 @@ describe('QuickAccessBar', () => {
       expect(screen.getByTestId('quick-access-bar')).toBeInTheDocument()
     })
 
+    it('names a journal day as the rest of the app does', () => {
+      useRecentPagesStore.getState().recordVisit({ pageId: 'D', title: '2026-11-04' })
+      render(<QuickAccessBar />)
+      expect(screen.getByRole('button', { name: 'Wed, Nov 4, 2026' })).toBeInTheDocument()
+    })
+
     it('returns null on desktop when there are no recents', () => {
       render(<QuickAccessBar />)
       expect(screen.queryByTestId('quick-access-bar')).toBeNull()
