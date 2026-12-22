@@ -17,6 +17,7 @@
  *   │ breadcrumb? (optional, full-width row)                      │
  *   ├─────────────────────────────────────────────────────────────┤
  *   │ <h1>title</h1>           actions?        kebab?             │
+ *   │ subtitle?                                                   │
  *   └─────────────────────────────────────────────────────────────┘
  *
  * Slots:
@@ -24,6 +25,11 @@
  *                       accessible page title. Truncates on overflow.
  *                       Screen-reader only below `md`, where the header bar
  *                       shows the view's name.
+ *  - `titleLabel`       (optional) — the heading's accessible name, where the
+ *                       visible title says less than a screen reader needs.
+ *  - `subtitle`         (optional) — a muted line under the title, which
+ *                       leaves the screen with it below `md`.
+ *  - `large`            (optional) — the 30 px title of the journal's views.
  *  - `breadcrumb`       (optional) — full node, typically a `<nav>` with
  *                       aria-label. Sits above the title row.
  *  - `actions`          (optional) — right-aligned action buttons /
@@ -50,8 +56,14 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 export interface FeaturePageHeaderProps {
-  /** Accessible page title rendered as `<h1>`. */
-  title: string
+  /** Page title rendered as `<h1>`. */
+  title: React.ReactNode
+  /** The `<h1>`'s accessible name, when it is not `title`'s text. */
+  titleLabel?: string | undefined
+  /** A muted line under the title. */
+  subtitle?: React.ReactNode
+  /** The journal's 30 px title in place of the 24 px one. */
+  large?: boolean
   /**
    * Optional content rendered above the title row. Typically a
    * `<nav aria-label="…">` breadcrumb naming the active sub-view.
@@ -78,6 +90,9 @@ export interface FeaturePageHeaderProps {
 const FeaturePageHeader = ({
   ref,
   title,
+  titleLabel,
+  subtitle,
+  large = false,
   breadcrumb,
   actions,
   kebab,
@@ -102,7 +117,11 @@ const FeaturePageHeader = ({
           assistive tech. */}
       <h1
         data-slot="feature-page-header-title"
-        className="flex-1 truncate text-2xl font-semibold tracking-tight max-md:sr-only"
+        aria-label={titleLabel}
+        className={cn(
+          'flex-1 truncate font-semibold tracking-tight max-md:sr-only',
+          large ? 'text-3xl' : 'text-2xl',
+        )}
       >
         {title}
       </h1>
@@ -117,6 +136,14 @@ const FeaturePageHeader = ({
         </div>
       )}
     </div>
+    {subtitle != null && (
+      <p
+        data-slot="feature-page-header-subtitle"
+        className="-mt-1 text-sm text-muted-foreground max-md:sr-only"
+      >
+        {subtitle}
+      </p>
+    )}
   </header>
 )
 

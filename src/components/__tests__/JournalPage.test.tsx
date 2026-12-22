@@ -151,6 +151,7 @@ import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import type { BlockRow } from '@/lib/bindings'
 import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import { getCalendarMonthRange } from '@/lib/date-utils'
+import { i18n } from '@/lib/i18n'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -372,7 +373,7 @@ describe('JournalPage', () => {
       const prevBtn = screen.getByRole('button', { name: /previous day/i })
       await user.click(prevBtn)
 
-      const yesterdayDisplay = formatDateDisplay(subDays(new Date(), 1))
+      const yesterdayDisplay = format(subDays(new Date(), 1), 'MMM d')
       await waitFor(() => {
         expect(screen.getByTestId('date-display')).toHaveTextContent(yesterdayDisplay)
       })
@@ -391,7 +392,7 @@ describe('JournalPage', () => {
       const nextBtn = screen.getByRole('button', { name: /next day/i })
       await user.click(nextBtn)
 
-      const tomorrowDisplay = formatDateDisplay(addDays(new Date(), 1))
+      const tomorrowDisplay = format(addDays(new Date(), 1), 'MMM d')
       await waitFor(() => {
         expect(screen.getByTestId('date-display')).toHaveTextContent(tomorrowDisplay)
       })
@@ -415,7 +416,7 @@ describe('JournalPage', () => {
       const todayBtn = screen.getByRole('button', { name: /go to today/i })
       await user.click(todayBtn)
 
-      const todayDisplay = formatDateDisplay(new Date())
+      const todayDisplay = format(new Date(), 'MMM d')
       await waitFor(() => {
         expect(screen.getByTestId('date-display')).toHaveTextContent(todayDisplay)
       })
@@ -481,9 +482,12 @@ describe('JournalPage', () => {
 
       const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 })
       const weekEnd = endOfWeek(new Date(), { weekStartsOn: 1 })
-      const expectedRange = `${format(weekStart, 'MMM d')} - ${format(weekEnd, 'MMM d, yyyy')}`
+      const expectedRange = new Intl.DateTimeFormat('en', {
+        month: 'short',
+        day: 'numeric',
+      }).formatRange(weekStart, weekEnd)
 
-      expect(screen.getByTestId('date-display')).toHaveTextContent(expectedRange)
+      expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)
     })
 
     it('renders BlockTree for days with pages in weekly view', async () => {
@@ -580,7 +584,7 @@ describe('JournalPage', () => {
       const monthTab = screen.getByRole('tab', { name: /monthly view/i })
       await user.click(monthTab)
 
-      const expectedMonth = format(new Date(), 'MMMM yyyy')
+      const expectedMonth = format(new Date(), 'MMM yyyy')
       expect(screen.getByTestId('date-display')).toHaveTextContent(expectedMonth)
     })
 
@@ -1196,10 +1200,13 @@ describe('JournalPage', () => {
       // Verify the date display shows today's week range
       const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 })
       const weekEnd = endOfWeek(new Date(), { weekStartsOn: 1 })
-      const expectedRange = `${format(weekStart, 'MMM d')} - ${format(weekEnd, 'MMM d, yyyy')}`
+      const expectedRange = new Intl.DateTimeFormat('en', {
+        month: 'short',
+        day: 'numeric',
+      }).formatRange(weekStart, weekEnd)
 
       await waitFor(() => {
-        expect(screen.getByTestId('date-display')).toHaveTextContent(expectedRange)
+        expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)
       })
     })
 
@@ -1226,7 +1233,7 @@ describe('JournalPage', () => {
       await user.click(todayBtn)
 
       // Verify the date display shows the current month
-      const expectedMonth = format(new Date(), 'MMMM yyyy')
+      const expectedMonth = format(new Date(), 'MMM yyyy')
 
       await waitFor(() => {
         expect(screen.getByTestId('date-display')).toHaveTextContent(expectedMonth)
@@ -1600,22 +1607,91 @@ describe('JournalPage', () => {
       })
       const headings = screen.getAllByRole('heading', { level: 1 })
       expect(headings).toHaveLength(1)
-      expect(headings[0]).toHaveTextContent(/^Sun, Apr 19, 2026$/)
+      expect(headings[0]).toHaveTextContent(/^Sunday$/)
+      expect(headings[0]).toHaveAccessibleName('Sunday, April 19, 2026')
       expect(headings[0]?.closest('.journal-page-header')).not.toBeNull()
     })
 
-    it('keeps "Journal" as the single h1 of the multi-day views', async () => {
-      useJournalStore.setState({ mode: 'weekly', currentDate: new Date('2026-04-19T12:00:00') })
+    it.each([
+      ['weekly', 'April 13 – 19, 2026'],
+      ['monthly', 'April 2026'],
+    ] as const)('titles the %s view %s, its year muted, in the outlet', async (mode, title) => {
+      useJournalStore.setState({ mode, currentDate: new Date('2026-04-19T12:00:00') })
       mockEmptyResponses()
 
-      renderJournal()
+      render(
+        <ViewHeaderOutletProvider>
+          <ViewHeaderOutletSlot />
+          <JournalPage />
+        </ViewHeaderOutletProvider>,
+      )
 
       await waitFor(() => {
         expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
       })
-      const headings = screen.getAllByRole('heading', { level: 1 })
-      expect(headings).toHaveLength(1)
-      expect(headings[0]).toHaveTextContent(/^Journal$/)
+      const heading = screen.getByRole('heading', { level: 1 })
+      // `Intl` sets thin spaces around a range's dash.
+      expect(heading.textContent?.replaceAll(/\s/g, ' ')).toBe(title)
+      const muted = [...heading.querySelectorAll('.text-muted-foreground')]
+      expect(muted.map((el) => el.textContent)).toEqual(['2026'])
+      expect(screen.getByTestId('view-header-outlet')).toContainElement(heading)
+    })
+
+    it.each([
+      ['weekly', '13–19 de abril de 2026'],
+      ['monthly', 'Abril de 2026'],
+    ] as const)('raises only the first letter of the %s title', async (mode, title) => {
+      await i18n.changeLanguage('es')
+      try {
+        useJournalStore.setState({ mode, currentDate: new Date('2026-04-19T12:00:00') })
+        mockEmptyResponses()
+
+        renderJournal()
+
+        const heading = await screen.findByRole('heading', { level: 1 })
+        expect(heading.textContent?.replaceAll(/\s/g, ' ')).toBe(title)
+      } finally {
+        await i18n.changeLanguage('en')
+      }
+    })
+
+    it('mutes both years of a week that spans two', async () => {
+      useJournalStore.setState({ mode: 'weekly', currentDate: new Date('2026-12-30T12:00:00') })
+      mockEmptyResponses()
+
+      renderJournal()
+
+      const heading = await screen.findByRole('heading', { level: 1 })
+      expect(within(heading).getByText('2026')).toHaveClass('text-muted-foreground')
+      expect(within(heading).getByText('2027')).toHaveClass('text-muted-foreground')
+    })
+
+    it('titles the stream for assistive tech alone', async () => {
+      useJournalStore.setState({ mode: 'stream', currentDate: new Date('2026-04-19T12:00:00') })
+      mockEmptyResponses()
+
+      renderJournal()
+
+      const heading = await screen.findByRole('heading', { level: 1 })
+      expect(heading).toHaveTextContent(/^Stream$/)
+      expect(heading).toHaveClass('sr-only')
+    })
+
+    it('holds the day’s title in the outlet while the day loads', () => {
+      useJournalStore.setState({ mode: 'daily', currentDate: new Date('2026-04-19T12:00:00') })
+      mockedInvoke.mockReturnValue(new Promise(() => {}))
+
+      render(
+        <ViewHeaderOutletProvider>
+          <ViewHeaderOutletSlot />
+          <JournalPage />
+        </ViewHeaderOutletProvider>,
+      )
+
+      expect(screen.getByTestId('loading-skeleton')).toBeInTheDocument()
+      expect(screen.getByTestId('view-header-outlet')).toContainElement(
+        screen.getByRole('heading', { level: 1, name: 'Sunday, April 19, 2026' }),
+      )
     })
   })
 
@@ -2653,25 +2729,6 @@ describe('JournalPage', () => {
       const header = screen.getByTestId('journal-header')
       expect(header.className).not.toMatch(/(?:^|:)flex-col/)
       expect(header.className).toContain('items-center')
-    })
-
-    // A 100 px floor on the date readout overflows the chip wherever the row
-    // is tight: on phones, and on 640-1023px touch screens, where the
-    // full-word tabs and 44px targets leave the chip ~60px. Only `lg:` up
-    // has room for it.
-    it('date display min-width is scoped to the lg: breakpoint', async () => {
-      mockEmptyResponses()
-
-      renderJournal()
-
-      await waitFor(() => {
-        expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
-      })
-
-      const dateDisplay = screen.getByTestId('date-display')
-      expect(dateDisplay.className).toContain('lg:min-w-[100px]')
-      // No unguarded `min-w-[100px]` reservation below lg.
-      expect(dateDisplay.className).not.toMatch(/(?:^|\s)min-w-\[100px\]/)
     })
   })
 

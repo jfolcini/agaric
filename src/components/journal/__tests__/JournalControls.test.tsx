@@ -9,7 +9,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,7 @@ import { axe } from 'vitest-axe'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
+import { i18n } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
@@ -260,18 +261,6 @@ describe('JournalControls', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('list_journal_pages_in_range', expect.anything())
   })
 
-  // The date readout's 100 px floor is gated on lg: — below it the chip is
-  // squeezed (phones, 640-1023px touch screens) and the floor would push the
-  // centred text out over the chevrons.
-  it('date display min-width is scoped to the lg: breakpoint', () => {
-    render(<JournalControls />)
-
-    const dateDisplay = screen.getByTestId('date-display')
-    expect(dateDisplay.className).toContain('lg:min-w-[100px]')
-    // Must not have the unguarded min-w-[100px] reservation below lg.
-    expect(dateDisplay.className).not.toMatch(/(?:^|\s)min-w-\[100px\]/)
-  })
-
   // The header root used to be `flex-col sm:flex-row`, which — nested inside
   // the App header's own below-sm stack — gave a phone THREE rows: mode tabs,
   // date stepper, then the search trigger alone. It is now a single row at
@@ -315,24 +304,49 @@ describe('JournalControls', () => {
   // what a user taps at anyway. Its accessible name keeps BOTH the full date
   // and the picker verb, so every `/open calendar picker/i` query still
   // resolves and a SR user still hears the unabbreviated date.
-  it('the date display is the calendar trigger and carries full + compact labels', () => {
+  it.each([
+    ['daily', 'Jun 15', 'Sun, Jun 15, 2025'],
+    ['weekly', 'Jun 9 – 15', 'Jun 9 - Jun 15, 2025'],
+    ['monthly', 'Jun 2025', 'June 2025'],
+  ] as const)('in %s mode the calendar trigger shows %s and is named %s', (mode, short, full) => {
+    useJournalStore.setState({ mode, currentDate: new Date(2025, 5, 15) })
     render(<JournalControls />)
 
     const chip = screen.getByRole('button', { name: /open calendar picker/i })
     expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(chip.textContent?.replaceAll(/\s/g, ' ')).toBe(short)
+    expect(chip).toHaveAccessibleName(`${full} · Open calendar picker`)
+  })
 
-    const full = screen.getByTestId('date-display')
-    expect(chip).toContainElement(full)
-    // Full string above sm, compact string below — mutually exclusive, same
-    // pattern as the mode-tab labels above.
-    expect(full.className).toContain('max-sm:hidden')
-    const compact = chip.querySelector('span.sm\\:hidden')
-    expect(compact).not.toBeNull()
-    expect(compact?.textContent).not.toBe(full.textContent)
-    // The compact label is decorative: the button's aria-label carries the
-    // full date, so it must not join the accessible name.
-    expect(compact).toHaveAttribute('aria-hidden', 'true')
-    expect(chip.getAttribute('aria-label')).toContain(full.textContent ?? '')
+  it('orders the short date as its language does', async () => {
+    await i18n.changeLanguage('de')
+    try {
+      useJournalStore.setState({ mode: 'daily', currentDate: new Date(2025, 10, 15) })
+      render(<JournalControls />)
+      expect(screen.getByTestId('date-display')).toHaveTextContent(/^15\. Nov\.$/)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
+  it('mutes Today, and marks it as the current date, on today’s page only', () => {
+    useJournalStore.setState({ mode: 'daily', currentDate: new Date() })
+    render(<JournalControls />)
+    const today = screen.getByRole('button', { name: /go to today/i })
+    expect(today).toHaveAttribute('aria-current', 'date')
+    expect(today).toHaveClass('text-muted-foreground')
+
+    act(() => {
+      useJournalStore.setState({ currentDate: new Date(2025, 5, 15) })
+    })
+    expect(today).not.toHaveAttribute('aria-current')
+    expect(today).not.toHaveClass('text-muted-foreground')
+
+    // A week shows many days: Today still scrolls to one of them.
+    act(() => {
+      useJournalStore.setState({ mode: 'weekly', currentDate: new Date() })
+    })
+    expect(today).not.toHaveAttribute('aria-current')
   })
 
   // Today is always on the header row: an icon below md, where the word
