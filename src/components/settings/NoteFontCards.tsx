@@ -51,7 +51,7 @@ export function NoteFontCards(): React.ReactElement {
               )}
             >
               <span className="text-2xl leading-none font-semibold">Aa</span>
-              <span className="text-sm">{t('settings.noteFontSample')}</span>
+              <span className="text-sm font-normal">{t('settings.noteFontSample')}</span>
             </span>
           </ToggleGroupCard>
         ))}

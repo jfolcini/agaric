@@ -181,7 +181,7 @@ function ToggleGroupCard({
         className="relative w-full rounded-lg border-2 border-transparent p-0.5 group-hover/card:border-border group-aria-checked/card:border-foreground"
       >
         {children}
-        <span className="absolute top-2 right-2 hidden size-5 items-center justify-center rounded-full bg-foreground text-background group-aria-checked/card:flex">
+        <span className="absolute top-2 right-2 hidden size-5 items-center justify-center rounded-full bg-foreground text-background ring-2 ring-background group-aria-checked/card:flex">
           <Check className="size-3.5" strokeWidth={3} />
         </span>
       </span>
