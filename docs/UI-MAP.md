@@ -151,7 +151,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 
 - **`data-editor-portal`** — any overlay anchored from inside the editor must set this attribute on its outermost portal node. Otherwise `useEditorBlur` fires when you click into it, the editor unmounts mid-interaction, and the popover disappears.
 - **`onPointerDown + preventDefault()`** — every toolbar / popover trigger must use this combo, not `onClick`. Otherwise focus leaves the editor on press.
-- **Capture `insertPos` before async** — picker plugins that await IPC must check `insertPos <= editor.state.doc.content.size` before inserting; the doc may have shrunk during the await. Fall back to insert-at-cursor when stale.
+- **Never delete typed text before an async lookup** — a picker that awaits IPC leaves the text in the block until the token replaces it (`resolveAndInsertPickerToken`), or a block left meanwhile loses it.
 - **Roving editor flush before unmount** — call sites that destroy the focused block (collapse parent, delete, navigate away) must flush the editor's pending changes first.
 - **Space-scoped state** — `currentView`, recent pages, tabs, journal mode are all stored per space. Switching spaces flips them. Anything you persist into nav state should pick the right slice.
 - **`useDialogOrSheet` button semantics differ** — AlertDialog auto-closes on click; Sheet needs an explicit `onOpenChange(false)`.

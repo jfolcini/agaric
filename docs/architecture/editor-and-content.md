@@ -131,9 +131,9 @@ The inline pickers share one mechanism (`src/editor/extensions/picker-plugin.ts`
 
 1. Opens a `Suggestion` on its trigger characters.
 2. Mounts `SuggestionList` via `ReactRenderer` (`createSuggestionRenderer`) in a popup placed by `suggestion-placement.ts`, anchored to the trigger.
-3. On select, inserts a node at the captured `insertPos`.
+3. On select, puts a node in place of the trigger and query.
 
-**Capture before await.** Every picker captures `insertPos = editor.state.selection.from` BEFORE its async IPC call. After the await, if `insertPos > editor.state.doc.content.size` (the doc shrank), it falls back to inserting at the current cursor. This is the documented contract; missing the guard is a classic stale-position bug.
+**Typed text stays until its token replaces it.** A typed `[[Name]]`, `#name` or `((text))`, and the name of a page or tag being created, is in the document while its lookup or create runs (`resolveAndInsertPickerToken`): a block left or split meanwhile saves it as typed. Its place is mapped through every transaction, and the token lands only where that text still is, so an answer that comes once the editor holds another block changes nothing there.
 
 **Never `instanceof TextSelection` / `NodeSelection` in app code.** `@tiptap/pm/state` can resolve to a *different module copy* than the one a given selection object was constructed from (multiple entry points re-export ProseMirror), so `selection instanceof TextSelection` is silently **always false** even for a genuine text selection. Duck-type on structural properties instead: `'node' in selection` distinguishes a `NodeSelection`; gate text-selection logic on `selection.empty` / `selection.from` / `selection.to`. The same hazard applies to any `instanceof` against a ProseMirror class (`Node`, `Mark`, `Fragment`). Always run the editor e2e (`npx playwright test e2e/*.spec.ts --workers=1`) locally before pushing a bubble-menu / selection change — unit tests mock the editor and miss this.
 
