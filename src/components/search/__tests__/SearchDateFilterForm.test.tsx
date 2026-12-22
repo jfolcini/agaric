@@ -2,9 +2,10 @@
  * CR-MINOR — dedicated tests for `<SearchDateFilterForm>`.
  *
  * Previously covered only transitively via `FilterHelperPopover.test.tsx`.
- * The form builds a `due` / `scheduled` `FilterToken` (no not- variant) in
- * one of two shapes:
+ * The form builds a `due` / `scheduled` / `edited` `FilterToken` (no not- variant) in
+ * one of these shapes:
  *  - named bucket → `{ value: { kind: 'named', name }, raw: name }`
+ *  - days, `edited` only → `{ value, raw: '7d' }`
  *  - comparison   → `{ value: { kind: 'op', op, date }, raw: `${op}${date}` }`
  *
  * The emitted `raw` mirrors the parser/serialiser canonical form exactly.
@@ -30,6 +31,9 @@ import {
   type SearchDateFilterFormProps,
 } from '@/components/search/filter-forms/SearchDateFilterForm'
 import { t } from '@/lib/i18n'
+import { recognise as parse, ensureRegistered } from '@/lib/search-query'
+
+ensureRegistered()
 
 function setup(kind: SearchDateFilterFormProps['kind'] = 'due'): {
   onAddFilter: ReturnType<typeof vi.fn>
@@ -104,6 +108,7 @@ describe('SearchDateFilterForm — op shape', () => {
     setup('due')
     await user.selectOptions(shapeSelect(), 'op')
     expect(addButton()).toBeDisabled()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('emits an `op` token once an operator and date are chosen', async () => {
@@ -120,6 +125,78 @@ describe('SearchDateFilterForm — op shape', () => {
       raw: '>=2026-01-01',
       span: [0, 0],
     })
+  })
+})
+
+describe('SearchDateFilterForm — edited', () => {
+  const daysInput = (): HTMLElement =>
+    screen.getByLabelText(t('search.filterHelper.daysValueLabel'))
+
+  it('shows the fields of the chosen shape alone', async () => {
+    const user = userEvent.setup()
+    setup('edited')
+    const shown = () =>
+      ['dateBucketLabel', 'daysValueLabel', 'dateOpLabel'].filter((key) =>
+        screen.queryByLabelText(t(`search.filterHelper.${key}`)),
+      )
+    expect(shown()).toEqual(['dateBucketLabel'])
+    await user.selectOptions(shapeSelect(), t('search.filterHelper.daysValueLabel'))
+    expect(shown()).toEqual(['daysValueLabel'])
+    expect(daysInput()).toHaveValue(7)
+    await user.selectOptions(shapeSelect(), t('search.filterHelper.dateShapeOp'))
+    expect(shown()).toEqual(['dateOpLabel'])
+  })
+
+  it('offers the four named windows, and emits the one chosen', async () => {
+    const user = userEvent.setup()
+    const { onAddFilter } = setup('edited')
+    expect(screen.getByText(t('search.filterCategory.lastEdited'))).toBeInTheDocument()
+    expect([...bucketSelect().querySelectorAll('option')].map((o) => o.value)).toEqual([
+      'today',
+      'this-week',
+      'this-month',
+      'older',
+    ])
+    await user.selectOptions(bucketSelect(), 'older')
+    await user.click(addButton())
+    expect(onAddFilter).toHaveBeenCalledWith(parse('edited:older', [0, 0]))
+  })
+
+  it('emits a number of days, and refuses one that is not', async () => {
+    const user = userEvent.setup()
+    const { onAddFilter, container } = setup('edited')
+    await user.selectOptions(shapeSelect(), 'days')
+    await user.clear(daysInput())
+    expect(addButton()).toBeDisabled()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.type(daysInput(), '0')
+    expect(addButton()).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('search.filterHelper.daysInvalid'))
+    expect(await axe(container as any)).toHaveNoViolations()
+    await user.clear(daysInput())
+    await user.type(daysInput(), '14')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(addButton())
+    expect(onAddFilter).toHaveBeenCalledWith(parse('edited:14d', [0, 0]))
+  })
+
+  it('emits a date with its comparison', async () => {
+    const user = userEvent.setup()
+    const { onAddFilter } = setup('edited')
+    await user.selectOptions(shapeSelect(), 'op')
+    expect(addButton()).toBeDisabled()
+    await user.selectOptions(opSelect(), '<')
+    await user.type(dateInput(), '2026-01-01')
+    await user.click(addButton())
+    expect(onAddFilter).toHaveBeenCalledWith(parse('edited:<2026-01-01', [0, 0]))
+  })
+
+  it('leaves the days shape out of a due date', () => {
+    setup('due')
+    expect([...shapeSelect().querySelectorAll('option')].map((o) => o.value)).toEqual([
+      'bucket',
+      'op',
+    ])
   })
 })
 

@@ -1,5 +1,5 @@
 {
-  "description": "#6742 — a query block runs the tokens the search box runs. Each pair of steps is one text: `search_*` is the request the search box sends for it and `block_*` the one a query block compiles it to (`compileQueryText`, pinned to these args by `query-text-conformance.test.ts`, which also holds each pair to the same rows). `path:` is a `PathGlob` over the title of the block's page, so it keeps every block on the page as search does, not the page row alone; `under:` is `TagUnder`, the tag attached (S2), inherited (S3, under S2) or written inline (S7); free text is the request's `fulltext`, a term under three characters matched by substring on both (#6752); a relative date is the dates it names on the day the query runs, here `overdue` against a due date in 2020 and one in 2999 so the rows do not move with the clock. Content arrives through `edit_block`, since only an op fills `fts_blocks` and `block_tag_refs`. An OR between filters (`path:beta OR tag:#urgent`, the implicit AND binding tighter, and an OR group beside free text) is one `filterExpr` in the search box and the same tree in a query block.",
+  "description": "#6742 — a query block runs the tokens the search box runs. Each pair of steps is one text: `search_*` is the request the search box sends for it and `block_*` the one a query block compiles it to (`compileQueryText`, pinned to these args by `query-text-conformance.test.ts`, which also holds each pair to the same rows). `path:` is a `PathGlob` over the title of the block's page, so it keeps every block on the page as search does, not the page row alone; `under:` is `TagUnder`, the tag attached (S2), inherited (S3, under S2) or written inline (S7); free text is the request's `fulltext`, a term under three characters matched by substring on both (#6752); a relative date is the dates it names on the day the query runs, here `overdue` against a due date in 2020 and one in 2999 so the rows do not move with the clock. Content arrives through `edit_block`, since only an op fills `fts_blocks` and `block_tag_refs`. An OR between filters (`path:beta OR tag:#urgent`, the implicit AND binding tighter, and an OR group beside free text) is one `filterExpr` in the search box and the same tree in a query block. `edited:` (#7615) is `lastEdited` in the search box and a `LastEdited` leaf in a query block or beside an OR: the ops stamp every block but the pages and the tag now, and those count by their seed id, created at the epoch.",
   "expected": {
     "block_tags": [
       {
@@ -327,6 +327,38 @@
       "name": "block_or_beside_text",
       "rows": ["B6", "B2"],
       "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited",
+      "rows": ["B7", "B6", "B4", "B3", "B2"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_edited",
+      "rows": ["B7", "B6", "B4", "B3", "B2"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_or",
+      "rows": ["B8", "B5", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_edited_or",
+      "rows": ["B8", "B5", "B2", "B1"],
+      "total_count": 4
     }
   ],
   "name": "query_text_tokens_match_search",
@@ -934,6 +966,125 @@
       "command": "run_advanced_query",
       "comment": "`launch (state:TODO OR state:DONE)` in a query block: the same tree.",
       "name": "block_or_beside_text"
+    },
+    {
+      "args": {
+        "filter": {
+          "lastEdited": {
+            "days": 7,
+            "type": "Rolling"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:7d` in the search box.",
+      "name": "search_edited"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "days": 7,
+                    "type": "Rolling"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`edited:7d` in a query block: the same blocks.",
+      "name": "block_edited"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "days": 30,
+                    "type": "OlderThan"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "exclude": false,
+                  "is_null": false,
+                  "type": "State",
+                  "values": ["TODO"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:older OR state:TODO` in the search box: its filters as one `filterExpr`.",
+      "name": "search_edited_or"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "days": 30,
+                    "type": "OlderThan"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "exclude": false,
+                  "is_null": false,
+                  "type": "State",
+                  "values": ["TODO"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`edited:older OR state:TODO` in a query block: the same tree.",
+      "name": "block_edited_or"
     }
   ],
   "seed": {

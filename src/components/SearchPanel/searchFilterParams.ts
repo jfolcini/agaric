@@ -11,7 +11,7 @@
  * shape is accepted by `searchBlocks` as `Partial<…>` extension fields
  * (each entry is `T | undefined`).
  */
-import type { FilterExpr } from '@/lib/bindings'
+import type { FilterExpr, LastEditedSpec } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import type { AstFilterProjection, FilterNode, SearchQueryAST } from '@/lib/search-query'
 import { compileFilterTree } from '@/lib/search-query/compile-filter'
@@ -49,6 +49,7 @@ export interface SearchFilterParams {
     | { kind: 'named'; name: string }
     | { kind: 'op'; op: '<' | '<=' | '=' | '>=' | '>'; date: string }
     | null
+  lastEdited?: LastEditedSpec | undefined
   propertyFilters?: { key: string; value: string }[] | undefined
   excludedPropertyFilters?: { key: string; value: string }[] | undefined
   /** #6742 — the filters of a query whose `OR` joins filters, in place of every field above. */
@@ -122,6 +123,7 @@ export function astFilterParams(
         : projection.excludedPriorityFilter,
     dueFilter: projection.dueFilter,
     scheduledFilter: projection.scheduledFilter,
+    lastEdited: projection.lastEdited ?? undefined,
     propertyFilters:
       projection.propertyFilters.length === 0 ? undefined : projection.propertyFilters,
     excludedPropertyFilters:

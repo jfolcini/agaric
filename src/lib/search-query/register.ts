@@ -5,13 +5,14 @@
  * cycle) always see the canonical registry. Idempotent.
  *
  * Extends the registry with structured-metadata recognisers
- * (`state:`, `priority:`, `due:`, `scheduled:`, `prop:` + their `not-`
+ * (`state:`, `priority:`, `due:`, `scheduled:`, `edited:`, `prop:` + their `not-`
  * negations). The recognisers stay pure-functions; the chip projection
  * (`tokenSource` in `serialize.ts`) and the IPC projection
  * (`to-search-filter.ts`) extend in lock-step.
  */
 
 import { t } from '@/lib/i18n'
+import { parseEditedValue } from '@/lib/last-edited'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { validateGlob } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
@@ -214,6 +215,20 @@ export function ensureRegistered(): void {
   // Due: / scheduled: share the date-value parser.
   registerTokenPrefix('due:', (value, span) => parseDateToken(value, span, 'due'))
   registerTokenPrefix('scheduled:', (value, span) => parseDateToken(value, span, 'scheduled'))
+
+  registerTokenPrefix('edited:', (value, span) => {
+    const spec = parseEditedValue(value)
+    if (spec) return { kind: 'edited', value: spec, raw: value, span }
+    return {
+      kind: 'invalid',
+      source: `edited:${value}`,
+      error:
+        value === ''
+          ? t('searchQuery.valueRequired', { prefix: 'edited:' })
+          : prefixed(ValidationCode.InvalidDateFilter, t('searchQuery.unknownEdited', { value })),
+      span,
+    }
+  })
 
   // Prop:key=value / not-prop:key=value
   registerTokenPrefix('prop:', (value, span) => parsePropToken(value, span, 'prop'))
