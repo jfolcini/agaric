@@ -60,7 +60,9 @@ Its second look, at the ref commit: the `blocked_by` readers (decided above), an
 
 Its third look, at the search fix: nothing found; it re-ran the reds and the gates.
 
-Noted by the reviewer at the first look and left, no reachable failure shown: a parked `value_date` op replayed after its key went from date to text lands in `value_date` (an undo is covered by `fit_reverse_to_declared_type`, and the integrity check reports the row); a forwarded parked op writes over a value the block already held under the new key, which only a peer can produce since `refuse_taken_key` refuses the local rename.
+The reviewer bot's note on the PR, and the first look's before it: a parked `value_date` op replayed after its key went from date to text landed in `value_date`, where a reprojection holds text. Fixed after the PR opened: the projection keeps a date in `value_date` only under a key declared a date or a date and time, as it keeps a ref only under a key declared a ref (`a_date_under_a_key_with_no_definition_projects_as_text`, its `was` row red under the old rule).
+
+Noted by the reviewer at the first look and left, no reachable failure shown: a forwarded parked op writes over a value the block already held under the new key, which only a peer can produce since `refuse_taken_key` refuses the local rename.
 
 ## Mutation
 

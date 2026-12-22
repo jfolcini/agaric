@@ -412,7 +412,7 @@ async fn declared_value_type(
 
 /// [`project_set_property_to_sql`]'s non-reserved arm: the `block_properties`
 /// row, replaced by the payload's value, or by no row for a cleared value and
-/// for a ref whose target has none. A date under a key with no definition,
+/// for a ref whose target has none. A date under a key not declared a date,
 /// and a ref under a key not declared a ref, is written as text, where a
 /// reprojection puts the engine's string.
 async fn project_property_row(
@@ -440,7 +440,8 @@ async fn project_property_row(
         .map(agaric_core::ulid::BlockId::as_str);
     let value_ref = payload_ref.filter(|_| is_ref);
     let ref_as_text = payload_ref.filter(|_| !is_ref);
-    let (value_text, value_date) = if declared.is_none() && payload.value_date.is_some() {
+    let is_date = matches!(declared.as_deref(), Some("date" | "datetime"));
+    let (value_text, value_date) = if payload.value_date.is_some() && !is_date {
         (payload.value_date.as_deref(), None)
     } else {
         (
@@ -7046,8 +7047,9 @@ mod tests {
     }
 
     /// A date lands where a reprojection puts the engine's string: in
-    /// `value_date` under a key the block's space or a built-in declares, and
-    /// in `value_text` under a key with no definition there.
+    /// `value_date` under a key the block's space or a built-in declares a
+    /// date, and in `value_text` under any other key. Only a parked op reaches
+    /// a key declared something else: a write there is refused.
     #[tokio::test]
     async fn a_date_under_a_key_with_no_definition_projects_as_text() {
         const HOLDER: &str = "01HZ0000000000000000000DT1";
@@ -7057,7 +7059,8 @@ mod tests {
         seed_rename_spaces(&pool).await;
         sqlx::query(
             "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
-             VALUES (?, 'deadline', 'date', '2026-01-01T00:00:00.000Z')",
+             VALUES (?1, 'deadline', 'date', '2026-01-01T00:00:00.000Z'), \
+                    (?1, 'was', 'text', '2026-01-01T00:00:00.000Z')",
         )
         .bind(RENAME_SPACE)
         .execute(&pool)
@@ -7080,6 +7083,7 @@ mod tests {
         for (block, key) in [
             (HOLDER, "deadline"),
             (HOLDER, "when"),
+            (HOLDER, "was"),
             (HOLDER, "repeat-until"),
             (ELSEWHERE, "deadline"),
             (CREATED, "deadline"),
@@ -7114,13 +7118,14 @@ mod tests {
             vec![
                 row(HOLDER, "deadline", None, day()),
                 row(HOLDER, "repeat-until", None, day()),
+                row(HOLDER, "was", day(), None),
                 row(HOLDER, "when", day(), None),
                 row(ELSEWHERE, "deadline", day(), None),
                 row(CREATED, "deadline", None, day()),
                 row(CREATED, "when", day(), None),
                 row(RENAME_SPACE, "deadline", None, day()),
             ],
-            "a date is text under a key its block's space does not declare"
+            "a date is text under a key its block's space does not declare a date"
         );
     }
 
