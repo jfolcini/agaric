@@ -588,7 +588,6 @@ function unregisterPageStore(pageId: string, store: StoreApi<PageBlockState>): v
     return
   }
   pageBlockSlots.delete(pageId)
-  // The only end a journal day's visit has: its page has no navigation-away clear.
   useUndoStore.getState().endVisit(pageId)
 }
 
