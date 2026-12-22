@@ -531,6 +531,67 @@ async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {
     settle(&mat).await;
 }
 
+/// A purge evicts a space's engine before it commits. When the commit fails,
+/// here on the delta of the other space the purge wrote, the space's blocks
+/// and saved rows are back, and so is its engine: with none, the next write to
+/// the space would start an empty one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let doomed = create_space_inner(&pool, DEV, &mat, "Doomed".into(), None)
+        .await
+        .unwrap();
+    let kept = create_space_inner(&pool, DEV, &mat, "Kept".into(), None)
+        .await
+        .unwrap();
+    let mut pages = Vec::new();
+    for space in [&doomed, &kept] {
+        let page = create_page_in_space_inner(
+            &pool,
+            DEV,
+            &mat,
+            None,
+            "page".into(),
+            space.as_str().to_owned(),
+        )
+        .await
+        .unwrap();
+        pages.push(page);
+    }
+    settle(&mat).await;
+    for trashed in [pages[0].clone(), doomed.clone(), pages[1].clone()] {
+        delete_block_inner(&pool, DEV, &mat, trashed).await.unwrap();
+    }
+    let doomed_id = SpaceId::from_trusted(doomed.as_str());
+    let registry = &mat.loro_state().registry;
+    let before = registry.loro_vv(&doomed_id);
+    assert!(before.is_some(), "the fixture: the space has an engine");
+    // dynamic-sql: static SQL, test-only fixture.
+    sqlx::query(
+        "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
+         BEGIN SELECT RAISE(ABORT, 'no deltas today'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    purge_all_deleted_inner(&pool, DEV, &mat)
+        .await
+        .expect_err("the kept space's purge cannot save its delta");
+
+    assert_eq!(
+        registry.loro_vv(&doomed_id),
+        before,
+        "the space's engine is back, as it was before the purge"
+    );
+    sqlx::query("DROP TRIGGER refuse_deltas")
+        .execute(&pool)
+        .await
+        .unwrap();
+    settle(&mat).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn purge_block_on_a_space_leaves_no_engine_and_no_rows_6521() {
     a_purged_space_leaves_no_engine_and_no_rows("purge_block").await;

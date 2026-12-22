@@ -232,6 +232,7 @@ export function FormattingToolbar({
       }
       case 'toolbar.date': {
         return renderDateMenu({
+          editor,
           mode,
           t,
           open: dateMenuOpen,
@@ -271,6 +272,7 @@ export function FormattingToolbar({
 
   return (
     <ToolbarFrame
+      editor={editor}
       items={items}
       renderItem={renderItem}
       label={t('toolbar.formatting')}
