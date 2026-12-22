@@ -21,3 +21,11 @@ Each spec was run on `main`'s `src/` and went red on its own assertion: `npx pla
 `npx playwright test e2e/external-image-policy.spec.ts -g "never requested"` listed the two leaks, *the block is left* and *page mode closes*, under both withholding policies.
 
 Each CSS rule and class was then broken alone with `just falsify` and seen red. That found a `min-w-0` that did nothing, deleted, and `10.` broken over two lines, fixed. Three equivalent mutants in `page-tasks.ts` are in `mutation-accepted.tsv`.
+
+## Review
+
+An independent `review-branch` session reproduced every red and found no defect in the four fixes.
+
+- Emptying a caption was refused by the backend (`set_property.value_text.empty`), so the copy the caption keeps could not be got rid of. Refused on `main` too. Fixed: an empty caption deletes the property; red on the bridge first, `just e2e-bridge e2e/inline-image-1434.spec.ts` (*emptying the caption stores none*).
+- A picture that is a link has no full-screen button, and its copy is gone. Said in `docs/features/editor.md`; its press belongs to the link.
+- A PDF written as `![x](attachment:id)` lost its chip while the text drew a broken image. Fixed: only images are left out.

@@ -269,7 +269,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
-  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image has no button.
+  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image, or one that is a link, has no button.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.

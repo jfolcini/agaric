@@ -1468,7 +1468,7 @@ describe('StaticBlock', () => {
 
     it('draws a picture the text draws once where only other properties are set', () => {
       mockBatchAttachments([makeImageAttachment({ id: 'IMG1' })])
-      mockBatchProperties([textProp('image_caption', ''), textProp('shelf', 'left')])
+      mockBatchProperties([textProp('shelf', 'left')])
 
       render(<StaticBlock blockId="B1" content="![a cat](attachment:IMG1)" onFocus={vi.fn()} />)
 
