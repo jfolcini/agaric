@@ -24,9 +24,9 @@ name: Validate (prek-equivalent)
 #                        are a faithful resolution of their manifests
 #                        (verify-lockfiles, #4142).
 #   - docs-lint       — a cheap doc-only hook subset (markdownlint, the
-#                        markdown link/citation checks, typos, lychee); runs
-#                        ONLY on a docs-only diff (exactly one of
-#                        lint/docs-lint runs per push/PR).
+#                        markdown link/citation checks, typos, gitleaks,
+#                        lychee); runs ONLY on a docs-only diff (exactly
+#                        one of lint/docs-lint runs per push/PR).
 #   - vitest          — the frontend suite, sharded 2 ways; each shard emits a
 #                        blob report. Gated on the classifier's `vitest`:
 #                        frontend changes outside `e2e/` and `e2e-tauri/`.
@@ -246,8 +246,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # gitleaks (run via prek) inspects git history, so we need the
-          # full commit graph rather than the default shallow checkout.
+          # The gitleaks hook scans the commits themselves (a PR's own, the
+          # whole history elsewhere) and fails on a shallow checkout.
           fetch-depth: 0
           persist-credentials: false
 
@@ -957,7 +957,7 @@ jobs:
   # docs-lint (#833) — the docs-only counterpart to `lint`. Runs ONLY on a
   # provably docs-only diff (the full `lint` job is skipped then) and runs
   # just the cheap doc-relevant prek hooks — markdownlint, the markdown
-  # link/citation checks, typos, remove-after-markers, and lychee — with no
+  # link/citation checks, typos, gitleaks, remove-after-markers, and lychee — with no
   # Rust toolchain, clippy, cargo-deny, or sqlx-prepare. This
   # keeps docs actually linted on the fast path instead of waving them
   # through.
@@ -984,9 +984,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # markdownlint/typos/lychee only need the working tree, but keep a
-          # full clone so prek's local hooks behave identically to the `lint`
-          # job (no shallow-clone surprises).
+          # The gitleaks hook scans the PR's own commits and fails on a
+          # shallow checkout; the other hooks need only the working tree.
           fetch-depth: 0
           persist-credentials: false
 
@@ -1035,7 +1034,17 @@ jobs:
           restore-keys: |
             lychee-${{ runner.os }}-
 
-      - name: Run doc-only prek hooks (markdownlint, links, typos, remove-after-markers)
+      - name: Restore prek hook environments
+        # For gitleaks, which prek otherwise builds. Restore only: this job
+        # would save an entry that lacks the environments `lint` needs.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/prek/hooks
+            ~/.cache/prek/repos
+          key: prek-hooks-${{ runner.os }}-${{ hashFiles('prek.toml') }}
+
+      - name: Run doc-only prek hooks (markdownlint, links, typos, secrets, remove-after-markers)
         # Pass the hook ids positionally so prek runs ONLY this reduced set —
         # the prek.toml config itself is untouched (#833 constraint).
         # remove-after-markers is included so a docs-only PR gets the same
@@ -1044,7 +1053,7 @@ jobs:
         # up above.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: prek run --all-files markdownlint md-link-targets typos remove-after-markers
+        run: prek run --all-files markdownlint md-link-targets typos gitleaks remove-after-markers
 
       - name: Run doc-vs-code-paths (manual-stage hook)
         # A `manual`-stage hook, which the default-stage run above drops
