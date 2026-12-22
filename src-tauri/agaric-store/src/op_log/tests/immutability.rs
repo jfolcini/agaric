@@ -199,6 +199,44 @@ async fn prune_encapsulates_bypass_and_respects_seq_bound() {
     );
 }
 
+/// A peer's ops that a sync before 0.1.20 stored, and 0099 left local, are
+/// flagged; this device's own stay local, and the bypass ends disabled.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flag_other_devices_ops_as_replicated_leaves_this_devices_local() {
+    let (pool, _dir) = test_pool().await;
+    for (device, block) in [
+        (TEST_DEVICE, "BLK-MINE-1"),
+        (TEST_DEVICE, "BLK-MINE-2"),
+        ("a-peer", "BLK-PEER-1"),
+        ("a-peer", "BLK-PEER-2"),
+        ("another-peer", "BLK-PEER-3"),
+    ] {
+        append_local_op_at(&pool, device, make_create_payload(block), FIXED_TS)
+            .await
+            .unwrap();
+    }
+
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let flagged = super::flag_other_devices_ops_as_replicated(&mut tx, TEST_DEVICE)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(flagged, 3, "the three ops of the two peers");
+
+    let local: Vec<String> =
+        sqlx::query_scalar("SELECT device_id FROM op_log WHERE is_replicated = 0 ORDER BY seq")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(local, [TEST_DEVICE, TEST_DEVICE]);
+
+    let sentinel: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM _op_log_mutation_allowed")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sentinel, 0, "the bypass is disabled again");
+}
+
 /// Verify that enabling the bypass on connection A does not leak the
 /// sentinel to a sibling connection B: while A holds an open tx with
 /// the sentinel inserted (uncommitted), B must (a) not see the

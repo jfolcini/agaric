@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE op_log SET is_replicated = 1 WHERE is_replicated = 0 AND device_id <> ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "2e45c0433bc3b43c450b0b6c655c25dea07405ad6d69efb70b9259602179d410"
+}

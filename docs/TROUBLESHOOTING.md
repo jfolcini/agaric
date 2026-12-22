@@ -267,6 +267,8 @@ Opening, upgrading or reading the vault failed. The error says which:
 - `migration <N> was previously applied but is missing in the resolved migrations`,
   or *This vault was last opened by a newer version of Agaric*: this version is
   older than the one that last opened the vault.
+- *This vault's database is at version … it was last opened by Agaric 0.4.0 or
+  older*: the vault is older than this version can upgrade.
 - `while executing migration <N>`: this version's upgrade of the database failed.
 - `file is not a database`, `database disk image is malformed`, or *The saved
   state of space … cannot be read*: the vault is damaged.
@@ -284,11 +286,17 @@ The data folder holds the vault (`notes.db`, with `notes.db-wal` and
 | Android | `/data/data/com.agaric.app/`, private to the app |
 
 **Before anything else, quit Agaric and copy the whole data folder somewhere
-else.** A start that fails can save the vault as a new backup and delete the
-oldest one, and the steps below change the folder.
+else.** A start that fails can save the vault as a new backup and delete an
+older one, and the steps below change the folder.
 
 The backups: before each update that changes the database, Agaric copies it to
-`notes.db.pre-migration-<time>` beside it, and keeps the newest three. Once a
+`notes.db.pre-migration-<time>-to-<version>` beside it, where `<version>` is the
+database version the update leads to (a backup from an older Agaric is
+`notes.db.pre-migration-<time>`). It keeps three: the first one taken for the
+update in progress, which is the vault as the version before left it however
+many starts have failed since, and the newest two of the rest. A vault too old
+to upgrade is not backed up, and when the disk has less free space than the
+vault takes, no backup is taken and none is deleted. Once a
 day it also copies it to `notes.db.daily-<date>`, keeping the newest few
 ([Daily snapshot](features/import-export.md#daily-snapshot-settings--data)).
 Each of either kind is a complete database file; its modified time is when it
@@ -300,7 +308,9 @@ device syncing. When it does not start, to open one:
 1. Move `notes.db`, `notes.db-wal` and `notes.db-shm` out of the data folder. A
    `-wal` left behind belongs to the file you moved, not to the backup.
 2. Copy the backup to `notes.db` in the data folder.
-3. Start Agaric. A backup taken before an update is upgraded again.
+3. Start Agaric. A backup taken before an update is upgraded again, unless it
+   is from Agaric 0.4.0 or older: that one is refused like any vault that old
+   (below).
 
 What was written after the backup was taken is not in it. With the
 [Markdown mirror](features/import-export.md#markdown-mirror-settings--data) on,
@@ -311,6 +321,23 @@ by cause:
 
 - **An older version:** install the version that last opened the vault, or a
   newer one. The vault was not changed; there is nothing to restore.
+- **A vault too old for this version:** the vault was not changed. Install
+  [Agaric 0.5.0](https://github.com/jfolcini/agaric/releases/tag/0.5.0), start
+  it once on this vault, quit it, then install the current version. 0.5.0
+  rebuilds each block's properties, tags and attachments from the vault's
+  history after its upgrade empties them; this version would empty them and
+  rebuild nothing. What 0.5.0 does not bring back: page aliases, drafts that
+  were not yet saved, and a property, tag or attachment whose history was
+  compacted away (*Compact* in the History view). A tag that was removed from
+  a block is on it again. If 0.5.0 stops with `while executing migration 62`,
+  the vault holds a property whose value was a link to a block since deleted
+  for good. With Agaric closed and the data folder copied, remove those empty
+  rows with the `sqlite3` tool, then start 0.5.0 again:
+
+  ```bash
+  sqlite3 notes.db "DELETE FROM block_properties WHERE value_text IS NULL AND value_num IS NULL AND value_date IS NULL AND value_ref IS NULL AND value_bool IS NULL;"
+  ```
+
 - **A failed upgrade:** to go back to the version you ran before, restore the
   oldest backup taken since the update, then install that version: an upgrade
   can stop part way, and the older version cannot open a vault left half
@@ -338,4 +365,6 @@ On Android only a debug build reaches the data folder
 (`adb shell run-as com.agaric.app`). On a release build, clear Agaric's storage
 in the system's app settings, or reinstall it, and pair it again: its notes come
 back from its other devices, and a phone that was never paired cannot reach its
-backups.
+backups. A vault too old for this version has no other fix on a phone: Android
+does not install an older version over a newer one, and uninstalling deletes
+the vault.

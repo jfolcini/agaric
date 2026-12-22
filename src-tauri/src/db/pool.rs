@@ -109,112 +109,228 @@ async fn clear_leaked_bypass_sentinel(
 /// The vault database's file name inside the app data folder.
 pub const VAULT_DB_FILE: &str = "notes.db";
 
-/// Number of timestamped pre-migration backups to retain.
-///
-/// Pruning keeps the newest [`MAX_KEPT_BACKUPS`] siblings and deletes older
-/// ones, bounding on-disk accumulation. The just-created backup counts as one
-/// of the kept set.
+/// The embedded migration set: what [`init_pools`] runs, and what the checks
+/// before it compare a vault against.
+static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// The newest embedded migration: the schema a boot of this build leaves.
+fn head_schema() -> i64 {
+    MIGRATIONS
+        .iter()
+        .filter(|m| !m.migration_type.is_down_migration())
+        .map(|m| m.version)
+        .max()
+        .unwrap_or(0)
+}
+
+/// The oldest schema this build upgrades. Migrations 0073, 0080, 0085 and
+/// 0089 each `DROP TABLE blocks` with foreign keys on, which empties
+/// `block_properties`, `block_tags` and `attachments` (0089 keeps aside only
+/// aliases and drafts), and no later migration or boot step refills them:
+/// Agaric 0.5.0, whose head is 0089, replays them from the op log after its
+/// migrations, and this build does not.
+const OLDEST_UPGRADABLE_SCHEMA: i64 = 89;
+
+/// The versions `_sqlx_migrations` records for the vault at `db_path`, read
+/// over a read-only connection that is closed before this returns, so the
+/// probe cannot change the vault. `None` when they cannot be read: no file,
+/// not a database, or a database no migration has run on.
+async fn applied_migrations(db_path: &Path) -> Option<std::collections::HashSet<i64>> {
+    use sqlx::sqlite::SqliteConnectOptions;
+    use sqlx::{ConnectOptions, Connection};
+
+    let mut conn = SqliteConnectOptions::new()
+        .filename(db_path)
+        .read_only(true)
+        .create_if_missing(false)
+        .connect()
+        .await
+        .ok()?;
+    let versions = sqlx::query_scalar::<_, i64>("SELECT version FROM _sqlx_migrations")
+        .fetch_all(&mut conn)
+        .await;
+    let _ = conn.close().await;
+    Some(versions.ok()?.into_iter().collect())
+}
+
+/// Refuse a vault below [`OLDEST_UPGRADABLE_SCHEMA`], before the backup, the
+/// pool or a migration touches it: the migrations would run and boot would
+/// then file every page under Personal, as ops that sync, over the emptied
+/// tables.
+async fn refuse_vault_too_old_to_upgrade(
+    db_path: &Path,
+) -> Result<(), agaric_core::error::AppError> {
+    let Some(schema) = applied_migrations(db_path)
+        .await
+        .and_then(|applied| applied.into_iter().max())
+    else {
+        return Ok(());
+    };
+    if schema >= OLDEST_UPGRADABLE_SCHEMA {
+        return Ok(());
+    }
+    Err(agaric_core::error::AppError::InvalidOperation(format!(
+        "This vault's database is at version {schema}: it was last opened by Agaric 0.4.0 or \
+         older, or by an update to 0.5.0 that did not finish. This version of Agaric cannot \
+         upgrade it without losing its properties, tags and attachments. Open the vault once \
+         with Agaric 0.5.0, then update again. The vault was not changed."
+    )))
+}
+
+/// Pre-migration backups kept beside the vault: the first one of the update
+/// in progress and the newest of the rest ([`prune_old_backups`]).
 const MAX_KEPT_BACKUPS: usize = 3;
 
-/// Take a best-effort backup of the vault database immediately
-/// before migrations run, but ONLY when a migration is actually pending, and
-/// prune stale backups so they don't accumulate unbounded.
+/// `<db file name>.pre-migration-`, the prefix of every pre-migration
+/// backup's file name.
+fn backup_prefix(db_path: &Path) -> String {
+    let db_name = db_path.file_name().unwrap_or_default().to_string_lossy();
+    format!("{db_name}.pre-migration-")
+}
+
+/// Where the backup taken at `taken_secs` before an update to schema
+/// `target` goes: `<db>.pre-migration-<taken_secs>-to-<target>`.
+fn backup_file(db_path: &Path, taken_secs: u64, target: i64) -> std::path::PathBuf {
+    let name = format!("{}{taken_secs}-to-{target}", backup_prefix(db_path));
+    db_path.with_file_name(name)
+}
+
+/// Where a backup is written before it takes its name. One fixed name, which
+/// is not a backup's, so the copy a killed launch left is replaced by the
+/// next one and is never kept or counted as a backup.
+fn backup_partial_file(db_path: &Path) -> std::path::PathBuf {
+    let db_name = db_path.file_name().unwrap_or_default().to_string_lossy();
+    db_path.with_file_name(format!("{db_name}.pre-migration.partial"))
+}
+
+/// Back the vault up before a pending migration runs, then prune the
+/// backups. A migration that fails part way, or an older build opening the
+/// vault afterwards, would otherwise leave no copy the build before the
+/// update can open.
 ///
-/// A downgrade (an older binary opening a vault a newer version migrated) or a
-/// failed/partial migration can corrupt or partially-migrate the ONLY copy of
-/// the user's data. Before `sqlx::migrate!` touches the file, snapshot it to a
-/// timestamped sibling so the user can recover.
+/// Called by [`init_pools`] before the pool connects, so the file on disk is
+/// the vault as the last run left it: `create_if_missing` and the WAL header
+/// would otherwise make a fresh vault look like one with data.
 ///
-/// A backup on EVERY boot, even when the DB is already fully migrated and no
-/// migration will run, would grow a fresh timestamped copy per launch
-/// forever. This gate skips the copy when the
-/// embedded migration set has nothing new to apply, and prunes old backups down
-/// to [`MAX_KEPT_BACKUPS`].
-///
-/// Called at the very start of [`init_pools`], BEFORE the pool connects:
-/// `create_if_missing` would otherwise materialise a zero-byte shell for a
-/// fresh vault and connecting writes the WAL header, either of which would
-/// defeat the "only back up an existing vault" guards below. Running first means
-/// the file on disk is exactly the user's pre-boot vault. The pending-migration
-/// probe and the snapshot itself each open a short-lived READ-ONLY
-/// (`SQLITE_OPEN_READONLY`) connection and close it before the write pool
-/// connects, so nothing here mutates the vault or outlives the migration.
-///
-/// Guards — each a silent skip, never an error:
-/// - `:memory:` / in-memory DBs (tests/benches) — no file to copy.
-/// - the file does not exist yet — a fresh vault has no data to protect.
-/// - a zero-byte file — nothing to protect.
-/// - no migration pending — the DB is already up to date; nothing to protect.
-///
-/// Fail-safe: if the pending state cannot be determined for ANY reason (the
-/// `_sqlx_migrations` table is absent, a query error, an unexpected vault
-/// state), we treat it as PENDING and back up. We never skip a backup when a
-/// migration might run.
-///
-/// Best-effort by design: a snapshot failure (permissions, disk full, …) logs a
-/// `warn` and returns — we NEVER abort boot because the safety copy could not be
-/// written. The migration is what must proceed; the backup is a bonus.
-///
-/// The snapshot is a `VACUUM INTO` ([`snapshot_vault`]), not a file
-/// copy: it is a single self-contained file holding every committed
-/// transaction, including the ones still only in the `-wal`. A vault SQLite
-/// will not open falls back to the raw copy, which is all such a file admits.
+/// Never an error: a vault with nothing to protect (no file, an empty file,
+/// no migration pending) takes no backup, and a backup that cannot be taken
+/// (no room, an unwritable folder) is logged and boot goes on. Nothing is
+/// pruned then, so a failed backup cannot push out a good one. A vault whose
+/// migration state cannot be read counts as pending.
 async fn backup_db_before_migration(db_path: &Path) {
-    // In-memory pools (tests/benches) never touch disk.
-    if db_path.as_os_str() == ":memory:" {
-        return;
-    }
+    backup_given_free_space(db_path, free_bytes_beside(db_path)).await;
+}
+
+/// [`backup_db_before_migration`] on a disk with `free_bytes` free.
+async fn backup_given_free_space(db_path: &Path, free_bytes: u64) {
     let Ok(meta) = std::fs::metadata(db_path) else {
-        // Fresh vault: nothing on disk yet. Not an error.
         return;
     };
-    // A zero-byte file (e.g. a freshly created shell) has no data to protect.
     if !meta.is_file() || meta.len() == 0 {
         return;
     }
-
-    // The whole point: skip the copy when the DB is already fully
-    // migrated. Prune anyway so historical accumulation still shrinks. Fail-safe
-    // returns `true` on any uncertainty, so we never skip when unsure.
-    if !has_pending_migration(db_path).await {
-        prune_old_backups(db_path, MAX_KEPT_BACKUPS);
-        return;
-    }
-
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    // `notes.db` -> `notes.db.pre-migration-<unix_ts>` (sibling in the same dir).
-    let mut backup = db_path.as_os_str().to_owned();
-    backup.push(format!(".pre-migration-{ts}"));
-    let backup = std::path::PathBuf::from(backup);
-    match snapshot_vault(db_path, &backup).await {
-        Ok(()) => tracing::info!(
-            backup = %backup.display(),
-            "pre-migration DB backup created"
-        ),
-        Err(e) => {
-            match std::fs::copy(db_path, &backup) {
-                Ok(bytes) => tracing::warn!(
+    let target = head_schema();
+    if has_pending_migration(db_path).await {
+        let taken_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        match take_backup(db_path, taken_secs, target, free_bytes).await {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(e) => {
+                tracing::warn!(
                     error = %e,
-                    bytes,
-                    backup = %backup.display(),
-                    "pre-migration snapshot failed; kept a raw copy instead"
-                ),
-                // Best-effort: log and PROCEED with the migration; a failed
-                // backup must never block boot.
-                Err(copy_err) => tracing::warn!(
-                    error = %e,
-                    copy_error = %copy_err,
                     db = %db_path.display(),
                     "pre-migration DB backup failed; proceeding with migration anyway"
-                ),
+                );
+                return;
             }
         }
+    } else {
+        // What a launch killed during its backup left.
+        let _ = std::fs::remove_file(backup_partial_file(db_path));
     }
+    prune_old_backups(db_path, target);
+}
 
-    // Bound accumulation regardless of whether the snapshot above succeeded.
-    prune_old_backups(db_path, MAX_KEPT_BACKUPS);
+/// Write the backup of [`backup_file`] unless the disk has less free space
+/// than the vault. Answers whether it was written.
+///
+/// The copy is [`snapshot_vault`]'s. A vault SQLite will not open is copied
+/// byte for byte instead, which is all such a file admits.
+async fn take_backup(
+    db_path: &Path,
+    taken_secs: u64,
+    target: i64,
+    free_bytes: u64,
+) -> Result<bool, agaric_core::error::AppError> {
+    if !has_room_for_a_copy(db_path, free_bytes)? {
+        return Ok(false);
+    }
+    let backup = backup_file(db_path, taken_secs, target);
+    write_whole_or_nothing(&backup_partial_file(db_path), &backup, async |partial| {
+        let Err(e) = snapshot_vault(db_path, partial).await else {
+            return Ok(());
+        };
+        tracing::warn!(error = %e, "pre-migration snapshot failed; keeping a raw copy instead");
+        std::fs::copy(db_path, partial)?;
+        Ok(())
+    })
+    .await?;
+    tracing::info!(backup = %backup.display(), "pre-migration DB backup created");
+    Ok(true)
+}
+
+/// The free space of the disk that holds `db_path`. A figure that cannot be
+/// read does not cost the vault its copy.
+pub(super) fn free_bytes_beside(db_path: &Path) -> u64 {
+    fs4::available_space(db_path.parent().unwrap_or(Path::new(""))).unwrap_or(u64::MAX)
+}
+
+/// Whether `free_bytes` holds a copy of the vault. The copy is at most the
+/// vault's size, and `VACUUM INTO` writes most of it before it fails for lack
+/// of room.
+pub(super) fn has_room_for_a_copy(db_path: &Path, free_bytes: u64) -> std::io::Result<bool> {
+    let vault_bytes = std::fs::metadata(db_path)?.len();
+    Ok(if free_bytes >= vault_bytes {
+        true
+    } else {
+        tracing::warn!(
+            free_bytes,
+            vault_bytes,
+            "vault copy skipped: the disk has less free space than the vault"
+        );
+        false
+    })
+}
+
+/// Fill `partial` with `write`, flush it, and rename it to `dest`, so a
+/// crash or a failure part way leaves no file under `dest`'s name. A failure
+/// removes `partial`: half a copy only takes room on a disk that may be full.
+/// The flush has no test: none can cut the power.
+pub(super) async fn write_whole_or_nothing(
+    partial: &Path,
+    dest: &Path,
+    write: impl AsyncFnOnce(&Path) -> Result<(), agaric_core::error::AppError>,
+) -> Result<(), agaric_core::error::AppError> {
+    // One a crash left: `VACUUM INTO` refuses an existing file. If it cannot
+    // go, the write below fails on it.
+    let _ = std::fs::remove_file(partial);
+    let written = async {
+        write(partial).await?;
+        // Windows flushes only through a handle opened for writing.
+        std::fs::File::options()
+            .write(true)
+            .open(partial)?
+            .sync_all()?;
+        std::fs::rename(partial, dest)?;
+        Ok(())
+    }
+    .await;
+    if written.is_err() {
+        let _ = std::fs::remove_file(partial);
+    }
+    written
 }
 
 /// Snapshot the vault at `db_path` into the new file `backup` with
@@ -245,99 +361,53 @@ pub(super) async fn snapshot_vault(db_path: &Path, backup: &Path) -> Result<(), 
         .bind(backup.to_string_lossy().into_owned())
         .execute(&mut conn)
         .await;
-    // A close error after a successful VACUUM must not turn into `Err`: the
-    // caller's raw-copy fallback would overwrite the good snapshot.
     let _ = conn.close().await;
     vacuumed.map(|_| ())
 }
 
-/// Is any embedded migration not yet recorded in the vault's
-/// `_sqlx_migrations` table?
-///
-/// The embedded migrator (`sqlx::migrate!("./migrations")`) is the source of
-/// truth for "what should be applied" — the SAME migrator [`init_pools`] runs
-/// below. We compare its up-migration versions against the versions already
-/// recorded in `_sqlx_migrations`; pending means any embedded version is
-/// missing from the applied set.
-///
-/// FAIL-SAFE: any uncertainty returns `true` (treat as pending → back up). That
-/// covers an absent `_sqlx_migrations` table, a query failure, or a file that
-/// cannot be opened read-only. We must never report "not pending" unless we have
-/// positively confirmed every embedded version is already applied.
-///
-/// The probe opens a single READ-ONLY (`SQLITE_OPEN_READONLY`) connection and
-/// closes it immediately, so it cannot mutate the vault and no connection
-/// outlives the migration.
+/// Whether an embedded migration is not yet applied to the vault. A vault
+/// whose applied set cannot be read counts as pending, so a backup is never
+/// skipped when a migration might run.
 async fn has_pending_migration(db_path: &Path) -> bool {
-    use sqlx::sqlite::SqliteConnectOptions;
-    use sqlx::{ConnectOptions, Connection};
-
-    let embedded: std::collections::HashSet<i64> = sqlx::migrate!("./migrations")
+    let Some(applied) = applied_migrations(db_path).await else {
+        return true;
+    };
+    MIGRATIONS
         .iter()
         .filter(|m| !m.migration_type.is_down_migration())
-        .map(|m| m.version)
-        .collect();
-    // No embedded migrations at all (shouldn't happen) — nothing can be pending.
-    if embedded.is_empty() {
-        return false;
-    }
-
-    // Read-only open: cannot create, write, or checkpoint the vault.
-    let opts = SqliteConnectOptions::new()
-        .filename(db_path)
-        .read_only(true)
-        .create_if_missing(false);
-    // Can't even open it read-only → can't confirm state → fail safe.
-    let Ok(mut conn) = opts.connect().await else {
-        return true;
-    };
-
-    let queried = sqlx::query_scalar::<_, i64>("SELECT version FROM _sqlx_migrations")
-        .fetch_all(&mut conn)
-        .await;
-    // Close the short-lived read-only connection regardless of the query result.
-    let _ = conn.close().await;
-
-    // Missing table / query error → can't confirm state → fail safe.
-    let Ok(versions) = queried else {
-        return true;
-    };
-    let applied: std::collections::HashSet<i64> = versions.into_iter().collect();
-
-    // Pending if any embedded version is not yet applied.
-    embedded.iter().any(|v| !applied.contains(v))
+        .any(|m| !applied.contains(&m.version))
 }
 
-/// Delete all but the newest `keep` pre-migration backups next to
-/// `db_path`.
+/// Delete all but [`MAX_KEPT_BACKUPS`] of the pre-migration backups beside
+/// `db_path`: the oldest one taken for an update to `target`, and the newest
+/// of the rest.
 ///
-/// Scans the DB file's directory for siblings named
-/// `<db_filename>.pre-migration-*`, orders them by the trailing unix timestamp
-/// (falling back to filesystem mtime, then to keeping them, when the suffix
-/// isn't a plain integer), and removes everything past the newest `keep`.
+/// A launch whose migration fails part way leaves the vault where only this
+/// build can open it, and every launch after it backs that state up again.
+/// The first backup of the update is the one the build before it can still
+/// open, so it is kept while newer ones rotate past it.
 ///
-/// Best-effort: a delete failure logs a `warn` and continues — pruning must
-/// NEVER abort boot.
-fn prune_old_backups(db_path: &Path, keep: usize) {
-    let Some(dir) = db_path.parent() else {
+/// A backup is `<db>.pre-migration-<unix secs>-to-<target>`; one taken before
+/// the name carried a target is `<db>.pre-migration-<unix secs>`, and belongs
+/// to no update. Any other suffix is ordered by the file's modified time.
+///
+/// A delete that fails is logged: pruning never fails boot.
+fn prune_old_backups(db_path: &Path, target: i64) {
+    let prefix = backup_prefix(db_path);
+    let Ok(entries) = std::fs::read_dir(db_path.parent().unwrap_or(Path::new(""))) else {
         return;
     };
-    let Some(file_name) = db_path.file_name().and_then(|n| n.to_str()) else {
-        return;
-    };
-    let prefix = format!("{file_name}.pre-migration-");
-
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    // (sort_key, path): sort_key is the trailing unix ts, or mtime as a
-    // fallback, so newest sorts last.
-    let mut backups: Vec<(u64, std::path::PathBuf)> = entries
+    // (taken, target, path)
+    let mut backups: Vec<(u64, Option<i64>, std::path::PathBuf)> = entries
         .filter_map(std::result::Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let suffix = name.strip_prefix(&prefix)?;
-            let key = suffix.parse::<u64>().unwrap_or_else(|_| {
+            let (taken, to) = match suffix.split_once("-to-") {
+                Some((taken, to)) => (taken, to.parse().ok()),
+                None => (suffix, None),
+            };
+            let taken = taken.parse::<u64>().unwrap_or_else(|_| {
                 entry
                     .metadata()
                     .and_then(|m| m.modified())
@@ -345,17 +415,16 @@ fn prune_old_backups(db_path: &Path, keep: usize) {
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map_or(0, |d| d.as_secs())
             });
-            Some((key, entry.path()))
+            Some((taken, to, entry.path()))
         })
         .collect();
-
-    if backups.len() <= keep {
-        return;
+    // Newest first, with the first backup of this update moved to the front.
+    backups.sort_by_key(|(taken, _, _)| std::cmp::Reverse(*taken));
+    if let Some(first_of_update) = backups.iter().rposition(|(_, to, _)| *to == Some(target)) {
+        let first = backups.remove(first_of_update);
+        backups.insert(0, first);
     }
-    // Ascending by key: oldest first, newest last.
-    backups.sort_by_key(|(key, _)| *key);
-    let remove_count = backups.len() - keep;
-    for (_, path) in backups.into_iter().take(remove_count) {
+    for (_, _, path) in backups.into_iter().skip(MAX_KEPT_BACKUPS) {
         if let Err(e) = std::fs::remove_file(&path) {
             tracing::warn!(
                 error = %e,
@@ -377,7 +446,7 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
     // Run migrations on the write pool (needs write access)
     tracing::info!("running database migrations");
     let started = std::time::Instant::now();
-    sqlx::migrate!("./migrations").run(pool).await?;
+    MIGRATIONS.run(pool).await?;
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
         "database migrations complete"
@@ -411,10 +480,8 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
 /// Enables `PRAGMA foreign_keys = ON` on every connection in both pools —
 /// SQLite does NOT enforce FK constraints by default, so this is mandatory.
 pub async fn init_pools(db_path: &Path) -> Result<DbPools, agaric_core::error::AppError> {
-    // Snapshot the existing on-disk vault before migrations run. No-op
-    // for a fresh or in-memory DB. Must precede the pool connect below so a
-    // fresh vault's `create_if_missing` shell isn't mistaken for real data.
-    // Gated on an actually-pending migration; prunes old backups.
+    // First, so a refused vault is not backed up and its backups not pruned.
+    refuse_vault_too_old_to_upgrade(db_path).await?;
     let started = std::time::Instant::now();
     backup_db_before_migration(db_path).await;
     tracing::info!(
@@ -767,42 +834,240 @@ mod tests {
         backup_db_before_migration(&db_path).await;
 
         assert_eq!(
-            count_pre_migration_backups(dir.path(), "notes.db"),
-            1,
-            "fail-safe: an undeterminable vault must still be backed up"
+            std::fs::read(single_pre_migration_backup(dir.path(), "notes.db")).unwrap(),
+            b"this is not a valid sqlite database file",
+            "fail-safe: an undeterminable vault must still be backed up, byte for byte"
+        );
+        assert!(
+            !dir.path().join("notes.db.pre-migration.partial").exists(),
+            "the copy was renamed into place"
         );
     }
 
-    /// Pruning keeps exactly the newest `MAX_KEPT_BACKUPS` (3) backups by
-    /// trailing timestamp and removes all older ones.
-    #[tokio::test]
-    async fn prune_old_backups_keeps_newest_three() {
+    /// The names of the pre-migration siblings of `notes.db` in `dir`, sorted.
+    fn backup_names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("notes.db.pre-migration"))
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// What pruning for an update to schema 140 leaves of `names`.
+    fn pruned(names: &[&str]) -> Vec<String> {
         let dir = TempDir::new().unwrap();
-        let db_path = dir.path().join("notes.db");
-        // Six backups, oldest -> newest by trailing unix timestamp.
-        for ts in [100u64, 200, 300, 400, 500, 600] {
-            let p = dir.path().join(format!("notes.db.pre-migration-{ts}"));
-            std::fs::write(&p, format!("backup-{ts}")).unwrap();
+        for name in names {
+            std::fs::write(dir.path().join(name), b"backup").unwrap();
+        }
+        prune_old_backups(&dir.path().join("notes.db"), 140);
+        backup_names(dir.path())
+    }
+
+    /// Backups whose names carry no target belong to no update: the newest
+    /// three are kept, as before the name carried one.
+    #[test]
+    fn prune_old_backups_keeps_newest_three() {
+        assert_eq!(
+            pruned(&[
+                "notes.db.pre-migration-100",
+                "notes.db.pre-migration-200",
+                "notes.db.pre-migration-300",
+                "notes.db.pre-migration-400",
+                "notes.db.pre-migration-500",
+                "notes.db.pre-migration-600",
+            ]),
+            [
+                "notes.db.pre-migration-400",
+                "notes.db.pre-migration-500",
+                "notes.db.pre-migration-600",
+            ]
+        );
+    }
+
+    /// Five launches of one update that each failed: the first backup is the
+    /// vault the previous version can open, so it outlives the rotation.
+    #[test]
+    fn prune_keeps_the_first_backup_of_the_update_and_the_newest_two() {
+        assert_eq!(
+            pruned(&[
+                "notes.db.pre-migration-100-to-140",
+                "notes.db.pre-migration-200-to-140",
+                "notes.db.pre-migration-300-to-140",
+                "notes.db.pre-migration-400-to-140",
+                "notes.db.pre-migration-500-to-140",
+            ]),
+            [
+                "notes.db.pre-migration-100-to-140",
+                "notes.db.pre-migration-400-to-140",
+                "notes.db.pre-migration-500-to-140",
+            ]
+        );
+    }
+
+    /// Only this update's backups compete for the kept first slot: an older
+    /// update's, and one with no target in its name, rotate out by age.
+    #[test]
+    fn prune_takes_the_first_backup_from_this_update_only() {
+        assert_eq!(
+            pruned(&[
+                "notes.db.pre-migration-50",
+                "notes.db.pre-migration-100-to-139",
+                "notes.db.pre-migration-200-to-140",
+                "notes.db.pre-migration-300-to-140",
+                "notes.db.pre-migration-400-to-140",
+                "notes.db.pre-migration-500-to-140",
+            ]),
+            [
+                "notes.db.pre-migration-200-to-140",
+                "notes.db.pre-migration-400-to-140",
+                "notes.db.pre-migration-500-to-140",
+            ]
+        );
+    }
+
+    /// The first launch of an update: its one backup is also the newest, and
+    /// three are still kept.
+    #[test]
+    fn prune_keeps_three_when_the_updates_first_backup_is_the_newest() {
+        assert_eq!(
+            pruned(&[
+                "notes.db.pre-migration-100",
+                "notes.db.pre-migration-200-to-139",
+                "notes.db.pre-migration-300-to-139",
+                "notes.db.pre-migration-400-to-140",
+            ]),
+            [
+                "notes.db.pre-migration-200-to-139",
+                "notes.db.pre-migration-300-to-139",
+                "notes.db.pre-migration-400-to-140",
+            ]
+        );
+    }
+
+    /// A migrated vault with one migration un-applied, closed.
+    async fn pending_vault(dir: &Path) -> std::path::PathBuf {
+        let db_path = dir.join("notes.db");
+        let pool = init_pool(&db_path).await.unwrap();
+        make_migration_pending(&pool).await;
+        pool.close().await;
+        db_path
+    }
+
+    /// The backup's name says which update it was taken for, which is what
+    /// pruning keeps the first of.
+    #[tokio::test]
+    async fn the_backup_is_named_for_the_schema_the_update_leads_to() {
+        let dir = TempDir::new().unwrap();
+        let db_path = pending_vault(dir.path()).await;
+
+        assert!(take_backup(&db_path, 1234, 140, u64::MAX).await.unwrap());
+
+        assert_eq!(
+            backup_names(dir.path()),
+            ["notes.db.pre-migration-1234-to-140"]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_disk_with_less_room_than_the_vault_takes_no_backup_and_prunes_none() {
+        let dir = TempDir::new().unwrap();
+        let db_path = pending_vault(dir.path()).await;
+        let vault_bytes = std::fs::metadata(&db_path).unwrap().len();
+        let older = [
+            "notes.db.pre-migration-100",
+            "notes.db.pre-migration-200",
+            "notes.db.pre-migration-300",
+            "notes.db.pre-migration-400",
+        ];
+        for name in older {
+            std::fs::write(dir.path().join(name), b"backup").unwrap();
         }
 
-        prune_old_backups(&db_path, 3);
+        backup_given_free_space(&db_path, vault_bytes - 1).await;
 
-        let mut remaining: Vec<String> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .filter_map(std::result::Result::ok)
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.starts_with("notes.db.pre-migration-"))
-            .collect();
-        remaining.sort();
         assert_eq!(
-            remaining,
-            vec![
-                "notes.db.pre-migration-400".to_string(),
-                "notes.db.pre-migration-500".to_string(),
-                "notes.db.pre-migration-600".to_string(),
-            ],
-            "pruning must keep exactly the newest 3 backups by timestamp"
+            backup_names(dir.path()),
+            older,
+            "one byte short of the vault's size is no room: none taken, none pruned"
         );
+        assert!(
+            take_backup(&db_path, 1234, 140, vault_bytes).await.unwrap(),
+            "room for exactly the vault is room"
+        );
+    }
+
+    /// A copy that fails leaves nothing under the backup's name and nothing
+    /// half written beside it. It fails here on a directory in the way of
+    /// the rename.
+    #[tokio::test]
+    async fn a_backup_that_fails_leaves_no_file() {
+        let dir = TempDir::new().unwrap();
+        let db_path = pending_vault(dir.path()).await;
+        let in_the_way = dir.path().join("notes.db.pre-migration-1234-to-140");
+        std::fs::create_dir(&in_the_way).unwrap();
+
+        take_backup(&db_path, 1234, 140, u64::MAX)
+            .await
+            .expect_err("a file cannot be renamed over a directory");
+
+        assert_eq!(
+            backup_names(dir.path()),
+            ["notes.db.pre-migration-1234-to-140"],
+            "only the directory that was in the way"
+        );
+        assert!(in_the_way.is_dir());
+    }
+
+    /// A launch killed during its backup leaves half a copy under the
+    /// partial name. The next launch's backup replaces it, and it is never
+    /// one of the backups. The backup is still the snapshot that reads
+    /// through the `-wal`: `VACUUM INTO` refuses a file that exists, and the
+    /// raw copy taken in its place would lack the table.
+    #[tokio::test]
+    async fn a_partial_backup_left_by_a_killed_launch_is_replaced() {
+        let dir = TempDir::new().unwrap();
+        let db_path = dir.path().join("notes.db");
+        let pool = init_pool(&db_path).await.unwrap();
+        make_migration_pending(&pool).await;
+        sqlx::query("CREATE TABLE wal_probe (id INTEGER PRIMARY KEY)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        // Leaked, as in `backup_includes_rows_still_in_hot_wal`.
+        std::mem::forget(pool);
+        let partial = dir.path().join("notes.db.pre-migration.partial");
+        std::fs::write(&partial, b"half a database").unwrap();
+
+        backup_db_before_migration(&db_path).await;
+
+        let backup = single_pre_migration_backup(dir.path(), "notes.db");
+        assert_eq!(
+            scalar_from_file(
+                &backup,
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'wal_probe'"
+            )
+            .await,
+            1,
+            "the backup is the snapshot, with what is only in the -wal"
+        );
+        assert!(!partial.exists(), "the half copy is gone");
+    }
+
+    /// With nothing to migrate no backup is written, and the half copy still
+    /// goes: it is the size of the vault.
+    #[tokio::test]
+    async fn a_partial_backup_is_removed_when_nothing_is_pending() {
+        let dir = TempDir::new().unwrap();
+        let db_path = dir.path().join("notes.db");
+        init_pool(&db_path).await.unwrap().close().await;
+        let partial = dir.path().join("notes.db.pre-migration.partial");
+        std::fs::write(&partial, b"half a database").unwrap();
+
+        backup_db_before_migration(&db_path).await;
+
+        assert_eq!(backup_names(dir.path()), [] as [&str; 0]);
     }
 
     /// The backup is a safe no-op for the cases that must NOT produce a
