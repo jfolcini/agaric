@@ -99,6 +99,7 @@ async function writeTodoStates(
   // Optimistic FE update — flip the badge instantly while the
   // batch round-trips. On failure the toast below says so;
   // the next page load will re-read the truthful state from the backend.
+  const release = pageStore.getState().holdLoads()
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) => (idSet.has(b.id) ? { ...b, todo_state: state } : b)),
   }))
@@ -118,6 +119,8 @@ async function writeTodoStates(
     }
   } catch {
     // Counted below: every id of the refused chunk and of the chunks after it.
+  } finally {
+    release()
   }
   // An id the backend silently skipped (missing / already-deleted) counts as
   // a fail too, so the user sees an honest summary.

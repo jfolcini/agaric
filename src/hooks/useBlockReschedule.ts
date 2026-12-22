@@ -61,10 +61,21 @@ function patchOwningPageStores(blockId: string, field: RescheduleField, date: st
   })
 }
 
+/** Holds the loads of every mounted page until the returned call. */
+function holdPageLoads(): () => void {
+  const releases: (() => void)[] = []
+  forEachPageStore((_pageId, store) => {
+    releases.push(store.getState().holdLoads())
+  })
+  return () => {
+    for (const release of releases) release()
+  }
+}
+
 export function useBlockReschedule(): UseBlockRescheduleReturn {
   const setDue = useCallback(async (blockId: string, date: string | null) => {
     try {
-      unwrap(await commands.setDueDate(blockId, date))
+      unwrap(await commands.setDueDate(blockId, date).finally(holdPageLoads()))
     } catch (err) {
       logger.warn('useBlockReschedule', 'setDueDate failed', { blockId, date }, err)
       throw err
@@ -73,7 +84,7 @@ export function useBlockReschedule(): UseBlockRescheduleReturn {
 
   const setScheduled = useCallback(async (blockId: string, date: string | null) => {
     try {
-      unwrap(await commands.setScheduledDate(blockId, date))
+      unwrap(await commands.setScheduledDate(blockId, date).finally(holdPageLoads()))
     } catch (err) {
       logger.warn('useBlockReschedule', 'setScheduledDate failed', { blockId, date }, err)
       throw err
