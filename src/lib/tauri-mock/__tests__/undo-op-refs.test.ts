@@ -272,6 +272,7 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
     dispatch('set_due_date', { blockId: A, date: '2026-06-15' })
     // The occurrence is created in the block's space.
     rowOf(A)['space_id'] = SCOPE.space_id
+    dispatch('add_tag', { blockId: A, tagId: TAG })
     const before = new Set(blocks.keys())
     const logged = opLog.length
 
@@ -279,6 +280,8 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
 
     const next = [...blocks.keys()].filter((id) => !before.has(id))
     expect(next, 'sanity: completing it made the next occurrence').toHaveLength(1)
+    const tagsOfNext = () => [...(blockTags.get(next[0] as string) ?? [])]
+    expect(tagsOfNext()).toEqual([TAG])
     expect(done.op_refs, 'every op the completion appended').toEqual(
       opLog.slice(logged).map(({ device_id, seq }) => ({ device_id, seq })),
     )
@@ -287,6 +290,7 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
 
     expect(rowOf(A)['todo_state']).toBeNull()
     expect(rowOf(next[0] as string)['deleted_at'], 'the next occurrence is gone').not.toBeNull()
+    expect(tagsOfNext()).toEqual([])
   })
 
   it('#5057 — undoing a reserved-key delete_property is accepted, as on the backend', () => {

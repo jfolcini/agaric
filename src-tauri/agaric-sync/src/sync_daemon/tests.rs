@@ -7876,12 +7876,20 @@ async fn a_gap_no_pull_can_close_is_pulled_for_once_6551() {
         .await
         .unwrap();
     };
+    // A change the engine already holds: the kind that keeps the repair off.
+    let held: Vec<(String, i32)> =
+        loro::VersionVector::decode(&a.state.registry.loro_vv(&space).unwrap())
+            .unwrap()
+            .iter()
+            .map(|(peer, counter)| (peer.to_string(), *counter))
+            .collect();
     sqlx::query(
         "INSERT INTO loro_sync_quarantine (inbox_id, space_id, bytes, declared_end_vv, \
          last_reason, unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
-         VALUES (1, ?, x'00', '[]', 'projection failed', 5, 0, 0)",
+         VALUES (1, ?, x'00', ?, 'projection failed', 5, 0, 0)",
     )
     .bind(space.as_str())
+    .bind(serde_json::to_string(&held).unwrap())
     .execute(&a.pool)
     .await
     .unwrap();

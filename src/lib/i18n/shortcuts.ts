@@ -358,7 +358,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.paletteOpenInNewTab': 'Open the result in a new tab',
   'keyboard.paletteRunNthRow': 'Run the Nth result',
   'keyboard.condition.inPalette': 'In the command palette',
-  'keyboard.condition.paletteEmptyQuery': 'In the command palette, before typing',
+  'keyboard.condition.paletteEmptyQuery': "In the palette's commands, before typing",
 
   // Translators: Suggestion popup section (SuggestionList: the pop-up list shown while typing
   // after @, [[ or /): close it, type a space into its search text without closing it, or fill

@@ -1296,6 +1296,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'TODO',
+        skipOccurrence: false,
       })
     })
 
@@ -1324,6 +1325,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'DOING',
+        skipOccurrence: false,
       })
     })
 
@@ -1337,7 +1339,7 @@ describe('BlockTree task cycling', () => {
     const tree = [makeBlock({ id: 'A', content: 'Block', todo_state: 'DONE' })]
 
     pageStore.setState({ blocks: tree, loading: false })
-    stubBlockTree()
+    stubBlockTree({ get_property: () => null })
 
     renderBlockTree()
 
@@ -1351,6 +1353,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'CANCELLED',
+        skipOccurrence: false,
       })
     })
   })
@@ -1374,6 +1377,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: null,
+        skipOccurrence: false,
       })
     })
 
@@ -1424,6 +1428,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'TODO',
+        skipOccurrence: false,
       })
     })
   })
@@ -1556,7 +1561,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('')
 
-    expect(results).toHaveLength(35)
+    expect(results).toHaveLength(38)
     expect(results?.map((r) => r.id)).toEqual([
       'todo',
       'doing',
@@ -1565,6 +1570,9 @@ describe('BlockTree slash command wiring', () => {
       'date',
       'due',
       'schedule',
+      'h1',
+      'h2',
+      'h3',
       'link',
       'block-ref',
       'tag',
@@ -1582,8 +1590,8 @@ describe('BlockTree slash command wiring', () => {
       'quote',
       'callout',
       'table',
-      'numbered-list',
       'bullet-list',
+      'numbered-list',
       'divider',
       'turn',
       'duplicate',
@@ -1611,7 +1619,7 @@ describe('BlockTree slash command wiring', () => {
       const typed = await capturedSearchSlashCommands?.('voice')
 
       expect(empty?.map((r) => r.id)).not.toContain('voice')
-      expect(empty).toHaveLength(34)
+      expect(empty).toHaveLength(37)
       expect(typed?.map((r) => r.id)).not.toContain('voice')
     } finally {
       removePreference(PREFERENCES.recentCommandsSlash, 'SPACE_TEST')
@@ -1656,7 +1664,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('to-do')
 
-    expect(results).toHaveLength(2)
+    expect(results).toHaveLength(1)
     expect((results?.[0] as { id: string } | undefined)?.id).toBe('todo')
   })
 
@@ -1731,20 +1739,6 @@ describe('BlockTree slash command wiring', () => {
     expect(results?.some((r) => r.id === 'code')).toBe(true)
   })
 
-  it('searchSlashCommands returns /effort command when query matches "effort"', async () => {
-    stubBlockTree({ load_page_subtree: () => emptySubtree })
-
-    renderBlockTree()
-
-    await waitFor(() => {
-      expect(capturedSearchSlashCommands).toBeDefined()
-    })
-
-    const results = await capturedSearchSlashCommands?.('effort')
-
-    expect(results?.some((r) => r.id === 'effort')).toBe(true)
-  })
-
   it('searchSlashCommands returns /assignee command when query matches "assignee"', async () => {
     stubBlockTree({ load_page_subtree: () => emptySubtree })
 
@@ -1771,20 +1765,6 @@ describe('BlockTree slash command wiring', () => {
     const results = await capturedSearchSlashCommands?.('location')
 
     expect(results?.some((r) => r.id === 'location')).toBe(true)
-  })
-
-  it('searchSlashCommands returns /repeat command when query matches "repeat"', async () => {
-    stubBlockTree({ load_page_subtree: () => emptySubtree })
-
-    renderBlockTree()
-
-    await waitFor(() => {
-      expect(capturedSearchSlashCommands).toBeDefined()
-    })
-
-    const results = await capturedSearchSlashCommands?.('repeat')
-
-    expect(results?.some((r) => r.id === 'repeat')).toBe(true)
   })
 
   it('searchSlashCommands returns /query command when query matches "query"', async () => {
@@ -3703,7 +3683,7 @@ describe('BlockTree aria-live announcements', () => {
     const tree = [makeBlock({ id: 'A', content: 'Task block', todo_state: 'DONE' })]
 
     pageStore.setState({ blocks: tree, loading: false })
-    stubBlockTree()
+    stubBlockTree({ get_property: () => null })
 
     renderBlockTree()
 

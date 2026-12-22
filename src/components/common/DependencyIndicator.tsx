@@ -48,8 +48,8 @@ export function DependencyIndicator({
   propertiesCache,
 }: DependencyIndicatorProps): React.ReactElement | null {
   const { t } = useTranslation()
-  const [blockedByTitle, setBlockedByTitle] = useState<string | null>(null)
-  const [hasBlockedBy, setHasBlockedBy] = useState(false)
+  // The title is kept with the blocker it names, so it never outlives it.
+  const [blocker, setBlocker] = useState<{ ref: string; title: string | null } | null>(null)
 
   const batchProperties = useBatchPropertyRows()
   const batchPropertiesLoading = useBatchPropertyRowsLoading()
@@ -98,12 +98,13 @@ export function DependencyIndicator({
 
         if (cancelled) return
 
-        if (!blockedByProp?.value_ref) {
-          setHasBlockedBy(false)
+        const ref = blockedByProp?.value_ref
+        if (!ref) {
+          setBlocker(null)
           return
         }
 
-        setHasBlockedBy(true)
+        setBlocker((prev) => (prev?.ref === ref ? prev : { ref, title: null }))
 
         // Try to resolve the title of the blocking task. Scoped to the active
         // space: a blocker left in another space by "Move to space"
@@ -112,20 +113,15 @@ export function DependencyIndicator({
         if (currentSpaceId == null) return
         try {
           const resolved = unwrap(
-            await commands.batchResolve(
-              [blockedByProp.value_ref],
-              requireActiveScope(currentSpaceId),
-            ),
+            await commands.batchResolve([ref], requireActiveScope(currentSpaceId)),
           )
-          if (!cancelled && resolved.length > 0 && resolved[0]?.title) {
-            setBlockedByTitle(resolved[0].title)
-          }
+          if (!cancelled) setBlocker({ ref, title: resolved[0]?.title ?? null })
         } catch (err) {
           // Best-effort title resolution — fall back to the generic text.
           logger.warn(
             'DependencyIndicator',
             'Failed to resolve blocking task',
-            { blockId, blockedByRef: blockedByProp.value_ref },
+            { blockId, blockedByRef: ref },
             err,
           )
         }
@@ -153,10 +149,10 @@ export function DependencyIndicator({
     currentSpaceId,
   ])
 
-  if (!hasBlockedBy) return null
+  if (!blocker) return null
 
-  const blockedBy = blockedByTitle
-    ? t('dependency.blockedBy', { title: blockedByTitle })
+  const blockedBy = blocker.title
+    ? t('dependency.blockedBy', { title: blocker.title })
     : t('dependency.blockedByUnresolved')
 
   return (

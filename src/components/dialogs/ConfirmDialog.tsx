@@ -96,6 +96,15 @@ export interface ConfirmDialogProps {
   onCancel?: () => void
 
   /**
+   * A second answer beside the confirm button, for a question a yes or no does
+   * not settle; the dialog closes once `onSelect` has heard it.
+   */
+  alternate?: { labelKey: string; onSelect: () => void }
+
+  /** The dialog asks about the block being edited, so opening it does not end the edit. */
+  keepsEditor?: boolean
+
+  /**
    * Externally controlled loading state. When `true`, both buttons are
    * disabled and the confirm button shows a spinner. Kept for callers
    * that drive the spinner from outside the dialog (e.g. parent state).
@@ -121,6 +130,45 @@ export interface ConfirmDialogProps {
   actionTestId?: string | undefined
 }
 
+/** The dialog's texts, each from its key or a default. */
+function useConfirmLabels({
+  titleKey,
+  descriptionKey,
+  confirmKey,
+  cancelKey,
+  values,
+}: {
+  [
+    K in 'titleKey' | 'descriptionKey' | 'confirmKey' | 'cancelKey' | 'values'
+  ]: ConfirmDialogProps[K]
+}) {
+  const { t } = useTranslation()
+  // exactOptionalPropertyTypes: i18next's t() overload set rejects an
+  // explicit `undefined` for the second arg, so we only pass `values`
+  // when the caller actually provided it.
+  const tk = useCallback((key: string): string => (values ? t(key, values) : t(key)), [t, values])
+
+  // AlertDialog/Sheet require a non-empty accessible name (axe
+  // aria-dialog-name). `titleKey` is optional, so a caller omitting it would
+  // otherwise ship an empty Title node. Fall back to a generic i18n "Confirm"
+  // string and warn in dev so the omission is caught.
+  const resolvedTitleRaw = titleKey ? tk(titleKey) : ''
+  const hasTitle = resolvedTitleRaw.trim().length > 0
+  if (import.meta.env.DEV && !hasTitle) {
+    console.warn(
+      'ConfirmDialog: `titleKey` did not resolve to a non-empty string; ' +
+        'falling back to a generic accessible name. Provide a titleKey to ' +
+        'avoid an empty aria-dialog-name (a11y) violation.',
+    )
+  }
+  return {
+    title: hasTitle ? resolvedTitleRaw : t('dialog.confirm'),
+    description: descriptionKey ? tk(descriptionKey) : '',
+    cancelLabel: cancelKey ? t(cancelKey) : t('dialog.cancel'),
+    actionLabel: confirmKey ? t(confirmKey) : t('dialog.confirm'),
+  }
+}
+
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -133,6 +181,8 @@ export function ConfirmDialog({
   focusContent = false,
   onConfirm,
   onCancel,
+  alternate,
+  keepsEditor = false,
   loading = false,
   returnFocusRef,
   children,
@@ -154,29 +204,13 @@ export function ConfirmDialog({
     }
   }
 
-  // exactOptionalPropertyTypes: i18next's t() overload set rejects an
-  // explicit `undefined` for the second arg, so we only pass `values`
-  // when the caller actually provided it.
-  const tk = useCallback((key: string): string => (values ? t(key, values) : t(key)), [t, values])
-
-  // ─── Resolve labels (i18n key > default) ──────────────────────────────
-  // AlertDialog/Sheet require a non-empty accessible name (axe
-  // aria-dialog-name). `titleKey` is optional, so a caller omitting it would
-  // otherwise ship an empty Title node. Fall back to a generic i18n "Confirm"
-  // string and warn in dev so the omission is caught.
-  const resolvedTitleRaw = titleKey ? tk(titleKey) : ''
-  const hasTitle = resolvedTitleRaw.trim().length > 0
-  if (import.meta.env.DEV && !hasTitle) {
-    console.warn(
-      'ConfirmDialog: `titleKey` did not resolve to a non-empty string; ' +
-        'falling back to a generic accessible name. Provide a titleKey to ' +
-        'avoid an empty aria-dialog-name (a11y) violation.',
-    )
-  }
-  const resolvedTitle = hasTitle ? resolvedTitleRaw : t('dialog.confirm')
-  const resolvedDescription = descriptionKey ? tk(descriptionKey) : ''
-  const resolvedCancelLabel = cancelKey ? t(cancelKey) : t('dialog.cancel')
-  const resolvedActionLabel = confirmKey ? t(confirmKey) : t('dialog.confirm')
+  const { title, description, cancelLabel, actionLabel } = useConfirmLabels({
+    titleKey,
+    descriptionKey,
+    confirmKey,
+    cancelKey,
+    values,
+  })
 
   // ─── Resolve variant + handler ────────────────────────────────────────
   const effectiveVariant = variant ?? 'default'
@@ -221,6 +255,14 @@ export function ConfirmDialog({
     [onOpenChange, isPending],
   )
 
+  // Escape, an outside tap and a sheet swipe wait for the action, as Cancel does.
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!isPending) onOpenChange(next)
+    },
+    [isPending, onOpenChange],
+  )
+
   const handleCancel = useCallback(() => {
     if (isPending) return
     onCancel?.()
@@ -241,14 +283,28 @@ export function ConfirmDialog({
     [effectiveOnConfirm, runConfirm],
   )
 
+  const alternateButton = alternate !== undefined && (
+    <Button
+      variant="outline"
+      disabled={isPending}
+      onClick={() => {
+        alternate.onSelect()
+        onOpenChange(false)
+      }}
+    >
+      {t(alternate.labelKey)}
+    </Button>
+  )
+
   const parts = useDialogOrSheet()
   const { Root, Content, Header, Title, Footer } = parts
 
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    <Root open={open} onOpenChange={handleOpenChange}>
       <Content
         className={className}
         data-testid={contentTestId}
+        data-editor-portal={keepsEditor ? '' : undefined}
         onOpenAutoFocus={
           focusContent
             ? (event) => {
@@ -265,11 +321,11 @@ export function ConfirmDialog({
         }}
       >
         <Header>
-          <Title>{resolvedTitle}</Title>
+          <Title>{title}</Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}
-          <parts.Description>{resolvedDescription}</parts.Description>
+          <parts.Description>{description}</parts.Description>
         </Header>
         {/*
           PEND dialog-responsiveness-primitive-2026-05-13: when the caller
@@ -294,8 +350,9 @@ export function ConfirmDialog({
                 autoFocus={isDestructive}
                 data-testid={cancelTestId}
               >
-                {resolvedCancelLabel}
+                {cancelLabel}
               </Button>
+              {alternateButton}
               <Button
                 variant={isDestructive ? 'destructive' : 'default'}
                 disabled={isPending}
@@ -305,7 +362,7 @@ export function ConfirmDialog({
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}
-                {resolvedActionLabel}
+                {actionLabel}
               </Button>
             </>
           ) : (
@@ -322,8 +379,9 @@ export function ConfirmDialog({
                 autoFocus={isDestructive}
                 data-testid={cancelTestId}
               >
-                {resolvedCancelLabel}
+                {cancelLabel}
               </AlertDialogCancel>
+              {alternateButton}
               <AlertDialogAction
                 className={cn(isDestructive && buttonVariants({ variant: 'destructive' }))}
                 onClick={(event) => void handleConfirmClick(event)}
@@ -333,7 +391,7 @@ export function ConfirmDialog({
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}
-                {resolvedActionLabel}
+                {actionLabel}
               </AlertDialogAction>
             </>
           )}

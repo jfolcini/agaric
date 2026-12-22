@@ -304,7 +304,7 @@ export const commands = {
 	 *  #6156: the reply carries the refs of every op it appended, the stamps' and
 	 *  the next occurrence's among them, so the frontend undoes it by those refs.
 	 */
-	setTodoState: (blockId: BlockId, state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state }, options)),
+	setTodoState: (blockId: BlockId, state: string | null, skipOccurrence: boolean | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state, skipOccurrence }, options)),
 	/**
 	 *  Tauri command: batch-set todo state on multiple blocks.
 	 * 
@@ -5308,9 +5308,10 @@ export type SyncEvent = { type: "progress"; state: string; remote_device_id: str
  */
 changed_page_ids?: string[]; 
 /**
- *  #4305: how many blocks this session actually changed or purged —
- *  the **only** field on this event that answers "did anything
- *  happen", and the only one a "N changes" string may be built from.
+ *  #4305: how many blocks this session actually changed or purged,
+ *  plus the property definitions it changed — the **only** field on
+ *  this event that answers "did anything happen", and the only one a
+ *  "N changes" string may be built from.
  * 
  *  `ops_received` / `ops_sent` above are *protocol message* counts,
  *  one per registered space regardless of whether that space had a
@@ -5324,7 +5325,8 @@ changed_page_ids?: string[];
  *  * `Some(0)` — the session completed and moved nothing. The
  *    frontend **must** stay silent and skip the page-store reload:
  *    there is nothing to tell and nothing to reload.
- *  * `Some(n > 0)` — exactly `n` blocks changed. Safe to count.
+ *  * `Some(n > 0)` — exactly `n` blocks and property definitions
+ *    changed. Safe to count.
  *  * `None` — content changed but the count is not enumerable. Only
  *    the whole-space snapshot catch-up
  *    (`sync_daemon::snapshot_transfer`) sends this: it reimports an
@@ -5624,6 +5626,11 @@ export type TaskNotification = {
 export type TodoStateBatch = {
 	/**  How many live blocks it set; a missing or deleted id is skipped. */
 	updated: number,
+	/**
+	 *  How many repeating tasks it completed: a batch makes no next
+	 *  occurrence, so the user is told.
+	 */
+	repeats_skipped?: number,
 };
 
 /**

@@ -794,7 +794,8 @@ in `loro_sync_types.rs` pins the constant and the serde round-trip shape.
 
 ```text
 ApplyOutcome::Imported { space_id: SpaceId, changed_blocks: Vec<BlockId>,
-                         changed_page_ids: Vec<String>, kept: Vec<KeptLocalText> }
+                         changed_page_ids: Vec<String>, kept: Vec<KeptLocalText>,
+                         changed_property_defs: usize }
 ApplyOutcome::SnapshotFallbackRequested { space_id: SpaceId, reason: String }
 ```
 

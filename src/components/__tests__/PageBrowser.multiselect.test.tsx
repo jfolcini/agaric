@@ -40,6 +40,9 @@ import { useSpaceStore } from '@/stores/space'
 // helper, default mode (see src/__tests__/mocks/react-virtual.ts).
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
 
+let phone = false
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => phone }))
+
 const mockedInvoke = vi.mocked(invoke)
 const mockedToastSuccess = vi.mocked(toast.success)
 const mockedToastError = vi.mocked(toast.error)
@@ -101,6 +104,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  phone = false
 })
 
 describe('PageBrowser multi-select', () => {
@@ -119,6 +123,20 @@ describe('PageBrowser multi-select', () => {
 
     await user.click(selectCheckbox('P2'))
     expect(screen.getByText(t('batch.selectedCount', { count: 2 }))).toBeInTheDocument()
+  })
+
+  it.each([
+    ['above the list', false, Node.DOCUMENT_POSITION_FOLLOWING],
+    ['below the list on a phone', true, Node.DOCUMENT_POSITION_PRECEDING],
+  ])('the toolbar stands %s, once', async (_where, onPhone, listFromToolbar) => {
+    phone = onPhone
+    const user = userEvent.setup()
+    render(<PageBrowser />)
+    await screen.findByText('Alpha')
+    await user.click(selectCheckbox('P1'))
+    const toolbar = await screen.findByRole('toolbar')
+    expect(toolbar.compareDocumentPosition(screen.getByRole('grid'))).toBe(listFromToolbar)
+    expect(toolbar.closest('.sticky') !== null).toBe(onPhone)
   })
 
   it('shift-click selects a contiguous range', async () => {

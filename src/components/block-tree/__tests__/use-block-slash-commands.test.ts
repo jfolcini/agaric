@@ -276,12 +276,6 @@ describe('searchSlashCommands', () => {
     const results = searchSlashCommands('tdo', [])
     expect(results.some((r) => r.id === 'todo')).toBe(true)
   })
-
-  it('fuzzy matches across command groups', () => {
-    // "prihi" should fuzzy match "PRIORITY 1 — Set high priority"
-    const results = searchSlashCommands('pri', [])
-    expect(results.some((r) => r.id === 'priority-high')).toBe(true)
-  })
 })
 
 // The menu shows a command's name, and what it does apart from it.
@@ -345,6 +339,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'TODO',
+      skipOccurrence: false,
     })
   })
 

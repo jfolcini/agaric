@@ -193,8 +193,8 @@ pub use properties::{
     set_property_def_description, set_property_def_description_inner, set_property_inner,
     set_property_list_inner, set_property_reporting_inner, set_scheduled_date,
     set_scheduled_date_inner, set_todo_state, set_todo_state_batch, set_todo_state_batch_inner,
-    set_todo_state_inner, set_todo_state_reporting_inner, update_property_def_options,
-    update_property_def_options_inner,
+    set_todo_state_batch_reporting_inner, set_todo_state_inner, set_todo_state_reporting_inner,
+    update_property_def_options, update_property_def_options_inner,
 };
 pub use property_keys::{
     PropertyMergeCounts, merge_property_key, merge_property_key_inner, preview_property_merge,
@@ -672,12 +672,24 @@ impl From<BlockRow> for TodoStateSet {
     }
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(count: &i64) -> bool {
+    *count == 0
+}
+
 /// Reply of [`set_todo_state_batch`]; same envelope as [`CreatedBlocks`], for
 /// a count (#6156).
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct TodoStateBatch {
     /// How many live blocks it set; a missing or deleted id is skipped.
     pub updated: i64,
+    /// How many repeating tasks it completed: a batch makes no next
+    /// occurrence, so the user is told.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub repeats_skipped: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]

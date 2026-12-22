@@ -1634,6 +1634,7 @@ async fn rebuild_stale_derivations(
             Derivation::Agenda => vec![MaterializeTask::RebuildAgendaCache],
             Derivation::TagUsage => vec![MaterializeTask::RebuildTagsCache],
             Derivation::PageLink => vec![MaterializeTask::RebuildPageLinkCache],
+            Derivation::TagInheritance => vec![MaterializeTask::RebuildTagInheritanceCache],
             Derivation::LinkTokens => {
                 match agaric_store::cache::rederive_block_links(write_pool).await {
                     Ok(()) => vec![
@@ -1898,8 +1899,14 @@ fn pragma_optimize_tick_job(pools: &db::DbPools) -> maintenance::MaintenanceJob 
 /// has none yet and none was tried, so the first one is taken a tick after the
 /// day's first launch and a session left open over midnight still gets the
 /// next day's.
-fn daily_snapshot_job(db_path: &std::path::Path) -> maintenance::MaintenanceJob {
+fn daily_snapshot_job(
+    db_path: &std::path::Path,
+    pools: &db::DbPools,
+    materializer: &materializer::Materializer,
+) -> maintenance::MaintenanceJob {
     let db_path = db_path.to_path_buf();
+    let pool = pools.write.clone();
+    let materializer = materializer.clone();
     let last_attempt_day = Arc::new(std::sync::atomic::AtomicI32::new(0));
     maintenance::MaintenanceJob {
         name: "daily_snapshot",
@@ -1910,9 +1917,17 @@ fn daily_snapshot_job(db_path: &std::path::Path) -> maintenance::MaintenanceJob 
         predicate: Box::new(|| true),
         run: Box::new(move || {
             let db_path = db_path.clone();
+            let pool = pool.clone();
+            let materializer = materializer.clone();
             let last_attempt_day = last_attempt_day.clone();
             Box::pin(async move {
-                db::daily_snapshot::daily_snapshot_tick(&db_path, &last_attempt_day).await;
+                db::daily_snapshot::save_engines_and_snapshot(
+                    &db_path,
+                    &pool,
+                    &materializer,
+                    &last_attempt_day,
+                )
+                .await;
                 Ok(())
             })
         }),
@@ -2104,7 +2119,7 @@ fn build_maintenance_jobs(
         page_ids_backstop_job(materializer),
         projected_agenda_midnight_job(materializer),
         reminders_tick_job(pools, app),
-        daily_snapshot_job(db_path),
+        daily_snapshot_job(db_path, pools, materializer),
     ]
 }
 
@@ -5053,6 +5068,62 @@ mod boot_cache_gating_tests {
             count(&pools.read, "SELECT usage_count FROM tags_cache").await,
             0,
             "the block on the template page no longer counts"
+        );
+        mat.shutdown();
+    }
+
+    /// `block_tag_inherited` is a cache a `blocks` table rebuild empties.
+    /// Boot refills it for a vault whose last vault-wide rebuild of it is not
+    /// on record, and a vault on record schedules nothing on the next boot.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_emptied_inherited_tag_table_is_refilled_at_boot() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let pools = db::init_pools(&dir.path().join("test.db")).await.unwrap();
+        seed_tag_and_source(&pools.write, "note".to_owned()).await;
+        const CHILD: &str = "0000000000000000000KID5420";
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, parent_id) VALUES (?1, 'content', 'kid', ?2)",
+            "INSERT INTO block_tags (block_id, tag_id) VALUES (?2, ?3)",
+        ] {
+            sqlx::query(sql)
+                .bind(CHILD)
+                .bind(SOURCE)
+                .bind(TAG)
+                .execute(&pools.write)
+                .await
+                .unwrap();
+        }
+        let mat =
+            materializer::Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background()
+            .await
+            .expect("drain the boot rebuilds");
+
+        let inherited: Vec<(String, String, String)> =
+            sqlx::query_as("SELECT block_id, tag_id, inherited_from FROM block_tag_inherited")
+                .fetch_all(&pools.read)
+                .await
+                .unwrap();
+        assert_eq!(
+            inherited,
+            vec![(CHILD.to_owned(), TAG.to_owned(), SOURCE.to_owned())],
+            "the child inherits its parent's tag again"
+        );
+
+        let load = || {
+            mat.metrics()
+                .bg_processed
+                .load(std::sync::atomic::Ordering::Relaxed)
+        };
+        let before = load();
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background().await.expect("drain the second boot");
+        assert_eq!(
+            load() - before,
+            1,
+            "every rule is on record now: only the flush barrier runs"
         );
         mat.shutdown();
     }

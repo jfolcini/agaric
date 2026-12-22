@@ -54,11 +54,6 @@ test('Month grid: arrows, Home and End move between days and Enter opens the day
   )
   const day = new Date(now.getFullYear(), now.getMonth(), 18)
   await expect(page.getByTestId('date-display')).toHaveText(
-    day.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
+    day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   )
 })
