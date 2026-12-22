@@ -1,0 +1,107 @@
+/**
+ * Clicking into a block moves none of its text sideways: a code block's lines,
+ * and the page links and tags of a paragraph, whether they touch or have words
+ * between them. Page mode draws them at the same places.
+ */
+
+import type { Locator, Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expect, focusBlockById, saveBlock, test, waitForBoot } from './helpers'
+import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
+
+const LINK = `[[${SEED_IDS.PAGE_QUICK_NOTES}]]`
+const OTHER = `[[${SEED_IDS.PAGE_GETTING_STARTED}]]`
+const TAG = `#[${SEED_IDS.TAG_WORK}]`
+const CHIPS = '.block-link-chip, .tag-ref-chip'
+
+const row = (page: Page, id: string) =>
+  page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+const editorOf = (page: Page, id: string) =>
+  row(page, id).getByTestId('block-editor').locator('.ProseMirror')
+
+/** The left edge of each chip under `scope`, from the left edge of the text's column. */
+function chipXs(scope: Locator): Promise<number[]> {
+  return scope.evaluate((root, chips) => {
+    const text = document.createTreeWalker(root, NodeFilter.SHOW_TEXT).nextNode()
+    const line = document.createRange()
+    line.selectNodeContents(text as Node)
+    const start = line.getBoundingClientRect().left
+    return [...root.querySelectorAll(chips)].map(
+      (chip) => Math.round((chip.getBoundingClientRect().left - start) * 10) / 10,
+    )
+  }, CHIPS)
+}
+
+/** The gap, in px, between the first two chips under `scope`. */
+function gapBetween(scope: Locator): Promise<number> {
+  return scope.evaluate((root, chips) => {
+    const [a, b] = [...root.querySelectorAll(chips)].map((chip) => chip.getBoundingClientRect())
+    return (b?.left ?? 0) - (a?.right ?? 0)
+  }, CHIPS)
+}
+
+test.describe('focus moves no text sideways @editor @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('links and tags keep their places, touching or apart', async ({ page }) => {
+    const cases = [
+      ['touching links', `see ${LINK}${OTHER} then`],
+      ['a space between', `see ${LINK} ${OTHER} then`],
+      ['words between', `see ${LINK} and ${OTHER} then`],
+      ['a touching link and tag', `see ${LINK}${TAG} then`],
+      ['three in a row', `see ${TAG}${LINK}${OTHER} then`],
+    ] as const
+    const { ids } = await seedPage(
+      page,
+      'Chips on focus',
+      cases.map(([, content]) => [0, content] as const),
+    )
+    await openPageByTitle(page, 'Chips on focus')
+    const atRest: number[][] = []
+    for (const [i, [name]] of cases.entries()) {
+      const id = ids[i] as string
+      const text = page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
+      await expect(text.locator(CHIPS)).toHaveCount(i === 4 ? 3 : 2)
+      const before = await chipXs(text)
+      atRest.push(before)
+      if (i === 0) expect(await gapBetween(text), 'touching chips read as two').toBeGreaterThan(3)
+      await focusBlockById(page, id)
+      await expect(editorOf(page, id).locator(CHIPS)).toHaveCount(i === 4 ? 3 : 2)
+      expect(await chipXs(editorOf(page, id)), name).toEqual(before)
+      await saveBlock(page, 'Escape')
+    }
+    await modeSwitch(page, 'Page').click()
+    for (const [i, [name]] of cases.entries()) {
+      const block = page.locator(`${PAGE_EDITOR} [data-page-block-id="${ids[i]}"]`)
+      await expect(block.locator(CHIPS)).toHaveCount(i === 4 ? 3 : 2)
+      expect(await chipXs(block.locator('.page-block-content')), `${name}, page mode`).toEqual(
+        atRest[i],
+      )
+    }
+  })
+
+  test('a code block keeps its text and its box', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Code on focus', [
+      [0, '```js\nconst answer = 42\nreturn answer\n```'],
+    ])
+    await openPageByTitle(page, 'Code on focus')
+    const id = ids[0] as string
+    /** Where the code's first word starts, and its box's height: the editor's fences are outside it. */
+    const place = (scope: Locator) =>
+      scope.locator('pre').evaluate((pre) => {
+        const box = pre.getBoundingClientRect()
+        const word = (pre.querySelector('.hljs-keyword') as Element).getBoundingClientRect()
+        return { x: word.left, below: word.top - box.top, height: box.height }
+      })
+    const text = page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
+    // The highlighter colours the code after the first paint.
+    await expect(text.locator('.hljs-keyword').first()).toBeVisible()
+    const before = await place(text)
+    await focusBlockById(page, id)
+    await expect(editorOf(page, id).locator('.hljs-keyword').first()).toBeVisible()
+    expect(await place(editorOf(page, id))).toEqual(before)
+  })
+})

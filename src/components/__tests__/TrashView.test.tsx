@@ -31,10 +31,12 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TrashView } from '@/components/TrashView'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import type { AppError } from '@/lib/app-error'
+import { TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
 } from '@/lib/graph-structure-events'
+import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { keyFor, useResolveStore } from '@/stores/resolve'
@@ -279,6 +281,24 @@ describe('TrashView', () => {
     // Each item should have a purge button
     const purgeBtns = screen.getAllByTestId('trash-purge-btn')
     expect(purgeBtns).toHaveLength(2)
+  })
+
+  // One copy each time: the empty state carries the line when no rows do.
+  it.each([
+    {
+      bin: 'a filled',
+      items: [makeBlock({ id: 'B1', content: 'item', deleted_at: 1 })],
+      shows: 'item',
+    },
+    { bin: 'an empty', items: [], shows: t('trash.emptyMessage') },
+  ])('says in $bin bin how long a deleted item is kept', async ({ items, shows }) => {
+    mockListAndResolve(items)
+    render(<TrashView />)
+    await screen.findByText(shows)
+
+    expect(
+      screen.getAllByText(t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })),
+    ).toHaveLength(1)
   })
 
   it('restore calls restoreBlock with correct deleted_at_ref', async () => {

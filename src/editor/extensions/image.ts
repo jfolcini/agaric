@@ -99,7 +99,11 @@ export const Image = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ['img', mergeAttributes(HTMLAttributes)]
+    // Copied as this, so it keeps its `src`; and drawn as this when the editor
+    // unmounts, where TipTap drops the node views and with them the external-image
+    // policy. A lazy image off screen is never fetched, and that one is never painted.
+    // `loading` goes first, so it holds when `src` is set.
+    return ['img', mergeAttributes({ loading: 'lazy' }, HTMLAttributes)]
   },
 
   addNodeView() {

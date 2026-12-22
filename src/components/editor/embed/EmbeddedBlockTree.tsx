@@ -329,7 +329,7 @@ function EmbeddedRowBody({
       )}
       <div className="min-w-0 flex-1">
         {/* Its text and marker take its own direction, as `StaticBlock`'s do (#7040). */}
-        <div id={textId} dir="auto" className="px-3 py-1">
+        <div id={textId} dir="auto" className="embed-row-text px-3 py-1">
           {task === null && !showsListMarker && (
             <span className="embed-row-marker" aria-hidden="true" />
           )}

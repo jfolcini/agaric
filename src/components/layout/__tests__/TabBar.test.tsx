@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -509,6 +509,36 @@ describe('TabBar', () => {
       fireEvent.keyDown(tabs[0] as HTMLElement, { key: 'End' })
 
       expect(useTabsStore.getState().activeTabIndex).toBe(2)
+    })
+  })
+
+  // The strip's own scrolling is measured in e2e/tab-switcher.spec.ts.
+  describe('scrolling to the active tab', () => {
+    it('scrolls to a tab when it becomes the active one, not when it only moves along', () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+      onTestFinished(() => scrollIntoView.mockRestore())
+      useTabsStore.setState({
+        tabs: ['One', 'Two', 'Three', 'Four'].map((label, i) => ({
+          id: String(i),
+          pageStack: [{ pageId: label, title: label }],
+          label,
+        })),
+        activeTabIndex: 2,
+      })
+      render(<TabBar />)
+      expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole('tab', { name: 'Three' })])
+
+      act(() => useTabsStore.getState().switchTab(3))
+      expect(scrollIntoView.mock.contexts.slice(1)).toEqual([
+        screen.getByRole('tab', { name: 'Four' }),
+      ])
+
+      // Closing a tab to its left shifts its index; the strip stays where it was.
+      act(() => useTabsStore.getState().closeTab(0))
+      expect(screen.getByRole('tab', { name: 'Four' })).toHaveAttribute('aria-selected', 'true')
+      // `nearest` on both axes: a tab in view, and the page around the strip, stay put.
+      const nearest = [{ block: 'nearest', inline: 'nearest' }]
+      expect(scrollIntoView.mock.calls).toEqual([nearest, nearest])
     })
   })
 

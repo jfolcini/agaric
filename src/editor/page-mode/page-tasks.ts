@@ -70,6 +70,7 @@ import {
 import { blockIdOf } from '@/editor/token-ids'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
 import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockProperties'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
 import { t } from '@/lib/i18n'
@@ -349,6 +350,7 @@ interface Metadata {
   scheduledDate: string | null
   properties: InlineProperty[]
   attachments: AttachmentRow[]
+  inlineImages: string[]
   refCount: number
 }
 
@@ -360,6 +362,7 @@ const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   a.scheduledDate === b.scheduledDate &&
   arraysShallowEqual(a.properties, b.properties) &&
   attachmentRowsEqual(a.attachments, b.attachments) &&
+  a.inlineImages.join() === b.inlineImages.join() &&
   a.refCount === b.refCount
 
 /**
@@ -471,6 +474,7 @@ class PageBlockView implements NodeView {
   private show(): void {
     const { id } = this
     const block = this.tasks.blockOf(id)
+    const attachments = this.tasks.attachmentsOf(id)
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
       closed: isClosedTaskState(block?.todo_state),
@@ -478,7 +482,8 @@ class PageBlockView implements NodeView {
       dueDate: block?.due_date ?? null,
       scheduledDate: block?.scheduled_date ?? null,
       properties: this.tasks.propertiesOf(id),
-      attachments: this.tasks.attachmentsOf(id),
+      attachments,
+      inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
       refCount: this.tasks.refCountOf(id),
     })
   }
@@ -543,7 +548,16 @@ class PageBlockView implements NodeView {
   private showMetadata(id: string, metadata: Metadata): void {
     if (sameMetadata(this.shownMetadata, metadata)) return
     this.shownMetadata = metadata
-    const { closed, priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
+    const {
+      closed,
+      priority,
+      dueDate,
+      scheduledDate,
+      properties,
+      attachments,
+      inlineImages,
+      refCount,
+    } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
     const filteredProperties = properties.filter(({ key }) => !isInternalPropertyKey(key))
@@ -571,6 +585,7 @@ class PageBlockView implements NodeView {
       properties,
       filteredProperties,
       attachments,
+      inlineImages,
       refCount,
       onOpenReferences: this.tasks.openReferences,
       onTogglePriority: this.tasks.cyclePriority,
@@ -609,6 +624,7 @@ class PageBlockView implements NodeView {
       return false
     }
     this.node = node
+    this.show()
     this.gutter.show(foldIn(decorations))
     if (!isCurrentBlock(decorations)) this.showRendered(renderedText(node))
     return true

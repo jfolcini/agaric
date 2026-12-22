@@ -272,6 +272,7 @@ describe('Sidebar ref forwarding', () => {
 describe('SidebarProvider interactions', () => {
   // Ensure desktop viewport so Sidebar renders the desktop branch with data-state
   beforeEach(() => {
+    localStorage.clear()
     Object.defineProperty(window, 'innerWidth', {
       value: 1024,
       configurable: true,
@@ -332,13 +333,9 @@ describe('SidebarProvider interactions', () => {
 
     const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
     expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('200px')
-
-    localStorage.removeItem('sidebar_width')
   })
 
   it('sidebar width falls back to default when localStorage is empty', () => {
-    localStorage.removeItem('sidebar_width')
-
     render(
       <SidebarProvider>
         <div>Child</div>
@@ -350,7 +347,6 @@ describe('SidebarProvider interactions', () => {
   })
 
   it('keeps an incremental collapsed rail drag alive through the width clamp (#3335)', () => {
-    localStorage.removeItem('sidebar_width')
     render(
       <SidebarProvider defaultOpen={false}>
         <Sidebar collapsible="icon">

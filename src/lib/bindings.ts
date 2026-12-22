@@ -1186,6 +1186,8 @@ export const EVENT_SYNC_ERROR = "sync:error" as const;
 
 export const EVENT_SYNC_LOCAL_TEXT_KEPT = "sync:local_text_kept" as const;
 
+export const TOMBSTONE_RETENTION_DAYS = 90 as const;
+
 /* Types */
 /**
  *  A block ID that has been verified to refer to an active block.

@@ -17,7 +17,7 @@ import { t } from '@/lib/i18n'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, properties, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { blocks, properties, SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -61,6 +61,46 @@ describe('TagPropertiesSection', () => {
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
+  })
+
+  async function createProperty(user: ReturnType<typeof userEvent.setup>, key: string) {
+    await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
+    await user.type(await screen.findByLabelText(t('pageProperty.searchLabel')), key)
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(`^${t('pageProperty.createButton', { name: key })}`),
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: t('pageProperty.createDefinitionButton') }))
+  }
+
+  it('creates a property with a new name and adds its key to the list', async () => {
+    const user = userEvent.setup()
+    render(<TagPropertiesSection tagId={WORK} />)
+    await screen.findByRole('button', { name: removeLabel('context') })
+    await createProperty(user, 'shelf')
+
+    expect(await screen.findByRole('button', { name: removeLabel('shelf') })).toBeInTheDocument()
+    expect(tagKeys()).toEqual(['context', 'shelf'])
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
+      t('tagProperties.keyAdded', { key: 'shelf' }),
+      expect.anything(),
+    )
+    const spaceId = useSpaceStore.getState().currentSpaceId as string
+    expect(spacePropertyDefs(spaceId).get('shelf')).toMatchObject({ value_type: 'text' })
+  })
+
+  it('keeps a key it already lists once when its name is created again', async () => {
+    const user = userEvent.setup()
+    render(<TagPropertiesSection tagId={WORK} />)
+    await screen.findByRole('button', { name: removeLabel('context') })
+    await createProperty(user, 'context')
+
+    // The picker closes once the add is done.
+    await waitFor(() =>
+      expect(screen.queryByLabelText(t('pageProperty.searchLabel'))).not.toBeInTheDocument(),
+    )
+    expect(tagKeys()).toEqual(['context'])
   })
 
   it('offers a definition written elsewhere while the section is open', async () => {
