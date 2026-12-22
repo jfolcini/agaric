@@ -984,6 +984,10 @@ export const references: Record<string, string> = {
   // mode.
   'palette.searching': 'Searching…',
   'palette.commandsPlaceholder': 'Run a command…',
+  // Translators: Command palette input placeholder in tags mode, and in help mode, which lists the
+  // keyboard shortcuts.
+  'palette.tagsPlaceholder': 'Type to find a tag…',
+  'palette.helpPlaceholder': 'Type to find a shortcut…',
 
   // Translators: Command palette mode chip: short name of the current mode, and its aria-label
   // ({{mode}} = one of the mode names).
@@ -1000,6 +1004,11 @@ export const references: Record<string, string> = {
   // Translators: Command palette: navigation commands. "App health" is a Settings tab; "Query view"
   // is the advanced query builder; "…" means a further step follows.
   'palette.cmdGoJournal': 'Open Journal view',
+  // Translators: "Agenda", "Week", "Month" and "Stream" are the ways the Journal shows its days.
+  'palette.cmdGoAgenda': 'Open Agenda',
+  'palette.cmdGoWeek': 'Open Week',
+  'palette.cmdGoMonth': 'Open Month',
+  'palette.cmdGoStream': 'Open Stream',
   'palette.cmdGoPages': 'Open Pages view',
   'palette.cmdGoTags': 'Open Tags view',
   'palette.cmdGoGraph': 'Open Graph view',
@@ -1011,6 +1020,18 @@ export const references: Record<string, string> = {
   'palette.cmdGoHistory': 'Open History',
   'palette.cmdGoSettings': 'Open Settings',
   'palette.cmdSearchEverywhere': 'Search across all pages…',
+  // Translators: Command palette: opens one section of Settings; {{name}} = the section's name.
+  'palette.cmdSettingsSection': 'Settings › {{name}}',
+  // Translators: Command palette: opens the space called {{name}}.
+  'palette.cmdSwitchSpace': 'Switch to space “{{name}}”',
+  // Translators: Command palette: opens the import buttons in Settings › Data.
+  'palette.cmdImport': 'Import…',
+  // Translators: everyday words that find a command, separated by spaces and never shown. Give the
+  // words people type in your language, not a translation: for the theme command, the Trash and the
+  // edit history.
+  'palette.keywords.theme': 'dark light color colors colour colours',
+  'palette.keywords.trash': 'bin deleted restore',
+  'palette.keywords.history': 'versions changes',
 
   // Global actions that already existed as keyboard shortcuts but
   // had no palette entry.
@@ -1031,6 +1052,8 @@ export const references: Record<string, string> = {
   'palette.cmdStopReading': 'Stop reading aloud',
   // Translators: Error toast when "Copy page as Markdown" runs with no page open.
   'palette.noActivePage': 'No page is open to copy',
+  // Translators: Error toast when "Bookmark this page" runs with no page open.
+  'palette.noPageToBookmark': 'No page is open to bookmark',
   // Translators: Command that opens the keyboard shortcuts list.
   'palette.cmdKeyboardShortcuts': 'Keyboard shortcuts',
   // Translators: Empty state of commands mode.

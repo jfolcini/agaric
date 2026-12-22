@@ -727,7 +727,7 @@ export const common: Record<string, string> = {
   'findInPage.replaceFailed_other':
     'Ein Speichervorgang ist fehlgeschlagen: nach {{count}} Ersetzungen abgebrochen',
   'announce.findInPageOpened': 'Suche auf der Seite geöffnet',
-  'headerSearch.label': 'Suchen',
+  'headerSearch.label': 'Gehe zu…',
   'searchSheet.openButton': 'Suchen',
   'searchSheet.title': 'Suche',
   'searchSheet.dialogDescription':

@@ -111,7 +111,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages) |
-| `Ctrl+K` | Open the command palette (outside the editor); the header Search button opens the same palette |
+| `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |

@@ -23,21 +23,31 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
+  Bookmark,
+  BookmarkX,
   Calendar,
   CalendarCheck,
+  CalendarDays,
+  CalendarRange,
+  CheckSquare,
   Clock,
   Download,
+  Feather,
   FilePlus2,
   FileSearch,
   FileText,
   Funnel,
+  Import,
   Keyboard,
   LayoutTemplate,
   type LucideIcon,
   Network,
   PanelLeftIcon,
+  RefreshCw,
   RotateCcw,
   Rows3,
+  ScrollText,
   Settings as SettingsIcon,
   SunMoon,
   Tag as TagIcon,
@@ -48,6 +58,7 @@ import {
 } from 'lucide-react'
 
 import { readOpenPageAloud } from '@/hooks/useReadAloud'
+import { setPageBookmarked } from '@/hooks/useStarredPages'
 import { cycleThemePreference } from '@/hooks/useTheme'
 import { announce } from '@/lib/announcer'
 import { writeText } from '@/lib/clipboard'
@@ -58,16 +69,22 @@ import { notify } from '@/lib/notify'
 import {
   openNewMeetingDialog,
   openNewPageDialog,
+  openQuickCapture,
   SHOW_SHORTCUTS_EVENT,
+  SYNC_NOW_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
+import { SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
+import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import type { SettingsTab } from '@/types/settings-tab'
 
 export type PaletteCommandCategory = 'navigate' | 'action'
 
@@ -83,6 +100,10 @@ export interface PaletteCommandSpec {
   id: string
   /** i18n key — the palette resolves this via `t()` before rendering. */
   labelKey: string
+  /** The `{{name}}` in the label. */
+  labelName?: () => string
+  /** i18n key of everyday words that find the command, separated by spaces. Never shown. */
+  keywordsKey?: string
   category: PaletteCommandCategory
   /** Lucide glyph rendered as the leading row icon. */
   icon: LucideIcon
@@ -92,16 +113,37 @@ export interface PaletteCommandSpec {
   run: (ctx: PaletteCommandContext) => void
   /**
    * Offered only where *Read aloud* can speak (`speech`), only while it reads (`reading`), or only
-   * where there is a keyboard (`keyboard`, `useKeyboardHints`).
+   * where there is a keyboard (`keyboard`, `useKeyboardHints`) or an agent can reach the app
+   * (`desktop`), or only while the page on screen has a bookmark or lacks one.
    */
-  requires?: 'speech' | 'reading' | 'keyboard'
+  requires?:
+    | 'speech'
+    | 'reading'
+    | 'keyboard'
+    | 'desktop'
+    | 'pageWithBookmark'
+    | 'pageWithoutBookmark'
+}
+
+function openSettingsSection(tab: SettingsTab): void {
+  const navigation = useNavigationStore.getState()
+  navigation.setPendingSettingsTab(tab)
+  navigation.setView('settings')
+}
+
+/** Offered only on a page, but "run last command" can run it anywhere. */
+function bookmarkPageOnScreen(starred: boolean): void {
+  const page = pageOnScreen()
+  if (page === undefined) notify.error(t('palette.noPageToBookmark'))
+  else setPageBookmarked(page.pageId, starred)
 }
 
 // The `go-<view>` entries mirror every `NAV_ITEMS` destination
 // (`nav-items.ts`) EXCEPT `search`: `search-everywhere` below already routes
 // to the search view (with the added value of seeding the escalation query),
 // so a second plain `go-search` would just be a same-destination duplicate
-// with a different label. `go-status` opens the Settings › App health tab.
+// with a different label. `go-agenda` is the sidebar's Agenda row, a Journal
+// mode, as are `go-week`, `go-month` and `go-stream`.
 export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-journal',
@@ -109,6 +151,50 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     category: 'navigate',
     icon: Calendar,
     run: ({ onClose }) => {
+      useNavigationStore.getState().setView('journal')
+      onClose()
+    },
+  },
+  {
+    id: 'go-agenda',
+    labelKey: 'palette.cmdGoAgenda',
+    category: 'navigate',
+    icon: CheckSquare,
+    run: ({ onClose }) => {
+      useJournalStore.getState().setMode('agenda')
+      useNavigationStore.getState().setView('journal')
+      onClose()
+    },
+  },
+  {
+    id: 'go-week',
+    labelKey: 'palette.cmdGoWeek',
+    category: 'navigate',
+    icon: CalendarDays,
+    run: ({ onClose }) => {
+      useJournalStore.getState().setMode('weekly')
+      useNavigationStore.getState().setView('journal')
+      onClose()
+    },
+  },
+  {
+    id: 'go-month',
+    labelKey: 'palette.cmdGoMonth',
+    category: 'navigate',
+    icon: CalendarRange,
+    run: ({ onClose }) => {
+      useJournalStore.getState().setMode('monthly')
+      useNavigationStore.getState().setView('journal')
+      onClose()
+    },
+  },
+  {
+    id: 'go-stream',
+    labelKey: 'palette.cmdGoStream',
+    category: 'navigate',
+    icon: ScrollText,
+    run: ({ onClose }) => {
+      useJournalStore.getState().setMode('stream')
       useNavigationStore.getState().setView('journal')
       onClose()
     },
@@ -175,20 +261,9 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     },
   },
   {
-    id: 'go-status',
-    labelKey: 'palette.cmdGoStatus',
-    category: 'navigate',
-    icon: Activity,
-    run: ({ onClose }) => {
-      const navigation = useNavigationStore.getState()
-      navigation.setPendingSettingsTab('status')
-      navigation.setView('settings')
-      onClose()
-    },
-  },
-  {
     id: 'go-history',
     labelKey: 'palette.cmdGoHistory',
+    keywordsKey: 'palette.keywords.history',
     category: 'navigate',
     icon: Clock,
     run: ({ onClose }) => {
@@ -199,6 +274,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-trash',
     labelKey: 'palette.cmdGoTrash',
+    keywordsKey: 'palette.keywords.trash',
     category: 'navigate',
     icon: Trash2,
     run: ({ onClose }) => {
@@ -278,6 +354,16 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     },
   },
   {
+    id: 'quick-capture',
+    labelKey: 'quickCapture.fabLabel',
+    category: 'action',
+    icon: Feather,
+    run: ({ onClose }) => {
+      onClose()
+      openQuickCapture('')
+    },
+  },
+  {
     id: 'new-meeting',
     labelKey: 'palette.cmdNewMeeting',
     category: 'action',
@@ -335,6 +421,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     // any theme.
     id: 'toggle-theme',
     labelKey: 'palette.cmdToggleTheme',
+    keywordsKey: 'palette.keywords.theme',
     category: 'action',
     icon: SunMoon,
     run: ({ onClose }) => {
@@ -352,6 +439,48 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     run: ({ onClose }) => {
       onClose()
       window.dispatchEvent(new CustomEvent(TOGGLE_PAGE_MODE_EVENT))
+    },
+  },
+  {
+    id: 'bookmark-page',
+    labelKey: 'pageHeader.addBookmark',
+    category: 'action',
+    icon: Bookmark,
+    requires: 'pageWithoutBookmark',
+    run: ({ onClose }) => {
+      onClose()
+      bookmarkPageOnScreen(true)
+    },
+  },
+  {
+    id: 'unbookmark-page',
+    labelKey: 'pageHeader.removeBookmark',
+    category: 'action',
+    icon: BookmarkX,
+    requires: 'pageWithBookmark',
+    run: ({ onClose }) => {
+      onClose()
+      bookmarkPageOnScreen(false)
+    },
+  },
+  {
+    id: 'sync-now',
+    labelKey: 'device.syncNowButton',
+    category: 'action',
+    icon: RefreshCw,
+    run: ({ onClose }) => {
+      onClose()
+      window.dispatchEvent(new CustomEvent(SYNC_NOW_EVENT))
+    },
+  },
+  {
+    id: 'import',
+    labelKey: 'palette.cmdImport',
+    category: 'action',
+    icon: Import,
+    run: ({ onClose }) => {
+      openSettingsSection('data')
+      onClose()
     },
   },
   {
@@ -428,7 +557,58 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   },
 ]
 
-/** Lookup a command by id. Returns undefined for ids that are no longer in the registry. */
+function settingsCommand(tab: SettingsTab): PaletteCommandSpec {
+  const labelKey = SETTINGS_TAB_LABEL_KEYS[tab]
+  const command: PaletteCommandSpec = {
+    id: `settings-${tab}`,
+    labelKey: 'palette.cmdSettingsSection',
+    labelName: () => t(labelKey),
+    category: 'navigate',
+    icon: SettingsIcon,
+    run: ({ onClose }) => {
+      openSettingsSection(tab)
+      onClose()
+    },
+  }
+  if (tab === 'keyboard') command.requires = 'keyboard'
+  if (tab === 'agent') command.requires = 'desktop'
+  // The name, and the id recent commands are kept under, that it has always had here.
+  if (tab === 'status') {
+    command.id = 'go-status'
+    command.labelKey = 'palette.cmdGoStatus'
+    command.icon = Activity
+  }
+  return command
+}
+
+const SETTINGS_COMMANDS: readonly PaletteCommandSpec[] = (
+  Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]
+).map(settingsCommand)
+
+/** One per space but the active one. */
+function spaceCommands(): PaletteCommandSpec[] {
+  const { availableSpaces, currentSpaceId } = useSpaceStore.getState()
+  return availableSpaces
+    .filter((space) => space.id !== currentSpaceId)
+    .map((space) => ({
+      id: `switch-space-${space.id}`,
+      labelKey: 'palette.cmdSwitchSpace',
+      labelName: () => space.name,
+      category: 'action',
+      icon: ArrowRightLeft,
+      run: ({ onClose }) => {
+        useSpaceStore.getState().setCurrentSpace(space.id)
+        onClose()
+      },
+    }))
+}
+
+/** Every command there is right now, in the order the palette lists them. */
+export function allPaletteCommands(): PaletteCommandSpec[] {
+  return [...PALETTE_COMMANDS, ...spaceCommands(), ...SETTINGS_COMMANDS]
+}
+
+/** Lookup a command by id. Returns undefined for ids that are no longer there. */
 export function getPaletteCommand(id: string): PaletteCommandSpec | undefined {
-  return PALETTE_COMMANDS.find((c) => c.id === id)
+  return allPaletteCommands().find((c) => c.id === id)
 }

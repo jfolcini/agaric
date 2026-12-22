@@ -33,6 +33,9 @@ The palette has no filter chips and no toggles.
 - **Footer**: *Search in all pages* opens the Search view with the query filled in.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
+The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.
+Some are also found by everyday words: the theme by `dark`, `light` or `colours`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
+The field's grey text says what the mode looks for.
 
 ## In-page find
 
@@ -347,4 +350,4 @@ On a phone, or a tablet with no keyboard, a search button in the header opens on
 The sheet opens on This page while you read a page or the journal, and on All pages elsewhere.
 Long-press a segment to make it the one the sheet always opens on; long-press it again to go back to the automatic choice.
 The button is hidden in the Search view itself.
-On desktop the header's search button opens the palette.
+On desktop the header's *Go to…* button opens the palette.

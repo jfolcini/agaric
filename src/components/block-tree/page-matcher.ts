@@ -22,10 +22,9 @@ import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
 import { searchBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
-import { useNavigationStore } from '@/stores/navigation'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { getRecentPagesForSpace } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
-import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 // ── Strategy helpers ────────────────────────────────────────────────────
 //
@@ -296,10 +295,7 @@ async function searchPagesViaCache(
  * group, since a link to it is the one least wanted.
  */
 function orderForEmptyQuery(source: readonly PageRow[]): PageRow[] {
-  const onScreen =
-    useNavigationStore.getState().currentView === 'page-editor'
-      ? selectPageStack(useTabsStore.getState()).at(-1)?.pageId
-      : undefined
+  const onScreen = pageOnScreen()?.pageId
   const byId = new Map(source.map((row) => [row.id, row]))
   const recent = getRecentPagesForSpace().flatMap(({ id }) => {
     const row = byId.get(id)

@@ -43,6 +43,7 @@ import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
+import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
@@ -2306,6 +2307,79 @@ describe('CommandPalette —  regressions', () => {
     // `go-settings` is the only command whose label contains "set"
     // (case-insensitive). It must render.
     expect(screen.getByTestId('palette-cmd-go-settings')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['en', ['dark', 'light', 'colours'], ['bin', 'deleted', 'restore'], ['versions', 'changes']],
+    ['de', ['dunkel', 'hell', 'Farben'], ['gelöscht'], ['Versionen']],
+    ['es', ['oscuro', 'claro', 'colores'], ['eliminado'], ['cambios']],
+    ['fr', ['sombre', 'clair', 'couleurs'], ['supprime'], ['versions']],
+    ['pt', ['escuro', 'claro', 'cores'], ['excluido'], ['versoes']],
+  ] as const)('finds a command by its other names in %s', async (locale, theme, trash, history) => {
+    await setLocale(locale)
+    render(<CommandPalette />)
+    openPalette()
+    act(() => useCommandPaletteStore.getState().setMode('commands'))
+    const input = screen.getByTestId('command-palette-input')
+    const rows = [
+      ...theme.map((word) => [word, 'toggle-theme']),
+      ...trash.map((word) => [word, 'go-trash']),
+      ...history.map((word) => [word, 'go-history']),
+    ]
+    for (const [word, id] of rows) {
+      fireEvent.change(input, { target: { value: word } })
+      expect(await screen.findByTestId(`palette-cmd-${id}`)).toBeInTheDocument()
+    }
+    // The middle of a word is no beginning.
+    fireEvent.change(input, { target: { value: theme[0].slice(1) } })
+    expect(screen.queryByTestId('palette-cmd-toggle-theme')).toBeNull()
+    await setLocale('en')
+  })
+
+  it.each([
+    ['search', 'Type to search a page or a block…'],
+    ['commands', 'Run a command…'],
+    ['tags', 'Type to find a tag…'],
+    ['help', 'Type to find a shortcut…'],
+  ] as const)('the grey text of %s mode says what it looks for', (mode, text) => {
+    render(<CommandPalette />)
+    openPalette()
+    act(() => useCommandPaletteStore.getState().setMode(mode))
+    expect(screen.getByPlaceholderText(text)).toBeInTheDocument()
+  })
+
+  /** Which of these rows `>` lists: a way to the two sections some devices lack, and the bookmark. */
+  async function offered(): Promise<string[]> {
+    const { unmount } = render(<CommandPalette />)
+    openPalette()
+    act(() => useCommandPaletteStore.getState().setMode('commands'))
+    await screen.findByTestId('palette-cmd-go-status')
+    const rows = ['settings-keyboard', 'settings-agent', 'bookmark-page', 'unbookmark-page']
+    const shown = rows.filter((id) => screen.queryByTestId(`palette-cmd-${id}`) !== null)
+    unmount()
+    return shown
+  }
+
+  it('leaves out the Settings sections a phone or tablet does not have', async () => {
+    expect(await offered()).toEqual(['settings-keyboard', 'settings-agent'])
+    _resetHardwareKeyboardLatchForTests()
+    touch = true
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    expect(await offered()).toEqual([])
+    agent.mockRestore()
+    touch = false
+  })
+
+  it('offers to bookmark the page on screen, or to take its bookmark away', async () => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_A', title: 'Alpha' }], label: 'Alpha' }],
+      activeTabIndex: 0,
+    })
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    expect((await offered()).slice(2)).toEqual(['bookmark-page'])
+    held.set('PAGE_A', 1)
+    seedBookmarks('SPACE_TEST', held)
+    expect((await offered()).slice(2)).toEqual(['unbookmark-page'])
   })
 
   it('Backspace on empty input in commands mode returns to search mode', async () => {

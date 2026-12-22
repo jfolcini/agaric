@@ -92,3 +92,6 @@ export function openNewMeetingDialog(): void {
  * (`useEditModeShortcut`) listens.
  */
 export const TOGGLE_PAGE_MODE_EVENT = 'agaric:togglePageMode'
+
+/** The command palette's *Sync now*: `App` answers it as it does the sidebar's Sync row. */
+export const SYNC_NOW_EVENT = 'agaric:syncNow'

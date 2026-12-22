@@ -111,7 +111,7 @@ import { addRecentSearch, clearRecentSearches, getRecentSearches } from '@/store
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
-import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
+import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 /**
  * Public component. Mounts nothing when the store flag is closed; the
@@ -180,6 +180,12 @@ export function CommandPalette(): React.ReactElement | null {
       </Content>
     </Root>
   )
+}
+
+const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
+  commands: 'palette.commandsPlaceholder',
+  tags: 'palette.tagsPlaceholder',
+  help: 'palette.helpPlaceholder',
 }
 
 /**
@@ -926,9 +932,7 @@ export function PaletteBody({
           ref={inputRef}
           value={query}
           onValueChange={handleInputChange}
-          placeholder={
-            mode === 'commands' ? t('palette.commandsPlaceholder') : t('palette.placeholder')
-          }
+          placeholder={t(MODE_PLACEHOLDER_KEYS[mode] ?? 'palette.placeholder')}
           aria-label={t('palette.inputLabel')}
           data-testid="command-palette-input"
           onKeyDown={handleListKeyDown}

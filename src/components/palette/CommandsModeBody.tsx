@@ -10,10 +10,14 @@ import type { useTranslation } from 'react-i18next'
 
 import { CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command'
 import { Kbd } from '@/components/ui/kbd'
-import { PALETTE_COMMANDS, type PaletteCommandSpec } from '@/hooks/palette-commands'
+import { allPaletteCommands, type PaletteCommandSpec } from '@/hooks/palette-commands'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useIsReadingAloud, useReadAloudSupported } from '@/hooks/useReadAloud'
+import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
+import { isMobilePlatform } from '@/lib/platform'
+import { wordsBegin } from '@/lib/word-starts'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
@@ -77,35 +81,49 @@ export function CommandsModeBody({
   // mounting the palette body. Here we adapt each spec into the
   // shape the rest of the body expects: a flat `label` (resolved via
   // `t()`) + a 0-arg `run` closed over `onClose` / `onEscalate`.
-  type RenderedCommand = Omit<PaletteCommandSpec, 'labelKey' | 'run' | 'requires'> & {
+  type RenderedCommand = Pick<PaletteCommandSpec, 'id' | 'category' | 'icon' | 'shortcutId'> & {
     label: string
+    keywords: string
     run: () => void
   }
   const speech = useReadAloudSupported()
   const reading = useIsReadingAloud()
   const keyboard = useKeyboardHints()
+  const { isStarred } = useStarredPages()
+  const page = pageOnScreen()
+  const bookmarked = page && isStarred(page.pageId)
   const commands: ReadonlyArray<RenderedCommand> = useMemo(() => {
-    const offered = { speech, reading, keyboard }
-    return PALETTE_COMMANDS.filter((c) => c.requires === undefined || offered[c.requires]).map(
-      (c) => {
+    const offered = {
+      speech,
+      reading,
+      keyboard,
+      desktop: !isMobilePlatform(),
+      pageWithBookmark: bookmarked === true,
+      pageWithoutBookmark: bookmarked === false,
+    }
+    return allPaletteCommands()
+      .filter((c) => c.requires === undefined || offered[c.requires])
+      .map((c) => {
         const rendered: RenderedCommand = {
           id: c.id,
           category: c.category,
           icon: c.icon,
-          label: t(c.labelKey),
+          label: t(c.labelKey, { name: c.labelName?.() }),
+          keywords: c.keywordsKey === undefined ? '' : t(c.keywordsKey),
           run: () => c.run({ onClose, onEscalate }),
         }
         if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
         return rendered
-      },
-    )
-  }, [t, onEscalate, onClose, speech, reading, keyboard])
+      })
+  }, [t, onEscalate, onClose, speech, reading, keyboard, bookmarked])
 
   const filtered = useMemo(
     () =>
       filter.length === 0
         ? commands
-        : commands.filter((c) => c.label.toLowerCase().includes(filter)),
+        : commands.filter(
+            (c) => c.label.toLowerCase().includes(filter) || wordsBegin(filter, c.keywords),
+          ),
     [commands, filter],
   )
 

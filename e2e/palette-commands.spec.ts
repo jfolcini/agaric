@@ -1,0 +1,83 @@
+/**
+ * The commands `>` lists (#7604): found by everyday words, each doing what it
+ * says. On the mock, which models every call they make.
+ */
+
+import type { Page } from '@playwright/test'
+
+import {
+  expect,
+  expectViewLoaded,
+  navigateToView,
+  openPage,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/** Open the palette, type `query`, and run the first row, which must be `name`. */
+async function runCommand(page: Page, query: string, name: string): Promise<void> {
+  await page.keyboard.press('Control+k')
+  const input = page.getByTestId('command-palette-input')
+  await expect(input).toBeFocused()
+  await input.fill(query)
+  await expect(page.getByRole('option', { name, exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveCount(0)
+}
+
+test.describe('palette commands @search @settings @journal', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await navigateToView(page, 'Pages')
+  })
+
+  test('>dark finds the theme', async ({ page }) => {
+    await runCommand(page, '>dark', 'Toggle theme')
+    await expect(page.locator('html')).toHaveClass(/dark/)
+  })
+
+  test('>agenda opens the Agenda', async ({ page }) => {
+    await runCommand(page, '>agenda', 'Open Agenda')
+    await expect(
+      page.locator('[data-slot="sidebar"]').getByRole('button', { name: 'Agenda', exact: true }),
+    ).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('>work switches to the space Work', async ({ page }) => {
+    await runCommand(page, '>work', 'Switch to space “Work”')
+    await expect(page.getByRole('combobox', { name: /space/i })).toContainText('Work')
+  })
+
+  test('>appearance opens that section of Settings', async ({ page }) => {
+    await runCommand(page, '>appearance', 'Settings › Appearance')
+    await expect(page.getByRole('tab', { name: 'Appearance', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  test('>sync now with no device paired offers to pair one', async ({ page }) => {
+    await runCommand(page, '>sync now', 'Sync now')
+    await expect(page.getByRole('alertdialog', { name: 'No devices paired' })).toBeVisible()
+  })
+
+  test('>bookmark keeps the page on screen in Bookmarks, and takes it out again', async ({
+    page,
+  }) => {
+    const bookmark = page.getByTestId('sidebar-bookmarks').getByText('Meetings', { exact: true })
+    await openPage(page, 'Meetings')
+    await runCommand(page, '>bookmark', 'Bookmark this page')
+    await expect(bookmark).toBeVisible()
+
+    await navigateToView(page, 'Trash')
+    await expectViewLoaded(page, 'Trash')
+    await bookmark.click()
+    await expect(pageTitle(page)).toHaveText('Meetings')
+    await runCommand(page, '>bookmark', 'Remove this page from bookmarks')
+    await expect(bookmark).toHaveCount(0)
+  })
+})
