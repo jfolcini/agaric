@@ -1471,27 +1471,45 @@ describe('DuePanel', () => {
       expect(todayRows[1]).toHaveTextContent('Property-dated note')
     })
 
-    it('on a later page, counts the tabs from that page’s date', async () => {
+    it.each([
+      ['2026-11-26', 'Tomorrow', 2],
+      ['2026-11-27', 'Friday', 3],
+      ['2026-12-31', 'Dec 31', 2],
+    ])('on the page of %s, the day’s tab and heading say %s', async (date, name, count) => {
+      render(<DuePanel date={date} />)
+
+      expect(await screen.findByRole('tab', { name: `${name} ${count}` })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: /^Today/ })).not.toBeInTheDocument()
+    })
+
+    it('on a coming day’s page, Overdue is what is late today and the days between are left out', async () => {
+      mockedListBlocks.mockResolvedValue({
+        items: [makeBlock({ id: 'PROP', content: 'Property-dated note', todo_state: null })],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
       render(<DuePanel date="2026-11-26" />)
 
-      await findRows(6)
-      // From Thursday the 26th: the 25th's task is overdue, Friday's is this
-      // week; the day's own property-dated row is the 26th's.
+      // Today's task is on today's page, and All does not count it.
+      await findRows(5)
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-        'All 6',
-        'Overdue 2',
-        'Today 1',
+        'All 5',
+        'Overdue 1',
+        'Tomorrow 1',
         'This week 1',
         'Later 1',
         'No date 1',
       ])
+      expect(screen.queryByText('Task for today')).not.toBeInTheDocument()
       // A row's age still counts from the real today (the 25th), not the page's date.
       expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
     })
 
-    it('on a later page, lists a projected occurrence of an open task under Today', async () => {
+    it('on a coming day’s page, lists a projected occurrence of an open task under that day', async () => {
       // LATE repeats: its next occurrence falls on the 26th, while the task
-      // itself stays in the open tasks (Overdue from the 26th).
+      // itself stays under Overdue.
       const late = makeBlock({
         id: 'LATE',
         content: 'Late task',
@@ -1504,14 +1522,14 @@ describe('DuePanel', () => {
         has_more: false,
         total_count: null,
       })
+      mockedListBlocks.mockResolvedValue(emptyResponse)
       const user = userEvent.setup()
       render(<DuePanel date="2026-11-26" />)
 
       const entry = await screen.findByTestId('projected-entry')
       expect(entry).toHaveTextContent('Late task')
-      expect(screen.getByRole('tab', { name: /^Today/ })).toHaveTextContent('Today 2')
 
-      await user.click(screen.getByRole('tab', { name: /^Today/ }))
+      await user.click(screen.getByRole('tab', { name: 'Tomorrow 1' }))
       expect(await screen.findByTestId('projected-entry')).toHaveTextContent('Late task')
     })
 

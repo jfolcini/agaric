@@ -113,7 +113,6 @@ export const agenda: Record<string, string> = {
   'duePanel.tabsLabel': 'Tâches par date',
   'duePanel.tabAll': 'Toutes',
   'duePanel.tabOverdue': 'En retard',
-  'duePanel.tabToday': 'Aujourd’hui',
   'duePanel.tabThisWeek': 'Cette semaine',
   'duePanel.tabLater': 'Plus tard',
   'duePanel.tabNoDate': 'Sans date',
