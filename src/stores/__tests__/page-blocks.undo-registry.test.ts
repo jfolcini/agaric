@@ -184,7 +184,10 @@ describe('PageBlockStore', () => {
       store.setState({
         blocks: [makeBlock({ id: 'A', content: 'old' })],
       })
-      stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
+      stubInvoke(mockedInvoke, {
+        edit_block: () => Promise.reject(new Error('edit failed')),
+        save_draft: () => null,
+      })
 
       await store.getState().edit('A', 'new')
 

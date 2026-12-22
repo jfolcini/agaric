@@ -34,7 +34,7 @@ pub struct DailySnapshot {
 }
 
 /// `<db file name>.daily-`, the prefix of every daily snapshot's file name.
-fn name_prefix(db_path: &Path) -> String {
+pub(super) fn name_prefix(db_path: &Path) -> String {
     let db_name = db_path.file_name().unwrap_or_default().to_string_lossy();
     format!("{db_name}.daily-")
 }

@@ -2,8 +2,8 @@
  * Boot state machine: `booting → ready | error`. `boot()` awaits the space
  * store's first `refreshAvailableSpaces()`, so space-scoped views see a
  * non-null `currentSpaceId` on first mount instead of fetching empty and
- * refetching. That refresh never rejects; a hard failure (no snapshot to keep
- * using) is read from `lastRefreshOutcome` and shows BootGate's retry screen
+ * refetching. That refresh never rejects; a hard failure (no space list to
+ * keep using) is read from `lastRefreshOutcome` and shows BootGate's retry screen
  * instead of an app whose every page load no-ops.
  */
 

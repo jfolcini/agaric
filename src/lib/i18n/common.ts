@@ -11,6 +11,11 @@ export const common: Record<string, string> = {
   // and the heading of the error screen shown when startup fails.
   'boot.starting': 'Starting Agaric\u2026',
   'boot.failedToStart': 'Failed to start',
+  // Translators: replaces "Starting Agaric…" on the same screen when the start takes more than a
+  // few seconds, which happens after an update while the notes are backed up and converted.
+  // Calm, and it must ask the person not to close the app.
+  'boot.preparingNotes':
+    'Getting your notes ready\u2026 After an update this can take a few minutes. Keep Agaric open.',
 
   // Translators: toast (brief pop-up) at startup: unsaved typing from before the app last closed
   // was recovered; {{count}} = number of recovered drafts.
@@ -40,10 +45,16 @@ export const common: Record<string, string> = {
   'boot.syncQuarantinedBody_other':
     '{{count}} changes from another device could not be applied. They have been kept, not lost.',
 
+  // Translators: warning toast after a start, which stays until closed. The person pressed
+  // Restore in Settings › Data, Agaric restarted, and the snapshot (a daily copy of the notes)
+  // could not be put back. {{reason}} = the error, in English; {{snapshot}} = the file's path.
+  'boot.restoreGivenUp':
+    'The snapshot was not restored, and your notes are as they were. What stopped it: {{reason}}. The snapshot: {{snapshot}}',
+
   // Translators: error message on the BootGate startup-error screen, under "Failed to start".
   // A space is a separate set of pages, such as "Personal" or "Work".
   // Generic fallback shown on the BootGate error screen when
-  // `refreshAvailableSpaces()` hard-fails during boot (no prior snapshot)
+  // `refreshAvailableSpaces()` hard-fails during boot (no space list loaded)
   // and the caught value carries no readable message of its own.
   'boot.spacesLoadFailed': 'Could not load your spaces. Check your connection and try again.',
 
@@ -166,8 +177,9 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Spaces, delete (trash-can) button of a space: screen-reader label,
   // the reasons and a hint explaining why it is disabled, the screen-reader label of the (i)
-  // button beside it that shows the reason, its ConfirmDialog ({{name}} = the space name), and
-  // an error toast.
+  // button beside it that shows the reason, its ConfirmDialog ({{name}} = the space name;
+  // {{count}} = number of items in that space's Trash, which nothing lists once the space is
+  // gone), and an error toast.
   'space.deleteSpaceLabel': 'Delete space',
   'space.deleteSpaceTooltipDisabled':
     'Delete every page in this space first — spaces can only be deleted when empty.',
@@ -177,6 +189,10 @@ export const common: Record<string, string> = {
   'space.deleteDisabledInfo': 'Why this space cannot be deleted',
   'space.deleteConfirmTitle': "Delete space '{{name}}'?",
   'space.deleteConfirmDescription': 'This space must already be empty. This cannot be undone.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} item in this space’s Trash can no longer be restored. This cannot be undone.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} items in this space’s Trash can no longer be restored. This cannot be undone.',
   'space.deleteFailed': 'Failed to delete space',
 
   // Translators: error toasts in Settings › Spaces.

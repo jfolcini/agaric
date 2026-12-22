@@ -292,7 +292,9 @@ export const pages: Record<string, string> = {
   'canvas.connectorAdded': 'Verbindung von {{source}} zu {{target}} hinzugefügt',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',
   'pageMode.saveFailed':
-    'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden; sie werden bei deiner nächsten Bearbeitung erneut versucht.',
+    'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden. Dein Text bleibt erhalten und wird bei deiner nächsten Bearbeitung erneut gespeichert.',
+  'pageMode.saveFailedCopyNow':
+    'Einige Änderungen an dieser Seite konnten nicht gespeichert werden, und es konnte keine Sicherheitskopie deines Textes angelegt werden. Kopiere ihn jetzt.',
   'pageMode.placeholder':
     'Tippe [[ zum Verknüpfen, @ zum Taggen, (( für einen Blockverweis · Shift+Enter für einen Zeilenumbruch',
   'pageMode.footerHint.markdown': 'Unterstützt Markdown',

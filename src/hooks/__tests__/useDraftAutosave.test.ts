@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
+import { markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 
 // The hook calls `commands.{saveDraft,flushDraft,deleteDraft}` from
 // `@/lib/bindings` and unwraps the `Result`-shaped response with the helper
@@ -209,7 +210,7 @@ describe('useDraftAutosave', () => {
     expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'second', '')
   })
 
-  it('discardDraft cancels pending save and calls deleteDraft', () => {
+  it('discardDraft cancels pending save and calls deleteDraft', async () => {
     const { ref } = makeEditor({ markdown: 'some content' })
     const { result } = renderAutosave(ref)
     act(() => {
@@ -224,13 +225,14 @@ describe('useDraftAutosave', () => {
     act(() => {
       vi.advanceTimersByTime(3000)
     })
+    await flushMicrotasks()
 
     expect(mockedSaveDraft).not.toHaveBeenCalled()
     expect(mockedDeleteDraft).toHaveBeenCalledTimes(1)
     expect(mockedDeleteDraft).toHaveBeenCalledWith('BLOCK_1')
   })
 
-  it('version counter prevents stale save after discardDraft (race condition fix)', () => {
+  it('version counter prevents stale save after discardDraft (race condition fix)', async () => {
     const { ref, state } = makeEditor({ markdown: 'content' })
     const { result } = renderAutosave(ref)
     act(() => {
@@ -244,6 +246,7 @@ describe('useDraftAutosave', () => {
     act(() => {
       vi.advanceTimersByTime(2000)
     })
+    await flushMicrotasks()
 
     expect(mockedSaveDraft).not.toHaveBeenCalled()
     expect(mockedDeleteDraft).toHaveBeenCalledTimes(1)
@@ -683,7 +686,7 @@ describe('useDraftAutosave', () => {
   // Issue #770 gap 3 — emptying a block's text must discard the draft row so a
   // hard kill cannot resurrect old text at boot.
   describe('issue #770 gap 3 — emptying discards the draft row', () => {
-    it('clearing typed text (non-empty → empty) discards the draft', () => {
+    it('clearing typed text (non-empty → empty) discards the draft', async () => {
       const { ref, state } = makeEditor({ markdown: 'hello' })
       const { result } = renderAutosave(ref)
       act(() => {
@@ -701,6 +704,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         result.current.onContentChange()
       })
+      await flushMicrotasks()
 
       // The stale row is deleted (not left to resurrect at boot)...
       expect(mockedDeleteDraft).toHaveBeenCalledTimes(1)
@@ -749,7 +753,7 @@ describe('useDraftAutosave', () => {
       expect(mockedFlushDraft).not.toHaveBeenCalled()
     })
 
-    it('retyping after a clear re-enables saving (marker cleared on fresh save)', () => {
+    it('retyping after a clear re-enables saving (marker cleared on fresh save)', async () => {
       const { ref, state } = makeEditor({ markdown: 'hello' })
       const { result } = renderAutosave(ref)
       act(() => {
@@ -763,6 +767,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         result.current.onContentChange()
       }) // clear → discard + marker
+      await flushMicrotasks()
       expect(mockedDeleteDraft).toHaveBeenCalledTimes(1)
 
       // User types again; a fresh save must go through, clearing the marker.
@@ -789,7 +794,7 @@ describe('useDraftAutosave', () => {
       })
 
       act(() => {
-        result.current.discardDraft(outcome, 'typed paragraph')
+        result.current.discardDraft(outcome)
       })
 
       // The row must survive while the edit IPC is still in flight.
@@ -804,35 +809,32 @@ describe('useDraftAutosave', () => {
       expect(mockedDeleteDraft).toHaveBeenCalledWith('BLOCK_1')
     })
 
-    it('keeps the row and re-saves failed content when the save resolves false', async () => {
+    it('keeps the row when the save resolves false, and leaves writing it to the store', async () => {
       const { ref } = makeEditor({ markdown: 'typed paragraph' })
       const { result } = renderAutosave(ref)
       mockedSaveDraft.mockClear()
 
       act(() => {
-        result.current.discardDraft(Promise.resolve(false), 'typed paragraph')
+        result.current.discardDraft(Promise.resolve(false))
       })
       await flushMicrotasks()
 
-      // Failed save: the draft row is the last surviving copy — it must NOT be
-      // deleted, and the exact failed content is re-saved, with no base.
+      // The store's failed edit wrote the row with its base (`markUnsaved`); a
+      // second write here, with none, would lose it.
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
-      expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', null)
+      expect(mockedSaveDraft).not.toHaveBeenCalled()
     })
 
     it('treats a rejected save outcome as failure (keeps the row)', async () => {
       const { ref } = makeEditor({ markdown: 'typed paragraph' })
       const { result } = renderAutosave(ref)
-      mockedSaveDraft.mockClear()
 
       act(() => {
-        result.current.discardDraft(Promise.reject(new Error('escaped')), 'typed paragraph')
+        result.current.discardDraft(Promise.reject(new Error('escaped')))
       })
       await flushMicrotasks()
 
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', null)
     })
 
     it('does not delete when a newer debounced save has superseded the discard', async () => {
@@ -844,7 +846,7 @@ describe('useDraftAutosave', () => {
         resolveOutcome = resolve
       })
       act(() => {
-        result.current.discardDraft(outcome, 'first text')
+        result.current.discardDraft(outcome)
       })
 
       // User refocuses the same block and types; a fresh debounced save writes
@@ -866,16 +868,94 @@ describe('useDraftAutosave', () => {
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
     })
 
-    it('discardDraft with no outcome keeps the synchronous delete (legacy paths)', () => {
+    it('discardDraft with no outcome deletes without waiting for a save', async () => {
       const { ref } = makeEditor({ markdown: 'content' })
       const { result } = renderAutosave(ref)
 
       act(() => {
         result.current.discardDraft()
       })
+      await flushMicrotasks()
 
       expect(mockedDeleteDraft).toHaveBeenCalledTimes(1)
       expect(mockedDeleteDraft).toHaveBeenCalledWith('BLOCK_1')
+    })
+  })
+
+  // The row of a block whose save failed is the only other copy of its text.
+  describe('a block whose save failed', () => {
+    /** The store's failed edit: `typed` could not replace `held`. */
+    async function saveFailed(typed: string, held: string | null) {
+      await markUnsaved('BLOCK_1', typed, held)
+      mockedSaveDraft.mockClear()
+    }
+
+    it('keeps its row through a discard with nothing saved', async () => {
+      const { ref } = makeEditor({ markdown: 'typed' })
+      const { result } = renderAutosave(ref)
+      await saveFailed('typed', 'held')
+
+      act(() => {
+        result.current.discardDraft()
+      })
+      await flushMicrotasks()
+
+      expect(mockedDeleteDraft).not.toHaveBeenCalled()
+    })
+
+    it('drafts newer text from the text the backend holds, not the editor’s', async () => {
+      const { ref, state } = makeEditor({ markdown: 'typed', storedMarkdown: 'typed' })
+      const { result } = renderAutosave(ref)
+      await saveFailed('typed', 'held')
+
+      state.markdown = 'typed more'
+      act(() => {
+        result.current.onContentChange()
+      })
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed more', 'held')
+    })
+
+    it('is not flushed when the focus moves to another block', async () => {
+      const { ref } = makeEditor({ markdown: 'typed' })
+      const { rerender } = renderAutosave(ref)
+      await saveFailed('typed', 'held')
+
+      rerender({ blockId: 'BLOCK_2' })
+      await flushMicrotasks()
+
+      expect(mockedFlushDraft).not.toHaveBeenCalled()
+      expect(mockedSaveDraft).not.toHaveBeenCalled()
+    })
+
+    it('takes the text typed since into its row when the block unmounts focused', async () => {
+      const { ref, state } = makeEditor({ markdown: 'typed', storedMarkdown: 'typed' })
+      const { unmount } = renderAutosave(ref)
+      await saveFailed('typed', 'held')
+
+      state.markdown = 'typed more'
+      unmount()
+      await flushMicrotasks()
+
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed more', 'held')
+      expect(unsavedEdit('BLOCK_1')).toMatchObject({ content: 'typed more', base: 'held' })
+      expect(mockedFlushDraft).not.toHaveBeenCalled()
+    })
+
+    it('writes nothing when the block unmounts focused with nothing typed since', async () => {
+      const { ref } = makeEditor({ markdown: 'typed', storedMarkdown: 'typed' })
+      const { unmount } = renderAutosave(ref)
+      await saveFailed('typed', 'held')
+
+      unmount()
+      await flushMicrotasks()
+
+      expect(mockedSaveDraft).not.toHaveBeenCalled()
+      expect(mockedFlushDraft).not.toHaveBeenCalled()
+      expect(mockedDeleteDraft).not.toHaveBeenCalled()
     })
   })
 

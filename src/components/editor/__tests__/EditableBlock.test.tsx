@@ -990,7 +990,7 @@ describe('EditableBlock', () => {
     // Gap 1 corner: even when the previous content is unchanged (unmount
     // returns null) a >2 s pause may have persisted a draft row, so the
     // delete must still fire.
-    it('deletes the previous block draft row even when content is unchanged (gap 1)', () => {
+    it('deletes the previous block draft row even when content is unchanged (gap 1)', async () => {
       const mockMount = vi.fn()
       const mockUnmount = vi.fn(() => null)
       const roving = makeRovingEditor({
@@ -1005,7 +1005,9 @@ describe('EditableBlock', () => {
       rerender(<EditableBlock blockId="B1" content="" isFocused rovingEditor={roving as never} />)
 
       expect(mockEdit).not.toHaveBeenCalled()
-      expect(mockDeleteDraft).toHaveBeenCalledWith('OLD_BLOCK')
+      await waitFor(() => {
+        expect(mockDeleteDraft).toHaveBeenCalledWith('OLD_BLOCK')
+      })
     })
 
     // The programmatic-handoff path must gate the previous block's
@@ -1036,40 +1038,6 @@ describe('EditableBlock', () => {
         await Promise.resolve()
       })
       // Failed save → the draft row survives (do NOT delete).
-      expect(mockDeleteDraft).not.toHaveBeenCalled()
-    })
-
-    // Keeping the pre-existing row is not enough: the previous block's
-    // own useDraftAutosave does NOT run a final save on a programmatic move (it
-    // sees isFocused → false, blockId → null), so its debounced row can be
-    // stale or absent (continuous typing under the max-latency cap never wrote
-    // one). On a failed save the full live markdown (`changed`) must be
-    // re-seeded into block_drafts — mirroring the blur path's failedContent
-    // re-save — so boot-time flush_all_drafts recovers the most recent text.
-    it('RE-SEEDS the previous block draft with the full content when the handoff edit RESOLVES false (gap 1, #2409)', async () => {
-      mockEdit.mockResolvedValueOnce(false)
-      const mockMount = vi.fn()
-      const mockUnmount = vi.fn(() => 'unsaved changes')
-      const roving = makeRovingEditor({
-        mount: mockMount,
-        unmount: mockUnmount,
-        activeBlockId: 'OLD_BLOCK',
-      })
-
-      const { rerender } = render(
-        <EditableBlock blockId="B1" content="x" isFocused={false} rovingEditor={roving as never} />,
-      )
-      rerender(<EditableBlock blockId="B1" content="x" isFocused rovingEditor={roving as never} />)
-
-      expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', {
-        baseText: 'existing content',
-      })
-      await act(async () => {
-        await Promise.resolve()
-      })
-      // Failed save → the row is re-seeded with the full live markdown, not
-      // deleted.
-      expect(mockSaveDraft).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', null)
       expect(mockDeleteDraft).not.toHaveBeenCalled()
     })
 
@@ -1707,7 +1675,7 @@ describe('EditableBlock', () => {
       vi.useRealTimers()
     })
 
-    it('handles deleteDraft rejection gracefully on blur', () => {
+    it('handles deleteDraft rejection gracefully on blur', async () => {
       mockDeleteDraft.mockRejectedValueOnce(new Error('IPC failure'))
 
       const mockUnmount = vi.fn(() => 'updated text')
@@ -1723,8 +1691,10 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      // deleteDraft was called via discardDraft() — rejection caught by hook
-      expect(mockDeleteDraft).toHaveBeenCalledWith('B1')
+      // deleteDraft was called via discardDraft() — rejection caught by `dropDraft`
+      await waitFor(() => {
+        expect(mockDeleteDraft).toHaveBeenCalledWith('B1')
+      })
       expect(mockSetFocused).toHaveBeenCalledWith(null)
     })
 
@@ -1836,7 +1806,7 @@ describe('EditableBlock', () => {
       expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content', null)
     })
 
-    it('calls deleteDraft on blur after successful save', () => {
+    it('calls deleteDraft on blur after successful save', async () => {
       const mockUnmount = vi.fn(() => 'updated text')
       const mockGetMarkdown = vi.fn(() => 'updated text')
       const roving = makeRovingEditor({
@@ -1857,7 +1827,10 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      // discardDraft calls deleteDraft internally
+      // discardDraft calls deleteDraft internally, at its turn in the draft queue
+      await act(async () => {
+        await Promise.resolve()
+      })
       expect(mockDeleteDraft).toHaveBeenCalledWith('B1')
     })
 

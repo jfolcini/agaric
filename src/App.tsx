@@ -92,7 +92,7 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 // outside the view dispatcher; the rest of the lazy-loaded view chunks
 // And the shared `<ViewFallback>` Suspense skeleton live in
 // `./components/ViewDispatcher`.
-const KeyboardShortcuts = lazy(() =>
+const KeyboardShortcuts = lazyWithPreload(() =>
   import('@/components/common/KeyboardShortcuts').then((m) => ({ default: m.KeyboardShortcuts })),
 )
 const WelcomeModal = lazy(() =>
@@ -115,12 +115,12 @@ const GestureCoachMark = lazy(() =>
 const BugReportDialog = lazy(() =>
   import('@/components/dialogs/BugReportDialog').then((m) => ({ default: m.BugReportDialog })),
 )
-const QuickCaptureDialog = lazy(() =>
+const QuickCaptureDialog = lazyWithPreload(() =>
   import('@/components/dialogs/QuickCaptureDialog').then((m) => ({
     default: m.QuickCaptureDialog,
   })),
 )
-const NewPageDialog = lazy(() =>
+const NewPageDialog = lazyWithPreload(() =>
   import('@/components/dialogs/NewPageDialog').then((m) => ({ default: m.NewPageDialog })),
 )
 const ImportQuestions = lazy(() =>
@@ -144,11 +144,22 @@ const SearchSheet = lazyWithPreload(() =>
   import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
 )
 
-/** Loads the overlay chunks so the first open renders without suspending. */
-function preloadSearchOverlays(): void {
-  for (const overlay of [InPageFind, CommandPalette, SearchSheet]) {
+/**
+ * Loads the chunks of the overlays a shortcut opens for typing, so the first
+ * open renders without suspending: a key pressed before a held-back overlay
+ * has the focus goes to whatever had it.
+ */
+function preloadTypedOverlays(): void {
+  for (const overlay of [
+    InPageFind,
+    CommandPalette,
+    SearchSheet,
+    NewPageDialog,
+    QuickCaptureDialog,
+    KeyboardShortcuts,
+  ]) {
     overlay.preload().catch((err: unknown) => {
-      logger.warn('App', 'search overlay preload failed', undefined, err)
+      logger.warn('App', 'overlay preload failed', undefined, err)
     })
   }
 }
@@ -312,8 +323,8 @@ function SearchOverlays(): ReactElement {
   const paletteOpen = useCommandPaletteStore((s) => s.open)
   const sheetSegment = useSearchSheetStore((s) => (s.open ? s.mode : null))
   useEffect(() => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadSearchOverlays)
-    else setTimeout(preloadSearchOverlays, 0)
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadTypedOverlays)
+    else setTimeout(preloadTypedOverlays, 0)
   }, [])
   return (
     <>

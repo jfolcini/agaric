@@ -64,7 +64,9 @@ use iroh_mdns_address_lookup::{DiscoveryEvent, MdnsAddressLookup};
 use n0_future::StreamExt;
 
 use crate::sync_protocol::{SyncOrchestrator, SyncState};
-use crate::sync_scheduler::{MAX_BACKOFF, MIN_BACKOFF, PeerMembership, SyncScheduler};
+use crate::sync_scheduler::{
+    MAX_BACKOFF, MIN_BACKOFF, PeerMembership, PeerSyncGuard, SyncScheduler,
+};
 use crate::transport::driver::{
     Role, SessionLimits, finish_session, run_session, unless_cancelled,
 };
@@ -2369,6 +2371,34 @@ fn session_failure_report(
 // try_sync_with_peer — single sync session with backoff
 // ---------------------------------------------------------------------------
 
+/// Take the peer's session lock for a dial, or `None` when a session with the
+/// peer already holds it.
+///
+/// A `start_sync` answered "queued" may be waiting on this dial: the session
+/// that holds the lock took it after `start_sync` probed it. That press hears
+/// now what the probe would have answered, `"in_progress"`, on its own channel
+/// and nowhere else.
+fn lock_peer_for_dial(
+    ctx: &SyncSessionContext<'_>,
+    peer_id: &str,
+    endpoint_id: iroh::EndpointId,
+) -> Option<PeerSyncGuard> {
+    let guard = ctx
+        .scheduler
+        .try_lock_peer(&super::peer_lock_key(endpoint_id));
+    if guard.is_none()
+        && let Some(wrap_with_channel) = ctx.scheduler.take_channel(peer_id)
+    {
+        wrap_with_channel(Arc::clone(ctx.event_sink)).on_sync_event(SyncEvent::Progress {
+            state: "in_progress".into(),
+            remote_device_id: peer_id.to_owned(),
+            ops_received: 0,
+            ops_sent: 0,
+        });
+    }
+    guard
+}
+
 /// Attempt to sync with a single discovered peer.
 ///
 /// Respects the scheduler's per-peer backoff and mutual-exclusion
@@ -2512,10 +2542,7 @@ pub async fn try_sync_with_peer(
     //    property of the two roles agreeing on a spelling, so both derive it there and
     //    nowhere else. `peer_id` remains the key for backoff, events and `peer_refs`;
     //    it is only the lock that moved.
-    let Some(_guard) = ctx
-        .scheduler
-        .try_lock_peer(&super::peer_lock_key(endpoint_id))
-    else {
+    let Some(_guard) = lock_peer_for_dial(ctx, peer_id, endpoint_id) else {
         // Already syncing with this peer; no real session ran here.
         // Guard.owns is still false → don't clear a sibling's cancel.
         return false;
@@ -2650,11 +2677,14 @@ where
 /// `up_to_hash`, and return `Ok(())` so the caller records the
 /// session as successful. The next scheduled sync picks up any
 /// post-snapshot deltas via a normal `HeadExchange`.
+// As `run_sync_session`, which hands it its own arguments.
+#[allow(clippy::too_many_arguments)]
 async fn run_snapshot_catchup(
     orch: &mut SyncOrchestrator,
     send: &mut SendStream,
     recv: &mut RecvStream,
     conn: &Connection,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &Arc<dyn ApplyHost>,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -2678,6 +2708,7 @@ async fn run_snapshot_catchup(
     });
     match snapshot_transfer::try_receive_snapshot_catchup(
         recv,
+        cancel,
         pool,
         materializer.as_ref(),
         event_sink,
@@ -2890,7 +2921,17 @@ pub async fn run_sync_session(
     let mut spoke_last = end.spoke_last;
 
     if matches!(orch.session().state, SyncState::ResetRequired) {
-        return run_snapshot_catchup(orch, send, recv, conn, pool, materializer, event_sink).await;
+        return run_snapshot_catchup(
+            orch,
+            send,
+            recv,
+            conn,
+            cancel,
+            pool,
+            materializer,
+            event_sink,
+        )
+        .await;
     }
 
     if run_initiator_file_transfer(orch, send, recv, pool, materializer, cancel, event_sink).await {
@@ -4979,6 +5020,7 @@ mod tests {
         let sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
         let mut pair = quic_pair().await;
         let (client, server) = (&mut pair.client, &mut pair.server);
+        let cancel = AtomicBool::new(false);
         let (offered, caught_up) = tokio::join!(
             async {
                 snapshot_transfer::try_offer_loro_snapshot_catchup(
@@ -5003,6 +5045,7 @@ mod tests {
                 &mut client.send,
                 &mut client.recv,
                 &client.conn,
+                &cancel,
                 &pool,
                 &materializer,
                 &sink,

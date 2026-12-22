@@ -210,6 +210,9 @@ impl Rejection {
     /// single matcher handles both origins — a locally-detected rejection and a
     /// received one are indistinguishable to the UI, which is the point.
     ///
+    /// `admit_peer` shows it only for a proof that did not match. A caller that
+    /// offered none is not pairing, and is answered on the wire alone.
+    ///
     /// Only `PairingProofMissing` is user-facing, and the other four are `None`
     /// deliberately rather than by omission:
     ///
@@ -324,6 +327,15 @@ async fn reject(
             peer_is_older: None,
         });
     }
+    send_rejection(session, reason, limits).await
+}
+
+/// [`reject`]'s wire half: the reason goes to the peer and the connection closes.
+async fn send_rejection(
+    session: &mut InboundSession,
+    reason: &Rejection,
+    limits: SessionLimits,
+) -> Result<(), AppError> {
     send_sync_message(
         &mut session.send,
         &SyncMessage::Error {
@@ -487,6 +499,40 @@ fn heads_are_ambiguous(
             > 1
 }
 
+/// Turn away an unknown key that did not prove the passphrase of the open window.
+async fn reject_failed_proof(
+    ctx: &ResponderCtx<'_>,
+    session: &mut InboundSession,
+    parts: &OpeningParts,
+) -> Result<(), AppError> {
+    tracing::warn!(
+        endpoint_id = %ctx.endpoint_id,
+        "rejecting first sync from unpaired device: missing/mismatched pairing \
+         passphrase proof (#855)"
+    );
+    // A caller that offered no proof is not pairing: it is a device that still
+    // lists this one, dialling on its schedule. It hears the same words, and
+    // this device's user, who may be waiting on a passphrase typed correctly, is
+    // not told it was wrong.
+    if parts.offered_proof.is_none() {
+        return send_rejection(session, &Rejection::PairingProofMissing, ctx.limits).await;
+    }
+    // This `reject` also raises the rejection on THIS device's own event sink
+    // (see the function's docs), so the side that detected the mismatch stops
+    // depending on having been the side that dialled. `endpoint_id_str` for the
+    // same reason as `admit_peer`'s unpaired-device branch: a peer that just
+    // failed the proof has not earned the right to name itself, and the frontend
+    // keys on `message` regardless.
+    reject(
+        session,
+        &Rejection::PairingProofMissing,
+        &ctx.endpoint_id_str,
+        ctx.event_sink,
+        ctx.limits,
+    )
+    .await
+}
+
 /// The unpaired-device gate and the passphrase proof: may this key sync with us,
 /// and under what identity?
 ///
@@ -578,25 +624,7 @@ async fn admit_peer(
             // pairing window would admit — and bind — whichever endpoint happened to
             // connect during it.
             if !offers_proof(parts, &expected_proof) {
-                tracing::warn!(
-                    endpoint_id = %ctx.endpoint_id,
-                    "rejecting first sync from unpaired device: missing/mismatched pairing \
-                     passphrase proof (#855)"
-                );
-                // This `reject` also raises the rejection on THIS device's own
-                // event sink (see the function's docs), so the side that detected the
-                // mismatch stops depending on having been the side that dialled.
-                // `endpoint_id_str` for the same reason as the unpaired-device branch above: a
-                // peer that just failed the proof has not earned the right to name
-                // itself, and the frontend keys on `message` regardless.
-                reject(
-                    session,
-                    &Rejection::PairingProofMissing,
-                    &ctx.endpoint_id_str,
-                    ctx.event_sink,
-                    ctx.limits,
-                )
-                .await?;
+                reject_failed_proof(ctx, session, parts).await?;
                 return Ok(None);
             }
             tracing::info!(
