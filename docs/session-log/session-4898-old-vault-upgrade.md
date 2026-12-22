@@ -30,4 +30,8 @@ Falsified with `just falsify`, eleven mutations, each red on its predicted asser
 
 Not falsified: the failed-migration test pins sqlx's one transaction per migration, which no line of ours decides. The flush before the rename has no test.
 
+`cargo mutants --in-place --in-diff` over the changed lines, in a throwaway worktree, one package at a time with that package's tests: 49 mutants, 43 caught, 6 unviable, none missed, none timed out, so `mutation-accepted.tsv` is unchanged. `agaric` 44 (39 caught, 5 unviable), `agaric-sync` 3 (2 caught, 1 unviable), `agaric-store` 2 caught. Trap: at about four minutes a mutant the app crate's run outlasts a two-hour background task, so it was finished in a second pass, and the function the review fix changed was run again on the final code. Four of the unviable ones are the whole-body replacements of `applied_migrations`, which do not compile, so only the falsifications of the bound cover its result.
+
+Suites: the whole workspace (8601 passed) before the last small moves; after them the pre-push verify's related tests (4176 passed), and on the merge of `main` the tests of the changed areas (309 passed) and clippy.
+
 The table-ownership guard refused the `UPDATE op_log` in `agaric-sync`, so it lives in `agaric-store/src/op_log/bypass.rs` beside `prune`, with its own test there: a mutant runs only its package's tests.
