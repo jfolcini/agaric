@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('a block names its handle and its checkbox, links by their titles, edited or not @editor @tasks', async ({
+test('a block names its handle and its checkbox, links by their titles, edited or not @editor', async ({
   page,
 }) => {
   await openPage(page, 'Getting Started')
