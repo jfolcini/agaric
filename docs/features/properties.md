@@ -148,8 +148,8 @@ Inline lines follow the same rules as imported files:
 - The value must fit the key's type: a select value must be one of its options, a number must parse, a date must be `YYYY-MM-DD`, a date and time takes a day and a time (read in the device's time zone unless it carries an offset), a boolean is exactly `true` or `false`, and `repeat` must be a valid rule.
   A ref key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
   A key with no definition is written as text, a date and a ref (as its block id) included; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
-  Declare the key a date to have its values read as dates, by the agenda among others, and a ref to have them read as pages: shown by title, opened by a click, matched by a ref filter and exported as `[[Title]]`.
-  A search or a Pages filter for a day (`prop:deadline=2026-03-04`) finds it either way; a comparison (before, after) reads dates only.
+  Declare the key in Settings › Properties or any *Add property* menu: a date to have its values read as dates, a ref to have them read as pages (shown by title, opened by a click, matched by a ref filter and exported as `[[Title]]`).
+  Until a key is declared a date, a day under it is not in the agenda, and a before or after filter, the References panel's date filter and sort, and a query's `date:` do not match it; a search or a Pages filter for the exact day (`prop:deadline=2026-03-04`) does.
   The "Blocked by" indicator on a task, and the warning on completing one, read `blocked_by` as a ref, so they show only where `blocked_by` is declared a ref.
 - If the key already has a value on the block, the line replaces it.
 - The line is removed as you leave the block, and the rest of the text is saved at once.
