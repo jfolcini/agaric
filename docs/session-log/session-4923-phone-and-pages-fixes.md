@@ -17,12 +17,13 @@ A batch of checked defects with no issue: find in page, the editor toolbar's men
 - On a phone the batch bar follows the list and sticks above the capture button. It can open under the finger, so the row cancels the `touchend` after a hold. Without that the release pressed the bar's Trash, or *Move to space*.
 - A row in a `/` group still has no selection, so Ctrl+click opens it.
 - `VIBRATE` is in the manifest; no run here shows a phone vibrating.
+- A tooltip is the topmost Radix layer, so with one showing the menu never hears Escape and the block was left (independent review). The shared tooltip keeps the key while a popover is open: the first Escape closes the tooltip, the second the menu. With no popover open Escape on a hovered button still leaves the block.
 
 ## Reds, each seen on `main`'s build
 
 - `block-text.test.ts`: `[]` for `['STRONG']`; `search-sheet-mobile.spec.ts`: no highlight, on the bridge.
 - `in-page-find.spec.ts`: "0 of 0" for "1 of 3" and "1 of 1".
-- `toolbar-controls.spec.ts` and `phone-toolbar.spec.ts`: the editor not focused after More, Format, Turn into, Date and the table grid.
+- `toolbar-controls.spec.ts` and `phone-toolbar.spec.ts`: the editor not focused after More, Format, Turn into, Date and the table grid, or the block left on Escape.
 - `pages-list-controls.spec.ts`: a click 2 px inside a row opens nothing; the held row moves from y 351 to 565. With the `touchend` line out, the short-screen test fails on Trash's dialog.
 - `phone-touch-targets.spec.ts`: page rows under 44 px; `pages-browser-happy-paths.spec.ts`: no selection bar, on the bridge.
 - `palette-keys.spec.ts`: "2026" typed on opening closes the palette.

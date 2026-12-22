@@ -185,6 +185,28 @@ test.describe('closing a toolbar menu leaves the caret where it was @editor', ()
     })
   }
 
+  test('Escape while a tooltip shows over the menu closes one, then the other', async ({
+    page,
+  }) => {
+    const editor = await focusBlockById(page, BLOCK_GS_1)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('a')
+    const toolbar = page.getByTestId('formatting-toolbar')
+    await toolbar.getByRole('button', { name: 'Format', exact: true }).click()
+    await expect(activePopover(page)).toBeVisible()
+    await toolbar.getByRole('button', { name: 'Turn into', exact: true }).hover()
+    await expect(page.getByRole('tooltip')).toBeAttached()
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(activePopover(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(activePopover(page)).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('b')
+    await expect(editor).toHaveText('ab')
+  })
+
   test('a dialog opened from More keeps the focus it took', async ({ page }) => {
     await focusBlockById(page, BLOCK_GS_1)
     await pressInMore(page, 'Insert query')

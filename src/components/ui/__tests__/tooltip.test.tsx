@@ -19,6 +19,7 @@ import { axe } from 'vitest-axe'
 // and its Escape layer are what this file exercises.
 vi.unmock('@/components/ui/select')
 
+import { Popover, PopoverContent } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -379,5 +380,36 @@ describe('Tooltip on a disclosure button', () => {
     )
     fireEvent.focusIn(screen.getByRole('button', { name: 'Collapse' }))
     expect(tooltipContent()).not.toBeNull()
+  })
+})
+
+describe('Escape on a tooltip', () => {
+  it.each([
+    ['is kept from what is behind an open popover', true, 0],
+    ['reaches what is behind it with no popover open', false, 1],
+  ])('%s', (_name, popoverOpen, reached) => {
+    const heard = vi.fn()
+    document.body.addEventListener('keydown', heard)
+    try {
+      render(
+        <TooltipProvider>
+          <Popover open={popoverOpen}>
+            <PopoverContent aria-label="Format">Bold</PopoverContent>
+          </Popover>
+          <Tooltip>
+            <TooltipTrigger>Undo</TooltipTrigger>
+            <TooltipContent>Undo</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>,
+      )
+      fireEvent.focusIn(screen.getByText('Undo'))
+      expect(tooltipContent()).not.toBeNull()
+
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(tooltipContent()).toBeNull()
+      expect(heard).toHaveBeenCalledTimes(reached)
+    } finally {
+      document.body.removeEventListener('keydown', heard)
+    }
   })
 })
