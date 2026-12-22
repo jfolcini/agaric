@@ -10,6 +10,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  activeSheet,
   activeSuggestionPopup,
   expect,
   focusBlockById,
@@ -77,6 +78,16 @@ const pick = (picker: string, option: string) => (page: Page) =>
     .getByRole('option', { name: option, exact: true })
     .click()
 
+/** Fill the property drawer's `key`, where it opens with the caret, and close it. */
+const typeInDrawer = (key: string, value: string) => async (page: Page) => {
+  const sheet = activeSheet(page)
+  await expect(sheet.getByTestId(`property-value-input-${key}`)).toBeFocused()
+  await page.keyboard.type(value)
+  await page.keyboard.press('Enter')
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+}
+
 const COMMANDS: Command[] = [
   { query: 'quote', id: 'quote', stored: [['> buy milk ', null, null, []], NEXT] },
   { query: 'code', id: 'code', stored: [['```\nbuy milk \n```', null, null, []], NEXT] },
@@ -99,6 +110,18 @@ const COMMANDS: Command[] = [
   { query: 'priority', id: 'priority-high', stored: [['buy milk ', null, '1', []], NEXT] },
   { query: 'doing', id: 'doing', stored: [['buy milk ', 'DOING', null, []], NEXT] },
   { query: 'effort', id: 'effort-1h', stored: [['buy milk ', null, null, ['effort=1h']], NEXT] },
+  {
+    query: 'assignee',
+    id: 'assignee',
+    after: typeInDrawer('assignee', 'Ana'),
+    stored: [['buy milk ', null, null, ['assignee=Ana']], NEXT],
+  },
+  {
+    query: 'location',
+    id: 'location-custom',
+    after: typeInDrawer('location', 'Basement'),
+    stored: [['buy milk ', null, null, ['location=Basement']], NEXT],
+  },
   {
     query: 'bold',
     id: 'bold',

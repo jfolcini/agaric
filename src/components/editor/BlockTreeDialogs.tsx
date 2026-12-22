@@ -61,6 +61,8 @@ interface BlockTreeDialogsProps {
   setHistoryBlockId: Dispatch<SetStateAction<string | null>>
   propertyDrawerBlockId: string | null
   setPropertyDrawerBlockId: Dispatch<SetStateAction<string | null>>
+  /** The property whose field the drawer opens on. */
+  propertyDrawerKey?: string | undefined
 }
 
 export function BlockTreeDialogs({
@@ -79,6 +81,7 @@ export function BlockTreeDialogs({
   setHistoryBlockId,
   propertyDrawerBlockId,
   setPropertyDrawerBlockId,
+  propertyDrawerKey,
 }: BlockTreeDialogsProps): React.ReactElement {
   return (
     <>
@@ -140,6 +143,7 @@ export function BlockTreeDialogs({
         <Suspense fallback={null}>
           <BlockPropertyDrawerSheet
             blockId={propertyDrawerBlockId}
+            focusKey={propertyDrawerKey}
             open
             onOpenChange={(open) => {
               if (!open) setPropertyDrawerBlockId(null)

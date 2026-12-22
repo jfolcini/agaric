@@ -58,12 +58,33 @@ export interface BlockPropertyDrawerProps {
   blockId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Open with this property's field ready, a draft when the block lacks it. */
+  focusKey?: string | undefined
+}
+
+function emptyRow(key: string): PropertyRow {
+  return {
+    key,
+    value_text: null,
+    value_num: null,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+  }
+}
+
+/** A callback ref: put the caret in the row's first control as it mounts, over what it holds. */
+function focusRow(row: HTMLElement | null): void {
+  const control = row?.querySelector<HTMLElement>('input, button')
+  control?.focus()
+  if (control instanceof HTMLInputElement) control.select()
 }
 
 export function BlockPropertyDrawer({
   blockId,
   open,
   onOpenChange,
+  focusKey,
 }: BlockPropertyDrawerProps): React.ReactElement {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
@@ -108,7 +129,15 @@ export function BlockPropertyDrawer({
     // leak into this block's drawer (drafts are transient, never persisted).
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
     void getProperties(blockId)
-      .then((props) => setProperties(Array.isArray(props) ? props : []))
+      .then((props) => {
+        const held = Array.isArray(props) ? props : []
+        if (focusKey === undefined || held.some((p) => p.key === focusKey)) {
+          setProperties(held)
+          return
+        }
+        setProperties([...held, emptyRow(focusKey)])
+        setDraftKeys(new Set([focusKey]))
+      })
       .catch((err: unknown) => {
         reportIpcError('BlockPropertyDrawer', 'property.loadFailed', err, t, {
           blockId,
@@ -117,7 +146,7 @@ export function BlockPropertyDrawer({
         setProperties([])
       })
       .finally(() => setPropertiesLoading(false))
-  }, [blockId, open, t, getProperties])
+  }, [blockId, open, focusKey, t, getProperties])
 
   useEffect(() => {
     if (!defsError) return
@@ -243,19 +272,7 @@ export function BlockPropertyDrawer({
           return next
         })
         setProperties((prev) =>
-          prev.some((p) => p.key === def.key)
-            ? prev
-            : [
-                ...prev,
-                {
-                  key: def.key,
-                  value_text: null,
-                  value_num: null,
-                  value_date: null,
-                  value_ref: null,
-                  value_bool: null,
-                },
-              ],
+          prev.some((p) => p.key === def.key) ? prev : [...prev, emptyRow(def.key)],
         )
         return
       }
@@ -383,39 +400,38 @@ export function BlockPropertyDrawer({
                 // Properties table's.
                 const list = listDefinition(prop, def) !== null
                 const typed = ['ref', 'boolean', 'datetime'].includes(propType)
-                if ((typed || list) && blockId) {
-                  return (
-                    <PropertyRowEditor
-                      key={prop.key}
-                      blockId={blockId}
-                      prop={prop}
-                      def={def}
-                      onSave={(v) => void handleSave(prop.key, v, propType)}
-                      onDelete={
-                        !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                          ? () => handleRemove(prop.key)
-                          : undefined
-                      }
-                      onRefSaved={() => {
-                        forgetDraft(prop.key)
-                        void reloadProperties()
-                      }}
-                    />
-                  )
-                }
                 return (
-                  <ValueField
-                    key={prop.key}
-                    prop={prop}
-                    unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
-                    isDraft={draftKeys.has(prop.key)}
-                    onSave={(v) => void handleSaveField(prop.key, v, propType)}
-                    onRemove={
-                      !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                        ? () => handleRemove(prop.key)
-                        : undefined
-                    }
-                  />
+                  <div key={prop.key} ref={prop.key === focusKey ? focusRow : undefined}>
+                    {(typed || list) && blockId ? (
+                      <PropertyRowEditor
+                        blockId={blockId}
+                        prop={prop}
+                        def={def}
+                        onSave={(v) => void handleSave(prop.key, v, propType)}
+                        onDelete={
+                          !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                            ? () => handleRemove(prop.key)
+                            : undefined
+                        }
+                        onRefSaved={() => {
+                          forgetDraft(prop.key)
+                          void reloadProperties()
+                        }}
+                      />
+                    ) : (
+                      <ValueField
+                        prop={prop}
+                        unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
+                        isDraft={draftKeys.has(prop.key)}
+                        onSave={(v) => void handleSaveField(prop.key, v, propType)}
+                        onRemove={
+                          !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                            ? () => handleRemove(prop.key)
+                            : undefined
+                        }
+                      />
+                    )}
+                  </div>
                 )
               })
             )}

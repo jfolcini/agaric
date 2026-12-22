@@ -177,6 +177,13 @@ export function AddPropertyPopover({
           setDefSearch(e.target.value)
           setCreatingDef(false)
         }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          const [match, ...others] = filteredDefs
+          if (defSearch.trim() === '' || match === undefined || others.length > 0) return
+          e.preventDefault()
+          void handleAddFromDef(match)
+        }}
         aria-label={t('pageProperty.searchLabel')}
         className="h-8"
       />

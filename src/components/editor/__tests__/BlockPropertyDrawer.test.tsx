@@ -1362,6 +1362,63 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
+  describe('opened on a property, against the real mock', () => {
+    const blockId = SEED_IDS.BLOCK_GS_1
+
+    beforeEach(() => {
+      seedBlocks()
+      mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    })
+
+    it('has the caret in the empty field, and writes only what is typed there', async () => {
+      const user = userEvent.setup()
+      renderWithProvider(
+        <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="location" />,
+      )
+      const field = await screen.findByTestId('property-value-input-location')
+      expect(field).toHaveFocus()
+      expect(properties.get(blockId)?.has('location') ?? false).toBe(false)
+
+      await user.keyboard('Basement{Enter}')
+      await waitFor(() =>
+        expect(properties.get(blockId)?.get('location')?.['value_text']).toBe('Basement'),
+      )
+      expect(screen.getByTestId('property-value-input-location')).toHaveValue('Basement')
+    })
+
+    it('drops the empty field when it is left untouched', async () => {
+      const user = userEvent.setup()
+      renderWithProvider(
+        <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="location" />,
+      )
+      await screen.findByTestId('property-value-input-location')
+      await user.tab()
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('property-value-input-location')).not.toBeInTheDocument(),
+      )
+      expect(properties.get(blockId)?.has('location') ?? false).toBe(false)
+    })
+
+    it('selects the value the block holds, so typing replaces it', async () => {
+      const user = userEvent.setup()
+      await dispatch('set_property', {
+        blockId,
+        key: 'location',
+        value: { value_text: 'Attic' },
+      })
+      renderWithProvider(
+        <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="location" />,
+      )
+      expect(await screen.findByTestId('property-value-input-location')).toHaveFocus()
+
+      await user.keyboard('Basement{Enter}')
+      await waitFor(() =>
+        expect(properties.get(blockId)?.get('location')?.['value_text']).toBe('Basement'),
+      )
+    })
+  })
+
   describe('a property with a new name, against the real mock', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
 

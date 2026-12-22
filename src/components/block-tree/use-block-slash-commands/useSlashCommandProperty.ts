@@ -83,11 +83,11 @@ async function handlePriority(ctx: SlashCommandContext, priority: string): Promi
 // presets below) collect a FREE-TEXT value from the user. Persisting
 // `setProperty({ valueText: '' })` up front fails: the backend
 // rejects an empty `value_text` (`op.rs` → `set_property.value_text.empty`).
-// Open the property drawer instead so the user enters a value
-// that actually persists (the drawer's add-from-definition flow creates a
+// Open the property drawer on the key's field instead, so the user enters a
+// value that actually persists (the drawer's add-from-definition flow creates a
 // draft row and only writes on a non-empty save).
-function handleAssigneeOrLocation(ctx: SlashCommandContext): void {
-  ctx.openPropertyDrawer(ctx.blockId)
+function handleAssigneeOrLocation(ctx: SlashCommandContext, key: 'assignee' | 'location'): void {
+  ctx.openPropertyDrawer(ctx.blockId, key)
 }
 
 async function handleAssigneePreset(
@@ -96,9 +96,7 @@ async function handleAssigneePreset(
   label: string,
 ): Promise<void> {
   if (preset === 'custom') {
-    // See handleAssigneeOrLocation: route the free-text custom value through
-    // the property drawer rather than an empty `value_text` write.
-    ctx.openPropertyDrawer(ctx.blockId)
+    handleAssigneeOrLocation(ctx, 'assignee')
     return
   }
   const value = label.split(' — ')[0]?.replace('ASSIGNEE ', '')
@@ -126,9 +124,7 @@ async function handleLocationPreset(
   label: string,
 ): Promise<void> {
   if (preset === 'custom') {
-    // See handleAssigneeOrLocation: route the free-text custom value through
-    // the property drawer rather than an empty `value_text` write.
-    ctx.openPropertyDrawer(ctx.blockId)
+    handleAssigneeOrLocation(ctx, 'location')
     return
   }
   const value = label.split(' — ')[0]?.replace('LOCATION ', '')
@@ -319,8 +315,8 @@ export function useSlashCommandProperty(): SlashHandlerTables {
         'priority-high': (ctx) => handlePriority(ctx, '1'),
         'priority-medium': (ctx) => handlePriority(ctx, '2'),
         'priority-low': (ctx) => handlePriority(ctx, '3'),
-        assignee: (ctx) => handleAssigneeOrLocation(ctx),
-        location: (ctx) => handleAssigneeOrLocation(ctx),
+        assignee: (ctx) => handleAssigneeOrLocation(ctx, 'assignee'),
+        location: (ctx) => handleAssigneeOrLocation(ctx, 'location'),
         effort: openFamily,
         repeat: openFamily,
         attach: (ctx) => handleAttach(ctx),

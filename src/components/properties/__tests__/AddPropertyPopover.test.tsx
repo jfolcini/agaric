@@ -131,6 +131,50 @@ describe('AddPropertyPopover', () => {
     })
   })
 
+  it('Enter in the search takes the only match, and clears the search', async () => {
+    const user = userEvent.setup()
+    const status = makeDef('status', 'text')
+    const onAdd = vi.fn()
+    render(<AddPropertyPopover definitions={[status, makeDef('rating', 'number')]} onAdd={onAdd} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.type(await screen.findByLabelText('Search definitions'), 'stat{Enter}')
+
+    expect(onAdd.mock.calls).toEqual([[status]])
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Search definitions')).not.toBeInTheDocument(),
+    )
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    expect(await screen.findByLabelText('Search definitions')).toHaveValue('')
+  })
+
+  it.each([
+    { typed: 'several matches', text: 'a{Enter}', defs: ['status', 'rating'] },
+    { typed: 'no match', text: 'zzz{Enter}', defs: ['status'] },
+    { typed: 'nothing', text: ' {Enter}', defs: ['status'] },
+    { typed: 'another key', text: 'stat{ArrowDown}', defs: ['status'] },
+  ])('takes no property on $typed', async ({ text, defs }) => {
+    const user = userEvent.setup()
+    const onAdd = vi.fn()
+    render(<AddPropertyPopover definitions={defs.map((k) => makeDef(k, 'text'))} onAdd={onAdd} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.type(await screen.findByLabelText('Search definitions'), text)
+
+    expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it('takes no property on the Enter that ends an input-method word', async () => {
+    const user = userEvent.setup()
+    const onAdd = vi.fn()
+    render(<AddPropertyPopover definitions={[makeDef('status', 'text')]} onAdd={onAdd} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    const search = await screen.findByLabelText('Search definitions')
+    await user.type(search, 'stat')
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
   // Unicode-aware fold via `matchesSearchFolded`.
   it('search matches accented property key via diacritic fold', async () => {
     const user = userEvent.setup()
