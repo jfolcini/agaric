@@ -666,36 +666,11 @@ mod tests {
     /// record that SQL is behind.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_quarantined_change_the_engine_holds_is_projected_and_removed_at_the_next_start() {
-        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
-
         let (pool, _dir) = test_pool().await;
         let block = block_id_for(1);
-        seed_inbox(
-            &pool,
-            SPACE_A,
-            &snapshot_with_block(&block, "device-A"),
-            None,
-        )
-        .await;
-        sqlx::query(
-            "CREATE TRIGGER adversarial_block_insert_abort BEFORE INSERT ON blocks \
-             BEGIN SELECT RAISE(ABORT, 'adversarial: projection tx must fail'); END",
-        )
-        .execute(&pool)
-        .await
-        .expect("install abort trigger");
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
-        for _start in 0..QUARANTINE_AFTER_BOOTS {
-            replay_sync_inbox(&pool, &registry, "device-B", &mat)
-                .await
-                .expect("a failing projection must not fail the boot walk");
-        }
-        assert_eq!(
-            (quarantine_rows(&pool).await.len(), inbox_len(&pool).await),
-            (1, 0),
-            "precondition: the change is quarantined"
-        );
+        quarantine_a_change_the_engine_holds(&pool, &registry, &mat).await;
         sqlx::query("DROP TRIGGER adversarial_block_insert_abort")
             .execute(&pool)
             .await
@@ -714,6 +689,154 @@ mod tests {
             (quarantine_rows(&pool).await.len(), inbox_len(&pool).await),
             (0, 0),
             "and its row is gone"
+        );
+    }
+
+    /// One block's change in quarantine, held by `registry`'s engine, with
+    /// the trigger that failed its projection still in place.
+    async fn quarantine_a_change_the_engine_holds(
+        pool: &SqlitePool,
+        registry: &LoroEngineRegistry,
+        mat: &Materializer,
+    ) {
+        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
+
+        seed_inbox(
+            pool,
+            SPACE_A,
+            &snapshot_with_block(&block_id_for(1), "device-A"),
+            None,
+        )
+        .await;
+        sqlx::query(
+            "CREATE TRIGGER adversarial_block_insert_abort BEFORE INSERT ON blocks \
+             BEGIN SELECT RAISE(ABORT, 'adversarial: projection tx must fail'); END",
+        )
+        .execute(pool)
+        .await
+        .expect("install abort trigger");
+        for _start in 0..QUARANTINE_AFTER_BOOTS {
+            replay_sync_inbox(pool, registry, "device-B", mat)
+                .await
+                .expect("a failing projection must not fail the boot walk");
+        }
+        assert_eq!(
+            (quarantine_rows(pool).await.len(), inbox_len(pool).await),
+            (1, 0),
+            "precondition: the change is quarantined"
+        );
+    }
+
+    /// An inbox slot no start can project (not a Loro blob), which has
+    /// already been found unresolved on `unresolved_boots` starts.
+    async fn seed_unreadable_slot(pool: &SqlitePool, unresolved_boots: i64) {
+        sqlx::query(
+            "INSERT INTO loro_sync_inbox (space_id, bytes, created_at, unresolved_boots) \
+             VALUES (?, ?, 0, ?)",
+        )
+        .bind(SPACE_A)
+        .bind(vec![0xDE_u8, 0xAD, 0xBE, 0xEF])
+        .bind(unresolved_boots)
+        .execute(pool)
+        .await
+        .expect("seed an unreadable slot");
+    }
+
+    /// A change quarantined on an earlier start is not reported again on a
+    /// start whose inbox holds a newer slot.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_change_quarantined_earlier_is_not_reported_beside_a_newer_slot() {
+        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
+
+        let (pool, _dir) = test_pool().await;
+        let registry = LoroEngineRegistry::new();
+        let mat = Materializer::new(pool.clone());
+        seed_unreadable_slot(&pool, QUARANTINE_AFTER_BOOTS - 1).await;
+        let census = || {
+            super::super::boot::replay_sync_inbox_with_quarantine_census(
+                &pool, &registry, "device-B", &mat,
+            )
+        };
+        let first = census().await;
+        assert_eq!((first.quarantined, first.quarantine_pending), (1, 1));
+        seed_unreadable_slot(&pool, 0).await;
+
+        let second = census().await;
+
+        assert_eq!(
+            (
+                second.quarantined,
+                second.quarantine_pending,
+                inbox_len(&pool).await
+            ),
+            (0, 1, 1),
+            "the newer slot has starts left, and the older change was reported"
+        );
+    }
+
+    /// A start that clears one quarantined change and quarantines another
+    /// reports the new one: the count of rows is the same before and after.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_start_that_clears_one_quarantined_change_still_reports_the_one_it_quarantines() {
+        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
+
+        let (pool, _dir) = test_pool().await;
+        let registry = LoroEngineRegistry::new();
+        let mat = Materializer::new(pool.clone());
+        quarantine_a_change_the_engine_holds(&pool, &registry, &mat).await;
+        sqlx::query("DROP TRIGGER adversarial_block_insert_abort")
+            .execute(&pool)
+            .await
+            .expect("drop abort trigger");
+        seed_unreadable_slot(&pool, QUARANTINE_AFTER_BOOTS - 1).await;
+
+        let outcome = super::super::boot::replay_sync_inbox_with_quarantine_census(
+            &pool, &registry, "device-B", &mat,
+        )
+        .await;
+
+        assert_eq!(
+            (outcome.quarantined, outcome.quarantine_pending),
+            (1, 1),
+            "one change left quarantine and another entered it"
+        );
+    }
+
+    /// A quarantined change the engine holds whose projection fails again goes
+    /// back to quarantine, and is not reported as new on every start. The
+    /// start whose projection commits clears it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_change_that_returns_to_quarantine_is_not_reported_as_new() {
+        let (pool, _dir) = test_pool().await;
+        let registry = LoroEngineRegistry::new();
+        let mat = Materializer::new(pool.clone());
+        quarantine_a_change_the_engine_holds(&pool, &registry, &mat).await;
+        let census = || {
+            super::super::boot::replay_sync_inbox_with_quarantine_census(
+                &pool, &registry, "device-B", &mat,
+            )
+        };
+
+        let failing = census().await;
+
+        assert_eq!(
+            (failing.quarantined, failing.quarantine_pending),
+            (0, 1),
+            "the same change is quarantined still"
+        );
+        sqlx::query("DROP TRIGGER adversarial_block_insert_abort")
+            .execute(&pool)
+            .await
+            .expect("drop abort trigger");
+        let projecting = census().await;
+        assert_eq!(
+            (
+                projecting.replayed,
+                projecting.quarantine_pending,
+                inbox_len(&pool).await
+            ),
+            (1, 0, 0),
+            "the start that projects it removes it"
         );
     }
 

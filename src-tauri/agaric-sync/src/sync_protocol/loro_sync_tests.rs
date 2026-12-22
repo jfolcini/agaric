@@ -6395,13 +6395,8 @@ async fn quarantining_preserves_the_blob_bytes_verbatim_535_3226() {
     mat.shutdown();
 }
 
-/// Re-admission is MANUAL, and it genuinely works.
-///
-/// The documented decision is that nothing re-admits a quarantined blob
-/// automatically (see `readmit_quarantined_slot`'s docs for the three reasons).
-/// This pins the other half of that decision: the manual route exists, moves the
-/// row back with one boot of budget left, and the content is still PROJECTABLE
-/// afterwards.
+/// Manual re-admission genuinely works: it moves the row back with one boot
+/// of budget left, and the content is still PROJECTABLE afterwards.
 /// Together with the byte-identity test above that is the full meaning of
 /// "nothing was lost" — not just "the bytes are somewhere" but "the bytes still
 /// work".

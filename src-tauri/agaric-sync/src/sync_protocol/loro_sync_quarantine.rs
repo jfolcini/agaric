@@ -336,6 +336,45 @@ pub async fn count_quarantined_slots(pool: &SqlitePool) -> Result<u64, AppError>
     Ok(u64::try_from(n).unwrap_or(0))
 }
 
+/// The newest row of the inbox and of the quarantine before a boot's walk.
+pub struct WalkStart {
+    inbox_id: i64,
+    quarantine_id: i64,
+}
+
+/// Where both tables stand, read before the boot walk and its re-admissions.
+pub async fn walk_start(pool: &SqlitePool) -> Result<WalkStart, AppError> {
+    let row = sqlx::query!(
+        r#"SELECT
+             (SELECT COALESCE(MAX(id), 0) FROM loro_sync_inbox) AS "inbox_id!: i64",
+             (SELECT COALESCE(MAX(id), 0) FROM loro_sync_quarantine) AS "quarantine_id!: i64""#
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(WalkStart {
+        inbox_id: row.inbox_id,
+        quarantine_id: row.quarantine_id,
+    })
+}
+
+/// How many slots the walk since `start` quarantined for the first time. A
+/// blob the walk re-admitted and quarantined again is not one: its inbox row
+/// is newer than `start`, and it was reported when it first gave up.
+pub async fn count_first_quarantined_since(
+    pool: &SqlitePool,
+    start: &WalkStart,
+) -> Result<u64, AppError> {
+    let n = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) as "n!: i64" FROM loro_sync_quarantine
+           WHERE id > ? AND inbox_id <= ?"#,
+        start.quarantine_id,
+        start.inbox_id,
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(u64::try_from(n).unwrap_or(0))
+}
+
 /// The preserved bytes of one quarantined slot, or `None` if the id is unknown.
 ///
 /// The proof obligation in one call: what went into quarantine can be read
