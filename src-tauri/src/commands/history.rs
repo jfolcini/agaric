@@ -2699,8 +2699,7 @@ async fn undo_group_size(
                      ) \
                  ) \
              ) \
-               AND ol.created_at >= ?2 \
-               AND ol.is_undo = 0 AND ol.is_replicated = 0 \
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
@@ -2908,8 +2907,7 @@ async fn enumerate_undo_group_in_tx(
                      )
                  )
              )
-               AND ol.created_at >= ?2
-               AND ol.is_undo = 0 AND ol.is_replicated = 0
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'

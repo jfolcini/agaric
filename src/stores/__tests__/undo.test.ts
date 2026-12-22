@@ -2390,6 +2390,7 @@ describe('useUndoStore', () => {
         'swipe-delete undo: delete op not found in page history',
         { pageId: 'page1', blockId: 'BLOCK_SWIPE' },
       )
+      expect(mockedToastDefault).not.toHaveBeenCalled()
     })
 
     it('surfaces an error when the history read rejects (IPC failure path)', async () => {
@@ -2517,6 +2518,19 @@ describe('useUndoStore', () => {
         mockedUndoPageGroup.mockResolvedValueOnce(ok([]))
         expect(await undo('page1')).toBe(NOTHING_LEFT)
         expect(mockedToastWarning).not.toHaveBeenCalled()
+      })
+
+      it('leaves an entry without refs where it is', async () => {
+        const { onNewAction, undoDeleteOf } = useUndoStore.getState()
+        onNewAction('page1')
+        onNewAction('page1', [ROOT_A, ROOT_B], undefined, { merge: false })
+        mockedUndoOps.mockResolvedValue(ok([makeUndoResult({ seq: 5 }), makeUndoResult()]))
+
+        await undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
+
+        expect(useUndoStore.getState().pages.get('page1')?.undoStack).toMatchObject([
+          { refs: null },
+        ])
       })
 
       it('a refused later chunk leaves its own refs on the stack', async () => {

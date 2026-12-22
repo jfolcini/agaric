@@ -149,7 +149,7 @@ test('the page header asks the same, and Cancel leaves the page where it was @sp
   await expect(chips(page).filter({ hasText: '@office' })).toBeVisible()
 })
 
-test('a property defined differently in the target is dropped once confirmed, and one undo moves the page back with it @spaces @editor @pages', async ({
+test('a property defined differently in the target is dropped once confirmed, and the page’s history moves it back with it @spaces @editor @pages', async ({
   page,
 }) => {
   // `level` is a number in Personal and text in Work, so the move drops the page's 42.
@@ -164,8 +164,7 @@ test('a property defined differently in the target is dropped once confirmed, an
     content: 'Moving page',
     spaceId: SEED_IDS.SPACE_PERSONAL,
   })
-  // A block of its own, so opening the page creates none: the undo reverts the page's newest
-  // ops as one group, and the move's must be the newest.
+  // A block of its own, so opening the page creates none.
   await ipc(page, 'create_block', {
     blockType: 'content',
     content: 'moving line',
@@ -194,10 +193,19 @@ test('a property defined differently in the target is dropped once confirmed, an
   await expect(page.getByText('moving line', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Properties \d+$/ })).toHaveCount(0)
 
-  // Ctrl+Z reaches the page's undo only with no block focused.
+  // The move closed the page, so the one open now is another visit. Ctrl+Z reaches the page's
+  // undo only with no block focused.
   await expect(page.getByTestId('block-editor')).toHaveCount(0)
   await page.keyboard.press('Control+z')
-  await expect(page.getByText('Undid property change')).toBeVisible()
+  await page.getByRole('button', { name: 'Open history', exact: true }).click()
+  await expect(page.getByText('Changes to Moving page')).toBeVisible()
+  await page
+    .locator('[data-history-item]')
+    .filter({ hasText: '42' })
+    .locator('.restore-to-here-btn')
+    .click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(page.getByText(/reverted successfully/)).toBeVisible()
 
   await switchToSpace(page, 'Personal')
   await openFromPages(page, 'Moving page')

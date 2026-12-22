@@ -311,7 +311,8 @@ fn bench_revert_ops_50op(c: &mut Criterion) {
 // ===========================================================================
 
 /// `undo_page_group_inner` at window 0: the seeded ops are 1 ms apart, so the
-/// group is the most recent op alone. Sweeps [1K, 10K, 100K] ops on a single page. Measures the recursive-CTE `page_blocks` lookup +
+/// group is the most recent op alone. Sweeps [1K, 10K, 100K] ops on a single
+/// page. Measures the recursive-CTE `page_blocks` lookup +
 /// group enumeration + reverse-compute + transactional apply path.
 fn bench_undo_page_group(c: &mut Criterion) {
     let mut group = c.benchmark_group("undo_page_group");

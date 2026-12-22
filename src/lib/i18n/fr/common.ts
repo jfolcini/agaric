@@ -62,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Échec du déplacement de la page',
   'spaceMove.lossTitle': 'Déplacer et retirer les propriétés\u00A0?',
   'spaceMove.lossDescription':
-    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’annulation les rétablit.',
+    '{{space}} ne définit pas ces propriétés de la même manière, le déplacement retire donc leurs valeurs. L’historique d’une page permet de les rétablir.',
   'spaceMove.lossConfirm': 'Déplacer et retirer',
   'spaceMove.lossChanged':
     'Quelque chose a changé depuis votre confirmation. Vérifiez de nouveau la liste.',

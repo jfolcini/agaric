@@ -1263,8 +1263,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                      )
                  )
              )
-               AND ol.created_at >= ?2
-               AND ol.is_undo = 0 AND ol.is_replicated = 0
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -1336,7 +1335,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         .map(|(_, _, _, detail)| detail)
         .collect();
         for seek in [
-            "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
+            "SEARCH ol USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
             "SEARCH r USING INDEX idx_op_log_reverses \
              (reverses_device_id=? AND reverses_seq=?)",

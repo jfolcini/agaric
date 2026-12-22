@@ -62,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'No se ha podido mover la página',
   'spaceMove.lossTitle': '¿Mover y quitar propiedades?',
   'spaceMove.lossDescription':
-    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Deshacer los recupera.',
+    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Se pueden recuperar desde el historial de una página.',
   'spaceMove.lossConfirm': 'Mover y quitar',
   'spaceMove.lossChanged': 'Algo ha cambiado desde que confirmaste. Vuelve a revisar la lista.',
   'spaceMove.lossListLabel': 'Propiedades que se quitan al mover',

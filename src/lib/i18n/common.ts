@@ -145,7 +145,7 @@ export const common: Record<string, string> = {
   // (typed fields) differently, so their values are removed; {{space}} = target space name.
   'spaceMove.lossTitle': 'Move and remove properties?',
   'spaceMove.lossDescription':
-    '{{space}} does not define these properties the same way, so the move removes their values. Undo puts them back.',
+    '{{space}} does not define these properties the same way, so the move removes their values. A page’s history can put them back.',
   'spaceMove.lossConfirm': 'Move and remove',
   // Translators: note in that dialog when the list changed after the user confirmed.
   'spaceMove.lossChanged': 'Something changed since you confirmed. Check the list again.',

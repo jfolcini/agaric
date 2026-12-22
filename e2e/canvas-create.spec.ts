@@ -6,7 +6,6 @@ import {
   expect,
   ipc,
   openPage,
-  outlastUndoGroup,
   reopenPage,
   settleBackend,
   test,
@@ -17,7 +16,7 @@ import {
  * #7214 slice 3b — a card is added on the canvas by a double-click on empty canvas, the *Add card*
  * button or `N`, the button and `N` at the first free spot from the middle of the view, and opens
  * for editing. A card left blank when its edit ends is removed, and the next Ctrl+Z is the action
- * before it, on a fresh visit too; text typed in it stays, a typed list marker included. The card
+ * before it; text typed in it stays, a typed list marker included. The card
  * is a block the real backend stores, with its `canvas_rect`: each test reads it back after leaving
  * the page and returning.
  */
@@ -191,22 +190,20 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
     await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
   })
 
-  test('a card left blank on a fresh visit goes, and Ctrl+Z undoes the write before it', async ({
+  test('a card left blank goes, and Ctrl+Z undoes a write from elsewhere made before it', async ({
     page,
   }) => {
     const pageId = await seedBoard(page)
-    await outlastUndoGroup()
-    // A write of an earlier visit: this one has no undo entry for it.
-    const beta = (await storedRows(page, pageId))[1]?.id
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    // A write of this visit the page has no undo entry for.
+    const beta = (await storedRows(page, pageId))[1]?.id as string
     await ipc(page, 'set_property', {
       blockId: beta,
       key: 'canvas_rect',
       value: { value_text: '[400,200,240,120]' },
     })
     await settleBackend(page)
-    await openPage(page, BOARD)
-    await expect(cards(page)).toHaveCount(2)
-    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([400, 200])
 
     await viewport(page).press('n')
     await editing(page)
@@ -216,23 +213,21 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
     await expect(viewport(page)).toBeFocused()
     await page.keyboard.press('Control+z')
 
-    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([400, 0])
+    await expect(page.getByText('Undid property change')).toBeVisible()
     await expect(cards(page)).toHaveCount(2)
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([400, 0])
     await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
   })
 
-  test('a card left blank after leaving the page and returning goes, and Ctrl+Z undoes the nudge before it', async ({
+  test('a card left blank after leaving the page and returning goes, and Ctrl+Z leaves the earlier nudge alone', async ({
     page,
   }) => {
     const pageId = await seedBoard(page)
-    await outlastUndoGroup()
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     await nudgeAlpha(page)
-    await outlastUndoGroup()
-    // Leaving clears the page's undo stack: the nudge is reached by the op log alone.
     await reopenPage(page, BOARD)
     await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
 
@@ -243,11 +238,11 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
     await expect(viewport(page)).toBeFocused()
     await page.keyboard.press('Control+z')
 
-    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
     await expect(cards(page)).toHaveCount(2)
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
-    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
     await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
   })
 

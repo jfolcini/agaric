@@ -4381,9 +4381,9 @@ async fn seed_oplog_spread_vault(
 /// holds no refs for the page) and the History panel's first page, on the
 /// op-log-spread vault with a `total_ops`-op log. History reads a page with
 /// recent ops (dense) and one with fewer ops than a page (sparse); undo reverses
-/// one op of the undo page per call, each older than the last. The History probes run first, so the undo ops are
-/// not in the log they read. Measurement only: no budget until `bench-slo` has
-/// measured them.
+/// one op of the undo page per call, each older than the last. The History
+/// probes run first, so the undo ops are not in the log they read. Measurement
+/// only: no budget until `bench-slo` has measured them.
 fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
     let scale = format!("{}K ops", total_ops / 1_000);
     let rt = Runtime::new().unwrap();

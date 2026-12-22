@@ -63,7 +63,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Seite konnte nicht verschoben werden',
   'spaceMove.lossTitle': 'Verschieben und Eigenschaften entfernen?',
   'spaceMove.lossDescription':
-    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Rückgängig stellt sie wieder her.',
+    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Im Verlauf einer Seite lassen sie sich wiederherstellen.',
   'spaceMove.lossConfirm': 'Verschieben und entfernen',
   'spaceMove.lossChanged':
     'Seit deiner Bestätigung hat sich etwas geändert. Prüfe die Liste erneut.',
