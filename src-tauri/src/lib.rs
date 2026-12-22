@@ -3601,6 +3601,11 @@ mod specta_tests {
             .constant("EVENT_SYNC_ERROR", EVENT_SYNC_ERROR)
             .constant("EVENT_BLOCKS_CHANGED", EVENT_BLOCKS_CHANGED)
             .constant("EVENT_SYNC_LOCAL_TEXT_KEPT", EVENT_SYNC_LOCAL_TEXT_KEPT)
+            // The Trash says how long it keeps a deleted item.
+            .constant(
+                "TOMBSTONE_RETENTION_DAYS",
+                crate::maintenance::TOMBSTONE_RETENTION_DAYS,
+            )
             .dangerously_cast_bigints_to_number()
             // tauri-specta rc.26 made both of these opt-outs. Every caller reads
             // the `{ status, data | error }` result, so a throwing command would

@@ -3,7 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
-On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold).
+On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 Templates is not in the sidebar: it opens from Settings › General.
 Tags and Advanced Query open from buttons in the Pages header (in its ⋮ menu in a narrow window).
@@ -60,7 +60,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
-To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing.
+To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.
 Each opens the **New page** dialog; the last fills in the search text.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
@@ -103,13 +103,14 @@ A dedicated builder for queries too complex for the search box.
 
 Soft-deleted pages and blocks.
 Deletes don't purge immediately — they land here.
+Trash deletes items for good after 90 days, and says so under its title and when it is empty.
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together.
 - **Search** the trash with a text field.
 - **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore All* and *Empty Trash* sit in the header.
   Every purge asks first, and so does restoring more than five items at once.
-- Each row names the page the block was deleted from; a page in the Trash too is named and marked *(deleted)*.
+- A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
 
 ## History
@@ -123,6 +124,7 @@ Opened from Settings › Data › *Open edit history*.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is purged.
 - **Filter bar**: filter by op type.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
@@ -257,6 +259,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
 A click on a tab opens it, and a middle click closes it.
+When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 

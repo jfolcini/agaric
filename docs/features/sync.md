@@ -115,7 +115,7 @@ Each paired device's row in Settings › Sync & devices offers:
 
 ## What's not synced
 
-- **Settings and view state on this device**: theme, zoom, keyboard shortcuts, sidebar width, open tabs, the last view of each space, *Open on launch*, reminders, the Markdown mirror, the internet fallback, and MCP agents with their activity feed.
+- **Settings and view state on this device**: theme, zoom, keyboard shortcuts, sidebar width and whether it is collapsed, open tabs, the last view of each space, *Open on launch*, reminders, the Markdown mirror, the internet fallback, and MCP agents with their activity feed.
   What lives on a page or a space syncs: bookmarks, saved views, templates, the journal template, and property definitions.
 - **Link preview cache**: each device fetches its own.
 

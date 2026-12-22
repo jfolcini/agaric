@@ -23,6 +23,8 @@ The palette has no filter chips and no toggles.
 - **Typed query** lists matching pages, each with a few of its matching blocks; a *+N more in this page* pill opens the rest.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
   Close misspellings (`alfa` for *Alpha*) still rank well.
+- **No match**: *Create page "…"* offers the text as a new page.
+  When the text is the start of a word in a view's *Open …* command, that command comes first, so `trash` and `Enter` opens the Trash.
 - **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the row, `Esc` closes.
 - **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
 - **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.

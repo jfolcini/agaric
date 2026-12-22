@@ -415,3 +415,38 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     await expect(totalOps).toHaveText(totalBefore ?? '')
   })
 })
+
+test('a deletion names what was deleted, and says so once that is gone for good @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Trip ideas',
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const { id: blockId } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'pack the tent',
+    parentId: SEED_IDS.PAGE_GETTING_STARTED,
+    index: null,
+    scope,
+  })
+  await ipc(page, 'delete_block', { blockId: pageId })
+  await ipc(page, 'delete_block', { blockId })
+
+  const deletions = page
+    .locator('[data-history-item]')
+    .filter({ has: page.locator('[data-op-type="delete_block"]') })
+  await navigateToView(page, 'History')
+  await expect(deletions.nth(0)).toContainText('pack the tent')
+  await expect(deletions.nth(1)).toContainText('Trip ideas')
+  await expect(page.getByText('(deleted for good)')).toHaveCount(0)
+
+  await ipc(page, 'purge_block', { blockId: pageId })
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'History')
+  await expect(deletions.nth(0)).toContainText('pack the tent')
+  await expect(deletions.nth(1)).toContainText('(deleted for good)')
+})
