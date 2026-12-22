@@ -4361,7 +4361,7 @@ async fn search_fts_nonexistent_space_returns_empty() {
 }
 
 // ======================================================================
-// #1320-C — `last-edited:` window filter (routed through
+// #1320-C — `edited:` window filter (routed through
 // `SearchProjection::compile_last_edited` via the builder's
 // `add_last_edited_via_projection` splice).
 // ======================================================================
@@ -4400,6 +4400,62 @@ fn last_edited_meta(
         last_edited: Some(spec),
         ..Default::default()
     }
+}
+
+/// #7615 — `edited:` beside another filter in an `OR`: `filter_expr` keeps the
+/// block either side names.
+#[tokio::test]
+async fn filter_expr_or_with_last_edited_finds_the_rows() {
+    use crate::search_types::SearchFilter;
+    let (pool, _dir) = test_pool().await;
+    for (seq, (id, state, days)) in [
+        (BLOCK_A, None, 1),
+        (BLOCK_B, Some("TODO"), 100),
+        (BLOCK_C, None, 100),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        insert_block(&pool, id, "content", "either needle", None, Some(0)).await;
+        sqlx::query("UPDATE blocks SET todo_state = ? WHERE id = ?")
+            .bind(state)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        insert_op_log_at(&pool, id, i64::try_from(seq).unwrap(), ms_days_ago(days)).await;
+    }
+    rebuild_fts_index(&pool).await.unwrap();
+
+    let filter: SearchFilter = serde_json::from_value(serde_json::json!({
+        "filterExpr": { "type": "Or", "children": [
+            { "type": "Leaf", "primitive": {
+                "type": "LastEdited", "spec": { "type": "Rolling", "days": 7 },
+            } },
+            { "type": "Leaf", "primitive": { "type": "State", "values": ["TODO"] } },
+        ] },
+        "scope": { "kind": "spaces", "space_ids": ["01ARZ3NDEKTSV4RRFFQ69G5FAV"] },
+    }))
+    .unwrap();
+    let metadata = crate::fts::metadata_filter::prepare_metadata(&filter).unwrap();
+    let resp = search_fts(
+        &pool,
+        "needle",
+        &PageRequest::new(None, Some(50)).unwrap(),
+        None,
+        None,
+        &SearchScope::AllSpaces,
+        &[],
+        &[],
+        None,
+        &metadata,
+        None,
+    )
+    .await
+    .unwrap();
+    let mut ids: Vec<&str> = resp.items.iter().map(|r| r.id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, vec![BLOCK_A, BLOCK_B]);
 }
 
 #[tokio::test]
