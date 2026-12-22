@@ -634,12 +634,27 @@ interface NamedNotes {
 }
 
 /**
+ * The text of a picked note, or null when it cannot be read: only its own
+ * unit's `load` fails then, which the run names, and the others import.
+ */
+async function noteText(file: VaultEntry): Promise<string | null> {
+  try {
+    return await file.text()
+  } catch (err) {
+    logger.warn('vault-import', 'a picked note could not be read', { name: file.name }, err)
+    return null
+  }
+}
+
+/**
  * Name a pick's `notes`, each keyed by its file stem as Obsidian links it. A
  * Logseq graph's pages and journals are titled as Logseq titles them,
  * by the `title::` a page names itself by (not in a Notion export) or else its
  * file name, a Markdown page the graph makes a tag as that tag's page, and only
  * one outside a namespace is keyed, since a Logseq link names a whole title.
- * Every note of a graph is read here, for those titles and its tags.
+ * Every note of a graph is read here, for those titles and its tags. A
+ * `config.edn` that cannot be read fails the whole graph: it says which date
+ * each journal is titled as.
  */
 async function nameNotes(
   files: readonly VaultEntry[],
@@ -657,7 +672,8 @@ async function nameNotes(
     notes.map(async ({ file, extension, path }, index) => {
       const fallback = graph?.titles[index] ?? path.slice(0, -'.md'.length)
       if (graph === null) return fallback
-      const text = await file.text()
+      const text = await noteText(file)
+      if (text === null) return fallback
       for (const tag of logseqTagNames(text)) tags.add(tag)
       const named = extension === '.org' || notion ? null : logseqTitleProperty(text)
       return named ?? fallback
@@ -697,7 +713,9 @@ async function orgPickTargets(
   const ids = new Map<string, string | null>()
   const titles = new Map<string, string>()
   for (const { file, path } of orgNotes) {
-    const org = orgToMarkdown(await file.text())
+    const text = await noteText(file)
+    if (text === null) continue
+    const org = orgToMarkdown(text)
     const title = retitle(path, org.title).slice(0, -'.md'.length)
     titles.set(vaultRelativePath(file.webkitRelativePath), title)
     for (const id of org.headlineIds) ids.set(id, null)
@@ -755,7 +773,8 @@ export function mdFilesToUnits(
         ? async () => {
             const path = (await naming()).paths[index] as string
             if (extension !== '.org') return path
-            return retitle(path, orgToMarkdown(await file.text()).title)
+            const text = await noteText(file)
+            return text === null ? path : retitle(path, orgToMarkdown(text).title)
           }
         : importedAs,
     load: async () => {

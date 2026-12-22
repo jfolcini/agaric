@@ -344,6 +344,7 @@ pub async fn add_meeting_inner(
         pool,
         device_id,
         materializer,
+        app_data_dir,
         req,
         written,
     ))
@@ -363,6 +364,7 @@ async fn add_meeting_in_new_tx(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
+    app_data_dir: &Path,
     req: AddMeetingRequest,
     written: Vec<Written>,
 ) -> Result<MeetingResult, AppError> {
@@ -398,6 +400,7 @@ async fn add_meeting_in_new_tx(
             &mut tx,
             materializer,
             device_id,
+            app_data_dir,
             recording.id.clone(),
             file.stored,
         )

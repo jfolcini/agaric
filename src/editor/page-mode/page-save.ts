@@ -18,7 +18,8 @@
  * (itself included) is one the document shows, or has its text in a block the
  * backend does not hold as the document shows it (joined or pasted there), for
  * the delete takes the blocks under it along. Each would otherwise leave text
- * only in the document.
+ * only in the document. Under it as the backend holds the page, read before
+ * the deletes: a block moved there elsewhere may not have reached page mode yet.
  *
  * A block the document brings back after page mode deleted it (an undo) is
  * restored by id with `restore_block`, never created again, so references to
@@ -96,6 +97,8 @@ export interface PageSaveApi {
   removeBatch: (ids: readonly string[]) => Promise<{ deletedAt: number; refs: OpRef[] }>
   /** The page's live blocks, read again after a restore. */
   tree: () => Promise<TreeRow[]>
+  /** The same, read before a delete: what page mode shows and holds stays as it is. */
+  liveRows: () => Promise<TreeRow[]>
 }
 
 export interface NewBlock {
@@ -446,6 +449,33 @@ export function planDeletes(desired: readonly DesiredBlock[], state: PageSaveSta
 type CreateOp = Extract<SaveOp, { kind: 'create' }>
 type DeleteOp = Extract<SaveOp, { kind: 'delete' }>
 
+/**
+ * `deletes` less each the backend holds a block the document shows under: one moved there
+ * elsewhere that no reload has brought in yet, which the delete would take along. It waits
+ * for that reload, and the save tells of it as of a refused write. None goes when the read fails.
+ */
+async function withoutShown(
+  deletes: DeleteOp[],
+  desired: readonly DesiredBlock[],
+  state: PageSaveState,
+  api: PageSaveApi,
+  result: SaveResult,
+): Promise<DeleteOp[]> {
+  if (deletes.length === 0) return deletes
+  try {
+    const held = treeFromRows(state.pageId, await api.liveRows())
+    const shown = new Set(desired.map((block) => block.id))
+    return deletes.filter((op) => {
+      const safe = !subtreeOf(held, op.id).some((id) => shown.has(id))
+      if (!safe) result.error ??= new Error(`deleting block ${op.id} would take one the page shows`)
+      return safe
+    })
+  } catch (err) {
+    result.error ??= err
+    return []
+  }
+}
+
 function applyToTree(tree: PageTree, op: Extract<SaveOp, { kind: 'create' | 'move' }>): void {
   detach(tree, op.id)
   insertChild(tree, op.parentId, op.id, op.index)
@@ -639,7 +669,7 @@ export async function savePage(
   await runAll(planMoves(desired, state), state, api, result, { stopOnFailure: true })
   await runAll(planEdits(desired, state), state, api, result)
   for (
-    let deletes = planDeletes(desired, state);
+    let deletes = await withoutShown(planDeletes(desired, state), desired, state, api, result);
     deletes.length > 0;
     deletes = deletes.slice(MAX_BATCH_BLOCK_IDS)
   ) {

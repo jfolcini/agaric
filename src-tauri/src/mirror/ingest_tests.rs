@@ -1872,7 +1872,7 @@ async fn an_emptied_folder_trashes_nothing_and_pauses_the_mirror() {
         status
             .paused
             .as_ref()
-            .is_some_and(|why| why.contains("empty")),
+            .is_some_and(|why| why.ends_with("is empty; choose it again to write every page there")),
         "{status:?}"
     );
     assert!(
