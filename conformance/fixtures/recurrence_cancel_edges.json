@@ -1,5 +1,5 @@
 {
-  "description": "Which occurrence cancelling a repeating task trashes (`end_series_in_tx`, `open_next_occurrences`) and which one DONE takes for a duplicate (`series_has_open_task_on`), where the plain cases of `recurrence_cancel_and_carry` do not decide. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "description": "Which occurrence cancelling a repeating task trashes (`end_series_in_tx`, `next_occurrences`) and which one DONE takes for a duplicate (`series_has_open_task_on`), where the plain cases of `recurrence_cancel_and_carry` do not decide. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -408,7 +408,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 158,
+      "count": 160,
       "ops": [
         {
           "key": "repeat",
@@ -748,6 +748,12 @@
         {
           "key": "repeat-origin",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
         },
         {
           "op_type": "delete_block"
@@ -1403,6 +1409,20 @@
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_a_done_task_whose_next_one_is_done",
+      "returns": ["B8#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "reopen_the_one_whose_next_is_done",
+      "returns": ["B8#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
       "name": "the_series_moved_past_a_done_one",
       "returns": ["B8#todo_state=CANCELLED"]
     },
@@ -1878,6 +1898,26 @@
       },
       "command": "set_todo_state",
       "name": "setup_10_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "No second one: C8 was made by the DONE, though it is DONE too.",
+      "name": "skipping_a_done_task_whose_next_one_is_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "reopen_the_one_whose_next_is_done",
       "via": "command"
     },
     {

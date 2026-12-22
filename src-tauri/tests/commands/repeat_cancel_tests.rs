@@ -379,11 +379,20 @@ async fn skipping_a_completed_task_makes_no_second_occurrence() {
         "moved"
     );
 
+    let v = Vault::new().await;
+    let id = v.daily("water").await;
     v.set(&id, "DONE", false).await;
-    v.set(&next, "DONE", false).await;
-    let before = v.tasks().await.len();
+    v.set(&v.next().await, "DONE", false).await;
     v.set(&id, "CANCELLED", true).await;
-    assert_eq!(v.tasks().await.len(), before, "completed");
+    assert_eq!(
+        v.tasks().await,
+        tasks(&[
+            ("CANCELLED", DAY_1),
+            ("DONE", DAY_2),
+            ("TODO", "2025-06-17")
+        ]),
+        "completed"
+    );
 }
 
 /// A task completed in a batch has no next occurrence, so skipping it makes one.
