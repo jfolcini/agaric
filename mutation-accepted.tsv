@@ -137,3 +137,10 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markd
 # RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
 frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
+# use-block-swipe-actions: every touchstart replaces the whole ref before a move or an end reads it, so its first value is never seen
+frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1	const stateRef = useRef<SwipeState>({
+frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
+# use-block-swipe-actions: a constant in the dependency list never changes, as an empty list does not
+frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
+# BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
+frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
