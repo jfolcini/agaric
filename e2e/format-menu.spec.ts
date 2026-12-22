@@ -51,6 +51,9 @@ async function pressInFormat(
     .getByRole(part, { name: partName, exact: true })
     .getByRole('button', { name, exact: true })
     .click()
+  // The menu stays open for the next mark, and this Escape closes it alone.
+  await page.keyboard.press('Escape')
+  await expect(activePopover(page)).toHaveCount(0)
 }
 
 test.describe('Format menu marks @editor @markdown', () => {

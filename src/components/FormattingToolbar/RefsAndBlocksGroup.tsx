@@ -14,7 +14,11 @@ import type React from 'react'
 import { FormatMenu } from '@/components/editor-toolbar/FormatMenu'
 import { TablePicker } from '@/components/editor-toolbar/TablePicker'
 import { TurnIntoMenu } from '@/components/editor-toolbar/TurnIntoMenu'
-import { type RenderMode, toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
+import {
+  type RenderMode,
+  toolbarMenuClose,
+  toolbarPressHandlers,
+} from '@/components/FormattingToolbar/shared'
 import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
 import { TableOpsSelector } from '@/components/TableOpsSelector'
 import { Button } from '@/components/ui/button'
@@ -91,16 +95,14 @@ export function renderFormatButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // Keep focus in the editor while the Format popover is open
-        // (don't auto-focus the popover on open, don't snap focus back to the
-        // trigger on close). The mark toggles run `editor.chain().focus()
-        // .toggle…()`, which set a STORED mark at an empty caret; if Radix
-        // pulled focus into the popover and then returned it to the trigger,
-        // the editor would blur and drop that stored mark before the user
-        // could type. This mirrors the selection bubble, which never steals
-        // focus from the editor.
+        // Keep focus in the editor while the Format popover is open. The mark
+        // toggles run `editor.chain().focus().toggle…()`, which set a STORED
+        // mark at an empty caret; if Radix pulled focus into the popover, the
+        // editor would blur and drop that stored mark before the user could
+        // type. This mirrors the selection bubble, which never steals focus
+        // from the editor.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        {...toolbarMenuClose(editor, open)}
       >
         {menu ?? <FormatMenu editor={editor} />}
       </PopoverContent>
@@ -186,12 +188,10 @@ export function renderTurnIntoButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // Same guards as the Format popover: don't pull DOM focus out
-        // of the editor on open, and don't let Radix's close autofocus strand
-        // focus on <body> after Escape/outside dismissal (these popovers
-        // anchor to a PopoverAnchor, so there is no trigger to restore to).
+        // Same guard as the Format popover: don't pull DOM focus out of the
+        // editor on open.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        {...toolbarMenuClose(editor, open)}
       >
         {menu ?? (
           <TurnIntoMenu
@@ -273,9 +273,9 @@ export function renderTableOpsButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // Focus guards — see the Turn into popover above.
+        // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        {...toolbarMenuClose(editor, open)}
       >
         <TableOpsSelector
           editor={editor}
@@ -352,9 +352,9 @@ export function renderTablePickerButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // Focus guards — see the Turn into popover above.
+        // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        {...toolbarMenuClose(editor, open)}
       >
         <TablePicker
           editor={editor}

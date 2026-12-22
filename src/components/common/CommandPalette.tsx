@@ -692,20 +692,20 @@ export function PaletteBody({
 
   // Extracted alongside `tryOpenActionMenuOnTab` so the dispatcher
   // reads as a flat list of "try X branch" calls.
-  function tryNumericPrefixJump(e: React.KeyboardEvent<HTMLDivElement>): boolean {
-    if (query.length > 0) return false
-    if (e.metaKey || e.ctrlKey || e.altKey) return false
-    if (e.key < '1' || e.key > '9') return false
+  function tryNumericPrefixJump(e: React.KeyboardEvent<HTMLDivElement>): void {
+    // A page or tag name can start with a digit; no command does.
+    if (mode !== 'commands' || query.length > 0) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key < '1' || e.key > '9') return
     const dialog = (e.currentTarget as HTMLElement).closest<HTMLElement>(
       '[data-testid="command-palette"]',
     )
-    if (dialog == null) return false
+    if (dialog == null) return
     const items = dialog.querySelectorAll<HTMLElement>('[cmdk-item]')
     const target = items[Number(e.key) - 1]
-    if (target == null) return false
+    if (target == null) return
     e.preventDefault()
     target.click()
-    return true
   }
 
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {

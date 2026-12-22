@@ -143,13 +143,21 @@ pub async fn compact_op_log_cmd_inner(
 /// The purge deletes ops above the apply cursor too, the ones boot replay
 /// restores an engine from, so a snapshot pass puts them in `loro_doc_state`
 /// first. A pass that left a dirty engine unwritten purges nothing: those ops
-/// are then all that boot can restore that engine from.
+/// are then all that boot can restore that engine from. So are the ops a
+/// failed boot replay left out of the engines, until the next boot.
 #[instrument(skip(pool, materializer), err(level = "info"))]
 pub async fn save_engines_then_compact(
     pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     retention_days: u64,
 ) -> Result<CompactionResult, AppError> {
+    if materializer.loro_state().registry.did_boot_leave_ops_out() {
+        return Err(AppError::Snapshot(
+            "the last launch could not apply every change, so no history was removed; \
+             restart Agaric and try again"
+                .into(),
+        ));
+    }
     let pass =
         agaric_engine::loro::snapshot::save_engines_and_advance_cursor(pool, materializer).await;
     if pass.persisted_through.is_none() {
