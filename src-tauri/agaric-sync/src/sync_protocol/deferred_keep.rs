@@ -92,10 +92,9 @@ pub(super) async fn rescue_strays(
         // A savepoint of its own: a page that cannot be kept rolls back alone.
         let mut savepoint = tx.begin().await?;
         let mut under = Rescued::default();
-        let engines = (registry, device_id);
         match rescue_under(
             &mut savepoint,
-            engines,
+            (registry, device_id),
             origin,
             &strays,
             &purging_json,
