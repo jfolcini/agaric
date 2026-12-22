@@ -37,10 +37,10 @@ const CHILD_ID = 'CHILD_1'
 
 let storedRows: PropertyRow[] = []
 
-function templateRow(): PropertyRow {
+function row(key: string, valueText: string): PropertyRow {
   return {
-    key: 'template',
-    value_text: 'true',
+    key,
+    value_text: valueText,
     value_num: null,
     value_date: null,
     value_ref: null,
@@ -120,7 +120,7 @@ describe('page header properties (#5445)', () => {
     await waitFor(() => {
       expect(callsOf('list_property_defs')).toBe(1)
     })
-    storedRows = [templateRow()]
+    storedRows = [row('template', 'true'), row('context', '@home')]
 
     act(() => {
       firePropertyEvent(CHILD_ID)
@@ -139,6 +139,8 @@ describe('page header properties (#5445)', () => {
       expect(screen.getByTestId('is-template')).toHaveTextContent('true')
     })
     expect(callsOf('get_properties')).toBe(2)
-    expect(screen.getByRole('dialog', { name: 'Properties' })).toHaveTextContent(/template/i)
+    const table = screen.getByRole('dialog', { name: 'Properties' })
+    expect(table).toHaveTextContent('Context')
+    expect(table).not.toHaveTextContent(/template/i)
   })
 })
