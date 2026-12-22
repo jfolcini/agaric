@@ -19,6 +19,7 @@ import {
   REDUCED_MOTION_TICK_LIMIT,
   RESIZE_ALPHA,
   startAlpha,
+  warmUp,
 } from '@/lib/graph-forces'
 import { LABEL_FONT_PX, LABEL_GAP, LABEL_HALO_PX, visibleLabels } from '@/lib/graph-labels'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
@@ -105,6 +106,8 @@ export interface SimulationCtx {
   prefersReducedMotion: boolean
   /** The kept layout the nodes' positions come from had stopped moving. */
   keptSettled: boolean
+  /** Called with the nodes after each frame of a layout still moving. */
+  onFrame: (nodes: readonly GraphNode[]) => void
   /** Called with the nodes each time the layout comes to rest. */
   onSettled: (nodes: readonly GraphNode[]) => void
 }
@@ -1123,6 +1126,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
     const { positions, count } = pendingPositions
     pendingPositions = null
     applyTick(positions, count)
+    ctx.onFrame(live.order)
   }
 
   const scheduleFlush = (positions: Float32Array, count: number): void => {
@@ -1269,11 +1273,13 @@ function createMainThreadDrag(
 }
 
 function buildMainThreadSim(ctx: SimulationCtx): Simulation<GraphNode, GraphEdge> {
+  // Read first: the simulation places every node as it is made.
+  const alpha = startAlpha(ctx.simNodes, ctx.keptSettled)
   return applyGraphForces(forceSimulation<GraphNode, GraphEdge>(ctx.simNodes), {
     edges: ctx.simEdges,
     width: ctx.width,
     height: ctx.height,
-  }).alpha(startAlpha(ctx.simNodes, ctx.keptSettled))
+  }).alpha(alpha)
 }
 
 /**
@@ -1344,8 +1350,10 @@ export function runMainThreadSimulation(ctx: SimulationCtx): SimulationHandle {
   // Only a new topology or canvas size unsettles a layout; a click on a node
   // reheats the simulation through d3-drag, so a tick must not.
   let settled = startAlpha(ctx.simNodes, ctx.keptSettled) === 0
+  warmUp(sim)
   sim.on('tick', () => {
     live.applyPositions()
+    ctx.onFrame(sim.nodes())
   })
   sim.on('end', () => {
     settled = true

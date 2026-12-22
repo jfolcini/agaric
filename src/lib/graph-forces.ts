@@ -81,6 +81,18 @@ export function startAlpha(nodes: readonly SimulationNodeDatum[], keptSettled: b
   return nodes.some((n) => n.x !== undefined) ? RESIZE_ALPHA : 1
 }
 
+/**
+ * Ticks a cold animated layout runs before its first frame: enough that the
+ * graph has near its final extent and can be fitted to the view at once, where
+ * the rest of the run lasts seconds.
+ */
+export const WARM_UP_TICKS = 60
+
+/** Run a layout that starts from nothing past its first, shapeless ticks. */
+export function warmUp(sim: { alpha: () => number; tick: (iterations: number) => unknown }): void {
+  if (sim.alpha() === 1) sim.tick(WARM_UP_TICKS)
+}
+
 // ── Types ────────────────────────────────────────────────────────────
 
 /** Minimum node shape the link force's `.id` accessor needs. */

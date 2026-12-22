@@ -11,7 +11,7 @@
 import { act, render } from '@testing-library/react'
 import { forceSimulation } from 'd3-force'
 import { select } from 'd3-selection'
-import { zoom, zoomIdentity } from 'd3-zoom'
+import { zoom, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -850,6 +850,58 @@ describe('useGraphSimulation', () => {
       ])
       expect(transformsApplied()).toHaveLength(1)
     })
+
+    /** The worker posts a frame of a layout still moving, and it is drawn. */
+    function frame(points: typeof SETTLED): void {
+      const worker = MockWorker.instances.at(-1) as InstanceType<typeof MockWorker>
+      let draw: FrameRequestCallback | undefined
+      vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+        draw = cb
+        return 1
+      })
+      act(() => {
+        worker.dispatch('message', {
+          data: {
+            type: 'tick',
+            positions: new Float32Array(points.flatMap((p) => [p.x, p.y])),
+            count: points.length,
+          },
+        })
+        draw?.(0)
+      })
+    }
+
+    it.each([
+      { moved: false, fitsAtSettle: 1 },
+      { moved: true, fitsAtSettle: 0 },
+    ])(
+      'fits the first frame, and at settle $fitsAtSettle more when the user moved the view: $moved',
+      ({ moved, fitsAtSettle }) => {
+        const first = [
+          { x: 0, y: 0 },
+          { x: 400, y: 400 },
+        ]
+        render(
+          React.createElement(Harness, {
+            nodes: makeNodes(),
+            edges: makeEdges(),
+            onResult: () => {},
+          }),
+        )
+
+        frame(first)
+        frame(SETTLED)
+        expect(transformsApplied()).toEqual([fitTransform(first, 800, 600)])
+
+        vi.mocked(zoomTransform).mockReturnValueOnce(
+          moved ? zoomIdentity.scale(3) : (transformsApplied()[0] as ZoomTransform),
+        )
+        settleWorker()
+        expect(transformsApplied().slice(1)).toEqual(
+          Array.from({ length: fitsAtSettle }, () => fitTransform(SETTLED, 800, 600)),
+        )
+      },
+    )
 
     it('does not fit over a viewport kept from the last visit (#5434)', () => {
       const kept = zoomIdentity.translate(40, -25).scale(1.69)

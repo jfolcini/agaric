@@ -20,6 +20,7 @@ import {
   REDUCED_MOTION_TICK_LIMIT,
   RESIZE_ALPHA,
   startAlpha,
+  warmUp,
 } from '@/lib/graph-forces'
 import type {
   WorkerErrorMessage,
@@ -168,11 +169,13 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         simNodes = nodes.map((n) => toSimNode(n))
         const simEdges: SimEdge[] = edges.map((e) => Object.assign({}, e))
 
+        // Read first: the simulation places every node as it is made.
+        const alpha = startAlpha(simNodes, msg.keptSettled)
         simulation = applyGraphForces(forceSimulation<SimNode, SimEdge>(simNodes), {
           edges: simEdges,
           width,
           height,
-        }).alpha(startAlpha(simNodes, msg.keptSettled))
+        }).alpha(alpha)
 
         simulation.on('tick', () => {
           // Throttle tick emission to ~one per animation-frame interval.
@@ -194,6 +197,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
 
         reducedMotion = msg.reducedMotion
         if (reducedMotion) settle(simulation)
+        else warmUp(simulation)
 
         break
       }

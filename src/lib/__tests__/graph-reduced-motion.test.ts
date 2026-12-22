@@ -84,6 +84,7 @@ function mainThreadLayout(): Float32Array {
     applyPositions: () => {},
     prefersReducedMotion: true,
     keptSettled: false,
+    onFrame() {},
     onSettled: () => {},
   }).cleanup()
   return Float32Array.from(positionsOf(r.simNodes))
@@ -112,6 +113,7 @@ describe('main-thread layout under reduced motion', () => {
       },
       prefersReducedMotion: true,
       keptSettled: false,
+      onFrame() {},
       onSettled: () => {},
     })
     const hub = r.node.nodes()[IDS.indexOf('hub')] as SVGGElement
@@ -171,6 +173,7 @@ describe('main-thread layout under reduced motion', () => {
       applyPositions: () => {},
       prefersReducedMotion: true,
       keptSettled: false,
+      onFrame() {},
       onSettled: () => {},
     })
     expectLinksSettled(
@@ -188,6 +191,7 @@ describe('main-thread layout under reduced motion', () => {
       applyPositions: () => {},
       prefersReducedMotion: true,
       keptSettled: false,
+      onFrame() {},
       onSettled: () => {},
     })
     expectLinksSettled(
