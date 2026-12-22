@@ -326,6 +326,55 @@ void test('main moved onto a PR file under another name: a rename counts both wa
   assertFailsOnly(renamed, 'main moved', '1 PR file(s)')
 })
 
+/** A run where the PR and main both changed files; each entry is a path or `[old, new]`, a rename. */
+const bothChanged = (prFiles, mainFiles) =>
+  run((routes) => {
+    const entry = (f) =>
+      Array.isArray(f)
+        ? { filename: f[1], status: 'renamed', previous_filename: f[0] }
+        : { filename: f, status: 'modified', previous_filename: null }
+    routes[ROUTE.files].push(...prFiles.map(entry))
+    routes[ROUTE.mainFiles].files.push(...mainFiles.map(entry))
+  })
+
+for (const file of ['docs/BUILD.md', 'mutation-accepted.tsv']) {
+  void test(`main moved onto ${file} only: passes and names it`, () => {
+    const r = bothChanged([file], [file])
+    assert.equal(r.status, 0, r.out)
+    const l = line(r.out, 'main moved')
+    assert.ok(l.startsWith('ok') && l.includes(`left out: ${file}`), l)
+  })
+}
+
+void test('main moved onto a Markdown file and a code file: fails on the code file alone', () => {
+  const r = bothChanged(['docs/BUILD.md'], ['docs/BUILD.md', SHARED])
+  assertFailsOnly(r, 'main moved', '1 PR file(s)')
+  assert.ok(r.out.includes(`        ${SHARED}`), r.out)
+  assert.ok(!r.out.includes('docs/BUILD.md'), r.out)
+})
+
+for (const file of ['something/mutation-accepted.tsv', 'docs/x.mdx']) {
+  void test(`main moved onto ${file}: a near miss of the left-out names still fails`, () => {
+    const r = bothChanged([file], [file])
+    assertFailsOnly(r, 'main moved', '1 PR file(s)')
+    assert.ok(r.out.includes(`        ${file}`), r.out)
+  })
+}
+
+void test('main moved: a rename between a code file and Markdown still fails, on either side', () => {
+  const code = 'src/notes.ts'
+  const md = 'docs/notes.md'
+  for (const rename of [
+    [code, md],
+    [md, code],
+  ]) {
+    for (const other of rename) {
+      assertFailsOnly(bothChanged([rename], [other]), 'main moved', '1 PR file(s)')
+      assertFailsOnly(bothChanged([other], [rename]), 'main moved', '1 PR file(s)')
+    }
+  }
+})
+
 void test('main moved with no overlap: passes, judged from the commit CI tested, not the merge base', () => {
   const tested = 'a'.repeat(40)
   const r = run((routes) => {

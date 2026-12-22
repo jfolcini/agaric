@@ -339,6 +339,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'TODO',
+      skipOccurrence: false,
     })
   })
 

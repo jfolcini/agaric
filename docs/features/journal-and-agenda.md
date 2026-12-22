@@ -99,6 +99,7 @@ You can stack any combination of:
 ### Projected (future-occurrence) entries
 
 For repeating tasks, the Agenda lists their future occurrences in a *Projected* list below the tasks, as the *Tasks* panel does for its day.
+A task marked DONE or CANCELLED has none.
 Each row is dashed, labelled *Projected* and shows its date; the list keeps date order whatever the sort and grouping, has its own *Load more*, and stays out of the result count.
 A row opens its task's page; it has no task actions, since it is not a block of its own.
 
@@ -120,6 +121,7 @@ Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
 Marking it DONE creates its next occurrence as a new task; the finished one stays in the *Completed* panel and the History view.
+Marking it CANCELLED asks whether to end the series or skip this occurrence.
 A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.
 
 ## Quick capture

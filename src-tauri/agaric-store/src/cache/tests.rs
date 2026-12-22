@@ -2481,6 +2481,40 @@ async fn projected_agenda_cache_excludes_done_blocks() {
     assert_eq!(count, 0, "DONE blocks must not generate projections");
 }
 
+/// A cancelled repeating task has no next occurrence, by each of the writers.
+#[tokio::test]
+async fn projected_agenda_cache_excludes_cancelled_blocks() {
+    let (pool, _dir) = test_pool().await;
+    let today = chrono::Local::now().date_naive();
+    let due = today.format("%Y-%m-%d").to_string();
+    insert_repeating_block(&pool, "RPT05", &due, None, "daily", None, None, None).await;
+    sqlx::query("UPDATE blocks SET todo_state = 'CANCELLED' WHERE id = 'RPT05'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    rebuild_projected_agenda_cache(&pool).await.unwrap();
+    assert_eq!(count_rows(&pool, "projected_agenda_cache").await, 0, "full");
+
+    rebuild_projected_agenda_cache_split(&pool, &pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        count_rows(&pool, "projected_agenda_cache").await,
+        0,
+        "split"
+    );
+
+    super::projected_agenda::update_projected_agenda_block_with_today(&pool, "RPT05", today)
+        .await
+        .unwrap();
+    assert_eq!(
+        count_rows(&pool, "projected_agenda_cache").await,
+        0,
+        "one block"
+    );
+}
+
 #[tokio::test]
 async fn projected_agenda_cache_idempotent_rebuild() {
     use std::collections::BTreeSet;
