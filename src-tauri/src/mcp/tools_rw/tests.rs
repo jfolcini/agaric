@@ -4374,6 +4374,27 @@ fn engine_deleted(mat: &Materializer, space: &str, block: &str) -> bool {
         .expect("the engine holds the block")
 }
 
+/// Each tag op of a batch answers as the tool of its name does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn batch_tag_ops_answer_the_block_and_the_tag() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let block = mk_in_space_content_block(&pool, &mat, &space, "c").await;
+    let tag = mk_tag_in(&pool, &mat, &space).await;
+    let op = |op: &str| json!({ "op": op, "block_id": block.id.clone(), "tag_id": tag });
+
+    let result = tools
+        .call_tool(
+            "batch",
+            json!({ "ops": [op("add_tag"), op("remove_tag")], "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .expect("happy path");
+
+    let answer = json!({ "block_id": block.id.as_str(), "tag_id": tag });
+    assert_eq!(result["results"], json!([answer, answer]));
+}
+
 /// Ops that wrote in the batch's transaction are rolled back with it when a
 /// later op is refused: the refused op is one only running reveals, on the
 /// block the op before it deleted. The engine takes each op as it runs, so it
