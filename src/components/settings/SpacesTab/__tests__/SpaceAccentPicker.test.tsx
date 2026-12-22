@@ -244,6 +244,26 @@ describe('SpaceAccentPicker', () => {
     expect(onRefresh).not.toHaveBeenCalled()
   })
 
+  it('a failed recolour goes back to the colour before it, not to the first one', async () => {
+    const user = userEvent.setup()
+    render(<SpaceAccentPicker spaceId="SPACE_1" initialAccent="accent-blue" onRefresh={() => {}} />)
+    const swatch = (color: string) =>
+      screen.getByRole('button', { name: t('space.accentSwatchLabel', { color }) })
+
+    await user.click(swatch('violet'))
+    await waitFor(() => {
+      expect(swatch('violet')).toBeEnabled()
+    })
+    mockedInvoke.mockRejectedValue(new Error('IPC offline'))
+    await user.click(swatch('emerald'))
+
+    await waitFor(() => {
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('space.accentFailed'))
+    })
+    expect(swatch('violet').getAttribute('aria-pressed')).toBe('true')
+    expect(swatch('blue').getAttribute('aria-pressed')).toBe('false')
+  })
+
   it('a refresh that fails after a saved recolour is logged, not reported as a failed recolour', async () => {
     const user = userEvent.setup()
     const onRefresh = vi.fn(() => Promise.reject(new Error('refresh failed')))

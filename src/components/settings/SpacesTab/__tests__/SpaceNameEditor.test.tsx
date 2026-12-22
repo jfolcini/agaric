@@ -16,7 +16,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -105,6 +105,16 @@ describe('SpaceNameEditor', () => {
         expect.objectContaining({ blockId: 'SPACE_1', toText: 'Office' }),
       )
     })
+  })
+
+  it('consumes Enter and Escape, which the shortcuts behind the field then skip', () => {
+    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
+    const input = screen.getByDisplayValue('Personal')
+
+    // `fireEvent` answers false for an event whose default was prevented.
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false)
+    expect(fireEvent.keyDown(input, { key: 'a' })).toBe(true)
   })
 
   it('empty trim is a no-op (no IPC)', async () => {

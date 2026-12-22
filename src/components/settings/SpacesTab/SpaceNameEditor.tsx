@@ -84,7 +84,7 @@ export function SpaceNameEditor({
     }
   }, [name, spaceName, spaceId, onRefresh, t])
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       ;(e.target as HTMLInputElement).blur()
@@ -93,7 +93,7 @@ export function SpaceNameEditor({
       escapedRef.current = true
       ;(e.target as HTMLInputElement).blur()
     }
-  }, [])
+  }
 
   return (
     <>

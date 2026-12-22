@@ -296,6 +296,36 @@ describe('SpaceDeleteButton', () => {
     })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', expect.anything())
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+      'components/settings/SpacesTab/SpaceDeleteButton',
+      'trash count failed',
+      { spaceId: 'SPACE_1' },
+      expect.any(Error),
+    )
+  })
+
+  it('counts the Trash of the space it is now given', async () => {
+    mockedInvoke.mockImplementation(backend(3))
+    const user = userEvent.setup()
+    const button = (spaceId: string) => (
+      <TooltipProvider>
+        <SpaceDeleteButton
+          spaceId={spaceId}
+          spaceName="Personal"
+          isLastSpace={false}
+          emptiness
+          onRefresh={() => {}}
+        />
+      </TooltipProvider>
+    )
+    const { rerender } = render(button('SPACE_2'))
+    rerender(button('SPACE_1'))
+
+    await user.click(screen.getByRole('button', { name: t('space.deleteSpaceLabel') }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      t('space.deleteConfirmTrashDescription', { count: 3 }),
+    )
   })
 
   it('a refresh that fails after a successful delete is logged, not reported as a failed delete', async () => {
