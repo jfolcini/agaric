@@ -6355,3 +6355,31 @@ async fn attachments_0139_drop_deleted_at_keeps_rows_7457() {
         "deleted_at is gone"
     );
 }
+
+/// 0140 deletes the retired Personal-to-Work marker, a row the database held
+/// and the sync engine never did, and keeps every other property row.
+#[tokio::test]
+async fn block_properties_0140_drops_personal_to_work_marker() {
+    const ROWS: &str = "SELECT block_id, key FROM block_properties ORDER BY block_id, key";
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 139).await;
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content) VALUES ('BLK_SPACE', 'page', 'Personal')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a block");
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text) VALUES \
+             ('BLK_SPACE', 'personal_to_work_migration_v1', 'true'), \
+             ('BLK_SPACE', 'is_space', 'true')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed pre-0140 properties");
+
+    apply_migrations_through(&pool, 139, 140).await;
+
+    let rows: Vec<(String, String)> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+    assert_eq!(rows, [("BLK_SPACE".to_owned(), "is_space".to_owned())]);
+}

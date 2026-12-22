@@ -385,6 +385,22 @@ describe('IntegrityCheckSection in plain words (#6488)', () => {
     expect(copied).not.toContain('Meeting')
   })
 
+  it('copies one group on its own from the button inside it', async () => {
+    mockReport(MIXED)
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByTestId('integrity-run-button'))
+
+    await user.click(await screen.findByTestId('integrity-group-copy-engine'))
+    await waitFor(() => {
+      expect(mockedWriteText).toHaveBeenCalledTimes(1)
+    })
+    const copied = mockedWriteText.mock.calls[0]?.[0] ?? ''
+    expect(copied).toContain('3 divergences over 2441 blocks scanned, 2026-11-11.')
+    expect(copied).toContain('`engine.blocks.content` — 3 rows: 01SPACE / 01BLOCK')
+    expect(copied).not.toContain('fts_blocks.stripped')
+  })
+
   it('rebuilds the caches and shows the report the rebuild leaves', async () => {
     const rebuild = vi.fn(() => CLEAN)
     mockedInvoke.mockImplementation(
