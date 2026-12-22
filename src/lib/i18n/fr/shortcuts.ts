@@ -241,7 +241,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.paletteOpenInNewTab': 'Ouvrir le résultat dans un nouvel onglet',
   'keyboard.paletteRunNthRow': 'Exécuter le N-ième résultat',
   'keyboard.condition.inPalette': 'Dans la palette de commandes',
-  'keyboard.condition.paletteEmptyQuery': 'Dans la palette de commandes, avant de taper',
+  'keyboard.condition.paletteEmptyQuery': 'Dans les commandes de la palette, avant de taper',
   'keyboard.category.suggestionPopup': 'Fenêtre de suggestions',
   'keyboard.suggestionClose': 'Fermer la fenêtre',
   'keyboard.suggestionPassSpace': 'Insérer un espace dans la saisie',

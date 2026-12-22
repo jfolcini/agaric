@@ -1,6 +1,6 @@
 /**
  * The command palette's own keys (`handleListKeyDown` in `CommandPalette.tsx`):
- * a digit with an empty query runs that row, and Backspace on an empty
+ * a digit with an empty commands query runs that row, and Backspace on an empty
  * commands query returns to search. Ctrl+Enter and Tab are left to the chrome area.
  */
 
@@ -45,6 +45,18 @@ test.describe('Command palette keys @search', () => {
     await page.keyboard.press(String(n))
     await expect(input).toBeHidden()
     await expectViewLoaded(page, 'Tags')
+  })
+
+  test('a page name that starts with a digit is typed, whole, where a page is searched', async ({
+    page,
+  }) => {
+    await page.keyboard.press('Control+k')
+    const input = page.getByTestId('command-palette-input')
+    await expect(input).toBeFocused()
+    // A row the digit could run.
+    await expect(page.getByTestId('command-palette').locator('[cmdk-item]').nth(1)).toBeVisible()
+    await page.keyboard.type('2026')
+    await expect(input).toHaveValue('2026')
   })
 
   test('Backspace on an empty commands query returns to search', async ({ page }) => {

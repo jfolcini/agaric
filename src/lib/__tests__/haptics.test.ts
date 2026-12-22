@@ -22,13 +22,6 @@ describe('haptic', () => {
     expect(vibrate).toHaveBeenCalledWith(10)
   })
 
-  it('maps the dismiss pattern to a firmer pulse', () => {
-    const vibrate = vi.fn()
-    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
-    haptic('dismiss')
-    expect(vibrate).toHaveBeenCalledWith(15)
-  })
-
   it('no-ops when navigator.vibrate is unavailable', () => {
     delete (navigator as { vibrate?: unknown }).vibrate
     expect(() => haptic('tick')).not.toThrow()

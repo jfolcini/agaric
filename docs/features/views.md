@@ -49,8 +49,9 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
-- **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click, or on touch by holding a row.
-  The bar that appears trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
+- **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on touch by holding a row.
+  A row in a `/` group has no checkbox and only opens.
+  The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.

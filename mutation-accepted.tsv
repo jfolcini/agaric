@@ -134,6 +134,8 @@ frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(e
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
 # jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
 frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
+# block-text: every text node the walker yields under `root` has a parent, so `parent === null` is never true; the type needs the check
+frontend	src/lib/in-page-find/block-text.ts	ConditionalExpression	5	1	if (parent === null || root.contains(parent.closest(NOT_CONTENT))) continue
 # matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
