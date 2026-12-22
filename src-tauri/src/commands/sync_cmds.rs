@@ -52,7 +52,7 @@ pub async fn update_peer_name_inner(
 /// Set (or update) a peer's last-known network address for direct connection.
 ///
 /// Accepts what the daemon can dial, an IP address and port
-/// ([`validate_peer_address`]). Verifies the peer exists before persisting.
+/// (`validate_peer_address`). Verifies the peer exists before persisting.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn set_peer_address_inner(
     pool: &SqlitePool,
