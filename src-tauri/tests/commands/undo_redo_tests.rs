@@ -2831,13 +2831,13 @@ async fn revert_delete_property_restores_value() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Set property "due" with value_date
+    // Set property "meeting_date" with value_date
     set_property_inner(
         &pool,
         DEV,
         &mat,
         block.id.as_str().into(),
-        "due".into(),
+        "meeting_date".into(),
         None,
         None,
         Some("2025-06-15".into()),
@@ -2850,16 +2850,22 @@ async fn revert_delete_property_restores_value() {
     mat.flush_background().await.unwrap();
 
     // Delete the property
-    delete_property_inner(&pool, DEV, &mat, block.id.as_str().into(), "due".into())
-        .await
-        .unwrap();
+    delete_property_inner(
+        &pool,
+        DEV,
+        &mat,
+        block.id.as_str().into(),
+        "meeting_date".into(),
+    )
+    .await
+    .unwrap();
     mat.flush_background().await.unwrap();
 
     // Verify property is gone
     let props_before = get_properties_inner(&pool, block.id.clone()).await.unwrap();
     assert!(
-        props_before.iter().all(|p| p.key != "due"),
-        "property 'due' should be deleted"
+        props_before.iter().all(|p| p.key != "meeting_date"),
+        "property 'meeting_date' should be deleted"
     );
 
     // Get the delete_property op
@@ -2885,8 +2891,8 @@ async fn revert_delete_property_restores_value() {
     let props_after = get_properties_inner(&pool, block.id.clone()).await.unwrap();
     let due = props_after
         .iter()
-        .find(|p| p.key == "due")
-        .expect("property 'due' should be restored after reverting delete");
+        .find(|p| p.key == "meeting_date")
+        .expect("property 'meeting_date' should be restored after reverting delete");
     assert_eq!(
         due.value_date.as_deref(),
         Some("2025-06-15"),
@@ -10132,8 +10138,14 @@ async fn op_refs_of_type(pool: &SqlitePool, op_type: &str, block: &str) -> Vec<O
 
 /// Write a value into every column-backed key and every typed
 /// `block_properties` slot of `target`, straight to the tables: no local op
-/// sets them, as when a peer's sync projected them.
+/// sets them, as when a peer's sync projected them. The date is under a
+/// built-in key and the ref under a key the block's space declares a ref:
+/// under a key with no definition each is text.
 async fn seed_values_no_op_set(pool: &SqlitePool, target: &str, ref_target: &str) {
+    assign_all_to_test_space(pool).await;
+    create_test_property_def(pool, "p_ref".into(), "ref".into(), None)
+        .await
+        .unwrap();
     sqlx::query(
         "UPDATE blocks SET todo_state = 'TODO', priority = '2', due_date = '2026-09-10', \
          scheduled_date = '2026-09-11' WHERE id = ?",
@@ -10145,7 +10157,7 @@ async fn seed_values_no_op_set(pool: &SqlitePool, target: &str, ref_target: &str
     for (key, text, num, date, reference, boolean) in [
         ("p_text", Some("hello"), None, None, None, None),
         ("p_num", None, Some(4.5_f64), None, None, None),
-        ("p_date", None, None, Some("2026-01-02"), None, None),
+        ("meeting_date", None, None, Some("2026-01-02"), None, None),
         ("p_ref", None, None, None, Some(ref_target), None),
         ("p_bool", None, None, None, None, Some(1_i64)),
     ] {
@@ -10188,7 +10200,7 @@ async fn undo_restores_every_value_slot_of_a_deleted_property_5918() {
         "scheduled_date",
         "p_text",
         "p_num",
-        "p_date",
+        "meeting_date",
         "p_ref",
         "p_bool",
     ];
@@ -10706,7 +10718,7 @@ async fn undo_restores_every_value_slot_a_set_overwrote_6014() {
         ("scheduled_date", None, None, Some("2026-12-25"), None, None),
         ("p_text", Some("bye"), None, None, None, None),
         ("p_num", None, Some(7.0_f64), None, None, None),
-        ("p_date", None, None, Some("2026-02-03"), None, None),
+        ("meeting_date", None, None, Some("2026-02-03"), None, None),
         ("p_ref", None, None, None, Some(page_id.as_str()), None),
         ("p_bool", None, None, None, None, Some(false)),
     ] {
@@ -11812,6 +11824,10 @@ async fn a_restore_skips_a_reference_to_a_block_purged_since() {
     let block = append_child(&pool, &mat, &page, "before").await;
     let tag = named_block_6051(&pool, &mat, "tag", "gone").await;
     let linked = named_block_6051(&pool, &mat, "page", "Linked").await;
+    // Under a key with no definition the id would be text, which needs no block.
+    create_test_property_def(&pool, "link".into(), "ref".into(), None)
+        .await
+        .unwrap();
     add_tag_inner(&pool, DEV, &mat, block.clone(), tag.clone())
         .await
         .unwrap();

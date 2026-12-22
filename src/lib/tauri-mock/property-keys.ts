@@ -305,9 +305,11 @@ function refuseUnrenamableOption(
   if (options.includes(newOption)) {
     throw validation(`'${newOption}' is already an option of '${key}'`)
   }
-  const held = holders(spaceId, key).filter(
-    (blockId) => properties.get(blockId)?.get(key)?.['value_text'] === newOption,
-  ).length
+  const held = holders(spaceId, key).filter((blockId) => {
+    const row = properties.get(blockId)?.get(key)
+    const list = row?.['value_list']
+    return row?.['value_text'] === newOption || (Array.isArray(list) && list.includes(newOption))
+  }).length
   if (held > 0) {
     throw validation(
       `'${newOption}' is already held by ${held} block(s) of this space, the Trash included`,
@@ -551,6 +553,15 @@ function reprojectKey(spaceId: string, key: string): void {
     const value = heldValueOf(held?.get(key) ?? {})
     if (typeof value === 'string') held?.set(key, rowOf(key, fieldsUnder(value, valueType)))
   }
+}
+
+/**
+ * `retype_moves_str_values`, for a definition written over `from` (no type
+ * when the key had no definition): the key's strings move when the slot or
+ * the reading changed.
+ */
+export function retypeKey(spaceId: string, key: string, from: unknown): void {
+  if (slotOrReadingChanged(from, declaredType(spaceId, key))) reprojectKey(spaceId, key)
 }
 
 /**

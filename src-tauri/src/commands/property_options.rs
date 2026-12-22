@@ -20,7 +20,7 @@ use super::{PropertyDefinition, WithOps, capture_op_refs, sanitize_internal_erro
 /// Refuse renaming `old_option` of `space_id`'s select `key` to `new_option`,
 /// or the undo of such a rename: the key must be a declared select
 /// listing `old_option`, and `new_option` neither listed nor held by any block
-/// of the space, the Trash's included. A name already taken would merge two
+/// of the space, alone or in a list, the Trash's included. A name already taken would merge two
 /// options, which a rename back could not split again.
 pub(crate) async fn refuse_unrenamable_option(
     conn: &mut SqliteConnection,
@@ -54,7 +54,9 @@ pub(crate) async fn refuse_unrenamable_option(
     let held: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "n!: i64" FROM block_properties bp
            JOIN blocks b ON b.id = bp.block_id
-           WHERE bp.key = ?1 AND bp.value_text = ?2 AND (b.space_id = ?3 OR b.id = ?3)"#,
+           WHERE bp.key = ?1 AND (b.space_id = ?3 OR b.id = ?3)
+             AND (bp.value_text = ?2
+                  OR EXISTS (SELECT 1 FROM json_each(bp.value_list) je WHERE je.value = ?2))"#,
         key,
         new_option,
         space_id,
