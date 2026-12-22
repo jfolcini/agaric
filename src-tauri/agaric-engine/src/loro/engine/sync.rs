@@ -76,6 +76,61 @@ impl LoroEngine {
             .map_err(|e| AppError::validation(format!("loro: export delta: {e}")))?;
         Ok((out, Some(delta)))
     }
+    /// Whether the op log holds every op id `blob`, a Loro update or
+    /// snapshot, carries. A blob whose metadata will not decode counts as
+    /// held, as it imposes no condition in [`Self::screen_inbound_blob`].
+    pub fn holds_ops_of(&self, blob: &[u8]) -> bool {
+        let end_vv = self.screen_inbound_blob(blob).declared_end_vv;
+        self.oplog_shortfall(&end_vv).is_none()
+    }
+    /// Of `held`, the inbound blobs saved for this doc's space, the indices of
+    /// those `rows` are built on: a blob that carries another peer's op a row
+    /// depends on and this doc lacks, or one such a blob depends on in turn.
+    /// `rows` are the space's `loro_doc_delta` rows, already imported here.
+    ///
+    /// A dependency on an op of this device's own is never looked up in a
+    /// blob: a blob that forks this peer's history carries other ops under
+    /// the same ids ([`Self::own_peer_fork_in_blob`]).
+    pub fn inbound_blobs_rows_are_built_on(
+        &self,
+        rows: &[Vec<u8>],
+        held: &[Vec<u8>],
+    ) -> Vec<usize> {
+        let meta = |blob: &Vec<u8>| LoroDoc::decode_import_blob_meta(blob, false).ok();
+        let carries = |meta: &ImportBlobMetadata, id: &loro::ID| {
+            let start = meta.partial_start_vv.get(&id.peer).copied().unwrap_or(0);
+            let end = meta.partial_end_vv.get(&id.peer).copied().unwrap_or(0);
+            (start..end).contains(&id.counter)
+        };
+        let own = self.doc.peer_id();
+        let have = self.doc.oplog_vv();
+        let rows: Vec<ImportBlobMetadata> = rows.iter().filter_map(meta).collect();
+        let held: Vec<Option<ImportBlobMetadata>> = held.iter().map(meta).collect();
+
+        let mut built_on: Vec<usize> = Vec::new();
+        loop {
+            let saved: Vec<&ImportBlobMetadata> = rows
+                .iter()
+                .chain(built_on.iter().filter_map(|i| held[*i].as_ref()))
+                .collect();
+            let next = saved
+                .iter()
+                .flat_map(|meta| meta.start_frontiers.iter())
+                .filter(|dep| dep.peer != own && !have.includes_id(*dep))
+                .filter(|dep| !saved.iter().any(|meta| carries(meta, dep)))
+                .find_map(|dep| {
+                    held.iter().enumerate().position(|(i, meta)| {
+                        !built_on.contains(&i) && meta.as_ref().is_some_and(|m| carries(m, &dep))
+                    })
+                });
+            match next {
+                Some(i) => built_on.push(i),
+                None => break,
+            }
+        }
+        built_on.sort_unstable();
+        built_on
+    }
     /// Detect a `(peer, counter)` fork of OUR OWN peer id in an inbound
     /// blob, BEFORE importing it.
     ///

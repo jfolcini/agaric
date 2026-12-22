@@ -52,10 +52,12 @@ test.describe('Enter and Space press the focused control in the Pages view @page
   })
 
   test('Enter on a row a click focused beside its title opens no page', async ({ page }) => {
-    // The click lands in the row's padding: it focuses the row, and the cursor
-    // stays on Getting Started.
+    // The click lands past the row's last button: it focuses the row, and the
+    // cursor stays on Getting Started.
     const row = pageRow(page, 'Quick Notes')
-    await row.click({ position: { x: 1, y: 1 } })
+    const box = await row.boundingBox()
+    if (box === null) throw new Error('Quick Notes has no box')
+    await row.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await expect(row).toBeFocused()
     await page.keyboard.press('Enter')
     await expectStillOnPages(page)

@@ -404,14 +404,6 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     },
     [setFindContainer],
   )
-  useEffect(
-    () => () => {
-      // Unmount path — when this page is replaced, drop the container
-      // registration so a leftover toolbar can't paint stale highlights.
-      setFindContainer(null)
-    },
-    [setFindContainer],
-  )
 
   return (
     <div
