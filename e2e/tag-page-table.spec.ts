@@ -1,0 +1,335 @@
+/**
+ * A tag with fields shows what it is on as a table: its pages, and its blocks
+ * that hold a value in one of the fields, each value edited in place; its other
+ * blocks stay in the list below. *New* is the table's last row.
+ *
+ * On the real backend: which list a block stands in is the engine's answer
+ * after each write, and a new page is two writes.
+ */
+
+import type { Locator, Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activePopover,
+  clearInvokeCalls,
+  expect,
+  expectNoHorizontalOverflow,
+  getInvokeCalls,
+  installIpcRecorder,
+  ipc,
+  navigateToView,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
+
+const SPACE = SEED_IDS.SPACE_PERSONAL
+const EMPTY = {
+  value_text: null,
+  value_num: null,
+  value_date: null,
+  value_ref: null,
+  value_bool: null,
+}
+
+interface Row {
+  key: string
+  value_text: string | null
+  value_num: number | null
+}
+
+const createPage = (page: Page, title: string): Promise<string> =>
+  ipc<string>(page, 'create_page_in_space', { parentId: null, content: title, spaceId: SPACE })
+
+async function createBlock(
+  page: Page,
+  content: string,
+  parentId: string | null,
+  blockType = 'content',
+): Promise<string> {
+  const row = await ipc<{ id: string }>(page, 'create_block', {
+    blockType,
+    content,
+    parentId,
+    index: null,
+    scope: { kind: 'active', space_id: SPACE },
+    blockId: null,
+  })
+  return row.id
+}
+
+const setProperty = (page: Page, blockId: string, key: string, value: object): Promise<unknown> =>
+  ipc(page, 'set_property', { blockId, key, value: { ...EMPTY, ...value } })
+
+const tag = (page: Page, blockId: string, tagId: string): Promise<unknown> =>
+  ipc(page, 'add_tag', { blockId, tagId })
+
+/** The tag `name`, with a field for each of `fields`. */
+async function createTag(
+  page: Page,
+  name: string,
+  fields: ReadonlyArray<{ key: string; type: string; multiple?: boolean }>,
+): Promise<string> {
+  const id = await createBlock(page, name, null, 'tag')
+  for (const { key, type, multiple = false } of fields) {
+    await ipc(page, 'create_property_def', {
+      spaceId: SPACE,
+      key,
+      valueType: type,
+      options: null,
+      multiple,
+    })
+  }
+  if (fields.length > 0) {
+    await setProperty(page, id, 'tag_properties', { value_list: fields.map(({ key }) => key) })
+  }
+  return id
+}
+
+async function openTag(page: Page, name: string): Promise<Locator> {
+  await navigateToView(page, 'Tags')
+  await page.getByTestId(`tag-item-${name}`).click()
+  await expect(pageTitle(page)).toHaveText(name)
+  const table = page.getByTestId('tagged-table')
+  await expect(table).toBeVisible()
+  return table
+}
+
+/** The titles in the table, top to bottom. */
+const titles = (table: Locator): Locator => table.locator('tbody td:first-child > button')
+
+const newField = (page: Page, name = 'book'): Locator =>
+  page.getByRole('textbox', { name: `New page with #${name}` })
+
+const alsoTagged = (page: Page): Locator => page.getByRole('region', { name: /^Also tagged/ })
+
+const undoToast = (page: Page, text: string): Locator =>
+  page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' })
+
+async function held(page: Page, blockId: string, key: string): Promise<Row | undefined> {
+  return (await ipc<Row[]>(page, 'get_properties', { blockId })).find((row) => row.key === key)
+}
+
+const AUTHOR = { key: 'author', type: 'text' }
+const RATING = { key: 'rating', type: 'number' }
+
+test('a value written or removed moves a block between the table and the list below it @pages @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR, RATING])
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+  await setProperty(page, dune, 'rating', { value_num: 5 })
+  const notes = await createPage(page, 'Reading notes')
+  const lent = await createBlock(page, 'Lent from the library', notes)
+  await tag(page, lent, book)
+  await setProperty(page, lent, 'rating', { value_num: 3 })
+  const bring = await createBlock(page, 'Bring one back', notes)
+  await tag(page, bring, book)
+
+  const table = await openTag(page, 'book')
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Title',
+    'Author',
+    'Rating',
+    'Page',
+    '',
+  ])
+  // Newest first, the pages and the block that holds a rating.
+  await expect(titles(table)).toHaveText(['Lent from the library', 'Dune'])
+  const row = await table.getByRole('row').filter({ hasText: 'Dune' }).boundingBox()
+  expect(Math.abs((row?.height ?? 0) - 40)).toBeLessThanOrEqual(1)
+  await expect(alsoTagged(page)).toHaveAccessibleName('Also tagged 1')
+  await expect(alsoTagged(page).locator('[data-backlink-item]')).toHaveText(['Bring one back'])
+
+  await setProperty(page, bring, 'author', { value_text: 'Anonymous' })
+  await expect(titles(table)).toHaveText(['Bring one back', 'Lent from the library', 'Dune'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  await table.getByRole('button', { name: 'Edit Rating: 3' }).press('Enter')
+  await table.getByRole('spinbutton').fill('')
+  await page.keyboard.press('Enter')
+  await expect(titles(table)).toHaveText(['Bring one back', 'Dune'])
+  await expect(alsoTagged(page).locator('[data-backlink-item]')).toHaveText([
+    'Lent from the library',
+  ])
+  expect(await held(page, lent, 'rating')).toBeUndefined()
+})
+
+test('a page is edited in its cell, stays so after going away, and Undo takes it back @pages @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR, RATING])
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+
+  let table = await openTag(page, 'book')
+  await table.getByRole('button', { name: 'Set Author' }).press('Enter')
+  await page.keyboard.type('Frank Herbert')
+  await page.keyboard.press('Enter')
+  await expect(table.getByRole('button', { name: 'Edit Author: Frank Herbert' })).toBeFocused()
+
+  table = await openTag(page, 'book')
+  await table.getByRole('button', { name: 'Edit Author: Frank Herbert' }).press('Enter')
+  await table.getByRole('textbox', { name: 'Author value' }).fill('Brian Herbert')
+  await page.keyboard.press('Enter')
+  await expect(table.getByRole('button', { name: 'Edit Author: Brian Herbert' })).toBeVisible()
+  expect((await held(page, dune, 'author'))?.value_text).toBe('Brian Herbert')
+
+  // The first write's toast can still be up behind it: the newest comes first.
+  await undoToast(page, 'Author').first().click()
+  await expect(table.getByRole('button', { name: 'Edit Author: Frank Herbert' })).toBeVisible()
+  expect((await held(page, dune, 'author'))?.value_text).toBe('Frank Herbert')
+
+  await table.getByRole('button', { name: 'Dune' }).click()
+  await expect(pageTitle(page)).toHaveText('Dune')
+})
+
+test('a block that loses its last item stays until its editor is closed @pages @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [{ key: 'themes', type: 'text', multiple: true }])
+  const notes = await createPage(page, 'Reading notes')
+  const lent = await createBlock(page, 'Lent from the library', notes)
+  await tag(page, lent, book)
+  await setProperty(page, lent, 'themes', { value_list: ['Sand'] })
+
+  const table = await openTag(page, 'book')
+  await table.getByRole('button', { name: 'Edit Themes: Sand' }).click()
+  await activePopover(page).getByRole('button', { name: /Sand/ }).click()
+  // The list below has the block, so the table has read its rows again too.
+  await expect(alsoTagged(page).locator('[data-backlink-item]')).toHaveCount(1)
+  await expect(activePopover(page)).toBeVisible()
+  await expect(titles(table)).toHaveText(['Lent from the library'])
+
+  await page.keyboard.press('Escape')
+  await expect(titles(table)).toHaveCount(0)
+})
+
+test('New makes a page with the tag, or tags the page that has the title @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const old = await createPage(page, 'Solaris')
+  const book = await createTag(page, 'book', [AUTHOR, RATING])
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+
+  const table = await openTag(page, 'book')
+  await newField(page).click()
+  await page.keyboard.type('Piranesi')
+  await page.keyboard.press('Enter')
+  // Right above New, with the field empty for the next one.
+  await expect(titles(table)).toHaveText(['Dune', 'Piranesi'])
+  await expect(newField(page)).toBeFocused()
+  await expect(newField(page)).toHaveValue('')
+
+  await page.keyboard.type('solaris')
+  await page.keyboard.press('Enter')
+  await expect(titles(table)).toHaveText(['Dune', 'Piranesi', 'Solaris'])
+  await expect(page.getByText('Solaris was there already and now has #book')).toBeVisible()
+  await undoToast(page, 'was there already').click()
+  await expect(titles(table)).toHaveText(['Dune', 'Piranesi'])
+  expect(await ipc<string[]>(page, 'list_tags_for_block', { blockId: old })).toEqual([])
+
+  await newField(page).fill('Solaris')
+  await newField(page).press('Enter')
+  await expect(titles(table)).toHaveText(['Dune', 'Piranesi', 'Solaris'])
+  await newField(page).fill('An unfinished ti')
+  await table
+    .getByRole('row')
+    .filter({ hasText: 'Piranesi' })
+    .getByRole('button', { name: 'Set Rating' })
+    .click()
+  await page.keyboard.type('4')
+  await page.keyboard.press('Enter')
+  await expect(table.getByRole('button', { name: 'Edit Rating: 4' })).toBeVisible()
+  await expect(newField(page)).toHaveValue('An unfinished ti')
+  await newField(page).press('Escape')
+  await expect(newField(page)).toHaveValue('')
+
+  // Opened again, they stand where their age puts them.
+  await openTag(page, 'book')
+  await expect(titles(table)).toHaveText(['Piranesi', 'Dune', 'Solaris'])
+  const pages = await ipc<{ content: string }[]>(page, 'list_all_pages_in_space', {
+    scope: { kind: 'active', space_id: SPACE },
+    tagIds: null,
+  })
+  const named = (title: string) => pages.filter((p) => p.content === title).length
+  expect([named('Piranesi'), named('Solaris'), named('solaris')]).toEqual([1, 1, 0])
+})
+
+test('a nested tag also has its parents’ columns, and + adds one of its own @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await createTag(page, 'book', [AUTHOR, RATING])
+  const novel = await createTag(page, 'book/novel', [{ key: 'series', type: 'text' }])
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, novel)
+  await setProperty(page, dune, 'rating', { value_num: 5 })
+
+  const table = await openTag(page, 'book/novel')
+  const headings = table.getByRole('columnheader')
+  await expect(headings).toHaveText(['Title', 'Series', 'Author', 'Rating', ''])
+  await expect(table.getByRole('button', { name: 'Edit Rating: 5' })).toBeVisible()
+
+  await table.getByRole('button', { name: 'Add property' }).click()
+  await activePopover(page).getByRole('textbox', { name: 'Search definitions' }).fill('effort')
+  await page.keyboard.press('Enter')
+  await expect(headings).toHaveText(['Title', 'Series', 'Effort', 'Author', 'Rating', ''])
+  await expect(titles(table)).toHaveText(['Dune'])
+})
+
+test('120 pages load in batches, and a sort says what it covers @pages', async ({ page }) => {
+  await waitForBoot(page)
+  await installIpcRecorder(page)
+  const book = await createTag(page, 'book', [RATING])
+  for (let n = 1; n <= 120; n++) {
+    const id = await createPage(page, `Book ${n}`)
+    await tag(page, id, book)
+    await setProperty(page, id, 'rating', { value_num: n })
+  }
+
+  const table = await openTag(page, 'book')
+  await expect(titles(table)).toHaveCount(50)
+  await expect(titles(table).first()).toHaveText('Book 120')
+  await clearInvokeCalls(page)
+  await page.getByRole('button', { name: 'Load more' }).click()
+  await expect(titles(table)).toHaveCount(100)
+  const batches = await getInvokeCalls(page, 'get_batch_properties')
+  expect(batches.map((args) => (args['blockIds'] as string[]).length)).toEqual([50])
+
+  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
+  await table.getByRole('button', { name: /^Sort .*Rating/ }).click()
+  // By size: 21 is the smallest of the hundred loaded, 100 is not before it.
+  await expect(titles(table).first()).toHaveText('Book 21')
+  await expect(page.getByTestId('query-sort-partial-notice')).toContainText('100')
+  await page.getByRole('button', { name: 'Load more' }).click()
+  await expect(titles(table)).toHaveCount(120)
+  await expect(titles(table).first()).toHaveText('Book 1')
+  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
+})
+
+test('on a phone the table scrolls inside its own area @pages', async ({ page }) => {
+  await waitForBoot(page)
+  const book = await createTag(
+    page,
+    'book',
+    ['author', 'series', 'publisher', 'language', 'shelf-mark', 'translator'].map((key) => ({
+      key,
+      type: 'text',
+    })),
+  )
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, book)
+  const table = await openTag(page, 'book')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectNoHorizontalOverflow(page)
+  const inner = table.locator('[data-slot="scroll-area-viewport"]')
+  expect(await inner.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100)
+})

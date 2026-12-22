@@ -3,22 +3,25 @@
  * tag's own page, which every tag click (Tags view, tag chips) opens and which
  * holds no blocks of its own.
  *
+ * A tag with fields (its own and those of the tags it nests under) shows its
+ * pages, and the blocks with a value in a field, as a table (`TaggedTable`),
+ * and the other blocks below it; a tag without shows two lists.
+ *
  * Only direct tags count: the tag attached to the row itself or written in it
  * as `#tag` (`TagOrRef`, the union the Tags list counts). A block under a
  * tagged page or block only inherits the tag and is not listed. Each panel is
  * one cursor-paginated `run_advanced_query`, newest first; the blocks panel
  * groups the loaded rows by page and renders them the way Linked references
- * does, each row expandable to its children. A panel without rows is left out;
- * a tag on nothing has one line instead of both, which says how to use it.
+ * does, each row expandable to its children, and is left out without rows. A tag
+ * without fields that is on nothing says in one line how to use it.
  *
  * "Search everything under #tag" opens Search on `under:#tag`, which also
  * matches the blocks that only inherit the tag.
  */
 
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -28,46 +31,35 @@ import {
 import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
+import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { TaggedBlockChildren } from '@/components/pages/TaggedBlockChildren'
+import { TaggedTable } from '@/components/pages/TaggedTable'
+import {
+  TAGGED_ITEMS_KEY,
+  type TaggedPart,
+  useRowPageTitles,
+  useTaggedRows,
+} from '@/components/pages/use-tagged-rows'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { tagText } from '@/editor/source-buffer-pickers'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
+import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { unwrap } from '@/lib/app-error'
-import type {
-  AdvancedQueryResponse,
-  BacklinkGroup,
-  BlockRow,
-  QueryResultRow,
-  SortKey,
-} from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
+import { useParentTagKeys, useTagKeys } from '@/hooks/useTagFields'
+import type { BacklinkGroup, BlockRow, QueryResultRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import { tokenSource } from '@/lib/search-query'
 import { useNavigationStore } from '@/stores/navigation'
-import { resolveTitles } from '@/stores/resolve-titles'
-import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
-const QUERY_KEY = 'taggedItems'
-const NEWEST_FIRST: SortKey[] = [{ source: { type: 'Column', name: 'created' }, desc: true }]
-const NOTHING: AdvancedQueryResponse = {
-  rows: [],
-  nextCursor: null,
-  hasMore: false,
-  totalCount: null,
-}
 const FOCUS_CLASSES = ['list-cursor'] as const
-
-type TaggedKind = 'page' | 'content'
 
 function blockRowDomId(blockId: string): string {
   return `tagged-block-${blockId}`
@@ -91,32 +83,96 @@ export function TaggedItemsSection({
     () =>
       subscribeToNameChanges((change) => {
         if (change.kind === 'invalidated') {
-          void queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
+          void queryClient.invalidateQueries({ queryKey: TAGGED_ITEMS_KEY })
         }
       }),
     [],
   )
+  // A value written or removed moves a block into the table or out of it.
+  const { invalidationKey } = useBlockPropertyEvents()
+  useInvalidateOnCounter(invalidationKey, TAGGED_ITEMS_KEY)
 
-  const pages = useTaggedRows(tagId, 'page')
-  const blocks = useTaggedRows(tagId, 'content')
+  const own = useTagKeys(tagId)
+  const parents = useParentTagKeys(tagId, tagName)
+  const keys = useMemo(() => own && parents && [...new Set([...own, ...parents])], [own, parents])
 
   return (
     <div className="space-y-6" data-testid="tagged-items">
-      {isEmpty(pages) && isEmpty(blocks) ? (
-        <p className="text-sm text-muted-foreground">
-          {t('taggedItems.nothing', { tag: tagText(tagName, '', ' ') })}
-        </p>
+      {keys === undefined ? (
+        <LoadingSkeleton count={3} height="h-10" />
+      ) : keys.length > 0 ? (
+        <Fragment key={tagId}>
+          <TaggedTable
+            tagId={tagId}
+            tagName={tagName}
+            keys={keys}
+            onNavigateToPage={onNavigateToPage}
+          />
+          <AlsoTagged tagId={tagId} keys={keys} onNavigateToPage={onNavigateToPage} />
+        </Fragment>
       ) : (
-        <>
-          <TaggedPages tagId={tagId} query={pages} onNavigateToPage={onNavigateToPage} />
-          <TaggedBlocks tagId={tagId} query={blocks} onNavigateToPage={onNavigateToPage} />
-        </>
+        <TaggedLists
+          key={tagId}
+          tagId={tagId}
+          tagName={tagName}
+          onNavigateToPage={onNavigateToPage}
+        />
       )}
       <Button variant="link" size="sm" className="px-0" onClick={() => searchUnder(tagName)}>
         <Search aria-hidden="true" />
         {t('taggedItems.searchUnder', { name: tagName })}
       </Button>
     </div>
+  )
+}
+
+/** What a tag without fields is on: its pages, then its blocks. */
+function TaggedLists({
+  tagId,
+  tagName,
+  onNavigateToPage,
+}: TaggedItemsSectionProps): React.ReactElement {
+  const { t } = useTranslation()
+  const pages = useTaggedRows(tagId, { kind: 'page' })
+  const blocks = useTaggedRows(tagId, { kind: 'content' })
+  const lists = [
+    <TaggedPages
+      key="pages"
+      tagId={tagId}
+      tagName={tagName}
+      query={pages}
+      onNavigateToPage={onNavigateToPage}
+    />,
+    <TaggedBlocks
+      key="blocks"
+      tagId={tagId}
+      kind="content"
+      query={blocks}
+      onNavigateToPage={onNavigateToPage}
+    />,
+  ]
+  return (
+    <>
+      {isEmpty(pages) && isEmpty(blocks) && (
+        <p className="text-sm text-muted-foreground">
+          {t('taggedItems.nothing', { tag: tagText(tagName, '', ' ') })}
+        </p>
+      )}
+      {/* Without pages, only New stands there, and what the tag is on comes first. */}
+      {isEmpty(pages) ? lists.toReversed() : lists}
+    </>
+  )
+}
+
+/** The tagged blocks without a value in one of the fields. */
+function AlsoTagged({
+  tagId,
+  keys,
+  onNavigateToPage,
+}: Omit<PanelProps, 'query'> & { keys: readonly string[] }): React.ReactElement {
+  const query = useTaggedRows(tagId, { kind: 'rest', keys })
+  return (
+    <TaggedBlocks tagId={tagId} kind="rest" query={query} onNavigateToPage={onNavigateToPage} />
   )
 }
 
@@ -129,56 +185,6 @@ function searchUnder(tagName: string): void {
 
 function renderChildren(block: BlockRow): React.ReactNode {
   return block.page_id ? <TaggedBlockChildren blockId={block.id} pageId={block.page_id} /> : null
-}
-
-/** The rows of one block type that carry `tagId` directly, newest first. */
-function useTaggedRows(tagId: string, kind: TaggedKind) {
-  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const query = useInfiniteQuery(
-    {
-      queryKey: [QUERY_KEY, currentSpaceId, tagId, kind],
-      queryFn: async ({ pageParam }): Promise<AdvancedQueryResponse> => {
-        if (currentSpaceId == null) return NOTHING
-        try {
-          return unwrap(
-            await commands.runAdvancedQuery({
-              spaceId: currentSpaceId,
-              filter: {
-                type: 'And',
-                children: [
-                  { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
-                  {
-                    type: 'Leaf',
-                    primitive: { type: 'BlockType', values: [kind], exclude: false },
-                  },
-                ],
-              },
-              sort: NEWEST_FIRST,
-              cursor: pageParam ?? null,
-              limit: PAGINATION_LIMIT,
-            }),
-          )
-        } catch (err) {
-          logger.error('TaggedItemsSection', 'failed to load tagged items', { tagId, kind }, err)
-          throw err
-        }
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
-      // The client never goes stale on its own; tagging happens on other pages.
-      refetchOnMount: 'always',
-    },
-    queryClient,
-  )
-  const rows = useMemo<QueryResultRow[]>(
-    () => query.data?.pages.flatMap((p) => p.rows) ?? [],
-    [query.data],
-  )
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  return { ...query, rows, loadMore }
 }
 
 const isEmpty = (query: ReturnType<typeof useTaggedRows>): boolean =>
@@ -195,16 +201,19 @@ function Panel({
   kind,
   heading,
   query,
+  footer,
   children,
 }: {
-  kind: TaggedKind
+  kind: TaggedPart['kind']
   heading: string
   query: ReturnType<typeof useTaggedRows>
+  /** Stands below the rows; a panel with one stays when it has no rows. */
+  footer?: React.ReactNode
   children: (headingId: string) => React.ReactNode
 }): React.ReactElement | null {
   const { t } = useTranslation()
   const headingId = useId()
-  if (isEmpty(query)) return null
+  if (isEmpty(query) && footer === undefined) return null
   return (
     <section aria-labelledby={headingId} data-testid={`tagged-${kind}`}>
       <h2 id={headingId} className="mb-2 text-sm font-semibold">
@@ -220,6 +229,7 @@ function Panel({
       >
         {() => children(headingId)}
       </ListViewState>
+      {footer}
       <LoadMoreButton
         hasMore={query.hasNextPage}
         loading={query.isFetchingNextPage}
@@ -230,7 +240,12 @@ function Panel({
   )
 }
 
-function TaggedPages({ tagId, query, onNavigateToPage }: PanelProps): React.ReactElement {
+function TaggedPages({
+  tagId,
+  tagName,
+  query,
+  onNavigateToPage,
+}: PanelProps & { tagName: string }): React.ReactElement {
   const { t } = useTranslation()
   const { rows } = query
   const untitled = t('common.untitled')
@@ -248,7 +263,12 @@ function TaggedPages({ tagId, query, onNavigateToPage }: PanelProps): React.Reac
   )
 
   return (
-    <Panel kind="page" heading={t('taggedItems.pages')} query={query}>
+    <Panel
+      kind="page"
+      heading={t('taggedItems.pages')}
+      query={query}
+      footer={<NewTaggedPage tagId={tagId} tagName={tagName} />}
+    >
       {(headingId) => (
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys bubble here from the roving row, the list's single tab stop
         <ul
@@ -275,11 +295,15 @@ function TaggedPages({ tagId, query, onNavigateToPage }: PanelProps): React.Reac
   )
 }
 
-function TaggedBlocks({ tagId, query, onNavigateToPage }: PanelProps): React.ReactElement {
+function TaggedBlocks({
+  tagId,
+  kind,
+  query,
+  onNavigateToPage,
+}: PanelProps & { kind: 'content' | 'rest' }): React.ReactElement | null {
   const { t } = useTranslation()
-  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { rows } = query
-  const [pageTitles, setPageTitles] = useState<Map<string, string>>(new Map())
+  const pageTitles = useRowPageTitles(rows)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const toggleChildren = useCallback((blockId: string) => {
@@ -293,23 +317,6 @@ function TaggedBlocks({ tagId, query, onNavigateToPage }: PanelProps): React.Rea
     () => ({ expanded, onToggle: toggleChildren, render: renderChildren }),
     [expanded, toggleChildren],
   )
-
-  useEffect(() => {
-    if (currentSpaceId == null) return
-    const pageIds = [...new Set(rows.flatMap((b) => (b.page_id ? [b.page_id] : [])))]
-    if (pageIds.length === 0) return
-    let cancelled = false
-    resolveTitles(currentSpaceId, pageIds)
-      .then((titles) => {
-        if (!cancelled) setPageTitles((prev) => new Map([...prev, ...titles]))
-      })
-      .catch((err: unknown) => {
-        logger.warn('TaggedItemsSection', 'failed to resolve page titles', undefined, err)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [rows, currentSpaceId])
 
   // Rows arrive newest first, so a page's group sits where its newest block does.
   const groups = useMemo<BacklinkGroup[]>(() => {
@@ -365,8 +372,19 @@ function TaggedBlocks({ tagId, query, onNavigateToPage }: PanelProps): React.Rea
     resetDeps: [groups, collapsed, setFocusedIndex],
   })
 
+  // Below the table, a heading that comes and goes with the read is a flicker.
+  const belowTable = kind === 'rest'
+  if (belowTable && rows.length === 0 && !query.isLoadingError) return null
   return (
-    <Panel kind="content" heading={t('taggedItems.blocks')} query={query}>
+    <Panel
+      kind={kind}
+      heading={
+        belowTable
+          ? t('taggedItems.alsoTagged', { n: query.total ?? rows.length })
+          : t('taggedItems.blocks')
+      }
+      query={query}
+    >
       {(headingId) => (
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- focusable group implementing roving keyboard navigation over the rows, as Linked references does
         <div

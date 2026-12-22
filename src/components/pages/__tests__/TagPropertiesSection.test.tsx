@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
@@ -84,6 +85,26 @@ describe('TagPropertiesSection', () => {
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
+  })
+
+  it('says so when the keys cannot be read, and when a change is not saved', async () => {
+    const user = userEvent.setup()
+    const restore = refuseInvoke(mockedInvoke, ['get_properties'])
+    const { unmount } = render(<TagPropertiesSection tagId={WORK} />)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('tagProperties.loadFailed')))
+    restore()
+    unmount()
+
+    queryClient.clear()
+    render(<TagPropertiesSection tagId={WORK} />)
+    const remove = await screen.findByRole('button', { name: removeLabel('context') })
+    vi.mocked(toast.error).mockClear()
+    refuseInvoke(mockedInvoke, ['set_property', 'delete_property'])
+    await user.click(remove)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(toast.error).mock.lastCall?.[0]).toContain(t('tagProperties.saveFailed'))
+    expect(tagKeys()).toEqual(['context'])
+    expect(remove).toBeInTheDocument()
   })
 
   async function createProperty(user: ReturnType<typeof userEvent.setup>, key: string) {

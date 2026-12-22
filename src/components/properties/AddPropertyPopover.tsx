@@ -52,6 +52,8 @@ export interface AddPropertyPopoverProps {
   disabled?: boolean
   /** The ⓘ's explanation while disabled. */
   disabledTooltip?: string
+  /** The trigger is a bare plus, without its words. */
+  iconOnly?: boolean
 }
 
 export function AddPropertyPopover({
@@ -61,6 +63,7 @@ export function AddPropertyPopover({
   onOpenChange: controlledOnOpenChange,
   disabled,
   disabledTooltip,
+  iconOnly = false,
 }: AddPropertyPopoverProps) {
   const { t } = useTranslation()
   // What it adds to is in the active space, whose definitions apply.
@@ -148,13 +151,13 @@ export function AddPropertyPopover({
   const triggerButton = (
     <Button
       variant="ghost"
-      size="xs"
+      size={iconOnly ? 'icon-xs' : 'xs'}
       className="gap-1 text-muted-foreground"
       aria-label={t('pageProperty.addPropertyLabel')}
       disabled={disabled}
     >
       <Plus />
-      {t('pageProperty.addPropertyButton')}
+      {!iconOnly && t('pageProperty.addPropertyButton')}
     </Button>
   )
 

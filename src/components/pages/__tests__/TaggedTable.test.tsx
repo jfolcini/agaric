@@ -1,0 +1,228 @@
+/**
+ * A tag with fields on its own page, against the mock backend: the table's
+ * columns and rows, where a page made in its last row stands, and a listing
+ * that cannot be read.
+ */
+
+import { invoke } from '@tauri-apps/api/core'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
+import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
+import type { BlockRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
+import { queryClient } from '@/lib/query-client'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { useSpaceStore } from '@/stores/space'
+
+const mockedInvoke = vi.mocked(invoke)
+const SPACE = SEED_IDS.SPACE_PERSONAL
+let book = ''
+
+const createPage = async (title: string): Promise<string> =>
+  (await dispatch('create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SPACE,
+  })) as string
+
+async function createTag(name: string, keys: string[]): Promise<string> {
+  const row = (await dispatch('create_block', {
+    blockType: 'tag',
+    content: name,
+    parentId: null,
+    index: null,
+    scope: { kind: 'active', space_id: SPACE },
+    blockId: null,
+  })) as BlockRow
+  if (keys.length > 0) {
+    await dispatch('set_property', {
+      blockId: row.id,
+      key: 'tag_properties',
+      value: { value_list: keys },
+    })
+  }
+  return row.id
+}
+
+async function createBook(title: string, effort?: string): Promise<string> {
+  const id = await createPage(title)
+  await dispatch('add_tag', { blockId: id, tagId: book })
+  if (effort) {
+    await dispatch('set_property', { blockId: id, key: 'effort', value: { value_text: effort } })
+  }
+  return id
+}
+
+const onNavigate = vi.fn()
+const show = (tagId = book, tagName = 'book') =>
+  render(<TaggedItemsSection tagId={tagId} tagName={tagName} onNavigateToPage={onNavigate} />)
+
+const titles = () =>
+  within(screen.getByTestId('tagged-table'))
+    .getAllByRole('row')
+    .slice(1, -1)
+    .map((row) => within(row).getAllByRole('button')[0]?.textContent)
+
+const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
+
+const findField = () =>
+  screen.findByRole('textbox', { name: t('taggedItems.newPage', { name: 'book' }) })
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  queryClient.clear()
+  useSpaceStore.setState({
+    currentSpaceId: SPACE,
+    availableSpaces: [{ id: SPACE, name: 'Personal', accent_color: null }],
+  })
+  await answerInvokeFromMock(mockedInvoke)
+  book = await createTag('book', ['effort', 'context'])
+})
+
+describe('a tag with fields', () => {
+  it('has its own fields first, then those of the tags it nests under, the nearest first', async () => {
+    await createTag('book/novel', ['context', 'location'])
+    const id = await createTag('Book/Novel/long', ['project'])
+    show(id, 'Book/Novel/long')
+
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Project', 'Context', 'Location', 'Effort', ''])
+  })
+
+  it('shows its own fields, and says so, when those of its parents cannot be read', async () => {
+    const id = await createTag('book/novel', ['project'])
+    refuseInvoke(mockedInvoke, ['list_all_tags_in_space'])
+    show(id, 'book/novel')
+
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Project', ''])
+    expect(toast.error).toHaveBeenCalledWith(t('tagProperties.loadFailed'))
+  })
+
+  it('does not take the fields of a tag that only starts alike', async () => {
+    const id = await createTag('bookshop/old', [])
+    show(id, 'bookshop/old')
+
+    expect(await screen.findByRole('region', { name: 'Pages' })).toBeInTheDocument()
+    expect(screen.queryByTestId('tagged-table')).not.toBeInTheDocument()
+  })
+
+  it('keeps a made page last until a heading sorts', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    await createBook('Zed', '2h')
+    show()
+
+    await user.type(await findField(), 'Amber{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Dune', 'Zed', 'Amber']))
+    await user.click(screen.getByRole('button', { name: /^Sort by Title/ }))
+    expect(titles()).toEqual(['Amber', 'Dune', 'Zed'])
+
+    await user.type(await findField(), 'Beloved{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed', 'Beloved']))
+  })
+
+  it('shows a page that was there already though it is not among the rows loaded', async () => {
+    const user = userEvent.setup()
+    // The mock lists by id, so a first page of 50 leaves out the page made last.
+    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    await createPage('Old one')
+    show()
+
+    await user.type(await findField(), 'Old one{Enter}')
+    await waitFor(() => expect(titles().at(-1)).toBe('Old one'))
+    expect(titles()).toHaveLength(51)
+  })
+
+  it('opens a page from its title, and a block on the page it is on', async () => {
+    const user = userEvent.setup()
+    const dune = await createBook('Dune')
+    const untitled = await createBook('')
+    const block = SEED_IDS.BLOCK_MTG_1
+    await dispatch('add_tag', { blockId: block, tagId: book })
+    await dispatch('set_property', { blockId: block, key: 'effort', value: { value_text: '2h' } })
+    show()
+
+    await user.click(await screen.findByRole('button', { name: 'Dune' }))
+    expect(onNavigate).toHaveBeenLastCalledWith(dune, 'Dune')
+    await user.click(screen.getByRole('button', { name: '(empty)' }))
+    expect(onNavigate).toHaveBeenLastCalledWith(untitled, t('common.untitled'))
+
+    const row = screen.getByRole('button', { name: 'Edit Effort: 2h' }).closest('tr')
+    await user.click(within(row as HTMLElement).getAllByRole('button')[0] as HTMLElement)
+    expect(onNavigate).toHaveBeenLastCalledWith(SEED_IDS.PAGE_MEETINGS, 'Meetings', block)
+  })
+
+  it('shows and sorts by the values, also of a page made here', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '4h')
+    const old = await createPage('Old one')
+    await dispatch('set_property', { blockId: old, key: 'effort', value: { value_text: '1h' } })
+    show()
+    await screen.findByRole('button', { name: 'Edit Effort: 4h' })
+
+    await user.type(await findField(), 'Old one{Enter}')
+    expect(await screen.findByRole('button', { name: 'Edit Effort: 1h' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Sort by Effort/ }))
+    expect(titles()).toEqual(['Old one', 'Dune'])
+  })
+
+  it('leaves out a page tagged here once it is in the Trash, and keeps the others', async () => {
+    const user = userEvent.setup()
+    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    const old = await createPage('Old one')
+    await createPage('Older one')
+    show()
+    await user.type(await findField(), 'Old one{Enter}')
+    await waitFor(() => expect(titles().at(-1)).toBe('Old one'))
+    await dispatch('delete_block', { blockId: old })
+
+    await user.type(await findField(), 'Older one{Enter}')
+    await waitFor(() => expect(titles().at(-1)).toBe('Older one'))
+    expect(titles()).toHaveLength(51)
+  })
+
+  it('keeps its rows under the error when a later read fails', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    show()
+    await screen.findByRole('button', { name: 'Dune' })
+    const restore = refuseInvoke(mockedInvoke, ['run_advanced_query'])
+
+    await user.type(await findField(), 'Amber{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Dune', 'Amber']))
+    // Once, over the rows; the retry takes it away.
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('taggedItems.loadFailed'))
+    restore()
+    await user.click(screen.getByRole('button', { name: t('action.retry') }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(titles()).toEqual(['Dune', 'Amber'])
+  })
+
+  it('says so when the rows cannot be read, and reads them again', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    const restore = refuseInvoke(mockedInvoke, ['get_batch_properties'])
+    show()
+
+    expect(await screen.findByText(t('taggedItems.loadFailed'))).toBeInTheDocument()
+    restore()
+    await user.click(screen.getByRole('button', { name: t('action.retry') }))
+    await waitFor(() => expect(titles()).toEqual(['Dune']))
+  })
+
+  it('has no a11y violations', async () => {
+    await createBook('Dune', '1h')
+    const { container } = show()
+    await screen.findByText('Dune')
+    await waitFor(async () => {
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+})

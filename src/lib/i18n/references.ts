@@ -348,6 +348,13 @@ export const references: Record<string, string> = {
   // blocks that carry the tag. Section headings, a block list's aria-label ({{title}} = page
   // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
   // it is typed in a note, like "#book"), error.
+  'taggedItems.title': 'Title',
+  'taggedItems.alsoTagged': 'Also tagged {{n}}',
+  'taggedItems.new': 'New',
+  'taggedItems.newPage': 'New page with #{{name}}',
+  'taggedItems.pageTagged': '{{title}} was there already and now has #{{name}}',
+  'taggedItems.pageHadTag': '{{title}} already has #{{name}}',
+  'taggedItems.tagFailed': '{{title}} did not get #{{name}}. The page is there without it.',
   'taggedItems.pages': 'Pages',
   'taggedItems.blocks': 'Blocks',
   'taggedItems.blocksIn': 'Blocks in {{title}}',
