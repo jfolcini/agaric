@@ -5,7 +5,8 @@
 #
 # Expected ruleset shape (sorted). A personal-account repo has no merge queue;
 # the strict up-to-date-branch flag is off, and a PR whose files changed on
-# `main` since its merge base merges `main` in before it merges:
+# `main` since the commit its CI tested merges `main` in before it merges, with
+# the exceptions in `.github/AGENTS.md` § The gate:
 #   ["deletion", "non_fast_forward", "pull_request", "required_linear_history",
 #    "required_signatures", "required_status_checks"]
 #

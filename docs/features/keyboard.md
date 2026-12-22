@@ -123,7 +123,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open in new tab (desktop) |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
-| `1` … `9` (in the command palette, before typing) | Run the Nth row |
+| `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
 | `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |

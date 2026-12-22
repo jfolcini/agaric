@@ -183,12 +183,6 @@ export function JournalPage({
     },
     [setFindContainer],
   )
-  useEffect(
-    () => () => {
-      setFindContainer(null)
-    },
-    [setFindContainer],
-  )
 
   // The template is still loading for a today that would show it: keep the
   // skeleton rather than flash the empty state first.
