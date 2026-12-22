@@ -72,6 +72,7 @@ export function useEditorBlur(params: {
     | 'unmount'
     | 'editor'
     | 'markCommitted'
+    | 'readAsTyped'
   >
   blockId: string
   /** Store edit — resolves `false` when the backend write failed and the
@@ -161,8 +162,7 @@ export function useEditorBlur(params: {
       // in Step 5 would create duplicate operations.
       //
       // Track what Step 3 already persisted. The roving editor's
-      // `originalMarkdown` is NOT advanced here (it's set only in mount, reset
-      // only in unmount), so during this same blur Step 5's unmount still
+      // `originalMarkdown` is NOT advanced by it, so Step 5's unmount still
       // computes its delta against '' and returns the SAME content as changed.
       // Re-running edit() on it would append a second identical edit_block op
       // and fire the undo nudge twice. We remember the persisted content and
@@ -171,19 +171,26 @@ export function useEditorBlur(params: {
       let earlyPersisted: string | null = null
       let earlyPersistOutcome: Promise<boolean> | void = undefined
       const loaded = rovingEditorRef.current.originalMarkdown
+      const prior = earlyPersistRef.current
+      // The document Step 3 last wrote, which moved the stored baseline since.
+      const alreadyWritten =
+        prior !== null &&
+        prior.doc !== undefined &&
+        prior.doc === rovingEditorRef.current.editor?.state.doc
       // The stored text, not `loaded`: a block read as typed (`readAsTyped`)
       // classifies against '' but already holds its text.
-      if (rovingEditorRef.current.storedMarkdown === '' && rovingEditorRef.current.getMarkdown) {
+      if (
+        (rovingEditorRef.current.storedMarkdown === '' || alreadyWritten) &&
+        rovingEditorRef.current.getMarkdown
+      ) {
         const content = rovingEditorRef.current.getMarkdown()
         if (content && content !== '' && !shouldSplitOnBlur(content, loaded)) {
-          const doc = rovingEditorRef.current.editor?.state.doc
-          const prior = earlyPersistRef.current
-          if (doc !== undefined && prior?.doc === doc) {
+          if (alreadyWritten) {
             earlyPersistOutcome = prior.outcome
           } else {
             const outcome = edit(blockId, content)
             earlyPersistOutcome = outcome
-            const written = { doc, outcome }
+            const written = { doc: rovingEditorRef.current.editor?.state.doc, outcome }
             earlyPersistRef.current = written
             // A failed write is written again on the next blur. `discardDraft`
             // logs the failure.
@@ -192,6 +199,15 @@ export function useEditorBlur(params: {
             }
             void Promise.resolve(outcome).then((ok) => {
               if (ok === false) forget()
+              // The block now holds `content`: a commit sent from the older
+              // baseline would be replayed on it, and the text written twice.
+              // Still read as typed, so the leave folds what was typed. Not
+              // once the block was left or a newer commit moved the baseline.
+              const re = rovingEditorRef.current
+              if (ok === true && re.activeBlockId === blockId && re.storedMarkdown === '') {
+                re.markCommitted(content)
+                re.readAsTyped(loaded)
+              }
             }, forget)
           }
           earlyPersisted = content

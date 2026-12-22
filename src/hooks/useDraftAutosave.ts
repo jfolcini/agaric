@@ -395,6 +395,8 @@ export function useDraftAutosave(
       if (!re || re.activeBlockId !== blockId) return
       const latest = readLive()
       if (!latest) return
+      // As the debounce tick: stored text needs no row, unless one is left to write over.
+      if (latest === readBaseline() && !draftRowIdsRef.current.has(blockId)) return
       saveDraftRow(blockId, latest, re.storedMarkdown).catch((err: unknown) => {
         logger.warn('useDraftAutosave', 'background flush saveDraft failed', { blockId }, err)
       })
@@ -408,7 +410,7 @@ export function useDraftAutosave(
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pagehide', persistLatest)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on `blockId` ALONE; `rovingEditorRef` (stable ref) and `readLive` (memoized on it) are read on demand inside `persistLatest` and are referentially stable, so listing them would not change re-run behavior.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on `blockId` ALONE; `rovingEditorRef` (stable ref) and `readLive` / `readBaseline` (memoized on it) are read on demand inside `persistLatest` and are referentially stable, so listing them would not change re-run behavior.
   }, [blockId])
 
   /**
