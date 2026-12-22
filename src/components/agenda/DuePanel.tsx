@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
-import { PanelLoading } from '@/components/agenda/PanelLoading'
+import { PanelUnread } from '@/components/agenda/PanelUnread'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import {
   bucketTasks,
@@ -136,6 +136,7 @@ export function DuePanel({
     projectedLoading,
     openTasks,
     openTasksLoading,
+    readFailed,
     fromToday,
     loadMore,
   } = useDuePanelData({ date, excludePageId })
@@ -251,7 +252,9 @@ export function DuePanel({
     buckets === null
       ? blocks.length
       : TASK_BUCKETS.reduce((sum, bucket) => sum + buckets[bucket].length, 0)
-  if (rowCount + uniqueProjected.length === 0) return anyLoading ? <PanelLoading /> : null
+  if (rowCount + uniqueProjected.length === 0) {
+    return anyLoading || readFailed ? <PanelUnread /> : null
+  }
 
   /** A tab's name, its heading's too: the shown day's own is named after that day. */
   const tabLabel = (value: Tab): string =>
@@ -477,14 +480,14 @@ export function DuePanel({
           >
             {/* Six tabs do not fit a phone's width: the row scrolls sideways. Beside the
                 notes they stand in two rows of three. */}
-            {/* `px-3` in the hung viewport: the first tab's focus ring, clear of the clip. */}
+            {/* `px-3 pt-2` in the hung viewport: a tab's focus ring, clear of the clip. */}
             <ScrollArea
               orientation="horizontal"
-              className="-mx-3 shrink-0"
-              viewportClassName="px-3 pb-1"
+              className="-mx-3 -mt-2 shrink-0"
+              viewportClassName="px-3 pt-2 pb-1"
             >
               <TabsList
-                className="w-max min-w-full tasks-beside:grid tasks-beside:grid-cols-[repeat(3,auto)] tasks-beside:auto-rows-[2.125rem] tasks-beside:gap-x-3 tasks-beside:gap-y-0"
+                className="w-max min-w-full tasks-beside:grid tasks-beside:grid-cols-[repeat(3,auto)] tasks-beside:auto-rows-[2.125rem] tasks-beside:coarse:auto-rows-(--touch-target) tasks-beside:gap-x-3 tasks-beside:gap-y-0"
                 aria-label={t('duePanel.tabsLabel')}
               >
                 {(['all', ...TASK_BUCKETS] as const).map((value) => (

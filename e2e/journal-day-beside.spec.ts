@@ -65,6 +65,7 @@ test('where the notes have their full width the pair is centred in the pane @jou
   page,
 }) => {
   await openDay(page, { width: 1680 })
+  expect((await box(tasks(page))).x).toBeGreaterThan((await box(notes(page))).right)
   const pane = await box(page.locator('[data-slot="main-content"]'))
   const left = (await box(page.locator('h1'))).x - pane.x
   expect(Math.abs(left - (pane.right - (await box(tasks(page))).right))).toBeLessThanOrEqual(1)
@@ -119,6 +120,26 @@ test('beside the notes the six tabs are two rows of three that arrow keys walk i
     await page.keyboard.press('ArrowRight')
     await expect(tabs.nth(i)).toBeFocused()
   }
+
+  // The first row's focus ring clears the top of the scroller that clips it.
+  const room = await tabs.first().evaluate((tab) => {
+    const { outlineWidth, outlineOffset } = getComputedStyle(tab)
+    const clip = tab.closest('[data-slot="scroll-area-viewport"]') as HTMLElement
+    const above = tab.getBoundingClientRect().top - clip.getBoundingClientRect().top
+    return above - Number.parseFloat(outlineWidth) - Number.parseFloat(outlineOffset)
+  })
+  expect(room).toBeGreaterThanOrEqual(0)
+})
+
+test.describe('on a wide touch screen @journal @mobile', () => {
+  test.use({ hasTouch: true })
+
+  test('the two rows of tabs are a touch target each', async ({ page }) => {
+    await openDay(page)
+    const tabs = tasks(page).getByRole('tab')
+    const at = await Promise.all((await tabs.all()).map(box))
+    expect(at[3]?.y).toBeGreaterThanOrEqual(at[0]?.bottom ?? 0)
+  })
 })
 
 test('beside the notes a task’s chips and page stand under its text @journal', async ({ page }) => {

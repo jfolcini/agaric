@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { collectUniqueParentIds, groupBlocksByPage } from '@/components/agenda/DonePanel.helpers'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
-import { PanelLoading } from '@/components/agenda/PanelLoading'
+import { PanelUnread } from '@/components/agenda/PanelUnread'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
@@ -263,7 +263,7 @@ export function DonePanel({
   // while the read is in flight only to vanish when it comes back empty blinks
   // under the page.
   if (blocks.length === 0) {
-    return isFetching ? <PanelLoading /> : null
+    return isFetching ? <PanelUnread /> : null
   }
 
   const virtualItems = virtualizer.getVirtualItems()

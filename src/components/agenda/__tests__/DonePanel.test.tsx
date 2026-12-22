@@ -323,7 +323,7 @@ describe('DonePanel', () => {
     await waitFor(() => {
       expect(mockedQueryByProperty).toHaveBeenCalled()
     })
-    expect(screen.getByTestId('panel-loading')).not.toBeVisible()
+    expect(screen.getByTestId('panel-unread')).not.toBeVisible()
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
