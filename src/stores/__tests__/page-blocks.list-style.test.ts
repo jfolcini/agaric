@@ -78,9 +78,23 @@ describe('edit — a list block that stops opening with a paragraph', () => {
 
     expect(await store.getState().edit(ITEM, '# item')).toBe(false)
 
-    expect(store.getState().blocksById.get(ITEM)?.content).toBe('item')
+    // The text stays, as not saved, and the style with it.
+    expect(store.getState().blocksById.get(ITEM)?.content).toBe('# item')
     expect(styleOf(ITEM)).toBe('bullet')
     expect(called('delete_property')).toBe(-1)
+  })
+
+  it('leaves the list once the text the backend refused is saved', async () => {
+    const store = await openPage()
+    mockedInvoke.mockImplementationOnce(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'edit_block') throw new Error('database locked')
+      return dispatch(cmd, args)
+    })
+    await store.getState().edit(ITEM, '# item')
+
+    expect(await store.getState().edit(ITEM, '# item')).toBe(true)
+
+    expect(styleOf(ITEM)).toBe('none')
   })
 
   it('logs a refused clear, and the edit stands', async () => {

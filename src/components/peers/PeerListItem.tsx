@@ -155,39 +155,42 @@ export function PeerListItem({
   }, [])
 
   return (
-    // Mobile-first: the card stacks below `sm` and becomes a row at `sm:` and
-    // up — the same shape `TrashRowItem` uses for this card idiom. On a 360px
-    // phone the old single unstacking row let three `whitespace-nowrap`
-    // buttons claim their width first, squeezing the device name to nothing
-    // and wrapping "Last: …" over three lines.
-    <div
-      className="device-peer-item flex flex-col gap-3 rounded-lg border bg-card p-4
+    // The card stacks until its own width (`@2xl`) holds the text beside three
+    // buttons, and is a row from there. Its width, not the window's: a phone
+    // and a wide window with the side pane open both leave it too narrow, and
+    // in a row the `whitespace-nowrap` buttons take their width first, which
+    // squeezes the device name to nothing.
+    <div className="@container">
+      <div
+        className="device-peer-item flex flex-col gap-3 rounded-lg border bg-card p-4
         transition-colors hover:bg-accent/50 active:bg-accent/70
-        sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex w-full min-w-0 flex-col gap-1 sm:flex-1">
-        <div className="flex min-w-0 items-start gap-3">
-          <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1">
-            {/* The rename pencil lives on the NAME line, not in the action
+        @2xl:flex-row @2xl:items-center @2xl:justify-between"
+      >
+        <div className="flex w-full min-w-0 flex-col gap-1 @2xl:flex-1">
+          <div className="flex min-w-0 items-start gap-3">
+            <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              {/* The rename pencil lives on the NAME line, not in the action
                 stack: it renames *this device*, and a full-width icon-only
                 button in a stacked action column looks wrong. `ml-auto`
                 right-aligns it against the card edge. */}
-            <div className="flex min-w-0 items-center gap-2">
-              <p className="device-peer-name min-w-0 text-sm font-medium truncate">{displayName}</p>
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                className="device-rename-btn touch-target ml-auto shrink-0"
-                onClick={() => onRename(peer.peer_id)}
-                disabled={renamingPeerId === peer.peer_id}
-                tooltip={renameLabel}
-                ariaLabel={renameLabel}
-              >
-                {renamingPeerId === peer.peer_id ? <Spinner /> : <Pencil />}
-              </IconButton>
-            </div>
-            {/* #4298: the id line is the SUBTITLE under a name, so it is shown
+              <div className="flex min-w-0 items-center gap-2">
+                <p className="device-peer-name min-w-0 text-sm font-medium truncate">
+                  {displayName}
+                </p>
+                <IconButton
+                  variant="ghost"
+                  size="icon-sm"
+                  className="device-rename-btn touch-target ml-auto shrink-0"
+                  onClick={() => onRename(peer.peer_id)}
+                  disabled={renamingPeerId === peer.peer_id}
+                  tooltip={renameLabel}
+                  ariaLabel={renameLabel}
+                >
+                  {renamingPeerId === peer.peer_id ? <Spinner /> : <Pencil />}
+                </IconButton>
+              </div>
+              {/* #4298: the id line is the SUBTITLE under a name, so it is shown
               whenever the row has a name to be the subtitle of — the user's
               override or, since #4298, the one the peer supplied. Keying it on
               `device_name` alone would drop the id from every peer-named row,
@@ -195,16 +198,16 @@ export function PeerListItem({
               named devices apart. Gating on a name at all is what stops it
               rendering twice on an unnamed row, where the name line IS the
               truncated id. */}
-            {peerName(peer) != null && (
-              <p
-                className="device-peer-id text-xs font-mono
+              {peerName(peer) != null && (
+                <p
+                  className="device-peer-id text-xs font-mono
                 text-muted-foreground truncate"
-              >
-                {truncateId(peer.peer_id)}
-              </p>
-            )}
-            {unpairedByPeerAt != null ? (
-              /*
+                >
+                  {truncateId(peer.peer_id)}
+                </p>
+              )}
+              {unpairedByPeerAt != null ? (
+                /*
                 #4297 — the device on the other end unpaired, and unpairing
                 sends nothing over the wire: the local row is simply deleted
                 there. The only evidence this side ever gets is that every dial
@@ -218,26 +221,26 @@ export function PeerListItem({
                 again. The timestamp shown instead is when we found out, which
                 is the one instant on this row that stays true.
               */
-              <div className="device-peer-unpaired space-y-0.5">
-                <Badge tone="destructive" className="mt-0.5 text-xs">
-                  <Unplug className="h-3 w-3" />
-                  {t('device.unpairedByPeerBadge')}
-                </Badge>
-                <p className="text-xs text-destructive" role="alert">
-                  {t('device.unpairedByPeerDescription')}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('device.unpairedByPeerSince', {
-                    time: formatRelativeTime(unpairedByPeerAt, t, now),
-                  })}
-                </p>
-              </div>
-            ) : (
-              /* `truncate` (not plain wrapping): in a narrow column the
+                <div className="device-peer-unpaired space-y-0.5">
+                  <Badge tone="destructive" className="mt-0.5 text-xs">
+                    <Unplug className="h-3 w-3" />
+                    {t('device.unpairedByPeerBadge')}
+                  </Badge>
+                  <p className="text-xs text-destructive" role="alert">
+                    {t('device.unpairedByPeerDescription')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t('device.unpairedByPeerSince', {
+                      time: formatRelativeTime(unpairedByPeerAt, t, now),
+                    })}
+                  </p>
+                </div>
+              ) : (
+                /* `truncate` (not plain wrapping): in a narrow column the
                  relative-time string used to break over three lines and make
                  the card twice as tall as its own content. */
-              <p className="text-xs text-muted-foreground truncate">
-                {/*
+                <p className="text-xs text-muted-foreground truncate">
+                  {/*
                   #4084 — the later of `synced_at` (we pulled) and
                   `streamed_at` (they pulled from us), not `synced_at` alone. A
                   session is one-directional and #610 forbids the streamer
@@ -245,163 +248,164 @@ export function PeerListItem({
                   responder used to render "never synced" while syncing
                   perfectly.
                 */}
-                {t('device.lastSyncedAt', {
-                  time:
-                    lastActivityAt != null
-                      ? formatRelativeTime(lastActivityAt, t, now)
-                      : t('sidebar.lastSyncedNever'),
-                })}
-              </p>
-            )}
-            <PeerSyncProgress peerId={peer.peer_id} name={displayName} />
-            {peer.reset_count > 0 && (
-              <Badge tone="outline" className="mt-0.5 text-xs">
-                {t('device.resetCount', { count: peer.reset_count })}
-              </Badge>
-            )}
+                  {t('device.lastSyncedAt', {
+                    time:
+                      lastActivityAt != null
+                        ? formatRelativeTime(lastActivityAt, t, now)
+                        : t('sidebar.lastSyncedNever'),
+                  })}
+                </p>
+              )}
+              <PeerSyncProgress peerId={peer.peer_id} name={displayName} />
+              {peer.reset_count > 0 && (
+                <Badge tone="outline" className="mt-0.5 text-xs">
+                  {t('device.resetCount', { count: peer.reset_count })}
+                </Badge>
+              )}
+            </div>
           </div>
-        </div>
-        {/* The address line is a sibling of the name column, not a child of
+          {/* The address line is a sibling of the name column, not a child of
             it: its edit pencil inflates to 44×44 under `coarse:`, and
             inside the name column that width came straight out of the device
             name. `pl-7` (icon 1rem + gap 0.75rem) keeps it visually aligned
             under the name. */}
-        <div className="peer-address flex min-w-0 items-center gap-1 pl-7">
-          <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 text-xs text-muted-foreground truncate">
-            {peer.last_address ?? t('device.noAddress')}
-          </span>
-          <Popover
-            open={addrOpen}
-            sheetTitle={t('device.editAddressTitle')}
-            onOpenChange={(open) => {
-              setAddrOpen(open)
-              if (open) {
-                setAddrInput(peer.last_address ?? '')
-                setAddrSaveFailed(false)
-              }
-            }}
-          >
-            <PopoverTrigger asChild>
-              <IconButton
-                variant="ghost"
-                size="icon-xs"
-                className="peer-address-edit"
-                tooltip={editAddressLabel}
-                ariaLabel={editAddressLabel}
-              >
-                <Pencil />
-              </IconButton>
-            </PopoverTrigger>
-            <PopoverContent
-              className="w-64 max-w-[calc(100vw-2rem)] space-y-2"
-              align="start"
-              aria-label={t('device.editAddressPopoverLabel')}
-            >
-              <p className="text-xs font-medium">{t('device.editAddressTitle')}</p>
-              <Input
-                className="h-7 text-xs"
-                placeholder="192.168.1.100:5000"
-                value={addrInput}
-                onChange={(e) => {
-                  setAddrInput(e.target.value)
+          <div className="peer-address flex min-w-0 items-center gap-1 pl-7">
+            <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 text-xs text-muted-foreground truncate">
+              {peer.last_address ?? t('device.noAddress')}
+            </span>
+            <Popover
+              open={addrOpen}
+              sheetTitle={t('device.editAddressTitle')}
+              onOpenChange={(open) => {
+                setAddrOpen(open)
+                if (open) {
+                  setAddrInput(peer.last_address ?? '')
                   setAddrSaveFailed(false)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleSaveAddress()
-                  }
-                }}
-                aria-label={t('device.addressInputLabel')}
-                aria-invalid={addressErrorMessage != null}
-                aria-describedby={addressErrorMessage != null ? 'peer-address-error' : undefined}
-              />
-              {/* inline format validation. Disables Save and
+                }
+              }}
+            >
+              <PopoverTrigger asChild>
+                <IconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  className="peer-address-edit"
+                  tooltip={editAddressLabel}
+                  ariaLabel={editAddressLabel}
+                >
+                  <Pencil />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-64 max-w-[calc(100vw-2rem)] space-y-2"
+                align="start"
+                aria-label={t('device.editAddressPopoverLabel')}
+              >
+                <p className="text-xs font-medium">{t('device.editAddressTitle')}</p>
+                <Input
+                  className="h-7 text-xs"
+                  placeholder="192.168.1.100:5000"
+                  value={addrInput}
+                  onChange={(e) => {
+                    setAddrInput(e.target.value)
+                    setAddrSaveFailed(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleSaveAddress()
+                    }
+                  }}
+                  aria-label={t('device.addressInputLabel')}
+                  aria-invalid={addressErrorMessage != null}
+                  aria-describedby={addressErrorMessage != null ? 'peer-address-error' : undefined}
+                />
+                {/* inline format validation. Disables Save and
                     surfaces the format / port error before the user
                     has to round-trip through the backend. */}
-              {addressErrorMessage != null && (
-                <p id="peer-address-error" className="text-xs text-destructive" role="alert">
-                  {addressErrorMessage}
-                </p>
-              )}
-              {/* bumped from text-xs to text-xs (12px) so
+                {addressErrorMessage != null && (
+                  <p id="peer-address-error" className="text-xs text-destructive" role="alert">
+                    {addressErrorMessage}
+                  </p>
+                )}
+                {/* bumped from text-xs to text-xs (12px) so
                     the format example is legible at default zoom. */}
-              <p className="text-xs text-muted-foreground">{t('device.addressHint')}</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="peer-address-cancel flex-1"
-                  onClick={handleCancelAddress}
-                >
-                  {t('device.cancelAddressButton')}
-                </Button>
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={handleSaveAddress}
-                  disabled={!addrInput.trim() || addressError != null}
-                >
-                  {t('device.saveAddressButton')}
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+                <p className="text-xs text-muted-foreground">{t('device.addressHint')}</p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="peer-address-cancel flex-1"
+                    onClick={handleCancelAddress}
+                  >
+                    {t('device.cancelAddressButton')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={handleSaveAddress}
+                    disabled={!addrInput.trim() || addressError != null}
+                  >
+                    {t('device.saveAddressButton')}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
-      </div>
-      {/* Measured in a real browser: at a 360px viewport this card is only
+        {/* Measured in a real browser: at a 360px viewport this card is only
           230px wide (the 48px mobile rail + panel/card padding eat the rest),
           leaving ~196px of action area — while `Sync Now` + `Unpair` need
           264px side by side. So they stack full-width on mobile, as
-          `PairingEntryForm` does. They return to a row at `sm:` and up.
+          `PairingEntryForm` does. They return to a row with the card.
           NB: no `touch-target` here — its `min-width:44px` would replace the
           flex item's implicit `min-width:auto` and let a button shrink below
           its own `whitespace-nowrap` label. `size="sm"` already supplies the
           44px height via `coarse:h-(--touch-target)`. */}
-      <div
-        className="device-peer-actions flex w-full flex-col gap-2
-          sm:w-auto sm:shrink-0 sm:flex-row sm:items-center"
-      >
-        <Button
-          ref={syncNowRef}
-          variant="outline"
-          size="sm"
-          className="device-sync-btn w-full sm:w-auto"
-          onClick={() => onSyncNow(peer.peer_id)}
-          disabled={syncingPeerId === peer.peer_id || syncingAll}
-          aria-label={t('device.syncNowLabel', {
-            name: displayName,
-          })}
+        <div
+          className="device-peer-actions flex w-full flex-col gap-2
+          @2xl:w-auto @2xl:shrink-0 @2xl:flex-row @2xl:items-center"
         >
-          {syncingPeerId === peer.peer_id ? <Spinner /> : <RefreshCw />}
-          {t('device.syncNowButton')}
-        </Button>
-        {sessionRunning && (
+          <Button
+            ref={syncNowRef}
+            variant="outline"
+            size="sm"
+            className="device-sync-btn w-full @2xl:w-auto"
+            onClick={() => onSyncNow(peer.peer_id)}
+            disabled={syncingPeerId === peer.peer_id || syncingAll}
+            aria-label={t('device.syncNowLabel', {
+              name: displayName,
+            })}
+          >
+            {syncingPeerId === peer.peer_id ? <Spinner /> : <RefreshCw />}
+            {t('device.syncNowButton')}
+          </Button>
+          {sessionRunning && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="device-cancel-sync-btn w-full @2xl:w-auto"
+              onClick={() => void handleCancelSync()}
+              disabled={cancelling}
+              aria-label={t('device.cancelSyncLabel')}
+            >
+              {cancelling ? <Spinner /> : <X />}
+              {t('device.cancelSyncButton')}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
-            className="device-cancel-sync-btn w-full sm:w-auto"
-            onClick={() => void handleCancelSync()}
-            disabled={cancelling}
-            aria-label={t('device.cancelSyncLabel')}
+            className="device-unpair-btn w-full @2xl:w-auto"
+            onClick={() => onUnpair(peer.peer_id)}
+            aria-label={t('device.unpairDeviceLabel', {
+              name: displayName,
+            })}
           >
-            {cancelling ? <Spinner /> : <X />}
-            {t('device.cancelSyncButton')}
+            <Unplug />
+            {t('device.unpairButton')}
           </Button>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="device-unpair-btn w-full sm:w-auto"
-          onClick={() => onUnpair(peer.peer_id)}
-          aria-label={t('device.unpairDeviceLabel', {
-            name: displayName,
-          })}
-        >
-          <Unplug />
-          {t('device.unpairButton')}
-        </Button>
+        </div>
       </div>
     </div>
   )

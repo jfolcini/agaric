@@ -1,0 +1,240 @@
+/**
+ * Text typed into a block whose save fails is kept, whichever way the block or
+ * the page is left: it stays on screen marked "Not saved", a draft row holds it
+ * for start-up recovery, and it is saved once the backend answers again.
+ */
+
+import type { Page } from '@playwright/test'
+
+import {
+  clearConsoleErrors,
+  expect,
+  focusBlockById,
+  getConsoleErrors,
+  ipc,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
+import {
+  type SeededPage,
+  backendBlocks,
+  caret,
+  modeSwitch,
+  openInPageMode,
+  seedPage,
+  shownBlocks,
+} from './page-mode'
+
+const TITLE = 'Unsaved text'
+const TYPED = 'beta typed'
+const NOT_SAVED = /This block could not be saved\. Your text stays in it/
+
+interface RefusingWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __editsAnswer?: boolean
+}
+
+/** `edit_block` fails, as on a failing disk, until `answerEdits`. */
+async function refuseEdits(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as RefusingWindow
+    const { invoke } = w.__TAURI_INTERNALS__
+    w.__TAURI_INTERNALS__.invoke = (cmd, args, opts) =>
+      cmd === 'edit_block' && !w.__editsAnswer
+        ? Promise.reject({ kind: 'database', message: 'disk I/O error' })
+        : invoke(cmd, args, opts)
+  })
+}
+
+const answerEdits = (page: Page) =>
+  page.evaluate(() => {
+    ;(window as unknown as RefusingWindow).__editsAnswer = true
+  })
+
+/** The draft rows, as start-up recovery reads them. */
+async function drafts(page: Page): Promise<Array<{ block_id: string; content: string }>> {
+  const rows = await ipc<Array<{ block_id: string; content: string }>>(page, 'list_drafts', {})
+  return rows.map(({ block_id, content }) => ({ block_id, content }))
+}
+
+/** What the backend holds for block `id`. */
+async function backendText(
+  page: Page,
+  seeded: SeededPage,
+  id: string,
+): Promise<string | undefined> {
+  return (await backendBlocks(page, seeded.pageId)).find((b) => b.id === id)?.text
+}
+
+const row = (page: Page, id: string) =>
+  page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+
+/** The second block shows the typed text, marked as not saved. */
+async function expectKeptInBlock(page: Page, id: string): Promise<void> {
+  await expect(row(page, id)).toContainText(TYPED)
+  await expect(row(page, id).getByTestId('block-not-saved')).toHaveText('Not saved')
+}
+
+/** A draft holds the typed text, and the backend still holds the old one. */
+async function expectDrafted(page: Page, seeded: SeededPage, id: string): Promise<void> {
+  await expect.poll(() => drafts(page)).toEqual([{ block_id: id, content: TYPED }])
+  expect(await backendText(page, seeded, id)).toBe('beta')
+}
+
+/** The refused saves are the only errors logged; the suite's gate fails on any other. */
+function expectOnlyRefusedSaves(page: Page): void {
+  expect(getConsoleErrors(page).filter((e) => !e.includes('disk I/O error'))).toEqual([])
+  clearConsoleErrors(page)
+}
+
+/** Once the backend answers, leaving the page saves the text and drops the draft. */
+async function expectSavedOnLeave(page: Page, seeded: SeededPage, id: string): Promise<void> {
+  expectOnlyRefusedSaves(page)
+  await answerEdits(page)
+  await navigateToView(page, 'Tags')
+  await expect.poll(() => backendText(page, seeded, id)).toBe(TYPED)
+  await expect.poll(() => drafts(page)).toEqual([])
+
+  await openPage(page, TITLE)
+  await expect(row(page, id)).toContainText(TYPED)
+  await expect(page.getByTestId('block-not-saved')).toHaveCount(0)
+}
+
+/** Ways of leaving a block that leave it on screen. */
+const IN_PLACE: ReadonlyArray<
+  readonly [string, (page: Page, seeded: SeededPage) => Promise<void>]
+> = [
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['Enter', (page) => page.keyboard.press('Enter')],
+  ['the arrow to the next block', (page) => page.keyboard.press('ArrowDown')],
+  ['Tab', (page) => page.keyboard.press('Tab')],
+  [
+    'a click on another block',
+    (page, seeded) =>
+      page.locator(`[data-testid="block-static"][data-block-id="${seeded.ids[2]}"]`).click(),
+  ],
+  [
+    'a click on empty space',
+    async (page) => {
+      // Below the page's last block.
+      const box = await page.getByTestId('view-transition-wrapper').boundingBox()
+      if (box === null) throw new Error('the page pane is not shown')
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height - 24)
+    },
+  ],
+]
+
+test.describe('typed text a save could not write is kept @editor @pages', () => {
+  let seeded: SeededPage
+  let id: string
+
+  /** Type into the second block while the backend refuses its saves. */
+  async function typeUnsaved(page: Page): Promise<void> {
+    await focusBlockById(page, id)
+    await page.keyboard.press('Control+End')
+    await refuseEdits(page)
+    await page.keyboard.type(' typed')
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    seeded = await seedPage(page, TITLE, [
+      [0, 'alpha'],
+      [0, 'beta'],
+      [0, 'gamma'],
+    ])
+    id = seeded.ids[1] as string
+  })
+
+  for (const [way, leave] of IN_PLACE) {
+    test(`a block left with ${way}`, async ({ page }) => {
+      await openPage(page, TITLE)
+      await typeUnsaved(page)
+
+      await leave(page, seeded)
+
+      await expect(page.getByText(NOT_SAVED)).toBeVisible()
+      await expectDrafted(page, seeded, id)
+      await expectKeptInBlock(page, id)
+      await expectSavedOnLeave(page, seeded, id)
+    })
+  }
+
+  test('a block left by changing view, and the page opened again', async ({ page }) => {
+    await openPage(page, TITLE)
+    await typeUnsaved(page)
+
+    await navigateToView(page, 'Tags')
+
+    await expectDrafted(page, seeded, id)
+    await openPage(page, TITLE)
+    await expectKeptInBlock(page, id)
+    await expectSavedOnLeave(page, seeded, id)
+  })
+
+  test('a block left by switching the page to page mode', async ({ page }) => {
+    await openPage(page, TITLE)
+    await typeUnsaved(page)
+
+    await modeSwitch(page, 'Page').click()
+
+    await expectDrafted(page, seeded, id)
+    await expect.poll(async () => (await shownBlocks(page))[1]?.text).toBe(TYPED)
+    await expectSavedOnLeave(page, seeded, id)
+  })
+
+  test(
+    'a block left with Escape, then the app closed: start-up writes the text',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      await openPage(page, TITLE)
+      await typeUnsaved(page)
+      await page.keyboard.press('Escape')
+      await expectDrafted(page, seeded, id)
+
+      expectOnlyRefusedSaves(page)
+      await page.reload()
+      await waitForBoot(page)
+
+      await expect.poll(() => backendText(page, seeded, id)).toBe(TYPED)
+      expect(await drafts(page)).toEqual([])
+    },
+  )
+
+  test('page mode: the page left while its save still fails', async ({ page }) => {
+    await openInPageMode(page, TITLE, 3)
+    await refuseEdits(page)
+    await caret(page, 1, 'end')
+    await page.keyboard.type(' typed')
+    await expect(page.getByText(/could not be saved yet\. Your text is kept/)).toBeVisible()
+
+    await navigateToView(page, 'Tags')
+
+    await expectDrafted(page, seeded, id)
+    // The page opens in block mode, which shows the text the draft holds.
+    await openPage(page, TITLE)
+    await expectKeptInBlock(page, id)
+    await expectSavedOnLeave(page, seeded, id)
+  })
+
+  test(
+    'page mode: the app closed while its save still fails: start-up writes the text',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      await openInPageMode(page, TITLE, 3)
+      await refuseEdits(page)
+      await caret(page, 1, 'end')
+      await page.keyboard.type(' typed')
+      await expectDrafted(page, seeded, id)
+
+      expectOnlyRefusedSaves(page)
+      await page.reload()
+      await waitForBoot(page)
+
+      await expect.poll(() => backendText(page, seeded, id)).toBe(TYPED)
+      expect(await drafts(page)).toEqual([])
+    },
+  )
+})

@@ -245,6 +245,7 @@ const REAL_BACKEND_SPECS = [
   'typing-popups-stay-still.spec.ts',
   'undo-redo-blocks.spec.ts',
   'unlinked-references.spec.ts',
+  'unsaved-text-kept.spec.ts',
   'voice-typing.spec.ts',
   'week-cross-day-clipboard.spec.ts',
 ]

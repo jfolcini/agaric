@@ -161,6 +161,7 @@ impl RecoveryReport {
             degraded: self.replay_failed(),
             replay_errors: self.replay_errors.clone(),
             sync_quarantined_this_boot: self.sync_inbox_quarantined,
+            restore_given_up: None,
         }
     }
 }
@@ -196,6 +197,19 @@ pub struct RecoveryStatus {
     /// the boot that quarantined something, not on every boot with a standing
     /// backlog, because nothing can delete a quarantined delta.
     pub sync_quarantined_this_boot: u64,
+    /// The daily-snapshot restore this boot gave up, with the vault unchanged.
+    /// Replay knows nothing of it: the app's boot sets it, so the person who
+    /// pressed Restore is told once why the notes are the old ones.
+    pub restore_given_up: Option<RestoreGivenUp>,
+}
+
+/// A daily-snapshot restore that boot gave up before the vault moved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct RestoreGivenUp {
+    /// The error that stopped it, in its own words.
+    pub reason: String,
+    /// The path of the snapshot that was to be restored.
+    pub snapshot: String,
 }
 
 /// Managed-state holder for the boot [`RecoveryStatus`].
