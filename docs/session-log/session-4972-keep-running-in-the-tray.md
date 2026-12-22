@@ -27,3 +27,5 @@ The issue's main trap was the Linux library: `libappindicator-sys` panics when n
 - Fixed: after a failed write the switch showed the opposite of what was asked, not what is stored. Seen red both ways in `useTray.test.ts` and `KeepRunningRow.test.tsx`.
 - Fixed: a PR that changes only the tray files did not run the real-binary spec (`scripts/classify-changes.sh`, `scripts/lib/e2e-areas.sh`).
 - Noted: the frontend mutations above are counted, not listed; the reviewer repeated five of its own choice.
+
+**In the way of merging**: npm published a sixth `domutils` 3.x advisory (GHSA-67qx-9g9r-35qr) after #7639 had waived five, and the audit stops a PR that changes a dependency manifest. Its `.nsprc` entry is in this PR.

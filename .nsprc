@@ -33,5 +33,10 @@
     "active": true,
     "notes": "GHSA-pvqx-4ghw-x6gp - domutils quadratic time in compareDocumentPosition() and uniqueSort() on deeply nested nodes (moderate), affected range >=1.5.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
     "expiry": "2027-03-22"
+  },
+  "GHSA-67qx-9g9r-35qr": {
+    "active": true,
+    "notes": "GHSA-67qx-9g9r-35qr - domutils memory exhaustion in getFeed() on feeds with items nested in items (high), affected range >=2.8.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. Nothing installed calls getFeed() except htmlparser2's parseFeed(), which nothing installed calls, so no feed is ever parsed. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
   }
 }
