@@ -5448,8 +5448,9 @@ reason_key: string | null } |
  */
 { type: "local_text_kept"; page_titles: string[] } | 
 /**
- *  A session that imported and then failed: what it changed is in, and no
- *  [`Self::Complete`] follows to say so. For the backend's listeners
+ *  A session whose exchange imported and then did not complete (it failed,
+ *  or fell back to a snapshot catch-up): what it changed is in, and no
+ *  [`Self::Complete`] names it. For the backend's listeners
  *  ([`Self::imported`]); open views hear through `blocks:changed`.
  */
 { type: "imported_before_failing"; remote_device_id: string; changed_page_ids: string[]; 
