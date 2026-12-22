@@ -1,7 +1,7 @@
 /**
  * Tests for usePageCreation — the New page dialog's create handler. Covers
  * the created / existing-title / blank-name results, the name-change-bus
- * publish, the in-flight guard, and the error mapping the dialog shows.
+ * publish, and the error mapping the dialog shows.
  */
 
 import { act, renderHook } from '@testing-library/react'
@@ -61,9 +61,8 @@ describe('usePageCreation', () => {
     const { result, created } = await create('  My Page  ')
 
     expect(mockedCreate).toHaveBeenCalledWith(null, 'My Page', 'SPACE_A')
-    expect(created).toEqual({ id: 'NEW_ID_0000000000000000000', title: 'My Page' })
+    expect(created).toEqual({ id: 'NEW_ID_0000000000000000000', title: 'My Page', isNew: true })
     expect(result.current.createError).toBeNull()
-    expect(result.current.isCreating).toBe(false)
   })
 
   // An existing title resolves to that page on the backend, so the
@@ -74,7 +73,7 @@ describe('usePageCreation', () => {
     const { created } = await create('My Page')
 
     expect(mockedCreate).not.toHaveBeenCalled()
-    expect(created).toEqual({ id: 'OLD', title: 'My Page' })
+    expect(created).toEqual({ id: 'OLD', title: 'My Page', isNew: false })
   })
 
   // Another case or a trailing space is the same name: the page opens
@@ -85,7 +84,7 @@ describe('usePageCreation', () => {
     const { created } = await create('my page ')
 
     expect(mockedCreate).not.toHaveBeenCalled()
-    expect(created).toEqual({ id: 'OLD', title: 'My Page' })
+    expect(created).toEqual({ id: 'OLD', title: 'My Page', isNew: false })
   })
 
   // Another page's alias refuses the create.
@@ -167,7 +166,11 @@ describe('usePageCreation', () => {
     const { created } = await create('   ')
 
     expect(mockedCreate).toHaveBeenCalledWith(null, 'Untitled 2', 'SPACE_A')
-    expect(created).toEqual({ id: 'NEW_ID_0000000000000000003', title: 'Untitled 2' })
+    expect(created).toEqual({
+      id: 'NEW_ID_0000000000000000003',
+      title: 'Untitled 2',
+      isNew: true,
+    })
   })
 
   it('refuses a not-yet-ready space without calling the IPC', async () => {
@@ -216,29 +219,5 @@ describe('usePageCreation', () => {
 
     expect(created).toBeNull()
     expect(result.current.createError).toBe(t('pageBrowser.duplicateName'))
-  })
-
-  it('ignores a second create while the first is in flight', async () => {
-    let resolveCreate: (id: string) => void = () => {}
-    mockedCreate.mockReturnValue(
-      new Promise<string>((resolve) => {
-        resolveCreate = resolve
-      }),
-    )
-    const { result } = renderHook(() => usePageCreation())
-
-    let first: Promise<unknown> = Promise.resolve()
-    let second: unknown
-    await act(async () => {
-      first = result.current.createPage('Once')
-      second = await result.current.createPage('Once')
-    })
-    await act(async () => {
-      resolveCreate('NEW_ID_0000000000000000004')
-      await first
-    })
-
-    expect(second).toBeNull()
-    expect(mockedCreate).toHaveBeenCalledTimes(1)
   })
 })

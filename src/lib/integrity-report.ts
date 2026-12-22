@@ -2,11 +2,13 @@
  * The integrity report in plain words.
  *
  * The backend names each divergence by its internal artefact,
- * `table.column`. This module sorts those into the two kinds the user acts on
+ * `table.column`. This module sorts those into the kinds the user acts on
  * differently, and names each table and its problem through i18n keys:
  *
- * - **rebuildable** — every artefact outside `engine.*`: a cache the app
- *   derives from the notes, which a rebuild rewrites and loses nothing by;
+ * - **rebuildable** — a cache the app derives from the notes, which a rebuild
+ *   rewrites and loses nothing by;
+ * - **records** — `attachment_blobs.*` and `spaces.*`: tables the app writes
+ *   as it works, which no rebuild step writes;
  * - **engine** — `engine.*`: the database and the sync engine hold different
  *   rows, which no rebuild repairs;
  * - **ids** — `blocks.id_form`: blocks stored under an id `BlockId` would
@@ -18,7 +20,7 @@
 
 import type { ArtefactDivergences, ReconciliationReport } from '@/lib/bindings'
 
-export type IntegrityKind = 'rebuildable' | 'engine' | 'ids'
+export type IntegrityKind = 'rebuildable' | 'records' | 'engine' | 'ids'
 
 export interface IntegrityGroup {
   kind: IntegrityKind
@@ -29,6 +31,7 @@ export interface IntegrityGroup {
 
 const ENGINE_PREFIX = 'engine.'
 const ID_FORM = 'blocks.id_form'
+const RECORD_TABLES: ReadonlySet<string> = new Set(['attachment_blobs', 'spaces'])
 
 /** The table segment of each artefact, keyed to its `integrity.table.*` id. */
 const TABLE_IDS: Readonly<Record<string, string>> = {
@@ -67,6 +70,11 @@ export const GROUP_KEYS: Readonly<
     detail: 'integrity.groupRebuildableDetail',
     action: 'integrity.groupRebuildableAction',
   },
+  records: {
+    title: 'integrity.groupRecordsTitle',
+    detail: 'integrity.groupRecordsDetail',
+    action: 'integrity.groupRecordsAction',
+  },
   engine: {
     title: 'integrity.groupEngineTitle',
     detail: 'integrity.groupEngineDetail',
@@ -81,7 +89,8 @@ export const GROUP_KEYS: Readonly<
 
 export function divergenceKind(artefact: string): IntegrityKind {
   if (artefact === ID_FORM) return 'ids'
-  return artefact.startsWith(ENGINE_PREFIX) ? 'engine' : 'rebuildable'
+  if (artefact.startsWith(ENGINE_PREFIX)) return 'engine'
+  return RECORD_TABLES.has(segments(artefact)[0]) ? 'records' : 'rebuildable'
 }
 
 /** `[table, column]` of an artefact, the engine prefix dropped. */
@@ -113,12 +122,12 @@ export function problemId(artefact: string): string {
   return 'values'
 }
 
-/** The report's artefacts by kind, rebuildable first, then the engine, then
- *  ids; a kind with no rows is absent. Order within a kind is the backend's,
+/** The report's artefacts by kind, rebuildable first, then the records, the
+ *  engine and ids; a kind with no rows is absent. Order within a kind is the backend's,
  *  root cause first. */
 export function groupByKind(report: ReconciliationReport): IntegrityGroup[] {
   const groups: IntegrityGroup[] = []
-  for (const kind of ['rebuildable', 'engine', 'ids'] as const) {
+  for (const kind of ['rebuildable', 'records', 'engine', 'ids'] as const) {
     const artefacts = report.artefacts.filter((a) => divergenceKind(a.artefact) === kind)
     if (artefacts.length === 0) continue
     groups.push({ kind, artefacts, rows: artefacts.reduce((sum, a) => sum + a.count, 0) })

@@ -51,7 +51,9 @@ pub async fn apply_set_property_def_via_loro(
 }
 
 /// Apply `RenamePropertyKey` through `p.space_id`'s engine, then project it to
-/// SQL. No value changes type: the definition moves with them.
+/// SQL. No value changes type: the definition moves with them. A block keeps
+/// its `new_key` value only where SQL shows one (`visible_holders`), the
+/// projection's rule, so the two move the same blocks.
 pub async fn apply_rename_property_key_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -59,6 +61,7 @@ pub async fn apply_rename_property_key_via_loro(
     p: &RenamePropertyKeyPayload,
 ) -> Result<(), AppError> {
     let space_id = p.space_id.as_str();
+    let shown = crate::loro::projection::visible_holders(conn, space_id, &p.new_key).await?;
     {
         let mut guard = state.registry.for_space_recording(
             &agaric_store::space::SpaceId::from_trusted(space_id),
@@ -67,7 +70,7 @@ pub async fn apply_rename_property_key_via_loro(
         )?;
         guard
             .engine_mut()
-            .apply_rename_property_key(&p.old_key, &p.new_key)?;
+            .apply_rename_property_key_shown(&p.old_key, &p.new_key, &shown)?;
     }
     crate::loro::projection::project_rename_property_key_to_sql(
         conn, space_id, &p.old_key, &p.new_key,
@@ -238,6 +241,100 @@ mod tests {
             (None, Some("2026-01-05".into())),
             "the unwritten value moved to value_date"
         );
+    }
+
+    /// SQL shows no row for a ref whose target was purged, while the engine
+    /// still holds the id. A rename onto that key moves the block's value in
+    /// both; a block SQL shows holding the new key keeps both values in both.
+    #[tokio::test]
+    async fn a_key_rename_moves_the_same_blocks_in_the_engine_and_sql() {
+        const HOLDS_BOTH: &str = "01HZ0000000000000000000BX2";
+        const PURGED: &str = "01HZ0000000000000000000GNE";
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
+            "INSERT INTO spaces (id) VALUES (?1)",
+            "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+             VALUES (?1, 'project', 'text', '2026-01-01T00:00:00.000Z')",
+        ] {
+            sqlx::query(sql).bind(SPACE).execute(&pool).await.unwrap();
+        }
+        let state = LoroState::new();
+        for (block, project, area_row) in [(BLOCK, "p1", None), (HOLDS_BOTH, "p2", Some("kept"))] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+                 VALUES (?1, 'page', 'X', ?1, ?2)",
+            )
+            .bind(block)
+            .bind(SPACE)
+            .execute(&pool)
+            .await
+            .unwrap();
+            for (key, value) in [("project", Some(project)), ("area", area_row)] {
+                let Some(value) = value else { continue };
+                sqlx::query(
+                    "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, ?, ?)",
+                )
+                .bind(block)
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+            let mut guard = state
+                .registry
+                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .unwrap();
+            let engine = guard.engine_mut();
+            engine
+                .apply_create_block(block, "page", "X", None, 0)
+                .unwrap();
+            engine
+                .apply_set_property(block, "project", Some(project))
+                .unwrap();
+            engine
+                .apply_set_property(block, "area", Some(area_row.unwrap_or(PURGED)))
+                .unwrap();
+        }
+        let rename = RenamePropertyKeyPayload {
+            space_id: BlockId::from_trusted(SPACE),
+            old_key: "project".into(),
+            new_key: "area".into(),
+        };
+
+        let mut conn = pool.acquire().await.unwrap();
+        apply_rename_property_key_via_loro(&mut conn, &state, DEV, &rename)
+            .await
+            .unwrap();
+
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT block_id, key, value_text FROM block_properties ORDER BY block_id, key",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        let mut guard = state
+            .registry
+            .for_space(&SpaceId::from_trusted(SPACE), DEV)
+            .unwrap();
+        let mut held = Vec::new();
+        for key in ["area", "project"] {
+            for (block, value) in guard.engine_mut().read_property_holders(key).unwrap() {
+                held.push((block, key.to_owned(), value.as_legacy_string().unwrap()));
+            }
+        }
+        held.sort();
+        assert_eq!(
+            rows,
+            vec![
+                (BLOCK.to_owned(), "area".to_owned(), "p1".to_owned()),
+                (HOLDS_BOTH.to_owned(), "area".to_owned(), "kept".to_owned()),
+                (HOLDS_BOTH.to_owned(), "project".to_owned(), "p2".to_owned()),
+            ],
+            "SQL moves the block with no row under the new key"
+        );
+        assert_eq!(held, rows, "the engine holds what SQL shows");
     }
 
     /// #5841 S4 — the rename reaches the space's rows, the Trash's included,

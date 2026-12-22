@@ -595,6 +595,14 @@ export const common: Record<string, string> = {
     'La base de datos de tus notas y el motor de sincronización tienen versiones distintas de estas filas. Una reconstrucción no lo soluciona, y sincronizar puede propagar cualquiera de las dos versiones.',
   'integrity.groupEngineAction':
     'Copia el informe y notifica el error antes de volver a sincronizar.',
+  'integrity.summaryRecords_one':
+    '{{count}} registro de tus archivos adjuntos o espacios no coincide con tus notas (una reconstrucción no lo soluciona).',
+  'integrity.summaryRecords_other':
+    '{{count}} registros de tus archivos adjuntos o espacios no coinciden con tus notas (una reconstrucción no lo soluciona).',
+  'integrity.groupRecordsTitle': 'Registros que una reconstrucción no reescribe',
+  'integrity.groupRecordsDetail':
+    'La aplicación escribe su registro de archivos adjuntos y su lista de espacios mientras trabajas, en lugar de construirlos a partir de tus notas, y estas filas ya no coinciden con tus notas. Reconstruir las cachés no las reescribe.',
+  'integrity.groupRecordsAction': 'Copia el informe y notifica el error.',
   'integrity.summaryIds_one':
     '{{count}} bloque tiene un ID con un formato no estándar (las acciones masivas de la papelera lo omiten).',
   'integrity.summaryIds_other':

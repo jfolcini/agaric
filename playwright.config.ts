@@ -133,6 +133,7 @@ const REAL_BACKEND_SPECS = [
   'navigation-history.spec.ts',
   'nested-tags.spec.ts',
   'new-page-dialog.spec.ts',
+  'new-page-from-template.spec.ts',
   'outgoing-links.spec.ts',
   'page-alias-add.spec.ts',
   'page-kebab.spec.ts',

@@ -1,16 +1,16 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
+  "query": "SELECT value_text FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
   "describe": {
     "columns": [
       {
-        "name": "value_ref",
+        "name": "value_text",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "block_properties",
-            "name": "value_ref"
+            "name": "value_text"
           }
         }
       }
@@ -22,5 +22,5 @@
       true
     ]
   },
-  "hash": "3b60605e94ab355c10cea66a0c5dc04d659fc53c287d4373fe49e8618b98309c"
+  "hash": "09c08cecfb1bad1f725d638e5f19b374a25604e92b418168da5511ef146b9381"
 }
