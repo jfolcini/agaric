@@ -961,6 +961,27 @@ describe('PageModeEditor', () => {
     })
   })
 
+  it('keeps a block a peer moved under one deleted here, the move’s reload not here yet', async () => {
+    const { pageId, ids } = seedPage(['first', 'second', 'third'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    dispatch('move_block', { blockId: ids[2], newParentId: ids[1], newIndex: 0 })
+    act(() => {
+      editor.view.dispatch(editor.state.tr.delete(at(editor, 1, 0) - 2, at(editor, 2, 0) - 2))
+    })
+
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(backendPage(pageId)).toEqual([
+      [ids[0], 'first'],
+      [ids[2], 'third'],
+    ])
+    expect((dispatch('get_block', { blockId: ids[2] }) as BlockRow).parent_id).toBe(pageId)
+    expect(docTexts(editor)).toEqual(['first', 'third'])
+  })
+
   it('brings in a peer’s change whose reload the read for an embed of this page overtook', async () => {
     const { pageId, ids } = seedPage(['first', 'second', 'third'])
     dispatch('edit_block', { blockId: ids[1], toText: `{{embed ((${ids[0]}))}}` })

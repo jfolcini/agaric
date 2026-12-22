@@ -257,6 +257,7 @@ function mockPage(rows: readonly Row[]): MockPage {
           return { deletedAt: deleted.deleted_at, refs: deleted.op_refs }
         }),
       tree: () => answer(() => tree()),
+      liveRows: () => answer(() => tree()),
     },
   }
 }
@@ -407,7 +408,13 @@ const B2 = blockId(2)
  * And a task marker typed in a bullet block, or in the bullet block Enter made:
  * the task's commit takes the list style off, and the page brought in
  * after it shows none. And a block a peer created before an undo's restore
- * read the page, brought in after it: the next save deleted it.
+ * read the page, brought in after it: the next save deleted it. And a block a
+ * peer moved under one a join here then deleted, before the reload brought the
+ * move in: the delete took it along. And a task marker typed in a block a peer
+ * edited, the edit brought in late: this run expected a task of a marker the
+ * backend had put the peer's text before. And an undo's restore that brought
+ * back, with the block, one a peer had created under it: the editor reads the
+ * page after a restore, and this run did not.
  */
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
@@ -569,6 +576,68 @@ const EXAMPLES: Array<
         failures: null,
         late: true,
       },
+    ],
+  ],
+  [
+    [
+      [B1, 0, ''],
+      [B2, 0, ''],
+      [blockId(3), 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'backspace', block: 2 },
+        peer: { kind: 'move', block: 0, parent: 1, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'listBackspace', block: 0 }, peer: null, failures: null },
+    ],
+  ],
+  [
+    [
+      [B1, 0, ''],
+      [B2, 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'taskMarker', block: 0, marker: ['[ ] ', 'TODO'], to: 0 },
+        peer: { kind: 'edit', block: 0, text: 'peer ' },
+        failures: null,
+        late: true,
+      },
+    ],
+  ],
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'backspace', block: 1 },
+        peer: { kind: 'create', parent: 2, at: 0, text: 'peer ' },
+        failures: null,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'backspace', block: 1 },
+        peer: { kind: 'create', parent: 2, at: 0, text: 'peer ' },
+        failures: null,
+        late: true,
+      },
+      // The restore is the save's first command, which this lets through.
+      { action: { kind: 'undo' }, peer: null, failures: 2 },
     ],
   ],
 ]
@@ -909,6 +978,21 @@ function peerChange(
     }
   }
   return mark
+}
+
+/**
+ * Expect no task of the marker `acted` typed when `peer`, about to be made and brought in late,
+ * edits its block: the save rebases what was typed on an edit it did not know of, and the backend
+ * may put the peer's text first. A marker that starts the block no longer makes no task.
+ */
+function expectNoTaskOfAnEditedBlock(
+  page: MockPage,
+  peer: PeerChange | null,
+  acted: Acted | null,
+): void {
+  if (peer?.kind !== 'edit' || acted?.task === undefined) return
+  const rows = page.rows()
+  if (rows[peer.block % rows.length]?.id === acted.tagged) delete acted.task
 }
 
 /**
@@ -1318,6 +1402,7 @@ describe('page mode against the mock backend', () => {
             // of it back to the text last saved leaves the peer's in the backend alone until the
             // next reload. Holding makes that wait long; it is no part of what a hold does.
             const changed = peer !== null && (peer.kind !== 'edit' || !(held || refusing))
+            if (late) expectNoTaskOfAnEditedBlock(page, changed ? peer : null, acted)
             const made = changed
               ? peerChange(page, ed, save, peer, action.kind === 'type', nextPeerId)
               : null
@@ -1339,6 +1424,9 @@ describe('page mode against the mock backend', () => {
               const liveBefore = new Set(page.live().map(([id]) => id))
               const saved = await savePage(ed.state.doc, save, page.api)
               expectShownKept(ed, page, liveBefore)
+              // As the editor does after a save that restored, which can bring back with the
+              // block one a peer created under it: read the page and bring it in.
+              if (saved.restored) applyRemote(ed.view, save, page.rows(), mintKept)
               return saved
             }
             page.refuseCreates(refusing)
