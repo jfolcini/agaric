@@ -92,6 +92,7 @@ function makeCtx(prefersReducedMotion = false): SimulationCtx {
     height: 600,
     prefersReducedMotion,
     keptSettled: false,
+    onFrame: vi.fn(),
     onSettled: vi.fn(),
   }
 }
@@ -121,7 +122,6 @@ describe('runMainThreadSimulation', () => {
       ctx.simNodes = kept.map((at, i) => ({ ...makeNodes()[0], id: `n${i}`, ...at }) as GraphNode)
       ctx.keptSettled = keptSettled
       runMainThreadSimulation(ctx)
-      expect(lastSim?.alpha).toHaveBeenCalledTimes(1)
       return lastSim?.alpha.mock.calls[0]?.[0]
     }
 

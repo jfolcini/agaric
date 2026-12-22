@@ -17,6 +17,9 @@
  *    inserts a newline (the textarea is the obvious affordance for
  *    multi-line capture). Escape dismisses via Radix's built-in
  *    onOpenChange; we don't bind it explicitly.
+ *  - Escape, the × and a press outside keep the text for the next open, as
+ *    any of them can be an accident; a capture and *Cancel* clear it. The
+ *    text lives in this component, so its parent keeps it mounted.
  *  - Empty / whitespace-only submissions are blocked by the disabled
  *    `t('quickCapture.saveButton')` button; submitting an empty textarea via Cmd+Enter is a
  *    no-op (matches the disabled-button semantics).
@@ -66,12 +69,12 @@ interface QuickCaptureDialogProps {
 
 /**
  * The field once a link's text arrives: below what the user typed, never over it.
- * A launch URL delivered twice (the live event and the `getCurrent()` backfill) would
- * add its text twice; that has not been seen, so nothing dedupes it.
+ * The same link again, after its text was left in a closed dialog, adds nothing.
  */
 function withLinkText(typed: string, linkText: string): string {
   if (linkText.length === 0) return typed
   if (typed.trim().length === 0) return linkText
+  if (typed === linkText || typed.endsWith(`\n${linkText}`)) return typed
   return `${typed}\n${linkText}`
 }
 
@@ -88,23 +91,20 @@ export function QuickCaptureDialog({
   // `QuickCaptureRow` hides it there), and is pressed on a keyboard.
   const showShortcut = useKeyboardHints() && !isMobilePlatform()
 
-  // Reset content + autofocus the textarea each time the dialog opens.
-  // Without the explicit reset, content from a previous capture session
-  // would linger in the input on the next hotkey activation.
   useEffect(() => {
     if (open) {
-      // oxlint-disable-next-line react/set-state-in-effect -- each re-open starts from an empty textarea; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
-      setContent('')
       // Defer to the next microtask so Radix has time to portal-mount
       // the dialog content; otherwise `.focus()` would target a node
       // that's about to be replaced.
       queueMicrotask(() => {
-        textareaRef.current?.focus()
+        const field = textareaRef.current
+        field?.focus()
+        // A freshly mounted field puts the caret before the text it holds.
+        field?.setSelectionRange(field.value.length, field.value.length)
       })
     }
   }, [open])
 
-  // Declared after the reset above, so a link that opens the dialog lands in the emptied field.
   useEffect(() => {
     if (prefill === null) return
     // oxlint-disable-next-line react/set-state-in-effect -- the link's text merges into the user's edits, which a derive from props would discard
@@ -131,6 +131,7 @@ export function QuickCaptureDialog({
       // An out-of-band write: its op shifts the page's positional undo, so re-anchor too.
       reloadChangedPageStores(row.page_id == null ? undefined : [row.page_id])
       notify.success(t('quickCapture.successToast'))
+      setContent('')
       onOpenChange(false)
     } catch (err) {
       logger.error(
@@ -197,7 +198,10 @@ export function QuickCaptureDialog({
         <Footer>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              setContent('')
+              onOpenChange(false)
+            }}
             disabled={submitting}
             data-testid="quick-capture-cancel"
           >

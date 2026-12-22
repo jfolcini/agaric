@@ -30,6 +30,7 @@ import {
 } from '@/lib/property-save-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { isClosedTaskState } from '@/lib/task-states'
 import { emitEvent } from '@/lib/tauri-mock/events'
 import { blocksHandlers, paginateKeyset } from '@/lib/tauri-mock/handlers/blocks'
 import {
@@ -380,8 +381,6 @@ function dateOf(block: Record<string, unknown>): string | null {
 const isOpenTask = (block: Record<string, unknown>): boolean =>
   block['todo_state'] === 'TODO' || block['todo_state'] === 'DOING'
 
-const CLOSED_STATES: ReadonlySet<unknown> = new Set(['DONE', 'CANCELLED'])
-
 /** `series_has_open_task_on`: whether the series of `blockId` has an open task on `date`. */
 function seriesHasOpenTaskOn(blockId: string, date: string | null): boolean {
   const originId = seriesOrigin(blockId)
@@ -403,7 +402,7 @@ function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
     (b) =>
       (b['id'] as string) > id &&
       properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
-      (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
+      (b['deleted_at'] == null || isClosedTaskState(b['todo_state'] as string | null)),
   )
 }
 
@@ -1293,6 +1292,7 @@ export const propertiesHandlers = {
       const sources: Record<string, number> = {}
       for (const b of blocks.values()) {
         if (b['deleted_at'] as string | null) continue
+        if (isClosedTaskState(b['todo_state'] as string | null)) continue
         if (ownerSpaceOf(b) !== spaceId) continue
         // ONE source per (date, block): `agenda_cache`'s PK is
         // `(date, block_id)` and `column:due_date` outranks `column:scheduled_date`

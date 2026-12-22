@@ -17,7 +17,6 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import {
   expect,
-  expect44,
   ipc,
   navigateToView,
   openPage,
@@ -75,6 +74,22 @@ async function box(el: Locator): Promise<{ x: number; y: number; width: number; 
   const b = await el.boundingBox()
   if (!b) throw new Error('element has no layout box')
   return b
+}
+
+/** Whether a tap at each edge of `el`'s `touch-hit-below` area, or just above it, reaches `el`. */
+function hitsBelow(el: Locator): Promise<Record<'left' | 'right' | 'bottom' | 'above', boolean>> {
+  return el.evaluate((node) => {
+    const r = node.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const hit = (px: number, py: number) => node.contains(document.elementFromPoint(px, py))
+    return {
+      left: hit(x - 21, y),
+      right: hit(x + 21, y),
+      bottom: hit(x, r.top + 31),
+      above: hit(x, r.top - 1),
+    }
+  })
 }
 
 /** `el`'s fill and border as the browser paints them: an alpha of 0 is "none". */
@@ -143,10 +158,19 @@ test.describe('One task row on a phone (#7040 S6) @journal @mobile', () => {
       // Its dates are chips under the title, never before it.
       const due = await box(row.locator('[data-date-kind="due"]'))
       expect(due.y, 'due chip top vs title bottom').toBeGreaterThanOrEqual(m.title.bottom - 1)
-      // The controls on the chips' line keep a 44 px target as an invisible
-      // area: it reaches past the row, over the row after it.
-      await expect44(row.locator('[data-date-kind="due"]'), `${group} due chip`)
-      await expect44(row.getByTestId('reschedule-btn'), `${group} reschedule button`)
+      // The controls on the chips' line take taps 44 px across and 32 px down
+      // from their top edge, over the row after it, and none on the title above.
+      for (const control of [
+        row.locator('[data-date-kind="due"]'),
+        row.getByTestId('reschedule-btn'),
+      ]) {
+        expect(await hitsBelow(control)).toEqual({
+          left: true,
+          right: true,
+          bottom: true,
+          above: false,
+        })
+      }
     })
   }
 

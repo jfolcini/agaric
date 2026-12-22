@@ -25,6 +25,7 @@ import { axe } from 'vitest-axe'
 
 import { SpaceAccentBadge } from '@/components/common/SpaceAccentBadge'
 import type { SpaceRow } from '@/lib/bindings'
+import { accentInitialFill } from '@/lib/space-accent'
 import { useSpaceStore } from '@/stores/space'
 
 const PERSONAL: SpaceRow = {
@@ -52,12 +53,12 @@ describe('SpaceAccentBadge', () => {
     expect(badge).toHaveTextContent('P')
   })
 
-  it("uses the space's accent color as the background CSS variable", () => {
+  it("fills with the space's accent, darkened under the white letter", () => {
     render(<SpaceAccentBadge space={WORK} />)
     const badge = screen.getByTestId('space-accent-badge')
-    // The component sets the inline `background-color` to the
-    // `var(--accent-blue, …)` CSS expression. jsdom preserves the
-    // raw inline style string, so we assert against it.
+    // jsdom preserves the raw inline style string, so we assert against it.
+    // `theme-contrast.test.ts` measures white on this fill in every theme.
+    expect(badge.getAttribute('style')).toContain(accentInitialFill('accent-blue'))
     expect(badge.getAttribute('style')).toContain('var(--accent-blue')
   })
 

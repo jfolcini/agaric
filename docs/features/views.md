@@ -168,7 +168,7 @@ A force-directed graph of pages and the links between them.
   *Show in graph* in the page menu (palette: *Show this page in graph*, `Ctrl+Shift+G`) opens it from the page; mode and depth are remembered per space, and a page the filters hide says so.
   Coming back to the graph shows the layout and zoom as they were left, for the session.
 - **Zoom / pan** with mouse / trackpad / touch.
-  A fresh layout is fitted to the view once it settles; *Fit to view* (`0`) frames every node again.
+  A fresh layout is fitted to the view as it appears, and again once it settles unless you have moved it; *Fit to view* (`0`) frames every node again.
 - **Labels** stay the same size on screen at every zoom, with a halo in the background colour so they read over edges.
   The open page, the hovered, focused and selected nodes, and their neighbours are always labelled; other nodes are labelled once they are big enough on screen, so hubs come first and more appear as you zoom in, and a label that would overlap one already shown is hidden.
 - **Select, then open**: a click or tap selects a node, which takes the accent, keeps its neighbourhood highlighted and shows its full title.

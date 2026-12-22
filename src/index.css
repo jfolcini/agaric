@@ -21,7 +21,7 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
-  /* `max-w-reading`: about 80 characters of block text per line (#5332). */
+  /* `max-w-reading`: the line length of block text (#5332); fixed, so a larger font size fits fewer characters. */
   --container-reading: 46rem;
   /* `max-w-list`: list views (Pages, Search, Tags, …) keep a row's title and metadata in reach. */
   --container-list: 60rem;
@@ -41,9 +41,9 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  /* The logo red. Only the quick-capture FAB and the graph's current page wear
-   * it (#5332, #7040); everything else, today included, is ink, so the red
-   * stays a signature. */
+  /* The logo red. Only the quick-capture FAB, the graph's current page and a
+   * switch that is on wear it (#5332, #7040, #7165); everything else, today
+   * included, is ink, so the red stays a signature. */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-border: var(--border);
@@ -344,6 +344,9 @@
   --accent-slate: oklch(0.55 0.04 257);
   --accent-orange: oklch(0.7 0.18 50);
   --accent-current: var(--primary);
+  /* What a tag's text mixes its colour towards (`tagColorStyle`): the pole, not
+   * the theme's text, which in the Solarized themes is too soft to carry it. */
+  --tag-ink: black;
   /* Elevation tier values (#1098) — light theme. Each tier pairs a tight
    * contact shadow with a wider ambient one, tinted toward the warm
    * foreground rather than pure black, so surfaces lift softly instead of
@@ -453,7 +456,7 @@
   --op-tag: oklch(0.26 0.04 85);
   --op-tag-foreground: oklch(0.83 0.19 84);
   /* Date source colors */
-  --date-due: oklch(0.22 0.04 55);
+  --date-due: oklch(0.31 0.055 55);
   --date-due-foreground: oklch(0.84 0.13 66);
   --date-scheduled: oklch(0.22 0.03 157);
   --date-scheduled-foreground: oklch(0.82 0.15 156);
@@ -484,9 +487,7 @@
   --task-cancelled: oklch(0.55 0.012 70);
   --task-custom: oklch(0.7 0.18 53);
   /* Highlight/search: a dark wash under light text, not a bright sticker under
-   * black (#7040). Inherited by every dark theme; the text is Dark's near-white,
-   * not each theme's --foreground, which in Solarized Dark and One Dark Pro is
-   * too dim for the wash. */
+   * black (#7040). Inherited by every dark theme, text included. */
   --highlight: oklch(0.42 0.08 95);
   --highlight-foreground: oklch(0.955 0.004 70);
   --highlight-red: oklch(0.42 0.08 25);
@@ -523,6 +524,7 @@
   --accent-slate: oklch(0.7 0.04 257);
   --accent-orange: oklch(0.76 0.18 50);
   --accent-current: var(--primary);
+  --tag-ink: white;
   /* Elevation tier values (#1098) — dark theme. A 10%-black shadow vanishes
    * on a near-black ground, so dark tiers run much denser, and the floating
    * and overlay tiers add a 1px inset top highlight: the lit edge is what
@@ -546,11 +548,11 @@
    AFTER `.dark` so that a future combined class still resolves correctly. */
 .theme-solarized-light {
   --background: oklch(0.97 0.02 85); /* base3 */
-  --foreground: oklch(0.45 0.02 210); /* base01 */
+  --foreground: oklch(0.36 0.02 210); /* base01, darkened to lead the muted text */
   --card: oklch(0.97 0.02 85);
-  --card-foreground: oklch(0.45 0.02 210);
+  --card-foreground: oklch(0.36 0.02 210);
   --popover: oklch(0.97 0.02 85);
-  --popover-foreground: oklch(0.45 0.02 210);
+  --popover-foreground: oklch(0.36 0.02 210);
   /* Solarized blue, dark enough that its light label and the blue as text on
    * the page clear 4.5:1 (#6528). */
   --primary: oklch(0.53 0.13 235);
@@ -558,9 +560,8 @@
   --secondary: oklch(0.93 0.03 85); /* base2 */
   --secondary-foreground: oklch(0.51 0.02 210); /* base00 */
   --muted: oklch(0.93 0.03 85);
-  /* WCAG AA (#744): muted-foreground on this theme's --background was 3.89:1.
-   * L 0.58 → 0.50 raises it to ≈5.45:1 (≥4.5:1 for normal body text). */
-  --muted-foreground: oklch(0.5 0.02 210);
+  /* 5.9:1 on --background, 4.8:1 on the active nav row (#744). */
+  --muted-foreground: oklch(0.48 0.02 210);
   --accent: oklch(0.93 0.04 235); /* base2 tinted blue */
   --accent-foreground: oklch(0.45 0.13 235);
   /* Red, a lightness step below the inherited brand red (#7040). */
@@ -568,13 +569,13 @@
   --destructive-foreground: oklch(0.97 0.02 85);
   --border: oklch(0.9 0.03 85);
   --input: oklch(0.93 0.03 85);
-  --ring: oklch(0.61 0.13 235);
+  --ring: var(--primary);
   --graph-journal: oklch(0.56 0.13 279); /* violet */
   /* Solarized blue darkened from 0.61, which was 2.8:1 on the active nav row;
    * 0.56 clears 3:1 on --background, --accent, --sidebar and --sidebar-accent. */
   --icon: oklch(0.56 0.13 235);
   --sidebar: oklch(0.93 0.03 85);
-  --sidebar-foreground: oklch(0.45 0.02 210);
+  --sidebar-foreground: oklch(0.36 0.02 210);
   --sidebar-accent: oklch(0.9 0.04 235);
   --sidebar-accent-foreground: oklch(0.45 0.13 235);
   --sidebar-border: oklch(0.88 0.03 85);
@@ -643,17 +644,17 @@
    `.dark .theme-solarized-dark` (both classes set together). */
 .theme-solarized-dark {
   --background: oklch(0.22 0.04 210); /* base03 */
-  --foreground: oklch(0.68 0.01 195); /* base1 */
+  --foreground: oklch(0.83 0.01 195); /* base1, lifted to lead the muted text */
   /* #1097: lift card/popover above --background (L 0.22) for elevation;
    * sits below --muted (base02, L 0.3). */
   --card: oklch(0.27 0.04 210);
-  --card-foreground: oklch(0.68 0.01 195);
+  --card-foreground: oklch(0.83 0.01 195);
   --popover: oklch(0.27 0.04 210);
-  --popover-foreground: oklch(0.68 0.01 195);
+  --popover-foreground: oklch(0.83 0.01 195);
   --primary: oklch(0.61 0.13 235); /* blue */
   --primary-foreground: oklch(0.22 0.04 210);
   --secondary: oklch(0.3 0.04 210); /* base02 */
-  --secondary-foreground: oklch(0.68 0.01 195);
+  --secondary-foreground: oklch(0.83 0.01 195);
   --muted: oklch(0.3 0.04 210);
   /* base0 lifted 0.62 → 0.69: on the lifted --popover (L 0.27) base0 was 4.1:1,
    * and 0.66 left it 4.3:1 on --muted and 4.1:1 on --accent; 0.69 clears 4.5:1
@@ -672,7 +673,7 @@
   --graph-journal: oklch(0.56 0.13 279); /* violet */
   --icon: oklch(0.61 0.13 235); /* blue */
   --sidebar: oklch(0.2 0.04 210);
-  --sidebar-foreground: oklch(0.68 0.01 195);
+  --sidebar-foreground: oklch(0.83 0.01 195);
   --sidebar-accent: oklch(0.3 0.04 210);
   --sidebar-accent-foreground: oklch(0.75 0.12 235);
   --sidebar-border: oklch(0.28 0.04 210);
@@ -684,8 +685,6 @@
   --status-pending: oklch(0.3 0.06 85);
   --status-pending-foreground: oklch(0.82 0.14 85);
   --priority-high: oklch(0.4 0.04 210);
-  /* base1 is too dim for the tint. */
-  --priority-high-foreground: oklch(0.85 0.01 195);
   /* Operation type colors */
   --op-create: oklch(0.28 0.05 135);
   --op-create-foreground: oklch(0.78 0.14 135);
@@ -696,7 +695,7 @@
   --op-tag: oklch(0.3 0.06 85);
   --op-tag-foreground: oklch(0.82 0.14 85);
   /* Date source colors */
-  --date-due: oklch(0.3 0.06 72);
+  --date-due: oklch(0.32 0.06 72);
   --date-due-foreground: oklch(0.78 0.13 72);
   --date-scheduled: oklch(0.28 0.06 135);
   --date-scheduled-foreground: oklch(0.78 0.14 135);
@@ -771,8 +770,8 @@
   --muted-foreground: oklch(0.75 0.06 275);
   --accent: oklch(0.37 0.07 335);
   --accent-foreground: oklch(0.85 0.18 335); /* pink */
-  /* Red, light enough to clear 4.5:1 as text on the lifted --card (#6528). */
-  --destructive: oklch(0.76 0.22 25);
+  /* Red, light enough to clear 4.5:1 as text on --muted and --accent too. */
+  --destructive: oklch(0.78 0.14 22);
   --destructive-foreground: oklch(0.22 0.03 275);
   --border: oklch(0.37 0.03 275);
   --input: oklch(0.37 0.03 275);
@@ -802,7 +801,7 @@
   --op-tag: oklch(0.32 0.08 110);
   --op-tag-foreground: oklch(0.94 0.16 110);
   /* Date source colors */
-  --date-due: oklch(0.33 0.08 70);
+  --date-due: oklch(0.38 0.08 70);
   --date-due-foreground: oklch(0.86 0.13 70);
   --date-scheduled: oklch(0.32 0.08 145);
   --date-scheduled-foreground: oklch(0.87 0.23 145);
@@ -847,21 +846,21 @@
    Applied via `.dark .theme-one-dark-pro`. */
 .theme-one-dark-pro {
   --background: oklch(0.29 0.02 260);
-  --foreground: oklch(0.75 0.02 255);
+  --foreground: oklch(0.86 0.02 255);
   /* #1097: lift card/popover above --background (L 0.29) for elevation;
    * sits below --muted (selection, L 0.35). */
   --card: oklch(0.33 0.02 260);
-  --card-foreground: oklch(0.75 0.02 255);
+  --card-foreground: oklch(0.86 0.02 255);
   --popover: oklch(0.33 0.02 260);
-  --popover-foreground: oklch(0.75 0.02 255);
+  --popover-foreground: oklch(0.86 0.02 255);
   --primary: oklch(0.73 0.13 235); /* blue */
   --primary-foreground: oklch(0.29 0.02 260);
   --secondary: oklch(0.35 0.02 260); /* selection */
-  --secondary-foreground: oklch(0.75 0.02 255);
+  --secondary-foreground: oklch(0.86 0.02 255);
   --muted: oklch(0.35 0.02 260);
   /* 0.65 → 0.73: on the lifted --popover (L 0.33) 0.65 was 3.8:1, and 0.70
    * left it 4.2:1 on --muted and 4.2:1 on --accent; 0.73 clears 4.5:1 on every
-   * surface it sits on (#6160) and stays below --foreground (0.75). */
+   * surface it sits on (#6160). */
   --muted-foreground: oklch(0.73 0.02 260);
   --accent: oklch(0.35 0.05 235);
   --accent-foreground: oklch(0.78 0.12 235);
@@ -874,7 +873,7 @@
   --graph-journal: oklch(0.71 0.15 318); /* purple */
   --icon: oklch(0.73 0.13 235); /* blue */
   --sidebar: oklch(0.25 0.02 260);
-  --sidebar-foreground: oklch(0.75 0.02 255);
+  --sidebar-foreground: oklch(0.86 0.02 255);
   --sidebar-accent: oklch(0.35 0.02 260);
   --sidebar-accent-foreground: oklch(0.78 0.12 235);
   --sidebar-border: oklch(0.32 0.02 260);
@@ -886,8 +885,6 @@
   --status-pending: oklch(0.33 0.06 80);
   --status-pending-foreground: oklch(0.81 0.12 80);
   --priority-high: oklch(0.45 0.02 260);
-  /* The theme's text is too dim for the tint. */
-  --priority-high-foreground: oklch(0.88 0.02 255);
   /* Operation type colors */
   --op-create: oklch(0.32 0.05 135);
   --op-create-foreground: oklch(0.77 0.13 135);
@@ -898,7 +895,7 @@
   --op-tag: oklch(0.32 0.06 80);
   --op-tag-foreground: oklch(0.81 0.12 80);
   /* Date source colors */
-  --date-due: oklch(0.32 0.06 60);
+  --date-due: oklch(0.36 0.06 60);
   --date-due-foreground: oklch(0.74 0.11 60);
   --date-scheduled: oklch(0.32 0.06 135);
   --date-scheduled-foreground: oklch(0.77 0.13 135);
@@ -936,6 +933,15 @@
   /* Sync status */
   --sync-idle: oklch(0.75 0.13 135);
   --sync-active: oklch(0.81 0.12 80);
+}
+
+/* ── Edges on a dark popover ───────────────────────────────────────── */
+/* A dark theme's popover is as light as the page's own hairlines, so buttons,
+ * fields and dividers on it mix their edge from its text instead.
+ * `:where`, so the more-contrast rule for every element still wins. */
+:where(.dark .bg-popover) {
+  --border: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
+  --input: color-mix(in oklab, var(--popover-foreground) 20%, var(--popover));
 }
 
 /* ── Embed container (#4550) ───────────────────────────────────────── */
@@ -2606,15 +2612,28 @@ mark[data-highlight-color='purple'] {
     --icon: currentColor;
   }
 
+  /* Text goes to the default theme's ink, or its near-white, in every theme. */
+  :root {
+    --foreground: oklch(0.2 0.008 70);
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary-foreground: oklch(0.3 0.01 70);
+    --sidebar-foreground: var(--foreground);
+    --muted-foreground: oklch(0.38 0.012 70);
+  }
+  .dark {
+    --foreground: oklch(0.98 0.004 70);
+    --secondary-foreground: var(--foreground);
+    --muted-foreground: oklch(0.85 0.008 70);
+  }
+
   /* High-contrast siblings for the per-space accent palette.
    * Boost chroma + push lightness toward the extremes so the
    * SpaceAccentBadge and SpaceTopStripe stay distinguishable for
    * users who request high-contrast UI (Windows High Contrast Mode,
-   * macOS Increase Contrast, etc.). Mirrors the existing semantic-token
-   * convention where the bare `:root` definition is the default and
-   * `prefers-contrast: more` overrides with bolder colour. */
-  :root,
-  .dark {
+   * macOS Increase Contrast, etc.). Light themes only: these are darker, and
+   * a dark theme's own accents already stand further off its page. */
+  :root:not(.dark) {
     --accent-emerald: oklch(0.55 0.22 162);
     --accent-blue: oklch(0.5 0.24 252);
     --accent-violet: oklch(0.5 0.25 295);
@@ -2769,7 +2788,7 @@ mark[data-highlight-color='purple'] {
     --op-tag-foreground: oklch(0.95 0.22 84);
 
     /* Date source chips. */
-    --date-due: oklch(0.3 0.1 55);
+    --date-due: oklch(0.38 0.1 55);
     --date-due-foreground: oklch(0.95 0.18 66);
     --date-scheduled: oklch(0.3 0.09 157);
     --date-scheduled-foreground: oklch(0.95 0.2 156);
@@ -3062,6 +3081,20 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
       height: max(var(--touch-target), 100%);
       transform: translate(-50%, -50%);
       z-index: 1;
+    }
+  }
+}
+
+/* With `touch-hit-area`, for a control on the line under a row's title: 32 px
+ * down from the control's top edge. Centred, its 44 px covered the title's
+ * bottom, and Chromium gave the control every tap on the title; past 32 px it
+ * covers the next row's title. */
+@utility touch-hit-below {
+  @variant coarse {
+    &::before {
+      top: 0;
+      height: max(32px, 100%);
+      transform: translateX(-50%);
     }
   }
 }
@@ -3458,6 +3491,49 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   transition-property: opacity, stroke-opacity;
   transition-duration: var(--duration-normal);
   transition-timing-function: var(--ease-out);
+}
+
+/* ── Accessibility / preference: forced colours ────────────────────────
+ *
+ * A Windows contrast theme paints every fill in the page's own colour, so a
+ * state shown by a fill alone needs an outline or a system colour instead.
+ * The keyboard's ring on such a control is in the text colour: on a control
+ * that insets it (`TabBar`) it lies exactly over the selection's outline. */
+@media (forced-colors: active) {
+  :is(
+    [role='radio'][aria-checked='true'],
+    [aria-selected='true']:not(.list-cursor),
+    [aria-pressed='true']:not(.priority-badge),
+    button[aria-current='true'],
+    [data-slot='sidebar-menu-button'][data-active='true']
+  ) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+    &:focus-visible {
+      outline-color: CanvasText;
+    }
+  }
+  .list-cursor::before {
+    background-color: Highlight;
+  }
+  /* A transparent border is forced to the text colour like any other, which
+     would underline every tab but the chosen one. */
+  [role='tab'][aria-selected='false'] {
+    border-color: Canvas;
+  }
+  [data-slot='switch-thumb'] {
+    background-color: CanvasText;
+  }
+  [data-slot='switch'][data-state='checked'] {
+    background-color: Highlight;
+    [data-slot='switch-thumb'] {
+      background-color: HighlightText;
+    }
+  }
+  /* An icon keeps its own colour, and this one's was chosen for the fill. */
+  .task-checkbox svg {
+    color: CanvasText;
+  }
 }
 
 /* ── Accessibility / preference: no motion ─────────────────────────────

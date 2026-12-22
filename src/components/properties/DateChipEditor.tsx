@@ -21,6 +21,7 @@ import { useDateInput } from '@/hooks/useDateInput'
 import { announce } from '@/lib/announcer'
 import { formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
+import { parseDate } from '@/lib/parse-date'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
 
@@ -49,14 +50,14 @@ export function DateChipEditor({
   // Date input hook — manages input state + NL preview.
   // Seed with currentDate so opening the editor on a block that already
   // Has a due/scheduled date pre-fills the input.
-  const { dateInput, datePreview, handleChange } = useDateInput({
+  const { dateInput, datePreview, isParsing, handleChange } = useDateInput({
     initialValue: currentDate ?? '',
   })
 
-  // Parse-fail flag — drives aria-invalid + border-destructive on the input.
-  // datePreview is null while typing (debounced parse) and the visible error
-  // message uses the same condition: a non-empty input that has no preview.
-  const parseError = dateInput.length > 0 && datePreview === null
+  // The date the editor opened on needs no parsing, and typing is judged once
+  // the debounced parse has run.
+  const edited = dateInput !== currentDate
+  const parseError = edited && !isParsing && dateInput.length > 0 && datePreview === null
 
   const applyDate = useCallback(
     async (newDate: string | null) => {
@@ -117,17 +118,19 @@ export function DateChipEditor({
           value={dateInput}
           onChange={handleChange}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && datePreview) {
-              e.preventDefault()
-              void applyDate(datePreview)
-            }
+            if (e.key !== 'Enter' || !edited) return
+            // Not `datePreview`: until the debounced parse runs it is the previous text's date.
+            const typed = parseDate(dateInput)
+            if (typed === null) return
+            e.preventDefault()
+            void applyDate(typed)
           }}
           aria-label={t('dateChip.inputLabel')}
           aria-invalid={parseError}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- date-chip editor opens inside a Popover; focus the natural-language date input on open so the user can type a date immediately
           autoFocus
         />
-        {dateInput && (
+        {edited && (datePreview !== null || parseError) && (
           <p className="mt-1 text-xs text-muted-foreground">
             {datePreview ? (
               <>

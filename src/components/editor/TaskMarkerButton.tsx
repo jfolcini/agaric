@@ -5,6 +5,7 @@
 
 import { Check, X } from 'lucide-react'
 import type React from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -72,7 +73,7 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
   return (
     <div
       className={cn(
-        'task-checkbox size-[1em] rounded-sm border-2 coarse:size-[1.125em]',
+        'task-checkbox size-[1em] rounded-[4px] border-2 coarse:size-[1.125em]',
         style.className,
       )}
       data-testid={style.testId}
@@ -89,17 +90,22 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
 export function TaskMarkerButton({
   blockId,
   todoState,
+  textId,
   onToggleTodo,
 }: {
   blockId: string
   todoState: string
+  /** The element holding the task's text, so each checkbox is announced with its own. */
+  textId?: string | undefined
   onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
+  const id = useId()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          id={id}
           type="button"
           // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
           // pushed the text away and hung the box below its line.
@@ -116,6 +122,7 @@ export function TaskMarkerButton({
             if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
           }}
           aria-label={t('block.taskCycle', { state: todoState })}
+          aria-labelledby={textId && `${id} ${textId}`}
         >
           <TaskCheckbox state={todoState} />
         </button>

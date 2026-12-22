@@ -65,6 +65,11 @@ export function isTodoState(value: unknown): value is TodoState {
   return TASK_STATE_SET.has(value)
 }
 
+/** Finished or cancelled: the task is no longer late, whatever its due date. */
+export function isClosedTaskState(state: string | null | undefined): boolean {
+  return state === 'DONE' || state === 'CANCELLED'
+}
+
 /** Map a checkbox marker without pretending arbitrary strings are valid keys. */
 export function taskStateFromMarker(marker: string): TodoState | null {
   return Object.hasOwn(TASK_MARKER_TO_STATE, marker)

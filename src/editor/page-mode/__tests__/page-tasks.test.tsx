@@ -153,7 +153,7 @@ describe('the checkbox', () => {
 
     const block = blockEl(container, A)
     const checkbox = await findIn(block, MARKER)
-    expect(checkbox.getAttribute('aria-label')).toBe(t('block.taskCycle', { state: 'TODO' }))
+    expect(checkbox).toHaveAccessibleName(`${t('block.taskCycle', { state: 'TODO' })} buy milk`)
     expect(block).toHaveAttribute('data-todo-state', 'TODO')
     expect(block).toHaveAttribute('data-page-block', '')
     expect(block).toHaveAttribute('data-depth', '0')
@@ -405,6 +405,17 @@ describe('the metadata row', () => {
     expect(await findIn(blockEl(container, A), '[data-testid="ref-count-chip"]')).toHaveTextContent(
       '1',
     )
+  })
+
+  it('a past due date stops looking overdue once the task is finished', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO', due_date: '2000-01-01' })
+    const { container } = mount([[A, 0, 'pay rent']], tasks)
+    const block = blockEl(container, A)
+    expect(await findIn(block, '.due-date-chip')).toHaveClass('bg-alert-error')
+
+    act(() => tasks.setBlock(A, { todo_state: 'DONE' }))
+    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-secondary'))
   })
 
   it('a store that clears everything takes the row off', async () => {
