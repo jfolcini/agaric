@@ -4,7 +4,6 @@
  * way the page is left, and the toast tells what is true and copies the text.
  */
 
-import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
@@ -12,6 +11,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
 import { markdownOf, posIn, press } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
@@ -24,7 +24,6 @@ import type { BlockRow, Draft } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { dropDraft, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -36,22 +35,21 @@ vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(() => Promise.resolve()) })
 const mockedInvoke = vi.mocked(invoke)
 
 /** The backend, refusing every `refused` command, as a failing disk does. */
+let heal = (): void => {}
 function backend(...refused: string[]): void {
-  mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
-    if (refused.includes(cmd)) throw new Error('disk I/O error')
-    return dispatch(cmd, args)
-  })
+  heal()
+  heal = refuseInvoke(mockedInvoke, refused)
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
   vi.stubGlobal('IntersectionObserver', EnteringIntersectionObserver)
-  seedBlocks()
+  await answerInvokeFromMock(mockedInvoke)
+  heal = (): void => {}
   useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
   useUndoStore.setState({ pages: new Map() })
   useNavigationStore.setState({ selectedBlockId: null })
   useBlockStore.setState({ focusedBlockId: null })
-  backend()
 })
 
 afterEach(() => {
@@ -201,6 +199,103 @@ describe('PageModeEditor: text a save could not write', () => {
       message: t('pageMode.saveFailedCopyNow'),
       copied: 'new line',
     })
+  })
+
+  it('tells of a new block the backend refused as kept, while the page stays open', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('create_block', 'create_blocks_batch')
+
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 0, 5))
+    })
+    press(editor, 'Enter')
+    typeAt(editor, 1, 0, 'new line')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(await told()).toEqual({ message: t('pageMode.saveFailed'), copied: 'new line' })
+  })
+
+  it('says no copy is kept when the page is left with one text drafted and one not, and copies both', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block', 'create_block', 'create_blocks_batch')
+
+    typeAt(editor, 0, 5, ' typed')
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 0, 11))
+    })
+    press(editor, 'Enter')
+    typeAt(editor, 1, 0, 'new line')
+    unmount()
+
+    expect(await told()).toEqual({
+      message: t('pageMode.saveFailedCopyNow'),
+      copied: 'new line\n\nfirst typed',
+    })
+  })
+
+  it('copies only the text not saved, not a block that changed without its text', async () => {
+    const { pageId } = seedPage(['first', 'second'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+
+    typeAt(editor, 0, 5, ' typed')
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 1, 0))
+    })
+    press(editor, 'Tab')
+    press(editor, 'Tab', { shiftKey: true })
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(await told()).toEqual({ message: t('pageMode.saveFailed'), copied: 'first typed' })
+  })
+
+  it('offers no copy when what could not be saved is not text', async () => {
+    const { pageId } = seedPage(['first', 'second'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('move_block')
+
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 1, 0))
+    })
+    press(editor, 'Tab')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    const [message, options] = vi.mocked(toast.error).mock.lastCall ?? []
+    expect(message).toBe(t('pageMode.saveFailed'))
+    expect(options?.action).toBeUndefined()
+  })
+
+  it('tells of the text as kept once a later failed save could write its draft', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const [first = ''] = ids
+    const { container, handle, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block', 'save_draft')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    backend('edit_block')
+    unmount()
+
+    expect(await told()).toEqual({ message: t('pageMode.saveFailed'), copied: 'first typed' })
+    expect(await drafts()).toEqual([
+      { block_id: first, content: 'first typed', base_text: 'first' },
+    ])
   })
 
   it('says no copy is kept when the page is left and the draft could not be written either', async () => {

@@ -134,5 +134,4 @@ export function copyMyTextAction(text: string): { label: string; onClick: () => 
 export function _resetUnsavedEditsForTest(): void {
   unsaved.clear()
   draftQueue = Promise.resolve()
-  changed()
 }

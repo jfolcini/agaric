@@ -192,3 +192,5 @@ rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
 frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
+# unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
+frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)

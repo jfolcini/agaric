@@ -336,15 +336,13 @@ export function WelcomeModal() {
           getStartedRef.current?.focus({ focusVisible: false })
         }}
         // Not when the close left the view that block is on (sample pages, Settings).
-        onCloseAutoFocus={(e) => {
+        onCloseAutoFocus={() => {
           const blockId = caretBlock.current
           let shown = false
           forEachPageStore((_pageId, store) => {
             shown ||= storeOwnsBlock(store, blockId)
           })
-          if (!shown) return
-          e.preventDefault()
-          useBlockStore.getState().setFocused(blockId)
+          if (shown) useBlockStore.getState().setFocused(blockId)
         }}
       >
         <Header>

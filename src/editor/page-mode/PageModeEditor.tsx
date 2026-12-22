@@ -348,7 +348,6 @@ function commandsApi(
           commands.editBlock(id, markdown, sent).then(unwrap),
         )
         markSaved(id)
-        undrafted.delete(id)
         return written.op_refs
       } catch (err) {
         if (await markUnsaved(id, markdown, sent)) undrafted.delete(id)

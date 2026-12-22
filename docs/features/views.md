@@ -298,6 +298,7 @@ Going back to the Pages, Search or Templates view finds its search text as it wa
 ## First run
 
 On first launch a welcome dialog shows three tips, and offers to import notes, pair a device, or create two sample pages (*Getting Started*, *Quick Tips*); Settings › About › *Show the welcome tour again* opens it again.
+Closing it gives the caret back to the block that had it.
 On the first launch on a phone, or a tablet with no keyboard, a card also explains the block gestures (swipe, hold) and the capture button, once.
 
 ## Explanations and button names

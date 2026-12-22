@@ -8,14 +8,16 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
 import type { Draft } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import {
   _resetUnsavedEditsForTest,
+  copyMyTextAction,
   dropDraft,
   markUnsaved,
   unsavedBlockIds,
@@ -30,6 +32,7 @@ const mockedInvoke = vi.mocked(invoke)
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
 const BLOCK = SEED_IDS.BLOCK_GS_1
 const OTHER = SEED_IDS.BLOCK_GS_2
+const NEW_ID = '01NEW000000000000000000001'
 
 async function loadedPage() {
   const page = createPageBlockStore(PAGE)
@@ -39,13 +42,7 @@ async function loadedPage() {
 
 /** Refuse the next `count` calls of `command`, as a failing disk does. */
 function refuse(command: string, count = 1): void {
-  const answer = mockedInvoke.getMockImplementation() as typeof invoke
-  let left = count
-  mockedInvoke.mockImplementation((cmd, args) => {
-    if (cmd !== command || left === 0) return answer(cmd, args)
-    left--
-    return Promise.reject(new Error('disk I/O error'))
-  })
+  refuseInvoke(mockedInvoke, [command], count)
 }
 
 /** The draft rows, as start-up recovery lists them. */
@@ -65,7 +62,7 @@ describe('a block whose save fails', () => {
   let page: Awaited<ReturnType<typeof loadedPage>>
   let loaded: string
   let typed: string
-  const shown = (id = BLOCK) => page.getState().blocksById.get(id)?.content
+  const shown = (id: string = BLOCK) => page.getState().blocksById.get(id)?.content
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -145,13 +142,11 @@ describe('a block whose save fails', () => {
 
   it('does not write an older failed save over newer typed text', async () => {
     let fail: (err: Error) => void = () => undefined
-    const answer = mockedInvoke.getMockImplementation() as typeof invoke
-    mockedInvoke.mockImplementationOnce((cmd, args) =>
-      cmd === 'edit_block'
-        ? new Promise((_resolve, reject) => {
-            fail = reject
-          })
-        : answer(cmd, args),
+    // The first edit's `edit_block`, answered once the second has landed.
+    mockedInvoke.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
     )
     const first = page.getState().edit(BLOCK, typed, { baseText: loaded })
     const second = page.getState().edit(BLOCK, `${typed} more`, { baseText: loaded })
@@ -166,6 +161,68 @@ describe('a block whose save fails', () => {
     expect(await backendText()).toBe(`${typed} more`)
   })
 
+  it('stays unsaved when an older save lands under it', async () => {
+    let land: () => void = () => undefined
+    // The first edit's `edit_block`, answered after the second has failed.
+    mockedInvoke.mockReturnValueOnce(
+      new Promise((resolve) => {
+        land = () => resolve(dispatch('edit_block', { blockId: BLOCK, toText: typed }))
+      }),
+    )
+    const first = page.getState().edit(BLOCK, typed, { baseText: loaded })
+    refuse('edit_block')
+    expect(await page.getState().edit(BLOCK, `${typed} more`, { baseText: loaded })).toBe(false)
+    land()
+
+    expect(await first).toBe(true)
+    expect(shown()).toBe(`${typed} more`)
+    expect(unsavedEdit(BLOCK)?.content).toBe(`${typed} more`)
+    expect((await drafts()).map((row) => row.content)).toEqual([`${typed} more`])
+  })
+
+  it('is no longer unsaved when its save lands after the block left the page', async () => {
+    await failToSave()
+    let land: () => void = () => undefined
+    mockedInvoke.mockReturnValueOnce(
+      new Promise((resolve) => {
+        land = () => resolve(dispatch('edit_block', { blockId: BLOCK, toText: typed }))
+      }),
+    )
+    const retry = page.getState().edit(BLOCK, typed, { baseText: typed })
+    page.setState((state) => {
+      const blocks = state.blocks.filter((block) => block.id !== BLOCK)
+      return { blocks, blocksById: new Map(blocks.map((block) => [block.id, block])) }
+    })
+    land()
+
+    expect(await retry).toBe(true)
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+    expect(await drafts()).toEqual([])
+  })
+
+  it('is saved by a split of it that lands', async () => {
+    await failToSave()
+
+    const ok = await page.getState().splitOff(BLOCK, typed, '', NEW_ID, { baseText: typed })
+
+    expect(ok).toBe(true)
+    expect(await backendText()).toBe(typed)
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+    expect(await drafts()).toEqual([])
+  })
+
+  it('is saved by a merge into it that lands', async () => {
+    await failToSave()
+    const merged = `${typed}${shown(OTHER) ?? ''}`
+
+    const ok = await page.getState().mergeInto(OTHER, BLOCK, merged, { baseText: typed })
+
+    expect(ok).toBe(true)
+    expect(await backendText()).toBe(merged)
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+    expect(await drafts()).toEqual([])
+  })
+
   it('tells that the text is kept, and copies it on request', async () => {
     const error = vi.spyOn(notify, 'error')
     await failToSave()
@@ -175,16 +232,45 @@ describe('a block whose save fails', () => {
     expect(message).toBe(
       'This block could not be saved. Your text stays in it, marked “Not saved”, and is saved again with your next edit or when you leave the page.',
     )
+    // One toast a block, however many of its saves fail.
+    expect(options?.id).toBe(`block-not-saved-${BLOCK}`)
     const action = options?.action as { label: string; onClick: () => void }
     expect(action.label).toBe('Copy my text')
     action.onClick()
     expect(writeText).toHaveBeenCalledWith(typed)
   })
 
+  it('logs a copy the clipboard refuses', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const refused = new Error('clipboard denied')
+    vi.mocked(writeText).mockRejectedValueOnce(refused)
+
+    copyMyTextAction(typed).onClick()
+
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        'unsaved-edits',
+        'copying the unsaved text failed',
+        undefined,
+        refused,
+      ),
+    )
+  })
+
   it('says so when no draft of the text could be kept', async () => {
     const error = vi.spyOn(notify, 'error')
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     refuse('save_draft')
     await failToSave()
+
+    expect(warn).toHaveBeenCalledWith(
+      'unsaved-edits',
+      'no draft for text that could not be saved',
+      { blockId: BLOCK },
+      expect.any(Error),
+    )
+    refuse('save_draft')
+    expect(await markUnsaved(BLOCK, typed, loaded)).toBe(false)
 
     expect(shown()).toBe(typed)
     expect(error.mock.calls[0]?.[0]).toBe(
@@ -258,6 +344,20 @@ describe('a block whose save fails', () => {
   })
 
   describe('its draft', () => {
+    it('whose delete fails is logged, and the discard still answers', async () => {
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      refuse('delete_draft')
+
+      await expect(dropDraft(BLOCK)).resolves.toBeUndefined()
+
+      expect(warn).toHaveBeenCalledWith(
+        'unsaved-edits',
+        'deleteDraft failed',
+        { blockId: BLOCK },
+        expect.any(Error),
+      )
+    })
+
     it('is left by a discard of the block’s draft', async () => {
       await failToSave()
 

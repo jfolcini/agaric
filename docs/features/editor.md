@@ -206,7 +206,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
   Cut and paste within the page moves blocks; pasted Markdown or HTML becomes blocks as block mode's paste makes them ([Pitfalls](#pitfalls-to-know)), and `Ctrl+Shift+V` pastes plain lines.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
-  A failed save shows a notice and keeps the page in page mode until a save succeeds.
+  A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
 - **Switching keeps your place** (cursor and scroll).
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
@@ -299,6 +299,13 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
+
+### Text that could not be saved
+
+When a block's save fails, the text you typed stays in the block, marked *Not saved*, and a notice says so and offers *Copy my text*.
+It is saved again with your next edit of that block and when you leave the page, and until then it is kept as a draft from the moment the save failed, whichever way you leave the block or the page, so the next start restores it if the app closes first.
+Page mode keeps the text of a failed save the same way; a new block whose save failed has no draft, and the notice then says to copy the text when you leave the page.
+A change that is not your typing (*Turn into*, replace all, a query built in its dialog, a broken link removed) is undone when its save fails.
 
 ## Read aloud
 

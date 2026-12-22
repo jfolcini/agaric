@@ -518,10 +518,10 @@ export const pages: Record<string, string> = {
   'canvas.connectorDeleted': 'Connector from {{source}} to {{target}} deleted',
   'canvas.connectorAdded': 'Connector from {{source}} to {{target}} added',
 
-  // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
-  // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep
-  // them); and the two links in the footer under the page, read as "Supports Markdown. Type / for
-  // commands", each opening a reference side sheet.
+  // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); two
+  // error toasts for a save that failed; the placeholder of an empty page ([[, @ and (( are
+  // characters the user types, keep them); and the two links in the footer under the page, read as
+  // "Supports Markdown. Type / for commands", each opening a reference side sheet.
   'pageMode.todoToggleTip': 'Set or clear TODO',
   'pageMode.saveFailed':
     'Some changes to this page could not be saved yet. Your text is kept, and is saved again with your next edit.',
