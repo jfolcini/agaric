@@ -73,6 +73,7 @@ export function SpaceMoveConfirmDialog({
                 loss={loss}
                 ids={confirmation.request.ids}
                 targetSpaceId={confirmation.request.targetSpaceId}
+                ask={confirmation.ask}
               />
             ))}
           </ul>
@@ -86,10 +87,11 @@ interface LossRowProps {
   loss: PropertyLoss
   ids: string[]
   targetSpaceId: string
+  ask: number
 }
 
 /** One property and its count; expands to the blocks holding its values. */
-function LossRow({ loss, ids, targetSpaceId }: LossRowProps): React.ReactElement {
+function LossRow({ loss, ids, targetSpaceId, ask }: LossRowProps): React.ReactElement {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const listId = useId()
@@ -110,7 +112,13 @@ function LossRow({ loss, ids, targetSpaceId }: LossRowProps): React.ReactElement
         <Badge tone="secondary">{t('spaceMove.valueCount', { count: loss.count })}</Badge>
       </Button>
       {expanded && (
-        <LossValues id={listId} ids={ids} targetSpaceId={targetSpaceId} propertyKey={loss.key} />
+        <LossValues
+          id={listId}
+          ids={ids}
+          targetSpaceId={targetSpaceId}
+          ask={ask}
+          propertyKey={loss.key}
+        />
       )}
     </li>
   )
@@ -120,16 +128,23 @@ interface LossValuesProps {
   id: string
   ids: string[]
   targetSpaceId: string
+  ask: number
   propertyKey: string
 }
 
 /** The blocks holding `propertyKey`'s values, a page at a time. */
-function LossValues({ id, ids, targetSpaceId, propertyKey }: LossValuesProps): React.ReactElement {
+function LossValues({
+  id,
+  ids,
+  targetSpaceId,
+  ask,
+  propertyKey,
+}: LossValuesProps): React.ReactElement {
   const { t } = useTranslation()
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(
       {
-        queryKey: ['spaceMoveLossValues', targetSpaceId, propertyKey, ids],
+        queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
         queryFn: async ({ pageParam }): Promise<PageResponse<PropertyLossValue>> => {
           try {
             const page = unwrap(

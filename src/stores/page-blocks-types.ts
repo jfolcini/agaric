@@ -178,6 +178,8 @@ export interface PageBlockState {
    * by then.
    */
   whenEditsSettle: (blockId: string) => Promise<void>
+  /** Whether an `edit` of `blockId` is still unanswered, so sent with no `baseText`. */
+  editInFlight: (blockId: string) => boolean
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
   /**

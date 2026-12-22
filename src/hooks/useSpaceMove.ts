@@ -39,7 +39,11 @@ export interface SpaceMoveConfirmation {
   losses: PropertyLoss[]
   /** Asked again because the losses changed after the user confirmed. */
   changed: boolean
+  /** Differs on every ask, so what the dialog loaded for the last one is not shown again. */
+  ask: number
 }
+
+let asks = 0
 
 /** Thrown into `ConfirmDialog` so it stays open to ask again. */
 class AskedAgain extends Error {}
@@ -78,7 +82,7 @@ async function moveOrAskAgain(
   const losses = unwrap(await commands.previewSpaceMove(request.ids, request.targetSpaceId))
   if (losses.length === 0) return moveOrAskAgain(request, null, ask)
   // Only a refused acknowledgement means something changed since the user confirmed.
-  ask({ request, losses, changed: ack !== null })
+  ask({ request, losses, changed: ack !== null, ask: ++asks })
   return false
 }
 
@@ -96,7 +100,7 @@ export function useSpaceMove(): {
     try {
       const losses = unwrap(await commands.previewSpaceMove(request.ids, request.targetSpaceId))
       if (losses.length > 0) {
-        setConfirmation({ request, losses, changed: false })
+        setConfirmation({ request, losses, changed: false, ask: ++asks })
         return
       }
       await moveOrAskAgain(request, null, setConfirmation)
