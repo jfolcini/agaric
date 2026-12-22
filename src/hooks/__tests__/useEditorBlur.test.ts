@@ -1697,9 +1697,11 @@ describe('useEditorBlur', () => {
       })
 
       const { result } = renderHook(() => {
-        const { discardDraft } = useDraftAutosave('B1', {
-          current: roving,
-        } as unknown as Parameters<typeof useDraftAutosave>[1])
+        const { discardDraft } = useDraftAutosave(
+          'B1',
+          { current: roving } as unknown as Parameters<typeof useDraftAutosave>[1],
+          () => false,
+        )
         return useEditorBlur({
           rovingEditor: roving,
           blockId: 'B1',
@@ -1719,7 +1721,7 @@ describe('useEditorBlur', () => {
       // survive the failed save, and the failed content is re-saved so the
       // row exists even when no 2s debounce tick ever landed.
       expect(mockDeleteDraft).not.toHaveBeenCalled()
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph')
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph', null)
     })
 
     it('edit resolving true deletes the draft row (integration)', async () => {
@@ -1731,9 +1733,11 @@ describe('useEditorBlur', () => {
       })
 
       const { result } = renderHook(() => {
-        const { discardDraft } = useDraftAutosave('B1', {
-          current: roving,
-        } as unknown as Parameters<typeof useDraftAutosave>[1])
+        const { discardDraft } = useDraftAutosave(
+          'B1',
+          { current: roving } as unknown as Parameters<typeof useDraftAutosave>[1],
+          () => false,
+        )
         return useEditorBlur({
           rovingEditor: roving,
           blockId: 'B1',

@@ -302,6 +302,23 @@ describe('SpaceMoveConfirmDialog', () => {
     expect(keysOf(CHILD)).toEqual([])
   })
 
+  it('reads an open row again when it asks again', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openConfirmation(user)
+    await user.click(within(dialog).getByRole('button', { name: /^stage/ }))
+    await within(dialog).findByText('Plan › old')
+    // The open row's value changes, and another value makes the acknowledgement stale.
+    properties.get(TRASHED)?.set('stage', row(TRASHED, 'stage', { value_text: 'archived' }))
+    properties.get(PAGE)?.set('due', row(PAGE, 'due', { value_text: 'monday' }))
+
+    await user.click(within(dialog).getByRole('button', { name: t('spaceMove.lossConfirm') }))
+
+    await within(dialog).findByRole('status')
+    const holder = await within(dialog).findByText('Plan › old')
+    expect(holder.closest('li')).toHaveTextContent(`Plan › old${t('spaceMove.inTrash')}archived`)
+  })
+
   it('asks without saying anything changed when a move that needed no confirmation turns lossy', async () => {
     const user = userEvent.setup()
     properties.get(PAGE)?.delete('stage')

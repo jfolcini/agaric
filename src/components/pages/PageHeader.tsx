@@ -89,6 +89,17 @@ const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
   [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
 }
 
+/** A title typed in the header, for the page and space it was typed in. */
+interface TitleDraft {
+  pageId: string
+  spaceId: string | null
+  /** The title the edit started from, which the field keeps rendering under the typed text. */
+  renderedTitle: string
+  /** What the typed text replaces: the title, or the one whose save is out. */
+  savedTitle: string
+  text: string
+}
+
 export function PageHeader({
   pageId,
   title,
@@ -135,7 +146,13 @@ export function PageHeader({
 
   // --- Title editing ---
   const titleRef = useRef<HTMLDivElement>(null)
-  const [editableTitle, setEditableTitle] = useState(title)
+  // The typed title shown until its save answers. It names its page because this header stays
+  // mounted across a page change.
+  const [draft, setDraft] = useState<TitleDraft | null>(null)
+  /** The typed title no save has taken yet. */
+  const unsavedTitleRef = useRef<TitleDraft | null>(null)
+  const typedTitle = draft?.pageId === pageId ? draft : null
+  const editableTitle = typedTitle?.text ?? title
   // Caret offset (JS string index) within the title's plain text, captured
   // while the title is focused so the emoji picker can splice at the caret
   // even after focus moves to the dialog. Falls back to end-of-text.
@@ -451,14 +468,12 @@ export function PageHeader({
     await requestMove({ ids: [pageId], targetSpaceId, targetName, onMoved, onFailed })
   }
 
-  // Sync editableTitle when prop changes (e.g., navigating to a different page)
+  // The user edits the title's DOM directly, so with nothing typed it is put back to the title.
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- resets the user-editable title draft when navigation swaps the `title` prop; the same effect rewrites the contentEditable's textContent, an external DOM system; see #4407
-    setEditableTitle(title)
-    if (titleRef.current && titleRef.current.textContent !== title) {
+    if (typedTitle === null && titleRef.current && titleRef.current.textContent !== title) {
       titleRef.current.textContent = title
     }
-  }, [title])
+  }, [title, typedTitle])
 
   // Read the caret offset within the title contentEditable as a plain-text
   // index. In edit mode the title is a single text node, so the collapsed
@@ -482,65 +497,72 @@ export function PageHeader({
     if (caret !== null) titleCaretRef.current = caret
   }, [readTitleCaret])
 
+  const typeTitle = useCallback(
+    (text: string) => {
+      const typed: TitleDraft = {
+        pageId,
+        spaceId: useSpaceStore.getState().currentSpaceId,
+        renderedTitle: typedTitle?.renderedTitle ?? title,
+        savedTitle: unsavedTitleRef.current?.savedTitle ?? typedTitle?.text.trim() ?? title,
+        text,
+      }
+      unsavedTitleRef.current = typed
+      setDraft(typed)
+    },
+    [pageId, title, typedTitle],
+  )
+
   const handleTitleInput = useCallback(
     (e: React.InputEvent<HTMLDivElement>) => {
-      setEditableTitle(e.currentTarget.textContent ?? '')
+      typeTitle(e.currentTarget.textContent ?? '')
       captureTitleCaret()
     },
-    [captureTitleCaret],
+    [typeTitle, captureTitleCaret],
   )
 
   const handleTitleKeyUp = useCallback(() => {
     captureTitleCaret()
   }, [captureTitleCaret])
 
-  // Persist a new title through the same IPC + store-sync path the blur
-  // handler uses. Reverts on empty/failure. Shared by blur and emoji insert.
-  const persistTitle = useCallback(
-    async (next: string): Promise<void> => {
-      const newTitle = next.trim()
-      if (!newTitle) {
-        setEditableTitle(title)
-        if (titleRef.current) titleRef.current.textContent = title
-        return
+  // Saves the typed title to the page it was typed for, then drops it, so an
+  // empty, unchanged or refused one gives way to the page's title.
+  const saveTitle = useCallback(async (): Promise<void> => {
+    const typed = unsavedTitleRef.current
+    if (typed === null) return
+    unsavedTitleRef.current = null
+    const newTitle = typed.text.trim()
+    const recorded = holdUndo(typed.pageId)
+    try {
+      if (!newTitle || newTitle === typed.savedTitle) return
+      // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
+      const resp = unwrap(await commands.editBlock(typed.pageId, newTitle, null))
+      useUndoStore.getState().onNewAction(typed.pageId, resp.op_refs)
+      // One fan-out to every store that holds a title copy (tabs +
+      // recents + resolve); see `@/stores/page-rename`.
+      renamePage(typed.pageId, newTitle, typed.spaceId)
+      // A second op ref is the tag or page renamed with it.
+      if (resp.op_refs.length > 1) {
+        void renameTagPagePartner(resp.block_type, typed.savedTitle, newTitle, typed.spaceId)
       }
-      if (newTitle === title) return
-      // Capture the active space BEFORE the awaited write, so the
-      // event carries the space this rename was decided in even if the user
-      // switches spaces while `editBlock` is in flight. See
-      // `@/stores/page-rename`.
-      const spaceId = useSpaceStore.getState().currentSpaceId
-      const recorded = holdUndo(pageId)
-      try {
-        // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
-        const resp = unwrap(await commands.editBlock(pageId, newTitle, null))
-        useUndoStore.getState().onNewAction(pageId, resp.op_refs)
-        // One fan-out to every store that holds a title copy (tabs +
-        // recents + resolve); see `@/stores/page-rename`.
-        renamePage(pageId, newTitle, spaceId)
-        // A second op ref is the tag or page renamed with it.
-        if (resp.op_refs.length > 1) {
-          void renameTagPagePartner(resp.block_type, title, newTitle, spaceId)
-        }
-        notify.success(t('pageHeader.pageRenamed'))
-      } catch (err) {
-        logger.error('PageHeader', 'Failed to rename page', { pageId }, err)
-        // The refusals that are the user's to resolve are named.
-        const code = validationCode(err)
-        notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
-        setEditableTitle(title)
-        if (titleRef.current) titleRef.current.textContent = title
-      } finally {
-        recorded()
-      }
-    },
-    [title, pageId, t],
-  )
+      notify.success(t('pageHeader.pageRenamed'))
+    } catch (err) {
+      logger.error('PageHeader', 'Failed to rename page', { pageId: typed.pageId }, err)
+      // The refusals that are the user's to resolve are named.
+      const code = validationCode(err)
+      notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
+    } finally {
+      setDraft((shown) => (shown === typed ? null : shown))
+      recorded()
+    }
+  }, [t])
 
-  const handleTitleBlur = useCallback(async () => {
+  // A page change or an unmount (Ctrl+Tab, a space switch, Back) blurs nothing.
+  useEffect(() => () => void saveTitle(), [pageId, saveTitle])
+
+  const handleTitleBlur = useCallback(() => {
     captureTitleCaret()
-    await persistTitle(editableTitle)
-  }, [editableTitle, persistTitle, captureTitleCaret])
+    void saveTitle()
+  }, [saveTitle, captureTitleCaret])
 
   // Insert a picked emoji into the title at the last-known caret (or append)
   // and persist immediately — the title contentEditable has already blurred
@@ -555,15 +577,17 @@ export function PageHeader({
         caret ?? editableTitle.length,
         caret ?? editableTitle.length,
       )
-      setEditableTitle(value)
+      typeTitle(value)
       titleCaretRef.current = nextCaret
       if (titleRef.current) titleRef.current.textContent = value
-      void persistTitle(value)
+      void saveTitle()
     },
-    [editableTitle, persistTitle, pushEmojiRecent],
+    [editableTitle, typeTitle, saveTitle, pushEmojiRecent],
   )
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
     if (e.key === 'Enter') {
       e.preventDefault()
       ;(e.target as HTMLElement).blur()
@@ -624,11 +648,11 @@ export function PageHeader({
               below it; the title keeps its minimum width (`PageTitleEditor`). */}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <PageTitleEditor
-              title={title}
+              title={typedTitle?.renderedTitle ?? title}
               editableTitle={editableTitle}
               titleRef={titleRef}
               onInput={handleTitleInput}
-              onBlur={() => void handleTitleBlur()}
+              onBlur={handleTitleBlur}
               onKeyDown={handleTitleKeyDown}
               onKeyUp={handleTitleKeyUp}
             />

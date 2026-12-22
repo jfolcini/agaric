@@ -224,7 +224,7 @@ async fn built_vaults(template: &std::path::Path) -> Vaults {
     v.deliver(&(0..SPACES).collect::<Vec<_>>(), &Delivery::Whole)
         .await;
     for (page, child) in v.pages.iter().zip(&v.children) {
-        agaric_engine::draft::save_draft(&v.pool_b, "device-B", child.as_str(), "unsaved")
+        agaric_engine::draft::save_draft(&v.pool_b, "device-B", child.as_str(), "unsaved", None)
             .await
             .unwrap();
         record_page_open_inner(&v.pool_b, page.clone())

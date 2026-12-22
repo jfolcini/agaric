@@ -1,5 +1,5 @@
 {
-  "description": "#5057 — the `block_drafts` staging table end to end, all five commands through the command leg (`via: \"command\"`) plus a `list_drafts` read. A draft is UNCOMMITTED text: `save_draft` writes a row and appends NO op, so the op digest stays silent until a flush. `flush_draft` does NOT create a block — it converts the staged text into an `edit_block` against a block that already exists, so its whole visible effect is that op plus the block's new content. Three guards decide a flush: the target must be live (the missing-or-deleted target check), the draft must not be superseded by a newer local `edit_block`/`create_block` (migration 0092's anchor), and the content must be within `MAX_CONTENT_LENGTH` (the oversized-content check). This fixture drives the first two and the happy path; the oversized arm is not fixture-expressible, since a 256 KiB op arg would dominate the file, and the mock therefore does not model that refusal at all rather than carry parity code no test could redden. The supersession case is pinned by OUTCOME rather than by the anchor's value, which each stack mints for itself: a newer local `edit_block` lands past the draft's anchor, so the flush discards the draft instead of regressing the block over it. BOTH arms of that comparison are driven — S7 is superseded by a newer edit, S8 is NOT superseded by an older one — because pinning only the first leaves a mock that ignores the anchor entirely and discards every draft for an edited block. `flush_all_drafts` reports how many rows it CONSUMED, which counts a guard-dropped draft as well as a flushed one — S5 below is dropped as an orphan and still counted. Only `block_id` and `content` are compared on a draft row: `updated_at` is a wall clock and the two anchor columns carry an op-log `(device_id, seq)` coordinate each stack mints for itself. Also pins the `ON DELETE CASCADE` from `blocks` to `block_drafts` (migration 0038): purging S9 takes its staged draft, which the mock's `purgeCohortAndSatellites` did not sweep until this fixture counted it. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#5057 — the `block_drafts` staging table end to end, all five commands through the command leg (`via: \"command\"`) plus a `list_drafts` read. A draft is UNCOMMITTED text: `save_draft` writes a row and appends NO op, so the op digest stays silent until a flush. `flush_draft` does NOT create a block — it converts the staged text into an `edit_block` against a block that already exists, so its whole visible effect is that op plus the block's new content. Three guards decide a flush: the target must be live (the missing-or-deleted target check), the draft must not be superseded by a newer local `edit_block`/`create_block` (migration 0092's anchor), and the content must be within `MAX_CONTENT_LENGTH` (the oversized-content check). A draft staged with a `baseText` (migration 0141) is flushed as the edit its editor would have saved: its change is replayed on the block's current text (S10), or it is written whole when both changed the same text (S11). This fixture drives the first two guards and the happy path; the oversized arm is not fixture-expressible, since a 256 KiB op arg would dominate the file, and the mock therefore does not model that refusal at all rather than carry parity code no test could redden. The supersession case is pinned by OUTCOME rather than by the anchor's value, which each stack mints for itself: a newer local `edit_block` lands past the draft's anchor, so the flush discards the draft instead of regressing the block over it. BOTH arms of that comparison are driven — S7 is superseded by a newer edit, S8 is NOT superseded by an older one — because pinning only the first leaves a mock that ignores the anchor entirely and discards every draft for an edited block. `flush_all_drafts` reports how many rows it CONSUMED, which counts a guard-dropped draft as well as a flushed one — S5 below is dropped as an orphan and still counted. Only `block_id` and `content` are compared on a draft row: `updated_at` is a wall clock and the two anchor columns carry an op-log `(device_id, seq)` coordinate each stack mints for itself. Also pins the `ON DELETE CASCADE` from `blocks` to `block_drafts` (migration 0038): purging S9 takes its staged draft, which the mock's `purgeCohortAndSatellites` did not sweep until this fixture counted it. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -106,10 +106,36 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "ONE two three",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B10",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 8,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "uno two",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B11",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 9,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 8,
+      "count": 12,
       "ops": [
         {
           "op_type": "edit_block"
@@ -131,6 +157,18 @@
         },
         {
           "op_type": "delete_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
         },
         {
           "op_type": "edit_block"
@@ -224,6 +262,30 @@
       "error": null,
       "name": "flush_all",
       "returns": ["flush_all_drafts#flushed=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "stage_ten_from_an_older_text",
+      "returns": ["save_draft"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "flush_ten_keeps_both_edits",
+      "returns": ["flush_draft"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "stage_eleven_over_the_same_word",
+      "returns": ["save_draft"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "flush_eleven_is_written_whole",
+      "returns": ["flush_draft"]
     },
     {
       "code": null,
@@ -408,6 +470,60 @@
     },
     {
       "args": {
+        "blockId": "S10",
+        "toText": "ONE two"
+      },
+      "command": "edit_block",
+      "comment": "The block's text moves on before the draft is staged: the editor below still holds `one two`, as it does when a peer's edit arrives under it."
+    },
+    {
+      "args": {
+        "baseText": "one two",
+        "blockId": "S10",
+        "content": "one two three"
+      },
+      "command": "save_draft",
+      "comment": "`baseText` is the text the editor started from, not the block's current text.",
+      "name": "stage_ten_from_an_older_text",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S10"
+      },
+      "command": "flush_draft",
+      "comment": "The draft's change (` three` appended) is replayed on the current text, so both edits are in the block: `ONE two three`. Written whole, the draft would put `one` back.",
+      "name": "flush_ten_keeps_both_edits",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S11",
+        "toText": "ONE two"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "baseText": "one two",
+        "blockId": "S11",
+        "content": "uno two"
+      },
+      "command": "save_draft",
+      "name": "stage_eleven_over_the_same_word",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S11"
+      },
+      "command": "flush_draft",
+      "comment": "Both changed `one`, so nothing can be replayed and the draft is written whole, as a save with a `baseText` is.",
+      "name": "flush_eleven_is_written_whole",
+      "via": "command"
+    },
+    {
+      "args": {
         "blockId": "S6",
         "content": "six edited"
       },
@@ -421,7 +537,7 @@
     {
       "args": {},
       "command": "list_drafts",
-      "comment": "Only S6 is left: S2, S4 and S8 flushed, S3 was discarded, S5 was reaped as an orphan, S7 was superseded and S9 went with its purged block. One row, so no order to pin — a second surviving draft would need an `unordered` opt-out, since `ORDER BY updated_at ASC` has no tiebreaker and both stacks stamp that column from a wall clock.",
+      "comment": "Only S6 is left: S2, S4, S8, S10 and S11 flushed, S3 was discarded, S5 was reaped as an orphan, S7 was superseded and S9 went with its purged block. One row, so no order to pin — a second surviving draft would need an `unordered` opt-out, since `ORDER BY updated_at ASC` has no tiebreaker and both stacks stamp that column from a wall clock.",
       "name": "drafts_after_the_batch"
     }
   ],
@@ -489,6 +605,20 @@
         "id": "S9",
         "parent_id": "S1",
         "position": 8
+      },
+      {
+        "block_type": "content",
+        "content": "one two",
+        "id": "S10",
+        "parent_id": "S1",
+        "position": 9
+      },
+      {
+        "block_type": "content",
+        "content": "one two",
+        "id": "S11",
+        "parent_id": "S1",
+        "position": 10
       }
     ],
     "properties": [],
