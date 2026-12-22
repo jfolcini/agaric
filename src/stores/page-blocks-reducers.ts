@@ -498,6 +498,8 @@ export function createReducers({
       // A re-entrant duplicate persisted nothing; `false` is the safe answer.
       if (splitInProgress.has(blockId)) return false
       splitInProgress.add(blockId)
+      // Over the steps' own holds, or an undo runs between two of them.
+      const recorded = holdUndo(get().rootParentId)
       try {
         const plan = planSplit(markdown)
         if (plan.kind === 'noop') return true
@@ -528,6 +530,7 @@ export function createReducers({
         }
         return true
       } finally {
+        recorded()
         splitInProgress.delete(blockId)
       }
     },

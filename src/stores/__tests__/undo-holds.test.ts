@@ -1,15 +1,28 @@
 /**
- * Every write that shows before its command answers holds the page's undo: an
- * undo pressed on what it shows takes that write back, and a redo repeats it.
+ * The writes that show before their command answers and hold the page's undo:
+ * an undo pressed on what one shows takes it back, and a redo repeats it.
  * The backend is the tauri mock.
  */
 
 import { invoke } from '@tauri-apps/api/core'
+import { act, renderHook } from '@testing-library/react'
+import type { TFunction } from 'i18next'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred } from '@/__tests__/helpers/invoke'
+import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
+import { setTodoStateOnBlocks } from '@/components/block-tree/use-block-multi-select'
 import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
+import { applyContentEdit } from '@/components/block-tree/use-block-slash-commands/helpers'
+import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
+import { seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
+import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/commit'
+import { CanvasStore } from '@/components/canvas/engine/store'
+import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
+import { usePageAliases } from '@/hooks/usePageAliases'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import type { MountedBlocks } from '@/lib/zoom-scope'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -36,6 +49,7 @@ const WRITES: Array<[string, string, (page: PageStore) => Promise<unknown>]> = [
   ['edit', 'edit_block', (page) => page.getState().edit(FIRST, 'edited')],
   ['remove', 'delete_block', (page) => page.getState().remove(SECOND)],
   ['splitOff', 'split_block', (page) => page.getState().splitOff(FIRST, 'a', 'b', NEW_ID)],
+  ['splitBlock', 'create_block', (page) => page.getState().splitBlock(FIRST, 'one\n\ntwo')],
   ['mergeInto', 'merge_blocks', (page) => page.getState().mergeInto(SECOND, FIRST, 'merged')],
   ['indent (optimisticWrite)', 'move_block', (page) => page.getState().indent(SECOND)],
 ]
@@ -72,15 +86,137 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
   expect(await storedRows()).not.toEqual(before)
 })
 
-// Apart, because the mock logs no op for `set_property_batch`, so nothing there can be undone.
-it('an undo pressed before cyclePriorityOnBlocks answered is sent after its entry is pushed', async () => {
-  const page = await loadedPage()
-  const answer = holdBack('set_property_batch')
-  const written = cyclePriorityOnBlocks(page, PAGE, [FIRST])
-  const undone = useUndoStore.getState().undo(PAGE)
-  expect(mockedInvoke.mock.calls.map(([cmd]) => cmd)).not.toContain('undo_page_group')
+const translate = ((key: string) => key) as unknown as TFunction
 
+function slashHeading(page: PageStore): Promise<unknown> {
+  const rovingEditor = { editor: null, activeBlockId: FIRST, mount: vi.fn() }
+  const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore: page, rovingEditor, t: translate }
+  return applyContentEdit(ctx as unknown as SlashCommandContext, '## a heading', 'failed')
+}
+
+function moveCard(): Promise<unknown> {
+  const { pageId, ids } = seedCanvas([['Card', '[0,0,240,120]']])
+  const card = { id: ids[0] ?? '', x: 0, y: 0, w: 240, h: 120 }
+  const store = new CanvasStore()
+  store.reconcile([card])
+  const gesture = beginGesture(store, [card.id]) as Gesture
+  store.place([{ ...card, x: 200 }])
+  // The canvas is a page of its own; its undo is what the caller presses.
+  pressed = pageId
+  return commitGesture(store, pageId, gesture, 'canvas.moveFailed')
+}
+
+function enterInATask(page: PageStore): Promise<void> {
+  page.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === FIRST ? { ...b, todo_state: 'TODO' } : b)),
+  }))
+  const { blocks } = page.getState()
+  const rovingEditor = {
+    editor: null,
+    activeBlockId: FIRST,
+    mount: vi.fn(),
+    unmount: vi.fn(),
+    getMarkdown: () => 'a task',
+    splitAtCaret: () => null,
+  }
+  const { result } = renderHook(() =>
+    useBlockActionOrchestration({
+      ...page.getState(),
+      focusedBlockId: FIRST,
+      collapsedVisible: blocks as unknown as MountedBlocks,
+      rovingEditor: rovingEditor as unknown as RovingEditorHandle,
+      listStyleOf: () => 'none',
+      setFocused: vi.fn(),
+      setSelected: vi.fn(),
+      handleFlush: vi.fn(),
+      pageStore: page,
+      discardDraft: vi.fn(),
+      t: translate,
+    }),
+  )
+  return result.current.handleEnterSave()
+}
+
+/** The page an undo is pressed on. */
+let pressed: string = PAGE
+
+// Their undo is only seen going out: the mock logs no op for some of these writes, and others
+// keep what they show outside the page's rows.
+const SENT: Array<[string, string, (page: PageStore) => unknown]> = [
+  ['cyclePriorityOnBlocks', 'set_property_batch', (p) => cyclePriorityOnBlocks(p, PAGE, [FIRST])],
+  [
+    'setTodoStateOnBlocks',
+    'set_todo_state_batch',
+    (p) => setTodoStateOnBlocks(p, PAGE, [FIRST, SECOND], 'TODO', translate),
+  ],
+  ['a slash heading', 'edit_block', slashHeading],
+  ['a canvas gesture', 'set_canvas_properties', moveCard],
+  [
+    'a typed checkbox',
+    'set_todo_state',
+    (pageStore) => {
+      const params = { focusedBlockId: FIRST, rootParentId: PAGE, pageStore, t: translate }
+      const { result } = renderHook(() => useCheckboxSyntax(params))
+      act(() => result.current('TODO'))
+    },
+  ],
+]
+
+it.each(SENT)(
+  'an undo pressed before %s answered is sent after its entry is pushed',
+  async (_, command, write) => {
+    const page = await loadedPage()
+    pressed = PAGE
+    const answer = holdBack(command)
+    const written = write(page)
+    const undone = useUndoStore.getState().undo(pressed)
+    const sent = () =>
+      mockedInvoke.mock.calls
+        .map(([cmd]) => (cmd.startsWith('undo_') ? 'undo' : cmd))
+        .filter((cmd) => cmd === 'undo' || cmd === command)
+    await vi.waitFor(() => expect(sent()).toEqual([command]))
+
+    answer()
+    await act(async () => {
+      await Promise.all([written, undone])
+    })
+    expect(sent()).toEqual([command, 'undo'])
+  },
+)
+
+it('an undo pressed while Enter in a task makes the next one takes back the block and its task, for a redo', async () => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  const answer = holdBack('create_block')
+  const entered = enterInATask(page)
+  const undone = useUndoStore.getState().undo(PAGE)
   answer()
-  await Promise.all([written, undone])
-  expect(mockedInvoke.mock.calls.map(([cmd]) => cmd).slice(-1)).toEqual(['undo_page_group'])
+  await Promise.all([entered, undone])
+  expect(await storedRows()).toEqual(before)
+
+  await useUndoStore.getState().redo(PAGE)
+  expect(await storedRows()).not.toEqual(before)
+})
+
+it('an undo pressed before an alias change answered is sent after its entry is pushed', async () => {
+  const { result } = renderHook(() => usePageAliases(PAGE, translate))
+  await act(async () => undefined)
+  const sent = () =>
+    mockedInvoke.mock.calls.map(([cmd]) => cmd).filter((cmd) => /^undo_|^set_page_a/.test(cmd))
+  const pressBeforeAnswer = async (change: () => void) => {
+    mockedInvoke.mockClear()
+    const answer = holdBack('set_page_aliases')
+    act(change)
+    const undone = useUndoStore.getState().undo(PAGE)
+    expect(sent()).toEqual(['set_page_aliases'])
+    answer()
+    await act(async () => {
+      await undone
+    })
+    expect(sent()).toEqual(['set_page_aliases', expect.stringMatching(/^undo_/)])
+  }
+
+  act(() => result.current.setAliasInput('start'))
+  await pressBeforeAnswer(() => result.current.handleAddAlias())
+  await pressBeforeAnswer(() => result.current.handleRemoveAlias('start'))
 })

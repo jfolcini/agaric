@@ -1,7 +1,8 @@
 /**
- * Writes that show before their undo entry is pushed, by page. An undo or redo
- * pressed on what such a write shows waits for it: run at once, it would take
- * back the action before it, and the entry then clears the redo.
+ * Holds on a page's undo and redo, for a write that shows before its undo entry
+ * is pushed. An undo or redo pressed on what it shows waits for the entry: run
+ * at once, it would take back the action before it, and the entry then clears
+ * the redo.
  */
 
 const held = new Map<string, Set<Promise<void>>>()

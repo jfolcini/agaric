@@ -68,29 +68,29 @@ async function insertOutsideHistory(page: Page): Promise<void> {
   })
 }
 
-interface HeldMergeWindow {
+interface HeldAnswerWindow {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
-  __answerMerge?: () => void
+  __answerHeld?: () => void
 }
 
-/** `merge_blocks` writes at once, and answers only on `answerMerge`. */
-async function holdMergeAnswer(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as HeldMergeWindow
+/** `command` writes at once, and answers only on `answerHeld`. */
+async function holdAnswer(page: Page, command: string): Promise<void> {
+  await page.evaluate((held) => {
+    const w = window as unknown as HeldAnswerWindow
     const { invoke } = w.__TAURI_INTERNALS__
     const answered = new Promise<void>((resolve) => {
-      w.__answerMerge = resolve
+      w.__answerHeld = resolve
     })
     w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
       const answer = await invoke(cmd, args, opts)
-      if (cmd === 'merge_blocks') await answered
+      if (cmd === held) await answered
       return answer
     }
-  })
+  }, command)
 }
 
-const answerMerge = (page: Page) =>
-  page.evaluate(() => (window as unknown as HeldMergeWindow).__answerMerge?.())
+const answerHeld = (page: Page) =>
+  page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
 
 test.describe('Ctrl+Z in a block with no editor history runs the page undo @editor', () => {
   test.beforeEach(async ({ page }) => {
@@ -181,14 +181,14 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     const before = await rows(page).count()
     await focusBlockById(page, GS_3)
     await selectEditorRange(page, 0, 0)
-    await holdMergeAnswer(page)
+    await holdAnswer(page, 'merge_blocks')
     await page.keyboard.press('Backspace')
     await expect(rows(page)).toHaveCount(before - 1)
 
     await page.keyboard.press('Control+z')
     // An undo that did not wait lands first, and the merge's entry then clears its redo.
     await settleBackend(page)
-    await answerMerge(page)
+    await answerHeld(page)
     await expect(rows(page)).toHaveCount(before)
     await expectEditing(page, GS_2)
 
@@ -200,11 +200,15 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await focusBlockById(page, GS_3)
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
+    await holdAnswer(page, 'edit_block')
     await runSlashCommand(page, 'h2', 'Heading 2 — Medium heading')
     await expect.poll(() => stored(page, GS_3)).toMatch(/^## .* typed\s*$/)
     const heading = await stored(page, GS_3)
 
+    // Stored, but its command has not answered yet.
     await page.keyboard.press('Control+z')
+    await settleBackend(page)
+    await answerHeld(page)
     await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
     await expect(editor(page)).toHaveText(GS_3_TEXT)
     await expectEditing(page, GS_3)
