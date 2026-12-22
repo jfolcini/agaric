@@ -192,6 +192,7 @@ describe('useUndoStore', () => {
       expect(useUndoStore.getState().canRedo('page1')).toBe(false)
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.redoStack).toEqual([])
+      expect(pageState?.redoGroupSizes).toEqual([])
     })
 
     it('returns null on backend error, logs it, and warns the user', async () => {

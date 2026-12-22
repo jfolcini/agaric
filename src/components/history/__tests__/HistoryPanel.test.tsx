@@ -1046,9 +1046,16 @@ describe('HistoryPanel', () => {
       expect(await screen.findByTestId('block-history-panel-1')).toBeInTheDocument()
       expect(screen.queryByTestId('block-history-panel-0')).not.toBeInTheDocument()
 
-      // A mouse open loads the row's own diff, not the one of its seq twin.
+      // A mouse open loads the row's own diff and scrolls to it, not to its seq twin.
+      const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
       await user.click(screen.getByTestId('block-history-row-0'))
       await user.click(screen.getByTestId('block-history-row-1'))
+      expect(scrolled.mock.contexts.map((el) => (el as HTMLElement).dataset['entryKey'])).toEqual([
+        'DEVICE01:7',
+        'DEVICE02:7',
+      ])
+      expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' })
+      scrolled.mockRestore()
       await waitFor(() => {
         expect(
           mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'compute_edit_diff').map(([, a]) => a),
@@ -1057,6 +1064,41 @@ describe('HistoryPanel', () => {
           { deviceId: 'DEVICE02', seq: 7 },
         ])
       })
+    })
+
+    it('a second click collapses the row, and a third keeps the diff it loaded', async () => {
+      const user = userEvent.setup()
+      setupKeyboardFixture()
+      render(<HistoryPanel blockId="BLOCK001" />)
+      const row = await screen.findByTestId('block-history-row-1')
+      const diffsLoaded = () =>
+        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'compute_edit_diff').length
+
+      await user.click(row)
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+      await waitFor(() => expect(diffsLoaded()).toBe(1))
+
+      await user.click(row)
+      expect(screen.queryByTestId('block-history-panel-1')).not.toBeInTheDocument()
+
+      await user.click(row)
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+      expect(diffsLoaded()).toBe(1)
+    })
+
+    it('a filter change collapses the open row', async () => {
+      const user = userEvent.setup()
+      setupKeyboardFixture()
+      render(<HistoryPanel blockId="BLOCK001" />)
+      await user.click(await screen.findByTestId('block-history-row-1'))
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: /Filter by operation type/ }),
+        'edit_block',
+      )
+      expect(await screen.findByTestId('block-history-row-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('block-history-panel-1')).not.toBeInTheDocument()
     })
 
     it('ArrowUp moves focus / expansion to the previous row', async () => {

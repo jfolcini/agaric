@@ -359,7 +359,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
 
   // Scroll the expanded row into view when it changes via keyboard.
   useEffect(() => {
-    if (expandedKey == null || !listRef.current) return
+    if (!listRef.current) return
     if (!listRef.current.contains(document.activeElement)) return
     const el = listRef.current.querySelector(
       `[data-block-history-item][data-entry-key="${expandedKey}"]`,
@@ -375,10 +375,9 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // toggles ITS expansion AND `handlePanelKeyDown` restores the (different)
   // expanded row. Focus moves when `pendingKeyboardFocusRef` was latched
   // (covering the unmount-blur race) or focus is already inside the list;
-  // never when the expansion came from a click outside the list, and never
-  // when `expandedKey` is null.
+  // never when the expansion came from a click outside the list. A collapse
+  // leaves no Restore button to focus.
   useEffect(() => {
-    if (expandedKey == null) return
     if (!listRef.current) return
     const fromKeyboard = pendingKeyboardFocusRef.current
     pendingKeyboardFocusRef.current = false
@@ -397,11 +396,9 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
       const key = entryKey(entry)
       if (opening) {
         setExpandedKey(key)
-        if (entry.op_type === 'edit_block' && !expandedKeys.has(key)) {
-          void handleToggleDiff(entry)
-        }
+        if (!expandedKeys.has(key)) void handleToggleDiff(entry)
       } else {
-        setExpandedKey((cur) => (cur === key ? null : cur))
+        setExpandedKey(null)
       }
     },
     [expandedKeys, handleToggleDiff],
