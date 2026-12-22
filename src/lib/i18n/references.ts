@@ -139,6 +139,7 @@ export const references: Record<string, string> = {
   // opens the Trash view; "Unresolved embed" is a very short chip.
   'embed.loading': 'Loading embedded content\u2026',
   'embed.loadingLabel': 'Loading embedded content',
+  'embed.loadFailed': "Couldn't load the embedded content",
   'embed.sourceDeleted': 'Source deleted',
   'embed.deletedLabel': 'Embedded block deleted: {{title}}',
   'embed.restore': 'Restore from Trash',

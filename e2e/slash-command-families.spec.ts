@@ -55,9 +55,21 @@ test.describe('slash parents without an action of their own @editor', () => {
     await openPage(page, 'Getting Started')
   })
 
-  for (const { parent, preset, key, value } of [
-    { parent: 'EFFORT', preset: 'EFFORT 15m', key: 'effort', value: '15m' },
-    { parent: 'REPEAT', preset: 'REPEAT WEEKLY', key: 'repeat', value: 'weekly' },
+  for (const { parent, preset, key, value, topRow } of [
+    {
+      parent: 'EFFORT',
+      preset: 'EFFORT 15m',
+      key: 'effort',
+      value: '15m',
+      topRow: { name: 'EFFORT 15m', value: '15m' },
+    },
+    {
+      parent: 'REPEAT',
+      preset: 'REPEAT WEEKLY',
+      key: 'repeat',
+      value: 'weekly',
+      topRow: { name: 'REPEAT DAILY', value: 'daily' },
+    },
   ]) {
     test(`/${key} opens its family, whose ${preset} row is written`, async ({ page }) => {
       await focusBlockById(page, GS_1)
@@ -68,6 +80,23 @@ test.describe('slash parents without an action of their own @editor', () => {
       await expect(list).toBeVisible()
       await row(list, preset).click()
       await expect.poll(async () => (await property(page, GS_1, key))?.value_text).toBe(value)
+    })
+
+    test(`/${key} from the keyboard: Enter on ${parent} lists its rows, and Enter sets ${topRow.value}`, async ({
+      page,
+    }) => {
+      await focusBlockById(page, GS_1)
+      const list = await typeSlashCommand(page, '')
+      await row(list, parent).hover()
+      await page.keyboard.press('Enter')
+
+      const top = list.getByRole('option').first()
+      await expect(top).toHaveAccessibleName(new RegExp(`^${topRow.name} — `))
+      await expect(top).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expect
+        .poll(async () => (await property(page, GS_1, key))?.value_text)
+        .toBe(topRow.value)
     })
 
     test(`in page mode too, /${key} opens its family, whose ${preset} row is written`, async ({
@@ -199,8 +228,10 @@ test.describe('slash recurrence @editor @journal', () => {
       .poll(async () => (await property(page, GS_1, 'repeat-until'))?.value_date)
       .toBe(until)
 
-    // The block is still being edited under the closed picker.
-    await page.locator('[data-testid="block-editor"] [contenteditable="true"]').focus()
+    // The closed picker gave the caret back.
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeFocused()
     await pick(page, 'repeat', 'REPEAT LIMIT REMOVE')
     await expect.poll(() => property(page, GS_1, 'repeat-count')).toBeNull()
     await expect.poll(() => property(page, GS_1, 'repeat-until')).toBeNull()

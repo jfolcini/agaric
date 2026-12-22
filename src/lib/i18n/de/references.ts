@@ -61,6 +61,7 @@ export const references: Record<string, string> = {
   'embed.expand': 'Einbettung ausklappen',
   'embed.loading': 'Eingebetteter Inhalt wird geladen…',
   'embed.loadingLabel': 'Eingebetteter Inhalt wird geladen',
+  'embed.loadFailed': 'Eingebetteter Inhalt konnte nicht geladen werden',
   'embed.sourceDeleted': 'Quelle gelöscht',
   'embed.deletedLabel': 'Eingebetteter Block gelöscht: {{title}}',
   'embed.restore': 'Aus dem Papierkorb wiederherstellen',

@@ -7,6 +7,7 @@ import {
   clearConsoleErrors,
   clearInvokeCalls,
   expect,
+  failNext,
   focusBlock,
   getInvokeCalls,
   installIpcRecorder,
@@ -413,6 +414,18 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     expect(await getInvokeCalls(page, 'compact_op_log_cmd')).toHaveLength(1)
     await expect(page.getByText('Compacted 0 operations')).toBeVisible()
     await expect(totalOps).toHaveText(totalBefore ?? '')
+  })
+
+  test('a failed status load shows in the card, and Retry brings the stats', async ({ page }) => {
+    await failNext(page, 'get_compaction_status', 'database is locked')
+    await navigateToView(page, 'History')
+    await page.getByRole('button', { name: 'Remove old history' }).click()
+
+    const error = page.getByTestId('compaction-load-error')
+    await expect(error).toContainText('Failed to load compaction status')
+    await error.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByTestId('compaction-total-ops')).toHaveText(/^[1-9]\d*$/)
+    await expect(error).toHaveCount(0)
   })
 })
 

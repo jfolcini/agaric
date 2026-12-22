@@ -24,7 +24,7 @@ The popup sits near the trigger and flips to stay on screen.
 ## How pickers match
 
 - The query is what you type *after* the trigger.
-- Matching is forgiving: case and accents are ignored, and the slash menu, tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does.
+- Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Page, tag, block and property results come from the active space only.
 - In `[[`, typing the start of a page's alias finds the page.
@@ -32,16 +32,21 @@ The popup sits near the trigger and flips to stay on screen.
 ## Slash menu commands
 
 Typing `/` opens the slash menu.
-Type any part of a command's name to filter.
+What you type must start a word of the command's name, of what it does, or of another everyday word for it, so `/task` finds TODO, `/image` ATTACH and `/today` DATE.
+A space closes the menu, so type a longer name without its spaces: `/heading2`.
+The best match is highlighted: the name counts before the other words.
+When nothing starts that way, the letters are looked for in order in the name's first word (`/hl` finds HIGHLIGHT); a word for something the menu cannot do finds nothing.
 Before you type, the commands you used recently come first, in a *Recent* group.
+REPEAT, EFFORT and TURN INTO open the menu on their own rows; typing the name lists those rows at once, the first one highlighted, so `/repeat` then `Enter` repeats the task daily.
+Closing the date or emoji picker puts the caret back where it was.
 
 | Category | Commands |
 | --- | --- |
 | **Tasks** | TODO, DOING, DONE, CANCELLED; PRIORITY 1 / 2 / 3 |
 | **Dates** | DATE inserts a link to a day's page; DUE and SCHEDULED set the block's due or scheduled date; each opens the date picker |
 | **References** | LINK, TAG, BLOCK-REF insert a page link, tag or block reference through its picker; EMBED shows a block's or page's content inline, read-only until its header's *Edit this embed in place* toggle unlocks it ([tags-and-links.md](tags-and-links.md#embeds)); ATTACH a file; VOICE (where the device can record) records a voice note; MEETING adds a meeting page with its recording ([editor.md](editor.md#file-attachments)); EMOJI opens the emoji picker |
-| **Formatting** | BOLD, ITALIC, CODE (inline), STRIKE, HIGHLIGHT |
-| **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), NUMBERED LIST, BULLET LIST, DIVIDER, TURN INTO, DUPLICATE. The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |
+| **Formatting** | BOLD, ITALIC, INLINE CODE, STRIKE, HIGHLIGHT |
+| **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), BULLET LIST, NUMBERED LIST, DIVIDER, TURN INTO, DUPLICATE. The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |
 | **Properties** | EFFORT, ASSIGNEE, LOCATION, each with presets; ASSIGNEE and LOCATION also offer *Custom…*, which opens the block's property drawer on that field, as picking the plain command does |
 | **Templates** | TEMPLATE inserts a template page's children under the current block |
 | **Queries** | QUERY inserts a `{{query …}}` block through the visual query builder |

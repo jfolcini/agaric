@@ -119,6 +119,7 @@ export function useStreamDates(): UseStreamDatesResult {
   // The basis and oldest offset whose page map last landed, so a growth on
   // the same basis fetches only the days past it.
   const loadedRef = useRef<{ basis: string; oldestOffset: number } | null>(null)
+  const shownSpaceRef = useRef(currentSpaceId)
 
   const startDate = formatDate(subtractDays(today, oldestOffset))
   const endDate = formatDate(today)
@@ -126,6 +127,14 @@ export function useStreamDates(): UseStreamDatesResult {
   useEffect(() => {
     mountedRef.current = true
     let cancelled = false
+    // Another space's days would open that space's pages: they leave the
+    // screen now, whether or not this space's fetch succeeds.
+    if (shownSpaceRef.current !== currentSpaceId) {
+      shownSpaceRef.current = currentSpaceId
+      firstFetchRef.current = true
+      loadedRef.current = null
+      setPageMap(new Map())
+    }
     const isFirst = firstFetchRef.current
     const windowKey = `${currentSpaceId}|${startDate}|${endDate}`
     if (isFirst) setLoading(true)

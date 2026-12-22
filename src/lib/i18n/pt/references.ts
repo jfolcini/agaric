@@ -61,6 +61,7 @@ export const references: Record<string, string> = {
   'embed.expand': 'Expandir incorporação',
   'embed.loading': 'Carregando conteúdo incorporado…',
   'embed.loadingLabel': 'Carregando conteúdo incorporado',
+  'embed.loadFailed': 'Não foi possível carregar o conteúdo incorporado',
   'embed.sourceDeleted': 'Origem excluída',
   'embed.deletedLabel': 'Bloco incorporado excluído: {{title}}',
   'embed.restore': 'Restaurar da lixeira',

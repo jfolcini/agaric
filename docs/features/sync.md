@@ -73,9 +73,10 @@ The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it r
   *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead.
 - **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
   Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
-  If the warning stays, restart Agaric and *Retry* any change for that space under *Sync changes that could not be applied*.
+  If the warning stays, restart Agaric.
 - **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row names the space, when the change arrived, its size, and why it would not merge.
   *Retry* tries it again the next time Agaric starts (its toast offers *Restart now*); one that still fails comes back with the new reason.
+  A listed change whose content has since reached this device another way is applied and leaves the list by itself the next time Agaric starts.
   A toast at startup says when changes were newly moved to this list, and its *Review* opens it.
 
 ## How sync runs
