@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
 import { unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -55,27 +56,26 @@ const NO_TASKS: OpenTasks = { tasks: [], titles: new Map() }
 
 /**
  * Every open task (TODO, DOING) of the active space, dated or not, read again
- * when a property changes. Empty while `enabled` is false.
+ * when a property or a text changes. Empty while `enabled` is false.
  */
 export function useOpenTasks(
   enabled: boolean,
 ): OpenTasks & { loading: boolean; /** No tasks does not mean none exist. */ failed: boolean } {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { invalidationKey } = useBlockPropertyEvents()
+  const { structureKey } = useGraphStructureEvents()
   const [read, setRead] = useState<(OpenTasks & { spaceId: string }) | null>(null)
-  const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!enabled || spaceId == null) return
     let stale = false
-    // oxlint-disable-next-line react/set-state-in-effect -- marks the read this effect starts as in flight; see #4407
-    setLoading(true)
-    setFailed(false)
     listOpenTasks(spaceId, () => stale)
       .then(async (tasks) => {
         const titles = await resolveTitles(spaceId, collectResolveIds(tasks))
-        if (!stale) setRead({ spaceId, tasks, titles })
+        if (stale) return
+        setRead({ spaceId, tasks, titles })
+        setFailed(false)
       })
       .catch((err: unknown) => {
         logger.warn('useOpenTasks', 'open tasks fetch failed', undefined, err)
@@ -83,20 +83,18 @@ export function useOpenTasks(
         setRead(null)
         setFailed(true)
       })
-      .finally(() => {
-        if (!stale) setLoading(false)
-      })
     return () => {
       stale = true
     }
-  }, [enabled, spaceId, invalidationKey])
+  }, [enabled, spaceId, invalidationKey, structureKey])
 
   // Another space's tasks are not this one's while its own are read.
   const current = enabled && read?.spaceId === spaceId ? read : NO_TASKS
   return {
     tasks: current.tasks,
     titles: current.titles,
-    loading: enabled && loading,
+    // Only the first read: a later one shows the last answer until its own is in.
+    loading: enabled && spaceId != null && current === NO_TASKS && !failed,
     failed: enabled && failed,
   }
 }

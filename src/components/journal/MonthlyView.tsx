@@ -31,16 +31,36 @@ import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
+import type { BlockRow } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
 import { firstLineText } from '@/lib/first-line-text'
+import { hasFindText } from '@/lib/in-page-find/block-text'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 import { useResolveStore } from '@/stores/resolve'
 
 /** 720 px of grid, where a day is about 100 px wide, and the pane's two 24 px gutters. */
 const WORDS_MIN_PANE_WIDTH = 768
+
+/**
+ * `counts`, the agenda's of `day` by source, without its written-out `tasks`: a
+ * dated line that is no task stays counted. The agenda has a block once a day,
+ * by its due date before its scheduled one.
+ */
+function countsWithout(
+  tasks: BlockRow[],
+  day: string,
+  counts: Record<string, number> = {},
+): Record<string, number> {
+  const left = { ...counts }
+  for (const task of tasks) {
+    const source = task.due_date === day ? 'column:due_date' : 'column:scheduled_date'
+    left[source] = (left[source] ?? 0) - 1
+  }
+  return Object.fromEntries(Object.entries(left).filter(([, count]) => count > 0))
+}
 
 interface MonthlyViewProps {
   makeDayEntry: (d: Date) => DayEntry
@@ -77,22 +97,35 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     return new Map(
       entries.map(({ dateStr, pageId }): [string, MonthDayDetail] => {
         const first = pageId ? firstBlocks[pageId] : undefined
+        const tasks = byDay.get(dateStr) ?? []
         return [
           dateStr,
           {
-            firstBlock: first && { id: first.id, text: textOf(first.content) },
-            tasks: (byDay.get(dateStr) ?? []).map((task) => ({
+            firstBlock: first && {
+              id: first.id,
+              text: hasFindText(first.content) ? textOf(first.content) : '',
+            },
+            tasks: tasks.map((task) => ({
               id: task.id,
               text: untitledOr(textOf(task.content)),
               state: task.todo_state,
               late: isOverdue(task, todayStr),
             })),
+            otherCounts: countsWithout(tasks, dateStr, agendaCountsBySource[dateStr]),
           },
         ]
       }),
     )
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolveTitle` reads a cache that changes under it
-  }, [entries, openTasks, firstBlocks, todayStr, resolveTitle, resolveVersion])
+  }, [
+    entries,
+    openTasks,
+    firstBlocks,
+    agendaCountsBySource,
+    todayStr,
+    resolveTitle,
+    resolveVersion,
+  ])
 
   // Day-of-week headers.
   //

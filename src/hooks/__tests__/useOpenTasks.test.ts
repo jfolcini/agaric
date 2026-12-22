@@ -6,6 +6,7 @@ import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
+import { DEBOUNCE_MS, recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -117,6 +118,28 @@ describe('useOpenTasks', () => {
       warn.mockRestore()
     },
   )
+
+  it("reads again when a task's text changes, and shows the last answer meanwhile", async () => {
+    const answers: Answer[] = []
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        query_by_property: () =>
+          new Promise((resolve, reject) => answers.push({ resolve, reject })),
+        batch_resolve: () => [],
+      }),
+    )
+    const { result } = renderHook(() => useOpenTasks(true))
+    await act(async () => answers[0]?.resolve(page('OLD')))
+    await waitFor(() => expect(result.current.tasks).toHaveLength(1))
+
+    // A saved text reports a change of structure, not of a property.
+    act(() => recordGraphStructureChange())
+    await waitFor(() => expect(answers).toHaveLength(2), { timeout: DEBOUNCE_MS * 10 })
+    expect(result.current.tasks.map((task) => task.id)).toEqual(['OLD'])
+    expect(result.current.loading).toBe(false)
+    await act(async () => answers[1]?.resolve(page('NEW')))
+    await waitFor(() => expect(result.current.tasks.map((task) => task.id)).toEqual(['NEW']))
+  })
 
   it('is not loading once disabled in the middle of a read', async () => {
     vi.mocked(invoke).mockImplementation(

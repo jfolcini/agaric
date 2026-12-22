@@ -12,6 +12,7 @@ import { getDateLocale } from '@/lib/date-locale'
 import { getSourceColor } from '@/lib/date-property-colors'
 import type { DayEntry } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { clampText } from '@/lib/text-utils'
 import { cn } from '@/lib/utils'
 
 /** An open task as a cell writes it. */
@@ -28,12 +29,14 @@ export interface MonthDayDetail {
   firstBlock: { id: string; text: string } | undefined
   /** The open tasks due or scheduled that day. */
   tasks: MonthTask[]
+  /** The day's count of each agenda source, without `tasks`. */
+  otherCounts: Record<string, number>
 }
 
 const MAX_TASKS = 2
 
-/** The agenda sources whose blocks a wide cell writes out as tasks. */
-const TASK_SOURCES = new Set(['column:due_date', 'column:scheduled_date'])
+/** A name is heard to its end, so it has no more of a long line than a cell can show. */
+const MAX_LABEL_WORDS = 120
 
 interface MonthlyDayCellProps {
   entry: DayEntry
@@ -137,7 +140,7 @@ function dayLabel(
   backlinkCount: number,
 ): string {
   const parts = [format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })]
-  if (words) parts.push(words)
+  if (words) parts.push(clampText(words, MAX_LABEL_WORDS))
   else if (entry.pageId) parts.push(t('journal.dayCellHasNotes'))
   if (agendaCount > 0) parts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
   if (backlinkCount > 0) parts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
@@ -179,15 +182,14 @@ export function MonthlyDayCell({
   // back to the historical "0 for current month, -1 for adjacent" behaviour.
   const resolvedTabIndex = !isCurrentMonth ? -1 : (tabIndex ?? 0)
 
-  const dotSources = Object.entries(agendaCountsBySource ?? {}).filter(
-    ([source]) => !(detail && TASK_SOURCES.has(source)),
-  )
+  const dotCounts = detail?.otherCounts ?? agendaCountsBySource ?? {}
   const dotCount =
-    backlinkCount + (detail ? dotSources.reduce((sum, [, count]) => sum + count, 0) : agendaCount)
+    backlinkCount +
+    (detail ? Object.values(dotCounts).reduce((sum, count) => sum + count, 0) : agendaCount)
   const dots = dotCount > 0 && (
     <CountDots
       className={detail ? 'ml-auto' : 'mt-1'}
-      sources={dotSources.map(([source]) => source)}
+      sources={Object.keys(dotCounts)}
       hasLinks={backlinkCount > 0}
       count={dotCount}
     />
