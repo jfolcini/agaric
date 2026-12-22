@@ -360,7 +360,7 @@ fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
             FilterExpr::And { children } | FilterExpr::Or { children } => {
                 children.iter().try_for_each(validate_leaves)
             }
-            FilterExpr::Not { child } => validate_leaves(child),
+            FilterExpr::Not { .. } => Ok(()),
         }
     }
     validate_leaves(expr)
@@ -626,7 +626,10 @@ mod tests {
         let deep = (0..=FilterExpr::MAX_DEPTH).fold(tag(), |child, _| FilterExpr::Not {
             child: Box::new(child),
         });
-        for refused in [orphan, deep] {
+        let negated = FilterExpr::Not {
+            child: Box::new(orphan.clone()),
+        };
+        for refused in [orphan, negated, deep] {
             assert!(
                 matches!(
                     prepare_metadata_with_today(&with(refused.clone()), fixed_today()),
