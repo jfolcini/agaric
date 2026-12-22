@@ -144,3 +144,12 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# tauri-mock recurrence: a made-up tag id names no block, and a made-up block id has no `repeat`, so the filter or endSeries drops it
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	42	1	const tags = [...(blockTags.get(from) ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	1	const cancelled: string[] = []
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	2	const cancelled: string[] = []
+# tauri-mock recurrence: `has` has just answered for the same id, a repeating task holds its rule, and a task holds its `created_at`; each `?.` is for the type
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	41	1	.filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	19	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	53	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	52	1	if (newState === 'DONE' && fromState !== 'DONE' && properties.get(id)?.has('repeat')) {

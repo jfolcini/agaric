@@ -423,11 +423,8 @@ function copyTagsAndProperties(original: Record<string, unknown>, id: string): v
   const tags = [...(blockTags.get(from) ?? [])]
     .filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
     .toSorted(compareUtf8Bytes)
-  for (const tagId of tags) {
-    if (!blockTags.has(id)) blockTags.set(id, new Set())
-    blockTags.get(id)?.add(tagId)
-    pushOp('add_tag', { block_id: id, tag_id: tagId })
-  }
+  blockTags.set(id, new Set(tags))
+  for (const tagId of tags) pushOp('add_tag', { block_id: id, tag_id: tagId })
   const priority = (original['priority'] as string | null | undefined) ?? null
   if (priority !== null) setReservedColumnProperty(id, 'priority', 'value_text', priority, null)
   const rows = [...(properties.get(from)?.values() ?? [])]

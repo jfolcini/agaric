@@ -382,7 +382,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 146,
+      "count": 147,
       "ops": [
         {
           "key": "repeat",
@@ -427,6 +427,9 @@
         {
           "key": "repeat",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "set_priority"
         },
         {
           "op_type": "set_due_date"
@@ -812,6 +815,9 @@
           "op_type": "set_todo_state"
         },
         {
+          "op_type": "set_todo_state"
+        },
+        {
           "op_type": "create_block"
         },
         {
@@ -859,9 +865,6 @@
         },
         {
           "op_type": "delete_block"
-        },
-        {
-          "op_type": "set_priority"
         }
       ]
     },
@@ -1113,6 +1116,13 @@
     {
       "code": null,
       "error": null,
+      "events": ["block:properties-changed#block_id=B12#changed_keys=[\"priority\"]"],
+      "name": "a_property_batch_on_another_key",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
       "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
       "name": "an_open_task_cancelled",
       "returns": ["B2#todo_state=CANCELLED"]
@@ -1347,6 +1357,13 @@
     {
       "code": null,
       "error": null,
+      "events": ["block:properties-changed#block_id=B13#changed_keys=[\"todo_state\"]"],
+      "name": "done_already",
+      "returns": ["B13#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
       "events": ["block:properties-changed#block_id=B10#changed_keys=[\"todo_state\"]"],
       "name": "setup_14_done",
       "returns": ["B10#todo_state=DONE"]
@@ -1367,17 +1384,21 @@
       ],
       "name": "a_batch_trashes_a_nested_occurrence_once",
       "returns": ["set_todo_state_batch#updated=2"]
-    },
-    {
-      "code": null,
-      "error": null,
-      "events": ["block:properties-changed#block_id=B12#changed_keys=[\"priority\"]"],
-      "name": "a_property_batch_on_another_key",
-      "returns": ["set_property_batch#updated=1"]
     }
   ],
   "name": "recurrence_cancel_edges",
   "ops": [
+    {
+      "args": {
+        "blockIds": ["S12"],
+        "key": "priority",
+        "value": "1"
+      },
+      "command": "set_property_batch",
+      "comment": "No state is written, so no `created_at` stamp.",
+      "name": "a_property_batch_on_another_key",
+      "via": "command"
+    },
     {
       "args": {
         "blockId": "S2",
@@ -1812,6 +1833,16 @@
     },
     {
       "args": {
+        "blockId": "S13",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "comment": "Nothing: it was DONE, though no occurrence is open on that date.",
+      "name": "done_already",
+      "via": "command"
+    },
+    {
+      "args": {
         "blockId": "S10",
         "state": "DONE"
       },
@@ -1844,17 +1875,6 @@
       "command": "set_todo_state_batch",
       "comment": "C15 is under C14 and goes with it.",
       "name": "a_batch_trashes_a_nested_occurrence_once",
-      "via": "command"
-    },
-    {
-      "args": {
-        "blockIds": ["S12"],
-        "key": "priority",
-        "value": "1"
-      },
-      "command": "set_property_batch",
-      "comment": "No task, so no task stamp.",
-      "name": "a_property_batch_on_another_key",
       "via": "command"
     }
   ],
