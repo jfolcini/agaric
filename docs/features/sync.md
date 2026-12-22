@@ -108,7 +108,7 @@ Each paired device's row in Settings › Sync & devices offers:
 - **Rename** the device.
   Until you do, it shows the name the other device gives itself (its computer name), or a short ID.
 - **Sync now**, and its status (last sync, last error).
-- **Set a manual address** (`host:port`) for a paired device on your own network that has not been found automatically, for example right after it restarted.
+- **Set a manual address** (an IP address and port, `192.168.1.7:4455`; a device name is not accepted) for a paired device on your own network that has not been found automatically, for example right after it restarted.
   Enter the address the other device shows as *This device's address* at the foot of its Sync & devices tab; it stays the same across restarts.
   It does not reach a device on another network: use the internet fallback for that.
 - **Unpair**, after a confirmation; only pairing again undoes it.
@@ -154,6 +154,8 @@ Each paired device's row in Settings › Sync & devices offers:
 - **Unpairing only takes effect on the device you do it from.**
   The other device keeps trying, is refused, and within a minute or two shows **Pairing lost**, asking you to pair again.
   To be rid of a pairing on both sides, unpair on both; pairing again from either device revives it.
+  Pairing a different device does not bring the removed one back, once both it and this device run a version that tells the two cases apart.
+  While the removed device runs an older version, it can reappear in the list when you pair another device nearby: update it, or unpair on it too.
 - **A change that will not merge is kept, not dropped.**
   After several restarts without applying, it is listed under *Sync changes that could not be applied* (see above).
   Its content is not in your notes, and unpairing does not clear it.

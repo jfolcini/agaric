@@ -112,9 +112,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Sin dirección',
   'status.editAddress': 'Editar',
   'status.addressUpdated': 'Dirección actualizada',
-  'status.addressInvalid': 'Formato de dirección no válido (se esperaba host:puerto)',
+  'status.addressInvalid': 'Formato de dirección no válido (se esperaba IP:puerto)',
   'status.addressInvalidWithFormat':
-    'Formato de dirección no válido. Se esperaba host:puerto (p. ej., {{format}}).',
+    'Formato de dirección no válido. Se esperaba IP:puerto (p. ej., {{format}}).',
   'status.manualIpHint':
     'Empareja los dispositivos en la misma red local, o por internet con un código QR o un código de emparejamiento si ambos tienen activada la alternativa por internet; no puedes emparejar escribiendo una dirección. Si más adelante deja de encontrarse un dispositivo emparejado en esta red, indica su dirección abajo.',
   'status.importTitle': 'Importar',

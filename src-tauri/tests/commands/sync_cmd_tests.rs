@@ -1262,6 +1262,29 @@ async fn set_peer_address_stores_address() {
     );
 }
 
+/// A hostname is refused and the address kept: discovery dials only an IP
+/// address and port, so a stored name would never be used.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn set_peer_address_refuses_a_hostname() {
+    let (pool, _dir) = test_pool().await;
+    peer_refs::upsert_peer_ref(&pool, "peer-1").await.unwrap();
+    set_peer_address_inner(&pool, "peer-1".into(), "192.168.1.100:9090".into())
+        .await
+        .unwrap();
+
+    let result = set_peer_address_inner(&pool, "peer-1".into(), "laptop.local:9090".into()).await;
+
+    assert!(
+        matches!(result, Err(AppError::Validation { .. })),
+        "got {result:?}"
+    );
+    let peer = peer_refs::get_peer_ref(&pool, "peer-1")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(peer.last_address.as_deref(), Some("192.168.1.100:9090"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_peer_address_rejects_invalid_address() {
     let (pool, _dir) = test_pool().await;

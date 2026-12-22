@@ -111,9 +111,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Sem endereço',
   'status.editAddress': 'Editar',
   'status.addressUpdated': 'Endereço atualizado',
-  'status.addressInvalid': 'Formato de endereço inválido (esperado host:port)',
+  'status.addressInvalid': 'Formato de endereço inválido (esperado IP:port)',
   'status.addressInvalidWithFormat':
-    'Formato de endereço inválido. Esperado host:port (ex.: {{format}}).',
+    'Formato de endereço inválido. Esperado IP:port (ex.: {{format}}).',
   'status.manualIpHint':
     'Pareie os dispositivos na mesma rede local, ou pela internet com um código QR ou código de pareamento quando ambos estiverem com a alternativa pela internet ativada; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
   'status.importTitle': 'Importar',

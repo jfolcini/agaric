@@ -343,7 +343,7 @@ describe('PeerListItem', () => {
 
       // A syntactically valid address the backend refuses: client validation
       // blocks malformed input before it reaches the IPC.
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, '192.168.1.1:5000')
       await user.click(screen.getByRole('button', { name: /Save/i }))
@@ -376,7 +376,7 @@ describe('PeerListItem', () => {
       const editBtn = screen.getByRole('button', { name: /Edit address for Work Laptop/i })
       await user.click(editBtn)
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, '192.168.1.1:8080')
       await user.click(screen.getByRole('button', { name: /Save/i }))
@@ -412,7 +412,7 @@ describe('PeerListItem', () => {
       const editBtn = screen.getByRole('button', { name: /Edit address for Work Laptop/i })
       await user.click(editBtn)
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
 
       const saveBtn = screen.getByRole('button', { name: /Save/i })
@@ -428,7 +428,7 @@ describe('PeerListItem', () => {
       const editBtn = screen.getByRole('button', { name: /Edit address for Work Laptop/i })
       await user.click(editBtn)
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, '10.0.0.1:9090')
       await user.click(screen.getByRole('button', { name: /Save/i }))
@@ -454,7 +454,7 @@ describe('PeerListItem', () => {
       await user.click(editBtn)
 
       // Type something so the popover has unsaved state.
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, '10.0.0.5:5000')
 
@@ -464,7 +464,7 @@ describe('PeerListItem', () => {
 
       // Popover content unmounts after Cancel: input is gone.
       await waitFor(() => {
-        expect(screen.queryByLabelText('Address (host:port)')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('Address (IP:port)')).not.toBeInTheDocument()
       })
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
@@ -477,7 +477,7 @@ describe('PeerListItem', () => {
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
       // Hint copy embeds the format example so the user doesn't have to guess.
-      const hint = await screen.findByText(/Format: host:port/)
+      const hint = await screen.findByText(/Format: IP:port/)
       expect(hint).toBeInTheDocument()
       expect(hint.textContent).toContain('192.168.1.100:5000')
 
@@ -499,7 +499,7 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -507,7 +507,7 @@ describe('PeerListItem', () => {
       expect(screen.getByRole('button', { name: /Save/i })).toBeDisabled()
     })
 
-    it('shows no inline error and enables Save for valid host:port', async () => {
+    it('shows no inline error and enables Save for an IP address and port', async () => {
       const user = userEvent.setup()
       const peer = makePeer({ device_name: 'Work Laptop' })
 
@@ -515,13 +515,35 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '192.168.1.100:5000')
+      for (const valid of ['192.168.1.100:5000', '[[fe80::1]:5000', '[[fe80::1%eth0]:5000']) {
+        await user.clear(input)
+        await user.type(input, valid)
 
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(input).not.toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getByRole('button', { name: /Save/i })).toBeEnabled()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(input).not.toHaveAttribute('aria-invalid', 'true')
+        expect(screen.getByRole('button', { name: /Save/i })).toBeEnabled()
+      }
+    })
+
+    // Sync dials an IP address only, so a name would be saved and never used.
+    it('shows format error and disables Save for a hostname', async () => {
+      const user = userEvent.setup()
+      const peer = makePeer({ device_name: 'Work Laptop' })
+
+      render(<PeerListItem peer={peer} {...defaultProps} />)
+
+      await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
+
+      const input = screen.getByLabelText('Address (IP:port)')
+      await user.clear(input)
+      await user.type(input, 'laptop.local:5000')
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Format must be IP:port (e.g., 192.168.1.100:5000)',
+      )
+      expect(screen.getByRole('button', { name: /Save/i })).toBeDisabled()
     })
 
     it('shows format error and disables Save for malformed input', async () => {
@@ -532,12 +554,12 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, 'notahost')
 
       const alert = screen.getByRole('alert')
-      expect(alert).toHaveTextContent('Format must be host:port (e.g., 192.168.1.100:5000)')
+      expect(alert).toHaveTextContent('Format must be IP:port (e.g., 192.168.1.100:5000)')
       expect(input).toHaveAttribute('aria-invalid', 'true')
       expect(input).toHaveAttribute('aria-describedby', 'peer-address-error')
       expect(alert).toHaveAttribute('id', 'peer-address-error')
@@ -552,7 +574,7 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      const input = screen.getByLabelText('Address (host:port)')
+      const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
       await user.type(input, '192.168.1.100:99999')
 
@@ -619,7 +641,7 @@ describe('PeerListItem', () => {
 
       await user.click(screen.getByRole('button', { name: /Edit address for Work Laptop/i }))
 
-      const input = await screen.findByRole('textbox', { name: 'Address (host:port)' })
+      const input = await screen.findByRole('textbox', { name: 'Address (IP:port)' })
       expect(input).toBeInTheDocument()
       expect(input.getAttribute('aria-label')).toBeTruthy()
     })

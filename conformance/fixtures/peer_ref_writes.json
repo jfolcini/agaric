@@ -40,6 +40,12 @@
     {
       "code": null,
       "error": null,
+      "name": "address_a_peer_by_ipv6",
+      "returns": ["set_peer_address"]
+    },
+    {
+      "code": null,
+      "error": null,
       "name": "address_a_peer",
       "returns": ["set_peer_address"]
     },
@@ -65,6 +71,12 @@
       "code": null,
       "error": "validation",
       "name": "address_rejects_a_non_digit_port",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "address_rejects_a_hostname",
       "returns": []
     },
     {
@@ -129,11 +141,21 @@
     },
     {
       "args": {
+        "address": "[fe80::1]:4433",
+        "peerId": "peer-new"
+      },
+      "command": "set_peer_address",
+      "comment": "An IPv6 address goes in brackets.",
+      "name": "address_a_peer_by_ipv6",
+      "via": "command"
+    },
+    {
+      "args": {
         "address": "192.168.1.7:4433",
         "peerId": "peer-new"
       },
       "command": "set_peer_address",
-      "comment": "`last_address` is opaque to the command — it validates the host:port SHAPE and stores the string; nothing resolves it here.",
+      "comment": "An IP address and port, which is all the daemon dials, is stored as given.",
       "name": "address_a_peer",
       "via": "command"
     },
@@ -150,11 +172,11 @@
     },
     {
       "args": {
-        "address": "host:0",
+        "address": "192.168.1.7:0",
         "peerId": "peer-new"
       },
       "command": "set_peer_address",
-      "comment": "Port 0 is not a usable port; the parse is a non-zero u16.",
+      "comment": "Port 0 is not a usable port.",
       "expect_error": "validation",
       "name": "address_rejects_a_zero_port",
       "via": "command"
@@ -176,9 +198,20 @@
         "peerId": "peer-new"
       },
       "command": "set_peer_address",
-      "comment": "The port is parsed by `u16::from_str`, which takes DIGITS only. `80.0`, ` 80`, `0x50` and `1e3` all coerce to a number in JS, so a mock using `Number` alone stores four addresses the backend refuses.",
+      "comment": "The port takes DIGITS only. `80.0`, ` 80`, `0x50` and `1e3` all coerce to a number in JS, so a mock using `Number` alone stores four addresses the backend refuses.",
       "expect_error": "validation",
       "name": "address_rejects_a_non_digit_port",
+      "via": "command"
+    },
+    {
+      "args": {
+        "address": "laptop.local:4433",
+        "peerId": "peer-new"
+      },
+      "command": "set_peer_address",
+      "comment": "A hostname is well formed and still refused: the daemon dials only an IP address, so a stored name would never be used.",
+      "expect_error": "validation",
+      "name": "address_rejects_a_hostname",
       "via": "command"
     },
     {
@@ -213,11 +246,11 @@
     },
     {
       "args": {
-        "address": "h:1",
+        "address": "192.168.1.7:1",
         "peerId": "peer-ghost"
       },
       "command": "set_peer_address",
-      "comment": "Same rule on the address path — and note it is checked AFTER the shape validation above, so a bad address on an unknown peer is a validation refusal, not this one.",
+      "comment": "Same rule on the address path — and note it is checked AFTER the address validation above, so a bad address on an unknown peer is a validation refusal, not this one.",
       "expect_error": "not_found",
       "name": "address_an_unknown_peer_is_not_found",
       "via": "command"
