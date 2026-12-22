@@ -154,6 +154,13 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     )
   })
 
+  it('without a splice leaves the editor as it is and still offers Undo', async () => {
+    await pasteIntoBlock(target(), { input: PASTE.input })
+
+    expect(mount).not.toHaveBeenCalled()
+    expect(pastedToast().action.label).toBe(t('action.undo'))
+  })
+
   // The reload unmounts the focused block, which saves what the editor holds as
   // a draft: the editor must hold the pasted text by then.
   it('remounts the editor on the pasted text before the tree reloads', async () => {
@@ -249,11 +256,13 @@ describe('pasteIntoBlock (#5160 D4)', () => {
       cmd === 'edit_block' ? held.then(() => answer(cmd, args)) : answer(cmd, args),
     )
     const edited = pageStore.getState().edit(NEXT, 'typed while pasting')
-    await pasteIntoBlock(target(), PASTE)
+    const pasted = pasteIntoBlock(target(), PASTE)
+    // The paste has landed; its reload waits for the edit, whose entry goes on the paste's.
+    await vi.waitFor(() => expect(mount).toHaveBeenCalled())
+    answerEdit()
+    await Promise.all([pasted, edited])
 
     expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('block.pastedBlocks', { count: 2 }))
-    answerEdit()
-    await edited
   })
 
   it('shows no toast for a paste that reads as one block', async () => {

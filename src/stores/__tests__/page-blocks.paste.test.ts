@@ -148,6 +148,32 @@ describe('page-blocks pasteBlocks (#5140 Phase 3b)', () => {
     ])
   })
 
+  it.each([
+    ['its new text', 'ab first', { before: 'ab', after: '' }, 'ab first', 'ab first'],
+    ['empty text', null, { before: '', after: '' }, '', ''],
+    ['nothing without a splice', 'ab', undefined, null, 'ab'],
+  ])(
+    'hands onPasted %s, already in the store, before the reload',
+    async (_what, landed, splice, handed, shown) => {
+      store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1', content: 'ab' })] })
+      stubInvoke(mockedInvoke, {
+        paste_blocks: () => ({
+          op_refs: [{ device_id: 'dev1', seq: 1 }],
+          warnings: [],
+          blocks: [makeBlockRow({ id: 'A', content: landed })],
+        }),
+        load_page_subtree: () => subtreeResp([]),
+      })
+      const seen: unknown[] = []
+
+      await store.getState().pasteBlocks('A', { kind: 'text', text: 'x' }, splice, (content) => {
+        seen.push([content, store.getState().blocks[0]?.content])
+      })
+
+      expect(seen).toEqual([[handed, shown]])
+    },
+  )
+
   it('names what the paste kept as text in one warning toast (#5160 D11)', async () => {
     store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1' })] })
     const warnings = [
