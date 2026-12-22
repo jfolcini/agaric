@@ -354,7 +354,6 @@ export const references: Record<string, string> = {
   'search.filterHelper.priorityValueLabel': 'Valeur de priorité',
   'search.filterHelper.dateShapeLabel': 'Forme du filtre de date',
   'search.filterHelper.dateShapeBucket': 'Plage nommée',
-  'search.filterHelper.dateShapeDays': 'Derniers jours',
   'search.filterHelper.dateShapeOp': 'Comparaison',
   'search.filterHelper.dateBucketLabel': 'Plage de dates nommée',
   'search.filterHelper.dateOpLabel': 'Opérateur de comparaison',

@@ -117,7 +117,7 @@ export function SearchDateFilterForm({
           <SelectContent>
             <SelectItem value="bucket">{t('search.filterHelper.dateShapeBucket')}</SelectItem>
             {kind === 'edited' && (
-              <SelectItem value="days">{t('search.filterHelper.dateShapeDays')}</SelectItem>
+              <SelectItem value="days">{t('search.filterHelper.daysValueLabel')}</SelectItem>
             )}
             <SelectItem value="op">{t('search.filterHelper.dateShapeOp')}</SelectItem>
           </SelectContent>

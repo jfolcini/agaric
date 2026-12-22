@@ -61,9 +61,11 @@ test.describe('The edited: filter @search @editor', () => {
     await navigateToView(page, 'Search')
     await expectSearchListed(page, 'path:Projects numbat', [edited, untouched])
     await expectSearchListed(page, text, [edited])
-    await expectSearchListed(page, 'path:Projects numbat (edited:<2020-01-01 OR edited:7d)', [
-      edited,
-    ])
+    await expectSearchListed(
+      page,
+      `path:Projects numbat (edited:<${todayDate()} OR edited:>${todayDate()})`,
+      [untouched],
+    )
 
     await openPage(page, 'Getting Started')
     await focusBlock(page)
@@ -86,7 +88,7 @@ test.describe('The edited: filter @search @editor', () => {
 
     await page.getByTestId('add-filter-button').click()
     await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
-    await chooseSelectOption(page, 'Date filter shape', 'Last days')
+    await chooseSelectOption(page, 'Date filter shape', 'Number of days')
     await page.getByRole('spinbutton', { name: 'Number of days' }).fill('3')
     await page.getByRole('button', { name: 'Add', exact: true }).click()
 

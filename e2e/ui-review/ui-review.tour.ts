@@ -465,7 +465,7 @@ async function searchFilter({ page, profile, shot }: Scene): Promise<void> {
   await shot('add-filter', () => page.getByTestId('add-filter-button').click())
   await shot('edited-form', async () => {
     await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
-    await chooseSelectOption(page, 'Date filter shape', 'Last days')
+    await chooseSelectOption(page, 'Date filter shape', 'Number of days')
     await page.getByRole('spinbutton', { name: 'Number of days' }).fill('0')
   })
 }

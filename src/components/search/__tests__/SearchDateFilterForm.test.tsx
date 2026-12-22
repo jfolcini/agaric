@@ -140,7 +140,7 @@ describe('SearchDateFilterForm — edited', () => {
         screen.queryByLabelText(t(`search.filterHelper.${key}`)),
       )
     expect(shown()).toEqual(['dateBucketLabel'])
-    await user.selectOptions(shapeSelect(), t('search.filterHelper.dateShapeDays'))
+    await user.selectOptions(shapeSelect(), t('search.filterHelper.daysValueLabel'))
     expect(shown()).toEqual(['daysValueLabel'])
     expect(daysInput()).toHaveValue(7)
     await user.selectOptions(shapeSelect(), t('search.filterHelper.dateShapeOp'))
