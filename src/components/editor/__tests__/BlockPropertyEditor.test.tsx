@@ -158,6 +158,7 @@ vi.mock('@floating-ui/dom', () => ({
 
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import {
   BlockPropertyEditor,
   type BlockPropertyEditorProps,
@@ -2144,6 +2145,20 @@ describe('BlockPropertyEditor', () => {
         other: { editingProp: { key: 'room', value: 'A1' } },
       },
       {
+        what: 'choice',
+        first: { editingProp: { key: 'effort', value: '2h' }, selectOptions: ['typed'] },
+        other: { editingProp: { key: 'room', value: 'A1' } },
+      },
+      {
+        what: 'page',
+        first: {
+          editingProp: { key: 'effort', value: '2h' },
+          isRefProp: true,
+          refPages: [makeBlock({ id: 'PAGE_1', content: 'typed' })],
+        },
+        other: { editingProp: { key: 'room', value: 'A1' } },
+      },
+      {
         what: 'key',
         first: { editingKey: { oldKey: 'effort', value: '2h' } },
         other: { editingKey: { oldKey: 'room', value: 'A1' } },
@@ -2174,7 +2189,9 @@ describe('BlockPropertyEditor', () => {
       const { rerender } = render(
         <BlockPropertyEditor {...makeProps({ ...props, ...chip.first })} />,
       )
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'typed' } })
+      const choice = screen.queryByText('typed')
+      if (choice) fireEvent.click(choice)
+      else fireEvent.change(screen.getByRole('textbox'), { target: { value: 'typed' } })
       fireEvent.pointerDown(document.body)
       await waitFor(() => expect(mockSetProperty).toHaveBeenCalledOnce())
 
@@ -2183,6 +2200,29 @@ describe('BlockPropertyEditor', () => {
       await act(async () => answer({ status: 'ok', data: {} as never }))
 
       expect(close).not.toHaveBeenCalled()
+    })
+
+    it('a choice made in a chip opened after the editor mounted is saved, and closes it', async () => {
+      const setEditingProp = vi.fn()
+      const { rerender } = render(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
+      rerender(
+        <BlockPropertyEditor
+          {...makeProps({
+            editingProp: { key: 'effort', value: '2h' },
+            selectOptions: ['4h'],
+            setEditingProp,
+          })}
+        />,
+      )
+
+      fireEvent.click(screen.getByText('4h'))
+
+      await waitFor(() => expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null))
+      expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith(
+        'BLOCK_1',
+        'effort',
+        expect.objectContaining({ value_text: '4h' }),
+      )
     })
 
     it('an outside click leaves the focus of a field outside the popup alone', () => {

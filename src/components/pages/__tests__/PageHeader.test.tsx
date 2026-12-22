@@ -651,6 +651,26 @@ describe('PageHeader title left while it is edited', () => {
     await act(async () => answer({ block_type: 'page', op_refs: [] }))
     expect(titleField()).toHaveTextContent(/^Typed more$/)
   })
+
+  it.each([
+    { what: 'saves the old title typed back', next: 'Old', saves: ['Typed', 'Old'] },
+    { what: 'does not save the new title again', next: 'Typed', saves: ['Typed'] },
+  ])('$what while the save of the new one is out', async ({ next, saves }) => {
+    const tagMock = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd, args) =>
+      cmd === 'edit_block' ? new Promise(() => {}) : tagMock?.(cmd, args),
+    )
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Typed ')
+    await user.tab()
+
+    await retypeTitle(next)
+    await user.tab()
+
+    expect(editBlockCalls()).toEqual(
+      saves.map((toText) => ({ blockId: 'PAGE_1', toText, baseText: null })),
+    )
+  })
 })
 
 describe('PageHeader rename from elsewhere while the title is edited', () => {

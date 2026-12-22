@@ -154,7 +154,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('lets go of both nodes of a two-finger drag', () => {
+  it('takes hold of and lets go of both nodes of a two-finger drag', () => {
     vi.stubGlobal('navigator', { maxTouchPoints: 2 })
     const { ctx } = makeCtx()
     const svg = ctx.node.nodes()[0]?.ownerSVGElement as SVGSVGElement
@@ -178,6 +178,8 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     const drags = worker.posted.filter((m) => m.type === 'drag')
     expect(drags.map((m) => `${String(m['nodeId'])} ${String(m['phase'])}`)).toEqual([
       'a start',
+      // Before it moves: a finger held still keeps the simulation running for its node.
+      'b start',
       'a drag',
       'b drag',
       'a end',

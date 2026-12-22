@@ -102,10 +102,10 @@ export function BlockPropertyEditor({
   useLayoutEffect(() => {
     openRef.current = { editingProp, editingKey }
   }, [editingProp, editingKey])
-  const closeSavedProp = (): void => {
+  const closeSavedProp = useCallback((): void => {
     const open = openRef.current.editingProp
     if (open === null || open === editingProp) setEditingProp(null)
-  }
+  }, [editingProp, setEditingProp])
   const closeSavedKey = (): void => {
     const open = openRef.current.editingKey
     if (open === null || open === editingKey) setEditingKey(null)
@@ -170,9 +170,9 @@ export function BlockPropertyEditor({
           key: editingProp.key,
         })
       }
-      setEditingProp(null)
+      closeSavedProp()
     },
-    [blockId, editingProp, setEditingProp, t],
+    [blockId, editingProp, closeSavedProp, t],
   )
 
   const handleSelectListboxKeyDown = useCallback(
@@ -511,7 +511,7 @@ export function BlockPropertyEditor({
                           refPageId: page.id,
                         })
                       }
-                      setEditingProp(null)
+                      closeSavedProp()
                     })()
                   }
                 >

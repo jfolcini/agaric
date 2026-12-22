@@ -506,7 +506,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   it('`drag` end of one of two held nodes keeps the simulation running for the other', () => {
     const sim = startTwoNodes()
     send({ type: 'drag', nodeId: 'a', x: 10, y: 20, phase: 'start' })
-    send({ type: 'drag', nodeId: 'b', x: 30, y: 40, phase: 'drag' })
+    send({ type: 'drag', nodeId: 'b', x: 30, y: 40, phase: 'start' })
 
     send({ type: 'drag', nodeId: 'a', x: 10, y: 20, phase: 'end' })
     expect(sim.alphaTargetValue).toBe(0.3)

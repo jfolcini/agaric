@@ -93,6 +93,8 @@ interface TitleDraft {
   pageId: string
   spaceId: string | null
   /** The title the edit started from, which the field keeps rendering under the typed text. */
+  renderedTitle: string
+  /** What the typed text replaces: the title, or the one whose save is out. */
   savedTitle: string
   text: string
 }
@@ -499,7 +501,8 @@ export function PageHeader({
       const typed: TitleDraft = {
         pageId,
         spaceId: useSpaceStore.getState().currentSpaceId,
-        savedTitle: typedTitle?.savedTitle ?? title,
+        renderedTitle: typedTitle?.renderedTitle ?? title,
+        savedTitle: unsavedTitleRef.current?.savedTitle ?? typedTitle?.text.trim() ?? title,
         text,
       }
       unsavedTitleRef.current = typed
@@ -642,7 +645,7 @@ export function PageHeader({
               below it; the title keeps its minimum width (`PageTitleEditor`). */}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <PageTitleEditor
-              title={typedTitle?.savedTitle ?? title}
+              title={typedTitle?.renderedTitle ?? title}
               editableTitle={editableTitle}
               titleRef={titleRef}
               onInput={handleTitleInput}
