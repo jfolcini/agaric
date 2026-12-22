@@ -177,6 +177,7 @@ const api: PageSaveApi = {
     return { deletedAt: deleted.deleted_at, refs: deleted.op_refs }
   },
   tree: () => Promise.reject(new Error('no restore in these edits')),
+  liveRows: () => Promise.reject(new Error('no delete in these edits')),
 }
 
 let editor: ReturnType<typeof openPage> | null = null
