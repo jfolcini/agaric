@@ -110,6 +110,7 @@ export function useBlockZoomEmptySeed({
 
     commands
       .createBlock('content', '', zoomedBlockId, null, requireActiveScope(spaceId), null)
+      .finally(pageStore.getState().holdLoads())
       .then(unwrap)
       .then((result) => {
         const current = pageStore.getState()

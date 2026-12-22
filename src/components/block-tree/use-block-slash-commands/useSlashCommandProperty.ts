@@ -45,7 +45,8 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     await flushActiveDraft()
     const wasTask =
       (ctx.pageStore.getState().blocksById.get(ctx.blockId)?.todo_state ?? null) !== null
-    let refs = (await setTodoState(ctx.blockId, state)).op_refs
+    const release = ctx.pageStore.getState().holdLoads()
+    let refs = (await setTodoState(ctx.blockId, state).finally(release)).op_refs
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, todo_state: state } : b)),
     }))
@@ -67,7 +68,8 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
 async function handlePriority(ctx: SlashCommandContext, priority: string): Promise<void> {
   try {
     await flushActiveDraft()
-    unwrap(await commands.setPriority(ctx.blockId, priority))
+    const release = ctx.pageStore.getState().holdLoads()
+    unwrap(await commands.setPriority(ctx.blockId, priority).finally(release))
     notifyUndo(ctx.rootParentId)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, priority } : b)),
