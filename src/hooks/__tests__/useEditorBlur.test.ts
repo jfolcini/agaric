@@ -1562,7 +1562,7 @@ describe('useEditorBlur', () => {
       })
     }
 
-    it('forwards the edit outcome and the saved content to discardDraft', () => {
+    it('forwards the edit outcome to discardDraft', () => {
       const editOutcome = Promise.resolve(false)
       const mockEdit = vi.fn(() => editOutcome)
       const mockDiscardDraft = vi.fn()
@@ -1587,7 +1587,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'updated text')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome)
     })
 
     it('forwards the Step 3 early-persist outcome on the #1062 skip path', () => {
@@ -1621,7 +1621,7 @@ describe('useEditorBlur', () => {
       })
 
       expect(mockEdit).toHaveBeenCalledTimes(1)
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'typed text')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome)
     })
 
     it('forwards the splitBlock outcome on the split path', () => {
@@ -1652,7 +1652,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(splitOutcome, 'line1\nline2')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(splitOutcome)
     })
 
     it('passes no outcome when content is unchanged (stale-draft cleanup stays eager)', () => {
@@ -1678,7 +1678,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined, undefined)
+      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined)
     })
 
     /**
@@ -1688,7 +1688,7 @@ describe('useEditorBlur', () => {
      * blur discarded the draft row while the edit was in flight, so the
      * failed save left the typed paragraph recoverable NOWHERE.
      */
-    it('edit resolving false keeps the draft row and re-saves the typed text (integration)', async () => {
+    it('edit resolving false keeps the draft row (integration)', async () => {
       const mockEdit = vi.fn(() => Promise.resolve(false))
 
       const roving = makeRovingEditor({
@@ -1718,10 +1718,9 @@ describe('useEditorBlur', () => {
       await flushMicrotasks()
 
       // The draft row — the boot-time flush_all_drafts recovery net — must
-      // survive the failed save, and the failed content is re-saved so the
-      // row exists even when no 2s debounce tick ever landed.
+      // survive the failed save. The store's `edit` writes it with the text
+      // that failed (`page-blocks.unsaved-edit.test.ts`); this one is a stub.
       expect(mockDeleteDraft).not.toHaveBeenCalled()
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph', null)
     })
 
     it('edit resolving true deletes the draft row (integration)', async () => {
@@ -1816,14 +1815,9 @@ describe('useEditorBlur', () => {
       })
       // The committed content has the succeeded property line stripped.
       expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '')
-      // The discard is gated on the WHOLE commit flow's outcome (a promise),
-      // with the unmounted content forwarded as the failure re-save copy.
+      // The discard is gated on the WHOLE commit flow's outcome (a promise).
       expect(mockDiscardDraft).toHaveBeenCalledTimes(1)
-      const [outcome, failedContent] = mockDiscardDraft.mock.calls[0] as [
-        Promise<boolean> | undefined,
-        string | undefined,
-      ]
-      expect(failedContent).toBe('context:: home')
+      const [outcome] = mockDiscardDraft.mock.calls[0] as [Promise<boolean> | undefined]
       await expect(outcome).resolves.toBe(true)
     })
 
@@ -1926,11 +1920,7 @@ describe('useEditorBlur', () => {
       // The property write succeeded, but the content edit failed — the
       // outcome must resolve false so discardDraft KEEPS the draft row (the
       // last surviving copy of the typed text).
-      const [outcome, failedContent] = mockDiscardDraft.mock.calls[0] as [
-        Promise<boolean> | undefined,
-        string | undefined,
-      ]
-      expect(failedContent).toBe('context:: home')
+      const [outcome] = mockDiscardDraft.mock.calls[0] as [Promise<boolean> | undefined]
       await expect(outcome).resolves.toBe(false)
     })
   })
@@ -2005,11 +1995,7 @@ describe('useEditorBlur', () => {
       // The draft discard is gated on the checkbox commit's own outcome —
       // not skipped just because this branch didn't exist before #3278.
       expect(mockDiscardDraft).toHaveBeenCalledTimes(1)
-      const [outcome, failedContent] = mockDiscardDraft.mock.calls[0] as [
-        Promise<boolean> | undefined,
-        string | undefined,
-      ]
-      expect(failedContent).toBe('- [ ] task')
+      const [outcome] = mockDiscardDraft.mock.calls[0] as [Promise<boolean> | undefined]
       await expect(outcome).resolves.toBe(true)
     })
 

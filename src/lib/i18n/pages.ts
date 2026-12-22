@@ -524,7 +524,9 @@ export const pages: Record<string, string> = {
   // commands", each opening a reference side sheet.
   'pageMode.todoToggleTip': 'Set or clear TODO',
   'pageMode.saveFailed':
-    'Some changes to this page could not be saved yet; they are tried again with your next edit.',
+    'Some changes to this page could not be saved yet. Your text is kept, and is saved again with your next edit.',
+  'pageMode.saveFailedCopyNow':
+    'Some changes to this page could not be saved, and no safe copy of your text could be kept. Copy it now.',
   'pageMode.placeholder':
     'Type [[ to link, @ to tag, (( to reference a block · Shift+Enter for a line break',
   'pageMode.footerHint.markdown': 'Supports Markdown',

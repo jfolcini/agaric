@@ -1,0 +1,245 @@
+/**
+ * PageModeEditor and text a save could not write, over the mock backend: the
+ * text is kept in a draft from the failed save to the one that lands, whichever
+ * way the page is left, and the toast tells what is true and copies the text.
+ */
+
+import type { InvokeArgs } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
+import { act, waitFor } from '@testing-library/react'
+import type { Editor } from '@tiptap/core'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
+import { markdownOf, posIn, press } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import {
+  editorIn,
+  renderPageMode,
+  SCOPE,
+  seedPage,
+} from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import type { BlockRow, Draft } from '@/lib/bindings'
+import { writeText } from '@/lib/clipboard'
+import { t } from '@/lib/i18n'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { seedBlocks } from '@/lib/tauri-mock/seed'
+import { dropDraft, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
+import { useBlockStore } from '@/stores/blocks'
+import { useNavigationStore } from '@/stores/navigation'
+import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+
+vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(() => Promise.resolve()) }))
+
+const mockedInvoke = vi.mocked(invoke)
+
+/** The backend, refusing every `refused` command, as a failing disk does. */
+function backend(...refused: string[]): void {
+  mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+    if (refused.includes(cmd)) throw new Error('disk I/O error')
+    return dispatch(cmd, args)
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.stubGlobal('IntersectionObserver', EnteringIntersectionObserver)
+  seedBlocks()
+  useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
+  useUndoStore.setState({ pages: new Map() })
+  useNavigationStore.setState({ selectedBlockId: null })
+  useBlockStore.setState({ focusedBlockId: null })
+  backend()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function typeAt(editor: Editor, index: number, offset: number, text: string): void {
+  act(() => {
+    editor
+      .chain()
+      .setTextSelection(posIn(editor, index, offset))
+      .insertContent(text)
+      .run()
+  })
+}
+
+function docTexts(editor: Editor): string[] {
+  const out: string[] = []
+  editor.state.doc.forEach((node) => out.push(markdownOf(node)))
+  return out
+}
+
+function backendText(id: string): string | null {
+  return (dispatch('get_block', { blockId: id }) as BlockRow).content
+}
+
+/** The draft rows, as start-up recovery lists them, after the writes and deletes already sent. */
+async function drafts(): Promise<Array<Pick<Draft, 'block_id' | 'content' | 'base_text'>>> {
+  await dropDraft('NO_SUCH_BLOCK')
+  const rows = (await dispatch('list_drafts', {})) as Draft[]
+  return rows.map(({ block_id, content, base_text }) => ({ block_id, content, base_text }))
+}
+
+/** The last error toast: its message, and what its Copy my text copies. */
+async function told(): Promise<{ message: unknown; copied: string | undefined }> {
+  await waitFor(() => expect(toast.error).toHaveBeenCalled())
+  const [message, options] = vi.mocked(toast.error).mock.lastCall ?? []
+  const action = options?.action as { label: string; onClick: () => void } | undefined
+  expect(action?.label).toBe(t('error.copyMyText'))
+  vi.mocked(writeText).mockClear()
+  action?.onClick()
+  return { message, copied: vi.mocked(writeText).mock.lastCall?.[0] }
+}
+
+describe('PageModeEditor: text a save could not write', () => {
+  it('has no a11y violations on a page holding text that could not be saved', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('is in a draft, from the text the backend holds, until the save that lands', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const [first = ''] = ids
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(await drafts()).toEqual([
+      { block_id: first, content: 'first typed', base_text: 'first' },
+    ])
+    expect(await told()).toEqual({ message: t('pageMode.saveFailed'), copied: 'first typed' })
+
+    backend()
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(backendText(first)).toBe('first typed')
+    expect(await drafts()).toEqual([])
+    expect(unsavedEdit(first)).toBeUndefined()
+  })
+
+  it('is in a draft when the page is left while the save still fails, and on the page when it is opened again', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const [first = ''] = ids
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+
+    typeAt(editor, 0, 5, ' typed')
+    unmount()
+
+    expect(await told()).toEqual({ message: t('pageMode.saveFailed'), copied: 'first typed' })
+    expect(await drafts()).toEqual([
+      { block_id: first, content: 'first typed', base_text: 'first' },
+    ])
+
+    backend()
+    const again = renderPageMode(pageId)
+    const reopened = await editorIn(again.container)
+    expect(docTexts(reopened)).toEqual(['first typed'])
+    // The text is the store's, not the backend's: the first save writes it.
+    await act(async () => {
+      await again.handle.current?.flush()
+    })
+
+    expect(backendText(first)).toBe('first typed')
+    expect(await drafts()).toEqual([])
+  })
+
+  it('writes with its first save the text block mode could not', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const [first = ''] = ids
+    await markUnsaved(first, 'first typed', 'first')
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    expect(docTexts(editor)).toEqual(['first typed'])
+
+    let saved: boolean | undefined
+    await act(async () => {
+      saved = await handle.current?.flush()
+    })
+
+    expect(saved).toBe(true)
+    expect(backendText(first)).toBe('first typed')
+    expect(unsavedEdit(first)).toBeUndefined()
+    expect(await drafts()).toEqual([])
+  })
+
+  it('says no copy is kept when the page is left with a new block the backend refused', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('create_block', 'create_blocks_batch')
+
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 0, 5))
+    })
+    press(editor, 'Enter')
+    typeAt(editor, 1, 0, 'new line')
+    unmount()
+
+    expect(await told()).toEqual({
+      message: t('pageMode.saveFailedCopyNow'),
+      copied: 'new line',
+    })
+  })
+
+  it('says no copy is kept when the page is left and the draft could not be written either', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block', 'save_draft')
+
+    typeAt(editor, 0, 5, ' typed')
+    unmount()
+
+    expect(await told()).toEqual({
+      message: t('pageMode.saveFailedCopyNow'),
+      copied: 'first typed',
+    })
+  })
+
+  it('keeps the draft once it was written, when a later save fails with the draft refused', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const [first = ''] = ids
+    const { container, handle, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    backend('edit_block', 'save_draft')
+    typeAt(editor, 0, 11, ' more')
+    unmount()
+
+    // The newest text has no draft: the one before it does, and the toast offers the newest.
+    expect(await told()).toEqual({
+      message: t('pageMode.saveFailedCopyNow'),
+      copied: 'first typed more',
+    })
+    expect(await drafts()).toEqual([
+      { block_id: first, content: 'first typed', base_text: 'first' },
+    ])
+  })
+})

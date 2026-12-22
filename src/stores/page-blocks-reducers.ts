@@ -34,6 +34,7 @@ import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildIndexById, type FlatBlock, getDragDescendants } from '@/lib/tree-utils'
+import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import {
   buildBlocksById,
   cloneBlocksByIdWith,
@@ -194,6 +195,25 @@ export function createReducers({
   const editsSettled = new Map<string, Array<() => void>>()
 
   /**
+   * The base a text write of `blockId` sends, for the backend to replay the
+   * change from. None while an edit of the block is still on its way: it has
+   * not moved the editor's baseline yet, and rebased from the older text this
+   * write would put that edit's change in a second time. A block whose last
+   * save failed sends that save's base, as the backend still holds its text.
+   */
+  function baseToSend(blockId: string, baseText: string | undefined): string | null {
+    if (editsInFlight.has(blockId)) return null
+    const unsaved = unsavedEdit(blockId)
+    return unsaved ? unsaved.base : (baseText ?? null)
+  }
+
+  /** `sent` reached the backend: nothing of `blockId` is unsaved, unless it holds newer text. */
+  function textLanded(blockId: string, sent: string): void {
+    const live = get().blocksById.get(blockId)?.content
+    if (live === undefined || live === sent) markSaved(blockId)
+  }
+
+  /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
    * replaced what this call wrote.
@@ -317,13 +337,18 @@ export function createReducers({
       }
     },
 
-    edit: async (blockId: string, content: string, { merge = true, undoGroup, baseText } = {}) => {
+    edit: async (
+      blockId: string,
+      content: string,
+      { merge = true, undoGroup, baseText, revertOnFailure = false } = {},
+    ) => {
       const { rootParentId, blocksById } = get()
-      const previousContent = blocksById.get(blockId)?.content
-      // An edit of the block still on its way has not moved the editor's
-      // baseline yet: rebased from the older text, this one would write that
-      // edit's change a second time. It goes as sent instead.
-      const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
+      const shown = blocksById.get(blockId)?.content
+      // The text last saved, as far as the store knows: a block whose save
+      // failed shows text that never was.
+      const unsavedBefore = unsavedEdit(blockId)
+      const previousContent = unsavedBefore ? unsavedBefore.shownBefore : shown
+      const base = baseToSend(blockId, baseText)
       // Counted before the text is in the store, which a waiter may be watching.
       editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
       const release = holdLoads()
@@ -339,6 +364,7 @@ export function createReducers({
         const resp = await retryOnPoolBusy(() =>
           commands.editBlock(blockId, content, base).then(unwrap),
         )
+        textLanded(blockId, content)
         adoptWrittenText(blockId, content, resp?.content)
         const cleared = await leaveListIfTextDid(blockId, previousContent, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
@@ -349,22 +375,24 @@ export function createReducers({
         notifyUndoNewAction(rootParentId, opRefs, coalesceKey, { merge })
         return true
       } catch (err) {
-        // Roll back only if the live text is still what this edit wrote; a
-        // newer edit must not be clobbered.
-        if (previousContent !== undefined) {
-          set((state) => {
-            const cur = state.blocksById.get(blockId)
-            if (!cur || cur.content !== content) return {}
-            const restored = { ...cur, content: previousContent }
-            const idx = state.blocks.findIndex((b) => b.id === blockId)
-            if (idx < 0) return {}
-            const blocks = state.blocks.slice()
-            blocks[idx] = restored
-            return { blocks, blocksById: cloneBlocksByIdWith(state.blocksById, [restored]) }
+        logger.error('page-blocks', 'Failed to edit block', { blockId }, err)
+        const live = get().blocksById.get(blockId)?.content
+        if (live === undefined || revertOnFailure) {
+          // Not over newer text, which a later edit wrote.
+          if (live === content && shown !== undefined) {
+            set((state) => withFields(state, blockId, { content: shown }))
+          }
+          notify.error(i18n.t('error.saveFailed'))
+        } else if (live === content) {
+          // The typed text stays in the block; a draft of it is start-up
+          // recovery's copy until a save lands.
+          const drafted = await markUnsaved(blockId, content, base, previousContent)
+          notify.error(i18n.t(drafted ? 'error.blockNotSaved' : 'error.blockNotSavedNoDraft'), {
+            id: `block-not-saved-${blockId}`,
+            action: copyMyTextAction(content),
           })
         }
-        logger.error('page-blocks', 'Failed to edit block', { blockId }, err)
-        notify.error(i18n.t('error.saveFailed'))
+        // Otherwise a newer edit wrote the block, and its own answer tells.
         return false
       } finally {
         release()
@@ -519,26 +547,23 @@ export function createReducers({
         }
         // Create the after-parts before shortening the original: a `[[link]]`
         // to another space is accepted only while a live block of this page
-        // holds it. Any failure deletes what was created and leaves the
-        // original whole, reporting `false` so the draft survives.
+        // holds it. Any failure deletes what was created and saves the whole
+        // text in the original, which keeps it if that fails too.
         const createdIds: string[] = []
+        const keepWhole = async (): Promise<false> => {
+          for (const id of createdIds) await get().remove(id)
+          await get().edit(blockId, markdown)
+          return false
+        }
         let lastId = blockId
         for (const content of plan.rest) {
           const newId = await get().createBelow(lastId, content)
-          if (newId === null) {
-            // createBelow logged + toasted.
-            for (const id of createdIds) await get().remove(id)
-            return false
-          }
+          // createBelow logged + toasted.
+          if (newId === null) return await keepWhole()
           createdIds.push(newId)
           lastId = newId
         }
-        // A failed `edit()` restores the original, which the after-parts would
-        // then duplicate.
-        if (!(await get().edit(blockId, plan.first))) {
-          for (const id of createdIds) await get().remove(id)
-          return false
-        }
+        if (!(await get().edit(blockId, plan.first))) return await keepWhole()
         return true
       } finally {
         recorded()
@@ -550,8 +575,7 @@ export function createReducers({
       const { rootParentId, blocksById } = get()
       const previousContent = blocksById.get(blockId)?.content
       if (previousContent === undefined) return false
-      // As `edit`: an unanswered edit has not moved the editor's baseline yet.
-      const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
+      const base = baseToSend(blockId, baseText)
       // The block's own create, when Enter split a block Enter just made.
       const earlier = heldBlocks.get(blockId)
       const handle = applyProvisionalMove(set, newId, (state) => {
@@ -580,6 +604,7 @@ export function createReducers({
         )
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
+        textLanded(blockId, before)
         adoptWrittenText(blockId, before, resp.block.content)
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
@@ -602,7 +627,7 @@ export function createReducers({
       const previousContent = state.blocksById.get(intoId)?.content
       const merged = mergedTree(state, blockId, intoId, mergedText)
       if (previousContent === undefined || merged === null) return false
-      const base = editsInFlight.has(intoId) ? null : (baseText ?? null)
+      const base = baseToSend(intoId, baseText)
       const earlier = [heldBlocks.get(blockId), heldBlocks.get(intoId)].filter(
         (held) => held !== undefined,
       )
@@ -616,6 +641,7 @@ export function createReducers({
           commands.mergeBlocks({ blockId, intoId, mergedText, baseText: base }).then(unwrap),
         )
         settle()
+        textLanded(intoId, mergedText)
         adoptWrittenText(intoId, mergedText, resp.block.content)
         // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])

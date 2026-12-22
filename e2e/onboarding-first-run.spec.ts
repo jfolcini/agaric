@@ -13,8 +13,9 @@
  * absence is not a read taken before its lazy chunk arrived.
  */
 
-import { devices } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
@@ -48,4 +49,74 @@ test('Welcome modal shows on first run, dismisses, and stays dismissed on the ne
   await waitForBoot(nextLaunch)
   await expect(nextLaunch.getByRole('dialog', { name: 'Touch gestures' })).toBeVisible()
   await expect(nextLaunch.getByRole('dialog', { name: 'Welcome to Agaric' })).toHaveCount(0)
+})
+
+const editor = (page: Page): Locator =>
+  page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+
+/**
+ * Close the welcome with `close`, type, and read the words back from today's
+ * block. In the Work space, whose journal is empty as a new vault's is: there
+ * the day's first block takes the caret at boot.
+ */
+async function typeAfterClosing(
+  page: Page,
+  close: (welcome: Locator) => Promise<void>,
+): Promise<void> {
+  await page.addInitScript((spaceId) => {
+    localStorage.setItem(
+      'agaric:space',
+      JSON.stringify({ state: { currentSpaceId: spaceId }, version: 0 }),
+    )
+  }, SEED_IDS.SPACE_WORK)
+  await waitForBoot(page)
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
+  await expect(welcome).toBeVisible()
+  await close(welcome)
+  await expect(welcome).toHaveCount(0)
+
+  // The caret is back in the day's block: no click before the keys.
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  await expect(editor(page)).toHaveText('Buy milk')
+}
+
+test("the first words typed after Get started land in today's block, on a phone @boot @mobile @journal", async ({
+  page,
+}) => {
+  await typeAfterClosing(page, (welcome) =>
+    welcome.getByRole('button', { name: 'Get started' }).click(),
+  )
+})
+
+test.describe('on a desktop @boot @journal', () => {
+  const desktop = devices['Desktop Chrome']
+  test.use({
+    viewport: desktop.viewport,
+    hasTouch: false,
+    isMobile: false,
+    deviceScaleFactor: 1,
+    userAgent: desktop.userAgent,
+  })
+
+  const closings: ReadonlyArray<[string, (welcome: Locator) => Promise<void>]> = [
+    ['Get started', (welcome) => welcome.getByRole('button', { name: 'Get started' }).click()],
+    ['Escape', (welcome) => welcome.page().keyboard.press('Escape')],
+    ['the close button', (welcome) => welcome.getByRole('button', { name: 'Close' }).click()],
+    [
+      'a click outside',
+      (welcome) =>
+        welcome
+          .page()
+          .locator('[data-slot="dialog-overlay"]')
+          .click({ position: { x: 5, y: 5 } }),
+    ],
+  ]
+  for (const [name, close] of closings) {
+    test(`the first words typed after closing the welcome with ${name} land in today's block`, async ({
+      page,
+    }) => {
+      await typeAfterClosing(page, close)
+    })
+  }
 })

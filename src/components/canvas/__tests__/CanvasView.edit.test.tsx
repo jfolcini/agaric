@@ -6,7 +6,7 @@
  * `e2e/canvas-edit.spec.ts` runs the same on the real backend, with real typing, focus and zoom.
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -440,7 +440,7 @@ describe('CanvasView card editor: leaving', () => {
     expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
   })
 
-  it('a save the backend refuses puts the stored text back and ends the edit', async () => {
+  it('a save the backend refuses leaves the typed text in the card, marked not saved, and ends the edit', async () => {
     const { pageId, alpha } = await openBoard()
     withBackend((cmd) =>
       cmd === 'edit_block' ? Promise.reject(new Error('disk full')) : undefined,
@@ -452,8 +452,27 @@ describe('CanvasView card editor: leaving', () => {
     await landed()
 
     expect(editingIds()).toEqual([])
-    expect(cardOf(alpha).textContent).toBe('Alpha')
+    const card = within(cardOf(alpha))
+    expect(await card.findByTestId('block-not-saved')).toHaveTextContent('Not saved')
+    expect(card.getByTestId('canvas-card-text').textContent).toBe('Alpha typed')
     expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('leaving the canvas saves the text of a card whose save was refused', async () => {
+    const { pageId, alpha } = await openBoard()
+    let refusals = 1
+    withBackend((cmd) =>
+      cmd === 'edit_block' && refusals-- > 0 ? Promise.reject(new Error('disk full')) : undefined,
+    )
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+    press(editor, { key: 'Escape' })
+    await within(cardOf(alpha)).findByTestId('block-not-saved')
+
+    cleanup()
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
   })
 
   it('the view holds its open editor for a switch of views: flushing it saves and ends the edit', async () => {
