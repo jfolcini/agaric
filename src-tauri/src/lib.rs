@@ -483,6 +483,8 @@ mod materializer_app_tests;
 mod reconciliation_oracle;
 #[cfg(test)]
 mod upgrade_vault_tests;
+#[cfg(test)]
+mod upgrade_walk_tests;
 // LoroSync end-to-end integration tests live in
 // `agaric_sync::sync_protocol::tests` (`loro_sync_e2e_*`).
 // The command suites, the command-integration suites and the

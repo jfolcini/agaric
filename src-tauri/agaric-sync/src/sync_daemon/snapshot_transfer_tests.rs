@@ -926,6 +926,81 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     init_mat.shutdown();
 }
 
+/// A catch-up that merged one space's snapshot and then lost its peer says
+/// what it merged, its count unknown as on a catch-up that completes. One
+/// that merged nothing says nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
+    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::registry::LoroEngineRegistry;
+    use agaric_store::space::SpaceId;
+
+    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let bytes = {
+        let peer_registry = LoroEngineRegistry::new();
+        let mut held = peer_registry.for_space(&space, REMOTE_DEV).unwrap();
+        let engine = held.engine_mut();
+        engine
+            .apply_create_block("RESPPAGE0001", "page", "Responder Page", None, 0)
+            .unwrap();
+        engine.export_snapshot().unwrap()
+    };
+    let pages = ["RESPPAGE0001".to_owned()];
+    let merged = vec![(REMOTE_DEV, &pages[..], None)];
+    let refused_version = LORO_SYNC_PROTOCOL_VERSION + 1;
+
+    for (protocol_version, said) in [
+        (LORO_SYNC_PROTOCOL_VERSION, merged),
+        (refused_version, vec![]),
+    ] {
+        let (pool, _dir) = test_pool().await;
+        let materializer = Materializer::new(pool.clone());
+        let registry = LoroEngineRegistry::new();
+        let recorder = Arc::new(RecordingEventSink::new());
+        let sink: Arc<dyn SyncEventSink> = recorder.clone();
+        let mut pair = quic_pair().await;
+        let (client, server) = (&mut pair.client, &mut pair.server);
+
+        // More spaces were to follow, and the peer's stream ends instead.
+        send_sync_message(
+            &mut server.send,
+            &SyncMessage::LoroSync {
+                msg: LoroSyncMessage::Snapshot {
+                    protocol_version,
+                    space_id: space.clone(),
+                    bytes: bytes.clone(),
+                },
+                is_last: false,
+            },
+        )
+        .await
+        .unwrap();
+        server.send.finish().unwrap();
+
+        let result = try_receive_snapshot_catchup(
+            &mut client.recv,
+            &pool,
+            &materializer,
+            &sink,
+            REMOTE_DEV,
+            None,
+            Some(EngineReloadCtx {
+                registry: &registry,
+                device_id: LOCAL_DEV,
+                inbound: None,
+                paired_peer: false,
+            }),
+        )
+        .await;
+
+        assert!(result.is_err(), "the catch-up failed, got {result:?}");
+        let events = recorder.events();
+        let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
+        assert_eq!(imported, said, "got {events:?}");
+        materializer.shutdown();
+    }
+}
+
 /// A catch-up whose snapshot no longer holds a block, which no other
 /// engine holds either. `inbound` is the claim the session handed it, if any.
 /// Returns the initiator's block ids, how many ids wait to be swept, how

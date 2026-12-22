@@ -11,8 +11,8 @@ use agaric_store::db::MAX_SQL_PARAMS;
 use super::RecoveryReport;
 use super::draft_recovery::recover_single_draft;
 use super::replay::{
-    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, heal_orphaned_apply_cursor,
-    replay_unmaterialized_ops,
+    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, flag_other_devices_ops_as_replicated,
+    heal_orphaned_apply_cursor, replay_unmaterialized_ops,
 };
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,7 @@ pub async fn recover_at_boot(
     let replay_report = if saved_rows_hold_every_op {
         fan_out_ops_past_the_cursor(pool, materializer).await
     } else {
-        heal_and_replay(pool, materializer).await
+        heal_and_replay(pool, device_id, materializer).await
     };
     // Whether every local op is now in an engine, and so in a saved row.
     let mut every_op_applied = !replay_report
@@ -214,7 +214,18 @@ pub async fn recover_at_boot(
 
 /// The boot of a vault whose engines are its snapshots alone: heal the apply
 /// cursor, then replay the op log past it into the engines.
-async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> super::ReplayReport {
+async fn heal_and_replay(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+) -> super::ReplayReport {
+    // Before the replay, which refuses a log that holds another device's
+    // unflagged ops. Non-fatal like the steps below: when it fails the replay
+    // still refuses, and says so in the report.
+    if let Err(e) = flag_other_devices_ops_as_replicated(pool, device_id).await {
+        tracing::warn!(error = %e, "recovery: could not flag other devices' ops as replicated");
+    }
+
     // -----------------------------------------------------------------
     // Step 1: self-heal an orphaned apply cursor BEFORE the replay
     // walk. If the persisted Loro snapshot (`loro_doc_state`) is empty

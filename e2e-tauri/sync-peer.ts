@@ -125,7 +125,7 @@ export async function setPeerAddress(deviceId: string, address: string): Promise
   const editAddress = peerRow(deviceId).$('button[aria-label^="Edit address for"]')
   await editAddress.waitForClickable({ timeout: NAV_TIMEOUT })
   await editAddress.click()
-  await typeInputVerified('input[aria-label="Address (host:port)"]', address)
+  await typeInputVerified('input[aria-label="Address (IP:port)"]', address)
   const save = $('[role="dialog"]').$('button=Save')
   await save.waitForClickable({ timeout: ACTION_TIMEOUT })
   await save.click()

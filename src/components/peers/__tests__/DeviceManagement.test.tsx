@@ -1304,7 +1304,7 @@ describe('DeviceManagement', () => {
       await userEvent.click(editBtn)
 
       // Popover opens — type address and click Save
-      const input = await screen.findByLabelText('Address (host:port)')
+      const input = await screen.findByLabelText('Address (IP:port)')
       await userEvent.type(input, '10.0.0.5:8080')
       await userEvent.click(screen.getByRole('button', { name: /Save/i }))
 
