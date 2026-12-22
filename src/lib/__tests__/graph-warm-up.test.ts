@@ -16,7 +16,7 @@ import {
   type SimulationHandle,
 } from '@/lib/graph-sim-helpers'
 import type { GraphNode } from '@/lib/graph-types'
-import type { WorkerOutboundMessage } from '@/workers/graph-worker-types'
+import type { WorkerInboundMessage, WorkerOutboundMessage } from '@/workers/graph-worker-types'
 
 const NO_ACTIONS: NodeActions = { select() {}, open() {}, openInNewTab() {}, reveal() {} }
 
@@ -119,25 +119,43 @@ describe('the worker', () => {
     self.dispatchEvent(new MessageEvent('message', { data: { type: 'stop' } }))
   })
 
-  it('warms a cold layout up before the first positions it posts', async () => {
+  const send = (data: WorkerInboundMessage) =>
+    self.dispatchEvent(new MessageEvent('message', { data }))
+
+  function start(reducedMotion: boolean) {
     const { simNodes, width, height } = rendered(NODES)
-    self.dispatchEvent(
-      new MessageEvent('message', {
-        data: {
-          type: 'start',
-          nodes: simNodes.map(({ id, label, degree }) => ({ id, label, degree })),
-          edges: EDGES,
-          width,
-          height,
-          keptSettled: false,
-          reducedMotion: false,
-        },
-      }),
-    )
+    const nodes = simNodes.map(({ id, label, degree = 0 }) => ({ id, label, degree }))
+    const edges = structuredClone(EDGES)
+    send({ type: 'start', nodes, edges, width, height, keptSettled: false, reducedMotion })
+    return { nodes, edges }
+  }
+
+  it('warms a cold layout up before the first positions it posts', async () => {
+    start(false)
 
     await vi.waitFor(() => expect(posted).not.toHaveLength(0))
     expect(posted[0]).toMatchObject({
       type: 'tick',
+      positions: new Float32Array(layoutAfter(WARM_UP_TICKS + 1)),
+    })
+  })
+
+  // The view fetches again as it opens, so an update can come before any
+  // positions have reached it. The view was fitted to the first layout.
+  it('lays an update without positions out as it did the start', () => {
+    const { nodes, edges } = start(true)
+    send({ type: 'update', nodes, edges })
+
+    expect(posted).toHaveLength(2)
+    expect(posted[1]).toEqual(posted[0])
+  })
+
+  it('warms an update without positions up too', async () => {
+    const { nodes, edges } = start(false)
+    send({ type: 'update', nodes, edges })
+
+    await vi.waitFor(() => expect(posted).not.toHaveLength(0))
+    expect(posted[0]).toMatchObject({
       positions: new Float32Array(layoutAfter(WARM_UP_TICKS + 1)),
     })
   })

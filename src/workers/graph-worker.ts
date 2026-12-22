@@ -139,6 +139,7 @@ function toSimNode(n: WorkerNode): SimNode {
  */
 function settle(sim: Simulation<SimNode, SimEdge>): void {
   if (!reducedMotion) {
+    warmUp(sim)
     sim.restart()
     return
   }
@@ -196,8 +197,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         })
 
         reducedMotion = msg.reducedMotion
-        if (reducedMotion) settle(simulation)
-        else warmUp(simulation)
+        settle(simulation)
 
         break
       }
@@ -218,6 +218,8 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         lastTickEmit = Number.NEGATIVE_INFINITY
 
         simNodes = msg.nodes.map((n) => toSimNode(n))
+        // Read first, as on `start`. No positions: none had reached the view yet.
+        const alpha = startAlpha(simNodes, false)
 
         // Re-bind the node set. d3 assigns each node a fresh `.index` here and
         // reuses carried x/y/vx/vy from the plain objects above.
@@ -235,9 +237,9 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
           linkForce.links(simEdges)
         }
 
-        // Nudge alpha so the existing layout re-settles around the new
-        // topology instead of restarting cold (mirror `resize`).
-        settle(simulation.alpha(0.3))
+        // An existing layout re-settles around the new topology instead of
+        // restarting cold (mirror `resize`).
+        settle(simulation.alpha(alpha))
         break
       }
 

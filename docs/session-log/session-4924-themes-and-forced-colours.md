@@ -18,6 +18,7 @@ One reviewer, five findings, all fixed: two tests in `forced-colors.spec.ts` rac
 
 ## Traps
 
+- The Graph view fetches twice as it opens. The second set can reach the worker before any positions have reached the view, and an update always started warm; once a first layout started cold, the two came out different and the view was fitted to the wrong one. An update without positions starts cold as well. Only the bridge showed it: a spec on `REAL_BACKEND_SPECS` does not run on the mock.
 - Under forced colours a transparent border is painted in the text colour. Without the rule on unselected tabs, every tab but the chosen one is underlined.
 - A block's handle named by its row wrapper took in an attachment's preview, buttons included. The name's target is the text element alone, static or edited. `getByRole('button', { name: 'Italic' })` matches substrings, so a spec that types a control's name into a block needs `exact`.
 - `theme-contrast.test.ts` had read the wrong high-contrast block and lacked the failing pairs. It now reads the selectors it claims to.
