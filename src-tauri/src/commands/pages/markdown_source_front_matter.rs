@@ -168,9 +168,10 @@ fn valued(front: &FrontMatter) -> BTreeMap<&str, &str> {
 /// Write what the buffer's front matter changed from the source the edit
 /// started from over the page, which holds `now`: a key or item the buffer
 /// left as it was writes nothing, so a merge keeps what the page changed
-/// since, and `warnings` names each property value a merge loses. The properties are written as a block's `key::` lines are, the
-/// aliases as the alias editor writes them, and the tags are added and
-/// removed. Returns the tags created.
+/// since, and `warnings` names each property value a merge loses. The
+/// properties are written as a block's `key::` lines are, the aliases as the
+/// alias editor writes them, and the tags are added and removed. Returns the
+/// tags created.
 ///
 /// # Errors
 ///
