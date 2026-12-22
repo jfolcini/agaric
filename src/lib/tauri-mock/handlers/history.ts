@@ -22,7 +22,6 @@ import {
   type TypedHandlers,
   applyUndoForTarget,
   needsRealBackend,
-  pairedRenameOf,
   notFoundRejection,
   ownerSpaceOf,
   pageRequestLimit,
@@ -50,7 +49,7 @@ import {
 import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 // Mirror `enumerate_undo_group_in_tx`: walk the in-memory `opLog` newest-first,
-// filtering out `is_undo` ops, seed at index `depth`, and take
+// filtering out `is_undo` ops and ops already reversed, seed at index `depth`, and take
 // consecutive same-device + within-window ops.
 //
 // The OPS, not a count: `groupSize` offset-addressed undos would drift, as the
@@ -69,7 +68,9 @@ function enumerateUndoGroup(
   // `sortOpLogNewestFirst` (shared.ts). The page's birth ops are
   // outside the row universe, as on the backend.
   const undoableOps = sortOpLogNewestFirst(
-    opLog.filter((o) => !o.is_undo && opInPageScope(o, scope) && !isPageBirthOp(o, pageId)),
+    opLog.filter(
+      (o) => !o.is_undo && !wasReversed(o) && opInPageScope(o, scope) && !isPageBirthOp(o, pageId),
+    ),
   )
 
   // `undoableOps[depth]` is `undefined` for an out-of-range index, which is the
@@ -91,6 +92,23 @@ function enumerateUndoGroup(
   }
 
   return group
+}
+
+/**
+ * Whether an undo ever reversed `entry`. An op undone and redone stays out of
+ * the group walk: its redo stands in for it. Every undo's stash names the
+ * original op, a redo's undo too, so only one after `entry` counts.
+ */
+function wasReversed(entry: MockOpLogEntry): boolean {
+  const original = effectiveUndoTarget(entry)
+  const isOriginal = (o: MockOpLogEntry | undefined) =>
+    o?.device_id === original.device_id && o.seq === original.seq
+  return opLog.some(
+    (o) =>
+      o.seq > entry.seq &&
+      o.is_undo &&
+      isOriginal((JSON.parse(o.payload) as { reversed?: MockOpLogEntry }).reversed),
+  )
 }
 
 /** A REDO op is `is_undo = 0` and so undoable, and undoing it means reversing
@@ -484,7 +502,6 @@ export const historyHandlers = {
       new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
       new_op_type: redoOpType,
       is_redo: true,
-      ...pairedRenameOf(undoOp),
     }
   },
 

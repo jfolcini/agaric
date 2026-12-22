@@ -78,13 +78,8 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     vi.useRealTimers()
   })
 
-  it('a redo op OCCUPIES a slot in the undoable list, because it is is_undo = 0', () => {
-    // Two edits, so the depth axis can tell the two worlds apart. Depth 0
-    // cannot: whether the redo is in the list or not, the op it resolves to is
-    // the same one, and the content lands on 'v1' either way — an assertion
-    // true for two reasons.
-    // Two ops one millisecond apart: stamped the same instant they would share
-    // a `windowMs: 0` group and the depth below would revert both.
+  it('a redo op is undoable, because it is is_undo = 0', () => {
+    // A millisecond apart, or the two edits would share a `windowMs: 0` group.
     vi.useFakeTimers({ toFake: ['Date'] })
     dispatch('edit_block', { blockId: A, toText: 'v1' })
     vi.advanceTimersByTime(1)
@@ -98,12 +93,9 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     })
     expect(blocks.get(A)?.['content']).toBe('v2')
 
-    // Undoable, newest-first, is now [redo, edit→v2, edit→v1], so depth 1 is
-    // the SECOND edit and reversing it lands on 'v1'. With the redo excluded
-    // the list is [edit→v2, edit→v1], depth 1 is the FIRST edit, and reversing
-    // that lands on 'original' — which is what the op_type prefix filter did.
-    const second = dispatch('undo_page_group', { pageId: PAGE, depth: 1, windowMs: 0 })
-    expect(second).toHaveLength(1)
+    // The second edit is undone already, so the undoable list is [redo, first
+    // edit]. Without the redo the first edit is next, and the text is 'original'.
+    undoNewest()
     expect(blocks.get(A)?.['content']).toBe('v1')
   })
 
