@@ -2550,8 +2550,8 @@ pub(crate) async fn import_and_project(
         tracing::warn!(
             space_id = space_id.as_str(),
             %error,
-            "loro_sync: an import's loro_doc_delta row was not saved; the next \
-             snapshot pass saves its space"
+            "loro_sync: an import's loro_doc_delta row was not saved; the full \
+             pass it owes saves its space"
         );
     }
     projected
