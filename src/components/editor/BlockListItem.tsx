@@ -375,17 +375,20 @@ export interface BlockListItemProps {
   dataIndex?: number
 }
 
-/** The dates of a row its heading says: they have no chip, so its calendar moves them. */
-function fieldsInHeading(
+/**
+ * What a row's calendar opens on and moves: the dates its heading says, which
+ * have no chip, else the block's own choice of one (`fields` undefined).
+ */
+function calendarOf(
   dueDate: string | null | undefined,
   scheduledDate: string | null | undefined,
   headingDate: string | undefined,
-): RescheduleField[] | undefined {
-  if (headingDate === undefined) return undefined
+): { calendarDate: string | null | undefined; fields?: RescheduleField[] } {
   const fields: RescheduleField[] = []
-  if (dueDate === headingDate) fields.push('due_date')
-  if (scheduledDate === headingDate) fields.push('scheduled_date')
-  return fields.length > 0 ? fields : undefined
+  if (headingDate !== undefined && dueDate === headingDate) fields.push('due_date')
+  if (headingDate !== undefined && scheduledDate === headingDate) fields.push('scheduled_date')
+  if (fields.length > 0) return { calendarDate: headingDate, fields }
+  return { calendarDate: dueDate || scheduledDate }
 }
 
 function BlockListItemInner({
@@ -465,8 +468,7 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  const headingFields = fieldsInHeading(dueDate, scheduledDate, headingDate)
-  const calendarDate = headingFields ? headingDate : dueDate || scheduledDate
+  const { calendarDate, fields } = calendarOf(dueDate, scheduledDate, headingDate)
   const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
@@ -478,7 +480,7 @@ function BlockListItemInner({
       return
     }
     try {
-      await reschedule(id, dateStr, headingFields)
+      await reschedule(id, dateStr, fields)
       notify.success(t('journal.rescheduled', { date: dateStr }))
       onDateChanged?.()
     } catch (err) {
