@@ -103,6 +103,11 @@ async fn seed_fts_index(pool: &sqlx::SqlitePool) {
 /// This is production code. Breaking its prune turns the oracle red — that is
 /// what keeps the DECREMENT arm of the blob store covered rather than assumed.
 async fn settle_attachment_gc(pool: &sqlx::SqlitePool, app_data_dir: &std::path::Path) {
+    // Settled means the reap window has passed too.
+    let attachments = app_data_dir.join("attachments");
+    if attachments.exists() {
+        crate::materializer::age_past_reap_window(&attachments);
+    }
     crate::materializer::cleanup_orphaned_attachments(pool, None, app_data_dir)
         .await
         .expect("cleanup_orphaned_attachments never propagates errors");

@@ -158,3 +158,7 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.
+rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {

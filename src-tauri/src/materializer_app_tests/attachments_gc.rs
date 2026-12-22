@@ -4,6 +4,21 @@ use super::*;
 // Orphaned attachments GC tests
 // ============================================================================
 
+/// One GC pass over files old enough to be taken as orphans, so that what a
+/// test sees kept or collected is the pass's reference logic and not the reap
+/// window. The tests that pin the window call the pass themselves.
+async fn cleanup_aged(
+    pool: &SqlitePool,
+    read_pool: Option<&SqlitePool>,
+    app_data_dir: &std::path::Path,
+) -> Result<(), AppError> {
+    let attachments = app_data_dir.join("attachments");
+    if attachments.exists() {
+        crate::materializer::age_past_reap_window(&attachments);
+    }
+    crate::materializer::cleanup_orphaned_attachments(pool, read_pool, app_data_dir).await
+}
+
 /// Helper: insert a row into `attachments` for the GC test.
 async fn insert_attachment_row(
     pool: &SqlitePool,
@@ -36,9 +51,7 @@ async fn cleanup_orphaned_attachments_dir_missing_is_noop() {
     // safety check: no `attachments/` subdirectory under
     // `app_data_dir` → handler returns Ok and touches nothing.
     let (pool, dir) = test_pool().await;
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
     assert!(
         !dir.path().join("attachments").exists(),
         "GC pass must not create the attachments directory"
@@ -51,9 +64,7 @@ async fn cleanup_orphaned_attachments_dir_empty_is_noop() {
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
     assert!(
         attachments.exists(),
         "empty attachments directory must remain after GC pass"
@@ -75,9 +86,7 @@ async fn cleanup_orphaned_attachments_all_referenced_keeps_files() {
         insert_attachment_row(&pool, &format!("ATT_{i}"), &format!("BLK_{i}"), &rel).await;
     }
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     for i in 0..3 {
         let full = dir.path().join(format!("attachments/file_{i}.dat"));
@@ -102,9 +111,7 @@ async fn cleanup_orphaned_attachments_all_orphaned_are_removed() {
         tokio::fs::write(&full, b"orphaned").await.unwrap();
     }
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     for i in 0..3 {
         let full = attachments.join(format!("orphan_{i}.dat"));
@@ -141,9 +148,7 @@ async fn cleanup_orphaned_attachments_mixed_referenced_and_orphaned() {
     insert_attachment_row(&pool, "ATT_A", "BLK_A", &rel_a).await;
     insert_attachment_row(&pool, "ATT_B", "BLK_B", &rel_b).await;
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     assert!(
         dir.path().join(&rel_a).exists(),
@@ -183,7 +188,7 @@ async fn cleanup_orphaned_attachments_uses_read_pool() {
         .unwrap();
     insert_attachment_row(&write_pool, "ATT_K", "BLK_K", &rel_keep).await;
 
-    crate::materializer::cleanup_orphaned_attachments(&write_pool, Some(&read_pool), dir.path())
+    cleanup_aged(&write_pool, Some(&read_pool), dir.path())
         .await
         .unwrap();
 
@@ -208,9 +213,7 @@ async fn cleanup_orphaned_attachments_subdir_walk() {
     let nested = sub.join("x.dat");
     tokio::fs::write(&nested, b"nested orphan").await.unwrap();
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     assert!(
         !nested.exists(),
@@ -261,7 +264,7 @@ async fn cleanup_orphaned_attachments_write_pool_recheck_survives_lagging_read_s
     // The row exists ONLY in the write pool — exactly the lag/race state.
     insert_attachment_row(&write_pool, "ATT_RACE", "BLK_RACE", &rel_racing).await;
 
-    crate::materializer::cleanup_orphaned_attachments(&write_pool, Some(&read_pool), dir.path())
+    cleanup_aged(&write_pool, Some(&read_pool), dir.path())
         .await
         .unwrap();
 
@@ -296,9 +299,7 @@ async fn cleanup_orphaned_attachments_recheck_keeps_referenced_single_pool_2032(
         .unwrap();
     insert_attachment_row(&pool, "ATT_K2032", "BLK_K2032", &rel_keep).await;
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     assert!(
         dir.path().join(&rel_keep).exists(),
@@ -344,9 +345,7 @@ async fn cleanup_orphaned_attachments_keeps_shared_blob_until_last_ref_1993() {
     insert_blob_row(&pool, "hash_shared", &rel).await;
 
     // Pass 1: both rows reference it → file + blob row survive.
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
     assert!(
         dir.path().join(&rel).exists(),
         "shared file must survive while referenced"
@@ -363,9 +362,7 @@ async fn cleanup_orphaned_attachments_keeps_shared_blob_until_last_ref_1993() {
         .execute(&pool)
         .await
         .unwrap();
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
     assert!(
         dir.path().join(&rel).exists(),
         "file must survive while a sibling row still references it"
@@ -385,9 +382,7 @@ async fn cleanup_orphaned_attachments_keeps_shared_blob_until_last_ref_1993() {
         .execute(&pool)
         .await
         .unwrap();
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
     assert!(
         !dir.path().join(&rel).exists(),
         "file must be unlinked once no row references it"
@@ -447,9 +442,7 @@ async fn cleanup_orphaned_attachments_never_unlinks_bytes_a_live_blob_row_maps_3
     .await
     .unwrap();
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     // The mapping is still live (the trigger guaranteed it)…
     let blob_path: Option<String> =
@@ -480,9 +473,7 @@ async fn cleanup_orphaned_attachments_never_unlinks_bytes_a_live_blob_row_maps_3
         .await
         .unwrap();
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     let blob_n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attachment_blobs")
         .fetch_one(&pool)
@@ -524,7 +515,7 @@ async fn cleanup_orphaned_attachments_unlink_error_is_non_fatal() {
     let removable = attachments.join("removable.dat");
     tokio::fs::write(&removable, b"orphan").await.unwrap();
 
-    let result = crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path()).await;
+    let result = cleanup_aged(&pool, None, dir.path()).await;
 
     // Restore write perms so TempDir can clean up.
     let mut perms = std::fs::metadata(&locked).unwrap().permissions();
@@ -574,7 +565,7 @@ async fn cleanup_orphaned_attachments_restores_bytes_referenced_inside_the_unlin
     let gc = tokio::spawn({
         let pool = pool.clone();
         let root = dir.path().to_path_buf();
-        async move { crate::materializer::cleanup_orphaned_attachments(&pool, None, &root).await }
+        async move { cleanup_aged(&pool, None, &root).await }
     });
 
     // The GC has classified `rel` as an orphan and has not touched it yet.
@@ -653,7 +644,7 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
     let gc = tokio::spawn({
         let pool = pool.clone();
         let root = dir.path().to_path_buf();
-        async move { crate::materializer::cleanup_orphaned_attachments(&pool, None, &root).await }
+        async move { cleanup_aged(&pool, None, &root).await }
     });
 
     let (_paused_on, release) =
@@ -684,117 +675,61 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
 }
 
 // ============================================================================
-// In-flight transfer temps live inside the GC's own walk root
+// A file whose row has not committed yet is not an orphan
 // ============================================================================
 
-/// A well-formed in-flight temp name for `storage_id`, matching what
-/// `write_attachment_streaming` / `write_attachment_file` emit:
-/// `<final name>.tmp-<32 lower-case hex>`.
-fn transfer_temp_name(storage_id: &str, hex: &str) -> String {
-    assert_eq!(hex.len(), 32, "the writers render a u128 as {{:032x}}");
-    format!("{storage_id}.tmp-{hex}")
-}
-
-/// A sync receive streaming into `attachments/<id>.tmp-<hex>` must
-/// survive a GC pass that runs alongside it.
+/// `add_attachment` and `add_meeting` publish the bytes under their final name
+/// before the transaction naming them commits, and a sync receive streams into
+/// a temp sibling that no row ever names (#3325). A pass that runs meanwhile
+/// finds a file no row references, and must leave it alone.
 ///
-/// The temp is a sibling of the final path by necessity (the publishing
-/// `rename` has to be same-filesystem), so it sits inside the walk root; and
-/// it is unreferenced by construction, because the `attachments` row names the
-/// final path and is only committed after the rename. Every check the pass
-/// makes therefore votes "orphan". Unlinking it on Unix leaves the writer
-/// filling an unreachable inode: the received bytes are discarded and
-/// `TempAttachmentWriter::commit` fails, aborting the rest of the round.
+/// The wait is an age gate, not an amnesty: the orphan beside it, as old as
+/// the window, is collected, so a pass that collects nothing cannot pass.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_keeps_in_flight_transfer_temps_3325() {
+async fn cleanup_orphaned_attachments_keeps_a_file_whose_row_has_not_committed_yet() {
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
 
-    let temp = attachments.join(transfer_temp_name(
-        "01JQ8ZC0DE5T0RAG31D",
-        "0123456789abcdef0123456789abcdef",
-    ));
-    tokio::fs::write(&temp, b"first 5 MB frame of a large attachment")
-        .await
-        .unwrap();
-
-    // A genuine orphan alongside it, so a pass that simply stopped working
-    // could not make this test pass.
     let orphan = attachments.join("nobody-references-this.bin");
     tokio::fs::write(&orphan, b"junk").await.unwrap();
+    crate::materializer::age_past_reap_window(&orphan);
+    let published = attachments.join("01JQ8ZC0DE5ADDED0000000001");
+    tokio::fs::write(&published, b"written, row not committed yet")
+        .await
+        .unwrap();
 
     crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
         .await
         .unwrap();
 
     assert!(
-        temp.exists(),
-        "#3325: the GC unlinked an in-flight transfer temp — the receiving \
-         writer keeps filling an unreachable inode and its commit rename fails"
+        published.exists(),
+        "the pass deleted a file published moments ago, whose row was about to commit"
     );
     assert!(
         !orphan.exists(),
-        "the temp exemption must not stop the GC collecting real orphans"
+        "an unreferenced file as old as the window is still collected"
     );
 }
 
-/// #3325 companion — the exemption is an age gate, not an amnesty.
-///
-/// `TempAttachmentWriter::Drop` unlinks the temp on every ordinary exit path
-/// but never on `SIGKILL` / OOM-kill / power loss, and nothing else on the
-/// system reclaims one. A temp older than any live writer could hold is
-/// therefore collected exactly like any other orphan.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_reclaims_abandoned_transfer_temps_3325() {
-    let (pool, dir) = test_pool().await;
-    let attachments = dir.path().join("attachments");
-    tokio::fs::create_dir_all(&attachments).await.unwrap();
-
-    let stranded = attachments.join(transfer_temp_name(
-        "01JQ8ZC0DE5T0RAG31E",
-        "fedcba9876543210fedcba9876543210",
-    ));
-    tokio::fs::write(&stranded, b"half a transfer, killed mid-flight")
-        .await
-        .unwrap();
-
-    // Backdate it well past the reap threshold (20 × the 180 s RECV_TIMEOUT).
-    let backdated = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 60 * 60);
-    std::fs::File::options()
-        .write(true)
-        .open(&stranded)
-        .unwrap()
-        .set_modified(backdated)
-        .unwrap();
-
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
-
-    assert!(
-        !stranded.exists(),
-        "a transfer temp older than any live writer must still be reclaimed, \
-         or a process kill leaks it forever (#3325)"
-    );
-}
-
-/// The exemption must be exact, not a loose `.tmp` test.
-///
-/// The GC's own quarantine files also end in `.tmp`, and #3519 relies on the
-/// NEXT pass walking a quarantine file stranded by a crash or a failed restore
-/// and reclaiming it as an orphan. Exempting it would turn that self-healing
-/// property into a permanent leak.
+/// #3519 relies on the NEXT pass collecting a quarantine file stranded by a
+/// crash or a failed restore. The wait does not hold it back: the `rename`
+/// into quarantine keeps the mtime of the orphan it shelters, and only a file
+/// already past the window is ever quarantined.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_still_collects_stranded_quarantine_files_3325() {
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
 
-    // Freshly written, so only an exact name match can tell it apart from an
-    // in-flight transfer temp.
+    let orphan = attachments.join("orphan.bin");
+    tokio::fs::write(&orphan, b"bytes parked by a crashed pass")
+        .await
+        .unwrap();
+    crate::materializer::age_past_reap_window(&orphan);
     let stranded_quarantine = attachments.join(".agaric-gc-01JQ8ZC0DE5QUARANT1NE01.tmp");
-    tokio::fs::write(&stranded_quarantine, b"bytes parked by a crashed pass")
+    tokio::fs::rename(&orphan, &stranded_quarantine)
         .await
         .unwrap();
 
@@ -805,33 +740,19 @@ async fn cleanup_orphaned_attachments_still_collects_stranded_quarantine_files_3
     assert!(
         !stranded_quarantine.exists(),
         "#3519 depends on a stranded quarantine file being collected by the \
-         next pass; the #3325 temp exemption must not swallow it"
+         next pass"
     );
 }
 
-/// A directory holding nothing but in-flight temps must still get its
-/// dangling `attachment_blobs` rows pruned.
-///
-/// The temp exemption gave the "nothing to walk" early return a second
-/// entrance, and that return used to sit *above* the bulk blob sweep. So
-/// a vault mid-transfer would skip the one piece of work it still had — and
-/// the sweep's whole purpose is rows whose `on_disk_path` is not on disk at
-/// all, which is exactly the state an empty walk describes.
+/// A directory holding no file must still get its dangling `attachment_blobs`
+/// rows pruned: the bulk sweep's whole purpose is rows whose `on_disk_path` is
+/// not on disk at all, which is exactly the state an empty walk describes, so
+/// it runs above the "nothing to walk" early return.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cleanup_orphaned_attachments_prunes_blobs_when_only_temps_are_present_3325() {
+async fn cleanup_orphaned_attachments_prunes_blobs_when_the_directory_is_empty_3325() {
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
-
-    // The only file present is a receive in progress, so the walk yields no
-    // candidates and the pass takes the early return.
-    let temp = attachments.join(transfer_temp_name(
-        "01JQ8ZC0DE5T0RAG31F",
-        "abcdef0123456789abcdef0123456789",
-    ));
-    tokio::fs::write(&temp, b"streaming right now")
-        .await
-        .unwrap();
 
     // A blob mapping whose bytes are long gone and which no `attachments` row
     // references — dangling, and reclaimable only by the bulk sweep.
@@ -853,12 +774,8 @@ async fn cleanup_orphaned_attachments_prunes_blobs_when_only_temps_are_present_3
         .unwrap();
     assert_eq!(
         remaining, 0,
-        "#3325: the dangling blob row survived because a directory of only \
-         in-flight temps took the early return above the bulk prune"
-    );
-    assert!(
-        temp.exists(),
-        "and the in-flight temp must still be there afterwards"
+        "#3325: the dangling blob row survived because an empty directory \
+         took the early return above the bulk prune"
     );
 }
 
@@ -934,9 +851,7 @@ async fn replicated_non_canonical_fs_path_keeps_its_bytes_through_a_gc_pass_3370
         "the row must hold the spelling the GC's directory walk produces"
     );
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     assert!(
         full.exists(),
@@ -1047,9 +962,7 @@ async fn a_trailing_dot_spelling_keeps_its_bytes_through_a_gc_pass_3370() {
          GC's walk-derived string cannot match it"
     );
 
-    crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
-        .await
-        .unwrap();
+    cleanup_aged(&pool, None, dir.path()).await.unwrap();
 
     assert!(
         full.exists(),
@@ -1203,7 +1116,7 @@ impl UndoGcFixture {
     /// which drives the sweep directly rather than through this helper.
     async fn run_gc(&self) {
         self.age_deletes_past_the_undo_horizon().await;
-        crate::materializer::cleanup_orphaned_attachments(&self.pool, None, &self.app_data_dir)
+        cleanup_aged(&self.pool, None, &self.app_data_dir)
             .await
             .unwrap();
         assert!(
@@ -1296,9 +1209,7 @@ async fn a_gc_pass_inside_the_retention_window_keeps_the_bytes_undo_needs_4250()
     let f = UndoGcFixture::new().await;
     let delete_ref = f.delete_attachment().await;
 
-    crate::materializer::cleanup_orphaned_attachments(&f.pool, None, &f.app_data_dir)
-        .await
-        .unwrap();
+    cleanup_aged(&f.pool, None, &f.app_data_dir).await.unwrap();
     assert!(
         f.full_path.exists(),
         "the sweep reclaimed a just-deleted attachment's bytes — the user's undo \
@@ -1404,9 +1315,7 @@ async fn undo_of_delete_attachment_succeeds_while_a_deduped_sibling_holds_the_by
     let delete_ref = f.delete_attachment().await;
 
     // The sweep must KEEP the bytes — the sibling row still names them.
-    crate::materializer::cleanup_orphaned_attachments(&f.pool, None, &f.app_data_dir)
-        .await
-        .unwrap();
+    cleanup_aged(&f.pool, None, &f.app_data_dir).await.unwrap();
     assert!(
         f.full_path.exists(),
         "the GC must not reclaim a file a live sibling row still references"
@@ -1718,9 +1627,7 @@ async fn undo_of_delete_attachment_restores_the_path_the_row_held_at_delete_time
 
     // Nothing references the original path any more, so the ordinary sweep
     // reclaims it. This is the GC behaving correctly — the file IS an orphan.
-    crate::materializer::cleanup_orphaned_attachments(&f.pool, None, &f.app_data_dir)
-        .await
-        .unwrap();
+    cleanup_aged(&f.pool, None, &f.app_data_dir).await.unwrap();
     assert!(
         !f.full_path.exists(),
         "the sweep must reclaim the path the repoint orphaned; without that this \
