@@ -12,10 +12,12 @@ Traps:
 - The full-screen button takes the clicks of a picture smaller than itself: `inline-image-fold` and `linked-image-6342` went red on it. A container query on the picture's box hides it there.
 - The viewer is the row's child in the React tree, so a click on its backdrop would start editing the block under it.
 - A number from 10 on is wider than the marker's box. It sticks out before it: pushed into the text, it moved the first line only. The box undoes the inherited `word-break`, or `10.` breaks over two lines; `white-space` will not do, TipTap's stylesheet resets it on uneditable elements.
-- Leaving page mode requests a web image the external-image policy blocks: TipTap's `EditorContent` drops the node views as it unmounts, and ProseMirror draws the bare `<img>`. Seen on `main`, reported to the orchestrator, not changed here.
+- TipTap's `EditorContent` drops the node views as it unmounts, so ProseMirror redraws an image as its `renderHTML`: leaving a block or page mode fetched a web image the external-image policy withholds. `renderHTML` is also what copy writes, so its `src` stays, and `loading="lazy"` stops the fetch: the redraw is never painted. Moving between blocks, leaving the page and leaving a canvas card fetched nothing before either; *Edit as Markdown* holds text, not images.
 
 ## Reds
 
 Each spec was run on `main`'s `src/` and went red on its own assertion: `npx playwright test e2e/list-hang.spec.ts e2e/focus-moves-no-text.spec.ts e2e/pasted-image-once.spec.ts`, `… e2e/table-view-render.spec.ts -g "never narrower"`, and on the bridge `just e2e-bridge e2e/query-table-columns.spec.ts` (*query table cells hold their words whole*; the same spec was seen red on the mock). `inline-image-1434` and `attachment-paste-roundtrip` pinned the second picture, and now pin that there is none.
+
+`npx playwright test e2e/external-image-policy.spec.ts -g "never requested"` listed the two leaks, *the block is left* and *page mode closes*, under both withholding policies.
 
 Each CSS rule and class was then broken alone with `just falsify` and seen red. That found a `min-w-0` that did nothing, deleted, and `10.` broken over two lines, fixed. Three equivalent mutants in `page-tasks.ts` are in `mutation-accepted.tsv`.
