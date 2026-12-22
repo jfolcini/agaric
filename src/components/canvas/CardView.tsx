@@ -22,6 +22,7 @@ import { INSCRIBED } from '@/components/canvas/engine/geometry'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import { StaticBlock } from '@/components/editor/StaticBlock'
+import { UnsavedMark } from '@/components/editor/UnsavedMark'
 import { parse } from '@/editor/markdown-serializer'
 import type { BlockLevelNode, InlineNode } from '@/editor/types'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -238,6 +239,8 @@ function CardViewInner({
             />
           </svg>
         )}
+        {/* In the card's corner, not its text box, whose height is the text's. */}
+        <UnsavedMark blockId={id} className="absolute end-1 top-1 z-10" />
         {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
           the height the text alone takes. Measured only near: a title is shorter than the text.
           Over the diamond's polygon. */}

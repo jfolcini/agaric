@@ -292,7 +292,9 @@ export const pages: Record<string, string> = {
   'canvas.connectorAdded': 'Connecteur de {{source}} vers {{target}} ajouté',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
-    'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',
+    'Certaines modifications de cette page n’ont pas encore pu être enregistrées. Votre texte est conservé et sera enregistré à nouveau lors de votre prochaine modification.',
+  'pageMode.saveFailedCopyNow':
+    'Certaines modifications de cette page n’ont pas pu être enregistrées, et aucune copie de sécurité de votre texte n’a pu être conservée. Copiez-le maintenant.',
   'pageMode.placeholder':
     'Tapez [[ pour lier, @ pour étiqueter, (( pour référencer un bloc · Shift+Enter pour un saut de ligne',
   'pageMode.footerHint.markdown': 'Prend en charge Markdown',

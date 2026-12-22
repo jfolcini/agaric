@@ -42,6 +42,19 @@ void test('a Java crash is reported as FATAL EXCEPTION', () => {
   )
 })
 
+// A phone keeps its window up to show why the start failed, so the process
+// outlives a start that opened no vault.
+void test('a start that failed and kept its window up is reported', () => {
+  const log = [
+    START,
+    '10-22 04:00:02.100 4100 4100 E RustStdoutStderr: ERROR agaric_lib: fatal error during application setup error=while executing migration 151',
+  ].join('\n')
+  assert.deepEqual(
+    scanLogcat(log, APP_PID).findings.map((f) => f.name),
+    ['failed start'],
+  )
+})
+
 void test('a healthy launch log has no findings and is verified', () => {
   assert.deepEqual(scanLogcat(HEALTHY, APP_PID), { verified: true, findings: [] })
 })

@@ -81,7 +81,8 @@ impl HeadlessApp {
     pub fn boot(app_data_dir: &Path) -> Result<Self, Box<dyn std::error::Error>> {
         std::fs::create_dir_all(app_data_dir)?;
         let db_path = app_data_dir.join(crate::db::VAULT_DB_FILE);
-        let (pools, device_id, _endpoint_secret) = crate::init_persistence(&db_path, app_data_dir)?;
+        let (pools, device_id, _endpoint_secret, restore_given_up) =
+            crate::init_persistence(&db_path, app_data_dir)?;
         let (lifecycle, materializer) = crate::build_materializer(&pools, app_data_dir);
         // Recovery runs once per process, and one process boots many vaults.
         agaric_sync::recovery::reset_recovery_guard();
@@ -115,7 +116,7 @@ impl HeadlessApp {
         let feed = crate::change_feed::spawn(headless.app.handle(), read, materializer);
         headless.tasks = vec![feed, mirror];
         // The app asks for it as it boots.
-        crate::surface_recovery_status(&headless.app, &report);
+        crate::surface_recovery_status(&headless.app, &report, restore_given_up);
         Ok(headless)
     }
 

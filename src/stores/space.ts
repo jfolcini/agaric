@@ -34,21 +34,25 @@ export const LEGACY_SPACE_KEY = '__legacy__'
 
 /**
  * On Android the web view runs while the backend's setup is still registering
- * its state, so on a slow start (a fresh install or an upgrade running
- * migrations) the first command is refused with this message. Setup
- * finishes on its own. Retried here, not in `boot()`: a device with a saved
- * space records the refusal as soft, and boot never saw it.
+ * its state, so on a slow start (a fresh install, or an update that backs the
+ * notes up and migrates them) each command is refused with this message until
+ * setup finishes, which can take minutes. Asked again for as long as that is
+ * the refusal: giving up opened the app on an empty space list while the
+ * backend was still working. Here, not in `boot()`, so every caller waits.
  */
 const BACKEND_STARTING = /state not managed/
-const BACKEND_START_RETRIES = 50
 const BACKEND_START_RETRY_MS = 100
 
 async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
-  for (let retry = 0; ; retry++) {
+  for (;;) {
     try {
       return unwrap(await commands.listSpaces())
     } catch (err) {
-      if (retry === BACKEND_START_RETRIES || !BACKEND_STARTING.test(String(err))) throw err
+      if (!BACKEND_STARTING.test(String(err))) throw err
+      // A start that failed never registers its state. A phone keeps the
+      // window up with the reason, which this command answers from the start.
+      const failure = unwrap(await commands.getBootFailure())
+      if (failure !== null) throw new Error(failure, { cause: err })
       await new Promise((resolve) => setTimeout(resolve, BACKEND_START_RETRY_MS))
     }
   }
@@ -56,8 +60,8 @@ async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
 
 /**
  * Outcome of the last `refreshAvailableSpaces()`, which never rejects.
- * A hard failure (no prior snapshot to keep using) is recorded here
- * for `boot()` to show BootGate's retry screen; a soft one, with a snapshot,
+ * A hard failure (no list from an earlier refresh to keep using) is recorded
+ * here for `boot()` to show BootGate's retry screen; a soft one, with a list,
  * reports `ok` and only toasts.
  */
 export type SpaceRefreshOutcome = { kind: 'ok' } | { kind: 'hard-error'; error: unknown }
@@ -190,11 +194,11 @@ export const useSpaceStore = create<SpaceState>()(
             }
           } catch (err) {
             // `isReady` flips either way so gated views do not hang. A hard
-            // failure (no snapshot to keep using) is recorded for `boot()`, so
-            // it shows the retry screen instead of an empty app.
+            // failure (no list to keep using) is recorded for `boot()`, so it
+            // shows the retry screen. A saved `currentSpaceId` is not a list:
+            // the app opened on it had every space selector empty.
             logger.warn(LOG_MODULE, 'failed to load spaces', undefined, err)
-            const { availableSpaces, currentSpaceId } = get()
-            const hasUsableSnapshot = availableSpaces.length > 0 || currentSpaceId !== null
+            const hasUsableSnapshot = get().availableSpaces.length > 0
             if (hasUsableSnapshot) {
               // Soft: a deduped toast, so a repeating background failure does not stack.
               notify.error(i18n.t('error.spacesLoadFailed'), { id: 'spaces-load-failed' })

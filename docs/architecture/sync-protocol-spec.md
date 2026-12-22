@@ -734,6 +734,9 @@ Notes:
   `MAX_LORO_SYNC_PAYLOAD_SIZE` (256 MB) on both ends.
 - No `op_log` wipe, no engine registry reload, no peer-epoch bump: the merge
   is applied against the live engines in place.
+- The initiator's wait for each snapshot ends on the session's cancel flag
+  (`cancel_sync`). A snapshot that has arrived merges whole first, and the
+  spaces merged before the cancel stay merged.
 
 #### Fate of the initiator's local state (#2474)
 
