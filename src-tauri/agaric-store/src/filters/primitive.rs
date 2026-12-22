@@ -965,6 +965,10 @@ fn compile_property_day(
 /// `Eq` (`negate = false`) or `Ne` (`negate = true`): a row of the key whose
 /// scalar equals the value, or whose list holds an item that does.
 /// `Ne` is its `NOT EXISTS`, so a block without the key matches it.
+///
+/// A day also equals the same day held as text, which is how a key with no
+/// definition holds one: a value typed into a filter is a `Date` by its shape
+/// alone.
 fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &str) -> WhereClause {
     let exists = if negate { "NOT EXISTS" } else { "EXISTS" };
     if let PropertyValue::DatetimeDay(day) = value {
@@ -976,12 +980,20 @@ fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &s
         matches!(value, PropertyValue::Num { .. }),
         "= ?",
     );
+    let mut binds = vec![Bind::Text(key.to_string()), bind.clone()];
+    let as_text = if matches!(value, PropertyValue::Date { .. }) {
+        binds.push(bind.clone());
+        " OR value_text = ?"
+    } else {
+        ""
+    };
+    binds.push(bind);
     WhereClause::new(
         format!(
             "{exists} (SELECT 1 FROM block_properties \
-             WHERE block_id = {alias}.id AND key = ? AND ({col} = ? OR {item}))"
+             WHERE block_id = {alias}.id AND key = ? AND ({col} = ?{as_text} OR {item}))"
         ),
-        vec![Bind::Text(key.to_string()), bind.clone(), bind],
+        binds,
     )
 }
 

@@ -59,7 +59,8 @@ other groups are surface specialties.
 - **`PropertyValue`** — `Text { value }` / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
-  `value_date`). `Contains` / `StartsWith` over a `Num` are meaningless and
+  `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
+  definition holds a day). `Contains` / `StartsWith` over a `Num` are meaningless and
   compile to `1=0`, except on a column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,

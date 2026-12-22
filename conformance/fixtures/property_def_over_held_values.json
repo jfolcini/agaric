@@ -1,5 +1,5 @@
 {
-  "description": "A definition created over values its key already holds. Under a key with no definition a date and a ref are text; declaring the key a date or a ref moves each value to that type's column, and undoing the definition makes it text again. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "description": "A definition created over values its key already holds. Under a key with no definition a date and a ref are text; declaring the key a date or a ref moves each value to that type's column, and undoing the definition makes it text again. A filter on a day finds it in either form (`list_pages_with_metadata`, whose compiler Search and the advanced query share). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -25,6 +25,19 @@
         "page_id": "B1",
         "parent_id": "B1",
         "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Other",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -62,13 +75,13 @@
     "page_links": [],
     "properties": [
       {
-        "block_id": "B2",
+        "block_id": "B1",
         "key": "ends",
         "value": "2026-03-04",
         "value_type": "Date"
       },
       {
-        "block_id": "B2",
+        "block_id": "B1",
         "key": "kept",
         "value": "2026-03-05",
         "value_type": "Text"
@@ -109,11 +122,37 @@
       ]
     }
   ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "day_held_as_a_date",
+      "rows": ["B1"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "day_held_as_text",
+      "rows": ["B1"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "not_the_day_held_as_text",
+      "rows": ["B3"],
+      "total_count": 1
+    }
+  ],
   "name": "property_def_over_held_values",
   "ops": [
     {
       "args": {
-        "blockId": "S2",
+        "blockId": "S1",
         "key": "ends",
         "value": {
           "value_date": "2026-03-04"
@@ -135,7 +174,7 @@
     },
     {
       "args": {
-        "blockId": "S2",
+        "blockId": "S1",
         "key": "kept",
         "value": {
           "value_date": "2026-03-05"
@@ -190,6 +229,83 @@
       "via": "command"
     }
   ],
+  "queries": [
+    {
+      "args": {
+        "filter": {
+          "filters": [
+            {
+              "key": "ends",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Date",
+                  "value": "2026-03-04"
+                }
+              },
+              "type": "HasProperty"
+            }
+          ],
+          "sort": "alphabetical",
+          "spaceId": "$SPACE"
+        },
+        "limit": 50
+      },
+      "command": "list_pages_with_metadata",
+      "comment": "Home: `ends` is declared, so the day is a date.",
+      "name": "day_held_as_a_date"
+    },
+    {
+      "args": {
+        "filter": {
+          "filters": [
+            {
+              "key": "kept",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Date",
+                  "value": "2026-03-05"
+                }
+              },
+              "type": "HasProperty"
+            }
+          ],
+          "sort": "alphabetical",
+          "spaceId": "$SPACE"
+        },
+        "limit": 50
+      },
+      "command": "list_pages_with_metadata",
+      "comment": "Home: `kept` has no definition, so the day is text.",
+      "name": "day_held_as_text"
+    },
+    {
+      "args": {
+        "filter": {
+          "filters": [
+            {
+              "key": "kept",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Date",
+                  "value": "2026-03-05"
+                }
+              },
+              "type": "HasProperty"
+            }
+          ],
+          "sort": "alphabetical",
+          "spaceId": "$SPACE"
+        },
+        "limit": 50
+      },
+      "command": "list_pages_with_metadata",
+      "comment": "Other: Home holds the day.",
+      "name": "not_the_day_held_as_text"
+    }
+  ],
   "seed": {
     "blocks": [
       {
@@ -205,6 +321,13 @@
         "id": "S2",
         "parent_id": "S1",
         "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Other",
+        "id": "S3",
+        "parent_id": null,
+        "position": 2
       }
     ],
     "properties": [],

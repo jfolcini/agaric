@@ -183,11 +183,10 @@ pub async fn reproject_dense_positions(
 /// tail is off its rank: the caller then writes the whole group. A vault whose
 /// purges ran before [`rank_purged_groups`] still holds their gaps, which lift
 /// every later sibling above its rank. The check reads one row, so it does not
-/// prove the siblings ahead are dense: a trashed block left on a stale rank by
-/// an undone move (`history::reproject_live_sibling_group` ranks live siblings
-/// only) can cancel a gap. The tail then leaves those ranks as it found them, where the
-/// whole-group write would have reset them; every rank it does write is the
-/// engine's.
+/// prove the siblings ahead are dense: a trashed block left on a stale rank
+/// can cancel a gap. The tail then leaves those ranks as it found them, where
+/// the whole-group write would have reset them; every rank it does write is
+/// the engine's.
 pub async fn reproject_dense_tail(
     conn: &mut SqliteConnection,
     window: &[String],

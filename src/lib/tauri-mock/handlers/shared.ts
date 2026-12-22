@@ -1557,6 +1557,19 @@ export function propertyEqMatches(
   return heldValues(prop, vc).some((held) => sameProperty(held, vc.wanted))
 }
 
+/**
+ * `compile_property_eq`, the `Eq` Pages, Search and the advanced query share:
+ * {@link propertyEqMatches}, and a day also equals the same day held as text,
+ * as a key with no definition holds one.
+ */
+function propertyEqOrDayAsText(
+  prop: StoredProp,
+  value: Record<string, unknown> | undefined,
+): boolean {
+  if (value?.['type'] === 'Date' && prop?.['value_text'] === value['value']) return true
+  return propertyEqMatches(prop, value)
+}
+
 /** `Lt`/`Gt`/`Lte`/`Gte`: ordered compare, value column guarded `IS NOT NULL`, or of a
  * list item. */
 export function propertyCompareMatches(
@@ -1652,12 +1665,12 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
       return prop == null
     }
     case 'Eq': {
-      return propertyEqMatches(prop, value)
+      return propertyEqOrDayAsText(prop, value)
     }
     case 'Ne': {
       // NOT EXISTS — true when the key is absent OR present-but-different, a
       // list holding no equal item included.
-      return !propertyEqMatches(prop, value)
+      return !propertyEqOrDayAsText(prop, value)
     }
     case 'Lt':
     case 'Gt':
