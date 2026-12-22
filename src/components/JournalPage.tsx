@@ -220,7 +220,8 @@ export function JournalPage({
           (`DayPageEditor`); while loading it holds the same place without them. */}
       {dailyEntry != null
         ? dailyLoading && <DayHeader date={dailyEntry.date} />
-        : mode !== 'daily' &&
+        : // `dailyEntry` is null only outside Day; the check narrows `mode` for the title.
+          mode !== 'daily' &&
           mode !== 'agenda' && <JournalModeTitle mode={mode} date={currentDate} />}
 
       {/* View content — the tabpanel for the active mode tab. `id` +

@@ -21,6 +21,8 @@ PR 1 of #7590: the journal's titles.
 - On `main`, opening today from a week day's references count scrolled `[data-slot="main-content"]` itself, not its viewport: the view moved up 141 px and left a blank band under it. `sr-only` text in the day was positioned against a box outside the scroller. `DaySection` is `relative` now, for today's line, and that ends it. `journal-calendar-nav.spec.ts` had pinned the wrong element.
 - `VIEW_HEADING.Journal` in `e2e/helpers.ts` is the journal's `<h1>` for every spec that calls `expectViewLoaded`.
 
+- `e2e/agenda-advanced.spec.ts` is on `REAL_BACKEND_SPECS`, so the mock lane skips it: its old " - " in the week range showed only in CI. The journal specs on that list now pass on CI's own `bridge` build.
+
 ## Reds and runs
 
 - `journal-day-heading.spec.ts` on `main`: the `<h1>` reads "Wed, Nov 25, 2026", the week's reads "Journal", the title has a 1 px line under it, and no day carries today's line.
