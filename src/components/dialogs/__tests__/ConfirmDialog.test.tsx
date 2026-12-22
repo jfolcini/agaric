@@ -965,6 +965,33 @@ describe('ConfirmDialog', () => {
   })
 })
 
+describe('ConfirmDialog focusContent', () => {
+  it.each([
+    ['desktop', false],
+    ['mobile', true],
+  ])('takes focus itself on the %s path, so a key answers nothing', async (_path, isMobile) => {
+    mockedUseIsMobile.mockReturnValue(isMobile)
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        titleKey={TITLE_KEY}
+        descriptionKey={DESC_KEY}
+        onConfirm={onConfirm}
+        focusContent
+        contentTestId="content"
+      />,
+    )
+    expect(screen.getByTestId('content')).toHaveFocus()
+    await user.keyboard(' {Enter}')
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
 // No Radix Trigger opens this dialog, so Radix has nothing to hand focus back
 // to on close; the dialog returns it to what had it when it opened.
 describe('ConfirmDialog focus return', () => {

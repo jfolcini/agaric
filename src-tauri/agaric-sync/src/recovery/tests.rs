@@ -6113,13 +6113,12 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
 // the abort in `RecoveryReport::replay_errors`, and `replay_failed()` /
 // `to_status()` expose a durable, user-visible signal (the
 // `recovery:degraded` event payload). These tests assert the SIGNAL is
-// produced — not merely a log line — by driving the multi-device
-// abort (`replay.rs:336-349`, the loudest replay failure) and checking the
-// returned report rather than scraping `tracing` output.
+// produced — not merely a log line — by aborting the replay on a missing
+// apply-cursor row and checking the returned report rather than scraping
+// `tracing` output.
 
 /// Insert a raw `op_log` row for `device_id` at `seq` (bypasses
-/// `append_local_op` — we only need the row to exist so the replay's
-/// `COUNT(DISTINCT device_id)` guard fires; the payload is irrelevant).
+/// `append_local_op`: only the row's device and seq matter to its callers).
 async fn insert_raw_op(pool: &SqlitePool, device_id: &str, seq: i64) {
     sqlx::query(
         "INSERT INTO op_log \
@@ -6134,16 +6133,23 @@ async fn insert_raw_op(pool: &SqlitePool, device_id: &str, seq: i64) {
     .unwrap();
 }
 
+/// Delete the apply cursor's one row, so the replay aborts reading it.
+async fn lose_the_apply_cursor(pool: &SqlitePool) {
+    sqlx::query("DELETE FROM materializer_apply_cursor")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn wholesale_replay_failure_surfaces_degraded_signal() {
     let (pool, _dir) = test_pool().await;
 
-    // Two distinct devices in op_log with seq > cursor(0) → the #412
-    // multi-device guard in `replay_unmaterialized_ops` returns Err, which
+    // With no apply-cursor row `replay_unmaterialized_ops` returns Err, which
     // `recover_at_boot` captures into `replay_errors` (rather than aborting
     // boot). This is the exact path that used to be a silent `warn`.
     insert_raw_op(&pool, "dev-A", 1).await;
-    insert_raw_op(&pool, "dev-B", 2).await;
+    lose_the_apply_cursor(&pool).await;
 
     let report = recover_at_boot_test(&pool, "dev-A").await.unwrap();
 
@@ -6675,23 +6681,21 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_aborted_replay_leaves_the_next_boot_on_the_replay_6521() {
     let (pool, _dir) = test_pool().await;
-    // Two local devices in one op log: the replay refuses it.
-    for (d, dev) in ["dev-A-6521", "dev-B-6521"].iter().enumerate() {
-        append_local_op(
-            &pool,
-            dev,
-            OpPayload::CreateBlock(CreateBlockPayload {
-                block_id: BlockId::test_id(&format!("BLK6521D{d}")),
-                block_type: "content".into(),
-                parent_id: None,
-                position: Some(1),
-                index: None,
-                content: "never replayed".into(),
-            }),
-        )
-        .await
-        .unwrap();
-    }
+    append_local_op(
+        &pool,
+        "dev-A-6521",
+        OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::test_id("BLK6521D0"),
+            block_type: "content".into(),
+            parent_id: None,
+            position: Some(1),
+            index: None,
+            content: "never replayed".into(),
+        }),
+    )
+    .await
+    .unwrap();
+    lose_the_apply_cursor(&pool).await;
 
     let (mat, report) = boot_6521(&pool, "dev-A-6521").await;
 
@@ -6986,4 +6990,54 @@ async fn boot_cost_6521() {
             );
         }
     }
+}
+
+/// A vault that synced with Agaric 0.1.19 or older holds its peer's ops in
+/// `op_log`, and migration 0099 marked every row local, so the replay refused
+/// the log at every boot. Boot flags the peer's rows and replays its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn boot_flags_a_peers_ops_from_before_0099_as_replicated_and_replays_its_own() {
+    let (pool, _dir) = test_pool().await;
+    append_local_op(
+        &pool,
+        "dev-local",
+        OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::test_id("BLKOWN0099"),
+            block_type: "content".into(),
+            parent_id: None,
+            position: Some(1),
+            index: None,
+            content: "written here".into(),
+        }),
+    )
+    .await
+    .unwrap();
+    insert_raw_op(&pool, "dev-peer", 1).await;
+    insert_raw_op(&pool, "dev-peer", 2).await;
+
+    let report = recover_at_boot_test(&pool, "dev-local").await.unwrap();
+
+    assert_eq!(
+        (report.replay_errors.clone(), report.ops_replayed),
+        (Vec::<String>::new(), 1),
+        "the replay runs, over this device's op only"
+    );
+    let rows: Vec<(String, i64, i64)> =
+        sqlx::query_as("SELECT device_id, seq, is_replicated FROM op_log ORDER BY device_id, seq")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("dev-local".to_owned(), 1, 0),
+            ("dev-peer".to_owned(), 1, 1),
+            ("dev-peer".to_owned(), 2, 1),
+        ],
+        "the peer's rows are flagged and this device's is not"
+    );
+    sqlx::query("UPDATE op_log SET is_replicated = 0")
+        .execute(&pool)
+        .await
+        .expect_err("the op log is append-only again after the repair");
 }
