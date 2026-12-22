@@ -15,10 +15,8 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * `PDF_PLACE_KEYS` and `CANVAS_KEYS` in `op.rs`.
  *
  * Besides the recurrence and lifecycle keys: the space marker and accent
- * (`is_space`, `accent_color`), the retired Personal-to-Work migration marker
- * still stored on old installs (`personal_to_work_migration_v1`), the template
- * flags, the list style, the image presentation keys, a page's `bookmark`
- * (its place in the sidebar's bookmarks), `saved_view`, which makes a page
+ * (`is_space`, `accent_color`), the template flags, the list style, the
+ * image presentation keys, a page's `bookmark` (its place in the sidebar's bookmarks), `saved_view`, which makes a page
  * a saved view (`src/lib/saved-views.ts`), a tag's `tag_properties` (the keys its
  * blocks are offered), a PDF highlight's or comment's place
  * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
@@ -37,7 +35,6 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'repeat-origin',
   'is_space',
   'accent_color',
-  'personal_to_work_migration_v1',
   'template',
   'journal-template',
   'listStyle',

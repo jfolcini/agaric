@@ -3,9 +3,8 @@
  *
  * Rows re-sort by the picked field in both directions, the default order
  * reverses without picking a field first, and the picker never offers the
- * app's bookkeeping keys (`is_space` on space blocks, the retired
- * `personal_to_work_migration_v1` marker old installs still carry) nor a
- * property whose type has no order. The mock's member sort is pinned to the
+ * app's bookkeeping keys (`is_space` on space blocks) nor a property whose
+ * type has no order. The mock's member sort is pinned to the
  * backend by `conformance/fixtures/query_backlinks_grouped_sort.json`.
  */
 
@@ -73,18 +72,6 @@ test.describe('References sort @pages @search', () => {
   })
 
   test('never offers bookkeeping keys or unordered property types', async ({ page }) => {
-    await page.evaluate(async (personalSpaceId) => {
-      const { invoke } = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__
-      await invoke('set_property', {
-        blockId: personalSpaceId,
-        key: 'personal_to_work_migration_v1',
-        value: { value_text: 'true' },
-      })
-    }, SEED_IDS.SPACE_PERSONAL)
     const references = await openReferences(page)
 
     await references.getByRole('combobox', { name: 'Sort by' }).click()
@@ -94,7 +81,6 @@ test.describe('References sort @pages @search', () => {
     await expect(listbox.getByRole('option', { name: 'Due date' })).toBeVisible()
     for (const key of [
       'is_space',
-      'personal_to_work_migration_v1',
       'accent_color',
       'listStyle',
       'completed_at',
