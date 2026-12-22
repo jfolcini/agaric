@@ -38,6 +38,7 @@ pub mod integrations;
 #[cfg(test)]
 mod tests;
 
+pub use cache::forget_misses;
 pub use client::post_graphql;
 pub use integrations::StoredIntegration;
 

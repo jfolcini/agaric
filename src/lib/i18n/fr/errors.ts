@@ -13,6 +13,11 @@ export const errors: Record<string, string> = {
   'error.loadFailed': 'Échec du chargement des données',
   'error.spacesLoadFailed': 'Impossible d’actualiser les espaces',
   'error.saveFailed': 'Impossible d’enregistrer',
+  'error.blockNotSaved':
+    'Ce bloc n’a pas pu être enregistré. Votre texte y reste, marqué «\u00A0Non enregistré\u00A0», et sera enregistré à nouveau lors de votre prochaine modification ou lorsque vous quitterez la page.',
+  'error.blockNotSavedNoDraft':
+    'Ce bloc n’a pas pu être enregistré, et aucune copie de sécurité de votre texte n’a pu être conservée. Il n’est plus qu’à l’écran\u00A0: copiez-le maintenant.',
+  'error.copyMyText': 'Copier mon texte',
   'error.createBlockFailed': 'Impossible de créer le bloc',
   'error.blockNotFound': 'Impossible de trouver ce bloc sur la page',
   'error.sectionCrashed': '{{section}}\u00A0: une erreur s’est produite',

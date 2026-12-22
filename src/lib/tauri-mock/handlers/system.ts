@@ -114,7 +114,11 @@ export const systemHandlers = {
     degraded: false,
     replay_errors: [],
     sync_quarantined_this_boot: 0,
+    restore_given_up: null,
   }),
+
+  // Why the backend failed to start: the mock always starts.
+  get_boot_failure: returnNull,
 
   // ---------------------------------------------------------------------------
   // Peer address
@@ -252,6 +256,7 @@ export const systemHandlers = {
   | 'self_update_disabled'
   | 'check_latest_release'
   | 'get_recovery_status'
+  | 'get_boot_failure'
   | 'log_frontend'
   | 'get_speech_status'
   | 'get_speech_engine_available'

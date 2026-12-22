@@ -17,9 +17,9 @@
 //!   multi-row INSERT. Shared by [`reindex_fts_references`] and the
 //!   delete and restore cohort fan-outs.
 //! - [`remove_fts_for_blocks`] — one batched DELETE, for a deleted cohort.
-//! - [`rebuild_fts_index_impl`] / [`rebuild_fts_index_split_impl`] — full
-//!   `DELETE FROM fts_blocks` up front ([`clear_fts_index`]), then chunked
-//!   INSERTs.
+//! - [`rebuild_fts_index_split_impl`] — full `DELETE FROM fts_blocks` up
+//!   front ([`clear_fts_index`]), then per chunk a multi-row INSERT of the
+//!   ids that have no row: one written since the clear is a repair's.
 //!
 //! A future writer that `INSERT`s without first `DELETE`ing the existing
 //! row(s) would **silently** produce duplicate rows for a `block_id`, which
@@ -543,25 +543,8 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// the record missing instead of recording an index that may lack that sync.
 /// A rebuild cut short leaves the mark, so the next boot runs the rebuild
 /// again.
-#[tracing::instrument(skip_all, err)]
 pub async fn rebuild_fts_index(pool: &SqlitePool) -> Result<(), AppError> {
-    tracing::info!("rebuilding fts_blocks cache");
-    let start = std::time::Instant::now();
-    let result = rebuild_fts_index_impl(pool).await;
-    match result {
-        Ok(rows_affected) => {
-            tracing::info!(
-                rows_affected,
-                duration_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
-                "rebuilt fts_blocks cache"
-            );
-            Ok(())
-        }
-        Err(e) => {
-            tracing::warn!(error = %e, "rebuild failed for fts_blocks cache");
-            Err(e)
-        }
-    }
+    rebuild_fts_index_split(pool, pool).await
 }
 
 /// A full rebuild's first step: empty the index in a transaction of its own,
@@ -583,53 +566,12 @@ pub async fn clear_fts_index(write_pool: &SqlitePool) -> Result<(), AppError> {
     Ok(())
 }
 
-async fn rebuild_fts_index_impl(pool: &SqlitePool) -> Result<u64, AppError> {
-    // Before any read: see `rebuild_fts_index`.
-    clear_fts_index(pool).await?;
-
-    // Pre-load tag/page name maps once — reused across every chunk.
-    let (tag_names, page_titles) = load_ref_maps(pool).await?;
-
-    // Select all active blocks with content. We materialise the full set
-    // up front (consistent with the previous implementation) so the
-    // chunked writer loop sees a stable input even if the underlying
-    // `blocks` table mutates between chunks.
-    let blocks = sqlx::query!(
-        "SELECT id, content FROM blocks \
-         WHERE deleted_at IS NULL AND content IS NOT NULL"
-    )
-    .fetch_all(pool)
-    .await?;
-
-    // D: chunked INSERT loop, fresh transaction per chunk.
-    let mut total: u64 = 0;
-    for chunk in blocks.chunks(FTS_REINDEX_CHUNK) {
-        let block_titles =
-            load_block_ref_titles(pool, chunk.iter().filter_map(|row| row.content.as_deref()))
-                .await?;
-        let mut to_insert: Vec<(String, String)> = Vec::with_capacity(chunk.len());
-        for row in chunk {
-            let content = row.content.as_deref().unwrap_or("");
-            let stripped =
-                strip_for_fts_with_maps(&row.id, content, &tag_names, &page_titles, &block_titles);
-            to_insert.push((row.id.clone(), stripped));
-        }
-        let mut tx = crate::db::begin_immediate_logged(pool, "fts_rebuild_index_chunk").await?;
-        // Multi-row INSERT.
-        insert_fts_rows_tx(&mut tx, &to_insert).await?;
-        tx.commit().await?;
-        total += chunk.len() as u64;
-    }
-
-    crate::derivations::finish_rebuild(pool, crate::derivations::Derivation::FtsStrip).await?;
-    Ok(total)
-}
-
 /// Read/write split variant of [`rebuild_fts_index`].
 ///
 /// Reads block content and reference maps from `read_pool`, writes the
 /// FTS index to `write_pool`. Used by the materializer when a separate
 /// read pool is available.
+#[tracing::instrument(skip_all, err)]
 pub async fn rebuild_fts_index_split(
     write_pool: &SqlitePool,
     read_pool: &SqlitePool,
@@ -685,8 +627,23 @@ async fn rebuild_fts_index_split_impl(
                 strip_for_fts_with_maps(&row.id, content, &tag_names, &page_titles, &block_titles);
             to_insert.push((row.id.clone(), stripped));
         }
+        let ids_json =
+            serde_json::to_string(&chunk.iter().map(|row| row.id.as_str()).collect::<Vec<_>>())?;
         let mut tx =
             crate::db::begin_immediate_logged(write_pool, "fts_rebuild_index_chunk_write").await?;
+        // A cohort repair (`reindex_fts_for_ids`) runs beside this rebuild. A
+        // row it wrote since the clear stays: it may be newer than what this
+        // rebuild read, and a later change to the block indexes it again.
+        let repaired: std::collections::HashSet<String> = sqlx::query_scalar!(
+            r#"SELECT c0 AS "block_id!: String" FROM fts_blocks_content
+               WHERE c0 IN (SELECT value FROM json_each(?))"#,
+            ids_json
+        )
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .collect();
+        to_insert.retain(|(id, _)| !repaired.contains(id));
         insert_fts_rows_tx(&mut tx, &to_insert).await?;
         tx.commit().await?;
         total += chunk.len() as u64;

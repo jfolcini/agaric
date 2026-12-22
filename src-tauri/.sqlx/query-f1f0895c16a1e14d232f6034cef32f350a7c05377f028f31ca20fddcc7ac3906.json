@@ -1,21 +1,21 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT 1 AS \"v!: i32\" FROM blocks WHERE id = ?",
+  "query": "SELECT EXISTS(SELECT 1 FROM spaces) AS \"any!: bool\"",
   "describe": {
     "columns": [
       {
-        "name": "v!: i32",
+        "name": "any!: bool",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false
     ]
   },
-  "hash": "30e6a1a5f9ef40460fff18884a6e15294bac5600dcd5182acb83d223069c66e4"
+  "hash": "f1f0895c16a1e14d232f6034cef32f350a7c05377f028f31ca20fddcc7ac3906"
 }

@@ -829,6 +829,12 @@ async fn apply_restore_block_op(
         apply_restore_block_via_loro(conn, state, &record.device_id, &p).await?;
     effects.restored_cohort = cohort;
     effects.restored_ancestors = engine_ancestors.unwrap_or(restored_ancestors);
+    crate::materializer::seed_restored_cohort_repairs_tx(
+        conn,
+        &effects.restored_cohort,
+        &effects.restored_ancestors,
+    )
+    .await?;
 
     Ok(PreOpState::Deferred)
 }

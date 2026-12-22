@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT b.content, accent.value_text AS \"accent: String\"\n                 FROM blocks b\n                 LEFT JOIN block_properties accent\n                   ON accent.block_id = b.id AND accent.key = 'accent_color'\n                WHERE b.id = ?",
+  "query": "SELECT b.content, accent.value_text AS \"accent: String\"\n                 FROM blocks b\n                 LEFT JOIN block_properties accent\n                   ON accent.block_id = b.id AND accent.key = 'accent_color'\n                WHERE b.id = ? AND b.deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "701b36c4299687fd857de8e90b65f51007e1d04d8cc9ecc75054f4c91814ba1b"
+  "hash": "45d2b2aa0046ab68484d9e7280b4513923e060069913ba8e696ee81f4afa6222"
 }
