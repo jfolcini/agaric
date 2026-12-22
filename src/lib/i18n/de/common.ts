@@ -565,6 +565,7 @@ export const common: Record<string, string> = {
   'integrity.artefactLine_other': '{{count}} abweichende Zeilen in {{artefact}}',
   'integrity.sampleKeys': 'Beispiele: {{keys}}',
   'integrity.copyButton': 'Für einen Fehlerbericht kopieren',
+  'integrity.copyGroupButton': 'Diese Zeilen kopieren',
   'integrity.copied': 'Integritätsbericht kopiert',
   'integrity.copyFailed': 'Der Integritätsbericht konnte nicht kopiert werden',
   'integrity.reportTitle_one': 'Integritätsprüfung: {{count}} Abweichung',

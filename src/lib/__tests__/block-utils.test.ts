@@ -139,7 +139,6 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'repeat-origin',
         'is_space',
         'accent_color',
-        'personal_to_work_migration_v1',
         'template',
         'journal-template',
         'listStyle',

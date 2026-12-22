@@ -561,6 +561,7 @@ export const common: Record<string, string> = {
   'integrity.artefactLine_other': '{{count}} filas divergentes en {{artefact}}',
   'integrity.sampleKeys': 'Ejemplos: {{keys}}',
   'integrity.copyButton': 'Copiar para un informe de error',
+  'integrity.copyGroupButton': 'Copiar estas filas',
   'integrity.copied': 'Informe de integridad copiado',
   'integrity.copyFailed': 'No se ha podido copiar el informe de integridad',
   'integrity.reportTitle_one': 'Comprobación de integridad: {{count}} divergencia',

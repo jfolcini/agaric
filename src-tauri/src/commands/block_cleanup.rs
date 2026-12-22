@@ -143,9 +143,12 @@ pub async fn purge_subtree_tables(
     // the whole subtree). The engine owns the `blocks`
     // projection, so the final delete lives behind
     // `agaric_engine::block_ops::delete_blocks_in_subtree`.
+    agaric_engine::loro::projection::record_purged_groups(conn, cte_prefix, member_subquery, bind)
+        .await?;
     let rows =
         agaric_engine::block_ops::delete_blocks_in_subtree(conn, cte_prefix, member_subquery, bind)
             .await?;
+    agaric_engine::loro::projection::rank_purged_groups(conn).await?;
 
     Ok(PurgeSubtreeCounts {
         attachment_rows,

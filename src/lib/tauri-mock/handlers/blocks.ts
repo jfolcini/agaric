@@ -171,6 +171,18 @@ function purgePayload(rootId: string): Record<string, unknown> {
 
 function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   const ids = cohort instanceof Set ? cohort : new Set(cohort)
+  // The groups the purge leaves a gap in, ranked densely again below, as
+  // `rank_purged_groups` does: a parent, or a space for its top-level blocks.
+  const parents = new Set<string>()
+  const spaces = new Set<string>()
+  for (const id of ids) {
+    const block = blocks.get(id)
+    const parentId = (block?.['parent_id'] ?? null) as string | null
+    const spaceId = (block?.['space_id'] ?? null) as string | null
+    if (parentId !== null) {
+      if (!ids.has(parentId)) parents.add(parentId)
+    } else if (spaceId !== null) spaces.add(spaceId)
+  }
   for (const id of ids) {
     blocks.delete(id)
     properties.delete(id)
@@ -198,6 +210,15 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
       attachments.delete(attId)
       attachmentBytes.delete(attId)
     }
+  }
+  for (const parentId of parents) renumberSiblings(parentId)
+  for (const spaceId of spaces) {
+    spaceRootGroup(spaceId)
+      .filter((b) => b['space_id'] === spaceId)
+      .toSorted(comparePositionThenId)
+      .forEach((b, i) => {
+        b['position'] = i + 1
+      })
   }
 }
 

@@ -2102,12 +2102,20 @@ pub async fn purge_block_sql_cascade(
     sqlx::query!("DELETE FROM loro_doc_delta WHERE space_id = ?", block_id)
         .execute(&mut *conn)
         .await?;
+    crate::loro::projection::record_purged_groups(
+        conn,
+        "",
+        "SELECT id FROM _purge_descendants",
+        None,
+    )
+    .await?;
     sqlx::query(
         "DELETE FROM blocks \
          WHERE id IN (SELECT id FROM _purge_descendants)",
     )
     .execute(&mut *conn)
     .await?;
+    crate::loro::projection::rank_purged_groups(conn).await?;
     // C: explicitly drop the temp table so the pooled
     // connection's temp namespace is empty for the next caller.
     sqlx::query("DROP TABLE _purge_descendants")
