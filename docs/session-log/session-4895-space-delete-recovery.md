@@ -26,3 +26,21 @@ Five findings from a code read, none reproduced beforehand. Each was first shown
 - `npx vitest run src/components/settings/SpacesTab/__tests__/SpaceDeleteButton.test.tsx`: the three Trash-description assertions and the count-failure toast.
 - `cargo nextest run -p agaric -E 'test(a_lost_blocks_table_comes_back_)'`: `left: ["PAGESNAP"] right: ["PAGEPEER", "PAGESNAP"]`, and the `1.0.10` refusal for a vault of delta rows only.
 - `cargo nextest run --workspace -E 'test(seeded_space) | test(first_live_space) | test(no_live_space) | test(an_orphan_)'`: the launch brought Personal back (`the launch must not bring the deleted space back`), re-created the purged one, sent the stray page to Personal, left the doc's tombstone (`left: Some(Some("…")) right: Some(None)`), and the orphan repair failed with `space_id '…PER' does not refer to a live, registered space block`.
+- `just falsify src-tauri/src/db/recovery/blocks_table.rs '|| (snapshots == 0 && delta_rows == 0)' '|| snapshots == 0' -- cargo nextest run -p agaric -E 'test(/db::recovery/)'`: the two delta-rows-only tests red on the `1.0.10` refusal. One of them is the 7457 command-written vault without its `save_all_engines`.
+- `just falsify … -- env PW_PORT=5391 just e2e-bridge e2e/spaces-management.spec.ts`, three times: no refresh after a recolour (`Expected pattern: /accent-rose/` on the stripe), the Escape flag off (`Expected: "Personal" Received: "Never saved"`), the Trash wording off (the dialog lacks `1 item in this space’s Trash can no longer be restored`).
+
+## Mutants
+
+- cargo-mutants over the Rust diff (`--in-diff --workspace`, in a throwaway worktree with `SQLX_OFFLINE=true`): 68 mutants, 65 caught, 3 unviable, none missed. On this box the whole run took about five hours in three `--iterate` passes; lib-only tests and a test filter halved the time per mutant.
+- It does not mutate SQL, so three by hand in `agaric-engine/src/spaces.rs`: `give_seeded_spaces_their_doc` without its `deleted_at` filter (1 test red), `default_space` without its filter (4 red) and ordered `DESC` (24 red).
+- Stryker on `SpaceNameEditor`, `SpaceAccentPicker` and `SpaceDeleteButton`, through temporary entries in `stryker.modules.mjs` that were not committed: no survivor on a changed line. What survives is older: log strings, class strings, labels.
+
+## Review
+
+`review-branch` in its own session found four things, none blocking. Stale boot comments in `lib.rs`, `spaces/mod.rs` and a `bootstrap.rs` test doc: fixed. A `try`/`catch` around the picker's `onRefresh`, whose only caller cannot reject: deleted with its test. The purged-space exception and the "no `spaces` row" seeding rule: the orchestrator relayed the maintainer's approval of both.
+
+Not done here, by the orchestrator's instruction: the refusal's "open it once with Agaric 1.0.10" text, and `agaric-engine/src/loro/delta.rs`. `snapshot.rs` got only the `load_saved_rows` extraction. `claude/replay-boot-divergence` makes boot try the sync inbox before it gives up on pending rows, where this recovery falls back to the snapshots; whichever of the two PRs merges second adds a case for a lost `blocks` table with pending rows and the missing blob in the inbox.
+
+## Suites
+
+`cargo nextest run --workspace` (8,591 run; the two reds were tests of the old behaviour, since edited), `just clippy`, `npm run typecheck`, `npm run lint`, the SpacesTab and i18n vitest files, `prek run --files`, and `e2e/spaces-management.spec.ts` on the bridge (15 passed). After merging `main`: the spaces, recovery, repair and boot tests, and clippy.
