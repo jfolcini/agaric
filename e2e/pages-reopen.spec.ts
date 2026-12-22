@@ -73,7 +73,7 @@ test('returning to Pages after only reading sends no list call @pages', async ({
     el.scrollTop = 0
   })
   await openFromPages(page, 'Bulk Page 001')
-  // Switching away from the app flushes drafts, which writes nothing here.
+  // Switching away from the app and back wakes the sync, which writes nothing here.
   for (const state of ['hidden', 'visible']) {
     await page.evaluate((s) => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
@@ -81,7 +81,7 @@ test('returning to Pages after only reading sends no list call @pages', async ({
     }, state)
   }
   await expect
-    .poll(async () => (await getInvokeCalls(page, 'flush_all_drafts')).length)
+    .poll(async () => (await getInvokeCalls(page, 'list_peer_refs')).length)
     .toBeGreaterThan(0)
 
   await returnToPages(page)

@@ -749,6 +749,79 @@ it('a page emptied elsewhere leaves one new, empty block, which the save does no
   expect(backend.calls).toEqual([])
 })
 
+describe('a peer’s change a restore’s reread read before the reload brought it in', () => {
+  /** B deleted here and saved, `change` made elsewhere, then the undo's restore saved: it rereads the page. */
+  async function undoneAfter(change: (backend: FakeBackend) => unknown): Promise<Page> {
+    const page = open([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+      [C, 0, 'gamma'],
+    ])
+    caret(page.ed, 1, 0)
+    press(page.ed, 'Backspace')
+    await page.save()
+    await change(page.backend)
+    page.ed.commands.undo()
+    await page.save()
+    return page
+  }
+
+  it('a block created elsewhere shows once the reload arrives, and no save deletes it', async () => {
+    const { ed, backend, save, remote } = await undoneAfter((b) => b.create(X, PAGE, 0, 'x'))
+
+    await remote(() => {})
+    backend.reset()
+    await save()
+
+    expect(backend.calls).toEqual([])
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [X, 0, 'x'],
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+      [C, 0, 'gamma'],
+    ])
+    expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+
+  it('a block deleted elsewhere goes once the reload arrives', async () => {
+    const { ed, backend, state, remote } = await undoneAfter((b) => b.remove(C))
+
+    await remote(() => {})
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+    ])
+    expect(state.saved.has(C)).toBe(false)
+    expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+
+  it('a block moved elsewhere is not moved back by the save that restores', async () => {
+    const { ed, backend, remote } = await undoneAfter((b) => b.move(C, PAGE, 0))
+
+    expect(backend.live().map(([id]) => id)).toEqual([C, A, B])
+    await remote(() => {})
+
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual([C, A, B])
+  })
+
+  it('a block deleted elsewhere and edited here since is kept as a new block', async () => {
+    const { ed, backend, save, remote } = await undoneAfter((b) => b.remove(C))
+    caret(ed, 2, 5)
+    type(ed, '!')
+
+    expect(await remote(() => {})).toBe(1)
+    await save()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+      [KEPT_1, 0, 'gamma!'],
+    ])
+    expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+})
+
 describe('what the property found', () => {
   it('a block a peer created under one deleted here, not saved yet, takes its place and survives the save', async () => {
     const { ed, backend, save, remote } = open([

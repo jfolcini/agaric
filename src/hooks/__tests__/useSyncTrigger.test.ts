@@ -17,9 +17,9 @@ vi.mock('sonner', () => {
 const mockListPeerRefs = vi.fn()
 const mockFlushAllDrafts = vi.fn()
 
-// `listPeerRefs` / `flushAllDrafts` are now direct `commands.*` calls;
-// mock the generated binding's OK-envelope shape so the real
-// `unwrap` at the call site still runs.
+// `listPeerRefs` is a direct `commands.*` call; mock the generated binding's
+// OK-envelope shape so the real `unwrap` at the call site still runs.
+// `flushAllDrafts` is mocked to show the hook never calls it.
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -49,7 +49,6 @@ import { mapPeerRefToInfo, useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { announce } from '@/lib/announcer'
 import type { PeerRef, SyncProgressUpdate, SyncSessionInfo } from '@/lib/bindings'
 import { startSync } from '@/lib/ipc-helpers'
-import { logger } from '@/lib/logger'
 import { useSyncStore } from '@/stores/sync'
 
 /**
@@ -1429,40 +1428,19 @@ describe('useSyncTrigger', () => {
       })
     })
 
-    it('on hidden: flushes all drafts', async () => {
+    // A flush writes the draft row to the block while its editor still holds the
+    // older baseline: the next commit is replayed on that text, and written twice.
+    it('on hidden: flushes no draft behind the editor', async () => {
       mockListPeerRefs.mockResolvedValue(peers)
 
       renderHook(() => useSyncTrigger())
+
+      await act(async () => {
+        setVisibility('hidden')
+        await Promise.resolve()
+      })
 
       expect(mockFlushAllDrafts).not.toHaveBeenCalled()
-
-      await act(async () => {
-        setVisibility('hidden')
-        await Promise.resolve()
-      })
-
-      expect(mockFlushAllDrafts).toHaveBeenCalledTimes(1)
-    })
-
-    it('on hidden: logs a failed flush instead of swallowing it', async () => {
-      mockListPeerRefs.mockResolvedValue(peers)
-      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-      const err = new Error('database is locked')
-      mockFlushAllDrafts.mockRejectedValue(err)
-
-      renderHook(() => useSyncTrigger())
-
-      await act(async () => {
-        setVisibility('hidden')
-        await Promise.resolve()
-      })
-
-      expect(warn).toHaveBeenCalledWith(
-        'useSyncTrigger',
-        'background draft flush failed',
-        undefined,
-        err,
-      )
     })
 
     it('removes the visibilitychange listener on unmount', async () => {
@@ -1473,12 +1451,10 @@ describe('useSyncTrigger', () => {
         await vi.advanceTimersByTimeAsync(2_100)
       })
       const callsBefore = mockStartSync.mock.calls.length
-      const flushesBefore = mockFlushAllDrafts.mock.calls.length
 
       unmount()
 
-      // After unmount, neither a visible nor a hidden transition should do
-      // anything (listener detached).
+      // After unmount, a visible transition starts no sync (listener detached).
       await act(async () => {
         setVisibility('hidden')
         setVisibility('visible')
@@ -1486,7 +1462,6 @@ describe('useSyncTrigger', () => {
       })
 
       expect(mockStartSync.mock.calls.length).toBe(callsBefore)
-      expect(mockFlushAllDrafts.mock.calls.length).toBe(flushesBefore)
     })
 
     it('suppresses the spurious timeout toast for a suspended in-flight sync on resume', async () => {

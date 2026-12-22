@@ -32,10 +32,10 @@
  * at a time, which finds the write refused and holds back only what needs it.
  *
  * `tree` mirrors the backend's tree of the page as far as page mode knows it,
- * for the sibling index each create and move takes. It also holds blocks the
- * document does not show (a peer's new block, read by a reread). Page mode
- * deletes only blocks it saved, but a delete takes the block's descendants
- * with it, so one of those goes when page mode deletes its parent.
+ * for the sibling index each create and move takes: the blocks it saved, as
+ * `saved` holds them. What changed elsewhere reaches both through the remote
+ * patch alone (`remote-patch.ts`), which tells a peer's change from one made
+ * here by what they held before it.
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
@@ -506,23 +506,29 @@ function deleted(state: PageSaveState, id: string, deletedAt: number): void {
 }
 
 /**
- * Take the tree the backend now holds after restoring `restored`, and every
- * block that restore brought back as saved: the ones page mode deleted, and
- * any ancestor it did not know (deleted elsewhere), which the save then
- * deletes again unless the document shows it.
+ * Take what restoring `restored` brought back, as saved and into the tree
+ * where the backend has it: the blocks page mode deleted, and any ancestor it
+ * did not know (deleted elsewhere), which the save then deletes again unless
+ * the document shows it. Nothing else of the read: what changed elsewhere is
+ * the remote patch's to bring in, against the tree as page mode last knew it.
  */
 async function reread(state: PageSaveState, api: PageSaveApi, restored: string): Promise<void> {
-  const known = state.tree.parentOf
   const rows = await api.tree()
-  state.tree = treeFromRows(state.pageId, rows)
-  const { parentOf } = state.tree
-  const unknownAbove = new Set<string>()
-  for (let up = parentOf.get(restored); up !== undefined; up = parentOf.get(up)) {
-    if (!known.has(up) && !state.saved.has(up)) unknownAbove.add(up)
+  const fresh = treeFromRows(state.pageId, rows)
+  const { tree } = state
+  const back = new Set<string>()
+  for (let up = fresh.parentOf.get(restored); up !== undefined; up = fresh.parentOf.get(up)) {
+    if (!tree.parentOf.has(up)) back.add(up)
   }
+  // Parents before children, siblings in order: each lands after the nearest sibling before it.
   for (const row of rows) {
-    if (!state.deletedAt.delete(row.id) && !unknownAbove.has(row.id)) continue
+    if (!state.deletedAt.delete(row.id) && !back.has(row.id)) continue
     state.saved.set(row.id, { node: null, markdown: row.content ?? '' })
+    const parentId = row.parent_id ?? state.pageId
+    const siblings = childrenOf(fresh, parentId)
+    const known = new Set(childrenOf(tree, parentId))
+    const before = siblings.slice(0, siblings.indexOf(row.id)).findLast((id) => known.has(id))
+    insertChild(tree, parentId, row.id, slotAfter(tree, parentId, row.id, before ?? null))
   }
 }
 

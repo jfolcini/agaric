@@ -751,6 +751,52 @@ describe('Enter in a collapsed block', () => {
   })
 })
 
+describe('a change from elsewhere with the caret in a collapsed block', () => {
+  const ROWS: Row[] = [
+    [A, 0, 'a'],
+    [B, 1, 'b'],
+    [C, 0, 'c'],
+    [D, 0, 'd'],
+  ]
+
+  async function movedElsewhere(parentId: string, index: number) {
+    const ed = build(ROWS)
+    const backend = new FakeBackend(ROWS)
+    const save = createSaveState(PAGE, treeRows(ROWS), ed.state.doc)
+    caret(ed, 0, 1)
+    toggle(ed, A)
+    await backend.move(B, parentId, index)
+    applyRemote(ed.view, save, await backend.tree(), idMinter('01KEPT'))
+    backend.reset()
+    await savePage(ed.state.doc, save, backend)
+    return { ed, backend }
+  }
+
+  it('leaves a block it hid where a peer moved it, under a later block, and no save moves it back', async () => {
+    const { ed, backend } = await movedElsewhere(C, 0)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+      [B, 1, 'b'],
+      [D, 0, 'd'],
+    ])
+    expect(backend.calls).toEqual([])
+  })
+
+  it('leaves a block it hid where a peer moved it, before the collapsed block', async () => {
+    const { ed, backend } = await movedElsewhere(PAGE, 0)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [B, 0, 'b'],
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+      [D, 0, 'd'],
+    ])
+    expect(backend.calls).toEqual([])
+  })
+})
+
 describe('a paste of blocks into a collapsed block', () => {
   const ROWS: Row[] = [
     [A, 0, 'ab'],
