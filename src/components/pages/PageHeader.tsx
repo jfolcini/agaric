@@ -54,6 +54,7 @@ import { showPageInGraph } from '@/stores/show-page-in-graph'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface PageHeaderProps {
   pageId: string
@@ -530,6 +531,7 @@ export function PageHeader({
     if (typed === null) return
     unsavedTitleRef.current = null
     const newTitle = typed.text.trim()
+    const recorded = holdUndo(typed.pageId)
     try {
       if (!newTitle || newTitle === typed.savedTitle) return
       // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
@@ -550,6 +552,7 @@ export function PageHeader({
       notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
     } finally {
       setDraft((shown) => (shown === typed ? null : shown))
+      recorded()
     }
   }, [t])
 

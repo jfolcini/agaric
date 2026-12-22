@@ -20,7 +20,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 pub(crate) mod durability;
 pub use durability::make_commits_durable;
 
-/// Threshold (ms) above which [`acquire_logged`] emits a `warn` log.
+/// Threshold (ms) above which [`begin_immediate_logged`] emits a `warn` log.
 ///
 /// A `busy_timeout` of 5000ms on the SqlitePool can make callers
 /// wait silently on write contention. 100ms is a generous floor that ignores
@@ -175,41 +175,14 @@ pub fn next_delete_ms() -> i64 {
     }
 }
 
-/// Acquire a connection from the pool, logging at `warn` if the acquire
-/// itself took longer than [`SLOW_ACQUIRE_WARN_MS`].
-///
-/// Migrate call sites gradually — wrap this around `pool.acquire()` only on
-/// hot paths where lock contention is operationally interesting
-/// (materializer foreground/background batches, large command handlers).
-/// A spammy warn log on every acquire is exactly what this helper avoids.
-///
-/// The `label` argument is a stable, human-readable tag (`"mat_fg"`,
-/// `"mat_bg"`, `"sync_merge"`, …) so the operator can filter per-subsystem.
-pub async fn acquire_logged(
-    pool: &SqlitePool,
-    label: &'static str,
-) -> Result<PoolConnection<Sqlite>, sqlx::Error> {
-    let start = std::time::Instant::now();
-    let conn = pool.acquire().await?;
-    let elapsed = start.elapsed();
-    if elapsed.as_millis() > SLOW_ACQUIRE_WARN_MS {
-        tracing::warn!(
-            elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
-            label,
-            "slow pool acquire"
-        );
-    }
-    Ok(conn)
-}
-
-/// Read-pool sibling of [`acquire_logged`] with a tighter
+/// Acquire a connection from the read pool, logging at `warn` past a
 /// 50 ms threshold (see [`SLOW_SEARCH_ACQUIRE_WARN_MS`]). The search
 /// surface (`search_blocks` / `search_blocks_partitioned`) competes
 /// with the page browser and backlinks queries for the read pool's
 /// 4 connections; slow acquires here are the operational signal
 /// that bursty typing has saturated the pool.
 ///
-/// `label` mirrors [`acquire_logged`] — a stable, human-readable tag
+/// `label` is a stable, human-readable tag
 /// like `"search_partitioned"` so per-surface slow reads can be
 /// filtered.
 pub async fn search_pool_acquire_logged(
@@ -291,7 +264,7 @@ fn write_turns(pool: &SqlitePool) -> Arc<tokio::sync::Mutex<()>> {
 /// which is what actually matters operationally when the app appears to
 /// freeze.
 ///
-/// The `label` argument mirrors [`acquire_logged`] — use a stable tag
+/// The `label` argument is a stable, human-readable tag
 /// like `"cmd_delete_block"` so per-command slow writes can be filtered.
 pub async fn begin_immediate_logged(
     pool: &SqlitePool,

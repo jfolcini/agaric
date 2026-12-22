@@ -22,7 +22,7 @@ import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { invalidateDomains } from '@/hooks/derived-caches'
@@ -331,6 +331,30 @@ describe('PageHeader title editing', () => {
     })
   })
 
+  it('holds an undo pressed before the rename answered until its entry is pushed', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    const answer = mockedInvoke.getMockImplementation() as typeof invoke
+    const gate = deferred<void>()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'edit_block') await gate.promise
+      return cmd.startsWith('undo_') ? [] : answer(cmd, args)
+    })
+    const undos = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('undo_'))
+
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old Title" />)
+    await user.type(screen.getByRole('textbox', { name: /page title/i }), ' 2')
+    await user.tab()
+    const undone = useUndoStore.getState().undo('PAGE_1')
+    expect(undos()).toEqual([])
+
+    gate.resolve()
+    await act(async () => {
+      await undone
+    })
+    expect(undos()).toHaveLength(1)
+  })
+
   it('offers Insert emoji in the page-actions menu', async () => {
     const user = userEvent.setup()
     setupTagMock([])
@@ -492,6 +516,17 @@ async function retypeTitle(text: string) {
   return user
 }
 
+/** Leaves every rename unanswered until the returned gate resolves. */
+function holdRenames() {
+  const gate = deferred<void>()
+  const answer = mockedInvoke.getMockImplementation() as typeof invoke
+  mockedInvoke.mockImplementation(async (cmd, args) => {
+    if (cmd === 'edit_block') await gate.promise
+    return answer(cmd, args)
+  })
+  return gate
+}
+
 describe('PageHeader title left while it is edited', () => {
   beforeEach(() => setupTagMock([]))
 
@@ -631,15 +666,7 @@ describe('PageHeader title left while it is edited', () => {
   })
 
   it('keeps the typed title until its save answers', async () => {
-    let answer: (value: unknown) => void = () => {}
-    const tagMock = mockedInvoke.getMockImplementation()
-    mockedInvoke.mockImplementation(async (cmd, args) =>
-      cmd === 'edit_block'
-        ? new Promise((resolve) => {
-            answer = resolve
-          })
-        : tagMock?.(cmd, args),
-    )
+    const gate = holdRenames()
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
     const user = await retypeTitle('Typed')
 
@@ -648,7 +675,7 @@ describe('PageHeader title left while it is edited', () => {
 
     // Typed on before the answer: the answer to the first save leaves it be.
     await retypeTitle('Typed more')
-    await act(async () => answer({ block_type: 'page', op_refs: [] }))
+    await act(async () => gate.resolve())
     expect(titleField()).toHaveTextContent(/^Typed more$/)
   })
 
@@ -656,10 +683,7 @@ describe('PageHeader title left while it is edited', () => {
     { what: 'saves the old title typed back', next: 'Old', saves: ['Typed', 'Old'] },
     { what: 'does not save the new title again', next: 'Typed', saves: ['Typed'] },
   ])('$what while the save of the new one is out', async ({ next, saves }) => {
-    const tagMock = mockedInvoke.getMockImplementation()
-    mockedInvoke.mockImplementation(async (cmd, args) =>
-      cmd === 'edit_block' ? new Promise(() => {}) : tagMock?.(cmd, args),
-    )
+    const gate = holdRenames()
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
     const user = await retypeTitle('Typed ')
     await user.tab()
@@ -670,6 +694,8 @@ describe('PageHeader title left while it is edited', () => {
     expect(editBlockCalls()).toEqual(
       saves.map((toText) => ({ blockId: 'PAGE_1', toText, baseText: null })),
     )
+    // An unanswered rename would hold the undos of the tests after this one.
+    await act(async () => gate.resolve())
   })
 })
 
