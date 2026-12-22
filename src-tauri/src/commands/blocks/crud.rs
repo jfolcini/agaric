@@ -4178,10 +4178,12 @@ mod saturation_probe_tests {
     }
 
     /// The blocks whose search repair the retry queue holds, sorted.
-    async fn owed_search_repairs(pool: &SqlitePool) -> Vec<String> {
-        sqlx::query_scalar(
-            "SELECT block_id FROM materializer_retry_queue \
-             WHERE task_kind = 'UpdateFtsBlock' ORDER BY block_id",
+    /// The search and link repairs still owed, as `(kind, block)`.
+    async fn owed_cohort_repairs(pool: &SqlitePool) -> Vec<(String, String)> {
+        sqlx::query_as(
+            "SELECT task_kind, block_id FROM materializer_retry_queue \
+             WHERE task_kind IN ('UpdateFtsBlock', 'ReindexBlockLinks') \
+             ORDER BY task_kind, block_id",
         )
         .fetch_all(pool)
         .await
@@ -4211,10 +4213,14 @@ mod saturation_probe_tests {
                     .unwrap();
             }
 
+            let owed: Vec<(String, String)> = [FTS_C, FTS_G, FTS_P]
+                .iter()
+                .map(|id| ("UpdateFtsBlock".to_owned(), (*id).to_owned()))
+                .collect();
             assert_eq!(
-                owed_search_repairs(&pool).await,
-                [FTS_C, FTS_G, FTS_P],
-                "restore_all: {restore_all}"
+                owed_cohort_repairs(&pool).await,
+                owed,
+                "restore_all: {restore_all}: the search repair is owed, and the link repair, which ran, is not"
             );
             mat.shutdown();
         }

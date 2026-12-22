@@ -17,7 +17,7 @@ A review by reading left six leads, none reproduced. Each got a test that failed
 - `DROP TABLE fts_blocks` makes the post-commit FTS repair fail without touching the restore's transaction, which is how the tests see the rows a kill would leave.
 - The stub-binary tests need `cargo build --bin agaric-mcp` first and `--features ci-smoke --profile ci`.
 - `cargo mutants --in-diff` wants paths relative to the workspace: `git diff --relative` from `src-tauri`.
-- Items 1 and 2 change SQL the deep-check lanes time, so `bench-slo` was dispatched on the branch (`src-tauri/benches/AGENTS.md`).
+- `rebuild_fts_index` seeds the SLO probes' fixtures (`interactive_slo`), so item 1 needed a `bench-slo` dispatch on the branch (`src-tauri/benches/AGENTS.md`).
 
 ## What ran
 

@@ -5494,7 +5494,7 @@ mod tests {
 
         let owed: Vec<String> = sqlx::query_scalar(
             "SELECT block_id FROM materializer_retry_queue \
-             WHERE task_kind = 'UpdateFtsBlock' ORDER BY block_id",
+             WHERE task_kind IN ('UpdateFtsBlock', 'ReindexBlockLinks') ORDER BY block_id",
         )
         .fetch_all(&pool)
         .await

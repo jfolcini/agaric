@@ -393,24 +393,30 @@ async fn a_restore_whose_repair_ran_owes_nothing() {
     assert_eq!(indexed, 4);
 }
 
-/// A repair that fails keeps what it owes, for the sweeper.
+/// A repair that fails keeps what it owes, for the sweeper: each half its
+/// own, with the table only that half writes gone.
 #[tokio::test]
-async fn a_restore_whose_search_repair_failed_still_owes_it() {
-    let (pool, _dir) = fresh_pool().await;
-    seed_deleted_subtree(&pool).await;
-    let state = fresh_loro_state();
-    seed_engine_with_deleted_subtree(&state);
-    let record = append_restore_of_the_page(&pool).await;
-    sqlx::query("DROP TABLE fts_blocks")
-        .execute(&pool)
-        .await
-        .unwrap();
+async fn a_restore_whose_repair_failed_still_owes_it() {
+    for (table, kind) in [
+        ("fts_blocks", "UpdateFtsBlock"),
+        ("page_link_cache", "ReindexBlockLinks"),
+    ] {
+        let (pool, _dir) = fresh_pool().await;
+        seed_deleted_subtree(&pool).await;
+        let state = fresh_loro_state();
+        seed_engine_with_deleted_subtree(&state);
+        let record = append_restore_of_the_page(&pool).await;
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE {table}")))
+            .execute(&pool)
+            .await
+            .unwrap();
 
-    super::apply_op(&pool, &record, &state).await.unwrap();
+        super::apply_op(&pool, &record, &state).await.unwrap();
 
-    let owed: Vec<(String, String)> = [CHILD_1, CHILD_2, CHILD_3, PAGE_ID]
-        .iter()
-        .map(|id| ((*id).to_owned(), "UpdateFtsBlock".to_owned()))
-        .collect();
-    assert_eq!(owed_repairs(&pool).await, owed);
+        let owed: Vec<(String, String)> = [CHILD_1, CHILD_2, CHILD_3, PAGE_ID]
+            .iter()
+            .map(|id| ((*id).to_owned(), kind.to_owned()))
+            .collect();
+        assert_eq!(owed_repairs(&pool).await, owed, "without {table}");
+    }
 }
