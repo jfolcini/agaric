@@ -113,7 +113,8 @@ async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise
   if (!ctx.blockId) return
   const blockId = ctx.blockId
   try {
-    unwrap(await commands.setDueDate(blockId, date))
+    const release = ctx.pageStore.getState().holdLoads()
+    unwrap(await commands.setDueDate(blockId, date).finally(release))
     notifyUndo(ctx.rootParentId)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, due_date: date } : b)),
@@ -148,7 +149,8 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
   if (!ctx.blockId) return
   const blockId = ctx.blockId
   try {
-    unwrap(await commands.setScheduledDate(blockId, date))
+    const release = ctx.pageStore.getState().holdLoads()
+    unwrap(await commands.setScheduledDate(blockId, date).finally(release))
     notifyUndo(ctx.rootParentId)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, scheduled_date: date } : b)),
