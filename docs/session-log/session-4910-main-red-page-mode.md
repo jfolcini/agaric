@@ -17,7 +17,7 @@ Not changed: a block a peer *created* under a block deleted here, brought in lat
 - About one run in a few hundred: a task marker typed in a block a peer edited, the edit brought in late. The save rebases the typed text on the peer's and the backend keeps both as `peer \[ \] `; the marker starts the block no longer and rightly makes no task, but the run still expected one (`expected undefined to be 'TODO'`). The step now drops that expectation for a late edit of the marker's own block.
 - About one run in a few thousand: after an undo the backend held a peer's block the document lacked. A restore brings back, with the block, one a peer created under it, and the editor reads the page and brings it in after every save that restored (#7562's `result.restored`). The run did not, so nothing ever showed it the block. Its save now does, for the failing saves too, which is where the second counterexample of this kind came from. With #7562's old `reread` put back the property still fails on that PR's example.
 
-All four counterexamples are committed examples.
+All four counterexamples are committed examples, and so are two more for the loss that other sessions met on their own PRs while this was in work: a pasted block an undo deletes (seed -1889792983) and a cut an undo takes back (seed 843359419), each with a peer's late move under the block deleted. Both replay red at `expectShownKept` with the check taken out of `savePage` and pass with it: the check sits on the one list every delete comes from, whatever removed the block from the document.
 
 **Trap.** `FakeBackend.tree` records itself in `calls`, which dozens of tests pin; `liveRows` does not, so no existing assertion changed.
 

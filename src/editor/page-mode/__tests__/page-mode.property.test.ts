@@ -410,7 +410,8 @@ const B2 = blockId(2)
  * after it shows none. And a block a peer created before an undo's restore
  * read the page, brought in after it: the next save deleted it. And a block a
  * peer moved under one a join here then deleted, before the reload brought the
- * move in: the delete took it along. And a task marker typed in a block a peer
+ * move in: the delete took it along; and the same under a pasted block an undo
+ * deleted, and under one an undone cut deleted. And a task marker typed in a block a peer
  * edited, the edit brought in late: this run expected a task of a marker the
  * backend had put the peer's text before. And an undo's restore that brought
  * back, with the block, one a peer had created under it: the editor reads the
@@ -593,6 +594,53 @@ const EXAMPLES: Array<
         late: true,
       },
       { action: { kind: 'listBackspace', block: 0 }, peer: null, failures: null },
+    ],
+  ],
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'pasteOutside', block: 0, at: 0, html: false },
+        peer: null,
+        failures: null,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'move', block: 0, parent: 470579151, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'listPrefix', block: 0, prefix: ['- ', 'bullet'] },
+        peer: null,
+        failures: null,
+      },
+    ],
+  ],
+  [
+    [
+      [B1, 0, ''],
+      [B2, 0, 'alpha'],
+      [blockId(3), 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'cutPaste', from: 1730704261, count: 1, to: 792536359 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'move', block: 675853676, parent: 333021131, at: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'cutPaste', from: 0, count: 1, to: 0 }, peer: null, failures: null },
     ],
   ],
   [
