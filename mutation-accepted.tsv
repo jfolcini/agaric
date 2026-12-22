@@ -188,6 +188,16 @@ frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const 
 rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {
+# DependencyIndicator: a blocker with neither field shows the untitled text, as one with a null title does, and the answer replaces it whole
+frontend	src/components/common/DependencyIndicator.tsx	ObjectLiteral	50	1	setBlocker((prev) => (prev?.ref === ref ? prev : { ref, title: null }))
+# use-embed-target: the attempts only need a number each of their own, whichever way the counter runs
+frontend	src/components/editor/embed/use-embed-target.ts	ArithmeticOperator	45	1	const retry = (): void => setAttempt((n) => n + 1)
+# use-embed-target: batch_resolve is asked for this one id and answers with no other row
+frontend	src/components/editor/embed/use-embed-target.ts	ConditionalExpression	38	1	const row = resolvedRows.find((r) => r.id === targetId)
+# CompactionCard: a constant in the dependency list never changes, so the callback is as stable as with none
+frontend	src/components/templates/CompactionCard.tsx	ArrayDeclaration	4	1	}, [])
+# use-embed-target: the container compares the other states and draws this one when none matched
+frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
 # import-runner: `adoptions` is only a dependency of MirrorSection's status effect, which reruns on any change of it, so counting down reads the status as counting up does
 # import-runner: the name is shown only while `currentFileIndex` is set, and both are set in one update
 # import-runner: `importAlone` clears the flag before every run, so its value at load is never read

@@ -7,18 +7,23 @@
  * a Settings section.
  */
 
+import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
 
 /**
  * Open overlays that swallow a back press. Interactive roles only:
- * `data-state="open"` alone also matches collapsibles and tooltips.
+ * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
+ * menu counts unless it says it is closing, because the hand-rolled ones (the
+ * template picker, the property popup, the block menu) are mounted only while
+ * open and carry no `data-state`. A listbox must say it is open: the graph and
+ * the search results are listboxes and no overlay.
  */
 const OPEN_OVERLAY_SELECTOR = [
-  '[role="dialog"][data-state="open"]',
-  '[role="alertdialog"][data-state="open"]',
-  '[role="menu"][data-state="open"]',
+  '[role="dialog"]:not([data-state="closed"])',
+  '[role="alertdialog"]:not([data-state="closed"])',
+  '[role="menu"]:not([data-state="closed"])',
   '[role="listbox"][data-state="open"]',
 ].join(', ')
 
@@ -34,7 +39,9 @@ const OPEN_OVERLAY_SELECTOR = [
  */
 export function overlayBackHandler(): boolean {
   if (typeof document === 'undefined') return false
-  if (document.querySelector(OPEN_OVERLAY_SELECTOR) === null) return false
+  if (document.querySelector(OPEN_OVERLAY_SELECTOR) === null && !isSuggestionPopupVisible()) {
+    return false
+  }
   const target = document.activeElement ?? document.body
   target.dispatchEvent(
     new KeyboardEvent('keydown', {
