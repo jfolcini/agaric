@@ -6702,13 +6702,22 @@ async fn a_failed_cursor_heal_leaves_the_next_boot_on_the_replay_6525() {
     mat.shutdown();
 }
 
+/// What runs between a boot whose cursor heal failed and the next boot.
+#[derive(Clone, Copy, Debug)]
+enum CheckAfterAFailedHeal {
+    /// The periodic check, with the rows below the threshold.
+    BelowTheThreshold,
+    /// The pass that check runs once a space's rows reach the threshold.
+    ThresholdPass,
+    /// The pass it runs when the rows stopped rebuilding the engines.
+    FullPass,
+}
+
 /// A boot whose cursor heal failed left an op in the log and in no engine,
-/// and the marker absent so that the next boot replays it. The compaction
-/// check that runs in between saves no snapshot over it: a pass stamps every
-/// snapshot with the op-log head, and the next boot's replay would start
-/// above the op.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
+/// and the marker absent so that the next boot replays it. Whatever saves the
+/// engines in between records no coverage past that op: a snapshot stamped
+/// with the op-log head would start the next boot's replay above it.
+async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(check: CheckAfterAFailedHeal) {
     const DEV: &str = "dev-6525";
     const SPACE: &str = "01HZ0000000000000006525SP1";
     const PAGE: &str = "01HZ0000000000000006525PG1";
@@ -6750,10 +6759,24 @@ async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
     .unwrap();
     let (first, report) = boot_6521(&pool, DEV).await;
     assert!(report.replay_failed(), "the fixture: the heal failed");
-    // The session goes on: a write, then the periodic check.
+    // The session goes on: a write, then the check.
     create_child_6521(&pool, &first, DEV, (LATER, PAGE, "later"), true).await;
 
-    agaric_engine::loro::snapshot::compact_when_due(&pool, &first).await;
+    use agaric_engine::loro::snapshot::{compact_when_due, save_engines_and_advance_cursor};
+    match check {
+        CheckAfterAFailedHeal::BelowTheThreshold => {
+            compact_when_due(&pool, &first).await;
+        }
+        CheckAfterAFailedHeal::ThresholdPass => {
+            let pass = save_engines_and_advance_cursor(&pool, &first).await;
+            assert_eq!(pass.saved, 1, "{check:?}: the fixture: the pass ran");
+        }
+        CheckAfterAFailedHeal::FullPass => {
+            first.loro_state().registry.owe_full_pass();
+            let saved = compact_when_due(&pool, &first).await;
+            assert_eq!(saved, 1, "{check:?}: the fixture: the pass ran");
+        }
+    }
 
     first.shutdown();
     sqlx::query("DROP TRIGGER refuse_rewind_6525")
@@ -6764,16 +6787,48 @@ async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
     assert_eq!(
         report.replay_errors,
         Vec::<String>::new(),
-        "the next boot heals and replays"
+        "{check:?}: the next boot heals and replays"
     );
     let space = agaric_store::space::SpaceId::from_trusted(SPACE);
-    let holds_the_op = second
+    let mut children = second
         .loro_state()
         .registry
-        .with_engine(&space, DEV, |engine| engine.contains_block(GAP))
+        .with_engine(&space, DEV, |engine| engine.list_children_walk(PAGE))
+        .unwrap()
         .unwrap();
-    assert!(holds_the_op, "the next boot's replay reaches the op");
+    children.sort();
+    assert_eq!(
+        children,
+        [GAP, LATER],
+        "{check:?}: the engine holds the op boot left out, and the later one once"
+    );
+    assert!(
+        boots_from_saved_rows(&pool).await,
+        "{check:?}: every op is in an engine again"
+    );
     second.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
+    a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(
+        CheckAfterAFailedHeal::BelowTheThreshold,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_threshold_pass_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
+    a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(
+        CheckAfterAFailedHeal::ThresholdPass,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_full_pass_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
+    a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(CheckAfterAFailedHeal::FullPass)
+        .await;
 }
 
 /// An op that exhausted its apply retries is in the op log and in no

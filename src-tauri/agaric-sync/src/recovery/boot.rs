@@ -170,6 +170,12 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     run_attachment_backfills(pool, materializer).await;
 
+    // An op the replay or a draft write-back left out has no other record,
+    // so this session's snapshot passes must not record coverage past it. A
+    // parked op has its retry-queue row.
+    if !every_op_applied {
+        registry.boot_left_ops_out();
+    }
     // From here on boot may build the engines from their saved rows,
     // unless an op is in the log and in no engine: the replay or a draft
     // write-back did not finish, or an op that exhausted its retries is parked.

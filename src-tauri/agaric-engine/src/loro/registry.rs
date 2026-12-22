@@ -228,6 +228,8 @@ pub struct LoroEngineRegistry {
     full_passes_run: AtomicU64,
     /// See [`Self::take_marker_cleared`].
     marker_cleared: AtomicBool,
+    /// See [`Self::boot_left_ops_out`].
+    boot_left_ops_out: AtomicBool,
     /// Engine locks handed out, read by [`Self::guard_acquisitions`].
     #[cfg(any(test, feature = "test-util"))]
     acquisitions: AtomicU64,
@@ -249,6 +251,7 @@ impl LoroEngineRegistry {
             full_passes_owed: AtomicU64::new(0),
             full_passes_run: AtomicU64::new(0),
             marker_cleared: AtomicBool::new(false),
+            boot_left_ops_out: AtomicBool::new(false),
             #[cfg(any(test, feature = "test-util"))]
             acquisitions: AtomicU64::new(0),
             #[cfg(any(test, feature = "test-util"))]
@@ -383,6 +386,17 @@ impl LoroEngineRegistry {
     /// the engines again may set it again.
     pub(crate) fn marker_cleared(&self) {
         self.marker_cleared.store(true, Ordering::Release);
+    }
+
+    /// Boot recovery left a local op in the op log and in no engine: its
+    /// replay or a draft write-back failed. Until the next boot no snapshot
+    /// pass records coverage of the op log (`snapshot::write_pass`).
+    pub fn boot_left_ops_out(&self) {
+        self.boot_left_ops_out.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn did_boot_leave_ops_out(&self) -> bool {
+        self.boot_left_ops_out.load(Ordering::Acquire)
     }
 
     /// Whether [`Self::marker_cleared`] was called, clearing the answer;

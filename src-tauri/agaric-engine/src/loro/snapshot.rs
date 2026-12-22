@@ -415,7 +415,8 @@ pub struct SavePass {
     /// Spaces whose snapshot was written.
     pub saved: usize,
     /// The op-log head the pass read before collecting any engine, when it
-    /// wrote its rows: each op at or below it is then in `loro_doc_state`.
+    /// wrote its rows: each op at or below it that an engine holds is then
+    /// in `loro_doc_state`.
     /// `None` when it wrote nothing: the head read, an export or a write
     /// failed, or the registry was cleared mid-pass.
     pub persisted_through: Option<i64>,
@@ -568,6 +569,16 @@ impl Collected {
 ///
 /// `updated_at` is left alone: it records when the BLOB was written.
 ///
+/// ## After a boot that left ops out
+///
+/// When boot recovery left a local op in the log and in no engine
+/// ([`LoroEngineRegistry::boot_left_ops_out`]), no engine holds the ops up to
+/// the pass's head, and a row stamped with it would start the next boot's
+/// replay above that op. The pass then writes its blobs under the lowest
+/// stamp the rows already carry and moves no other. The next boot replays
+/// from there, applying a second time the ops of this session that the blobs
+/// hold.
+///
 /// ## The generation check
 ///
 /// `generation` is the clear-generation the pass captured before its collect.
@@ -620,15 +631,24 @@ async fn write_pass(
     } = covered;
     // allow-raw-tx: engine persistence (`loro_doc_state`, `loro_doc_delta`); no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "loro_snapshot_pass").await?;
+    let stamp = if registry.did_boot_leave_ops_out() {
+        sqlx::query_scalar!(
+            r#"SELECT COALESCE(MIN(applied_through_seq), 0) AS "lowest!: i64" FROM loro_doc_state"#
+        )
+        .fetch_one(&mut **tx)
+        .await?
+    } else {
+        applied_through_seq
+    };
     let mut written = Vec::with_capacity(pairs.len());
     for (space_id, mark_stamp, bytes) in pairs {
-        write_snapshot_row(&mut tx, &space_id, bytes?, applied_through_seq, delta_id).await?;
+        write_snapshot_row(&mut tx, &space_id, bytes?, stamp, delta_id).await?;
         written.push((space_id, mark_stamp));
     }
     // `<` so a stamp is never walked back.
     sqlx::query("UPDATE loro_doc_state SET applied_through_seq = ? WHERE applied_through_seq < ?")
-        .bind(applied_through_seq)
-        .bind(applied_through_seq)
+        .bind(stamp)
+        .bind(stamp)
         .execute(&mut **tx)
         .await?;
     if registry.generation() != collected.generation {
@@ -756,9 +776,8 @@ async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
 ///
 /// An absent saved-rows marker is not a reason for a pass. A commit of this
 /// process that cleared it owes a full pass already. Otherwise boot left it
-/// absent because an op is in the log and in no engine, and a pass stamps
-/// every snapshot with the op-log head: the next boot's replay would start
-/// above that op.
+/// absent, and the next boot replays from the stamps the rows carry: a blob
+/// saved now holds ops above them, which that replay applies a second time.
 ///
 /// The pass covers every dirty space, not only the one that reached the
 /// threshold: `write_pass` stamps the rows it does not write as holding the
@@ -1224,6 +1243,43 @@ mod tests {
             .fetch_one(pool)
             .await
             .expect("watermark")
+    }
+
+    /// Boot left an op in the log and in no engine. A pass then saves the
+    /// engines without recording that any row holds the op log further than
+    /// the rows did: the written row, the new one and the untouched one all
+    /// carry the lowest stamp, where the next boot's replay starts.
+    #[tokio::test]
+    async fn a_pass_after_a_boot_that_left_ops_out_moves_no_stamp_6525() {
+        let (pool, _dir) = fresh_pool().await;
+        let registry = LoroEngineRegistry::new();
+        seed_row(&pool, SPACE_A, 7).await;
+        seed_row(&pool, SPACE_B, 4).await;
+        install_clean_engine(&registry, SPACE_A);
+        install_clean_engine(&registry, SPACE_B);
+        seed_op_log_head(&pool, 500).await;
+        registry.boot_left_ops_out();
+        for space in [SPACE_A, SPACE_PERIODIC] {
+            registry
+                .for_space(&SpaceId::from_trusted(space), "device-1")
+                .expect("for_space")
+                .engine_mut()
+                .apply_create_block("BLOCK", "content", "this session", None, 0)
+                .expect("create");
+        }
+
+        let pass = save_all_engines(&pool, &registry).await;
+
+        assert_eq!(pass.saved, 2, "the dirty engines are saved");
+        let mut stamps = Vec::new();
+        for space in [SPACE_A, SPACE_B, SPACE_PERIODIC] {
+            stamps.push(watermark_of(&pool, space).await);
+        }
+        assert_eq!(
+            stamps,
+            [4, 4, 4],
+            "the written row, the untouched one and the new one"
+        );
     }
 
     /// A space that was persisted once and then went QUIESCENT must
@@ -2994,26 +3050,32 @@ mod tests {
             let space = SpaceId::from_trusted(SPACE_A);
             let state = crate::loro::shared::LoroState::new();
             create_saving_its_delta(&pool, &state, SPACE_A, "IN_SNAPSHOT").await;
+            let peer_blob = |device: &str, block: &str| {
+                let mut peer = LoroEngine::with_peer_id(device).expect("engine");
+                peer.apply_create_block(block, "content", "peer", None, 0)
+                    .expect("create");
+                peer.export_snapshot().expect("export")
+            };
+            let import = |blob: &[u8]| {
+                state
+                    .registry
+                    .with_engine(&space, "device-1", |engine| engine.import(blob))
+                    .expect("engine")
+                    .expect("import");
+            };
+            // Delivered and not imported before the kill.
+            let unimported_blob = peer_blob("device-3", "NEVER_IMPORTED");
+            hold_inbound_blob(&pool, table, SPACE_A, &unimported_blob).await;
+            // Imported, and in the snapshot, with its row not yet cleared.
+            let snapshotted_blob = peer_blob("device-4", "IN_SNAPSHOT_FROM_PEER");
+            hold_inbound_blob(&pool, table, SPACE_A, &snapshotted_blob).await;
+            import(&snapshotted_blob);
             assert_eq!(save_all_engines(&pool, &state.registry).await.saved, 1);
 
-            let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
-            peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
-                .expect("create");
-            let imported_blob = peer.export_snapshot().expect("export");
+            let imported_blob = peer_blob("device-2", "FROM_PEER");
             hold_inbound_blob(&pool, table, SPACE_A, &imported_blob).await;
-            state
-                .registry
-                .with_engine(&space, "device-1", |engine| engine.import(&imported_blob))
-                .expect("engine")
-                .expect("import");
+            import(&imported_blob);
             create_saving_its_delta(&pool, &state, SPACE_A, "LOCAL_ON_TOP").await;
-            // Delivered and not imported before the kill.
-            let mut other_peer = LoroEngine::with_peer_id("device-3").expect("engine");
-            other_peer
-                .apply_create_block("NEVER_IMPORTED", "content", "peer", None, 0)
-                .expect("create");
-            let unimported_blob = other_peer.export_snapshot().expect("export");
-            hold_inbound_blob(&pool, table, SPACE_A, &unimported_blob).await;
 
             let booted = LoroEngineRegistry::new();
             rehydrate_registry(&pool, &booted, "device-1")
@@ -3024,6 +3086,11 @@ mod tests {
                 booted.loro_vv(&space),
                 state.registry.loro_vv(&space),
                 "{table}: the engine holds the import and the write made on it"
+            );
+            assert_eq!(
+                delta_rows(&pool).await,
+                2,
+                "{table}: the write's row and the one blob it was made on"
             );
             assert!(
                 !holds(&booted, SPACE_A, "NEVER_IMPORTED"),
