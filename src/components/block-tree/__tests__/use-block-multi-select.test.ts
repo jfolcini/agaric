@@ -207,6 +207,21 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['CANCELLED', 1],
+    ['DONE', 0],
+  ])('%s reloads the page %i times, for the occurrence it trashed', async (state, loads) => {
+    const load = vi.fn(async () => {})
+    pageStore.setState({ load })
+    const { result } = renderHook(() => useBlockMultiSelect(makeDefaultParams()), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo(state)
+    })
+
+    expect(load).toHaveBeenCalledTimes(loads)
+  })
+
   it('sets null state to clear todo', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })

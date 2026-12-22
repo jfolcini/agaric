@@ -25,6 +25,7 @@ import {
   stubInvoke,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import {
   cyclePriorityOnBlocks,
   useBlockProperties,
@@ -95,6 +96,36 @@ afterEach(() => {
   })
 })
 
+describe('useBlockProperties cancelling a repeating task', () => {
+  it.each([
+    ['skip_occurrence', 'CANCELLED', 1],
+    [null, 'DONE', 0],
+  ] as const)('answered %s leaves it %s', async (answer, state, writes) => {
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'BLOCK_1', todo_state: 'DONE' })],
+      rootParentId: 'PAGE_1',
+      load: vi.fn(async () => {}),
+    })
+    stubPropertiesInvoke({
+      get_property: ({ key }) =>
+        key === 'repeat' ? makePropertyRow({ key: 'repeat', value_text: 'weekly' }) : null,
+    })
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+    const { result } = renderHook(() => useBlockProperties(), { wrapper })
+
+    const cancelled = result.current.handleToggleTodo('BLOCK_1')
+    await answerRepeatCancel(answer)
+    await cancelled
+
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe(state)
+    expect(pageStore.getState().load).toHaveBeenCalledTimes(writes)
+    expect(onNewAction).toHaveBeenCalledTimes(writes)
+    expect(announce).toHaveBeenCalledTimes(writes)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
 describe('useBlockProperties getTodoState', () => {
   it('returns todo_state from block store', () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', todo_state: 'TODO' })] })
@@ -132,6 +163,7 @@ describe('useBlockProperties handleToggleTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'TODO',
+      skipOccurrence: false,
     })
 
     // Block store should be updated
@@ -151,6 +183,7 @@ describe('useBlockProperties handleToggleTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'DOING',
+      skipOccurrence: false,
     })
 
     const block = pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')
@@ -169,6 +202,7 @@ describe('useBlockProperties handleToggleTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'DONE',
+      skipOccurrence: false,
     })
 
     const block = pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')
@@ -187,6 +221,7 @@ describe('useBlockProperties handleToggleTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'CANCELLED',
+      skipOccurrence: false,
     })
 
     const block = pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')
@@ -205,6 +240,7 @@ describe('useBlockProperties handleToggleTodo', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: null,
+      skipOccurrence: false,
     })
 
     const block = pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')
@@ -260,7 +296,11 @@ describe('useBlockProperties handleSetTodo', () => {
       await result.current.handleSetTodo('BLOCK_1', to)
     })
 
-    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', { blockId: 'BLOCK_1', state: to })
+    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
+      blockId: 'BLOCK_1',
+      state: to,
+      skipOccurrence: false,
+    })
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe(to)
   })
 
@@ -774,6 +814,7 @@ describe('useBlockProperties #2922 rapid toggle race', () => {
     expect(mockedInvoke).toHaveBeenNthCalledWith(1, 'set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'DOING',
+      skipOccurrence: false,
     })
     expect(pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')?.todo_state).toBe('DOING')
 
@@ -788,6 +829,7 @@ describe('useBlockProperties #2922 rapid toggle race', () => {
     expect(mockedInvoke).toHaveBeenNthCalledWith(2, 'set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'DONE',
+      skipOccurrence: false,
     })
     expect(pageStore.getState().blocks.find((b) => b.id === 'BLOCK_1')?.todo_state).toBe('DONE')
   })

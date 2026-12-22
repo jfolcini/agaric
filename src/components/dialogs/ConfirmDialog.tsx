@@ -89,6 +89,15 @@ export interface ConfirmDialogProps {
   onCancel?: () => void
 
   /**
+   * A second answer beside the confirm button, for a question a yes or no does
+   * not settle; the dialog closes once `onSelect` has heard it.
+   */
+  alternate?: { labelKey: string; onSelect: () => void }
+
+  /** The dialog asks about the block being edited, so opening it does not end the edit. */
+  keepsEditor?: boolean
+
+  /**
    * Externally controlled loading state. When `true`, both buttons are
    * disabled and the confirm button shows a spinner. Kept for callers
    * that drive the spinner from outside the dialog (e.g. parent state).
@@ -125,6 +134,8 @@ export function ConfirmDialog({
   variant,
   onConfirm,
   onCancel,
+  alternate,
+  keepsEditor = false,
   loading = false,
   returnFocusRef,
   children,
@@ -232,6 +243,19 @@ export function ConfirmDialog({
     [effectiveOnConfirm, runConfirm],
   )
 
+  const alternateButton = alternate !== undefined && (
+    <Button
+      variant="outline"
+      disabled={isPending}
+      onClick={() => {
+        alternate.onSelect()
+        onOpenChange(false)
+      }}
+    >
+      {t(alternate.labelKey)}
+    </Button>
+  )
+
   const parts = useDialogOrSheet()
   const { Root, Content, Header, Title, Footer } = parts
 
@@ -240,6 +264,7 @@ export function ConfirmDialog({
       <Content
         className={className}
         data-testid={contentTestId}
+        data-editor-portal={keepsEditor ? '' : undefined}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           const moved = returnFocusRef?.current
@@ -279,6 +304,7 @@ export function ConfirmDialog({
               >
                 {resolvedCancelLabel}
               </Button>
+              {alternateButton}
               <Button
                 variant={isDestructive ? 'destructive' : 'default'}
                 disabled={isPending}
@@ -308,6 +334,7 @@ export function ConfirmDialog({
               >
                 {resolvedCancelLabel}
               </AlertDialogCancel>
+              {alternateButton}
               <AlertDialogAction
                 className={cn(isDestructive && buttonVariants({ variant: 'destructive' }))}
                 onClick={(event) => void handleConfirmClick(event)}

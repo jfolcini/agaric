@@ -4633,6 +4633,56 @@ async fn batch_delete_takes_the_descendants_out_of_the_engine_5399() {
     );
 }
 
+/// An agent cannot be asked, so its cancel ends the series: the open occurrence
+/// made from the task goes, with what is under it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_a_completed_repeating_task_trashes_its_next_occurrence() {
+    for tool in ["set_property", "batch"] {
+        let (tools, mat, pool, space, _dir) = mk_tools().await;
+        let page = mk_page(&pool, &mat, &space, "P").await;
+        let task = mk_child_of(&pool, &mat, &page, "water").await;
+        let set = async |key: &str, slot: &str, value: &str| {
+            let mut args = json!({ "block_id": task, "key": key });
+            args[slot] = json!(value);
+            if tool == "batch" {
+                args["op"] = json!("set_property");
+                args = json!({ "ops": [args] });
+            }
+            args["space_id"] = json!(space);
+            tools
+                .call_tool(tool, args, &test_ctx_agent())
+                .await
+                .expect("set the property");
+            settle(&mat).await;
+        };
+        set("due_date", "value_date", "2025-06-15").await;
+        set("repeat", "value_text", "daily").await;
+        set("todo_state", "value_text", "DONE").await;
+        let next: String =
+            sqlx::query_scalar("SELECT id FROM blocks WHERE due_date = '2025-06-16'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let note = mk_child_of(&pool, &mat, &next, "a note").await;
+        settle(&mat).await;
+        let indexed = async || {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM fts_blocks WHERE block_id = ?")
+                .bind(&note)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        };
+        assert_eq!(indexed().await, 1, "sanity: the note is indexed");
+
+        set("todo_state", "value_text", "CANCELLED").await;
+
+        assert!(is_live(&pool, &task).await, "{tool}");
+        assert!(!is_live(&pool, &next).await, "{tool}");
+        assert!(!is_live(&pool, &note).await, "{tool}");
+        assert_eq!(indexed().await, 0, "{tool}");
+    }
+}
+
 /// The page's Markdown as the RO `get_page_markdown` hands it to an agent.
 async fn read_markdown(pool: &SqlitePool, mat: &Materializer, page: &str, space: &str) -> String {
     let ro = crate::mcp::tools_ro::ReadOnlyTools::new(

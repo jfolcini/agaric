@@ -1,0 +1,20 @@
+# Session 4904 — Repeating tasks: cancelling, duplicates and what an occurrence carries
+
+Six defects in repeating tasks, found by reading the code. No issue; the evidence is in the PR body.
+
+## What changed
+
+- Cancelling a repeating task from one task's own control asks: end the series, or skip this occurrence. `setTodoState` (`src/lib/repeat-utils.ts`) asks, so every single-task path does. Dismissing the question throws `TaskStateKept` and the caller takes back what it showed.
+- Cancelling ends the series on every path, asked or not. The open occurrence made from the task goes to the Trash in the same transaction (`end_series_in_tx`), so one undo restores it and one redo removes it again. `skip_occurrence` on `set_todo_state` makes the next occurrence instead.
+- Projections, the reconciliation oracle and the second page of the projected agenda treat CANCELLED and a stale cache as they should.
+- An occurrence carries tags, priority and properties, and a second DONE makes no second one.
+- A batch says how many repeating tasks it completed without a next occurrence.
+
+## Decisions and traps
+
+- Nothing points from a task to the occurrence made from it: `repeat-origin` names the first task of the chain and `repeat-seq` exists only beside `repeat-count`. The date is no key either, because the user may move it and `.+` counts from the day of completion. `open_next_occurrences` takes the one that follows the task in the series, in id order. One trashed after it was closed still ends the search; one purged does not, so cancelling a task whose successor was purged reaches the one after it. The Trash and one undo bound that.
+- A page source save ends the series after its other writes: the buffer may still edit the occurrence that goes.
+- No derivation version was bumped. `Derivation::Agenda` versions `agenda_cache`; `projected_agenda_cache` is rebuilt at every boot (`src-tauri/src/lib.rs`), so an old cache does not outlive the update.
+- Of the two places in `commands/agenda.rs`, the second is the dated half of the MCP `get_agenda`, not a projection. It hides CANCELLED too.
+- The MCP `set_property` got no argument for skipping: `todo_state` shares its schema with every other key.
+- `src/lib/agenda-filters.ts` still counts a cancelled task as Overdue in its own predicate; not part of this item.

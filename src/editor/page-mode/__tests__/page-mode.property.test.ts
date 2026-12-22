@@ -1167,7 +1167,7 @@ async function cycleTask(acted: Acted | null, save: PageSaveState, states: Map<s
   const cycled = acted?.cycled
   if (cycled === undefined || !save.saved.has(cycled)) return
   const next = nextTaskState(states.get(cycled) ?? null)
-  await commands.setTodoState(cycled, next)
+  await commands.setTodoState(cycled, next, false)
   if (next === null) states.delete(cycled)
   else states.set(cycled, next)
 }

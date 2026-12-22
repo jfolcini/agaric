@@ -17,6 +17,7 @@ import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
+import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
@@ -970,6 +971,8 @@ function App() {
           </Suspense>
         </FeatureErrorBoundary>
       )}
+      {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}
+      <RepeatCancelDialog />
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}

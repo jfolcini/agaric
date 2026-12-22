@@ -18,7 +18,7 @@
 pub mod compute;
 pub mod parser;
 
-pub use compute::{RecurrenceOutcome, build_recurrence_sibling_in_tx};
+pub use compute::{RecurrenceOutcome, build_recurrence_sibling_in_tx, open_next_occurrences};
 // `validate_repeat_rule` is the write-time gate the app crate's
 // `set_property_inner` calls; `REPEAT_RULE_HELP` is the accepted-vocabulary
 // blurb its message embeds (also re-used by the mock-parity test).

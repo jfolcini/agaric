@@ -32,7 +32,12 @@ import { blobToBase64, guessMimeType, isAttachmentAllowed } from '@/lib/file-uti
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import {
+  formatRepeatLabel,
+  reloadIfRepeating,
+  setTodoState,
+  TaskStateKept,
+} from '@/lib/repeat-utils'
 
 /**
  * A task is a list kind: a block the command makes a task loses its
@@ -57,9 +62,10 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     if (state === 'DONE') {
       // Warn when completing a task that has unresolved dependencies
       warnIfBlocked(ctx)
-      await reloadIfRepeating(ctx.blockId, ctx.pageStore)
     }
-  } catch {
+    await reloadIfRepeating(ctx.blockId, state, ctx.pageStore)
+  } catch (err) {
+    if (err instanceof TaskStateKept) return
     notify.error(ctx.t('blockTree.setTaskStateFailed'))
   }
 }

@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next'
 
 import { unwrap, validationCode } from '@/lib/app-error'
-import { commands, type TodoStateSet, type WithOps } from '@/lib/bindings'
+import { commands, type TodoStateBatch, type TodoStateSet, type WithOps } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { i18n, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { askRepeatCancel } from '@/lib/repeat-cancel'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 /**
@@ -27,32 +28,61 @@ export function invalidRepeatRuleMessage(err: unknown): UiCopy | null {
 }
 
 /**
- * `set_todo_state`, unwrapped. A repeating task marked DONE with neither a due
- * nor a scheduled date makes no next occurrence, and a toast says why.
+ * What {@link setTodoState} throws when the user dismisses its question: the
+ * task is as it was, so a caller takes back what it showed and reports nothing.
+ */
+export class TaskStateKept extends Error {}
+
+/**
+ * `set_todo_state`, unwrapped. Cancelling a repeating task first asks what
+ * becomes of its series, unless `ask` is off: typed Markdown ends it. A
+ * repeating task that should have a next occurrence but has neither a due nor a
+ * scheduled date makes none, and a toast says why.
  */
 export async function setTodoState(
   blockId: string,
   state: string | null,
+  { ask = true }: { ask?: boolean } = {},
 ): Promise<WithOps<TodoStateSet>> {
-  const set = unwrap(await commands.setTodoState(blockId, state))
+  const asks =
+    ask && state === 'CANCELLED' && unwrap(await commands.getProperty(blockId, 'repeat')) !== null
+  const answer = asks ? await askRepeatCancel() : null
+  if (asks && answer === null) throw new TaskStateKept()
+  const set = unwrap(await commands.setTodoState(blockId, state, answer === 'skip_occurrence'))
   if (set.repeat_needs_date === true) notify.warning(i18n.t('repeat.needsDate'))
   return set
 }
 
 /**
- * Reload the page after `blockId` moved to DONE, when it carries a `repeat` rule:
- * `set_todo_state` creates the next occurrence as a sibling but reports only the
- * completed block.
+ * `set_todo_state_batch`, unwrapped. A batch makes no next occurrence, and a
+ * toast says so when it completed a repeating task.
+ */
+export async function setTodoStateBatch(
+  blockIds: string[],
+  state: string | null,
+): Promise<WithOps<TodoStateBatch>> {
+  const set = unwrap(await commands.setTodoStateBatch(blockIds, state))
+  const count = set.repeats_skipped ?? 0
+  if (count > 0) notify.warning(i18n.t('repeat.batchSkipped', { count }))
+  return set
+}
+
+/**
+ * Reload the page after `blockId` moved to DONE or CANCELLED, when it carries a
+ * `repeat` rule: `set_todo_state` creates the next occurrence, or takes it away,
+ * but reports only the block it was given.
  */
 export async function reloadIfRepeating(
   blockId: string,
+  state: string | null,
   pageStore: { getState: () => { load: () => Promise<void> } },
 ): Promise<void> {
+  if (state !== 'DONE' && state !== 'CANCELLED') return
   try {
     const repeat = unwrap(await commands.getProperty(blockId, 'repeat'))
     if (repeat != null) await pageStore.getState().load()
   } catch (err) {
-    logger.warn('repeat-utils', 'repeat lookup after DONE failed', { blockId }, err)
+    logger.warn('repeat-utils', 'repeat lookup after a state write failed', { blockId }, err)
   }
 }
 

@@ -4124,6 +4124,7 @@ const PA_PAGE: &str = "01PAPAGE334500000000000000";
 const PA_TPAGE: &str = "01PATPAGE33450000000000000";
 const PA_DAILY: &str = "01PADAILY33450000000000000";
 const PA_DONE: &str = "01PADONE334500000000000000";
+const PA_CANCELLED: &str = "01PACANCELLED3345000000000";
 const PA_DEAD: &str = "01PADEAD334500000000000000";
 const PA_TCHILD: &str = "01PATCHD334500000000000000";
 const PA_NORULE: &str = "01PANORXLE3345000000000000";
@@ -4203,16 +4204,19 @@ async fn pa_fixture() -> (sqlx::SqlitePool, TempDir) {
     pa_num_property(&pool, PA_FINISHED, "repeat-count", 3.0).await;
     pa_num_property(&pool, PA_FINISHED, "repeat-seq", 5.0).await;
 
-    // `todo_state = 'DONE'` removes the block.
-    bl_insert_content(&pool, PA_DONE, PA_PAGE, None, "done").await;
-    ag_set_columns(&pool, PA_DONE, Some("2026-01-01"), None).await;
-    pa_text_property(&pool, PA_DONE, "repeat", "+1d").await;
-    // dynamic-sql: test-only fixture seed.
-    sqlx::query("UPDATE blocks SET todo_state = 'DONE' WHERE id = ?")
-        .bind(PA_DONE)
-        .execute(&pool)
-        .await
-        .expect("mark DONE");
+    // A finished `todo_state` removes the block.
+    for (id, state) in [(PA_DONE, "DONE"), (PA_CANCELLED, "CANCELLED")] {
+        bl_insert_content(&pool, id, PA_PAGE, None, "finished task").await;
+        ag_set_columns(&pool, id, Some("2026-01-01"), None).await;
+        pa_text_property(&pool, id, "repeat", "+1d").await;
+        // dynamic-sql: test-only fixture seed.
+        sqlx::query("UPDATE blocks SET todo_state = ? WHERE id = ?")
+            .bind(state)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("finish the task");
+    }
 
     // Deleted → nothing.
     bl_insert_content(&pool, PA_DEAD, PA_PAGE, None, "dead").await;
@@ -4275,7 +4279,7 @@ async fn projected_agenda_reconciles_and_reports_a_dropped_occurrence_3345() {
     assert_eq!(
         blocks,
         vec![PA_BOTH, PA_DAILY, PA_PAST, PA_LIMITED],
-        "DONE, deleted, template-owned, rule-less, EMPTY-rule and date-less blocks \
+        "DONE, CANCELLED, deleted, template-owned, rule-less, EMPTY-rule and date-less blocks \
          must all contribute nothing; got {blocks:?}"
     );
     assert_eq!(

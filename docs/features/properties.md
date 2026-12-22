@@ -101,7 +101,20 @@ Five properties drive recurrence on a task:
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
+The next occurrence carries the task's priority, tags and properties, but not its sub-blocks, nor the values the app sets itself, such as `completed_at`.
+A task completed, reopened and completed again makes no second occurrence while the first is still open on that date.
 A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but makes no next occurrence, and a toast says the repeat needs a date.
+Marking several tasks DONE at once makes no next occurrences, and a toast says how many repeating tasks that left without one.
+
+Marking a repeating task CANCELLED asks what becomes of its series:
+
+- **Skip this occurrence** makes the next one, exactly as DONE does.
+- **End the series** makes none. If this task was completed before, the occurrence made from it moves to the Trash while it is still open; one undo brings it back with its sub-blocks.
+- **Keep the task**, or closing the question, leaves the task as it was.
+
+One undo takes the whole answer back.
+Where nothing can ask (a cancellation of several tasks at once, typed Markdown such as `todo_state:: CANCELLED`, an import, an agent), cancelling ends the series in the same way.
+
 The Agenda lists the occurrences still to come ([Projected entries](journal-and-agenda.md#projected-future-occurrence-entries)).
 
 Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as Markdown*) removes the `repeat-until`, `repeat-count` and `repeat-seq` the task holds with it, in one undo, so a rule set later starts over.
@@ -244,4 +257,4 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
 - **Select options are part of the definition, not the value.**
   Removing an option leaves the values that hold it alone; only renaming an option changes them.
 - **A repeat needs a due or scheduled date.**
-  Without one, nothing is projected, and marking the task DONE makes no next occurrence.
+  Without one, nothing is projected, and marking the task DONE, or skipping it, makes no next occurrence.

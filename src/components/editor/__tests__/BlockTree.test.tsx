@@ -1280,6 +1280,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'TODO',
+        skipOccurrence: false,
       })
     })
 
@@ -1308,6 +1309,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'DOING',
+        skipOccurrence: false,
       })
     })
 
@@ -1321,7 +1323,7 @@ describe('BlockTree task cycling', () => {
     const tree = [makeBlock({ id: 'A', content: 'Block', todo_state: 'DONE' })]
 
     pageStore.setState({ blocks: tree, loading: false })
-    stubBlockTree()
+    stubBlockTree({ get_property: () => null })
 
     renderBlockTree()
 
@@ -1335,6 +1337,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'CANCELLED',
+        skipOccurrence: false,
       })
     })
   })
@@ -1358,6 +1361,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: null,
+        skipOccurrence: false,
       })
     })
 
@@ -1408,6 +1412,7 @@ describe('BlockTree task cycling', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'A',
         state: 'TODO',
+        skipOccurrence: false,
       })
     })
   })
@@ -3553,7 +3558,7 @@ describe('BlockTree aria-live announcements', () => {
     const tree = [makeBlock({ id: 'A', content: 'Task block', todo_state: 'DONE' })]
 
     pageStore.setState({ blocks: tree, loading: false })
-    stubBlockTree()
+    stubBlockTree({ get_property: () => null })
 
     renderBlockTree()
 
