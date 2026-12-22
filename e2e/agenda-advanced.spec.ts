@@ -105,9 +105,7 @@ test.describe('Task state changes in agenda @journal @editor', () => {
     // Verify a new DONE checkbox appeared
     // (there's already one DONE block — BLOCK_DAILY_5 — so we check for at least 2)
     const doneCheckboxes = page.locator('[data-testid="task-checkbox-done"]')
-    await expect(doneCheckboxes.first()).toBeVisible()
-    const doneCount = await doneCheckboxes.count()
-    expect(doneCount).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => doneCheckboxes.count()).toBeGreaterThanOrEqual(2)
   })
 
   test('context menu Set as TODO sets task state on a plain block', async ({ page }) => {
