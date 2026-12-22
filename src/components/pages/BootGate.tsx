@@ -8,6 +8,28 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useBootStore } from '@/stores/boot'
 
+/**
+ * How long a start may take before the screen says the notes are being made
+ * ready and asks to keep the app open: a start that long is a backend that
+ * is still backing up and updating the notes, which closing only restarts.
+ */
+const SLOW_START_MS = 3_000
+
+/** Mounted for one start, so each start counts its own time. */
+function StartingText() {
+  const { t } = useTranslation()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), SLOW_START_MS)
+    return () => clearTimeout(id)
+  }, [])
+  return (
+    <p className="max-w-sm px-4 text-center text-sm text-muted-foreground">
+      {t(slow ? 'boot.preparingNotes' : 'boot.starting')}
+    </p>
+  )
+}
+
 export function BootGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const { state, error, boot } = useBootStore(
@@ -16,7 +38,6 @@ export function BootGate({ children }: { children: React.ReactNode }) {
   const [retrying, setRetrying] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
   const [copied, setCopied] = useState(false)
-
   const diagnostics = useMemo(() => {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'n/a'
     const platform = typeof navigator !== 'undefined' ? navigator.platform : 'n/a'
@@ -53,72 +74,76 @@ export function BootGate({ children }: { children: React.ReactNode }) {
         role="status"
       >
         <Spinner size="xl" className="text-muted-foreground" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">{t('boot.starting')}</p>
+        <StartingText />
       </div>
     )
   }
 
   if (state === 'error') {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 transition-opacity duration-moderate">
-        <div
-          className="flex flex-col items-center gap-3 rounded-lg border bg-destructive/5 p-8"
-          role="alert"
-        >
-          <AlertCircle className="h-8 w-8 text-destructive" />
-          <h2 className="text-lg font-semibold">{t('boot.failedToStart')}</h2>
-          <p className="text-sm text-muted-foreground max-w-sm text-center">{error}</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setRetrying(true)
-              // Gate on the promise, not on `state`: `boot` records a hard
-              // failure by re-`set`ting the same `error` state, so a second
-              // failure changes nothing for an effect to observe and the
-              // button would stay disabled forever.
-              void boot().finally(() => setRetrying(false))
-            }}
-            disabled={retrying}
+      <ScrollArea className="h-screen">
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 transition-opacity duration-moderate">
+          <div
+            className="flex flex-col items-center gap-3 rounded-lg border bg-destructive/5 p-8"
+            role="alert"
           >
-            {retrying ? (
-              <Spinner />
-            ) : (
-              <>
-                <RefreshCw />
-                {t('action.retry')}
-              </>
-            )}
-          </Button>
-          <button
-            type="button"
-            onClick={() => setShowDetails((v) => !v)}
-            className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring-visible"
-            data-testid="boot-show-details"
-          >
-            {showDetails ? t('boot.hideDetailsButton') : t('boot.showDetailsButton')}
-          </button>
-          {showDetails && (
-            <div
-              className="mt-2 w-full max-w-md flex flex-col gap-2"
-              data-testid="boot-diagnostics"
+            <AlertCircle className="h-8 w-8 text-destructive" />
+            <h2 className="text-lg font-semibold">{t('boot.failedToStart')}</h2>
+            <p className="text-sm text-muted-foreground max-w-sm text-center whitespace-pre-line">
+              {error}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRetrying(true)
+                // Gate on the promise, not on `state`: `boot` records a hard
+                // failure by re-`set`ting the same `error` state, so a second
+                // failure changes nothing for an effect to observe and the
+                // button would stay disabled forever.
+                void boot().finally(() => setRetrying(false))
+              }}
+              disabled={retrying}
             >
-              <ScrollArea orientation="horizontal" className="bg-background border rounded-md">
-                <pre className="text-xs p-3 whitespace-pre-wrap font-mono text-foreground/80">
-                  {diagnostics}
-                </pre>
-              </ScrollArea>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void handleCopy()}
-                data-testid="boot-copy-diagnostics"
+              {retrying ? (
+                <Spinner />
+              ) : (
+                <>
+                  <RefreshCw />
+                  {t('action.retry')}
+                </>
+              )}
+            </Button>
+            <button
+              type="button"
+              onClick={() => setShowDetails((v) => !v)}
+              className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring-visible"
+              data-testid="boot-show-details"
+            >
+              {showDetails ? t('boot.hideDetailsButton') : t('boot.showDetailsButton')}
+            </button>
+            {showDetails && (
+              <div
+                className="mt-2 w-full max-w-md flex flex-col gap-2"
+                data-testid="boot-diagnostics"
               >
-                {copied ? t('boot.copiedLabel') : t('boot.copyDiagnosticsLabel')}
-              </Button>
-            </div>
-          )}
+                <ScrollArea orientation="horizontal" className="bg-background border rounded-md">
+                  <pre className="text-xs p-3 whitespace-pre-wrap font-mono text-foreground/80">
+                    {diagnostics}
+                  </pre>
+                </ScrollArea>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleCopy()}
+                  data-testid="boot-copy-diagnostics"
+                >
+                  {copied ? t('boot.copiedLabel') : t('boot.copyDiagnosticsLabel')}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </ScrollArea>
     )
   }
 

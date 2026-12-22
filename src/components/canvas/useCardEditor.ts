@@ -56,7 +56,7 @@ import { logger } from '@/lib/logger'
 import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
-import { usePageBlockStoreApi } from '@/stores/page-blocks'
+import { saveUnsavedEdits, usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { EditorSurfaceComponent, EditorSurfaceProps } from '@/types/editor-surface'
 
 /** Where a view of the page puts its open editor, for a switch of views to save first. */
@@ -148,9 +148,10 @@ export function useCardEditor(
   useLayoutEffect(() => {
     leaveOnUnmount.current = () => {
       const id = handle.current.activeBlockId
-      if (id === null) return
       const { edit, rootParentId } = pageStore.getState()
-      persistUnmount(handle.current, id, edit, edit, rootParentId, pageStore)
+      if (id !== null) persistUnmount(handle.current, id, edit, edit, rootParentId, pageStore)
+      // After the leave: the card it saves is not sent a second time.
+      if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
     }
   })
   useLayoutEffect(() => () => leaveOnUnmount.current(), [])

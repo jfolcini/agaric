@@ -106,7 +106,8 @@ export async function writeBuiltQuery(
 ): Promise<boolean> {
   const { blocksById, createBelow, edit } = pageStore.getState()
   const query = `{{query ${expression}}}`
-  if (takesBuiltQuery(blocksById.get(blockId)?.content ?? '')) return edit(blockId, query)
+  if (takesBuiltQuery(blocksById.get(blockId)?.content ?? ''))
+    return edit(blockId, query, { revertOnFailure: true })
   if ((await createBelow(blockId, query)) === null) return false
   unfoldHeading(blockId)
   return true

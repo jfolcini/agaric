@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Iniciando o Agaric…',
   'boot.failedToStart': 'Não foi possível iniciar',
+  'boot.preparingNotes':
+    'Preparando as suas notas… Depois de uma atualização, isso pode levar alguns minutos. Mantenha o Agaric aberto.',
   'boot.recoveredDrafts_one': '{{count}} rascunho não salvo recuperado',
   'boot.recoveredDrafts_other': '{{count}} rascunhos não salvos recuperados',
   'boot.showDetailsButton': 'Mostrar detalhes',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     '{{count}} alteração de outro dispositivo não pôde ser aplicada. Ela foi mantida, não perdida.',
   'boot.syncQuarantinedBody_other':
     '{{count}} alterações de outro dispositivo não puderam ser aplicadas. Elas foram mantidas, não perdidas.',
+  'boot.restoreGivenUp':
+    'O instantâneo não foi restaurado, e as suas notas estão como estavam. O que impediu: {{reason}}. O instantâneo: {{snapshot}}',
   'boot.spacesLoadFailed':
     'Não foi possível carregar seus espaços. Verifique sua conexão e tente novamente.',
   'sidebar.pages': 'Páginas',

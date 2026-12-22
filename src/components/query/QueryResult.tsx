@@ -329,7 +329,7 @@ export function QueryResult({
   const writeExpression = useCallback(
     (next: string): Promise<boolean> =>
       blockId
-        ? (onSave?.(next) ?? editPageBlock(blockId, `{{query ${next}}}`))
+        ? (onSave?.(next) ?? editPageBlock(blockId, `{{query ${next}}}`, { revertOnFailure: true }))
         : Promise.resolve(false),
     [blockId, editPageBlock, onSave],
   )
@@ -357,7 +357,7 @@ export function QueryResult({
       //      prop — and this widget's rendered pills/results — on the OLD
       //      expression until an unrelated page reload, and a later
       //      focus+blur on the block could re-persist the stale content.
-      // `edit()` also surfaces its own save-failed toast and rolls back
+      // `edit()` also surfaces its own save-failed toast and, asked to, rolls back
       // optimistic state on failure, so no separate try/catch is needed.
       // No unconditional manual `fetchResults()` call: `useQueryExecution`
       // embeds `expression` in its query key, so once the store's new

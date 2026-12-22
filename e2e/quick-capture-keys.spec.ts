@@ -20,3 +20,17 @@ test('Ctrl+Enter in Quick capture saves the text to today’s journal @journal',
   await navigateToView(page, 'Journal')
   await expect(page.getByText(text, { exact: true })).toBeVisible()
 })
+
+/** The OS hotkey opens Quick capture while the person is already typing the note. */
+test('typing as Quick capture opens keeps every letter @journal', async ({ page }) => {
+  await waitForBoot(page)
+  // The overlay chunks load once the app is idle.
+  await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
+  await page.waitForLoadState('networkidle')
+
+  await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: '' })
+  await page.keyboard.type('Milk and eggs', { delay: 40 })
+  await expect(page.getByRole('textbox', { name: 'Quick capture content' })).toHaveValue(
+    'Milk and eggs',
+  )
+})

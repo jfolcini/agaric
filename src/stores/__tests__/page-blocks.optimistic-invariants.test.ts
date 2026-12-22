@@ -826,7 +826,7 @@ describe('PageBlockStore', () => {
       store.setState({ blocks: [makeBlock({ id: 'A', content: 'old' })] })
       stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
 
-      await store.getState().edit('A', 'new')
+      await store.getState().edit('A', 'new', { revertOnFailure: true })
 
       const { blocks, blocksById } = store.getState()
       expect(blocks[0]?.content).toBe('old')
