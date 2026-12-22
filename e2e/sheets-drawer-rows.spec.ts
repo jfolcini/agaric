@@ -59,9 +59,7 @@ test.describe('Block side sheets @editor', () => {
     expect((await history.boundingBox())?.width).toBeCloseTo(propertiesWidth ?? 0, 0)
   })
 
-  test('a property name is a plain label and a date reads in short', async ({
-    page,
-  }) => {
+  test('a property name is a plain label and a date reads in short', async ({ page }) => {
     const row = page.locator('[data-testid="sortable-block"]', { hasText: 'Buy groceries' })
     await row.getByText('Buy groceries').click()
     await expect(row.locator('[contenteditable="true"]')).toBeFocused()

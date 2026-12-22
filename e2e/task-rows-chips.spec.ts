@@ -244,7 +244,7 @@ test.describe('One date chip (#7040 S2) @journal @editor', () => {
     await waitForBoot(page)
   })
 
-  test('due and scheduled each keep one glyph, and scheduled is neutral, on a block, in a row and in Week', async ({
+  test('due and scheduled each keep one glyph, and scheduled is neutral, on a block, in a row and in Stream', async ({
     page,
   }) => {
     const glyph = (chip: Locator) => chip.locator('svg').first()
@@ -263,14 +263,14 @@ test.describe('One date chip (#7040 S2) @journal @editor', () => {
       await fill(row.locator('[data-date-kind="due"]')),
     )
 
-    // The Week headers count each kind with the same chip.
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    // The Stream headers count each kind with the same chip.
+    await page.getByRole('tab', { name: 'Continuous stream view' }).click()
     const today = page.locator('section[id="journal-2026-10-14"]')
     const dueCount = today.getByRole('button', { name: /Due items?, click to view/ })
     const scheduledCount = today.getByRole('button', { name: /Scheduled items?, click to view/ })
     await expect(glyph(dueCount)).toHaveClass(/lucide-flag/)
     await expect(glyph(scheduledCount)).toHaveClass(/lucide-calendar-clock/)
-    expect(await fill(scheduledCount), 'scheduled fill: Week header vs Agenda row').toBe(
+    expect(await fill(scheduledCount), 'scheduled fill: Stream header vs Agenda row').toBe(
       rowScheduled,
     )
 

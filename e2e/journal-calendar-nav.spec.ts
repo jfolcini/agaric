@@ -70,21 +70,21 @@ test.describe('journal date navigation @journal', () => {
     await expect(page.locator('section[id="journal-2026-09-14"]')).toBeVisible()
   })
 
-  test('a week day’s Due count opens Daily on that day, whose Due panel lists the task', async ({
+  test('a stream day’s Due count opens Daily on that day, whose Due panel lists the task', async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await page.getByRole('tab', { name: 'Continuous stream view' }).click()
     await page
-      .locator('section[id="journal-2026-10-15"]')
+      .locator('section[id="journal-2026-10-13"]')
       .getByRole('button', { name: '1 Due item, click to view' })
       .click()
     await expectMode(page, 'Daily view')
-    await expect(dateDisplay(page)).toHaveText('Oct 15')
+    await expect(dateDisplay(page)).toHaveText('Oct 13')
     await expect(
       page
         .getByTestId('due-panel')
         .getByTestId('due-panel-item')
-        .filter({ hasText: 'Ship v2.0 release' }),
+        .filter({ hasText: 'Submit report' }),
     ).toHaveCount(1)
   })
 
