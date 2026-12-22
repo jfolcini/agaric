@@ -519,6 +519,21 @@ async fn an_adopted_folder_paused_otherwise_says_how_to_resume() {
     assert!(why.contains("open the folder of notes again"), "{why}");
 }
 
+/// Whether changes are read back is the user's answer when they adopt.
+#[tokio::test]
+async fn adopting_a_folder_keeps_the_read_back_chosen() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    let request = Request {
+        folder: &fx.vault,
+        space_id: TEST_SPACE_ID,
+        files: &files,
+        read_back: false,
+    };
+    adopt(&fx.pool, DEV, &fx.state, request).await.unwrap();
+    assert!(!store::settings(&fx.pool).await.unwrap().read_back);
+}
+
 /// The settings of an adoption are written together: one that fails part way
 /// leaves none, so the next folder chosen is not taken for one space's.
 #[tokio::test]
