@@ -8,6 +8,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { inlineOf, pickerEditor, settle } from '@/editor/__tests__/picker-editor'
 import { BlockLink } from '@/editor/extensions/block-link'
 import {
   BlockLinkPicker,
@@ -15,26 +16,14 @@ import {
   parseTypedLink,
   pickedLinkLabel,
 } from '@/editor/extensions/block-link-picker'
+import { type } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { logger } from '@/lib/logger'
 
-/** Helper: create a chainProxy mock that tracks deleteRange and insertContentAt calls. */
-function createChainProxy() {
-  const deleteRangeCalls: Array<{ from: number; to: number }> = []
-  const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-  const chainProxy: Record<string, unknown> = {
-    focus: () => chainProxy,
-    deleteRange: (range: { from: number; to: number }) => {
-      deleteRangeCalls.push(range)
-      return chainProxy
-    },
-    insertContentAt: (pos: number, content: unknown) => {
-      insertContentAtCalls.push({ pos, content })
-      return chainProxy
-    },
-    run: () => true,
-  }
-  return { chainProxy, deleteRangeCalls, insertContentAtCalls }
-}
+const link = (id: string, label?: string) => ({
+  type: 'block_link',
+  attrs: label === undefined ? { id } : { id, label },
+})
 
 describe('BlockLinkPicker', () => {
   it('creates an extension with the correct name', () => {
@@ -127,118 +116,28 @@ describe('BlockLinkPicker input rule', () => {
 // fully-typed alias triggers resolution.
 
 describe('BlockLinkPicker input rule — alias disambiguation', () => {
+  const aliased = () => [
+    { id: 'PAGE', label: 'WGM (alias: my-alias)', isAlias: true, aliasText: 'my-alias' },
+  ]
+
   it('[[my-alias]] input rule resolves to alias target', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (_c: unknown) => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    // The picker returns the alias-prefix item. `aliasText === text`
-    // (case-insensitive), so the input rule's exact-match branch fires.
-    const mockItems = vi.fn().mockResolvedValue([
-      {
-        id: 'PAGE',
-        label: 'WGM (alias: my-alias)',
-        isAlias: true,
-        aliasText: 'my-alias',
-      },
-    ])
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    rule.handler({
-      state: mockState,
-      range: { from: 1, to: 14 },
-      match: ['[[my-alias]]', 'my-alias'],
-    })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // Resolved as a block_link to the alias's target page.
-    expect(insertContentAtCalls).toEqual([
-      { pos: 1, content: { type: 'block_link', attrs: { id: 'PAGE' } } },
-    ])
+    const editor = pickerEditor(BlockLinkPicker.configure({ items: aliased }))
+    type(editor, '[[my-alias]]')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('PAGE')]))
   })
 
   it('[[my]] input rule does NOT resolve to a prefix-alias hit', async () => {
     // Regression guard against the dropped `|| item.isAlias` short-
     // circuit. With prefix matching, the picker returns alias items
     // for `my` (prefixes like `my-alias`, `my-favourite`) — none of
-    // which equal the typed text `my`, so the input rule must fall
-    // through to plain-text re-insert (no `onCreate` configured).
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (_c: unknown) => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([
-      {
-        id: 'PAGE_PREFIX',
-        label: 'WGM (alias: my-alias)',
-        isAlias: true,
-        aliasText: 'my-alias',
-      },
-    ])
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    rule.handler({
-      state: mockState,
-      range: { from: 5, to: 11 },
-      match: ['[[my]]', 'my'],
-    })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // What was typed re-inserted at the captured position — NOT a
-    // block_link to the prefix-alias hit.
-    expect(insertContentAtCalls).toEqual([{ pos: 5, content: '[[my]]' }])
+    // which equal the typed text `my`, so what was typed stays (no
+    // `onCreate` configured).
+    const items = vi.fn(aliased)
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }))
+    type(editor, '[[my]]')
+    await settle()
+    expect(items).toHaveBeenCalledWith('my')
+    expect(inlineOf(editor)).toEqual(['[[my]]'])
   })
 })
 
@@ -247,536 +146,121 @@ describe('BlockLinkPicker input rule — alias disambiguation', () => {
 // and Source do.
 describe('BlockLinkPicker input rule — a name two pages share', () => {
   it('links the lowest id when two pages tie by case', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (_c: unknown) => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
     const onCreate = vi.fn()
-    const mockItems = vi.fn().mockResolvedValue([
+    const items = () => [
       { id: 'PAGE_UPPER', label: 'Foo', title: 'Foo' },
       { id: 'PAGE_LOWER', label: 'foo', title: 'foo' },
-    ])
-    const ext = BlockLinkPicker.configure({ items: mockItems, onCreate })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({ options: ext.options, editor: mockEditor })
-
-    rules[0].handler({
-      state: { tr: { delete: vi.fn() } },
-      range: { from: 5, to: 12 },
-      match: ['[[FOO]]', 'FOO'],
-    })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-    expect(insertContentAtCalls).toEqual([
-      { pos: 5, content: { type: 'block_link', attrs: { id: 'PAGE_LOWER' } } },
-    ])
+    ]
+    const editor = pickerEditor(BlockLinkPicker.configure({ items, onCreate }))
+    type(editor, '[[FOO]]')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('PAGE_LOWER')]))
     expect(onCreate).not.toHaveBeenCalled()
   })
 })
 
-describe('BlockLinkPicker input rule uses insertContentAt (race-condition fix)', () => {
-  it('calls insertContentAt with captured position on exact match', async () => {
-    // Track the calls to verify position-anchored insertion
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'ULID_1', label: 'My Page', isCreate: false }])
-
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-
-    // Simulate calling the input rule handler directly
-    const inputRules = ext.config.addInputRules
-    expect(inputRules).toBeDefined()
-
-    const rules = (
-      inputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    expect(rules).toHaveLength(1)
-    const rule = rules[0]
-
-    // Build a minimal mock for state.tr and the match/range
-    const deleteCalls: Array<{ from: number; to: number }> = []
-    const mockState = {
-      tr: { delete: (from: number, to: number) => deleteCalls.push({ from, to }) },
-    }
-    const mockRange = { from: 5, to: 16 } // [[My Page]] occupies positions 5-16
-    const mockMatch = ['[[My Page]]', 'My Page']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    // The synchronous delete should have fired immediately
-    expect(deleteCalls).toEqual([{ from: 5, to: 16 }])
-
-    // Wait for the async resolveAndInsert to complete
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // The insertion must target the captured position (5), not wherever the
-    // cursor may have drifted to.
-    expect(insertContentAtCalls).toEqual([
-      { pos: 5, content: { type: 'block_link', attrs: { id: 'ULID_1' } } },
-    ])
+describe('BlockLinkPicker input rule replaces what was typed where it was typed', () => {
+  it('with the page it names, before text typed while the lookup ran', async () => {
+    const items = async () => [{ id: 'ULID_1', label: 'My Page', isCreate: false }]
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }), 'see ')
+    type(editor, '[[My Page]] now')
+    expect(inlineOf(editor)).toEqual(['see [[My Page]] now'])
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual(['see ', link('ULID_1'), ' now']))
   })
 
-  it('calls insertContentAt with captured position on create', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([])
-    const mockOnCreate = vi.fn().mockResolvedValue('NEW_ULID')
-
-    const ext = BlockLinkPicker.configure({ items: mockItems, onCreate: mockOnCreate })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const deleteCalls: Array<{ from: number; to: number }> = []
-    const mockState = {
-      tr: { delete: (from: number, to: number) => deleteCalls.push({ from, to }) },
-    }
-    const mockRange = { from: 10, to: 25 }
-    const mockMatch = ['[[New Page]]', 'New Page']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([
-      { pos: 10, content: { type: 'block_link', attrs: { id: 'NEW_ULID' } } },
-    ])
+  it('with the page it creates', async () => {
+    const onCreate = vi.fn().mockResolvedValue('NEW_ULID')
+    const editor = pickerEditor(BlockLinkPicker.configure({ items: () => [], onCreate }))
+    type(editor, '[[New Page]]')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('NEW_ULID')]))
+    expect(onCreate).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to plain text at captured position when no match and no onCreate', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([])
-
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    const mockRange = { from: 3, to: 18 }
-    const mockMatch = ['[[No Such Page]]', 'No Such Page']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // What was typed re-inserted at the captured position
-    expect(insertContentAtCalls).toEqual([{ pos: 3, content: '[[No Such Page]]' }])
+  it('with nothing when no page matches and there is no onCreate', async () => {
+    const items = vi.fn(async () => [])
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }))
+    type(editor, '[[No Such Page]]')
+    await settle()
+    expect(items).toHaveBeenCalledWith('No Such Page')
+    expect(inlineOf(editor)).toEqual(['[[No Such Page]]'])
   })
 
-  it('falls back to plain text at captured position on error', async () => {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 1000 } } },
-    } as unknown
-
-    const mockItems = vi.fn().mockRejectedValue(new Error('network error'))
-
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    const mockRange = { from: 7, to: 25 }
-    const mockMatch = ['[[Broken|label]]', 'Broken|label']
-
-    rule.handler({ state: mockState, range: mockRange, match: mockMatch })
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    // On error, what was typed, label included, re-inserted at the captured position
-    expect(insertContentAtCalls).toEqual([{ pos: 7, content: '[[Broken|label]]' }])
-  })
-})
-
-// ── ──────────────────────────────────────────────────────────────
-//
-// `insertContentAt(insertPos, ...)` clamps silently rather than throwing
-// when `insertPos` is past the doc's end. The user can edit (or clear) the
-// doc between the picker capturing `insertPos` and the async resolve
-// landing — so the existing try/catch fallback never fires on that path.
-// The picker must validate `insertPos <= doc.content.size` before calling
-// `insertContentAt`, and fall back to plain text at the current cursor
-// when the offset is stale.
-
-describe('BlockLinkPicker stale-insertPos guard ()', () => {
-  it('falls back to plain text at cursor when insertPos > doc.content.size', async () => {
-    const insertContentCalls: unknown[] = []
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (content: unknown) => {
-        insertContentCalls.push(content)
-        return chainProxy
-      },
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    // Simulate the doc shrinking after the picker captured insertPos: the
-    // captured offset (10) is greater than the live doc.content.size (5).
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 5 } } },
-    } as unknown
-
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'ULID_1', label: 'My Page', isCreate: false }])
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [
-        { handler: (...a: unknown[]) => unknown },
-        ...{ handler: (...a: unknown[]) => unknown }[],
-      ]
-    ).call({
-      options: ext.options,
-      editor: mockEditor,
-    })
-    const rule = rules[0]
-
-    const mockState = { tr: { delete: vi.fn() } }
-    rule.handler({
-      state: mockState,
-      range: { from: 10, to: 22 },
-      match: ['[[My Page]]', 'My Page'],
-    })
-
-    // Wait for the async resolve to land on the cursor-fallback path.
-    await vi.waitFor(() => expect(insertContentCalls.length).toBeGreaterThan(0))
-
-    // What was typed inserted at the current cursor (insertContent),
-    // NOT the inline node at the stale offset.
-    expect(insertContentCalls).toEqual(['[[My Page]]'])
-    expect(insertContentAtCalls).toEqual([])
+  it('with nothing when the lookup fails, the label kept', async () => {
+    const items = vi.fn().mockRejectedValue(new Error('network error'))
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }))
+    type(editor, '[[Broken|label]]')
+    await settle()
+    expect(items).toHaveBeenCalledWith('Broken|label')
+    expect(inlineOf(editor)).toEqual(['[[Broken|label]]'])
   })
 
-  it('an unmatched [[FOO]] with no create racing a stale offset comes back with its brackets', async () => {
-    const insertContentCalls: unknown[] = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (content: unknown) => {
-        insertContentCalls.push(content)
-        return chainProxy
-      },
-      insertContentAt: () => chainProxy,
-      run: () => true,
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { content: { size: 5 } } },
-    } as unknown
-    const ext = BlockLinkPicker.configure({ items: vi.fn().mockResolvedValue([]) })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [{ handler: (...a: unknown[]) => unknown }]
-    ).call({ options: ext.options, editor: mockEditor })
-
-    rules[0].handler({
-      state: { tr: { delete: vi.fn() } },
-      range: { from: 10, to: 17 },
-      match: ['[[FOO]]', 'FOO'],
-    })
-
-    await vi.waitFor(() => expect(insertContentCalls.length).toBeGreaterThan(0))
-    expect(insertContentCalls).toEqual(['[[FOO]]'])
+  it('leaves a `!` that makes no embed before the link', async () => {
+    const items = () => [{ id: 'ULID_1', label: 'Page' }]
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }), 'wow')
+    type(editor, '![[Page]]')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual(['wow!', link('ULID_1')]))
   })
 })
 
 describe('resolveBlockLinkFromSelection command', () => {
-  /** Helper: get the command function from the extension config. */
-  function getCommand(ext: ReturnType<typeof BlockLinkPicker.configure>) {
-    const addCommands = ext.config.addCommands
-    expect(addCommands).toBeDefined()
-    const commands = (
-      addCommands as unknown as (...args: unknown[]) => {
-        resolveBlockLinkFromSelection: () => (...a: unknown[]) => unknown
-      }
-    ).call({ options: ext.options })
-    return commands.resolveBlockLinkFromSelection
-  }
-
-  it('returns false when selection is collapsed (no selection)', () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 5 },
-        doc: { textBetween: () => '', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const ext = BlockLinkPicker.configure({ items: vi.fn().mockResolvedValue([]) })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(false)
-    expect(insertContentAtCalls).toHaveLength(0)
+  it.each([
+    ['is collapsed', 'text', false],
+    ['is whitespace only', '   ', true],
+  ])('returns false when the selection %s', (_how, text, selected) => {
+    const items = vi.fn(async () => [])
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }), text, selected)
+    expect(editor.commands.resolveBlockLinkFromSelection()).toBe(false)
+    expect(items).not.toHaveBeenCalled()
   })
 
-  it('resolves exact match and inserts block_link', async () => {
-    const { chainProxy, deleteRangeCalls, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 15 },
-        doc: { textBetween: () => 'My Page', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi
-      .fn()
-      .mockResolvedValue([{ id: 'ULID123', label: 'My Page', isCreate: false }])
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-    expect(deleteRangeCalls).toEqual([{ from: 5, to: 15 }])
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([
-      { pos: 5, content: { type: 'block_link', attrs: { id: 'ULID123' } } },
-    ])
+  it('replaces the selection with the page it names', async () => {
+    const items = async () => [{ id: 'ULID123', label: 'My Page', isCreate: false }]
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }), 'My Page', true)
+    expect(editor.commands.resolveBlockLinkFromSelection()).toBe(true)
+    // Typed while the lookup runs: after the text, not over it.
+    type(editor, '!')
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('ULID123'), '!']))
   })
 
   // The selection is prose, not link syntax: a `#` or `|` in it is part of
   // the name, never an anchor to drop or a label to split off.
-  it('names the page with the whole selection, `#` and `|` included', async () => {
-    for (const selected of ['Issue #42', 'Plan|see']) {
-      const { chainProxy, insertContentAtCalls } = createChainProxy()
-      const mockEditor = {
-        chain: () => chainProxy,
-        state: {
-          selection: { from: 3, to: 3 + selected.length },
-          doc: { textBetween: () => selected, content: { size: 1000 } },
-        },
-      } as unknown
-      const mockOnCreate = vi.fn().mockResolvedValue('NEW_ULID')
-      const ext = BlockLinkPicker.configure({
-        items: vi.fn().mockResolvedValue([]),
-        onCreate: mockOnCreate,
-      })
+  it.each(['New Page', 'Issue #42', 'Plan|see'])(
+    'creates the page %s when none matches, named with the whole selection',
+    async (selected) => {
+      const onCreate = vi.fn().mockResolvedValue('NEW_ULID')
+      const picker = BlockLinkPicker.configure({ items: async () => [], onCreate })
+      const editor = pickerEditor(picker, selected, true)
+      expect(editor.commands.resolveBlockLinkFromSelection()).toBe(true)
+      await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('NEW_ULID')]))
+      expect(onCreate.mock.calls).toEqual([[selected]])
+    },
+  )
 
-      expect(getCommand(ext)()({ editor: mockEditor })).toBe(true)
-      await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-      expect(mockOnCreate).toHaveBeenCalledWith(selected)
-      expect(insertContentAtCalls).toEqual([
-        { pos: 3, content: { type: 'block_link', attrs: { id: 'NEW_ULID' } } },
-      ])
-    }
-  })
-
-  it('creates page when no match found', async () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 3, to: 11 },
-        doc: { textBetween: () => 'New Page', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi.fn().mockResolvedValue([])
-    const mockOnCreate = vi.fn().mockResolvedValue('NEW_ULID')
-    const ext = BlockLinkPicker.configure({ items: mockItems, onCreate: mockOnCreate })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(mockOnCreate).toHaveBeenCalledWith('New Page')
-    expect(insertContentAtCalls).toEqual([
-      { pos: 3, content: { type: 'block_link', attrs: { id: 'NEW_ULID' } } },
-    ])
-  })
-
-  it('falls back to plain text on error', async () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 2, to: 12 },
-        doc: { textBetween: () => 'Error Page', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const mockItems = vi.fn().mockRejectedValue(new Error('network error'))
-    const ext = BlockLinkPicker.configure({ items: mockItems })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(insertContentAtCalls).toEqual([{ pos: 2, content: 'Error Page' }])
-  })
-
-  it('returns false for whitespace-only selection', () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 5, to: 10 },
-        doc: { textBetween: () => '   ', content: { size: 1000 } },
-      },
-    } as unknown
-
-    const ext = BlockLinkPicker.configure({ items: vi.fn().mockResolvedValue([]) })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(false)
-    expect(insertContentAtCalls).toHaveLength(0)
+  it('leaves the text on error, and logs it', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const down = new Error('network error')
+    const items = vi.fn().mockRejectedValue(down)
+    const editor = pickerEditor(BlockLinkPicker.configure({ items }), 'Error Page', true)
+    expect(editor.commands.resolveBlockLinkFromSelection()).toBe(true)
+    await settle()
+    expect(items).toHaveBeenCalledWith('Error Page')
+    expect(inlineOf(editor)).toEqual(['Error Page'])
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'BlockLinkPicker',
+      'resolveBlockLinkFromSelection failed, falling back to plain text',
+      { text: 'Error Page' },
+      down,
+    )
   })
 
   it('prefers alias match over create', async () => {
-    const { chainProxy, insertContentAtCalls } = createChainProxy()
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: {
-        selection: { from: 0, to: 10 },
-        doc: { textBetween: () => 'alias name', content: { size: 1000 } },
-      },
-    } as unknown
-
-    // The alias-resolution path now keys on `aliasText === text`
-    // rather than the old `isAlias` short-circuit. The picker item must
-    // carry the matched alias text so the selection-resolve path can
-    // recognise it as an exact match.
-    const mockItems = vi.fn().mockResolvedValue([
-      {
-        id: 'ALIAS_ID',
-        label: 'Real Name',
-        isAlias: true,
-        aliasText: 'alias name',
-        isCreate: false,
-      },
-    ])
-    const mockOnCreate = vi.fn().mockResolvedValue('SHOULD_NOT_USE')
-    const ext = BlockLinkPicker.configure({ items: mockItems, onCreate: mockOnCreate })
-    const command = getCommand(ext)
-
-    const result = command()({ editor: mockEditor })
-    expect(result).toBe(true)
-
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBeGreaterThan(0))
-
-    expect(mockOnCreate).not.toHaveBeenCalled()
-    expect(insertContentAtCalls).toEqual([
-      { pos: 0, content: { type: 'block_link', attrs: { id: 'ALIAS_ID' } } },
-    ])
+    const items = async () => [
+      { id: 'ALIAS_ID', label: 'Real Name', isAlias: true, aliasText: 'alias name' },
+    ]
+    const onCreate = vi.fn()
+    const editor = pickerEditor(BlockLinkPicker.configure({ items, onCreate }), 'alias name', true)
+    expect(editor.commands.resolveBlockLinkFromSelection()).toBe(true)
+    await vi.waitFor(() => expect(inlineOf(editor)).toEqual([link('ALIAS_ID')]))
+    expect(onCreate).not.toHaveBeenCalled()
   })
 })
 
@@ -840,77 +324,6 @@ describe('BlockLinkPicker suggestion command chain', () => {
     })
 
     expect(calls).toEqual(['focus', 'deleteRange:1-3', 'insertBlockLink:ULID_PICK', 'run'])
-
-    vi.doUnmock('@tiptap/suggestion')
-    vi.resetModules()
-  })
-
-  it('isCreate path deletes the trigger synchronously, then inserts the token after onCreate resolves', async () => {
-    let capturedCommand:
-      | ((ctx: { editor: unknown; range: { from: number; to: number }; props: unknown }) => void)
-      | undefined
-    vi.resetModules()
-    vi.doMock('@tiptap/suggestion', () => ({
-      Suggestion: (opts: Record<string, unknown>) => {
-        capturedCommand = opts['command'] as typeof capturedCommand
-        return { key: opts['pluginKey'] }
-      },
-    }))
-    const mod = await import('@/editor/extensions/block-link-picker')
-    const onCreate = vi.fn().mockResolvedValue('CREATED_ULID')
-    const ext = mod.BlockLinkPicker.configure({ items: () => [], onCreate })
-    ;(ext.config.addProseMirrorPlugins as (...args: unknown[]) => unknown).call({
-      editor: {} as unknown,
-      options: ext.options,
-    })
-
-    const calls: string[] = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => {
-        calls.push('focus')
-        return chainProxy
-      },
-      deleteRange: (r: { from: number; to: number }) => {
-        calls.push(`deleteRange:${r.from}-${r.to}`)
-        return chainProxy
-      },
-      insertContentAt: (pos: number, content: unknown) => {
-        calls.push(`insertContentAt:${pos}:${JSON.stringify(content)}`)
-        return chainProxy
-      },
-      run: () => {
-        calls.push('run')
-        return true
-      },
-    }
-    const mockEditor = {
-      chain: () => chainProxy,
-      state: { doc: { textBetween: () => '[[Create me' } },
-      on: vi.fn(),
-      off: vi.fn(),
-      isDestroyed: false,
-    }
-
-    capturedCommand?.({
-      editor: mockEditor,
-      range: { from: 5, to: 10 },
-      props: { id: 'PLACEHOLDER', label: 'Create me', isCreate: true },
-    })
-
-    // The trigger range is deleted SYNCHRONOUSLY — before the create IPC
-    // resolves — so the Suggestion match breaks, the popup closes, and a
-    // second Enter/click cannot double-fire the create.
-    expect(calls).toEqual(['focus', 'deleteRange:5-10', 'run'])
-
-    await vi.waitFor(() => expect(onCreate).toHaveBeenCalledWith('Create me'))
-    await vi.waitFor(() => expect(calls.length).toBeGreaterThan(3))
-
-    // The token — and only the token — lands at the captured (tracked) position.
-    expect(calls.slice(3)).toEqual([
-      'focus',
-      `insertContentAt:5:${JSON.stringify({ type: 'block_link', attrs: { id: 'CREATED_ULID' } })}`,
-      'run',
-    ])
 
     vi.doUnmock('@tiptap/suggestion')
     vi.resetModules()
@@ -1053,111 +466,71 @@ describe('parseTypedLink and blockLinkNode (#5160 D9, D10)', () => {
 
 describe('BlockLinkPicker input rule — labels and anchors (#5160 D9, N6)', () => {
   type OnCreate = (label: string) => Promise<string>
-  function run(match: [string, string], items: PickerItem[], onCreate?: OnCreate) {
-    const insertContentAtCalls: Array<{ pos: number; content: unknown }> = []
-    const chainProxy: Record<string, unknown> = {
-      focus: () => chainProxy,
-      insertContent: (_c: unknown) => chainProxy,
-      insertContentAt: (pos: number, content: unknown) => {
-        insertContentAtCalls.push({ pos, content })
-        return chainProxy
-      },
-      run: () => true,
-    }
-    const mockEditor = { chain: () => chainProxy, state: { doc: { content: { size: 1000 } } } }
+  /** Type `[[…]]`, and read what the block holds once it is a link. */
+  async function typed(text: string, items: PickerItem[], onCreate?: OnCreate) {
     const mockItems = vi.fn(async (query: string): Promise<PickerItem[]> =>
       items.filter((item) =>
         (item.title ?? item.label).toLowerCase().includes(query.toLowerCase()),
       ),
     )
-    const ext = BlockLinkPicker.configure({ items: mockItems, onCreate })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [{ handler: (...a: unknown[]) => unknown }]
-    ).call({ options: ext.options, editor: mockEditor })
-    rules[0].handler({ state: { tr: { delete: vi.fn() } }, range: { from: 1, to: 20 }, match })
-    return { insertContentAtCalls, mockItems }
+    const editor = pickerEditor(BlockLinkPicker.configure({ items: mockItems, onCreate }))
+    type(editor, text)
+    await vi.waitFor(() => expect(inlineOf(editor)).not.toEqual([text]))
+    return { content: inlineOf(editor), mockItems }
   }
 
   it('[[Page|label]] links the page and stores the label', async () => {
-    const { insertContentAtCalls } = run(
-      ['[[Plan|the plan]]', 'Plan|the plan'],
-      [{ id: 'PLAN', label: 'Plan', title: 'Plan' }],
-    )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
-    expect(insertContentAtCalls[0]).toEqual({
-      pos: 1,
-      content: { type: 'block_link', attrs: { id: 'PLAN', label: 'the plan' } },
-    })
+    const { content } = await typed('[[Plan|the plan]]', [
+      { id: 'PLAN', label: 'Plan', title: 'Plan' },
+    ])
+    expect(content).toEqual([link('PLAN', 'the plan')])
   })
 
   it('[[Page|Page]] drops the label that equals the title, case folded to the real title', async () => {
-    const { insertContentAtCalls } = run(
-      ['[[plan|Plan]]', 'plan|Plan'],
-      [{ id: 'PLAN', label: 'Plan', title: 'Plan' }],
-    )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
-    expect(insertContentAtCalls[0]?.content).toEqual({ type: 'block_link', attrs: { id: 'PLAN' } })
+    const { content } = await typed('[[plan|Plan]]', [{ id: 'PLAN', label: 'Plan', title: 'Plan' }])
+    expect(content).toEqual([link('PLAN')])
   })
 
   it('[[New|label]] creates the base page, not one titled with the label', async () => {
     const onCreate = vi.fn<OnCreate>().mockResolvedValue('NEW')
-    const { insertContentAtCalls } = run(['[[New|label]]', 'New|label'], [], onCreate)
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
+    const { content } = await typed('[[New|label]]', [], onCreate)
     expect(onCreate).toHaveBeenCalledWith('New')
-    expect(insertContentAtCalls[0]?.content).toEqual({
-      type: 'block_link',
-      attrs: { id: 'NEW', label: 'label' },
-    })
+    expect(content).toEqual([link('NEW', 'label')])
   })
 
   it('[[Page#Heading]] never creates Page#Heading: it links Page, creating it when absent (N6)', async () => {
     const onCreate = vi.fn<OnCreate>().mockResolvedValue('PAGE')
-    const { insertContentAtCalls, mockItems } = run(
-      ['[[Page#Heading]]', 'Page#Heading'],
-      [],
-      onCreate,
-    )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
+    const { content, mockItems } = await typed('[[Page#Heading]]', [], onCreate)
     expect(onCreate).toHaveBeenCalledTimes(1)
     expect(onCreate).toHaveBeenCalledWith('Page')
     expect(mockItems).toHaveBeenCalledWith('Page#Heading')
     expect(mockItems).toHaveBeenCalledWith('Page')
-    expect(insertContentAtCalls[0]?.content).toEqual({ type: 'block_link', attrs: { id: 'PAGE' } })
+    expect(content).toEqual([link('PAGE')])
   })
 
   it('[[Page#Heading]] links the existing Page and drops the anchor', async () => {
     const onCreate = vi.fn<OnCreate>()
-    const { insertContentAtCalls } = run(
-      ['[[Page#Heading|see]]', 'Page#Heading|see'],
+    const { content } = await typed(
+      '[[Page#Heading|see]]',
       [{ id: 'PAGE', label: 'Page', title: 'Page' }],
       onCreate,
     )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
     expect(onCreate).not.toHaveBeenCalled()
-    expect(insertContentAtCalls[0]?.content).toEqual({
-      type: 'block_link',
-      attrs: { id: 'PAGE', label: 'see' },
-    })
+    expect(content).toEqual([link('PAGE', 'see')])
   })
 
   it('[[C# Notes]] links the page titled with the whole text first (D10)', async () => {
     const onCreate = vi.fn<OnCreate>()
-    const { insertContentAtCalls } = run(
-      ['[[C# Notes]]', 'C# Notes'],
+    const { content } = await typed(
+      '[[C# Notes]]',
       [
         { id: 'C', label: 'C', title: 'C' },
         { id: 'CSHARP', label: 'C# Notes', title: 'C# Notes' },
       ],
       onCreate,
     )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
     expect(onCreate).not.toHaveBeenCalled()
-    expect(insertContentAtCalls[0]?.content).toEqual({
-      type: 'block_link',
-      attrs: { id: 'CSHARP' },
-    })
+    expect(content).toEqual([link('CSHARP')])
   })
 
   it('[[A | B]] links the page titled with the whole text before the first-pipe split (D10)', async () => {
@@ -1166,22 +539,17 @@ describe('BlockLinkPicker input rule — labels and anchors (#5160 D9, N6)', () 
       { id: 'A', label: 'A', title: 'A' },
       { id: 'AB', label: 'A | B', title: 'A | B' },
     ]
-    for (const [body, content] of [
-      ['A | B', { type: 'block_link', attrs: { id: 'AB' } }],
-      ['a | b|see', { type: 'block_link', attrs: { id: 'AB', label: 'see' } }],
-      ['A | B#Heading|x', { type: 'block_link', attrs: { id: 'AB', label: 'x' } }],
-    ] as const) {
-      const { insertContentAtCalls } = run([`[[${body}]]`, body], pages, onCreate)
-      await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
-      expect(insertContentAtCalls[0]?.content).toEqual(content)
+    for (const [body, label] of [['A | B'], ['a | b|see', 'see'], ['A | B#Heading|x', 'x']]) {
+      const { content } = await typed(`[[${body}]]`, pages, onCreate)
+      expect(content).toEqual([link('AB', label)])
     }
     expect(onCreate).not.toHaveBeenCalled()
   })
 
   it('[[X | y|see]] links the lowest id its whole title ties on by case, creating nothing (D10)', async () => {
     const onCreate = vi.fn<OnCreate>()
-    const { insertContentAtCalls } = run(
-      ['[[X | y|see]]', 'X | y|see'],
+    const { content } = await typed(
+      '[[X | y|see]]',
       [
         { id: 'XY', label: 'X | Y', title: 'X | Y' },
         { id: 'XY2', label: 'x | y', title: 'x | y' },
@@ -1189,29 +557,17 @@ describe('BlockLinkPicker input rule — labels and anchors (#5160 D9, N6)', () 
       ],
       onCreate,
     )
-    await vi.waitFor(() => expect(insertContentAtCalls.length).toBe(1))
-    expect(insertContentAtCalls[0]?.content).toEqual({
-      type: 'block_link',
-      attrs: { id: 'XY', label: 'see' },
-    })
+    expect(content).toEqual([link('XY', 'see')])
     expect(onCreate).not.toHaveBeenCalled()
   })
 
-  it('[[#heading]] names no page and is left alone', () => {
+  it('[[#heading]] names no page and is left alone', async () => {
     const onCreate = vi.fn<OnCreate>()
-    const deleteSpy = vi.fn()
-    const ext = BlockLinkPicker.configure({ items: () => [], onCreate })
-    const rules = (
-      ext.config.addInputRules as unknown as (
-        ...args: unknown[]
-      ) => [{ handler: (...a: unknown[]) => unknown }]
-    ).call({ options: ext.options, editor: {} })
-    rules[0].handler({
-      state: { tr: { delete: deleteSpy } },
-      range: { from: 1, to: 12 },
-      match: ['[[#heading]]', '#heading'],
-    })
-    expect(deleteSpy).not.toHaveBeenCalled()
+    const items = vi.fn(async () => [])
+    const editor = pickerEditor(BlockLinkPicker.configure({ items, onCreate }))
+    type(editor, '[[#heading]]')
+    await settle()
+    expect(inlineOf(editor)).toEqual(['[[#heading]]'])
     expect(onCreate).not.toHaveBeenCalled()
   })
 })

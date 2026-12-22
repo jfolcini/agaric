@@ -14,7 +14,11 @@
 import { Extension, InputRule } from '@tiptap/core'
 import { PluginKey } from '@tiptap/pm/state'
 
-import { createPickerPlugin, resolveAndInsertPickerToken } from '@/editor/extensions/picker-plugin'
+import {
+  createPickerPlugin,
+  resolveAndInsertPickerToken,
+  resolveRangeToPickerToken,
+} from '@/editor/extensions/picker-plugin'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
 
@@ -53,30 +57,28 @@ export const BlockRefPicker = Extension.create<BlockRefPickerOptions>({
     return {
       resolveBlockRefFromSelection:
         () =>
-        ({ editor }) => {
+        ({ editor, chain }) => {
           const { from, to } = editor.state.selection
           if (from === to) return false
 
           const selectedText = editor.state.doc.textBetween(from, to).trim()
           if (!selectedText) return false
 
-          // Capture position before deletion (same race-condition fix as the input rule)
-          const insertPos = from
-          editor.chain().focus().deleteRange({ from, to }).run()
-
-          // Shared race-guard. No `onCreate` — block refs
-          // reference existing blocks only (unlike block links, which can
-          // create pages).
-          void resolveAndInsertPickerToken({
-            editor,
-            text: selectedText,
-            insertPos,
-            items: extensionOptions.items,
-            matchItem: matchBlockRefItem,
-            tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
-            loggerComponent: 'BlockRefPicker',
-            errorMessage: 'resolveBlockRefFromSelection failed, falling back to plain text',
-          })
+          // No `onCreate` — block refs reference existing blocks only (unlike
+          // block links, which can create pages).
+          resolveRangeToPickerToken(
+            {
+              editor,
+              text: selectedText,
+              range: { from, to },
+              items: extensionOptions.items,
+              matchItem: matchBlockRefItem,
+              tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
+              loggerComponent: 'BlockRefPicker',
+              errorMessage: 'resolveBlockRefFromSelection failed, falling back to plain text',
+            },
+            chain,
+          )
           return true
         },
     }
@@ -89,24 +91,16 @@ export const BlockRefPicker = Extension.create<BlockRefPickerOptions>({
       // Match ((text)) — auto-resolve to a block ref on typing the closing ))
       new InputRule({
         find: /\(\(([^)]+)\)\)$/,
-        handler: ({ state, range, match }) => {
+        handler: ({ range, match }) => {
           const innerText = (match[1] ?? '').trim()
           if (!innerText) return
 
-          // Capture the insertion position *before* deletion so the async
-          // callback inserts at the correct spot even if the cursor moves.
-          const insertPos = range.from
-
-          // Delete the ((text)) range immediately so the raw text doesn't linger
-          state.tr.delete(range.from, range.to)
-
-          // Shared race-guard. Token shape `block_ref`;
-          // no `onCreate` path.
+          // The document is left to the keystroke; the lookup replaces the text.
           void resolveAndInsertPickerToken({
             editor,
             text: innerText,
             typed: match[0],
-            insertPos,
+            range,
             items: extensionOptions.items,
             matchItem: matchBlockRefItem,
             tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
