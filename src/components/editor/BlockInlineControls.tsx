@@ -58,6 +58,8 @@ export interface BlockMetadataRowProps {
   blockId: string
   priority?: (string | null) | undefined
   onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  /** A finished or cancelled task, whose due date is never urgent. */
+  closed?: boolean | undefined
   dueDate?: (string | null) | undefined
   scheduledDate?: (string | null) | undefined
   /**
@@ -519,6 +521,7 @@ export const BlockMetadataRow = React.memo(
     blockId,
     priority,
     onTogglePriority,
+    closed,
     dueDate,
     scheduledDate,
     onOpenDatePicker,
@@ -600,6 +603,7 @@ export const BlockMetadataRow = React.memo(
           <DateChip
             kind="due"
             date={dueDate}
+            closed={closed}
             {...(readOnly ? {} : chipTrigger(() => onOpenDatePicker?.(blockId, 'due')))}
           />
         )}

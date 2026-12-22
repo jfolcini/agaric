@@ -26,6 +26,7 @@ import {
 } from '@/lib/property-save-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { isClosedTaskState } from '@/lib/task-states'
 import { emitEvent } from '@/lib/tauri-mock/events'
 import { blocksHandlers, paginateKeyset } from '@/lib/tauri-mock/handlers/blocks'
 import {
@@ -1177,6 +1178,7 @@ export const propertiesHandlers = {
       const sources: Record<string, number> = {}
       for (const b of blocks.values()) {
         if (b['deleted_at'] as string | null) continue
+        if (isClosedTaskState(b['todo_state'] as string | null)) continue
         if (ownerSpaceOf(b) !== spaceId) continue
         // ONE source per (date, block): `agenda_cache`'s PK is
         // `(date, block_id)` and `column:due_date` outranks `column:scheduled_date`

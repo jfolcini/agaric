@@ -81,6 +81,16 @@ describe('useAppDialogs — setters', () => {
     expect(result.current.quickCaptureOpen).toBe(true)
   })
 
+  it('quickCaptureOpened stays true once the dialog has been open', () => {
+    const { result } = renderHook(() => useAppDialogs())
+    expect(result.current.quickCaptureOpened).toBe(false)
+
+    act(() => result.current.setQuickCaptureOpen(true))
+    expect(result.current.quickCaptureOpened).toBe(true)
+    act(() => result.current.setQuickCaptureOpen(false))
+    expect(result.current.quickCaptureOpened).toBe(true)
+  })
+
   it('setShowNoPeersDialog flips showNoPeersDialog', () => {
     const { result } = renderHook(() => useAppDialogs())
 

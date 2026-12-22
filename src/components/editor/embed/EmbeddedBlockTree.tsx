@@ -57,6 +57,7 @@ import { parseEmbedToken } from '@/lib/embed-token'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
+import { isClosedTaskState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -333,6 +334,7 @@ function EmbeddedRowBody({
           readOnly
           blockId={row.id}
           priority={row.priority}
+          closed={isClosedTaskState(task)}
           dueDate={row.due_date}
           scheduledDate={row.scheduled_date}
           properties={properties}

@@ -7,8 +7,11 @@ import {
   getInvokeCalls,
   installIpcRecorder,
   ipc,
+  navigateToView,
   openAddFilter,
+  pageTitle,
   settleBackend,
+  switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
@@ -16,7 +19,8 @@ import {
 /**
  * The Agenda filter builder narrows the rendered list by status, by priority
  * and by tag, alone and together, and "Clear all filters" restores the full
- * list. Assertions read the rendered rows, never the IPC payload.
+ * list. Assertions read the rendered rows, never the IPC payload. The filter
+ * outlives opening a task, and an undated task is given a date from its row.
  *
  * Unfiltered, the agenda lists every dated block plus undated tasks: the
  * eight seeded tasks below (seed.ts). The spec adds one tag, `errand`, through
@@ -364,4 +368,53 @@ test.describe('The property filter’s key select (#6183) @journal @search @edit
       expect(chevron.y + chevron.height).toBeLessThanOrEqual(box.y + box.height)
     })
   }
+})
+
+test('the filter survives opening a task and coming back, and stays in its space @journal @pages @spaces', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  await addFilter(page, 'Priority', check('1'))
+  const listed = ['Buy groceries', 'Ship v2.0 release', 'Fix login bug', 'Submit report']
+  await expectListed(page, listed)
+
+  await page.getByTestId('agenda-results-item').getByText('Submit report').click()
+  await expect(pageTitle(page)).toHaveText('Projects')
+  await page.locator('header').first().getByRole('button', { name: 'Back', exact: true }).click()
+  await expectListed(page, listed)
+  const priority = page.getByTestId('agenda-filter-builder').getByText(/^Priority/)
+  await expect(priority).toBeVisible()
+
+  // The other space opens on its own filter, and this one keeps its.
+  await switchToSpace(page, 'Work')
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  await expect(page.getByTestId('agenda-filter-builder')).toBeVisible()
+  await expect(priority).toHaveCount(0)
+  await switchToSpace(page, 'Personal')
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  await expectListed(page, listed)
+})
+
+test('an undated task gets a date from its row in the Agenda @journal @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await ipc(page, 'set_todo_state', { blockId: SEED_IDS.BLOCK_GS_2, state: 'TODO' })
+  await settleBackend(page)
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  const row = page.getByTestId('agenda-results-item').filter({ hasText: 'Use the sidebar' })
+  await expect(row).toBeVisible()
+  await expect(row.getByRole('button', { name: /^Due / })).toHaveCount(0)
+
+  const calendar = row.getByTestId('reschedule-btn')
+  await expect(calendar).toHaveCSS('opacity', '0')
+  await row.hover()
+  await expect(calendar).toHaveCSS('opacity', '1')
+  await calendar.click()
+  await activePopover(page).locator('[role="gridcell"][data-today]').getByRole('button').click()
+  await expect(row.getByRole('button', { name: /^Due / })).toBeVisible()
+  await expect(page.getByTestId('reschedule-calendar')).toHaveCount(0)
 })

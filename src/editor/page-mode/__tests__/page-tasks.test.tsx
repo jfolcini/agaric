@@ -407,6 +407,17 @@ describe('the metadata row', () => {
     )
   })
 
+  it('a past due date stops looking overdue once the task is finished', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO', due_date: '2000-01-01' })
+    const { container } = mount([[A, 0, 'pay rent']], tasks)
+    const block = blockEl(container, A)
+    expect(await findIn(block, '.due-date-chip')).toHaveClass('bg-alert-error')
+
+    act(() => tasks.setBlock(A, { todo_state: 'DONE' }))
+    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-secondary'))
+  })
+
   it('a store that clears everything takes the row off', async () => {
     const tasks = metadataTasks()
     const { container } = mount([[A, 0, 'pay rent']], tasks)

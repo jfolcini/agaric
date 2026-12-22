@@ -155,9 +155,25 @@ describe('useDateInput handleChange', () => {
 
     flushDebounce()
 
-    // Parse failed — datePreview is not updated (stays null), no error flag
+    // Parse failed — datePreview stays null, no error flag
     expect(result.current.datePreview).toBeNull()
     expect(result.current.dateError).toBe(false)
+  })
+
+  it('drops the preview once the text no longer parses', () => {
+    const { result } = renderHook(() => useDateInput())
+
+    act(() => {
+      result.current.handleChange(makeChangeEvent('tomorrow'))
+    })
+    flushDebounce()
+    expect(result.current.datePreview).toBe('2025-07-02')
+
+    act(() => {
+      result.current.handleChange(makeChangeEvent('tomorrowzz'))
+    })
+    flushDebounce()
+    expect(result.current.datePreview).toBeNull()
   })
 
   it('clears datePreview when input is empty', () => {

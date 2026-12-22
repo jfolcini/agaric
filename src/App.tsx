@@ -457,6 +457,7 @@ function App() {
     bugReportPrefill,
     setBugReportPrefill,
     quickCaptureOpen,
+    quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
     setQuickCapturePrefill,
@@ -973,10 +974,10 @@ function App() {
       </FeatureErrorBoundary>
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the floating button, and
-          `agaric://capture` links (#6555). Gated on `quickCaptureOpen`
-          + lazy-loaded so the editor surface stays off the critical path
-          until the chord fires. */}
-      {quickCaptureOpen && (
+          `agaric://capture` links (#6555). Lazy-loaded on its first open, so
+          the editor surface stays off the critical path until the chord
+          fires, and mounted from then on: it holds the unsaved text. */}
+      {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <Suspense fallback={null}>
             <QuickCaptureDialog

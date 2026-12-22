@@ -191,6 +191,17 @@ describe('embedded row chrome', () => {
     expect(within(note).queryByTestId('block-metadata-row')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['TODO', 'bg-alert-error'],
+    ['DONE', 'bg-secondary'],
+  ])('draws a %s task’s past due date with %s', async (state, look) => {
+    const task = graph.get('TASK1') as FakeBlock
+    graph.set('TASK1', { ...task, todo_state: state, due_date: '2000-01-01' })
+    renderEmbed()
+    await screen.findByText('Ship the release')
+    expect(embeddedRow('TASK1').querySelector('.due-date-chip')).toHaveClass(look)
+  })
+
   it('draws a list-styled block’s marker', async () => {
     renderEmbed()
     await screen.findByText('A bullet item')

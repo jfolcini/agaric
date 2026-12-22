@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  isClosedTaskState,
   isTodoState,
   nextTaskState,
   TASK_CYCLE,
@@ -78,5 +79,16 @@ describe('task state vocabulary', () => {
     expect(taskStateFromMarker('-')).toBe('CANCELLED')
     expect(taskStateFromMarker('!')).toBeNull()
     expect(taskStateFromMarker('toString')).toBeNull()
+  })
+
+  it.each([
+    ['TODO', false],
+    ['DOING', false],
+    ['DONE', true],
+    ['CANCELLED', true],
+    [null, false],
+    [undefined, false],
+  ])('a %s block is closed: %s', (state, closed) => {
+    expect(isClosedTaskState(state)).toBe(closed)
   })
 })

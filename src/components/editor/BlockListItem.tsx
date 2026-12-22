@@ -34,10 +34,13 @@ import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTaskStateCycle } from '@/hooks/useTaskStateCycle'
+import { useWeekStart } from '@/hooks/useWeekStart'
 import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
+import { parseISODate } from '@/stores/journal'
 import { useResolveStore } from '@/stores/resolve'
 
 // Lazy: react-day-picker loads when a reschedule popover first opens,
@@ -54,6 +57,7 @@ interface RowDateChipProps {
   kind: DateKind
   blockId: string | null | undefined
   date: string
+  closed: boolean
   onDateChanged: (() => void) | undefined
 }
 
@@ -61,6 +65,7 @@ function RowDateChipInner({
   kind,
   blockId,
   date,
+  closed,
   onDateChanged,
 }: RowDateChipProps): React.ReactElement {
   const { t } = useTranslation()
@@ -70,7 +75,8 @@ function RowDateChipInner({
     <DateChip
       kind={kind}
       date={date}
-      className={kind === 'due' ? 'agenda-results-due' : undefined}
+      closed={closed}
+      className={cn('max-sm:touch-hit-below', kind === 'due' && 'agenda-results-due')}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     />
@@ -160,6 +166,7 @@ function RowLead({
 
 interface RowMetadataProps {
   blockId: string | null | undefined
+  taskState: string | null | undefined
   priority: string | null | undefined
   priorityBadgeClassName: string | undefined
   dueDate: string | null | undefined
@@ -172,6 +179,7 @@ interface RowMetadataProps {
 /** The chips after the title, in a block's own order: priority, due, scheduled. */
 function RowMetadataInner({
   blockId,
+  taskState,
   priority,
   priorityBadgeClassName,
   dueDate,
@@ -180,6 +188,7 @@ function RowMetadataInner({
   dependencyBlockId,
   note,
 }: RowMetadataProps): React.ReactElement {
+  const closed = isClosedTaskState(taskState)
   return (
     <>
       {priority != null && priority !== '' && (
@@ -194,7 +203,13 @@ function RowMetadataInner({
       )}
 
       {dueDate && (
-        <RowDateChip kind="due" blockId={blockId} date={dueDate} onDateChanged={onDateChanged} />
+        <RowDateChip
+          kind="due"
+          blockId={blockId}
+          date={dueDate}
+          closed={closed}
+          onDateChanged={onDateChanged}
+        />
       )}
 
       {scheduledDate && (
@@ -202,6 +217,7 @@ function RowMetadataInner({
           kind="scheduled"
           blockId={blockId}
           date={scheduledDate}
+          closed={closed}
           onDateChanged={onDateChanged}
         />
       )}
@@ -215,6 +231,30 @@ function RowMetadataInner({
 
 const RowMetadata = memo(RowMetadataInner)
 RowMetadata.displayName = 'RowMetadata'
+
+/** The row's calendar, on the date `reschedule` replaces: the due date before the scheduled one. */
+function RescheduleCalendar({
+  date,
+  onSelect,
+}: {
+  date: string | null | undefined
+  onSelect: (date: Date) => void
+}): React.ReactElement {
+  const { weekStartsOn } = useWeekStart()
+  const selected = (date ? parseISODate(date) : null) ?? undefined
+  return (
+    <Calendar
+      mode="single"
+      // Picking the selected day again keeps it rather than deselecting it.
+      required
+      selected={selected}
+      {...(selected !== undefined && { defaultMonth: selected })}
+      weekStartsOn={weekStartsOn}
+      onSelect={onSelect}
+      data-testid="reschedule-calendar"
+    />
+  )
+}
 
 /**
  * Below `sm` the title keeps the first line, after the leading status icon
@@ -275,12 +315,13 @@ export interface BlockListItemProps {
   /** Scheduled date chip — ISO YYYY-MM-DD. Omit / null / empty to skip. */
   scheduledDate?: string | null
   /**
-   * Block ID for the checkbox and the inline date editors. Separate from
-   * the outer `blockId` prop so callers can render them without opting
-   * into HTML5 drag + the touch-only reschedule button (e.g. `AgendaResults`).
+   * Block ID for the checkbox, the inline date editors and an undated task's
+   * calendar button. Separate from the outer `blockId` prop so callers can
+   * render them without opting into HTML5 drag and the calendar button a
+   * dated row gets on touch (e.g. `AgendaResults`).
    */
   dueDateBlockId?: string | null
-  /** Callback fired after an inline date editor saves. */
+  /** Callback fired after an inline date editor or the calendar saves. */
   onDateChanged?: () => void
   /** Plain text after the chips, e.g. how long a task has been overdue. */
   note?: string
@@ -313,7 +354,7 @@ export interface BlockListItemProps {
   testId?: string
   /** Block ID — when provided, enables native HTML5 drag for rescheduling. */
   blockId?: string
-  /** Callback fired after rescheduling a block via the touch calendar popover. */
+  /** Callback fired after rescheduling a block via the calendar popover. */
   onReschedule?: (blockId: string, newDate: string) => void
   /** Whether this item is focused via keyboard navigation. */
   isFocused?: boolean
@@ -410,27 +451,27 @@ function BlockListItemInner({
     ],
   )
 
-  const handleDateSelect = useCallback(
-    async (date: Date | undefined) => {
-      if (!date || !blockId) return
-      const dateStr = formatDate(date)
-      setPopoverOpen(false)
-      if (onReschedule) {
-        onReschedule(blockId, dateStr)
-        return
-      }
-      try {
-        await reschedule(blockId, dateStr)
-        notify.success(t('journal.rescheduled', { date: dateStr }))
-      } catch (err) {
-        reportIpcError('BlockListItem', 'journal.rescheduleFailed', err, t, {
-          blockId,
-          dateStr,
-        })
-      }
-    },
-    [blockId, onReschedule, reschedule, t],
-  )
+  const rowBlockId = dueDateBlockId ?? blockId
+  const undatedTask = !!taskState && !dueDate && !scheduledDate
+
+  const handleDateSelect = async (id: string, date: Date): Promise<void> => {
+    const dateStr = formatDate(date)
+    setPopoverOpen(false)
+    if (onReschedule) {
+      onReschedule(id, dateStr)
+      return
+    }
+    try {
+      await reschedule(id, dateStr)
+      notify.success(t('journal.rescheduled', { date: dateStr }))
+      onDateChanged?.()
+    } catch (err) {
+      reportIpcError('BlockListItem', 'journal.rescheduleFailed', err, t, {
+        blockId: id,
+        dateStr,
+      })
+    }
+  }
 
   // Roving tabindex. When a consumer drives keyboard navigation it
   // passes `isFocused`: the focused row is the single tab stop (`0`) and the
@@ -489,7 +530,7 @@ function BlockListItemInner({
       }}
     >
       <RowLead
-        blockId={dueDateBlockId ?? blockId}
+        blockId={rowBlockId}
         taskState={taskState}
         statusIconState={statusIconState}
         statusIconShowDone={statusIconShowDone}
@@ -510,7 +551,8 @@ function BlockListItemInner({
       </span>
 
       <RowMetadata
-        blockId={dueDateBlockId ?? blockId}
+        blockId={rowBlockId}
+        taskState={taskState}
         priority={priority}
         priorityBadgeClassName={priorityBadgeClassName}
         dueDate={dueDate}
@@ -519,6 +561,45 @@ function BlockListItemInner({
         dependencyBlockId={dependencyBlockId}
         note={note}
       />
+
+      {/* Reschedule button: on touch for every row that drags with a mouse; on an
+          undated task, which has no chip to edit, for a mouse and the Agenda too.
+          Before the page name, so a hidden one leaves the names aligned. */}
+      {rowBlockId && (blockId || undatedTask) && (
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              // Its 44 px target is the invisible hit area: as a 44 px box it
+              // made every row two targets tall.
+              className={cn(
+                'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last max-sm:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area max-sm:touch-hit-below focus-ring-visible',
+                undatedTask ? 'hover-reveal' : 'not-coarse:hidden',
+              )}
+              aria-label={t('block.reschedule')}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              data-testid="reschedule-btn"
+            >
+              <CalendarDays className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          {/* Outside the content so the popover shell and calendar appear together. */}
+          <Suspense fallback={null}>
+            <PopoverContent
+              align="end"
+              className="w-auto p-0"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <RescheduleCalendar
+                date={dueDate || scheduledDate}
+                onSelect={(date) => void handleDateSelect(rowBlockId, date)}
+              />
+            </PopoverContent>
+          </Suspense>
+        </Popover>
+      )}
 
       {/* Source page breadcrumb */}
       {pageId && (
@@ -539,41 +620,6 @@ function BlockListItemInner({
             displayPageTitle(pageTitle)
           )}
         </span>
-      )}
-
-      {/* Reschedule button — visible on touch devices */}
-      {blockId && (
-        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              // Its 44 px target is the invisible hit area: as a 44 px box it
-              // made every row two targets tall.
-              className="reschedule-btn hidden coarse:inline-flex shrink-0 items-center justify-center rounded-md p-0.5 max-sm:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent transition-colors touch-hit-area focus-ring-visible"
-              aria-label={t('block.reschedule')}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-              data-testid="reschedule-btn"
-            >
-              <CalendarDays className="h-4 w-4" />
-            </button>
-          </PopoverTrigger>
-          {/* Outside the content so the popover shell and calendar appear together. */}
-          <Suspense fallback={null}>
-            <PopoverContent
-              align="end"
-              className="w-auto p-0"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-            >
-              <Calendar
-                mode="single"
-                onSelect={(date) => void handleDateSelect(date)}
-                data-testid="reschedule-calendar"
-              />
-            </PopoverContent>
-          </Suspense>
-        </Popover>
       )}
     </li>
   )

@@ -76,7 +76,7 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
-import type { TodoState } from '@/lib/task-states'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
   bumpFlushSeq,
@@ -340,6 +340,7 @@ class Control<P extends BlockInlineControlsProps | PageBlockMetadataProps | Stat
 }
 
 interface Metadata {
+  closed: boolean
   priority: string | null
   dueDate: string | null
   scheduledDate: string | null
@@ -350,6 +351,7 @@ interface Metadata {
 
 const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   a !== null &&
+  a.closed === b.closed &&
   a.priority === b.priority &&
   a.dueDate === b.dueDate &&
   a.scheduledDate === b.scheduledDate &&
@@ -466,6 +468,7 @@ class PageBlockView implements NodeView {
     const block = this.tasks.blockOf(id)
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
+      closed: isClosedTaskState(block?.todo_state),
       priority: block?.priority ?? null,
       dueDate: block?.due_date ?? null,
       scheduledDate: block?.scheduled_date ?? null,
@@ -534,7 +537,7 @@ class PageBlockView implements NodeView {
   private showMetadata(id: string, metadata: Metadata): void {
     if (sameMetadata(this.shownMetadata, metadata)) return
     this.shownMetadata = metadata
-    const { priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
+    const { closed, priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
     const filteredProperties = properties.filter(({ key }) => !isInternalPropertyKey(key))
@@ -555,6 +558,7 @@ class PageBlockView implements NodeView {
     }
     const props: PageBlockMetadataProps = {
       blockId: id,
+      closed,
       priority,
       dueDate,
       scheduledDate,
