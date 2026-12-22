@@ -19,8 +19,8 @@ Findings from reading the search, Pages and palette code, none reproduced before
 **Reds.** Each new test ran against `main`'s copy of the production files beside it.
 
 - `cd src-tauri && cargo nextest run -p agaric-store -E 'test(common_word)'`: "paging must yield the unpaged rows, once each", 2 of 2.
-- `npx vitest run src/lib/search-query src/hooks/__tests__/usePageBrowserAutoLoad.test.ts src/components/PageBrowser src/components/__tests__/PageBrowser.test.tsx`: the span took the `)`; no page asked for on zero rows; a failed page asked for again.
-- `npx vitest run src/components/common/__tests__/CommandPalette.test.tsx src/components/palette src/components/filters src/components/search src/components/backlink-filter src/hooks`: a link inserted by the menu's *Open*; a search per key; rows the typed text rules out; the swallowed sheet query; a `null` tag limit.
+- `npx vitest run src/lib/search-query src/hooks/__tests__/usePageBrowserAutoLoad.test.ts src/components/__tests__/PageBrowser.search-filter.test.tsx`: the span took the `)`; no page asked for on zero rows; a failed page asked for again.
+- `npx vitest run src/components/common/__tests__/CommandPalette.test.tsx src/components/palette src/components/filters/forms src/components/search src/components/mobile src/components/__tests__/BacklinkFilterBuilder.test.tsx src/hooks/__tests__/useAutocompleteSources.test.ts`: a link inserted by the menu's *Open*; a search per key; rows the typed text rules out; the swallowed sheet query; a `null` tag limit.
 - `npx vitest run src/components/editor/__tests__/BlockTree.test.tsx src/stores/__tests__/useCommandPaletteStore.test.ts`: the blank block deleted while the palette was open.
 - `npx playwright test e2e/pages-filter.spec.ts e2e/autocomplete.spec.ts e2e/palette-modes.spec.ts`: one new test each.
 - `just e2e-bridge e2e/palette-link-insert.spec.ts` (all but the Escape test, which pins what already worked), `e2e/search-sheet-mobile.spec.ts`, and `e2e/search-results.spec.ts` on a bridge built from `main` ("98 matches" for 100).
