@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UseBlockMultiSelectParams {
   /**
@@ -73,6 +74,22 @@ export async function setTodoStateOnBlocks(
   state: string | null,
   t: TFunction,
   clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[] = clearListStyles,
+): Promise<boolean> {
+  const recorded = holdUndo(rootParentId)
+  try {
+    return await writeTodoStates(pageStore, rootParentId, ids, state, t, clearLists)
+  } finally {
+    recorded()
+  }
+}
+
+async function writeTodoStates(
+  pageStore: StoreApi<PageBlockState>,
+  rootParentId: string | null,
+  ids: string[],
+  state: string | null,
+  t: TFunction,
+  clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[],
 ): Promise<boolean> {
   const idSet = new Set(ids)
   const { blocksById } = pageStore.getState()

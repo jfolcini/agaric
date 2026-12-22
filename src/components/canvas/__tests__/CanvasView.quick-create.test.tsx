@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import {
   SCOPE,
   seedCanvas,
@@ -260,6 +261,26 @@ describe('CanvasView quick-create: a click on a dot', () => {
     })
     expect(storedIds(pageId)).toEqual([alpha])
     expect(storedEdges(alpha)).toEqual({})
+  })
+
+  it('an undo pressed before the connector answered takes back the card and the connector', async () => {
+    const { pageId, alpha } = await openBoard()
+    const gate = deferred<void>()
+    withBackend((cmd, args) =>
+      cmd === 'set_canvas_properties' ? gate.promise.then(() => dispatch(cmd, args)) : undefined,
+    )
+
+    clickDot(alpha, 'right')
+    await waitFor(() => expect(cardEls()).toHaveLength(2))
+    await act(async () => {
+      const undone = useUndoStore.getState().undo(pageId)
+      gate.resolve()
+      await undone
+    })
+
+    expect(storedIds(pageId)).toEqual([alpha])
+    expect(storedEdges(alpha)).toEqual({})
+    expect(undoStack(pageId)).toEqual([])
   })
 
   it('a card left blank goes with its connector, and the next undo is the action before', async () => {

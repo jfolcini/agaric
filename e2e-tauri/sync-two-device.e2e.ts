@@ -547,7 +547,10 @@ async function todayWithRoom(): Promise<string> {
   return localDate(0)
 }
 
-/** Switch the journal to `mode` (`JournalControls`, `journalTabId(mode)`). */
+/**
+ * Switch the journal to `mode` (`JournalControls`, `journalTabId(mode)`), at today: the
+ * journal keeps the day it was on, which is yesterday once midnight has passed.
+ */
 async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
   await navigateTo('Journal')
   const tab = $(`#journal-tab-${mode}`)
@@ -557,6 +560,7 @@ async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
     timeout: NAV_TIMEOUT,
     timeoutMsg: `the ${mode} journal tab never became selected`,
   })
+  await $('button[aria-label="Go to today"]').click()
 }
 
 /**

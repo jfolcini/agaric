@@ -3354,8 +3354,8 @@ async fn a_session_starting_while_a_sweep_waits_for_the_lock_is_not_swept_5712()
         let (pool, registry) = (pool.clone(), std::sync::Arc::clone(&registry));
         async move { sweep_deferred_purges_if_last(&pool, &registry, Some(ending)).await }
     });
-    // Nothing reports a task waiting on SQLite's lock; it shows as a second
-    // connection in use, and the pause lets it get from there to the wait.
+    // Once it uses a connection it has left, as the last session; the lock held
+    // here keeps it from its second look.
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while usize::try_from(pool.size()).expect("size") - pool.num_idle() < 2 {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -3363,7 +3363,6 @@ async fn a_session_starting_while_a_sweep_waits_for_the_lock_is_not_swept_5712()
     })
     .await
     .expect("the sweep takes a connection to wait with");
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
     // A session starts and records its deferral as soon as it can write.
     let newcomer = registry.begin_inbound_sync();
