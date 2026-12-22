@@ -28,4 +28,6 @@
 
 Hiding the copy's ops from the undo entry reddens nothing: taking back the new occurrence takes its lines with it.
 
+**Mutants** in the changed Rust lines, with the repeat, paste, duplicate and page source tests of `tests/commands`: 70 caught, 16 do not build, 4 missed, 15 not run yet. Of the missed, `set_property_in_batch` answering nothing is caught by five tests of `tools_rw`, and an empty template copy or `-` in its op count by seven of the `template` tests, which that run left out. `*` in that count stays: a new day has one op pending, so the sum and the product are one apart.
+
 **Ran:** the `repeat_*` tests of `tests/commands`, the engine's recurrence tests, the conformance fixtures on both sides, the mock's vitest suite, `task-repeat-lines.spec.ts` on the bridge; the full suites are CI's.
