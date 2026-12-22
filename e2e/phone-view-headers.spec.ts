@@ -228,14 +228,19 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     await expect(page.getByTestId('trash-more')).toBeVisible()
   })
 
-  test('Journal: Day names the date once, Week drops the generic heading', async ({ page }) => {
-    const fullDate = (await page.getByTestId('date-display').textContent()) ?? ''
-    expect(fullDate).not.toBe('')
+  test('Journal: Day and Week title themselves for assistive tech, under the bar’s date', async ({
+    page,
+  }) => {
+    const fullDate = new Date().toLocaleDateString('en-US', { dateStyle: 'full' })
     await expectOneHiddenHeading(page, fullDate)
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    const dateLine = page.locator('[data-slot="feature-page-header-subtitle"]')
+    expect((await rect(dateLine)).height).toBeLessThanOrEqual(1)
 
     await openJournalMode(page, 'Week')
-    await expectOneHiddenHeading(page, 'Journal')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    const title = page.getByRole('heading', { level: 1 })
+    await expect(title).toHaveCount(1)
+    await expect(title).toHaveText(/20\d\d$/)
+    expect((await rect(title)).height).toBeLessThanOrEqual(1)
   })
 })
