@@ -2514,7 +2514,7 @@ async fn apply_batch_op(
             with_warnings(&row, &warnings)?
         }
         BatchOp::SetProperty(args) => {
-            let set = set_property_in_batch(&mut tx, loro, device_id, args, deletes);
+            let set = set_property_in_batch(&mut tx, materializer, device_id, args, deletes);
             Box::pin(set).await?
         }
         BatchOp::AddTag { block, tag } => {
@@ -2565,7 +2565,7 @@ fn tag_result(block: BlockId, tag: BlockId) -> Result<Value, AppError> {
 /// returns.
 async fn set_property_in_batch(
     tx: &mut CommandTx,
-    loro: &agaric_engine::loro::shared::LoroState,
+    materializer: &Materializer,
     device_id: &str,
     mut args: SetPropertyArgs,
     deletes: &mut Vec<DeleteInTx>,
@@ -2574,12 +2574,19 @@ async fn set_property_in_batch(
         crate::ulid::verify_active_in_tx(tx, &BlockId::from_trusted(&args.block_id)).await?;
     read_datetime_value(tx, &mut args).await?;
     if let Some(value) = args.list_value() {
-        let set = set_property_list_in_tx(tx, loro, device_id, active_id, args.key, value);
+        let set = set_property_list_in_tx(
+            tx,
+            materializer.loro_state(),
+            device_id,
+            active_id,
+            args.key,
+            value,
+        );
         return to_tool_result(&set.await?);
     }
     let set = set_property_inner_in_tx(
         tx,
-        loro,
+        materializer,
         device_id,
         active_id,
         args.key,

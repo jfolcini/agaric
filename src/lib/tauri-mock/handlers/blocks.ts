@@ -603,7 +603,7 @@ const DUPLICATED_COLUMNS = ['priority', 'scheduled_date', 'due_date'] as const
  * `(position, id)`. A nested page is not content, so neither it nor anything
  * under it is copied.
  */
-function duplicateSubtree(rootId: string): Record<string, unknown>[] {
+export function duplicateSubtree(rootId: string): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = []
   const visit = (row: Record<string, unknown>): void => {
     out.push(row)
@@ -629,7 +629,7 @@ function duplicateSubtree(rootId: string): Record<string, unknown>[] {
  * out: the conformance digest (`RawOp::canonicalize`) and properties query drop
  * both keys.
  */
-function duplicateRow(
+export function duplicateRow(
   src: Record<string, unknown>,
   parentId: string | null,
   slot: number,

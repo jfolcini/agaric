@@ -135,7 +135,8 @@ Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`
 ## Repeating tasks
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
-Marking it DONE creates its next occurrence as a new task; the finished one stays in the *Completed* panel and the History view.
+Marking it DONE creates its next occurrence as a new task, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
+A step left open under the finished task stays in the Agenda, beside its fresh copy.
 Marking it CANCELLED asks whether to end the series or skip this occurrence.
 A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.
 

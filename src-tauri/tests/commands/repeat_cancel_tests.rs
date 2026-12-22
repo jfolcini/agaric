@@ -5,9 +5,10 @@ use crate::prelude::*;
 use agaric_lib::commands::set_todo_state_batch_reporting_inner;
 use agaric_store::op::OpRef;
 
-struct Vault {
-    pool: SqlitePool,
-    mat: Materializer,
+pub(crate) struct Vault {
+    pub(crate) dev: &'static str,
+    pub(crate) pool: SqlitePool,
+    pub(crate) mat: Materializer,
     _dir: tempfile::TempDir,
 }
 
@@ -15,20 +16,26 @@ struct Vault {
 type Tasks = Vec<(String, Option<String>, Option<String>)>;
 
 impl Vault {
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
+        Self::on(DEV).await
+    }
+
+    /// An empty vault on the device `dev`.
+    pub(crate) async fn on(dev: &'static str) -> Self {
         let (pool, dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         Self {
+            dev,
             pool,
             mat,
             _dir: dir,
         }
     }
 
-    async fn block(&self, content: &str, parent: Option<&BlockId>) -> BlockId {
+    pub(crate) async fn block(&self, content: &str, parent: Option<&BlockId>) -> BlockId {
         create_block_inner(
             &self.pool,
-            DEV,
+            self.dev,
             &self.mat,
             "content".into(),
             content.into(),
@@ -84,10 +91,10 @@ impl Vault {
     }
 
     /// Set the state as the UI does, and the refs its undo entry holds.
-    async fn set(&self, id: &BlockId, state: &str, skip_occurrence: bool) -> Vec<OpRef> {
+    pub(crate) async fn set(&self, id: &BlockId, state: &str, skip_occurrence: bool) -> Vec<OpRef> {
         let set = capture_op_refs(Box::pin(set_todo_state_reporting_inner(
             &self.pool,
-            DEV,
+            self.dev,
             &self.mat,
             id.as_str().into(),
             Some(state.into()),
@@ -100,9 +107,9 @@ impl Vault {
     }
 
     /// Undo `refs`, and the refs a redo takes.
-    async fn undo(&self, refs: Vec<OpRef>) -> Vec<OpRef> {
+    pub(crate) async fn undo(&self, refs: Vec<OpRef>) -> Vec<OpRef> {
         let refs = refs.into_iter().rev().collect();
-        let undone = undo_ops_inner(&self.pool, DEV, &self.mat, refs)
+        let undone = undo_ops_inner(&self.pool, self.dev, &self.mat, refs)
             .await
             .unwrap();
         self.mat.flush_background().await.unwrap();
@@ -110,9 +117,9 @@ impl Vault {
     }
 
     /// Redo what [`Self::undo`] took back, the first op written first.
-    async fn redo(&self, undone: Vec<OpRef>) {
+    pub(crate) async fn redo(&self, undone: Vec<OpRef>) {
         for op in undone.into_iter().rev() {
-            redo_page_op_inner(&self.pool, DEV, &self.mat, op.device_id, op.seq)
+            redo_page_op_inner(&self.pool, self.dev, &self.mat, op.device_id, op.seq)
                 .await
                 .unwrap();
         }
@@ -305,6 +312,21 @@ async fn cancelling_a_completed_task_trashes_its_open_next_occurrence_on_every_p
         assert_eq!(v.tasks().await, ended, "redo, {path:?}");
         assert!(!v.live(&note).await, "redo, {path:?}");
     }
+}
+
+/// Not one made and trashed at once, which the Trash would show.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_an_open_task_makes_no_occurrence() {
+    let v = Vault::new().await;
+    let id = v.daily("water").await;
+
+    v.set(&id, "CANCELLED", false).await;
+
+    let made: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE content = 'water'")
+        .fetch_one(&v.pool)
+        .await
+        .unwrap();
+    assert_eq!(made, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
