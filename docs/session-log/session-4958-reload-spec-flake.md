@@ -8,7 +8,7 @@ Two fixes to test tooling.
 
 **Cause**
 
-The spec types " one", scrolls, sends the sync event and types " two". Its set-up takes most of the idle commit's debounce, so " one" could be committed after the event had started the reload and before the first key of " two" re-armed the debounce. Since #7575 an edit takes a load hold, and a snapshot read before the edit is read again. The second read is right, and costs a person typing nothing: the text is stored, and the page is read once more. The spec's premise that nothing is written during the reload was not kept.
+The spec types " one", scrolls, sends the sync event and types " two". Its set-up takes most of the idle commit's debounce, so " one" could be committed after the event had started the reload and before the first key of " two" re-armed the debounce. Since #7575 an edit takes a load hold, and a snapshot read before the edit is read again. The second read is right, and a person typing loses nothing by it (measured below). The spec's premise that nothing is written during the reload was not kept.
 
 **Fix**
 
@@ -24,6 +24,7 @@ The spec waits until " one" is stored before it sends the event. The next commit
 A temporary sweep held the event back until 600 to 720 ms after the last key of " one", in ten steps, each of the three reloads three times.
 
 - Before the fix: 26 of 90 failed, all on `expect(await pageLoads(page, pageId)).toBe(1)` with 2, all with the event 650 to 690 ms after the key.
+- Before the fix, without the count and with the event at 680 to 690 ms: 36 of 36 passed, 34 of them with the second read. Every key, the focus, the scroll position and the stored text were right, so the race loses and doubles nothing for a person typing.
 - With the fix: 90 of 90 passed. The wait for the save puts every event after the commit.
 - The spec as committed, three workers: the three tests, 20 times each, 60 of 60 passed.
 - Before that, the three tests with the CPU slowed 1, 4, 10 and 20 times, twice each: all 24 passed, so the keys of " two" do not reach the commit on a slow runner either.
