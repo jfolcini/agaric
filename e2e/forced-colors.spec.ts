@@ -7,6 +7,7 @@
 
 import type { Locator } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
@@ -165,4 +166,13 @@ test('a done task keeps its tick @editor @tasks', async ({ page }) => {
   const box = page.getByTestId('task-checkbox-done').first()
   await expect(box).toBeVisible()
   expect((await seen(box.locator('svg'))).glyph).not.toBe((await seen(box)).fill)
+})
+
+// The badge is `aria-pressed` whenever it shows, so an outline would say nothing.
+test('a priority badge takes no outline @editor @tasks', async ({ page }) => {
+  await ipc(page, 'set_priority', { blockId: SEED_IDS.BLOCK_GS_1, level: '1' })
+  await openPage(page, 'Getting Started')
+  const badge = page.getByTestId('priority-badge').first()
+  await expect(badge).toBeVisible()
+  expect((await seen(badge)).outline).toBe('-')
 })

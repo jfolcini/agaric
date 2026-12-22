@@ -3484,7 +3484,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   :is(
     [role='radio'][aria-checked='true'],
     [aria-selected='true']:not(.list-cursor),
-    [aria-pressed='true'],
+    [aria-pressed='true']:not(.priority-badge),
     button[aria-current='true'],
     [data-slot='sidebar-menu-button'][data-active='true']
   ) {
