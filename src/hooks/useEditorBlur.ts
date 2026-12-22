@@ -76,7 +76,7 @@ export function useEditorBlur(params: {
   >
   blockId: string
   /** Store edit — resolves `false` when the backend write failed and the
-   * optimistic update was rolled back (it never rejects). The outcome gates
+   * text stayed in the block as not saved (it never rejects). The outcome gates
    * the draft discard below. Fire-and-forget callers may return void. */
   edit: (
     blockId: string,
@@ -93,7 +93,7 @@ export function useEditorBlur(params: {
    * blur, its outcome promise and the saved content are forwarded so the
    * persisted draft row is only deleted AFTER the save committed — on
    * failure the row is the last surviving copy of the typed text. */
-  discardDraft: (saveOutcome?: Promise<boolean | void>, failedContent?: string) => void
+  discardDraft: (saveOutcome?: Promise<boolean | void>) => void
   /** Page root — keys the undo entry seeded for #2675 inline property
    * commits (`useUndoStore.onNewAction`). `null` skips the seed. */
   rootParentId?: string | null
@@ -243,11 +243,9 @@ export function useEditorBlur(params: {
       } else {
         changed = re.unmount()
       }
-      // Findings 2/48: capture the save's settlement so the draft discard can
-      // gate its deleteDraft on the write actually committing (`edit` resolves
-      // false on failure — it never rejects). Pre-fix the draft row was
-      // deleted concurrently with the un-awaited IPC, so a failed save lost
-      // BOTH copies of the typed text (store rollback + hard row DELETE).
+      // Capture the save's settlement so the draft discard can gate its
+      // deleteDraft on the write actually committing (`edit` resolves false on
+      // failure — it never rejects): a failed save's draft row must stay.
       //
       // The classification itself (split → checkbox → inline properties →
       // plain edit) is the SHARED chain (`runUnmountFlush`) also used
@@ -280,7 +278,7 @@ export function useEditorBlur(params: {
       // stale draft from a previous autosave cycle may exist in the database.
       // The row deletion itself is deferred inside discardDraft until
       // `saveOutcome` resolves successfully (when one exists).
-      discardDraft(saveOutcome, changed ?? undefined)
+      discardDraft(saveOutcome)
       logger.debug('editor', 'blur', { blockId })
       if (keptEditor) {
         // The hold ends with the press, or as soon as focus leaves this block:

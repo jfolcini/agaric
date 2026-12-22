@@ -135,13 +135,12 @@ describe('useUndoStore', () => {
       expect(returned).toEqual(makeUndoResult({ seq: 5, newSeq: 6 }))
     })
 
-    it('single-op group: advances depth to 1, pushes one redo entry, records size 1', async () => {
+    it('single-op group: pushes one redo entry, records size 1', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 5 })]))
 
       await useUndoStore.getState().undo('page1')
 
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(1)
       // The stack carries the undo's `new_op_ref` (the appended reverse op,
       // seq 6) — the ref `redo_page_op` accepts — NOT the forward op (seq 5),
       // which the backend's provenance check rejects.
@@ -162,7 +161,6 @@ describe('useUndoStore', () => {
       expect(returned).toEqual(group[0])
 
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(3)
       expect(pageState?.redoStack).toHaveLength(3)
       // Response order is newest-first; each `new_op_ref` (the appended
       // reverse op — the ref redo must reverse) is prepended, so the
@@ -176,16 +174,14 @@ describe('useUndoStore', () => {
       expect(pageState?.redoGroupSizes).toEqual([3])
     })
 
-    it('passes the current undoDepth as `depth` on a second Ctrl+Z', async () => {
+    it('asks for depth 0 on a second Ctrl+Z too: the backend passes over what is undone', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
       await useUndoStore.getState().undo('page1')
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(1)
 
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 4 })]))
       await useUndoStore.getState().undo('page1')
 
-      expect(mockedUndoPageGroup).toHaveBeenLastCalledWith('page1', 1, UNDO_GROUP_WINDOW_MS)
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
+      expect(mockedUndoPageGroup).toHaveBeenLastCalledWith('page1', 0, UNDO_GROUP_WINDOW_MS)
     })
 
     it('empty group (nothing to undo) returns null and leaves no redo', async () => {
@@ -196,8 +192,8 @@ describe('useUndoStore', () => {
       expect(returned).toBeNull()
       expect(useUndoStore.getState().canRedo('page1')).toBe(false)
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(0)
       expect(pageState?.redoStack).toEqual([])
+      expect(pageState?.redoGroupSizes).toEqual([])
     })
 
     it('returns null on backend error, logs it, and warns the user', async () => {
@@ -216,7 +212,6 @@ describe('useUndoStore', () => {
       expect(mockedToastWarning).toHaveBeenCalledTimes(1)
       // No state mutation beyond the pristine optimistic marker.
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(0)
       expect(pageState?.redoStack).toEqual([])
     })
 
@@ -228,11 +223,10 @@ describe('useUndoStore', () => {
       await useUndoStore.getState().undo('page1')
 
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(1)
       expect(pageState?.redoStack).toHaveLength(1)
     })
 
-    it('runs a concurrent undo on the same page after the first, at the depth it left (#7023)', async () => {
+    it('runs a concurrent undo on the same page after the first (#7023)', async () => {
       mockedUndoPageGroup
         .mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 5, newSeq: 6 })]))
         .mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 4, newSeq: 7 })]))
@@ -246,33 +240,47 @@ describe('useUndoStore', () => {
       expect(r2?.reversed_op).toEqual({ device_id: 'dev1', seq: 4 })
       expect(mockedUndoPageGroup.mock.calls).toEqual([
         ['page1', 0, UNDO_GROUP_WINDOW_MS],
-        ['page1', 1, UNDO_GROUP_WINDOW_MS],
+        ['page1', 0, UNDO_GROUP_WINDOW_MS],
       ])
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
     })
 
     it('a second undo after the first settles works', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
       await useUndoStore.getState().undo('page1')
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(1)
 
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 4 })]))
       await useUndoStore.getState().undo('page1')
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
       expect(mockedUndoPageGroup).toHaveBeenCalledTimes(2)
     })
 
-    it('caps redoStack at MAX_REDO_STACK entries even for a large group', async () => {
-      const group = makeGroup(1000, MAX_REDO_STACK + 10, 'dev1')
-      mockedUndoPageGroup.mockResolvedValueOnce(ok(group))
-
+    it('keeps a group larger than MAX_REDO_STACK whole, so one redo replays all of it', async () => {
+      const size = MAX_REDO_STACK + 10
+      mockedUndoPageGroup.mockResolvedValueOnce(ok(makeGroup(1000, size, 'dev1')))
       await useUndoStore.getState().undo('page1')
 
+      mockedRedoPageOp.mockResolvedValue(ok(makeUndoResult({ isRedo: true })))
+      await useUndoStore.getState().redo('page1')
+
+      expect(mockedRedoPageOp).toHaveBeenCalledTimes(size)
+      expect(useUndoStore.getState().canRedo('page1')).toBe(false)
+    })
+
+    it('past MAX_REDO_STACK groups, drops the oldest one whole', async () => {
+      for (let i = 0; i <= MAX_REDO_STACK; i++) {
+        mockedUndoPageGroup.mockResolvedValueOnce(
+          ok([
+            makeUndoResult({ deviceId: 'dev1', newSeq: 2 * i }),
+            makeUndoResult({ deviceId: 'dev1', newSeq: 2 * i + 1 }),
+          ]),
+        )
+        await useUndoStore.getState().undo('page1')
+      }
+
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.redoStack).toHaveLength(MAX_REDO_STACK)
-      // The recorded group size is clamped to what the (capped) stack can back.
-      const summed = (pageState?.redoGroupSizes ?? []).reduce((s, n) => s + n, 0)
-      expect(summed).toBeLessThanOrEqual(pageState?.redoStack.length ?? 0)
+      expect(pageState?.redoGroupSizes).toEqual(Array.from({ length: MAX_REDO_STACK }, () => 2))
+      expect(pageState?.redoStack).toHaveLength(2 * MAX_REDO_STACK)
+      // The first undo's two refs, 0 and 1, are the ones gone.
+      expect(pageState?.redoStack.at(-1)).toEqual({ device_id: 'dev1', seq: 2 })
     })
   })
 
@@ -302,19 +310,16 @@ describe('useUndoStore', () => {
       expect(returned).toEqual(redoResult)
     })
 
-    it('decrements undoDepth after successful redo', async () => {
+    it('takes one group off the redo stack after successful redo', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
       await useUndoStore.getState().undo('page1')
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 4 })]))
       await useUndoStore.getState().undo('page1')
 
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
-
       mockedRedoPageOp.mockResolvedValueOnce(ok(makeUndoResult({ isRedo: true })))
       await useUndoStore.getState().redo('page1')
 
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(1)
       expect(pageState?.redoStack).toHaveLength(1)
     })
 
@@ -327,7 +332,6 @@ describe('useUndoStore', () => {
 
       expect(returned).toBeNull()
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(1)
       expect(pageState?.redoStack).toHaveLength(1)
     })
 
@@ -392,7 +396,6 @@ describe('useUndoStore', () => {
       expect(mockedRedoPageOp).toHaveBeenNthCalledWith(3, 'dev1', 1000)
 
       const pageState = useUndoStore.getState().pages.get('page1')
-      expect(pageState?.undoDepth).toBe(0)
       expect(pageState?.redoStack).toHaveLength(0)
       expect(pageState?.redoGroupSizes).toEqual([])
     })
@@ -446,7 +449,6 @@ describe('useUndoStore', () => {
         )
         await useUndoStore.getState().undo('page1')
         expect(useUndoStore.getState().pages.get('page1')?.redoGroupSizes).toEqual([1, 1])
-        expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
 
         mockedRedoPageOp.mockRejectedValueOnce({
           kind: 'validation',
@@ -461,8 +463,6 @@ describe('useUndoStore', () => {
         // entry went with it — not left behind pointing at nothing.
         expect(afterFirst?.redoStack).toEqual([{ device_id: 'dev1', seq: 100 }])
         expect(afterFirst?.redoGroupSizes).toEqual([1])
-        // The redo did not happen, so the op is still undone: depth restored.
-        expect(afterFirst?.undoDepth).toBe(2)
         // Nothing was replayed → no `{ refs: [] }` entry pushed onto undo.
         expect(afterFirst?.undoStack).toEqual([])
 
@@ -478,7 +478,6 @@ describe('useUndoStore', () => {
         const afterSecond = useUndoStore.getState().pages.get('page1')
         expect(afterSecond?.redoStack).toEqual([])
         expect(afterSecond?.redoGroupSizes).toEqual([])
-        expect(afterSecond?.undoDepth).toBe(1)
         expect(afterSecond?.undoStack[0]?.refs).toEqual([{ device_id: 'dev1', seq: 300 }])
       })
 
@@ -519,7 +518,6 @@ describe('useUndoStore', () => {
         const after = useUndoStore.getState().pages.get('page1')
         expect(after?.redoStack).toEqual([{ device_id: 'dev1', seq: 100 }])
         expect(after?.redoGroupSizes).toEqual([1])
-        expect(after?.undoDepth).toBe(1)
       })
 
       it('mid-group drop shrinks the residual by the dropped ref, not just the redone ones', async () => {
@@ -608,7 +606,6 @@ describe('useUndoStore', () => {
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.undoStack).toEqual([])
       expect(pageState?.redoStack).toEqual([ref(101), ref(102), ref(103)])
-      expect(pageState?.undoDepth).toBe(3)
     })
 
     it('interleaved undo, redo, undo run in press order', async () => {
@@ -673,8 +670,7 @@ describe('useUndoStore', () => {
 
       expect(await queued).toBeNull()
       await first
-      // On the cleared page it would fall to the positional undo at depth 0,
-      // whose target is the op the first press just reverted.
+      // On the cleared page it would fall to the positional undo.
       expect(mockedUndoOp.mock.calls).toEqual([[ref(2)]])
       expect(mockedUndoPageGroup).not.toHaveBeenCalled()
     })
@@ -772,7 +768,7 @@ describe('useUndoStore', () => {
   // onNewAction
   // ---------------------------------------------------------------------------
   describe('onNewAction', () => {
-    it('clears redoStack and resets undoDepth to 0', async () => {
+    it('clears redoStack', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
       await useUndoStore.getState().undo('page1')
 
@@ -782,7 +778,6 @@ describe('useUndoStore', () => {
 
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.redoStack).toEqual([])
-      expect(pageState?.undoDepth).toBe(0)
     })
 
     it('is safe to call on a page with no prior state', () => {
@@ -790,7 +785,6 @@ describe('useUndoStore', () => {
 
       const pageState = useUndoStore.getState().pages.get('new-page')
       expect(pageState?.redoStack).toEqual([])
-      expect(pageState?.undoDepth).toBe(0)
     })
   })
 
@@ -855,27 +849,25 @@ describe('useUndoStore', () => {
   // reanchorAfterRemoteOps (undo × sync coherence)
   // ---------------------------------------------------------------------------
   describe('reanchorAfterRemoteOps (#731)', () => {
-    it('resets undoDepth and clears redoStack after remote ops land', async () => {
+    it('clears redoStack after remote ops land', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 5 })]))
       await useUndoStore.getState().undo('page1')
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 4 })]))
       await useUndoStore.getState().undo('page1')
 
       const before = useUndoStore.getState().pages.get('page1')
-      expect(before?.undoDepth).toBe(2)
       expect(before?.redoStack).toHaveLength(2)
 
       useUndoStore.getState().reanchorAfterRemoteOps('page1')
 
       const after = useUndoStore.getState().pages.get('page1')
-      expect(after?.undoDepth).toBe(0)
       expect(after?.redoStack).toEqual([])
       expect(after?.redoGroupSizes).toEqual([])
     })
 
-    it('the next undo after re-anchor addresses depth 0 (not the wrong op)', async () => {
+    it('the next undo after re-anchor takes the newest group', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 5 })]))
-      await useUndoStore.getState().undo('page1') // depth 0 → 1
+      await useUndoStore.getState().undo('page1')
 
       useUndoStore.getState().reanchorAfterRemoteOps('page1')
 
@@ -899,9 +891,7 @@ describe('useUndoStore', () => {
 
       useUndoStore.getState().reanchorAfterRemoteOps('page1')
 
-      expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(0)
       expect(useUndoStore.getState().pages.get('page1')?.redoStack).toEqual([])
-      expect(useUndoStore.getState().pages.get('page2')?.undoDepth).toBe(1)
       expect(useUndoStore.getState().pages.get('page2')?.redoStack).toHaveLength(1)
     })
 
@@ -925,13 +915,9 @@ describe('useUndoStore', () => {
 
         const undoPromise = useUndoStore.getState().undo('page1')
         await Promise.resolve()
-        // Optimistic marker exists; depth unchanged until the response lands.
-        expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(0)
-
         // A sync lands remote ops mid-undo → re-anchor resets the live entry.
         useUndoStore.getState().reanchorAfterRemoteOps('page1')
         const midFlight = useUndoStore.getState().pages.get('page1')
-        expect(midFlight?.undoDepth).toBe(0)
         expect(midFlight?.redoStack).toEqual([])
         expect(midFlight?.redoGroupSizes).toEqual([])
 
@@ -941,7 +927,6 @@ describe('useUndoStore', () => {
         await undoPromise
 
         const after = useUndoStore.getState().pages.get('page1')
-        expect(after?.undoDepth).toBe(1)
         expect(after?.redoStack).toHaveLength(1)
         expect(after?.redoGroupSizes).toEqual([1])
       })
@@ -1025,9 +1010,7 @@ describe('useUndoStore', () => {
       const page1State = useUndoStore.getState().pages.get('page1')
       const page2State = useUndoStore.getState().pages.get('page2')
 
-      expect(page1State?.undoDepth).toBe(1)
       expect(page1State?.redoStack).toHaveLength(1)
-      expect(page2State?.undoDepth).toBe(2)
       expect(page2State?.redoStack).toHaveLength(2)
     })
 
@@ -1074,7 +1057,6 @@ describe('useUndoStore', () => {
         expect(pageState?.undoStack).toHaveLength(1)
         expect(pageState?.undoStack[0]?.refs).toEqual([ref(5)])
         expect(pageState?.redoStack).toEqual([])
-        expect(pageState?.undoDepth).toBe(0)
         expect(pageState?.redoGroupSizes).toEqual([])
       })
 
@@ -1102,7 +1084,6 @@ describe('useUndoStore', () => {
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
         expect(pageState?.redoStack).toHaveLength(1)
-        expect(pageState?.undoDepth).toBe(1)
         expect(pageState?.redoGroupSizes).toEqual([1])
       })
     })
@@ -1226,9 +1207,6 @@ describe('useUndoStore', () => {
 
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
-        // Display/fallback anchor still advances so a later positional
-        // fallback stays coherent.
-        expect(pageState?.undoDepth).toBe(1)
         // Redo carries the undo's new_op_ref (the appended reverse op).
         expect(pageState?.redoStack).toEqual([ref(100)])
         expect(pageState?.redoGroupSizes).toEqual([1])
@@ -1253,27 +1231,24 @@ describe('useUndoStore', () => {
           expect(mockedUndoOp).toHaveBeenLastCalledWith(ref(5))
 
           expect(useUndoStore.getState().pages.get('page1')?.undoStack).toEqual([])
-          expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
         } finally {
           vi.useRealTimers()
         }
       })
 
-      it('after the ref stack drains, undo falls back to positional with the advanced depth', async () => {
+      it('after the ref stack drains, undo falls back to the newest group still standing', async () => {
         useUndoStore.getState().onNewAction('page1', [ref(5)])
         mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))
         await useUndoStore.getState().undo('page1')
 
-        // Stack empty → pre-tracking history → positional fallback, seeded
-        // PAST the ref-undone op (depth 1).
+        // Stack empty → pre-tracking history → positional fallback.
         mockedUndoPageGroup.mockResolvedValueOnce(
           ok([makeUndoResult({ deviceId: 'dev1', seq: 4 })]),
         )
         await useUndoStore.getState().undo('page1')
 
         expect(mockedUndoPageGroup).toHaveBeenCalledTimes(1)
-        expect(mockedUndoPageGroup).toHaveBeenCalledWith('page1', 1, UNDO_GROUP_WINDOW_MS)
-        expect(useUndoStore.getState().pages.get('page1')?.undoDepth).toBe(2)
+        expect(mockedUndoPageGroup).toHaveBeenCalledWith('page1', 0, UNDO_GROUP_WINDOW_MS)
       })
     })
 
@@ -1311,7 +1286,6 @@ describe('useUndoStore', () => {
 
           const after = useUndoStore.getState().pages.get('page1')
           expect(after?.undoStack).toEqual([])
-          expect(after?.undoDepth).toBe(3)
           // Newest-first results prepended in order → OLDEST op's reverse at
           // the front, the order redo pops for oldest-first replay.
           expect(after?.redoStack).toEqual([ref(101), ref(102), ref(103)])
@@ -1467,11 +1441,10 @@ describe('useUndoStore', () => {
         expect(mockedToastWarning).toHaveBeenCalledTimes(1)
 
         // Stack consistent: the entry was NOT consumed, no redo entry was
-        // fabricated, the positional anchor did not move.
+        // fabricated.
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toHaveLength(1)
         expect(pageState?.undoStack[0]?.refs).toEqual([ref(5)])
-        expect(pageState?.undoDepth).toBe(0)
         expect(pageState?.redoStack).toEqual([])
         expect(pageState?.redoGroupSizes).toEqual([])
 
@@ -1499,7 +1472,6 @@ describe('useUndoStore', () => {
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toHaveLength(1)
         expect(pageState?.undoStack[0]?.refs).toEqual([ref(1), ref(2)])
-        expect(pageState?.undoDepth).toBe(0)
         expect(pageState?.redoStack).toEqual([])
       })
     })
@@ -1519,7 +1491,6 @@ describe('useUndoStore', () => {
 
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
-        expect(pageState?.undoDepth).toBe(3)
         expect(pageState?.redoStack).toHaveLength(3)
         expect(pageState?.redoGroupSizes).toEqual([3])
       })
@@ -1551,7 +1522,6 @@ describe('useUndoStore', () => {
 
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
-        expect(pageState?.undoDepth).toBe(2)
       })
     })
 
@@ -1562,7 +1532,6 @@ describe('useUndoStore', () => {
 
         const pageState = useUndoStore.getState().pages.get('page1')
         expect(pageState?.undoStack).toEqual([])
-        expect(pageState?.undoDepth).toBe(0)
       })
 
       it('clearPage mid-flight drops the ref-undo result without re-seeding (#1677)', async () => {
@@ -1902,11 +1871,10 @@ describe('useUndoStore', () => {
           expect(firstResult).toBeNull()
 
           // The dead top entry (ref 9) is dropped, NOT the surviving one —
-          // exact depth, no orphan/duplicate, next entry now on top.
+          // no orphan/duplicate, next entry now on top.
           const afterFirst = useUndoStore.getState().pages.get('page1')
           expect(afterFirst?.undoStack).toHaveLength(1)
           expect(afterFirst?.undoStack[0]?.refs).toEqual([ref(5)])
-          expect(afterFirst?.undoDepth).toBe(0)
           expect(afterFirst?.redoStack).toEqual([])
 
           // The property a "wedge" violates: Ctrl+Z again must actually
@@ -1920,7 +1888,6 @@ describe('useUndoStore', () => {
           expect(secondResult).not.toBeNull()
           const afterSecond = useUndoStore.getState().pages.get('page1')
           expect(afterSecond?.undoStack).toEqual([])
-          expect(afterSecond?.undoDepth).toBe(1)
           expect(afterSecond?.redoStack).toEqual([{ device_id: 'dev1', seq: 100 }])
         } finally {
           vi.useRealTimers()
@@ -1961,7 +1928,6 @@ describe('useUndoStore', () => {
           const afterFirst = useUndoStore.getState().pages.get('page1')
           expect(afterFirst?.undoStack).toHaveLength(1)
           expect(afterFirst?.undoStack[0]?.refs).toEqual([ref(5)])
-          expect(afterFirst?.undoDepth).toBe(0)
           expect(afterFirst?.redoStack).toEqual([])
 
           mockedUndoOp.mockResolvedValueOnce(
@@ -1973,7 +1939,6 @@ describe('useUndoStore', () => {
           expect(secondResult).not.toBeNull()
           const afterSecond = useUndoStore.getState().pages.get('page1')
           expect(afterSecond?.undoStack).toEqual([])
-          expect(afterSecond?.undoDepth).toBe(1)
           expect(afterSecond?.redoStack).toEqual([{ device_id: 'dev1', seq: 200 }])
         } finally {
           vi.useRealTimers()
@@ -2038,7 +2003,6 @@ describe('useUndoStore', () => {
       expect(page()?.undoStack).toEqual([before])
       expect(page()?.redoStack).toEqual([])
       expect(page()?.redoGroupSizes).toEqual([])
-      expect(page()?.undoDepth).toBe(2)
       expect(useUndoStore.getState().canRedo('page1')).toBe(false)
       expect(mockedToastDefault).not.toHaveBeenCalled()
       expect(mockedToastWarning).not.toHaveBeenCalled()
@@ -2055,7 +2019,6 @@ describe('useUndoStore', () => {
 
       expect(mockedUndoOps).toHaveBeenCalledWith([...typed.toReversed(), ref(5)])
       expect(page()?.undoStack).toEqual([before])
-      expect(page()?.undoDepth).toBe(typed.length + 1)
     })
 
     it('reverts a create alone by its one ref', async () => {
@@ -2066,7 +2029,6 @@ describe('useUndoStore', () => {
 
       expect(mockedUndoOp).toHaveBeenCalledWith(ref(5))
       expect(page()?.undoStack).toEqual([before])
-      expect(page()?.undoDepth).toBe(1)
     })
 
     it('with no entry of its key, reverts the refs it was given and leaves the stacks', async () => {
@@ -2083,7 +2045,6 @@ describe('useUndoStore', () => {
       expect(page()?.undoStack).toEqual(undoStack)
       expect(page()?.redoStack).toEqual(redoStack)
       expect(page()?.redoGroupSizes).toEqual(redoGroupSizes)
-      expect(page()?.undoDepth).toBe(2)
     })
 
     // The view going clears the page's stack before the card's last save lands.
@@ -2124,7 +2085,6 @@ describe('useUndoStore', () => {
       expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(false)
 
       expect(page()?.undoStack).toEqual(stack)
-      expect(page()?.undoDepth).toBe(0)
       expect(mockedToastWarning).not.toHaveBeenCalled()
     })
   })
@@ -2305,7 +2265,6 @@ describe('useUndoStore', () => {
             {
               undoStack: [],
               redoStack: [{ device_id: 'dev-1', seq: 99 }],
-              undoDepth: 3,
               redoGroupSizes: [1],
             },
           ],
@@ -2316,7 +2275,6 @@ describe('useUndoStore', () => {
 
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.redoStack).toEqual([])
-      expect(pageState?.undoDepth).toBe(0)
       expect(pageState?.redoGroupSizes).toEqual([])
 
       expect(mockedToastDefault).toHaveBeenCalledExactlyOnceWith('Undid delete', { duration: 1500 })
@@ -2516,9 +2474,7 @@ describe('latestUndoEntry', () => {
     const newer = { refs: [{ device_id: 'device1', seq: 2 }], at: 2 }
     const older = { refs: [{ device_id: 'device1', seq: 1 }], at: 1 }
     useUndoStore.setState({
-      pages: new Map([
-        ['page1', { undoStack: [newer, older], redoStack: [], undoDepth: 0, redoGroupSizes: [] }],
-      ]),
+      pages: new Map([['page1', { undoStack: [newer, older], redoStack: [], redoGroupSizes: [] }]]),
     })
 
     expect(latestUndoEntry('page1')).toBe(newer)
@@ -2540,9 +2496,7 @@ describe('latestUndoEntry', () => {
 
   it('is undefined for a page with an empty undo stack or no undo state', () => {
     useUndoStore.setState({
-      pages: new Map([
-        ['page1', { undoStack: [], redoStack: [], undoDepth: 0, redoGroupSizes: [] }],
-      ]),
+      pages: new Map([['page1', { undoStack: [], redoStack: [], redoGroupSizes: [] }]]),
     })
 
     expect(latestUndoEntry('page1')).toBeUndefined()

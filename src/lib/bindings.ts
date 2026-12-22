@@ -209,6 +209,15 @@ export const commands = {
 	 */
 	getRecoveryStatus: (options?: InvokeOptions) => typedError<RecoveryStatus, AppError>(__TAURI_INVOKE("get_recovery_status", undefined, options)),
 	/**
+	 *  Tauri command: why the backend failed to start; `null` while it is
+	 *  starting and once it has started.
+	 * 
+	 *  Reads no other state, so it answers while every command that needs the
+	 *  vault is still refused: the frontend asks it between those refusals, and
+	 *  shows the answer in place of waiting on a start that has already failed.
+	 */
+	getBootFailure: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("get_boot_failure", undefined, options)),
+	/**
 	 *  Tauri command: full-text search across blocks. Delegates to [`search_blocks_inner`].
 	 * 
 	 *  Phase 0 — `parent_id` / `tag_ids` / `space_id` are bundled
@@ -4333,6 +4342,12 @@ export type RecoveryStatus = {
 	 *  backlog, because nothing can delete a quarantined delta.
 	 */
 	sync_quarantined_this_boot: number,
+	/**
+	 *  The daily-snapshot restore this boot gave up, with the vault unchanged.
+	 *  Replay knows nothing of it: the app's boot sets it, so the person who
+	 *  pressed Restore is told once why the notes are the old ones.
+	 */
+	restore_given_up: RestoreGivenUp | null,
 };
 
 /**
@@ -4395,6 +4410,14 @@ export type ResolvedPageTitle = {
 	 *  instead of creating one.
 	 */
 	page_id: string | null,
+};
+
+/**  A daily-snapshot restore that boot gave up before the vault moved. */
+export type RestoreGivenUp = {
+	/**  The error that stopped it, in its own words. */
+	reason: string,
+	/**  The path of the snapshot that was to be restored. */
+	snapshot: string,
 };
 
 export type RestoreResponse = {
@@ -5476,7 +5499,9 @@ export type SyncProgressUpdate =
  *  Op-sync state transitions (Tier 1). Mirrors the
  *  [`SyncEvent::Progress`] / [`SyncEvent::Complete`] /
  *  [`SyncEvent::Error`] envelope, with `state` carrying
- *  `"complete"` / `"error"` for the terminal cases.
+ *  `"complete"` / `"error"` for the terminal cases, and `"in_progress"`
+ *  as the only update of a queued dial the daemon skipped because the
+ *  peer's own session was already running.
  */
 { kind: "sync"; state: string; remote_device_id: string; ops_received: number; ops_sent: number } | 
 /**
@@ -5654,12 +5679,6 @@ export type UndoResult = {
 	new_op_type: string,
 	/**  Whether this was a redo (true) or undo (false). */
 	is_redo: boolean,
-	/**
-	 *  #6755 — on the reverse of one half of a tag and page rename, the tag
-	 *  or page that half renamed: a page's undo counts only its own half
-	 *  toward its positional depth (#6971). Null otherwise.
-	 */
-	paired_rename_of?: BlockId | null,
 };
 
 /**

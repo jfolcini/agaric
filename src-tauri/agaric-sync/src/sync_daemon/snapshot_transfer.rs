@@ -33,6 +33,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use iroh::endpoint::{RecvStream, SendStream};
 use sqlx::SqlitePool;
@@ -42,6 +43,7 @@ use crate::sync_events::{SyncEvent, SyncEventSink};
 use crate::sync_protocol::SyncMessage;
 use crate::sync_protocol::loro_sync::{self, ApplyOutcome};
 use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
+use crate::transport::driver::unless_cancelled;
 use crate::transport::session::{RECV_TIMEOUT, recv_sync_message_within, send_sync_message};
 use agaric_core::error::AppError;
 use agaric_engine::loro::registry::{InboundSync, LoroEngineRegistry};
@@ -255,6 +257,10 @@ fn catchup_peer_identity<'a>(
 /// [`AppError::InvalidOperation`] so the caller records a sync failure (same
 /// treatment as a malformed delta exchange).
 ///
+/// Each wait on the peer ends on `cancel`, as the exchange's receives do. A
+/// snapshot that has arrived is merged whole first: a merge is local work, and
+/// stopping one half done is what a cancel must not do.
+///
 /// # peer_refs bookkeeping
 ///
 /// `expected_remote_id` mirrors the `SyncComplete` fallback in
@@ -284,8 +290,11 @@ fn catchup_peer_identity<'a>(
 /// genuinely surprising: no identity from *either* source, which
 /// fails the session.
 #[tracing::instrument(skip_all, err)]
+// Its caller's borrows of one session, plus the cancel flag.
+#[allow(clippy::too_many_arguments)]
 pub async fn try_receive_snapshot_catchup(
     recv: &mut RecvStream,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -314,10 +323,11 @@ pub async fn try_receive_snapshot_catchup(
     // returns as one `LoroSync`. Bounded by `RECV_TIMEOUT` because this runs
     // AFTER the driver loop, on the same stream, and QUIC gives a receive no
     // clock of its own.
-    match recv_sync_message_within(recv, RECV_TIMEOUT).await? {
+    match next_catchup_message(recv, cancel).await? {
         SyncMessage::LoroSync { msg, is_last } => {
             receive_loro_snapshot_catchup(
                 recv,
+                cancel,
                 pool,
                 materializer,
                 event_sink,
@@ -510,6 +520,23 @@ async fn sweep_after_catchup(
     Ok(())
 }
 
+/// Await the peer's next message of the catch-up, or the user's cancel.
+///
+/// A cancelled catch-up fails and never reads this stream again, so the
+/// receive the cancel drops loses nothing.
+async fn next_catchup_message(
+    recv: &mut RecvStream,
+    cancel: &AtomicBool,
+) -> Result<SyncMessage, AppError> {
+    unless_cancelled(Some(cancel), recv_sync_message_within(recv, RECV_TIMEOUT))
+        .await
+        .unwrap_or_else(|| {
+            Err(AppError::InvalidOperation(
+                "loro-snapshot catch-up cancelled".to_owned(),
+            ))
+        })
+}
+
 /// Await the next snapshot frame of the catch-up.
 ///
 /// Bounded per message, not per catch-up: the responder exports and sends one
@@ -517,8 +544,11 @@ async fn sweep_after_catchup(
 /// longer than `RECV_TIMEOUT` in total while never being silent for that long.
 /// QUIC contributes no clock here, so without this an export that dies between
 /// spaces leaves the caller awaiting a frame that will never come, forever.
-async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, bool), AppError> {
-    match recv_sync_message_within(recv, RECV_TIMEOUT).await? {
+async fn next_snapshot_frame(
+    recv: &mut RecvStream,
+    cancel: &AtomicBool,
+) -> Result<(LoroSyncMessage, bool), AppError> {
+    match next_catchup_message(recv, cancel).await? {
         SyncMessage::LoroSync { msg, is_last } => Ok((msg, is_last)),
         other => Err(AppError::InvalidOperation(format!(
             "loro-snapshot catch-up: expected another LoroSync frame, got {}",
@@ -565,6 +595,7 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 #[allow(clippy::too_many_arguments)]
 async fn receive_loro_snapshot_catchup(
     recv: &mut RecvStream,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -576,6 +607,7 @@ async fn receive_loro_snapshot_catchup(
     let mut merged = MergedSoFar::default();
     let outcome = merge_snapshot_catchup(
         recv,
+        cancel,
         pool,
         materializer,
         event_sink,
@@ -619,6 +651,7 @@ struct MergedSoFar {
 #[allow(clippy::too_many_arguments)]
 async fn merge_snapshot_catchup(
     recv: &mut RecvStream,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -667,7 +700,7 @@ async fn merge_snapshot_catchup(
         if is_last {
             break;
         }
-        (loro_msg, is_last) = next_snapshot_frame(recv).await?;
+        (loro_msg, is_last) = next_snapshot_frame(recv, cancel).await?;
     }
     sweep_after_catchup(
         pool,

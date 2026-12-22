@@ -321,3 +321,109 @@ async fn dispatch_restore_descendants_parse_failure_bumps_divergence_metric() {
         "malformed root payload must bump descendant_fanout_dropped exactly once",
     );
 }
+
+/// The search and link repair a restore owes each block it un-deleted, as
+/// `(block_id, task_kind)` rows of the retry queue.
+async fn owed_repairs(pool: &SqlitePool) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT block_id, task_kind FROM materializer_retry_queue ORDER BY block_id, task_kind",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+async fn append_restore_of_the_page(pool: &SqlitePool) -> std::sync::Arc<OpRecord> {
+    append_restore_of(pool, PAGE_ID).await
+}
+
+async fn append_restore_of(pool: &SqlitePool, block_id: &str) -> std::sync::Arc<OpRecord> {
+    let payload = OpPayload::RestoreBlock(agaric_store::op::RestoreBlockPayload {
+        block_id: BlockId::from_trusted(block_id),
+        deleted_at_ref: DELETED_AT,
+    });
+    std::sync::Arc::new(
+        agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
+            .await
+            .unwrap(),
+    )
+}
+
+/// The repair of the cohort runs after the restore commits. A kill between
+/// the two leaves what this test commits, and the sweeper has only the retry
+/// queue to go on: boot fans out again for the seed alone.
+#[tokio::test]
+async fn a_committed_restore_owes_every_restored_block_its_search_and_link_repair() {
+    let (pool, _dir) = fresh_pool().await;
+    seed_deleted_subtree(&pool).await;
+    let state = fresh_loro_state();
+    seed_engine_with_deleted_subtree(&state);
+    let record = append_restore_of_the_page(&pool).await;
+
+    let mut tx = agaric_store::db::begin_immediate_logged(&pool, "test_restore")
+        .await
+        .unwrap();
+    crate::materializer::apply_op_projected(&mut tx, &record, &state, true)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    let owed: Vec<(String, String)> = [CHILD_1, CHILD_2, CHILD_3, PAGE_ID]
+        .iter()
+        .flat_map(|id| {
+            ["ReindexBlockLinks", "UpdateFtsBlock"].map(|kind| ((*id).to_owned(), kind.to_owned()))
+        })
+        .collect();
+    assert_eq!(owed_repairs(&pool).await, owed);
+}
+
+/// Once the repair has run, nothing is owed: a row left behind would have the
+/// sweeper index the whole cohort a second time. Restoring a child brings its
+/// page back with it, as an ancestor rather than a cohort member.
+#[tokio::test]
+async fn a_restore_whose_repair_ran_owes_nothing() {
+    for restored in [PAGE_ID, CHILD_1] {
+        let (pool, _dir) = fresh_pool().await;
+        seed_deleted_subtree(&pool).await;
+        let state = fresh_loro_state();
+        seed_engine_with_deleted_subtree(&state);
+        let record = append_restore_of(&pool, restored).await;
+
+        super::apply_op(&pool, &record, &state).await.unwrap();
+
+        assert_eq!(owed_repairs(&pool).await, Vec::new(), "{restored}");
+        let indexed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(indexed, 4, "{restored}");
+    }
+}
+
+/// A repair that fails keeps what it owes, for the sweeper: each half its
+/// own, with the table only that half writes gone.
+#[tokio::test]
+async fn a_restore_whose_repair_failed_still_owes_it() {
+    for (table, kind) in [
+        ("fts_blocks", "UpdateFtsBlock"),
+        ("page_link_cache", "ReindexBlockLinks"),
+    ] {
+        let (pool, _dir) = fresh_pool().await;
+        seed_deleted_subtree(&pool).await;
+        let state = fresh_loro_state();
+        seed_engine_with_deleted_subtree(&state);
+        let record = append_restore_of_the_page(&pool).await;
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE {table}")))
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        super::apply_op(&pool, &record, &state).await.unwrap();
+
+        let owed: Vec<(String, String)> = [CHILD_1, CHILD_2, CHILD_3, PAGE_ID]
+            .iter()
+            .map(|id| ((*id).to_owned(), kind.to_owned()))
+            .collect();
+        assert_eq!(owed_repairs(&pool).await, owed, "without {table}");
+    }
+}

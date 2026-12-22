@@ -672,6 +672,8 @@ async fn recovery_restores_attachment_rows_from_the_engine_5608() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reproject_blocks_from_engine_no_snapshots_is_noop_2504() {
     let (pool, _dir) = test_pool().await;
+    // An empty snapshot column holds nothing to reproject either.
+    insert_snapshot(&pool, "SPACE-EMPTY", Vec::new()).await;
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
     assert!(
         !fired,
@@ -679,13 +681,13 @@ async fn reproject_blocks_from_engine_no_snapshots_is_noop_2504() {
     );
 }
 
-/// This pass rebuilds SQL from the snapshots, which lack what the
-/// `loro_doc_delta` rows hold, and leaves the ops past them to boot
-/// replay. So it clears the marker that would have boot build the engines
-/// from those rows and replay nothing. With no snapshot it rebuilds
-/// nothing, and leaves the marker alone.
+/// On a vault that boots from its saved rows, a space whose `loro_doc_delta`
+/// rows leave changes pending sends this pass, as it sends boot, to the
+/// snapshots alone: it rebuilds SQL from them and clears the marker, so that
+/// boot replays the op log past them. With nothing saved it rebuilds nothing,
+/// and leaves the marker alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_engine_reprojection_sends_the_boot_through_the_replay_6521() {
+async fn an_engine_reprojection_of_pending_rows_sends_the_boot_through_the_replay_6521() {
     let (pool, _dir) = test_pool().await;
     agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
         .await
@@ -703,8 +705,19 @@ async fn an_engine_reprojection_sends_the_boot_through_the_replay_6521() {
         .apply_create_block("PAGE6521", "page", "a page", None, 0)
         .unwrap();
     insert_snapshot(&pool, "SPACE6521", engine.export_snapshot().unwrap()).await;
+    // A write no row holds, then one whose row depends on it.
+    engine
+        .apply_create_block("UNSAVED6521", "page", "in no row", None, 1)
+        .unwrap();
+    insert_delta_of(&pool, "SPACE6521", &mut engine, |engine| {
+        engine
+            .apply_create_block("PENDING6521", "page", "in a row", None, 2)
+            .unwrap();
+    })
+    .await;
 
     assert!(reproject_blocks_from_engine(&pool).await.unwrap());
+    assert_eq!(block_ids(&pool).await, ["PAGE6521"]);
     assert!(
         !agaric_engine::loro::delta::boots_from_saved_rows(&pool)
             .await
@@ -1149,6 +1162,17 @@ async fn primary_rows(pool: &SqlitePool) -> std::collections::BTreeMap<&'static 
 /// stamps a block's `space_id` only into a registered space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lost_blocks_table_comes_back_with_its_spaces_7457() {
+    a_vault_written_through_the_commands_comes_back(true).await;
+}
+
+/// The same from a vault no snapshot pass has saved yet: its engines are the
+/// `loro_doc_delta` rows its writes left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_comes_back_with_its_spaces_before_any_snapshot() {
+    a_vault_written_through_the_commands_comes_back(false).await;
+}
+
+async fn a_vault_written_through_the_commands_comes_back(snapshots: bool) {
     use crate::commands::tests::common::{DEV, settle};
     use crate::materializer::Materializer;
 
@@ -1250,7 +1274,14 @@ async fn a_lost_blocks_table_comes_back_with_its_spaces_7457() {
             .unwrap();
     }
     settle(&mat).await;
-    agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
+    if snapshots {
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
+    } else {
+        // As boot recovery leaves a vault whose every op is applied.
+        agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
+            .await
+            .unwrap();
+    }
     let before = primary_rows(&pool).await;
     assert_eq!(
         before["spaces"].len(),
@@ -1307,10 +1338,250 @@ async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
         .execute(&pool)
         .await
         .unwrap();
+    // A vault older than `loro_doc_delta` (migration 0132) has no rows to count.
+    sqlx::query("DROP TABLE loro_doc_delta")
+        .execute(&pool)
+        .await
+        .unwrap();
+    agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
+        .await
+        .unwrap();
     assert!(
         ensure_blocks_table_exists(&pool).await.unwrap(),
         "with a snapshot, from 0089 on, the table comes back"
     );
+}
+
+/// Save `write`'s engine update as one of `space`'s `loro_doc_delta` rows.
+async fn insert_delta_of(
+    pool: &SqlitePool,
+    space: &str,
+    engine: &mut agaric_engine::loro::engine::LoroEngine,
+    write: impl FnOnce(&mut agaric_engine::loro::engine::LoroEngine),
+) {
+    let ((), delta) = engine.capturing_delta(write).unwrap();
+    agaric_engine::loro::delta::insert_delta(
+        &mut pool.acquire().await.unwrap(),
+        &agaric_store::space::SpaceId::from_trusted(space),
+        &delta.expect("the write added to the engine"),
+    )
+    .await
+    .unwrap();
+}
+
+async fn block_ids(pool: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar("SELECT id FROM blocks ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// A vault that boots from its saved rows comes back from a lost `blocks`
+/// table with what only a `loro_doc_delta` row holds: here a peer's page that a
+/// sync import saved after the last snapshot pass, which no op-log replay
+/// brings back. The marker and the rows stay, so the boot that follows builds
+/// the same engines.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
+    use agaric_engine::loro::engine::LoroEngine;
+
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("vault.db");
+    let pool = init_pool(&db_path).await.unwrap();
+    let mut mine = LoroEngine::with_peer_id("dev-mine").unwrap();
+    mine.apply_create_block("PAGESNAP", "page", "in the snapshot", None, 0)
+        .unwrap();
+    let snapshot = mine.export_snapshot().unwrap();
+    insert_snapshot(&pool, "SPACESNAP", snapshot.clone()).await;
+    let mut peer = LoroEngine::with_peer_id("dev-peer").unwrap();
+    peer.import(&snapshot).unwrap();
+    insert_delta_of(&pool, "SPACESNAP", &mut peer, |peer| {
+        peer.apply_create_block("PAGEPEER", "page", "a peer's page", None, 1)
+            .unwrap();
+    })
+    .await;
+    agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
+        .await
+        .unwrap();
+    sqlx::query("DROP TABLE blocks")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    let pool = init_pool(&db_path).await.unwrap();
+    assert_eq!(block_ids(&pool).await, ["PAGEPEER", "PAGESNAP"]);
+    assert!(
+        agaric_engine::loro::delta::boots_from_saved_rows(&pool)
+            .await
+            .unwrap(),
+        "SQL was rebuilt from the rows boot builds its engines from, so it need replay nothing"
+    );
+    let registry = agaric_engine::loro::registry::LoroEngineRegistry::new();
+    agaric_engine::loro::snapshot::rehydrate_registry(&pool, &registry, "dev-mine")
+        .await
+        .unwrap();
+    assert_eq!(
+        registry.spaces_containing("PAGEPEER"),
+        [agaric_store::space::SpaceId::from_trusted("SPACESNAP")],
+        "the boot after the recovery still has the peer's page"
+    );
+}
+
+/// A space no snapshot pass has saved is its `loro_doc_delta` rows alone. A
+/// vault that boots from its saved rows rebuilds a lost `blocks` table from
+/// them; one that does not is refused, since its boot would delete the rows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_comes_back_from_delta_rows_alone() {
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("vault.db");
+    let pool = init_pool(&db_path).await.unwrap();
+    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-mine").unwrap();
+    insert_delta_of(&pool, "SPACEROWS", &mut engine, |engine| {
+        engine
+            .apply_create_block("PAGEROWS", "page", "in a row", None, 0)
+            .unwrap();
+    })
+    .await;
+    sqlx::query("DROP TABLE blocks")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let no_marker = ensure_blocks_table_exists(&pool).await.unwrap_err();
+    assert!(
+        no_marker.to_string().contains("1.0.10"),
+        "rows boot does not read: {no_marker}"
+    );
+
+    agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
+        .await
+        .unwrap();
+    pool.close().await;
+    let reopened = init_pool(&db_path).await;
+    let pool = reopened.expect("rows boot reads rebuild the table");
+    assert_eq!(block_ids(&pool).await, ["PAGEROWS"]);
+}
+
+/// A sync import reaches the engine before its projection commits. A kill
+/// there leaves the blob in `loro_sync_inbox`, and a local write made on top
+/// of the import leaves a `loro_doc_delta` row that depends on it. After a
+/// `blocks` table lost in that state is rebuilt, the boot that follows brings
+/// back what the rebuild could not read: the peer's block and the local one
+/// both have their text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() {
+    use crate::commands::tests::common::{DEV, settle};
+    use crate::materializer::Materializer;
+    use agaric_engine::loro::delta::set_boots_from_saved_rows;
+
+    const FROM_PEER: &str = "01HZ00000000000000007581PR";
+
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("vault.db");
+    let pool = init_pool(&db_path).await.unwrap();
+    let mat = Materializer::new(pool.clone());
+    crate::spaces::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+    let page = crate::commands::create_page_in_space_inner(
+        &pool,
+        DEV,
+        &mat,
+        None,
+        "a page".into(),
+        crate::spaces::SPACE_PERSONAL_ULID.into(),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    let registry = &mat.loro_state().registry;
+    agaric_engine::loro::snapshot::save_all_engines(&pool, registry).await;
+    // As boot recovery leaves a vault whose every op is applied.
+    set_boots_from_saved_rows(&pool, true).await.unwrap();
+
+    let personal = agaric_store::space::SpaceId::from_trusted(crate::spaces::SPACE_PERSONAL_ULID);
+    let (snapshot, before_the_peer) = registry
+        .with_engine(&personal, DEV, |engine| {
+            (engine.export_snapshot().unwrap(), engine.version_vector())
+        })
+        .unwrap();
+    let mut peer = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-peer").unwrap();
+    peer.import(&snapshot).unwrap();
+    peer.apply_create_block(
+        FROM_PEER,
+        "content",
+        "a peer's text",
+        Some(page.as_str()),
+        0,
+    )
+    .unwrap();
+    let blob = peer.export_update_since(&before_the_peer).unwrap();
+    // The import's write-ahead row, then the import, and a kill before its
+    // projection commits.
+    sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
+        .bind(personal.as_str())
+        .bind(&blob)
+        .execute(&pool)
+        .await
+        .unwrap();
+    registry
+        .with_engine(&personal, DEV, |engine| engine.import(&blob))
+        .unwrap()
+        .unwrap();
+    let local = crate::commands::create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "written after the import".into(),
+        Some(page.clone()),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+    mat.settle_background().await.unwrap();
+
+    sqlx::query("DROP TABLE blocks")
+        .execute(&pool)
+        .await
+        .unwrap();
+    mat.shutdown();
+    pool.close().await;
+
+    let pool = init_pool(&db_path).await.unwrap();
+    let mat = Materializer::new(pool.clone());
+    let registry = &mat.loro_state().registry;
+    agaric_engine::loro::snapshot::rehydrate_registry(&pool, registry, DEV)
+        .await
+        .unwrap();
+    agaric_sync::recovery::reset_recovery_guard();
+    let report = agaric_sync::recovery::recover_at_boot(&pool, DEV, &mat, registry)
+        .await
+        .unwrap();
+    assert_eq!(report.replay_errors, Vec::<String>::new());
+    settle(&mat).await;
+
+    let mut children: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL")
+            .bind(page.as_str())
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    children.sort();
+    let mut expected = vec![
+        (FROM_PEER.to_owned(), "a peer's text".to_owned()),
+        (
+            local.as_str().to_owned(),
+            "written after the import".to_owned(),
+        ),
+    ];
+    expected.sort();
+    assert_eq!(
+        children, expected,
+        "the peer's block and the local one, each with its text"
+    );
+    mat.shutdown();
 }
 
 /// A Personal doc saved before Personal's block joined it still comes back

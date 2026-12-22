@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Démarrage d’Agaric…',
   'boot.failedToStart': 'Échec du démarrage',
+  'boot.preparingNotes':
+    'Préparation de vos notes… Après une mise à jour, cela peut prendre quelques minutes. Gardez Agaric ouvert.',
   'boot.recoveredDrafts_one': '{{count}} brouillon non enregistré récupéré',
   'boot.recoveredDrafts_other': '{{count}} brouillons non enregistrés récupérés',
   'boot.showDetailsButton': 'Afficher les détails',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     '{{count}} modification provenant d’un autre appareil n’a pas pu être appliquée. Elle a été conservée, pas perdue.',
   'boot.syncQuarantinedBody_other':
     '{{count}} modifications provenant d’un autre appareil n’ont pas pu être appliquées. Elles ont été conservées, pas perdues.',
+  'boot.restoreGivenUp':
+    'L’instantané n’a pas été restauré, et vos notes sont telles qu’elles étaient. Ce qui l’a empêché\u00A0: {{reason}}. L’instantané\u00A0: {{snapshot}}',
   'boot.spacesLoadFailed':
     'Impossible de charger vos espaces. Vérifiez votre connexion et réessayez.',
   'sidebar.pages': 'Pages',
@@ -84,6 +88,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Supprimer l’espace '{{name}}'\u00A0?",
   'space.deleteConfirmDescription':
     'Cet espace doit déjà être vide. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} élément de la Corbeille de cet espace ne pourra plus être restauré. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} éléments de la Corbeille de cet espace ne pourront plus être restaurés. Cette action est irréversible.',
   'space.deleteFailed': 'Échec de la suppression de l’espace',
   'space.renameFailed': 'Échec du renommage de l’espace',
   'space.accentFailed': 'Échec de la mise à jour de la couleur d’accentuation',

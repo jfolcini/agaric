@@ -169,12 +169,30 @@ async fn refuse_vault_too_old_to_upgrade(
     if schema >= OLDEST_UPGRADABLE_SCHEMA {
         return Ok(());
     }
-    Err(agaric_core::error::AppError::InvalidOperation(format!(
+    Err(agaric_core::error::AppError::InvalidOperation(
+        vault_too_old_refusal(schema, cfg!(mobile)),
+    ))
+}
+
+/// What [`refuse_vault_too_old_to_upgrade`] tells the person. On a phone the
+/// desktop's fix cannot be followed: Android installs no older version over a
+/// newer one, and removing the app deletes the vault.
+fn vault_too_old_refusal(schema: i64, on_a_phone: bool) -> String {
+    let what_to_do = if on_a_phone {
+        "A phone cannot go back to Agaric 0.5.0 to upgrade it. If this phone is paired with \
+         another device that has your notes, uninstall Agaric, install it again and pair the \
+         two again: the notes come back from the other device, without what this phone had \
+         not synced. If this phone was never paired, do not uninstall Agaric or clear its \
+         storage: either deletes your notes."
+    } else {
+        "Open the vault once with Agaric 0.5.0, then update again."
+    };
+    format!(
         "This vault's database is at version {schema}: it was last opened by Agaric 0.4.0 or \
          older, or by an update to 0.5.0 that did not finish. This version of Agaric cannot \
-         upgrade it without losing its properties, tags and attachments. Open the vault once \
-         with Agaric 0.5.0, then update again. The vault was not changed."
-    )))
+         upgrade it without losing its properties, tags and attachments. {what_to_do} The \
+         vault was not changed."
+    )
 }
 
 /// Pre-migration backups kept beside the vault: the first one of the update
@@ -186,6 +204,29 @@ const MAX_KEPT_BACKUPS: usize = 3;
 fn backup_prefix(db_path: &Path) -> String {
     let db_name = db_path.file_name().unwrap_or_default().to_string_lossy();
     format!("{db_name}.pre-migration-")
+}
+
+/// The file names of the copies of the vault beside `db_path` that can be put
+/// back in its place: its pre-migration backups and its daily snapshots,
+/// sorted by name.
+///
+/// # Errors
+///
+/// The vault's folder cannot be read.
+pub fn vault_copy_names(db_path: &Path) -> std::io::Result<Vec<String>> {
+    let prefixes = [
+        backup_prefix(db_path),
+        super::daily_snapshot::name_prefix(db_path),
+    ];
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(db_path.parent().unwrap_or(Path::new("")))? {
+        let name = entry?.file_name().to_string_lossy().into_owned();
+        if prefixes.iter().any(|prefix| name.starts_with(prefix)) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// Where the backup taken at `taken_secs` before an update to schema
@@ -844,6 +885,65 @@ mod tests {
         assert!(
             !dir.path().join("notes.db.pre-migration.partial").exists(),
             "the copy was renamed into place"
+        );
+    }
+
+    #[test]
+    fn a_phone_is_told_what_a_phone_can_do_with_a_vault_too_old() {
+        let phone = vault_too_old_refusal(47, true);
+        assert!(phone.contains("database is at version 47"), "{phone}");
+        assert!(
+            phone.contains("uninstall Agaric, install it again and pair the two again"),
+            "{phone}"
+        );
+        assert!(
+            phone.contains(
+                "If this phone was never paired, do not uninstall Agaric or clear its storage: \
+                 either deletes your notes."
+            ),
+            "{phone}"
+        );
+        assert!(
+            !phone.contains("Open the vault once with Agaric 0.5.0"),
+            "a phone cannot install an older version: {phone}"
+        );
+
+        let desktop = vault_too_old_refusal(47, false);
+        assert!(
+            desktop.contains("Open the vault once with Agaric 0.5.0, then update again."),
+            "{desktop}"
+        );
+        assert!(!desktop.contains("uninstall"), "{desktop}");
+    }
+
+    #[test]
+    fn the_copies_of_a_vault_are_its_backups_and_daily_snapshots_by_name() {
+        let dir = TempDir::new().unwrap();
+        let db_path = dir.path().join("notes.db");
+        for name in [
+            "notes.db",
+            "notes.db-wal",
+            "notes.db.pre-migration.partial",
+            "notes.db.pre-restore-1766400000",
+            "notes.db.pre-migration-1766400000-to-141",
+            "notes.db.daily-2026-12-21",
+            "notes.db.daily-2026-12-20",
+            "other.db.daily-2026-12-21",
+        ] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+
+        assert_eq!(
+            vault_copy_names(&db_path).unwrap(),
+            [
+                "notes.db.daily-2026-12-20",
+                "notes.db.daily-2026-12-21",
+                "notes.db.pre-migration-1766400000-to-141",
+            ]
+        );
+        assert!(
+            vault_copy_names(&dir.path().join("no-such-folder/notes.db")).is_err(),
+            "a folder that cannot be read is an error, not an empty list"
         );
     }
 

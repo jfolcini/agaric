@@ -7,6 +7,8 @@
 export const common: Record<string, string> = {
   'boot.starting': 'Iniciando Agaric…',
   'boot.failedToStart': 'No se ha podido iniciar',
+  'boot.preparingNotes':
+    'Preparando tus notas… Tras una actualización puede tardar unos minutos. Mantén Agaric abierto.',
   'boot.recoveredDrafts_one': 'Se ha recuperado {{count}} borrador sin guardar',
   'boot.recoveredDrafts_other': 'Se han recuperado {{count}} borradores sin guardar',
   'boot.showDetailsButton': 'Mostrar detalles',
@@ -19,6 +21,8 @@ export const common: Record<string, string> = {
     'No se ha podido aplicar {{count}} cambio de otro dispositivo. Se ha conservado, no se ha perdido.',
   'boot.syncQuarantinedBody_other':
     'No se han podido aplicar {{count}} cambios de otro dispositivo. Se han conservado, no se han perdido.',
+  'boot.restoreGivenUp':
+    'La instantánea no se ha restaurado y tus notas están como estaban. Lo que lo ha impedido: {{reason}}. La instantánea: {{snapshot}}',
   'boot.spacesLoadFailed':
     'No se han podido cargar tus espacios. Comprueba la conexión e inténtalo de nuevo.',
   'sidebar.pages': 'Páginas',
@@ -82,6 +86,10 @@ export const common: Record<string, string> = {
   'space.deleteDisabledInfo': 'Por qué no se puede eliminar este espacio',
   'space.deleteConfirmTitle': "¿Eliminar el espacio '{{name}}'?",
   'space.deleteConfirmDescription': 'Este espacio ya debe estar vacío. No se puede deshacer.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} elemento de la Papelera de este espacio ya no se podrá restaurar. No se puede deshacer.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} elementos de la Papelera de este espacio ya no se podrán restaurar. No se puede deshacer.',
   'space.deleteFailed': 'No se ha podido eliminar el espacio',
   'space.renameFailed': 'No se ha podido renombrar el espacio',
   'space.accentFailed': 'No se ha podido actualizar el color de acento',

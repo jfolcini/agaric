@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id FROM blocks          WHERE deleted_at IS NULL            AND (content LIKE '%[[%' OR content LIKE '%((%')",
+  "query": "SELECT id AS \"id!: String\" FROM blocks\n           WHERE parent_id IS ? AND deleted_at IS NULL\n           ORDER BY position ASC, id ASC",
   "describe": {
     "columns": [
       {
-        "name": "id",
+        "name": "id!: String",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false
     ]
   },
-  "hash": "e08a2563c0ffe5bfeda7c41206424e25075e3b823373c384f49168839a13d33b"
+  "hash": "4c3d71a7ff1d2d6d353f82092ec6b32afcf8e3581b49cff5b466fa130d2ef156"
 }

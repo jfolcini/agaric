@@ -24,6 +24,7 @@ import { useSpaceStore } from '@/stores/space'
 // `{ status: 'ok', data }` envelope `unwrap` expects, so a
 // `mockRejectedValueOnce` still surfaces as a rejected IPC.
 const mockedListSpaces = vi.hoisted(() => vi.fn())
+const mockedGetBootFailure = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -33,6 +34,8 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       ...actual.commands,
       listSpaces: (...args: unknown[]) =>
         mockedListSpaces(...args).then((data: unknown) => ({ status: 'ok', data })),
+      getBootFailure: (...args: unknown[]) =>
+        mockedGetBootFailure(...args).then((data: unknown) => ({ status: 'ok', data })),
     },
   }
 })
@@ -50,6 +53,8 @@ beforeEach(() => {
   })
   localStorage.clear()
   vi.clearAllMocks()
+  // A backend that is starting, or has started, has no failure to report.
+  mockedGetBootFailure.mockResolvedValue(null)
 })
 
 describe('useSpaceStore', () => {
@@ -146,17 +151,19 @@ describe('useSpaceStore', () => {
         expect(toast.error).toHaveBeenCalledWith(expect.any(String), { id: 'spaces-load-failed' })
       })
 
-      it('SOFT: a usable prior snapshot (persisted currentSpaceId, empty availableSpaces) also stays ready', async () => {
-        // Rehydrated-but-not-yet-refreshed shape: currentSpaceId came back
-        // from persisted storage but availableSpaces hasn't been fetched
-        // yet this session.
+      it('HARD: a first load that fails with only the saved space id records the hard error, so the app never opens on an empty list', async () => {
+        // What a launch starts from: the id came back from storage and no
+        // list has been fetched yet.
         useSpaceStore.setState({ availableSpaces: [], currentSpaceId: WORK.id })
-        mockedListSpaces.mockRejectedValueOnce(new Error('network down'))
+        const err = new Error('database is locked')
+        mockedListSpaces.mockRejectedValueOnce(err)
 
         await useSpaceStore.getState().refreshAvailableSpaces()
 
-        expect(useSpaceStore.getState().isReady).toBe(true)
-        expect(toast.error).toHaveBeenCalledTimes(1)
+        const state = useSpaceStore.getState()
+        expect(state.lastRefreshOutcome).toEqual({ kind: 'hard-error', error: err })
+        expect(state.currentSpaceId).toBe(WORK.id)
+        expect(toast.error).not.toHaveBeenCalled()
       })
 
       it('HARD: no prior snapshot (empty availableSpaces AND null currentSpaceId) still resolves (never rejects), flips isReady, records a hard-error outcome, and does not toast', async () => {
@@ -223,21 +230,52 @@ describe('useSpaceStore', () => {
         expect(toast.error).not.toHaveBeenCalled()
       })
 
-      it('gives up after 5 seconds, and a fresh install records the hard error boot shows', async () => {
+      it('a backend that keeps starting is waited for, and the spaces load with no toast', async () => {
         vi.useFakeTimers()
-        mockedListSpaces.mockRejectedValue(notManaged)
+        useSpaceStore.setState({ availableSpaces: [], currentSpaceId: WORK.id })
+        for (let refused = 0; refused < 59; refused++) {
+          mockedListSpaces.mockRejectedValueOnce(notManaged)
+        }
+        mockedListSpaces.mockResolvedValueOnce([PERSONAL, WORK])
 
         const refreshing = useSpaceStore.getState().refreshAvailableSpaces()
-        await vi.advanceTimersByTimeAsync(4_999)
+        await vi.advanceTimersByTimeAsync(5_800)
         expect(useSpaceStore.getState().isReady).toBe(false)
-        await vi.advanceTimersByTimeAsync(1)
+        await vi.advanceTimersByTimeAsync(100)
         await refreshing
 
-        expect(mockedListSpaces).toHaveBeenCalledTimes(51)
-        expect(useSpaceStore.getState().lastRefreshOutcome).toEqual({
+        expect(mockedListSpaces).toHaveBeenCalledTimes(60)
+        const state = useSpaceStore.getState()
+        expect(state.availableSpaces).toEqual([PERSONAL, WORK])
+        expect(state.currentSpaceId).toBe(WORK.id)
+        expect(state.isReady).toBe(true)
+        expect(toast.error).not.toHaveBeenCalled()
+      })
+
+      it('a start that failed stops the wait and records why, even with a space saved', async () => {
+        vi.useFakeTimers()
+        useSpaceStore.setState({ availableSpaces: [], currentSpaceId: WORK.id })
+        mockedListSpaces.mockRejectedValue(notManaged)
+        mockedGetBootFailure
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue('Invalid operation: This vault is too old.')
+
+        const refreshing = useSpaceStore.getState().refreshAvailableSpaces()
+        await vi.advanceTimersByTimeAsync(200)
+        // Before `await refreshing`: a wait that never ends fails here, not on a timeout.
+        expect(useSpaceStore.getState().isReady).toBe(true)
+        await refreshing
+
+        expect(mockedListSpaces).toHaveBeenCalledTimes(3)
+        const state = useSpaceStore.getState()
+        expect(state.lastRefreshOutcome).toEqual({
           kind: 'hard-error',
-          error: notManaged,
+          error: new Error('Invalid operation: This vault is too old.'),
         })
+        // The refusal it replaced stays on the error, for the log.
+        expect(state.lastRefreshOutcome).toHaveProperty('error.cause', notManaged)
+        expect(toast.error).not.toHaveBeenCalled()
       })
 
       it('any other error is not asked again', async () => {
@@ -247,7 +285,8 @@ describe('useSpaceStore', () => {
         await useSpaceStore.getState().refreshAvailableSpaces()
 
         expect(mockedListSpaces).toHaveBeenCalledTimes(1)
-        expect(toast.error).toHaveBeenCalledTimes(1)
+        expect(mockedGetBootFailure).not.toHaveBeenCalled()
+        expect(useSpaceStore.getState().lastRefreshOutcome.kind).toBe('hard-error')
       })
     })
 

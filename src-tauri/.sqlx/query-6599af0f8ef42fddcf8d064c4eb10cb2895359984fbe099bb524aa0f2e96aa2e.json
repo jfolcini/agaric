@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id FROM blocks WHERE deleted_at IS NULL AND (content LIKE '%[[%' OR content LIKE '%((%' OR id IN (SELECT source_id FROM block_links))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6599af0f8ef42fddcf8d064c4eb10cb2895359984fbe099bb524aa0f2e96aa2e"
+}

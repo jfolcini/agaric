@@ -23,7 +23,7 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
 import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
-import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
+import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
 import { blobToBase64, extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
@@ -31,6 +31,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { carriesPage, droppedPageId } from '@/lib/page-drag'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { dropDraft } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
@@ -70,22 +71,9 @@ function takesPageLink(content: string): boolean {
  * survives to the next boot, where `flush_all_drafts` replays it as an
  * `edit_block` op — potentially clobbering newer content.
  *
- * But the delete is GATED on the appended op actually committing,
- * mirroring the blur path (`useEditorBlur` Step 5 → `discardDraftFor`).
- * `edit`/`splitBlock` resolve `false` when the backend write failed and the
- * optimistic update was rolled back (they never reject in production). Firing
- * `deleteDraft` unconditionally — concurrently with the un-awaited edit IPC —
- * destroyed BOTH copies of the typed text when that save later failed (store
- * rollback + hard row DELETE, nothing left for boot-time `flush_all_drafts`).
- * On a failed save we therefore RE-SEED the row with the full live markdown
- * we just tried to persist (`changed`) — mirroring the blur path's
- * `failedContent` re-save — because the previous block's own autosave does not
- * run a final save on a programmatic move (it sees `isFocused → false`), so its
- * debounced row may be stale or absent. On `changed === null` no op is appended, so the existing
- * committed content is the canonical record and the row is always safe to
- * delete (a >2 s pause can still have persisted a row for content that ended
- * up unchanged at unmount). Best-effort delete: deleting an absent row is a
- * harmless no-op.
+ * The delete waits for the save's answer, and a failed save keeps the row:
+ * the store has written it with the text that failed (`markUnsaved`), and
+ * `dropDraft` leaves the row of a block whose text is not saved.
  */
 export function persistUnmount(
   re: RovingEditorHandle,
@@ -100,24 +88,9 @@ export function persistUnmount(
   const loaded = re.originalMarkdown
   const base = re.storedMarkdown
   const changed = re.unmount()
-  // Drop the previous block's draft row so it can't resurrect at
-  // boot. Best-effort; deleting an absent row is a harmless no-op.
-  const deletePrevDraft = () => {
-    void commands
-      .deleteDraft(prevId)
-      .then(unwrap)
-      .catch((err: unknown) => {
-        logger.warn(
-          'EditableBlock',
-          'deleteDraft failed during programmatic unmount',
-          { prevId },
-          err,
-        )
-      })
-  }
   if (changed === null) {
     // Unchanged: no op appended → existing committed content is canonical.
-    deletePrevDraft()
+    void dropDraft(prevId)
     return changed
   }
   // Programmatic focus moves (Enter-to-create, auto-mount) are a
@@ -137,8 +110,6 @@ export function persistUnmount(
     rootParentId,
     pageStore,
   })
-  // Defer the delete until the appended op resolves. Keep the row on a
-  // failed save (`ok === false`) so the typed text survives for boot recovery.
   void Promise.resolve(outcome)
     .catch((err: unknown) => {
       // Store actions resolve false rather than reject; treat an escaped
@@ -152,33 +123,7 @@ export function persistUnmount(
       return false as const
     })
     .then((ok) => {
-      if (ok !== false) {
-        deletePrevDraft()
-        return
-      }
-      // Failed save: the appended op rolled back, so `changed` (the
-      // full live markdown captured at unmount) is the ONLY surviving copy.
-      // Unlike the blur path, the previous block's own `useDraftAutosave` does
-      // NOT run a final content save here — it sees `isFocused → false`
-      // (blockId → null), so Effect B's cleanup skips (`blockIdRef === null`).
-      // Its debounced `block_drafts` row can therefore be up to
-      // DRAFT_DEBOUNCE_MS stale, or absent entirely when a continuous typing
-      // run never hit a debounce tick. Merely keeping that row would still lose
-      // the most recent keystrokes (or everything, in the no-row case). Re-seed
-      // the row with `changed` — mirroring the blur path's `failedContent`
-      // re-save (`useDraftAutosave` discardDraftFor) — so boot-time
-      // `flush_all_drafts` recovers the full typed text. Best-effort with the
-      // standard pool_busy retry.
-      void retryOnPoolBusy(() => commands.saveDraft(prevId, changed, null).then(unwrap)).catch(
-        (err: unknown) => {
-          logger.warn(
-            'EditableBlock',
-            'draft re-save after failed programmatic save failed',
-            { prevId },
-            err,
-          )
-        },
-      )
+      if (ok !== false) void dropDraft(prevId)
     })
   return changed
 }
@@ -510,7 +455,13 @@ function EditableBlockInner({
       document
         .querySelector<HTMLElement>(`[data-block-id="${blockId}"] [data-context-trigger="true"]`)
         ?.focus()
-      if (!(await editRef.current(blockId, contentWithoutLink, { merge: false }))) return
+      if (
+        !(await editRef.current(blockId, contentWithoutLink, {
+          merge: false,
+          revertOnFailure: true,
+        }))
+      )
+        return
       const entry = rootParentId === null ? undefined : latestUndoEntry(rootParentId)
       notify.success(t('editor.brokenLinkRemoved'), {
         ...(rootParentId !== null &&

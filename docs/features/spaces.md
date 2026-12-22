@@ -12,7 +12,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   The switcher's rows show the key where there is a keyboard (on a touch device, once a hardware keyboard has been used).
 - **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space.
 - **Manage spaces** in Settings › Spaces, also reached from *Manage spaces…* at the end of the switcher's list.
-  There you create a space (a name and an accent colour), rename it inline, or change its colour (emerald, blue, violet, amber, rose, slate).
+  There you create a space (a name and an accent colour), rename it inline (Enter or leaving the field saves, Escape keeps the old name), or change its colour (emerald, blue, violet, amber, rose, slate).
   A space's name and colour reach your other devices, *Personal* and *Work* included.
 - **Choose the space Agaric opens in**: *Open on launch* in Settings › Spaces, either *Last used* (the default) or one space.
   It is per device, like the active space.
@@ -22,6 +22,9 @@ Every page belongs to exactly one space, and switching the active space changes 
   Each space has its own; see [Journal](journal-and-agenda.md) and [Templates](views.md#templates), which lists the variables a template can use.
 - **Delete a space**, after a confirmation, only when it has no live pages and is not the last space.
   Its saved views are deleted with it and cannot be restored.
+  Neither can the items in its Trash, which is only shown for a live space: the confirmation says how many there are.
+  *Personal* and *Work* are deleted like any other space and stay deleted.
+  One exception: after the deleted space has been purged (90 days), a device that has never synced still brings its own empty *Personal* and *Work*; delete it again.
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).
 - **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space.
   If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; undo brings them back ([Properties](properties.md)).

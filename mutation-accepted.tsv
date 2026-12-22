@@ -159,6 +159,9 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAtt
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
+# undo: `redo` tells `'ok'` and `'dropped'` from the rest and reads no other status, so a retained attempt with another text, or with none, ends the group the same way; the type admits neither
+frontend	src/stores/undo.ts	ObjectLiteral	8	1	return { status: 'retained' }
+frontend	src/stores/undo.ts	StringLiteral	18	1	return { status: 'retained' }
 # picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
 frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
@@ -169,6 +172,8 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1
 frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
 # use-block-swipe-actions: a constant in the dependency list never changes, as an empty list does not
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
+# BootGate StartingText: a constant in the dependency list never changes, as an empty list does not
+frontend	src/components/pages/BootGate.tsx	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
 # paste-into-block: `true` arm: no undo stack is kept for a null page, so the lookup finds nothing, and landPaste returns on a null pageId before it reads the entry; the `false` arm shares this key and is killed by the Undo tests
@@ -206,5 +211,7 @@ frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	sett
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
 frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
+# unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
+frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
 rust	agaric-store/src/derivations.rs	replace Derivation::version -> i64 with 1	match self {

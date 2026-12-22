@@ -1,7 +1,7 @@
 //! Disaster recovery for a vault whose `blocks` table is gone, run by the pool
 //! init around the migration step: `blocks_table` recreates the table empty,
-//! and `engine` reprojects the whole synced state into it from the Loro
-//! snapshots.
+//! and `engine` reprojects the whole synced state into it from the saved Loro
+//! engines.
 
 mod blocks_table;
 mod engine;
