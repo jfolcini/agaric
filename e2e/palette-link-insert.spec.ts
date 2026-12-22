@@ -144,6 +144,9 @@ test.describe('a page link from the quick switcher @search @editor @pages', () =
     await expect(page.getByTestId('block-editor')).toHaveText('')
     await searchLink(page)
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+    await expect(page.getByTestId('sortable-block')).toHaveCount(3)
+    await page.keyboard.press('Escape')
     // Left with nothing written, the new block goes, as it does wherever it is left.
     await expect(page.getByTestId('sortable-block')).toHaveCount(2)
 
