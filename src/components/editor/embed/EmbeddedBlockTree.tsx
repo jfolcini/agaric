@@ -57,7 +57,7 @@ import { parseEmbedToken } from '@/lib/embed-token'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
-import { isClosedTaskState } from '@/lib/task-states'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -142,7 +142,7 @@ function EmbeddedRowList({
   }, [rows, listStyles])
   // Inside the SOURCE page's provider: the tick writes through the store of
   // the page that owns the block, which mirrors it to every view of that page.
-  const { handleToggleTodo } = useBlockProperties()
+  const { handleSetTodo } = useBlockProperties()
 
   return (
     <ul className="embed-tree list-none m-0 p-0" data-testid="embed-tree">
@@ -168,7 +168,7 @@ function EmbeddedRowList({
               properties={blockProperties[row.id]}
               listStyle={listStyles.get(row.id) ?? 'none'}
               listOrdinal={ordinals.get(row.id)}
-              onToggleTodo={handleToggleTodo}
+              onSetTodo={handleSetTodo}
             />
           </li>
         )
@@ -188,7 +188,7 @@ function EmbeddedRow({
   properties,
   listStyle,
   listOrdinal,
-  onToggleTodo,
+  onSetTodo,
 }: {
   row: FlatBlock
   baseAriaLevel: number
@@ -197,7 +197,7 @@ function EmbeddedRow({
   properties: InlineProperty[] | undefined
   listStyle: ListStyle
   listOrdinal: number | undefined
-  onToggleTodo: (blockId: string) => Promise<void>
+  onSetTodo: (blockId: string, state: TodoState) => Promise<void>
 }): React.ReactElement {
   const { t } = useTranslation()
   const resolvers = useBlockResolvers()
@@ -275,7 +275,7 @@ function EmbeddedRow({
         properties={properties}
         listStyle={listStyle}
         listOrdinal={listOrdinal}
-        onToggleTodo={onToggleTodo}
+        onSetTodo={onSetTodo}
       >
         {richContent ?? (
           <span className="block-placeholder text-muted-foreground italic">
@@ -296,14 +296,14 @@ function EmbeddedRowBody({
   properties,
   listStyle,
   listOrdinal,
-  onToggleTodo,
+  onSetTodo,
   children,
 }: {
   row: FlatBlock
   properties: InlineProperty[] | undefined
   listStyle: ListStyle
   listOrdinal: number | undefined
-  onToggleTodo: (blockId: string) => Promise<void>
+  onSetTodo: (blockId: string, state: TodoState) => Promise<void>
   children: React.ReactNode
 }): React.ReactElement {
   const content = row.content ?? ''
@@ -323,7 +323,7 @@ function EmbeddedRowBody({
             blockId={row.id}
             textId={textId}
             todoState={task}
-            onToggleTodo={onToggleTodo}
+            onSetTodo={onSetTodo}
           />
         </div>
       )}

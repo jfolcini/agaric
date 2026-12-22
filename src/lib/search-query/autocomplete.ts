@@ -42,6 +42,7 @@ export type AutocompleteAnchor =
   // Due: / scheduled: bucket-keyword + ISO-date autocomplete.
   | { active: 'due'; query: string; anchor: number }
   | { active: 'scheduled'; query: string; anchor: number }
+  | { active: 'edited'; query: string; anchor: number }
   // Prop:key autocomplete (before `=`); prop:key=value
   // autocomplete (after `=`).
   | { active: 'propKey'; query: string; anchor: number }
@@ -174,6 +175,13 @@ export function detectAutocompleteAnchor(input: string, caret: number): Autocomp
       active: 'due',
       query: slice.slice('due:'.length),
       anchor: start + 'due:'.length,
+    }
+  }
+  if (slice.startsWith('edited:')) {
+    return {
+      active: 'edited',
+      query: slice.slice('edited:'.length),
+      anchor: start + 'edited:'.length,
     }
   }
   return null

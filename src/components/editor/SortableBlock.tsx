@@ -74,7 +74,7 @@ import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { notify } from '@/lib/notify'
-import { isClosedTaskState } from '@/lib/task-states'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
@@ -284,7 +284,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   listeners: DraggableSyntheticListeners
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
-  onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined
@@ -331,7 +331,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     listeners,
     onSelect,
     onToggleCollapse,
-    onToggleTodo,
+    onSetTodo,
     onOpenDatePicker,
     onTogglePriority,
     onShowProperties,
@@ -445,7 +445,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           blockId={blockId}
           textId={textId}
           todoState={todoState}
-          onToggleTodo={onToggleTodo}
+          onSetTodo={onSetTodo}
         />
 
         {/* ── Property edit popover / key rename ────────────────── */}
@@ -609,7 +609,7 @@ function SortableBlockInner({
     onIndent,
     onDedent,
     onToggleCollapse,
-    onToggleTodo,
+    onSetTodo,
     onOpenDatePicker,
     onTogglePriority,
     onShowProperties,
@@ -888,9 +888,11 @@ function SortableBlockInner({
           touchGestureClaimedRef.current = false
         }
         // On a phone a hold on a `((ref))` chip is the peek's: neither
-        // the menu nor the drag starts from it.
-        const chipHold = isPhone && isOnBlockRefChip(e.target)
-        if (!chipHold) handleTouchStart(e)
+        // the menu nor the drag starts from it. A hold on the checkbox opens its own menu.
+        const ownHold =
+          (isPhone && isOnBlockRefChip(e.target)) ||
+          (e.target as Element).closest('.task-marker') !== null
+        if (!ownHold) handleTouchStart(e)
         swipeHandlers.onTouchStart(e)
         // The row is the touch drag activator (dnd-kit TouchSensor: hold, then
         // move), sharing the long-press hook's delay and tolerance — one hold,
@@ -898,7 +900,7 @@ function SortableBlockInner({
         // `attributes` or keyboard listener: a keydown bubbling up from the
         // editor must not start a keyboard drag. Inside the mounted editor a
         // hold is the native text selection, so the drag stays out of it too.
-        if (isTouchDevice && !chipHold && !isInsideEditableText(e.target)) {
+        if (isTouchDevice && !ownHold && !isInsideEditableText(e.target)) {
           listeners?.['onTouchStart']?.(e)
         }
       }}
@@ -967,7 +969,7 @@ function SortableBlockInner({
         listeners={listeners}
         onSelect={onSelect}
         onToggleCollapse={onToggleCollapse}
-        onToggleTodo={onToggleTodo}
+        onSetTodo={onSetTodo}
         onOpenDatePicker={onOpenDatePicker}
         onTogglePriority={onTogglePriority}
         onShowProperties={onShowProperties}

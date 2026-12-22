@@ -22,7 +22,7 @@ test('a block names its handle and its checkbox, links by their titles, edited o
   const text =
     'Use the sidebar to navigate between pages, tags, and search. See Quick Notes for tips.'
   const handle = row.getByRole('button', { name: `Reorder block (drag or use keyboard) ${text}` })
-  const checkbox = row.getByRole('button', { name: `Task: TODO. Click to cycle. ${text}` })
+  const checkbox = row.getByRole('button', { name: `Task: TODO. Click to complete. ${text}` })
   await expect(handle).toHaveCount(1)
   await expect(checkbox).toHaveCount(1)
 

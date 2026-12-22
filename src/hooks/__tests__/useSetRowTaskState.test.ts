@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, makePropertyRow, withOps } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
-import { useTaskStateCycle } from '@/hooks/useTaskStateCycle'
+import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
 import { announce } from '@/lib/announcer'
 
 vi.mock('@tauri-apps/api/core', async () => {
@@ -39,33 +39,33 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('useTaskStateCycle', () => {
-  it('moves a task to the next state in the block cycle', async () => {
+describe('useSetRowTaskState', () => {
+  it('sets the state it is given', async () => {
     const backend = stubBackend()
-    const { result } = renderHook(() => useTaskStateCycle())
+    const { result } = renderHook(() => useSetRowTaskState())
 
-    await result.current('B1', 'TODO')
-    expect(backend.get()).toBe('DOING')
-    await result.current('B1', 'DOING')
+    await result.current('B1', 'DONE')
+
     expect(backend.get()).toBe('DONE')
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Task state: Done')
   })
 
   it('reports a refused write instead of rejecting', async () => {
     const backend = stubBackend(true)
-    const { result } = renderHook(() => useTaskStateCycle())
+    const { result } = renderHook(() => useSetRowTaskState())
 
-    await expect(result.current('B1', 'TODO')).resolves.toBeUndefined()
+    await expect(result.current('B1', 'DONE')).resolves.toBeUndefined()
     expect(backend.get()).toBe('TODO')
     expect(toast.error).toHaveBeenCalledTimes(1)
   })
 
   it('cancels a repeating task once the question is answered', async () => {
     const backend = stubBackend()
-    const { result } = renderHook(() => useTaskStateCycle())
+    const { result } = renderHook(() => useSetRowTaskState())
 
-    const cycled = result.current('B1', 'DONE')
+    const written = result.current('B1', 'CANCELLED')
     await answerRepeatCancel('skip_occurrence')
-    await cycled
+    await written
 
     expect(backend.get()).toBe('CANCELLED')
     expect(announce).toHaveBeenCalledExactlyOnceWith('Task state: Cancelled')
@@ -73,11 +73,11 @@ describe('useTaskStateCycle', () => {
 
   it('says nothing when the question is dismissed, and leaves the task', async () => {
     const backend = stubBackend()
-    const { result } = renderHook(() => useTaskStateCycle())
+    const { result } = renderHook(() => useSetRowTaskState())
 
-    const cycled = result.current('B1', 'DONE')
+    const written = result.current('B1', 'CANCELLED')
     await answerRepeatCancel(null)
-    await cycled
+    await written
 
     expect(backend.get()).toBe('TODO')
     expect(announce).not.toHaveBeenCalled()

@@ -279,7 +279,7 @@ pub enum DatePredicate {
     Between { from: String, to: String },
 }
 
-/// `last-edited:` time-window spec.
+/// `edited:` time-window spec.
 ///
 /// Internally-tagged on `"type"` (PascalCase) so the TS union reads
 /// `{ type: "Rolling", days } | { type: "Range", start, end }
@@ -289,13 +289,14 @@ pub enum DatePredicate {
 /// vocabulary, so no `LastEditedBucket` variant is needed — the parser
 /// maps each chip token to one of these variants:
 ///
-/// | Chip token                | Variant               |
-/// |---------------------------|-----------------------|
-/// | `last-edited:today`       | `Rolling { days: 1 }`  |
-/// | `last-edited:this-week`   | `Rolling { days: 7 }`  |
-/// | `last-edited:this-month`  | `Rolling { days: 30 }` |
-/// | `last-edited:older`       | `OlderThan { days: 30 }` |
-/// | `last-edited:>=YYYY-MM-DD` | `Range { .. }`        |
+/// | Chip token            | Variant                  |
+/// |-----------------------|--------------------------|
+/// | `edited:today`        | `Rolling { days: 1 }`    |
+/// | `edited:this-week`    | `Rolling { days: 7 }`    |
+/// | `edited:this-month`   | `Rolling { days: 30 }`   |
+/// | `edited:older`        | `OlderThan { days: 30 }` |
+/// | `edited:7d`           | `Rolling { days: 7 }`    |
+/// | `edited:>=YYYY-MM-DD` | `Range { .. }`           |
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type")]
 pub enum LastEditedSpec {
@@ -306,7 +307,7 @@ pub enum LastEditedSpec {
     /// Absolute date range (ISO 8601 dates, inclusive on both ends).
     Range { start: String, end: String },
     /// Older than the given rolling N-days window (the inverse of
-    /// `Rolling`). Used by `last-edited:older` chip.
+    /// `Rolling`). Used by the `edited:older` chip.
     OlderThan { days: u32 },
 }
 

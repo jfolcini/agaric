@@ -66,6 +66,16 @@ describe('tokenKey', () => {
     expect(new Set(keys).size).toBe(tokens.length)
   })
 
+  it('keys a date filter on its text', () => {
+    const value = { kind: 'named', name: 'today' } as const
+    const tokens: FilterToken[] = [
+      { kind: 'due', raw: 'today', value, span: [0, 9] },
+      { kind: 'scheduled', raw: 'today', value, span: [10, 25] },
+      { kind: 'edited', raw: '7d', value: { type: 'Rolling', days: 7 }, span: [26, 35] },
+    ]
+    expect(tokens.map(tokenKey)).toEqual(['due:today:0', 'scheduled:today:10', 'edited:7d:26'])
+  })
+
   it('still distinguishes different values at the same kind', () => {
     const a: FilterToken = { kind: 'tag', value: 'a', span: [0, 5] }
     const b: FilterToken = { kind: 'tag', value: 'b', span: [0, 5] }

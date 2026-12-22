@@ -38,7 +38,7 @@ test('/cancelled marks the block CANCELLED and it persists @editor', async ({ pa
   await runSlashCommand(page, 'cancelled', 'CANCELLED — Mark as cancelled')
 
   const marker = blockRow(page, GS1).getByRole('button', {
-    name: 'Task: CANCELLED. Click to cycle.',
+    name: 'Task: CANCELLED. Click to open again.',
   })
   await expect(marker).toBeVisible()
   await expectPersisted(page, PAGE, marker)
@@ -61,7 +61,7 @@ test('/task is a TODO: Enter marks the block, though no command is named Task @e
   await typeSlashCommand(page, 'task')
   await page.keyboard.press('Enter')
 
-  const marker = blockRow(page, GS1).getByRole('button', { name: 'Task: TODO. Click to cycle.' })
+  const marker = blockRow(page, GS1).getByRole('button', { name: 'Task: TODO. Click to complete.' })
   await expect(marker).toBeVisible()
   await expectPersisted(page, PAGE, marker)
 })

@@ -17,6 +17,7 @@ import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { priorityColor } from '@/lib/priority-color'
 import { isUnfit } from '@/lib/property-fit'
 import { formatRepeatLabel } from '@/lib/repeat-utils'
+import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /**
@@ -53,7 +54,7 @@ export interface BlockInlineControlsProps {
   /** See {@link TaskMarkerButton}. */
   textId?: string | undefined
   todoState?: (string | null) | undefined
-  onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }
 
 export interface BlockMetadataRowProps {
@@ -478,7 +479,7 @@ export const BlockInlineControls = React.memo(
     blockId,
     textId,
     todoState,
-    onToggleTodo,
+    onSetTodo,
   }: BlockInlineControlsProps): React.ReactElement | null => {
     const isTouch = useIsTouch()
 
@@ -508,7 +509,7 @@ export const BlockInlineControls = React.memo(
             blockId={blockId}
             textId={textId}
             todoState={task}
-            onToggleTodo={onToggleTodo}
+            onSetTodo={onSetTodo}
           />
         )}
       </div>

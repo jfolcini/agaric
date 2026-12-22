@@ -122,6 +122,7 @@ import {
 import type { AgendaGroup } from '@/lib/agenda-sort'
 import { formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { taskMarkerNameKey } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -194,7 +195,7 @@ describe('AgendaResults', () => {
       ['DONE', 'Ship feature'],
     ] as const) {
       const marker = screen.getByRole('button', {
-        name: `${t('block.taskCycle', { state })} ${text}`,
+        name: `${t(taskMarkerNameKey(state), { state })} ${text}`,
       })
       expect(within(marker).getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeInTheDocument()
     }

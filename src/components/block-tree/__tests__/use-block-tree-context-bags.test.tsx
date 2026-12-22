@@ -28,6 +28,7 @@ function makeParams(
     onMoveDown: vi.fn(),
     onMerge: vi.fn(),
     onToggleTodo: vi.fn(),
+    onSetTodo: vi.fn(),
     onTogglePriority: vi.fn(),
     onToggleCollapse: vi.fn(),
     onShowHistory: vi.fn(),
@@ -105,6 +106,7 @@ describe('useBlockTreeContextBags', () => {
     expect(actions.onMoveDown).toBe(params.onMoveDown)
     expect(actions.onMerge).toBe(params.onMerge)
     expect(actions.onToggleTodo).toBe(params.onToggleTodo)
+    expect(actions.onSetTodo).toBe(params.onSetTodo)
     expect(actions.onTogglePriority).toBe(params.onTogglePriority)
     expect(actions.onToggleCollapse).toBe(params.onToggleCollapse)
     expect(actions.onShowHistory).toBe(params.onShowHistory)

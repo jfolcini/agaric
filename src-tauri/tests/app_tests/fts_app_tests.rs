@@ -1192,7 +1192,7 @@ async fn partitioned_all_filters_populated_executes_cleanly() {
         }],
         excluded_state_filter: vec!["DONE".to_string()],
         excluded_priority_filter: vec!["C".to_string()],
-        // #1320-C — exercise the `last-edited:` projection splice in the
+        // #1320-C — exercise the `edited:` projection splice in the
         // partitioned builder alongside every other filter clause.
         last_edited: Some(agaric_store::filters::primitive::LastEditedSpec::Rolling { days: 7 }),
         tags_match_inline_and_inherited: true,
