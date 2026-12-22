@@ -2470,6 +2470,20 @@ describe('SortableBlock due date chip', () => {
     expect(chip?.className).toContain('text-alert-error-foreground')
   })
 
+  it("does not draw a finished task's past due date as overdue", () => {
+    const { container } = render(
+      <SortableBlock
+        blockId="BLOCK_1"
+        content="hello"
+        isFocused={false}
+        rovingEditor={makeRovingEditor()}
+        todoState="DONE"
+        dueDate="2020-01-01"
+      />,
+    )
+    expect(container.querySelector('.due-date-chip')).toHaveClass('bg-secondary')
+  })
+
   it('renders a future due date as a neutral chip', () => {
     // Use a date far in the future
     const { container } = render(

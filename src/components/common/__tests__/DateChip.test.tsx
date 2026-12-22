@@ -73,12 +73,25 @@ describe('DateChip', () => {
     expect(chipOf(container).querySelector('svg')).toHaveAttribute('fill', 'none')
   })
 
+  it("a closed task's date is neutral and its flag an outline, whatever its day", () => {
+    for (const offset of [-1, 0]) {
+      const { container, unmount } = render(
+        <DateChip kind="due" closed date={dayFromToday(offset)} />,
+      )
+      const chip = chipOf(container)
+      expect(chip.className).toContain('bg-secondary text-secondary-foreground')
+      expect(chip.querySelector('svg')).toHaveAttribute('fill', 'none')
+      unmount()
+    }
+  })
+
   it('a scheduled date is neutral whatever its day', () => {
     for (const offset of [-1, 0, 1]) {
       const { container, unmount } = render(
         <DateChip kind="scheduled" date={dayFromToday(offset)} />,
       )
       expect(chipOf(container)).toHaveClass('bg-secondary', 'text-secondary-foreground')
+      expect(chipOf(container).querySelector('svg')).toHaveAttribute('fill', 'none')
       unmount()
     }
   })

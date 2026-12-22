@@ -23,9 +23,10 @@ The Day view's header works like a page's: the date, the *Blocks | Page* switch,
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.
 
-In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
+In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips; finished and cancelled tasks are left out), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
 A saved day's header also has its bookmark and *Delete* buttons.
 On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
+Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
@@ -81,7 +82,7 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
 - **Task checkbox**: each row carries the block's own checkbox, which steps its state (TODO → DOING → DONE → CANCELLED → no state).
 
-Grouping and sorting are kept per device.
+Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 
 ### Filter dimensions
 
@@ -111,11 +112,13 @@ The occurrences follow the task's repeat rule, its mode and its end ([Repeating 
 
 A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Week view's day headers.
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
+On a finished or cancelled task the due date is neutral, however long past.
 
 ## Inline date editing
 
 The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
 Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
+A task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks
 
@@ -135,7 +138,9 @@ Open it:
 
 Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
+A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.
+Escape, the × and a click outside keep what you typed for the next time you open it; *Cancel* clears it.
 
 ## Reminders
 

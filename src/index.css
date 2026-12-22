@@ -3080,6 +3080,20 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* With `touch-hit-area`, for a control on the line under a row's title: 32 px
+ * down from the control's top edge. Centred, its 44 px covered the title's
+ * bottom, and Chromium gave the control every tap on the title; past 32 px it
+ * covers the next row's title. */
+@utility touch-hit-below {
+  @variant coarse {
+    &::before {
+      top: 0;
+      height: max(32px, 100%);
+      transform: translateX(-50%);
+    }
+  }
+}
+
 /* ── ScrollArea / list scrollbars (WebKitGTK overlap fix) ───────────────
  * Tauri's webviews render an *overlay* scrollbar that floats over the
  * content's right edge — in our long, full-width lists it clips the

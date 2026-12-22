@@ -72,6 +72,7 @@ import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { notify } from '@/lib/notify'
+import { isClosedTaskState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
@@ -353,7 +354,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
   const chevronAtRowEnd = isPhone && depth === 0
-  const isClosedTask = todoState === 'DONE' || todoState === 'CANCELLED'
+  const isClosedTask = isClosedTaskState(todoState)
   const textId = useId()
 
   return (
@@ -498,6 +499,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             blockId={blockId}
             priority={priority}
             onTogglePriority={onTogglePriority}
+            closed={isClosedTask}
             dueDate={dueDate}
             scheduledDate={scheduledDate}
             onOpenDatePicker={onOpenDatePicker}
