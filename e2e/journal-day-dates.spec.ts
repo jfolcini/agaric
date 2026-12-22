@@ -17,6 +17,9 @@ import {
   waitForBoot,
 } from './helpers'
 
+// A Wednesday, so tomorrow is in the same month.
+test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-03-11T12:00:00') }))
+
 async function openDayWithTask(page: Page): Promise<string> {
   await waitForBoot(page)
   const [id] = await seedSearchBlocks(page, [
@@ -72,10 +75,10 @@ test('a task under Today has no chip for today, and its calendar button changes 
 
   await row.hover()
   await row.getByRole('button', { name: /reschedule/i }).click()
-  const field = activePopover(page).getByRole('textbox', { name: 'Type a date' })
-  await field.fill('tomorrow')
-  await expect(activePopover(page).locator('strong')).toHaveText(/^\d{4}-\d\d-\d\d$/)
-  await page.keyboard.press('Enter')
+  await activePopover(page)
+    .locator('[role="gridcell"][data-day="2026-03-12"]')
+    .getByRole('button')
+    .click()
   await expect(row.locator('.due-date-chip')).toHaveText('Tomorrow')
 
   await leaveAndReturn(page)
