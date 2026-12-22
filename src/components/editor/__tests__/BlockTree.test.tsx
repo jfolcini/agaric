@@ -1561,7 +1561,7 @@ describe('BlockTree slash command wiring', () => {
 
     const results = await capturedSearchSlashCommands?.('')
 
-    expect(results).toHaveLength(38)
+    expect(results).toHaveLength(39)
     expect(results?.map((r) => r.id)).toEqual([
       'todo',
       'doing',
@@ -1595,6 +1595,7 @@ describe('BlockTree slash command wiring', () => {
       'divider',
       'turn',
       'duplicate',
+      'move',
       'query',
       // `/embed` sits directly below `/query` and mirrors it.
       'embed',
@@ -1619,7 +1620,7 @@ describe('BlockTree slash command wiring', () => {
       const typed = await capturedSearchSlashCommands?.('voice')
 
       expect(empty?.map((r) => r.id)).not.toContain('voice')
-      expect(empty).toHaveLength(37)
+      expect(empty).toHaveLength(38)
       expect(typed?.map((r) => r.id)).not.toContain('voice')
     } finally {
       removePreference(PREFERENCES.recentCommandsSlash, 'SPACE_TEST')

@@ -120,9 +120,10 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority or deletes them |
+| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority, moves them to another page or deletes them |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
+| Move to another page | *Move to page…* in the block menu, the batch toolbar or `/move`, in block mode. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the batch toolbar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
@@ -135,7 +136,7 @@ Due and scheduled dates are set from the toolbar's *Date* menu, the block menu, 
 
 A parent block folds with its chevron or `Ctrl+.`.
 A heading with content after it folds too: its fold hides everything up to the next heading of the same or a higher level, so a folded H1 hides its H2 sections.
-A folded heading moves, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
+A folded heading moves, also to another page, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
 On a phone a top-level parent's chevron sits at the end of its row.
 A folded bulleted block shows a ring around its bullet instead of a chevron until you point at it, and in block mode each nesting level's guide line drops from its parent's bullet.
@@ -220,9 +221,9 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into* and the task button act on every block the selection touches.
-  `/duplicate`, `/template` and `/meeting` are not offered.
+  `/duplicate`, `/move`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
-  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in*).
+  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Move to page…*).
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.

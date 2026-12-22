@@ -187,7 +187,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       t,
       // Not used by `applyContentEdit`/`readCurrentContent`; structural inserts
       // never open the template picker, query builder, emoji picker, table
-      // picker, property drawer, voice-note recorder or meeting dialog.
+      // picker, property drawer, voice-note recorder, meeting dialog or *Move to page…*.
       openTemplatePicker: async () => {},
       openQueryBuilder: () => {},
       openEmojiPicker: () => {},
@@ -195,6 +195,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       openPropertyDrawer: () => {},
       openVoiceNoteRecorder: () => {},
       openMeetingDialog: () => {},
+      openMoveToPage: () => {},
     })
 
     const onDivider: BlockCommandHandler = (blockId) => {

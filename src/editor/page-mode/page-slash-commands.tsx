@@ -61,7 +61,7 @@ const BlockTablePicker = lazy(() =>
 
 // `meeting` writes its link into a block from the backend, under the page's one
 // document, which would write its own copy of that block back over it.
-const NOT_IN_PAGE_MODE = new Set(['duplicate', 'template', 'meeting'])
+const NOT_IN_PAGE_MODE = new Set(['duplicate', 'move', 'template', 'meeting'])
 
 /** Block mode's menu for `query`, less what page mode does not offer. */
 export function searchPageSlashCommands(query: string): PickerItem[] {
@@ -209,6 +209,7 @@ export function usePageSlashCommands({
       openVoiceNoteRecorder: setVoiceBlockId,
       // Not offered in page mode (`NOT_IN_PAGE_MODE`).
       openMeetingDialog: () => {},
+      openMoveToPage: () => {},
       blockText: blockText(editor, id),
       attachFiles: (files) => attach(id, files),
       clearListStyle: () => clearListStyle(id),

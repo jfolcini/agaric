@@ -53,6 +53,8 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   TagNameWhitespace: 'tags.nameHasWhitespace',
   ReservedTagPageTitle: 'tags.pageTitleReserved',
   TagPageTitleTaken: 'tags.pageTitleTaken',
+  MoveUnderItself: 'errorCode.moveUnderItself',
+  MoveTooDeep: 'errorCode.moveTooDeep',
 }
 
 /** The `(err: <id>)` that ends a message `sanitize_internal_error` wrote. */
