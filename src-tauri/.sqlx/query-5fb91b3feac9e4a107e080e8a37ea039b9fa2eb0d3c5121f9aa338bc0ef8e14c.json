@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO attachment_blobs (content_hash, on_disk_path, size_bytes, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(content_hash) DO UPDATE SET on_disk_path = excluded.on_disk_path, size_bytes   = excluded.size_bytes, created_at   = excluded.created_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5fb91b3feac9e4a107e080e8a37ea039b9fa2eb0d3c5121f9aa338bc0ef8e14c"
+}

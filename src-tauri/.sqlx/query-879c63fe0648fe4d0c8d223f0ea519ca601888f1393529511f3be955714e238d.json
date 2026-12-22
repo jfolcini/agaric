@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE attachment_blobs SET on_disk_path = ?, size_bytes = ? WHERE content_hash = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "879c63fe0648fe4d0c8d223f0ea519ca601888f1393529511f3be955714e238d"
+}
