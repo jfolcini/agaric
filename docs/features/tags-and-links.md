@@ -200,7 +200,8 @@ Incoming links and Outgoing links also carry a **link kind** toggle, All / Page 
 ## Inline query blocks
 
 An `{{query …}}` block shows a live, filtered list inside any page.
-`/query` opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
+`/query`, or typing `{{`, opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
+The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).

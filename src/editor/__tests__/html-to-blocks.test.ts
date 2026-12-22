@@ -157,12 +157,60 @@ describe('htmlBodyToOutline — inline marks', () => {
   })
 })
 
+describe('htmlBodyToOutline — inline content outside a paragraph', () => {
+  it.each([
+    ['a lone link', '<a href="https://example.com">text</a>', ['[text](https://example.com)']],
+    ['a lone mark', '<b>text</b>', ['**text**']],
+    [
+      'a link in loose text',
+      'see <a href="https://example.com">site</a> now',
+      ['see [site](https://example.com) now'],
+    ],
+    [
+      'the space at the edge of a span',
+      '<span>some </span><a href="https://example.com">link</a>',
+      ['some [link](https://example.com)'],
+    ],
+    ['a line break, as in a paragraph', '<div>line1<br>line2</div>', ['line1 line2']],
+    ['text that reads as Markdown', '<div>__init__.py</div>', ['\\_\\_init\\_\\_.py']],
+    ['a run after a paragraph', '<p>a</p><i>b</i> c<p>d</p>', ['a', '_b_ c', 'd']],
+    ['a run before a list', 'see <i>b</i><ul><li>c</li></ul>', ['see _b_', 'c']],
+  ])('keeps %s', (_what, html, contents) => {
+    expect(convert(html).map((block) => block.content)).toEqual(contents)
+  })
+
+  it.each([
+    ['<b><p>a</p><p>b</p></b>', ['a', 'b']],
+    ['<span><i>x</i> y<div>a</div></span>', ['_x_ y', 'a']],
+    ['<header><h2>a</h2>b</header>', ['## a', 'b']],
+    ['a<b><p>b</p></b>c', ['a', 'b', 'c']],
+    ['<span><b><ul><li>a</li><li>b</li></ul></b></span>', ['a', 'b']],
+  ])('finds the blocks a wrapper holds: %s', (html, contents) => {
+    expect(convert(html).map((block) => block.content)).toEqual(contents)
+  })
+
+  it('links the text of every block a link holds, and nothing empty', () => {
+    const html = '<a href="https://example.com">\n<h3>a</h3>\n<p></p>\n<p>b <i>c</i></p>\n</a>'
+    expect(convert(html).map((block) => block.content)).toEqual([
+      '### [a](https://example.com)',
+      '[b _c_](https://example.com)',
+    ])
+  })
+})
+
 describe('security guards', () => {
   it('drops a javascript: link to plain text (de-linked)', () => {
     const blocks = convert('<p>click <a href="javascript:alert(1)">here</a></p>')
     expect(blocks[0]?.content).toBe('click here')
     expect(blocks[0]?.content).not.toContain('javascript:')
     expect(blocks[0]?.content).not.toContain('(')
+  })
+
+  it('drops the scheme of a link outside a paragraph, and of one holding blocks', () => {
+    expect(convert('<a href="javascript:alert(1)">x</a>')).toEqual([{ content: 'x', depth: 0 }])
+    expect(convert('<a href="javascript:alert(1)"><p>x</p></a>')).toEqual([
+      { content: 'x', depth: 0 },
+    ])
   })
 
   it('drops a data: link to plain text', () => {
