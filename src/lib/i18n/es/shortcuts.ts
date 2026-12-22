@@ -241,7 +241,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.paletteOpenInNewTab': 'Abrir el resultado en una pestaña nueva',
   'keyboard.paletteRunNthRow': 'Ejecutar el enésimo resultado',
   'keyboard.condition.inPalette': 'En la paleta de comandos',
-  'keyboard.condition.paletteEmptyQuery': 'En la paleta de comandos, antes de escribir',
+  'keyboard.condition.paletteEmptyQuery': 'En los comandos de la paleta, antes de escribir',
   'keyboard.category.suggestionPopup': 'Ventana de sugerencias',
   'keyboard.suggestionClose': 'Cerrar la ventana',
   'keyboard.suggestionPassSpace': 'Insertar un espacio en la consulta',

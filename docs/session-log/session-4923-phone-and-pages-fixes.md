@@ -10,6 +10,7 @@ A batch of checked defects with no issue: find in page, the editor toolbar's men
 - **A page row reacted only on its middle 20 px.** The title button now fills the row; nested rows get 44 px on touch.
 - **Ctrl/Shift+click on a page's title opened it**, where the docs say it selects.
 - **Holding a page row moved the list**: the checkboxes made each row taller, and the batch bar pushed the list down.
+- **A digit typed first in the palette ran a row**, so a page named "2026 …" could not be searched by its start. Number keys now run a row in the command list only.
 
 ## Decisions and traps
 
@@ -24,3 +25,4 @@ A batch of checked defects with no issue: find in page, the editor toolbar's men
 - `toolbar-controls.spec.ts` and `phone-toolbar.spec.ts`: the editor not focused after More, Format, Turn into, Date and the table grid.
 - `pages-list-controls.spec.ts`: a click 2 px inside a row opens nothing; the held row moves from y 351 to 565. With the `touchend` line out, the short-screen test fails on Trash's dialog.
 - `phone-touch-targets.spec.ts`: page rows under 44 px; `pages-browser-happy-paths.spec.ts`: no selection bar, on the bridge.
+- `palette-keys.spec.ts`: "2026" typed on opening closes the palette.
