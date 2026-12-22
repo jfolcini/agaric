@@ -1079,11 +1079,22 @@ describe('BlockListItem — one task row (#7040)', () => {
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
   })
 
-  it('a due date still shown keeps the calendar for touch: it would move the due date', () => {
-    const { container } = renderTask({ scheduledDate: '2099-08-01', headingDate: '2099-08-01' })
+  it('moves the scheduled date its heading says, beside a due date still shown (#7590)', async () => {
+    mockGetBlock.mockResolvedValue({
+      status: 'ok',
+      data: { id: 'BLOCK1', due_date: '2099-08-09', scheduled_date: '2099-08-01' },
+    })
+    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
+    const { container } = renderTask({ headingDate: '2099-08-01' })
     expect(container.querySelector('[data-date-kind="scheduled"]')).toBeNull()
     expect(container.querySelector('[data-date-kind="due"]')).toBeInTheDocument()
-    expect(screen.getByTestId('reschedule-btn')).toHaveClass('not-coarse:hidden')
+    const calendar = screen.getByTestId('reschedule-btn')
+    expect(calendar).not.toHaveClass('not-coarse:hidden')
+    await userEvent.setup().click(calendar)
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
+    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
+    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
+    expect(mockSetDueDate).not.toHaveBeenCalled()
   })
 
   it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {

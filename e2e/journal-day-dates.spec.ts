@@ -85,6 +85,32 @@ test('a task under Today has no chip for today, and its calendar button changes 
   await expect(row.locator('.due-date-chip')).toHaveText('Tomorrow')
 })
 
+test('the calendar button of a task planned for today moves that date, not its later due date @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [{ content: 'Paint the fence', todo: 'TODO', due: 2, scheduled: 0 }])
+  await leaveAndReturn(page)
+  const row = page
+    .getByTestId('due-panel')
+    .getByTestId('due-panel-item')
+    .filter({ hasText: 'Paint the fence' })
+  await expect(row.locator('.due-date-chip')).toHaveText('Friday')
+  await expect(row.locator('.scheduled-chip')).toHaveCount(0)
+
+  await row.hover()
+  await row.getByRole('button', { name: /reschedule/i }).click()
+  await activePopover(page)
+    .locator('[role="gridcell"][data-day="2026-03-12"]')
+    .getByRole('button')
+    .click()
+  await expect(row.locator('.scheduled-chip')).toHaveText('Tomorrow')
+
+  await leaveAndReturn(page)
+  await expect(row.locator('.scheduled-chip')).toHaveText('Tomorrow')
+  await expect(row.locator('.due-date-chip')).toHaveText('Friday')
+})
+
 for (const [where, viewport] of [
   ['beside the notes', { width: 1440, height: 900 }],
   ['on a phone', { width: 400, height: 900 }],

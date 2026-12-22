@@ -375,6 +375,19 @@ export interface BlockListItemProps {
   dataIndex?: number
 }
 
+/**
+ * Which of the row's dates its calendar replaces: the heading's, which has no
+ * chip here, before the due and the scheduled one.
+ */
+function calendarDateOf(
+  dueDate: string | null | undefined,
+  scheduledDate: string | null | undefined,
+  headingDate: string | undefined,
+): string | null | undefined {
+  if (headingDate && [dueDate, scheduledDate].includes(headingDate)) return headingDate
+  return dueDate || scheduledDate
+}
+
 function BlockListItemInner({
   content,
   contentMaxLength: _contentMaxLength = 120,
@@ -452,8 +465,7 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  // The date `reschedule` replaces: with no chip of its own, the calendar edits it.
-  const calendarDate = dueDate || scheduledDate
+  const calendarDate = calendarDateOf(dueDate, scheduledDate, headingDate)
   const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
@@ -465,7 +477,7 @@ function BlockListItemInner({
       return
     }
     try {
-      await reschedule(id, dateStr)
+      await reschedule(id, dateStr, headingDate)
       notify.success(t('journal.rescheduled', { date: dateStr }))
       onDateChanged?.()
     } catch (err) {
@@ -568,7 +580,7 @@ function BlockListItemInner({
       />
 
       {/* Reschedule button: on touch for every row that drags with a mouse; on a
-          task with no chip to edit, for a mouse and the Agenda too.
+          task with a date no chip shows, or none, for a mouse and the Agenda too.
           Before the page name, so a hidden one leaves the names aligned. */}
       {rowBlockId && (blockId || calendarOnly) && (
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>

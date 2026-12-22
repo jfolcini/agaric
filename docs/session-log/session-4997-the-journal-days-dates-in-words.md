@@ -5,7 +5,7 @@ PR 3 of #7590, the last of its four, on top of #7633.
 ## What changed
 
 - A date chip says how near its day is: "9d ago", "Yesterday", "Today", "Tomorrow", a weekday, then "Dec 2". The full date is in its tooltip and its name. The "(9d overdue)" and "(9d ago)" notes are gone.
-- On today's journal page a block's chip for today shows only while the block has focus, in both views. A row under *Today* has none, and its calendar button changes the date.
+- On today's journal page a block's chip for today shows only while the block has focus, in both views. A row under *Today* has none, and its calendar button changes the date it leaves out. Before, it moved the due date of a task that is scheduled today and due later.
 - The arrow before a page's name in a task row is gone.
 
 ## Decisions

@@ -8,9 +8,7 @@
  *
  * Pairs with usePropertySave and useBatchAttachments. `reschedule()`
  * owns the "decide due vs scheduled, then setX" decision for
- * `BlockListItem` and `RescheduleDropZone`: it calls `getBlock(blockId)` to
- * inspect `due_date`/`scheduled_date`, then dispatches to the appropriate
- * setter, defaulting to setDueDate when `getBlock` fails.
+ * `BlockListItem` and `RescheduleDropZone`.
  */
 
 import { useCallback } from 'react'
@@ -20,12 +18,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
-export type RescheduleField = 'due_date' | 'scheduled_date'
-
-export interface RescheduleResult {
-  /** Which date field was actually written. Callers can use this to render the right confirmation copy. */
-  field: RescheduleField
-}
+type RescheduleField = 'due_date' | 'scheduled_date'
 
 export interface UseBlockRescheduleReturn {
   /** Set or clear (date=null) the due_date property for a block. Throws on failure (callers should handle). */
@@ -33,21 +26,15 @@ export interface UseBlockRescheduleReturn {
   /** Set or clear (date=null) the scheduled_date property for a block. Throws on failure. */
   setScheduledDate: (blockId: string, date: string | null) => Promise<void>
   /**
-   * Reschedule a block to `date`, picking the field based on the
-   * block's current shape:
+   * Move a block to `date`. `from` is the day it stood under: the dates that
+   * equal it move, both when both do, or the block would stay on that day.
+   * Without one, or with no date on it, the scheduled date moves when it is
+   * the only one, else the due date; also when `getBlock` fails.
    *
-   *   - if the block has `scheduled_date` set AND `due_date` unset →
-   *     write `scheduled_date`;
-   *   - otherwise → write `due_date`.
-   *
-   * On `getBlock` failure (block not found, IPC drop, …) the lookup
-   * is logged at `warn` level and we fall back to `due_date`. The
-   * returned `field` reflects the field actually written so callers
-   * can branch their toast / announce copy. On success the written
-   * field is patched into every mounted page store that owns the block.
-   * Throws if the underlying setter fails, leaving those stores untouched.
+   * Each written field is patched into every mounted page store that owns the
+   * block. Throws if a setter fails, leaving that field in those stores alone.
    */
-  reschedule: (blockId: string, date: string) => Promise<RescheduleResult>
+  reschedule: (blockId: string, date: string, from?: string) => Promise<void>
 }
 
 // Date chips read the native date column from the page store, and no
@@ -92,13 +79,15 @@ export function useBlockReschedule(): UseBlockRescheduleReturn {
   }, [])
 
   const reschedule = useCallback(
-    async (blockId: string, date: string): Promise<RescheduleResult> => {
-      let useScheduledDate = false
+    async (blockId: string, date: string, from?: string): Promise<void> => {
+      let fields: RescheduleField[] = ['due_date']
       try {
         const block = unwrap(await commands.getBlock(blockId))
-        if (block.scheduled_date && !block.due_date) {
-          useScheduledDate = true
-        }
+        const onFrom = (['due_date', 'scheduled_date'] as const).filter(
+          (field) => from !== undefined && block[field] === from,
+        )
+        if (onFrom.length > 0) fields = onFrom
+        else if (block.scheduled_date && !block.due_date) fields = ['scheduled_date']
       } catch (err) {
         logger.warn(
           'useBlockReschedule',
@@ -107,11 +96,10 @@ export function useBlockReschedule(): UseBlockRescheduleReturn {
           err,
         )
       }
-      const field: RescheduleField = useScheduledDate ? 'scheduled_date' : 'due_date'
-      if (useScheduledDate) await setScheduled(blockId, date)
-      else await setDue(blockId, date)
-      patchOwningPageStores(blockId, field, date)
-      return { field }
+      for (const field of fields) {
+        await (field === 'due_date' ? setDue : setScheduled)(blockId, date)
+        patchOwningPageStores(blockId, field, date)
+      }
     },
     [setDue, setScheduled],
   )
