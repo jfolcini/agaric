@@ -109,7 +109,7 @@ falsify file old new *CMD:
 e2e-coverage-map: _require-npm
     bash scripts/e2e-coverage-map.sh
 
-# Shoot every view and state on a phone and a desktop, light and dark, into ui-review-out/report/index.html; `--base origin/main` shoots that ref too and shows what changed (e2e/AGENTS.md § UI review tour).
+# Shoot every view and state on a phone and a desktop, in light and dark where dark can differ, into ui-review-out/report/index.html; `--base origin/main` shoots that ref too and shows what changed (e2e/AGENTS.md § UI review tour).
 [group('test')]
 [positional-arguments]
 ui-review *ARGS: _require-npm

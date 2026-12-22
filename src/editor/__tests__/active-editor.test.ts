@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getActiveEditor,
+  getActiveRoving,
   reloadBaseline,
   setActiveEditor,
   takeReloadedText,
@@ -53,6 +54,21 @@ describe('active-editor registry liveness (#1064)', () => {
     expect(getActiveEditor()).toBeNull()
   })
 
+  it('gives up the roving handle with its destroyed editor', () => {
+    const editor = { isDestroyed: false } as unknown as Editor & { isDestroyed: boolean }
+    const roving = {
+      activeBlockId: 'A',
+      storedMarkdown: '',
+      getMarkdown: () => '',
+      markCommitted: vi.fn(),
+      mount: vi.fn(),
+    }
+    setActiveEditor(editor, roving)
+    expect(getActiveRoving()).toBe(roving)
+    editor.isDestroyed = true
+    expect(getActiveRoving()).toBeNull()
+  })
+
   it('rejects a destroyed editor at set time', () => {
     setActiveEditor({ isDestroyed: true } as unknown as Editor)
     expect(getActiveEditor()).toBeNull()
@@ -76,6 +92,7 @@ describe('takeReloadedText (#6533)', () => {
       markCommitted: vi.fn((markdown: string) => {
         roving.storedMarkdown = markdown
       }),
+      mount: vi.fn(),
     }
     const onUpdate = vi.fn()
     editor.on('update', onUpdate)

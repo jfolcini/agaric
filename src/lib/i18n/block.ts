@@ -182,6 +182,20 @@ export const block: Record<string, string> = {
   // scheduled date: the task is done, but no next copy of it was made, since a repeat counts on
   // from a date.
   'repeat.needsDate': 'No next occurrence: the repeat needs a due or scheduled date.',
+  // Translators: Toast after several tasks were marked done at once, for the repeating ones among
+  // them: no next copy of them was made, as marking one done by itself makes it.
+  'repeat.batchSkipped_one':
+    '{{count}} repeating task was completed without a next occurrence. One is only made for a task completed on its own.',
+  'repeat.batchSkipped_other':
+    '{{count}} repeating tasks were completed without a next occurrence. One is only made for a task completed on its own.',
+  // Translators: The question a repeating task asks when it is marked cancelled, and its three
+  // buttons: leave the task as it was, end the whole series, or skip this one date.
+  'repeat.cancelTitle': 'Cancel a repeating task',
+  'repeat.cancelDescription':
+    'End the series, or skip only this occurrence and make the next one? If the next one is already there, ending the series moves it to the Trash.',
+  'repeat.cancelKeep': 'Keep the task',
+  'repeat.cancelEndSeries': 'End the series',
+  'repeat.cancelSkip': 'Skip this occurrence',
 
   // Translators: Callout types (a coloured box with an icon): the label at the top of the box and
   // the choices in the callout menus. Also inserted as {{name}} in the screen-reader labels of a

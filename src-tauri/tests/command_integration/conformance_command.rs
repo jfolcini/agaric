@@ -224,7 +224,14 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // the token reads `set_property_batch#updated=3` instead of exposing a
     // synthetic key. See `project_return`.
     ("set_property_batch", HEADED_ID_KEY, &["updated"], &[]),
-    ("set_todo_state_batch", HEADED_ID_KEY, &["updated"], &[]),
+    // The same count, and how many repeating tasks it completed without a
+    // next occurrence, when it did.
+    (
+        "set_todo_state_batch",
+        HEADED_ID_KEY,
+        &["updated", "repeats_skipped?"],
+        &[],
+    ),
     ("add_tags_by_ids", HEADED_ID_KEY, &["tagged"], &[]),
     // The two batch commands that answer with a LIST OF ROWS. Each
     // element becomes its own row token in the order returned, so the returned

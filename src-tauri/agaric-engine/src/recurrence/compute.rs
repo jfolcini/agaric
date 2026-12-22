@@ -15,11 +15,15 @@
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_store::op::{AddTagPayload, OpPayload, is_internal_property_key};
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
 
 use super::parser::shift_date;
-use crate::block_ops::{create_block_in_tx, is_valid_iso_date, set_property_in_tx};
+use crate::block_ops::{
+    block_property_declaration, check_property_fields, create_block_in_tx, held_property_value,
+    is_valid_iso_date, set_property_in_tx, set_property_value_in_tx,
+};
 use crate::loro::shared::LoroState;
 
 /// Build the next recurrence sibling inside an open transaction.
@@ -28,11 +32,12 @@ use crate::loro::shared::LoroState;
 /// 1. Pre-computes shifted dates for end-condition checks
 /// 2. Evaluates end conditions (`repeat-until`, `repeat-count`/`repeat-seq`)
 /// 3. Creates a new sibling block with TODO state and shifted dates
-/// 4. Copies recurrence properties to the new block
+/// 4. Copies the priority, tags and properties to the new block, but the
+///    values the app keeps for itself and the sub-blocks
 ///
 /// Returns [`RecurrenceOutcome::Created`] with the sibling's ops, or no ops
-/// with [`RecurrenceOutcome::Skipped`] (no repeat rule, an end condition met)
-/// or [`RecurrenceOutcome::NeedsDate`]. All writes happen inside the caller-provided transaction; the caller is
+/// with [`RecurrenceOutcome::Skipped`] (no repeat rule, an end condition met,
+/// or the series already has an open task on that date) or [`RecurrenceOutcome::NeedsDate`]. All writes happen inside the caller-provided transaction; the caller is
 /// responsible for committing and for dispatching the returned op records as
 /// background work.
 ///
@@ -131,16 +136,13 @@ pub async fn build_recurrence_sibling_in_tx(
         return Ok((RecurrenceOutcome::NeedsDate, Vec::new()));
     }
 
-    // --- Resolve repeat-origin for the chain ---
-    let repeat_origin: Option<String> = sqlx::query_scalar!(
-        "SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
-        block_id
-    )
-    .fetch_optional(&mut **tx)
-    .await?
-    .flatten();
-    // Use existing origin, or this block is the first in the chain
-    let origin_id = repeat_origin.unwrap_or_else(|| block_id.to_string());
+    // Completed, reopened and completed again: its next occurrence is there.
+    if let Some(date) = reference_date
+        && series_has_open_task_on(&mut *tx, block_id, date).await?
+    {
+        return Ok((RecurrenceOutcome::Skipped, Vec::new()));
+    }
+    let origin_id = series_origin(&mut *tx, block_id).await?;
 
     let op_records = create_recurrence_sibling(
         &mut *tx,
@@ -160,12 +162,95 @@ pub async fn build_recurrence_sibling_in_tx(
     Ok((RecurrenceOutcome::Created, op_records))
 }
 
+/// Whether the series of `block_id`, itself completed or cancelled by now, has
+/// an open (TODO or DOING) task on `date`: its due date, else its scheduled date.
+async fn series_has_open_task_on(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    date: &str,
+) -> Result<bool, AppError> {
+    let origin_id = series_origin(&mut *conn, block_id).await?;
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM blocks
+               WHERE deleted_at IS NULL AND todo_state IN ('TODO', 'DOING')
+                 AND COALESCE(due_date, scheduled_date) = ?2
+                 AND (id = ?1 OR id IN (SELECT block_id FROM block_properties
+                                        WHERE key = 'repeat-origin' AND value_ref = ?1))
+           ) AS "found!: bool""#,
+        origin_id,
+        date,
+    )
+    .fetch_one(conn)
+    .await?)
+}
+
+/// An occurrence made from a task, and whether it is still open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NextOccurrence {
+    pub id: String,
+    pub open: bool,
+}
+
+/// The occurrence made from each repeating task of `block_ids`: the one that
+/// comes next in the series, in id order, since a series goes on from its last
+/// task. One in the Trash counts if it was closed, because what follows it was
+/// made from it. One that was purged, or trashed while open, leaves no trace, so
+/// its task answers the one after it.
+///
+/// # Errors
+///
+/// Returns [`AppError`] if the query fails.
+pub async fn next_occurrences(
+    conn: &mut sqlx::SqliteConnection,
+    block_ids: &[String],
+) -> Result<Vec<NextOccurrence>, AppError> {
+    let ids_json = serde_json::to_string(block_ids)?;
+    Ok(sqlx::query_as!(
+        NextOccurrence,
+        r#"SELECT next.id AS "id!: String",
+                  (next.deleted_at IS NULL
+                   AND COALESCE(next.todo_state, '') IN ('TODO', 'DOING')) AS "open!: bool"
+           FROM block_properties task
+           LEFT JOIN block_properties origin
+             ON origin.block_id = task.block_id AND origin.key = 'repeat-origin'
+           JOIN blocks next ON next.id = (
+               SELECT MIN(p.block_id) FROM block_properties p
+               JOIN blocks b ON b.id = p.block_id
+                AND (b.deleted_at IS NULL OR b.todo_state IN ('DONE', 'CANCELLED'))
+               WHERE p.key = 'repeat-origin' AND p.block_id > task.block_id
+                 AND p.value_ref = COALESCE(origin.value_ref, task.block_id))
+           WHERE task.key = 'repeat' AND task.block_id IN (SELECT value FROM json_each(?))
+           ORDER BY next.id"#,
+        ids_json,
+    )
+    .fetch_all(conn)
+    .await?)
+}
+
+/// The first task of the series `block_id` belongs to: its `repeat-origin`,
+/// or itself.
+async fn series_origin(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+) -> Result<String, AppError> {
+    let origin: Option<String> = sqlx::query_scalar!(
+        "SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'repeat-origin'",
+        block_id
+    )
+    .fetch_optional(conn)
+    .await?
+    .flatten();
+    Ok(origin.unwrap_or_else(|| block_id.to_string()))
+}
+
 /// What completing a task did about its next occurrence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecurrenceOutcome {
     /// The next occurrence was created.
     Created,
-    /// None was due: no `repeat` rule, or an end condition fired.
+    /// None was due: no `repeat` rule, an end condition fired, or the series
+    /// already has an open task on that date.
     Skipped,
     /// The task repeats but has neither a due nor a scheduled date to shift,
     /// so no next occurrence was made (the user is told to add one).
@@ -339,7 +424,107 @@ async fn create_recurrence_sibling(
     )
     .await?;
 
+    copy_tags(
+        &mut *tx,
+        state,
+        device_id,
+        &new_block,
+        block_id,
+        &mut op_records,
+    )
+    .await?;
+    copy_properties(
+        &mut *tx,
+        state,
+        device_id,
+        &new_block,
+        block_id,
+        &mut op_records,
+    )
+    .await?;
+
     Ok(op_records)
+}
+
+/// Copy the live tags `block_id` holds onto the new sibling.
+async fn copy_tags(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &LoroState,
+    device_id: &str,
+    new_block: &BlockRow,
+    block_id: &str,
+    op_records: &mut Vec<op_log::OpRecord>,
+) -> Result<(), AppError> {
+    let tags = sqlx::query_scalar!(
+        r#"SELECT bt.tag_id AS "tag_id!: BlockId" FROM block_tags bt
+           JOIN blocks t ON t.id = bt.tag_id AND t.deleted_at IS NULL
+           WHERE bt.block_id = ? ORDER BY bt.tag_id"#,
+        block_id
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    for tag_id in tags {
+        let payload = OpPayload::AddTag(AddTagPayload {
+            block_id: new_block.id.clone(),
+            tag_id,
+        });
+        let op = op_log::append_local_op_in_tx(tx, device_id, payload, agaric_store::db::now_ms())
+            .await?;
+        crate::apply::kernel::apply_op_projected(&mut *tx, &op, state, false).await?;
+        op_records.push(op);
+    }
+    Ok(())
+}
+
+/// Copy `block_id`'s priority and its properties onto the new sibling, but
+/// the ones the app keeps for itself and the repeat bounds
+/// ([`copy_repeat_bounds`]).
+///
+/// A value is written as the block held it, whether or not its key's
+/// definition still admits it. One no write can take (a reference to a block
+/// that has moved to another space) is left off: it must not keep the task
+/// from being completed.
+async fn copy_properties(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &LoroState,
+    device_id: &str,
+    new_block: &BlockRow,
+    block_id: &str,
+    op_records: &mut Vec<op_log::OpRecord>,
+) -> Result<(), AppError> {
+    let mut keys = vec!["priority".to_owned()];
+    keys.extend(
+        sqlx::query_scalar!(
+            "SELECT key FROM block_properties
+             WHERE block_id = ? AND key NOT IN ('repeat-until', 'repeat-count') ORDER BY key",
+            block_id
+        )
+        .fetch_all(&mut **tx)
+        .await?,
+    );
+    for key in keys.iter().filter(|key| !is_internal_property_key(key)) {
+        let Some(value) = held_property_value(&mut *tx, block_id, key).await? else {
+            continue;
+        };
+        let declaration = if check_property_fields(key, value.clone(), None).is_ok() {
+            None
+        } else {
+            block_property_declaration(&mut *tx, block_id, key).await?
+        };
+        let new_id = new_block.id.clone().into_string();
+        match set_property_value_in_tx(tx, state, device_id, new_id, key, value, declaration).await
+        {
+            Ok((_, op)) => op_records.push(op),
+            Err(AppError::Validation { message, .. }) => tracing::warn!(
+                block_id,
+                key,
+                %message,
+                "the next occurrence of a repeating task is made without this property"
+            ),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 /// Stamp the new sibling as a TODO carrying the same `repeat` rule.
@@ -731,5 +916,447 @@ mod tests {
         );
 
         tx.rollback().await.unwrap();
+    }
+
+    /// The next occurrence of the same series is one task, however often its
+    /// predecessor is completed.
+    mod occurrences {
+        use super::*;
+        use agaric_core::ulid::BlockId;
+        use agaric_store::op::{
+            AddTagPayload, PropertyList, PropertyListItem, PropertyValueFields,
+        };
+        use sqlx::SqlitePool;
+
+        type Tx = sqlx::Transaction<'static, sqlx::Sqlite>;
+
+        struct Vault {
+            pool: SqlitePool,
+            state: LoroState,
+            _dir: tempfile::TempDir,
+        }
+
+        impl Vault {
+            async fn new() -> Self {
+                let (pool, dir) = agaric_store::test_support::test_pool().await;
+                Self {
+                    pool,
+                    state: LoroState::new(),
+                    _dir: dir,
+                }
+            }
+
+            async fn begin(&self) -> Tx {
+                self.pool.begin_with("BEGIN IMMEDIATE").await.unwrap()
+            }
+
+            async fn block(&self, block_type: &str, content: &str, parent: Option<&str>) -> String {
+                let mut tx = self.begin().await;
+                let (block, _) = create_block_in_tx(
+                    &mut tx,
+                    &self.state,
+                    DEV,
+                    block_type.into(),
+                    content.into(),
+                    parent.map(str::to_owned),
+                    None,
+                    None,
+                )
+                .await
+                .unwrap();
+                tx.commit().await.unwrap();
+                block.id.into_string()
+            }
+
+            async fn text(&self, id: &str, key: &str, value: &str) {
+                self.value(
+                    id,
+                    key,
+                    PropertyValueFields {
+                        value_text: Some(value.into()),
+                        ..Default::default()
+                    },
+                )
+                .await;
+            }
+
+            async fn date(&self, id: &str, key: &str, value: &str) {
+                self.value(
+                    id,
+                    key,
+                    PropertyValueFields {
+                        value_date: Some(value.into()),
+                        ..Default::default()
+                    },
+                )
+                .await;
+            }
+
+            async fn value(&self, id: &str, key: &str, value: PropertyValueFields) {
+                let mut tx = self.begin().await;
+                let declaration = block_property_declaration(&mut tx, id, key).await.unwrap();
+                set_property_value_in_tx(
+                    &mut tx,
+                    &self.state,
+                    DEV,
+                    id.into(),
+                    key,
+                    value,
+                    declaration,
+                )
+                .await
+                .unwrap();
+                tx.commit().await.unwrap();
+            }
+
+            async fn held(&self, id: &str, key: &str) -> Option<PropertyValueFields> {
+                let mut conn = self.pool.acquire().await.unwrap();
+                crate::block_ops::held_property_value(&mut conn, id, key)
+                    .await
+                    .unwrap()
+            }
+
+            async fn tag(&self, id: &str, tag: &str) {
+                let mut tx = self.begin().await;
+                let op = op_log::append_local_op_in_tx(
+                    &mut tx,
+                    DEV,
+                    agaric_store::op::OpPayload::AddTag(AddTagPayload {
+                        block_id: BlockId::from_trusted(id),
+                        tag_id: BlockId::from_trusted(tag),
+                    }),
+                    agaric_store::db::now_ms(),
+                )
+                .await
+                .unwrap();
+                crate::apply::kernel::apply_op_projected(&mut tx, &op, &self.state, false)
+                    .await
+                    .unwrap();
+                tx.commit().await.unwrap();
+            }
+
+            async fn tags(&self, id: &str) -> Vec<String> {
+                sqlx::query_scalar(
+                    "SELECT tag_id FROM block_tags WHERE block_id = ? ORDER BY tag_id",
+                )
+                .bind(id)
+                .fetch_all(&self.pool)
+                .await
+                .unwrap()
+            }
+
+            /// A daily task due 2025-06-15.
+            async fn daily_task(&self) -> String {
+                let id = self.block("content", "water the plants", None).await;
+                self.text(&id, "todo_state", "TODO").await;
+                self.date(&id, "due_date", "2025-06-15").await;
+                self.text(&id, "repeat", "daily").await;
+                id
+            }
+
+            /// Complete `id`: the outcome, and the block it created.
+            async fn complete(&self, id: &str) -> (RecurrenceOutcome, Option<String>) {
+                self.text(id, "todo_state", "DONE").await;
+                let mut tx = self.begin().await;
+                let (outcome, ops) = build_recurrence_sibling_in_tx(&mut tx, &self.state, DEV, id)
+                    .await
+                    .unwrap();
+                tx.commit().await.unwrap();
+                let created = ops
+                    .iter()
+                    .find(|op| op.op_type == "create_block")
+                    .map(|op| {
+                        let payload: serde_json::Value = serde_json::from_str(&op.payload).unwrap();
+                        payload["block_id"].as_str().unwrap().to_owned()
+                    });
+                (outcome, created)
+            }
+
+            async fn next_of(&self, id: &str) -> String {
+                let (outcome, created) = self.complete(id).await;
+                assert_eq!(outcome, RecurrenceOutcome::Created);
+                created.expect("a created occurrence has a create_block op")
+            }
+
+            async fn complete_again(&self, id: &str) -> RecurrenceOutcome {
+                self.text(id, "todo_state", "TODO").await;
+                self.complete(id).await.0
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_task_done_again_keeps_its_open_next_occurrence() {
+            let v = Vault::new().await;
+            let first = v.daily_task().await;
+            let second = v.next_of(&first).await;
+            assert_eq!(v.complete_again(&first).await, RecurrenceOutcome::Skipped);
+
+            // One already started is open too.
+            v.text(&second, "todo_state", "DOING").await;
+            assert_eq!(v.complete_again(&first).await, RecurrenceOutcome::Skipped);
+
+            // A later link of the chain, whose series is the first task's.
+            v.next_of(&second).await;
+            assert_eq!(v.complete_again(&second).await, RecurrenceOutcome::Skipped);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn the_first_task_of_a_series_counts_as_its_occurrence() {
+            let v = Vault::new().await;
+            let first = v.daily_task().await;
+            let second = v.next_of(&first).await;
+            v.text(&first, "todo_state", "TODO").await;
+            v.date(&first, "due_date", "2025-06-17").await;
+            assert_eq!(v.complete(&second).await.0, RecurrenceOutcome::Skipped);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_task_dated_by_its_scheduled_date_is_matched_by_it() {
+            let v = Vault::new().await;
+            let first = v.block("content", "stretch", None).await;
+            v.text(&first, "todo_state", "TODO").await;
+            v.date(&first, "scheduled_date", "2025-06-15").await;
+            v.text(&first, "repeat", "daily").await;
+            v.next_of(&first).await;
+            assert_eq!(v.complete_again(&first).await, RecurrenceOutcome::Skipped);
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn only_an_open_occurrence_of_that_date_and_series_stands_in() {
+            let v = Vault::new().await;
+
+            let first = v.daily_task().await;
+            let next = v.next_of(&first).await;
+            v.text(&next, "todo_state", "DONE").await;
+            assert_eq!(
+                v.complete_again(&first).await,
+                RecurrenceOutcome::Created,
+                "a completed occurrence is not open"
+            );
+
+            let first = v.daily_task().await;
+            let next = v.next_of(&first).await;
+            v.date(&next, "due_date", "2025-06-20").await;
+            assert_eq!(
+                v.complete_again(&first).await,
+                RecurrenceOutcome::Created,
+                "an occurrence moved to another day leaves this one free"
+            );
+
+            let first = v.daily_task().await;
+            let next = v.next_of(&first).await;
+            sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+                .bind(&next)
+                .execute(&v.pool)
+                .await
+                .unwrap();
+            assert_eq!(
+                v.complete_again(&first).await,
+                RecurrenceOutcome::Created,
+                "an occurrence in the Trash is not open"
+            );
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn an_open_next_occurrence_is_the_one_made_from_the_task() {
+            let v = Vault::new().await;
+            let first = v.daily_task().await;
+            let second = v.next_of(&first).await;
+            let third = v.next_of(&second).await;
+            let other = v.daily_task().await;
+            let others_next = v.next_of(&other).await;
+            let mut conn = v.pool.acquire().await.unwrap();
+            let mut next = async |ids: &[&String]| {
+                let ids: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
+                next_occurrences(&mut conn, &ids)
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .filter_map(|next| next.open.then_some(next.id))
+                    .collect::<Vec<_>>()
+            };
+
+            assert!(next(&[&first]).await.is_empty(), "its next one is done");
+            let set_second = async |deleted_at: Option<i64>, state: &str| {
+                sqlx::query("UPDATE blocks SET deleted_at = ?, todo_state = ? WHERE id = ?")
+                    .bind(deleted_at)
+                    .bind(state)
+                    .bind(&second)
+                    .execute(&v.pool)
+                    .await
+                    .unwrap();
+            };
+            set_second(Some(1), "DONE").await;
+            assert!(next(&[&first]).await.is_empty(), "done, then trashed");
+            set_second(Some(1), "TODO").await;
+            assert_eq!(
+                next(&[&first]).await,
+                vec![third.clone()],
+                "one trashed while open was replaced"
+            );
+            set_second(None, "DONE").await;
+            assert_eq!(next(&[&second]).await, vec![third.clone()]);
+            assert!(next(&[&third]).await.is_empty(), "the last of its series");
+            let made = next_occurrences(
+                &mut v.pool.acquire().await.unwrap(),
+                std::slice::from_ref(&first),
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                made,
+                vec![NextOccurrence {
+                    id: second.clone(),
+                    open: false
+                }],
+                "a closed one is still the one made from it"
+            );
+            assert_eq!(
+                next(&[&other, &second, &first]).await,
+                vec![third.clone(), others_next],
+                "each task's own, and none of another series"
+            );
+
+            v.text(&third, "todo_state", "CANCELLED").await;
+            assert!(next(&[&second]).await.is_empty(), "a cancelled one stays");
+            v.text(&third, "todo_state", "DOING").await;
+            assert_eq!(next(&[&second]).await, vec![third.clone()], "DOING is open");
+            sqlx::query("DELETE FROM block_properties WHERE block_id = ? AND key = 'repeat'")
+                .bind(&second)
+                .execute(&v.pool)
+                .await
+                .unwrap();
+            assert!(next(&[&second]).await.is_empty(), "it repeats no more");
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn the_next_occurrence_keeps_priority_tags_and_properties() {
+            let v = Vault::new().await;
+            let first = v.daily_task().await;
+            let (home, gone) = (
+                v.block("tag", "home", None).await,
+                v.block("tag", "gone", None).await,
+            );
+            v.tag(&first, &home).await;
+            v.tag(&first, &gone).await;
+            sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+                .bind(&gone)
+                .execute(&v.pool)
+                .await
+                .unwrap();
+            v.text(&first, "priority", "1").await;
+            v.text(&first, "where", "balcony").await;
+            v.value(
+                &first,
+                "cans",
+                PropertyValueFields {
+                    value_num: Some(2.0),
+                    ..Default::default()
+                },
+            )
+            .await;
+            let rooms = PropertyValueFields {
+                value_list: Some(PropertyList(vec![
+                    PropertyListItem::Text("kitchen".into()),
+                    PropertyListItem::Text("hall".into()),
+                ])),
+                ..Default::default()
+            };
+            v.value(&first, "rooms", rooms.clone()).await;
+            v.date(&first, "completed_at", "2025-06-15").await;
+            v.date(&first, "created_at", "2025-06-01").await;
+            v.text(&first, "listStyle", "bullet").await;
+            v.block("content", "a sub-block", Some(&first)).await;
+
+            let next = v.next_of(&first).await;
+
+            assert_eq!(v.tags(&next).await, vec![home], "the live tag alone");
+            let mut keys: Vec<String> =
+                sqlx::query_scalar("SELECT key FROM block_properties WHERE block_id = ?")
+                    .bind(&next)
+                    .fetch_all(&v.pool)
+                    .await
+                    .unwrap();
+            keys.sort();
+            assert_eq!(keys, ["cans", "repeat", "repeat-origin", "rooms", "where"]);
+            let held = |key: &'static str| v.held(&next, key);
+            assert_eq!(held("priority").await.unwrap().value_text.unwrap(), "1");
+            assert_eq!(held("where").await.unwrap().value_text.unwrap(), "balcony");
+            assert_eq!(held("cans").await.unwrap().value_num, Some(2.0));
+            assert_eq!(held("rooms").await.unwrap(), rooms);
+            let children: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE parent_id = ?")
+                    .bind(&next)
+                    .fetch_one(&v.pool)
+                    .await
+                    .unwrap();
+            assert_eq!(children, 0, "its sub-blocks are not copied");
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_value_its_definition_no_longer_admits_never_stops_a_completion() {
+            use crate::repair::test_support::pool_with_spaces;
+            use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+            let (pool, dir) = pool_with_spaces().await;
+            let v = Vault {
+                pool,
+                state: LoroState::new(),
+                _dir: dir,
+            };
+            let mut pages = Vec::new();
+            for space in [SPACE_PERSONAL_ULID, SPACE_WORK_ULID] {
+                let page = v.block("page", "a page", None).await;
+                sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ?")
+                    .bind(space)
+                    .bind(&page)
+                    .execute(&v.pool)
+                    .await
+                    .unwrap();
+                pages.push(page);
+            }
+            let task = v.block("content", "water", Some(&pages[0])).await;
+            v.text(&task, "todo_state", "TODO").await;
+            v.date(&task, "due_date", "2025-06-15").await;
+            v.text(&task, "repeat", "daily").await;
+            v.text(&task, "cans", "two").await;
+            for (key, value_type) in [("cans", "number"), ("starts", "datetime")] {
+                sqlx::query(
+                    "INSERT INTO property_definitions (space_id, key, value_type, created_at)
+                     VALUES (?, ?, ?, '')",
+                )
+                .bind(SPACE_PERSONAL_ULID)
+                .bind(key)
+                .bind(value_type)
+                .execute(&v.pool)
+                .await
+                .unwrap();
+            }
+            v.date(&task, "starts", "2025-06-15T08:00Z").await;
+            sqlx::query(
+                "INSERT INTO block_properties (block_id, key, value_ref) VALUES (?, 'see', ?)",
+            )
+            .bind(&task)
+            .bind(&pages[1])
+            .execute(&v.pool)
+            .await
+            .unwrap();
+
+            let next = v.next_of(&task).await;
+
+            assert_eq!(
+                v.held(&next, "cans").await.unwrap().value_text.unwrap(),
+                "two",
+                "text under a key since declared a number"
+            );
+            assert_eq!(
+                v.held(&next, "starts").await.unwrap().value_date.unwrap(),
+                "2025-06-15T08:00Z"
+            );
+            assert_eq!(
+                v.held(&next, "see").await,
+                None,
+                "a page that has moved to another space"
+            );
+        }
     }
 }

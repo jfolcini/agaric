@@ -47,6 +47,7 @@ import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
+import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { TASK_STATES } from '@/lib/task-states'
 import { useSpaceStore } from '@/stores/space'
@@ -260,12 +261,12 @@ export function AddFilterRow({
   const [tags, setTags] = useState<Array<{ id: string; name: string }>>([])
   const formRef = useRef<FilterFormHandle | null>(null)
 
-  // Loaded when the row opens, not with the panel that hosts it.
+  // Loaded when the row opens, not with the panel that hosts it. One tag: the form only preselects it.
   useEffect(() => {
     if (currentSpaceId == null) return
     let cancelled = false
     commands
-      .listTagsByPrefix('', null, requireActiveScope(currentSpaceId))
+      .listTagsByPrefix('', paginationLimit(1), requireActiveScope(currentSpaceId))
       .then(unwrap)
       .then((rows) => {
         if (!cancelled) setTags(rows.map((tag) => ({ id: tag.tag_id, name: tag.name })))

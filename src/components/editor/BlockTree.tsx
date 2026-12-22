@@ -125,6 +125,7 @@ import {
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 import { runUnmountFlush } from '@/stores/unmount-flush'
+import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker and the template list load on first use, not boot.
@@ -1336,17 +1337,21 @@ export function BlockTree({
     // `useBlockPageHistory` register the ids; this is the single consumption point.
     if (preserveEmptyBlockIds.current.delete(prevId)) return
 
-    void deleteBlockIfLeakedEmpty({
-      blockId: prevId,
-      zoomedBlockId,
-      spaceId: useSpaceStore.getState().currentSpaceId,
-      remove,
-      readBlocks: () => pageStore.getState().blocks,
-      isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
-      // A click away and straight back during the metadata probe must not
-      // delete the block out from under a caret that is already back in it.
-      isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
-    })
+    const spaceId = useSpaceStore.getState().currentSpaceId
+    // A link picked in the palette goes back into the block it was opened from.
+    void paletteClosed().then(() =>
+      deleteBlockIfLeakedEmpty({
+        blockId: prevId,
+        zoomedBlockId,
+        spaceId,
+        remove,
+        readBlocks: () => pageStore.getState().blocks,
+        isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
+        // A click away and straight back during the metadata probe must not
+        // delete the block out from under a caret that is already back in it.
+        isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
+      }),
+    )
   }, [focusedBlockId, remove, pageStore, zoomedBlockId, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─

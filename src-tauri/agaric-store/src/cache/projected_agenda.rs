@@ -103,7 +103,7 @@ struct CacheRepeatingRow {
 
 /// Full recompute of `projected_agenda_cache`.
 ///
-/// 1. Fetches all repeating blocks (non-DONE, non-deleted, has repeat property,
+/// 1. Fetches all repeating blocks (not finished, not deleted, has repeat property,
 ///    has at least one date column).
 /// 2. For each block, projects every occurrence in the
 ///    `BACKWARD_WINDOW_DAYS` before today, then the next
@@ -191,7 +191,7 @@ async fn rebuild_projected_agenda_cache_impl(
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
          WHERE b.deleted_at IS NULL
-           AND (b.todo_state IS NULL OR b.todo_state != 'DONE')
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
@@ -506,7 +506,7 @@ async fn rebuild_projected_agenda_cache_split_impl(
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
          WHERE b.deleted_at IS NULL
-           AND (b.todo_state IS NULL OR b.todo_state != 'DONE')
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
@@ -607,7 +607,7 @@ pub async fn update_projected_agenda_block_with_today(
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
          WHERE b.id = ?1
            AND b.deleted_at IS NULL
-           AND (b.todo_state IS NULL OR b.todo_state != 'DONE')
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (

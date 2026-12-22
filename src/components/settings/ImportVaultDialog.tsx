@@ -33,6 +33,7 @@ export function ImportVaultDialog({
       descriptionKey="data.importVaultDescription"
       confirmKey="data.importVaultConfirm"
       values={{ count: question?.spaces.length ?? 0 }}
+      focusContent
       onConfirm={() => question?.answer(true)}
       contentTestId="import-vault-dialog"
       actionTestId="import-vault-confirm"

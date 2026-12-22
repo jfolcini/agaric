@@ -15,21 +15,25 @@ export type ActionMenuRowType = 'recent' | 'page' | 'block'
  * action menu. Pulled out of `PaletteBody` so the inner component
  * stays under oxlint's eslint/complexity budget as more row types
  * and actions land.
+ *
+ * `rowKeysOpen` is false in `[[` mode, where Enter on the row inserts the link,
+ * so the menu names no key for its two open actions.
  */
 export function buildActionMenuActions(
   rowType: ActionMenuRowType,
   pinned: boolean,
   t: ReturnType<typeof useTranslation>['t'],
+  rowKeysOpen = true,
 ): readonly PaletteAction[] {
   const open: PaletteAction = {
     id: 'open',
     label: rowType === 'block' ? t('palette.actionOpenPage') : t('palette.actionOpen'),
-    hint: '↵',
+    ...(rowKeysOpen && { hint: '↵' }),
   }
   const newTab: PaletteAction = {
     id: 'open-new-tab',
     label: t('palette.actionOpenNewTab'),
-    hint: 'Ctrl + Enter',
+    ...(rowKeysOpen && { hint: 'Ctrl + Enter' }),
   }
   const reveal: PaletteAction = { id: 'reveal-in-pages', label: t('palette.actionReveal') }
   // Pages copy a pasteable `[[ULID]]` page link (the block row's
