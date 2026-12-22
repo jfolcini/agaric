@@ -10,3 +10,14 @@ Four findings from reading the code, none reproduced before; each went red on th
 Mutation runs over the changed lines (temporary Stryker modules) found two gaps worth a fix: text typed right in front of a waiting `[[Name]]` made it lose its place, and nothing pinned page mode's read before the query is placed.
 
 The picker unit tests asserted chain calls on a mock editor; they now read the document of a real one (`picker-editor.ts`).
+
+Checked: vitest over what the branch affects, the picker, paste, math, toolbar and query specs on the mock, and the bridge specs that type a link, a tag or a query, page mode's included. Both e2e lanes are picked whole for this change, so CI runs the rest.
+
+Reds, each with the code it covers put back to the old behaviour:
+
+- `npx vitest run src/editor/__tests__/picker-pending-text.test.ts`: `expected null to be 'see [[Name]]'`
+- `npx vitest run src/editor/__tests__/html-to-blocks.test.ts`: `text` for `[text](https://example.com)`, `line1line2`, `somelink`
+- `npx vitest run src/editor/__tests__/math-input-rule.test.ts`: `expected '' to be '$$ E $$existing text'`
+- `npx vitest run src/components/editor/__tests__/BlockTree.test.tsx -t "query builder"`: `my notes` replaced by the query; the page-mode table in `PageModeEditor.test.tsx` the same
+- `npx vitest run src/components/pages/__tests__/PageSourceToolbar.test.tsx`: the query's line carries the block's id
+- the new tests in `html-paste-1439`, `page-link-create`, `query-blocks` and `toolbar-controls` on their lanes
