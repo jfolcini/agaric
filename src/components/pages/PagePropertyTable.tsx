@@ -267,6 +267,8 @@ export function PagePropertyTable({
     [pageId, t, addDraftRow, properties],
   )
 
+  const listed = properties.filter((p) => isListedPropertyKey(p.key))
+
   // Definitions available for the add-property popover:
   // exclude already-set keys, task-only properties, and system-managed builtin keys.
   const availableDefs = definitions.filter(
@@ -314,35 +316,33 @@ export function PagePropertyTable({
               )}
 
               {!loading &&
-                properties
-                  .filter((p) => isListedPropertyKey(p.key))
-                  .map((prop) => {
-                    const def = findDef(prop.key)
-                    const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                    return (
-                      <PropertyRowEditor
-                        key={prop.key}
-                        blockId={pageId}
-                        prop={prop}
-                        def={def}
-                        onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
-                        forceSaveOnBlur={draftKeys.has(prop.key)}
-                        onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
-                        onDefUpdated={(updatedDef) => {
-                          updateDefinitions((prev) =>
-                            prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
-                          )
-                        }}
-                        onRefSaved={() =>
-                          void (async () => {
-                            forgetDraft(prop.key)
-                            const updated = unwrap(await commands.getProperties(pageId))
-                            setProperties(updated)
-                          })()
-                        }
-                      />
-                    )
-                  })}
+                listed.map((prop) => {
+                  const def = findDef(prop.key)
+                  const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                  return (
+                    <PropertyRowEditor
+                      key={prop.key}
+                      blockId={pageId}
+                      prop={prop}
+                      def={def}
+                      onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
+                      forceSaveOnBlur={draftKeys.has(prop.key)}
+                      onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
+                      onDefUpdated={(updatedDef) => {
+                        updateDefinitions((prev) =>
+                          prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
+                        )
+                      }}
+                      onRefSaved={() =>
+                        void (async () => {
+                          forgetDraft(prop.key)
+                          const updated = unwrap(await commands.getProperties(pageId))
+                          setProperties(updated)
+                        })()
+                      }
+                    />
+                  )
+                })}
 
               {!loading && (
                 <SuggestedPropertyRows

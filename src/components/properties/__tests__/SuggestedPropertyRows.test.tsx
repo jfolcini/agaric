@@ -68,7 +68,10 @@ describe('SuggestedPropertyRows', () => {
     renderRows()
     await user.click(input('pages'))
     await user.tab()
+    await user.type(input('isbn'), '  ')
+    await user.tab()
     expect(onSave).not.toHaveBeenCalled()
+    await user.clear(input('isbn'))
     await user.type(input('isbn'), '978')
     await user.tab()
     expect(onSave).toHaveBeenCalledTimes(1)
@@ -87,14 +90,20 @@ describe('SuggestedPropertyRows', () => {
   })
 
   // As both surfaces do: a saved key is shown by the surface, once its write returns.
-  function Surface({ write }: { write: Promise<void> }) {
+  function Surface({
+    write,
+    suggestions = SUGGESTIONS,
+  }: {
+    write: Promise<void>
+    suggestions?: SuggestedProperty[]
+  }) {
     const [held, setHeld] = useState<ReadonlySet<string>>(new Set())
     return (
       <>
         <input aria-label="elsewhere" />
         <SuggestedPropertyRows
           blockId="BLOCK"
-          suggestions={SUGGESTIONS}
+          suggestions={suggestions}
           definitions={[
             ...DEFS,
             { ...PAGES_DEF, key: 'genre', value_type: 'text', multiple: true },
@@ -121,6 +130,45 @@ describe('SuggestedPropertyRows', () => {
 
     expect(screen.queryByTestId('suggested-property-isbn')).not.toBeInTheDocument()
     expect(input('pages')).toHaveFocus()
+  })
+
+  it('gives it on although the rows were drawn again before the value was stored', async () => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    const { rerender } = render(<Surface write={write.promise} />)
+    await user.type(input('isbn'), '978')
+    await user.tab()
+    rerender(<Surface write={write.promise} />)
+    await act(async () => write.resolve())
+
+    expect(input('pages')).toHaveFocus()
+  })
+
+  it('goes on from the row that was filled, not from the first', async () => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    render(<Surface write={write.promise} />)
+    await user.type(input('pages'), '320')
+    await user.tab()
+    await act(async () => write.resolve())
+
+    expect(screen.queryByTestId('suggested-property-pages')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(t('property.addListItem', { key: 'genre' }))).toHaveFocus()
+  })
+
+  it.each([
+    { left: 'one skipped above', offered: SUGGESTIONS.slice(0, 2), filled: 'pages', remain: 1 },
+    { left: 'none', offered: SUGGESTIONS.slice(0, 1), filled: 'isbn', remain: 0 },
+  ])('gives the focus to no field after the last one, with $left', async (c) => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    render(<Surface write={write.promise} suggestions={c.offered} />)
+    await user.type(input(c.filled), '978')
+    await user.tab()
+    await act(async () => write.resolve())
+
+    expect(screen.queryAllByTestId(/^suggested-property-/)).toHaveLength(c.remain)
+    expect(document.body).toHaveFocus()
   })
 
   it('leaves the focus where the user took it while the value was stored', async () => {

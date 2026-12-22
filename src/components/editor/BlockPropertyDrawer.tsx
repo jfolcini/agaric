@@ -129,8 +129,7 @@ export function BlockPropertyDrawer({
     // leak into this block's drawer (drafts are transient, never persisted).
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
     void getProperties(blockId)
-      .then((props) => {
-        const held = Array.isArray(props) ? props : []
+      .then((held) => {
         if (focusKey === undefined || held.some((p) => p.key === focusKey)) {
           setProperties(held)
           return
@@ -151,7 +150,7 @@ export function BlockPropertyDrawer({
   useEffect(() => {
     if (!defsError) return
     reportIpcError('BlockPropertyDrawer', 'property.loadFailed', defsError, t, {
-      blockId: blockId ?? '',
+      blockId,
       fetch: 'listPropertyDefs',
     })
   }, [defsError, blockId, t])
@@ -271,9 +270,7 @@ export function BlockPropertyDrawer({
           next.add(def.key)
           return next
         })
-        setProperties((prev) =>
-          prev.some((p) => p.key === def.key) ? prev : [...prev, emptyRow(def.key)],
-        )
+        setProperties((prev) => [...prev, emptyRow(def.key)])
         return
       }
       try {

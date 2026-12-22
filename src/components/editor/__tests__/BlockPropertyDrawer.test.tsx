@@ -721,6 +721,46 @@ describe('BlockPropertyDrawer', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Failed to load properties')
     })
+    expect(mockedReportIpcError).toHaveBeenCalledWith(
+      'BlockPropertyDrawer',
+      'property.loadFailed',
+      expect.any(Error),
+      expect.any(Function),
+      { blockId: 'BLOCK_1', fetch: 'getProperties' },
+    )
+  })
+
+  it("shows none of the last block's properties when the next one's fail to load", async () => {
+    setupMock([], [], {
+      get_properties: (args) =>
+        args['blockId'] === 'BLOCK_1'
+          ? [makeProp('my_custom', { value_text: 'x' })]
+          : Promise.reject(new Error('network failure')),
+    })
+    const drawer = (blockId: string) => (
+      <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />
+    )
+    const { rerender } = renderWithProvider(drawer('BLOCK_1'))
+    expect(await screen.findByText('my_custom')).toBeInTheDocument()
+
+    rerender(drawer('BLOCK_2'))
+
+    expect(await screen.findByText(t('property.noProperties'))).toBeInTheDocument()
+    expect(screen.queryByText('my_custom')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { held: 'my_custom', rules: 1 },
+    { held: 'listStyle', rules: 0 },
+  ])('puts a rule under the dates only above a listed property: $held', async (c) => {
+    pageStore.setState({
+      blocks: [{ ...makeBlockRow({ id: 'BLOCK_1', due_date: '2026-03-15' }), depth: 0 }],
+    })
+    setupMock([makeProp(c.held, { value_text: 'x' })])
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+
+    await screen.findByRole('button', { name: 'Clear due date' })
+    expect(document.querySelectorAll('[data-slot="sheet-content"] .border-t')).toHaveLength(c.rules)
   })
 
   it('exits loading state when loading properties fails', async () => {
@@ -1372,6 +1412,7 @@ describe('BlockPropertyDrawer', () => {
 
     it('has the caret in the empty field, and writes only what is typed there', async () => {
       const user = userEvent.setup()
+      await dispatch('set_property', { blockId, key: 'context', value: { value_text: '@home' } })
       renderWithProvider(
         <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="location" />,
       )
@@ -1384,6 +1425,13 @@ describe('BlockPropertyDrawer', () => {
         expect(properties.get(blockId)?.get('location')?.['value_text']).toBe('Basement'),
       )
       expect(screen.getByTestId('property-value-input-location')).toHaveValue('Basement')
+    })
+
+    it('has the caret in no property when none is named', async () => {
+      await dispatch('set_property', { blockId, key: 'context', value: { value_text: '@home' } })
+      renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+
+      expect(await screen.findByTestId('property-value-input-context')).not.toHaveFocus()
     })
 
     it('drops the empty field when it is left untouched', async () => {
@@ -1428,6 +1476,7 @@ describe('BlockPropertyDrawer', () => {
     })
 
     async function createNumber(user: ReturnType<typeof userEvent.setup>, key: string) {
+      await dispatch('set_property', { blockId, key: 'context', value: { value_text: '@home' } })
       renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Add property' })).toBeEnabled(),
@@ -2009,6 +2058,41 @@ describe('BlockPropertyDrawer offers the user-set built-ins', () => {
         await screen.findByText(t('property.suggestedFrom', { tag: 'work' })),
       ).toBeInTheDocument()
       expect(screen.queryByText(t('property.noProperties'))).not.toBeInTheDocument()
+    })
+
+    // Neither editor saves through the text field's path.
+    it('moves the focus on from a page picked and from a list given an item', async () => {
+      const user = userEvent.setup()
+      for (const [key, value_type, multiple] of [
+        ['owner', 'ref', false],
+        ['scores', 'number', true],
+        ['isbn', 'text', false],
+      ] as const) {
+        spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).set(key, {
+          ...makeDef(key, value_type),
+          multiple,
+        })
+      }
+      await dispatch('set_property', {
+        blockId: SEED_IDS.TAG_WORK,
+        key: 'tag_properties',
+        value: { value_list: ['owner', 'scores', 'isbn'] },
+      })
+      renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+
+      await user.click(
+        await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'owner' }) }),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Quick Notes' }))
+      const addScore = () => screen.getByLabelText(t('property.addListItem', { key: 'scores' }))
+      await waitFor(() => expect(addScore()).toHaveFocus())
+      expect(properties.get(blockId)?.get('owner')?.['value_ref']).toBe(SEED_IDS.PAGE_QUICK_NOTES)
+
+      await user.keyboard('3{Enter}')
+      await waitFor(() =>
+        expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'isbn' }))).toHaveFocus(),
+      )
+      expect(properties.get(blockId)?.get('scores')?.['value_list']).toEqual([3])
     })
 
     it('offers the key from its tag and writes it once filled', async () => {

@@ -56,7 +56,7 @@ export function SuggestedPropertyRows({
   }
   useLayoutEffect(() => {
     const [left, ...after] = leaving.current
-    if (left === undefined || rows.some((r) => r.key === left)) return
+    if (rows.some((r) => r.key === left)) return
     leaving.current = []
     // Only a focus that went with the row: by now the user may be in another field.
     if (document.activeElement !== document.body) return
@@ -83,8 +83,7 @@ export function SuggestedPropertyRows({
           }}
           onDelete={() => setHidden((prev) => new Set(prev).add(s.key))}
           onRefSaved={() => {
-            // A list may take another item, so its focus does not move on.
-            if (def?.multiple !== true) leave(s.key)
+            leave(s.key)
             onWritten()
           }}
         />
@@ -94,12 +93,12 @@ export function SuggestedPropertyRows({
 
   return (
     <div ref={rowsRef} className="space-y-3">
-      {[...new Set(rows.map((s) => s.tag_id))].map((tagId) => {
+      {[...new Map(rows.map((s) => [s.tag_id, s.tag_name]))].map(([tagId, tagName]) => {
         const group = rows.filter((s) => s.tag_id === tagId)
         return (
           <div key={tagId} className="space-y-1.5">
             <p className="text-xs text-muted-foreground">
-              {t('property.suggestedFrom', { tag: group[0]?.tag_name })}
+              {t('property.suggestedFrom', { tag: tagName })}
             </p>
             {group.map(renderRow)}
           </div>

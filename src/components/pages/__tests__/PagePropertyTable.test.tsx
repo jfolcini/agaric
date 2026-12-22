@@ -30,6 +30,7 @@ import {
   recordBlockPropertyChange,
 } from '@/lib/block-property-events'
 import { getTodayString } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { opLog, properties, spacePropertyDefs, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -988,11 +989,18 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
       expect(screen.getByText('Weight')).toBeInTheDocument()
     })
 
+    const logged = vi.spyOn(logger, 'error')
     await user.click(screen.getByText('Weight'))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.addFailed'))
     })
+    expect(logged).toHaveBeenCalledWith(
+      'PagePropertyTable',
+      expect.any(String),
+      { pageId: 'PAGE_1', key: 'weight' },
+      expect.any(Error),
+    )
   })
 
   it('get_properties rejection during handleAddFromDef shows addFailed toast', async () => {
