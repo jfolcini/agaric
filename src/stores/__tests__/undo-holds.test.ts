@@ -4,12 +4,12 @@
  * The backend is the tauri mock.
  */
 
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, deferred } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { setTodoStateOnBlocks } from '@/components/block-tree/use-block-multi-select'
 import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
@@ -65,8 +65,11 @@ beforeEach(async () => {
 function holdBack(command: string): () => void {
   const answer = mockedInvoke.getMockImplementation() as typeof invoke
   const gate = deferred<void>()
-  mockedInvoke.mockImplementation((cmd, args) =>
-    cmd === command ? gate.promise.then(() => answer(cmd, args)) : answer(cmd, args),
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands(
+      { [command]: (args: InvokeArgs) => gate.promise.then(() => answer(command, args)) },
+      { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
+    ),
   )
   return () => gate.resolve()
 }
