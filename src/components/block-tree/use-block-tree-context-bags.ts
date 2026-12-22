@@ -31,7 +31,7 @@ export interface UseBlockTreeContextBagsParams {
   onMoveDown: BlockActions['onMoveDown']
   onMerge: BlockActions['onMerge']
   onToggleTodo: BlockActions['onToggleTodo']
-  onSetTodo?: BlockActions['onSetTodo']
+  onSetTodo: BlockActions['onSetTodo']
   onTogglePriority: BlockActions['onTogglePriority']
   onToggleCollapse: BlockActions['onToggleCollapse']
   onShowHistory: BlockActions['onShowHistory']
