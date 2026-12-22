@@ -2,7 +2,7 @@
  * `PageBlockState.optimisticWrite`: the one path for a write that shows a
  * block's new state before its command answers. Rules it carries, each broken
  * by a hand-written writer before: the per-block queue, the
- * snapshot read inside the queued run, the hold on loads, and the
+ * snapshot read inside the queued run, the holds on loads and on undo, and the
  * rollback that spares a newer write.
  */
 
@@ -12,6 +12,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 import { withFields } from '@/stores/page-blocks-map'
 import { applyProvisionalMove, rollbackProvisionalMove } from '@/stores/page-blocks-move'
 import type { OptimisticWrite, PageBlockState } from '@/stores/page-blocks-types'
+import { holdUndo } from '@/stores/undo-holds'
 
 interface OptimisticWriteDeps {
   /** The raw initializer `set`, which keeps `blocksById` itself. */
@@ -69,6 +70,7 @@ export function createOptimisticWrite({
     blockId: string,
     plan: (state: PageBlockState) => OptimisticWrite<Answer, Result> | { skip: Result },
   ): Promise<Result> {
+    const recorded = holdUndo(get().rootParentId)
     return enqueue(blockId, async () => {
       const write = plan(get())
       if ('skip' in write) return write.skip
@@ -98,6 +100,6 @@ export function createOptimisticWrite({
       // must not roll it back. Loads go first here too, as a commit may load.
       release()
       return commit(answer)
-    })
+    }).finally(recorded)
   }
 }

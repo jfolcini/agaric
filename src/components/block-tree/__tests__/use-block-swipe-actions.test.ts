@@ -239,6 +239,26 @@ describe('useBlockSwipeActions', () => {
     unmount()
   })
 
+  it('reset() mid-swipe ends the swipe: a later touchend acts on nothing', () => {
+    mockCoarsePointer()
+    const onDelete = vi.fn()
+    const { result } = renderHook(() => useBlockSwipeActions(onDelete))
+    act(() => {
+      result.current.handlers.onTouchStart(touch(300, 100))
+    })
+    act(() => {
+      result.current.handlers.onTouchMove(touch(50, 100))
+    })
+    act(() => {
+      result.current.reset()
+    })
+    act(() => {
+      result.current.handlers.onTouchEnd()
+    })
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(result.current.translateX).toBe(0)
+  })
+
   it('is not active on fine-pointer (non-touch) devices', () => {
     mockFinePointer()
     const onDelete = vi.fn()
@@ -674,6 +694,124 @@ describe('useBlockSwipeActions', () => {
       expect(result.current.translateX).toBe(-REVEAL_THRESHOLD)
 
       unmount()
+    })
+
+    // Closing the revealed button takes a swipe right as long as an indent's; a short or a long
+    // one left lands in the outdent and delete bands.
+    it.each([80, -80, -220])('a %i px swipe on a revealed row only closes it', (dx) => {
+      mockCoarsePointer()
+      const onDelete = vi.fn()
+      const onIndent = vi.fn()
+      const onOutdent = vi.fn()
+      const { result } = renderHook(() => useBlockSwipeActions(onDelete, { onIndent, onOutdent }))
+      const swipe = (by: number) => {
+        act(() => {
+          result.current.handlers.onTouchStart(touch(300, 100))
+        })
+        act(() => {
+          result.current.handlers.onTouchMove(touch(300 + by, 100))
+        })
+      }
+      swipe(-150)
+      act(() => {
+        result.current.handlers.onTouchEnd()
+      })
+      expect(result.current.isRevealed).toBe(true)
+
+      swipe(dx)
+      // The Delete button keeps its backdrop, and no other cue shows, until the release.
+      expect(result.current.gestureIntent).toBe('delete')
+      expect(result.current.thresholdCrossed).toBe(false)
+      act(() => {
+        result.current.handlers.onTouchEnd()
+      })
+
+      expect(onIndent).not.toHaveBeenCalled()
+      expect(onOutdent).not.toHaveBeenCalled()
+      expect(onDelete).not.toHaveBeenCalled()
+      expect(result.current.isRevealed).toBe(false)
+      expect(result.current.translateX).toBe(0)
+      expect(result.current.gestureIntent).toBeNull()
+
+      // Closed, the same row swipes as any other.
+      swipe(80)
+      act(() => {
+        result.current.handlers.onTouchEnd()
+      })
+      expect(onIndent).toHaveBeenCalledOnce()
+    })
+
+    function revealed(onDelete: () => void = vi.fn()) {
+      mockCoarsePointer()
+      const hook = renderHook(
+        (props: { onDelete: () => void }) => useBlockSwipeActions(props.onDelete),
+        { initialProps: { onDelete } },
+      )
+      act(() => {
+        hook.result.current.handlers.onTouchStart(touch(300, 100))
+      })
+      act(() => {
+        hook.result.current.handlers.onTouchMove(touch(150, 100))
+      })
+      act(() => {
+        hook.result.current.handlers.onTouchEnd()
+      })
+      expect(hook.result.current.isRevealed).toBe(true)
+      return hook
+    }
+
+    it.each([
+      [30, -50],
+      [120, 0],
+      [-40, -80],
+    ])(
+      'a revealed row dragged %i px sits at %i px: it follows the finger closed only',
+      (by, at) => {
+        const { result } = revealed()
+        act(() => {
+          result.current.handlers.onTouchStart(touch(300, 100))
+        })
+        act(() => {
+          result.current.handlers.onTouchMove(touch(300 + by, 100))
+        })
+        expect(result.current.translateX).toBe(at)
+      },
+    )
+
+    it('a tap that wobbles 10 px on a revealed row leaves Delete there to press', () => {
+      const { result } = revealed()
+      act(() => {
+        result.current.handlers.onTouchStart(touch(300, 100))
+      })
+      act(() => {
+        result.current.handlers.onTouchMove(touch(310, 100))
+      })
+      act(() => {
+        result.current.handlers.onTouchEnd()
+      })
+      expect(result.current.isRevealed).toBe(true)
+      expect(result.current.translateX).toBe(-80)
+    })
+
+    it('a full swipe runs the delete handler of the latest render', () => {
+      const stale = vi.fn()
+      const latest = vi.fn()
+      const { result, rerender } = revealed(stale)
+      act(() => {
+        result.current.reset()
+      })
+      rerender({ onDelete: latest })
+      act(() => {
+        result.current.handlers.onTouchStart(touch(300, 100))
+      })
+      act(() => {
+        result.current.handlers.onTouchMove(touch(50, 100))
+      })
+      act(() => {
+        result.current.handlers.onTouchEnd()
+      })
+      expect(latest).toHaveBeenCalledOnce()
+      expect(stale).not.toHaveBeenCalled()
     })
 
     it('without structural handlers, a right swipe is still ignored (backward compatible)', () => {

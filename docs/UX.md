@@ -207,9 +207,8 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
   All other blocks render via `StaticBlock` → `RichContentRenderer`.
   Focus changes unmount the editor from the previous block (after persisting markdown) and mount it in the new one.
   App-level code gets the live editor from `src/editor/active-editor.ts`, never from a module-level slot filled at mount.
-- **Position capture before async.**
-  Picker plugins that await IPC must save `insertPos` first and check `insertPos <= editor.state.doc.content.size` before inserting on the await side.
-  The doc may have shrunk during the await.
+- **Typed text stays through an async lookup.**
+  A picker that awaits IPC leaves the typed text in the block and replaces it with the token once the lookup answers (`resolveAndInsertPickerToken`), so a block left meanwhile saves what was typed.
 - **`flushSync` on blur-to-save.**
   When `handleBlur` calls `edit()` or `splitBlock()`, the store update must complete before the editor unmounts.
   Wrap in `flushSync()`.

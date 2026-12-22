@@ -34,7 +34,7 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
-import { latestUndoEntry } from '@/stores/undo'
+import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
 import { trackPendingSave } from '@/stores/unmount-flush'
 
 export interface PasteIntoBlockTarget {
@@ -106,7 +106,7 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
 async function takeBack(
   target: PasteIntoBlockTarget,
   pageId: string,
-  entry: unknown,
+  entry: UndoStackEntry,
   pasted: readonly string[],
   asText?: string,
 ): Promise<void> {
@@ -140,7 +140,13 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   const pageId = target.rootParentId
   if (ids.length < 2 || pageId == null) return
   const entry = latestUndoEntry(pageId)
-  notify(t('block.pastedBlocks', { count: ids.length }), {
+  const message = t('block.pastedBlocks', { count: ids.length })
+  // Another write is about to push its entry on the paste's, so neither could take the paste back.
+  if (entry === undefined) {
+    notify(message)
+    return
+  }
+  notify(message, {
     action: { label: t('action.undo'), onClick: () => void takeBack(target, pageId, entry, ids) },
     ...(asText !== undefined && {
       cancel: {
