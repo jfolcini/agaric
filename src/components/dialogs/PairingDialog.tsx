@@ -100,12 +100,27 @@ function outlastedDial(waitCountdown: number | null): boolean {
   )
 }
 
-// Each known peer's pinned endpoint when a pairing window opened; `null`
-// is a row this device holds but has not pinned (a half-finished earlier attempt).
-type PeerPins = Map<string, string | null>
+// Each known peer's row when a pairing window opened.
+type KnownPeers = Map<string, PeerRef>
 
-function pinsOf(peers: PeerRef[]): PeerPins {
-  return new Map(peers.map((p) => [p.peer_id, p.endpoint_id]))
+function byPeerId(peers: PeerRef[]): KnownPeers {
+  return new Map(peers.map((p) => [p.peer_id, p]))
+}
+
+/**
+ * How `now` shows a pairing completed since `before`, the peer's row when the
+ * window opened: `'pinned'` for a peer id absent then, or a row held unpinned
+ * (a half-finished earlier attempt) that has its endpoint; `'revived'` for a
+ * listed peer that had unpaired this device and whose mark a session cleared.
+ * A listed peer with no mark is left out: nothing tells its re-pair from a
+ * healthy pair's background sync.
+ */
+function pairingEvidence(before: PeerRef | undefined, now: PeerRef): 'pinned' | 'revived' | null {
+  if (before === undefined) return 'pinned'
+  if (before.endpoint_id === null && now.endpoint_id !== null) return 'pinned'
+  return before.unpaired_by_peer_at_ms != null && now.unpaired_by_peer_at_ms == null
+    ? 'revived'
+    : null
 }
 
 interface DialTarget {
@@ -235,7 +250,7 @@ export function PairingDialog({
   // successful poll, and the dialog reports a false "Device paired
   // successfully". The success effect therefore fails CLOSED on `null` and
   // adopts the first poll as the baseline instead.
-  const baselinePinsRef = useRef<PeerPins | null>(new Map())
+  const baselinePeersRef = useRef<KnownPeers | null>(new Map())
   // Monotonic id of the current wait, bumped the instant a wait begins. Scopes
   // poll results to the attempt they are judged against; see `PolledPeerRefs`.
   const waitSessionRef = useRef(0)
@@ -342,7 +357,7 @@ export function PairingDialog({
     // UNKNOWN, so any poll that slips through fails closed and adopts a baseline
     // instead. `loading` gates the poll for the same window; this is the belt to
     // that braces, for two overlapping `initHost` runs.
-    baselinePinsRef.current = null
+    baselinePeersRef.current = null
     // Record the arm HERE, before `start_pairing` is dispatched, never in its
     // `onSuccess`: arming on resolution leaves a window in which a close sees
     // `backendArmedRef` false, tears nothing down, and then watches `onSuccess`
@@ -360,7 +375,7 @@ export function PairingDialog({
     // fills the paired-devices list. As with the joiner's confirm-time snapshot,
     // a failed read becomes an explicitly UNKNOWN baseline rather than an empty
     // one, so the success effect fails closed.
-    baselinePinsRef.current = peerList ? pinsOf(peerList) : null
+    baselinePeersRef.current = peerList ? byPeerId(peerList) : null
     // Open the wait id only once the baseline is in place — a poll that
     // started before this point is stamped with the previous id and is
     // discarded rather than judged against a baseline it predates.
@@ -522,9 +537,8 @@ export function PairingDialog({
     enabled: awaitingPairResult,
   })
 
-  // Success: a pin appears that was not in the snapshot taken when the window was
-  // armed — a peer id absent from it, or (a re-pair) a row it held unpinned that
-  // now has its endpoint. This is the ONLY path allowed to claim the pairing
+  // Success: a row shows `pairingEvidence` against the snapshot taken when the
+  // window was armed. This is the ONLY path allowed to claim the pairing
   // succeeded: a device pins its counterpart only after its own proof comparison
   // passes.
   //
@@ -538,25 +552,28 @@ export function PairingDialog({
     // of the baseline-adoption path below.
     if (polled.session !== waitSessionRef.current) return
     const polledPeers = polled.peers
-    const known = baselinePinsRef.current
+    const known = baselinePeersRef.current
     if (known === null) {
       // Baseline unknown (the confirm-time read failed). Fail closed: adopt this
       // first successful poll as the baseline so only peers that appear AFTER it
       // can resolve the wait. A pin landing before this poll is missed and the
       // wait falls through to the TTL, which beats claiming success for a peer
       // that predates the attempt.
-      baselinePinsRef.current = pinsOf(polledPeers)
+      baselinePeersRef.current = byPeerId(polledPeers)
       return
     }
-    const newPin = polledPeers.find(
-      (p) => !known.has(p.peer_id) || (known.get(p.peer_id) === null && p.endpoint_id !== null),
-    )
-    if (!newPin) return
-    // The pairing COMPLETED: the peer is pinned, so this device's pending-pairing
-    // marker has done its job. Disarm the ref before `onOpenChange(false)` below,
-    // or the close/unmount cleanup would fire a `cancel_pairing` that owns
-    // nothing, racing whatever arms the marker next.
-    backendArmedRef.current = false
+    const evidence = polledPeers
+      .map((p) => pairingEvidence(known.get(p.peer_id), p))
+      .find((e) => e !== null)
+    if (!evidence) return
+    // The pairing COMPLETED. A fresh pin consumed this device's pending-pairing
+    // marker, so disarm the ref before `onOpenChange(false)` below, or the
+    // close/unmount cleanup would fire a `cancel_pairing` that owns nothing,
+    // racing whatever arms the marker next. A revived peer's key was held
+    // already, so no bind cleared the marker; the backend clears it only when
+    // both devices are recent enough to say how they admitted each other, so
+    // the close still does.
+    if (evidence === 'pinned') backendArmedRef.current = false
     setPeers(polledPeers)
     useSyncStore.getState().setPeers(polledPeers.map(mapPeerRefToInfo))
     setJoinerPhase('entry')
@@ -756,9 +773,9 @@ export function PairingDialog({
       // with an explicitly UNKNOWN baseline (see the ref's comment).
       try {
         const snapshot = unwrap(await commands.listPeerRefs())
-        baselinePinsRef.current = pinsOf(snapshot)
+        baselinePeersRef.current = byPeerId(snapshot)
       } catch {
-        baselinePinsRef.current = null
+        baselinePeersRef.current = null
       }
     },
     module: 'PairingDialog',

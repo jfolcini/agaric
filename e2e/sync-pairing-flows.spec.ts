@@ -677,7 +677,7 @@ test.describe('Sync pairing flows @sync', () => {
         .click()
       const popover = activePopover(page)
       await popover
-        .getByRole('textbox', { name: 'Address (host:port)', exact: true })
+        .getByRole('textbox', { name: 'Address (IP:port)', exact: true })
         .fill('192.168.1.50:7000')
       await popover.getByRole('button', { name: 'Save', exact: true }).click()
 

@@ -93,14 +93,9 @@ impl SpacePlacementSink {
 
 impl SyncEventSink for SpacePlacementSink {
     fn on_sync_event(&self, event: SyncEvent) {
-        let task = match &event {
-            SyncEvent::Complete {
-                changed_blocks,
-                changed_page_ids,
-                remote_device_id,
-                ..
-            } if *changed_blocks != Some(0) => {
-                Some(self.spawn_after_import(remote_device_id.clone(), changed_page_ids.clone()))
+        let task = match event.imported() {
+            Some((peer, pages, changed)) if changed != Some(0) => {
+                Some(self.spawn_after_import(peer.to_owned(), pages.to_vec()))
             }
             _ => None,
         };
@@ -315,6 +310,31 @@ mod tests {
         assert_eq!(view.blocks_changed(), vec![Vec::<String>::new()]);
         // The placement's `space` op is this device's own.
         assert_eq!(view.local_ops_appended(), vec![true]);
+        materializer.shutdown();
+    }
+
+    /// A session that imported and then failed gets the work a completed one
+    /// does, and open views its pages.
+    #[tokio::test]
+    async fn a_session_that_failed_after_importing_signals_its_pages() {
+        let (pool, _dir) = seeded_pool().await;
+        let materializer = Materializer::new(pool.clone());
+        let (sink, _recording, view) = sink(&pool, &materializer);
+
+        sink.on_sync_event(SyncEvent::ImportedBeforeFailing {
+            remote_device_id: "PEER".into(),
+            changed_page_ids: vec!["PAGE_A".into()],
+            changed_blocks: Some(3),
+        });
+        let task = sink
+            .last_task
+            .lock()
+            .unwrap()
+            .take()
+            .expect("a task was spawned for what the session imported");
+        task.await.unwrap();
+
+        assert_eq!(view.blocks_changed(), vec![vec!["PAGE_A".to_string()]]);
         materializer.shutdown();
     }
 
