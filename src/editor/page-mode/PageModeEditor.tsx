@@ -809,9 +809,14 @@ function PageModeDocument({
           result.refs.push(...typedRefs)
           // The text the commits wrote comes back as a change from elsewhere does.
           if (!editor.isDestroyed) await bringIn(await read())
-        } else if (result.refs.length > 0 && !editor.isDestroyed && embedsOwnBlock(save)) {
+        } else if (
+          !editor.isDestroyed &&
+          (result.restored || (result.refs.length > 0 && embedsOwnBlock(save)))
+        ) {
           // Block mode's save writes the store, which an embed of this page mirrors (`mirrorToSiblings`).
-          await read()
+          // That read, or the save's own after a restore, may have overtaken a reload from elsewhere,
+          // which then never lands: what it would have shown comes in here.
+          await bringIn(await read())
         }
       } finally {
         // A read that failed above still leaves the ops that landed to undo, and the failure to tell.
@@ -1124,6 +1129,10 @@ function PageModeDocument({
         await bringIn(save.writes === since ? fresh : await read())
       })
     })
+    // A reload that landed while page mode was opening, before this heard of any.
+    if (pageStore.getState().blocks !== blocks) {
+      void enqueue(() => bringIn(pageStore.getState().blocks))
+    }
 
     const { cursor = null, place = null } = openedOn() ?? {}
     // A block focused for block mode to edit, as a new journal day focuses its template's first.

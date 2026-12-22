@@ -55,6 +55,7 @@ export interface UseBlockTouchLongPressReturn {
   handleTouchStart: (e: React.TouchEvent) => void
   handleTouchEnd: (e: React.TouchEvent) => void
   handleTouchMove: (e: React.TouchEvent) => void
+  handleTouchCancel: () => void
   handleContextMenu: (e: React.MouseEvent) => void
 }
 
@@ -165,6 +166,7 @@ export function useBlockTouchLongPress({
     handleTouchStart,
     handleTouchEnd,
     handleTouchMove,
+    handleTouchCancel: cancelPress,
     handleContextMenu,
   }
 }

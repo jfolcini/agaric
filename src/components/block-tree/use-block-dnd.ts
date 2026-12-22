@@ -35,7 +35,6 @@ import {
   getDragDescendants,
   type Projection,
   projectDepth,
-  SENTINEL_ID,
   simulateProjection,
 } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
@@ -70,8 +69,13 @@ interface UseBlockDnDParams {
   selectedBlockIds?: string[]
   handleFlush: () => string | null
   setFocused: (id: string | null) => void
-  reorder: (blockId: string, newIndex: number) => Promise<void>
-  moveToParent: (blockId: string, newParentId: string | null, newPosition: number) => Promise<void>
+  /** Resolves `false` when the move failed, as `moveToParent` and `moveBlocks` do. */
+  reorder: (blockId: string, newIndex: number) => Promise<boolean>
+  moveToParent: (
+    blockId: string,
+    newParentId: string | null,
+    newPosition: number,
+  ) => Promise<boolean>
   /**
    * Move a contiguous set of selection-root blocks under a new parent at
    * a 0-based sibling slot. Required for multi-select drag; optional so call
@@ -420,13 +424,25 @@ export function useBlockDnD({
 
       // On success restore focus on the dragged block so EditableBlock's
       // `isFocused` effect re-fires `scrollIntoView` and the viewport tracks it.
-      // Only restore on success — if the move rejects, leave focus cleared.
+      // Only restore on success — if the move fails, leave focus cleared.
       // Terminal handler: the `.catch` below ends the chain, so callers have
       // nothing left to await or handle.
-      const restoreFocusOnSuccess = (label: string, p: Promise<unknown>): void => {
-        p.then(() => setFocused(blockId)).catch((err: unknown) => {
+      const restoreFocusOnSuccess = (label: string, p: Promise<boolean>): void => {
+        p.then((moved) => {
+          if (moved) setFocused(blockId)
+        }).catch((err: unknown) => {
           logger.warn('useBlockDnD', `${label} failed after drag — focus cleared`, { blockId }, err)
         })
+      }
+
+      const parentChanged =
+        projected !== null && projected.parentId !== (activeBlock?.parent_id ?? rootParentId)
+      if (active.id === over.id && !parentChanged) {
+        // Zero-effective-movement drop (over self, same parent/depth):
+        // nothing moved, so treat it as a cancel and restore the editor
+        // focus the drag start cleared.
+        if (preDragFocusedId) setFocused(preDragFocusedId)
+        return
       }
 
       // Multi-select drag. When the dragged block is one of >1 selection
@@ -468,8 +484,6 @@ export function useBlockDnD({
       }
 
       if (projected && activeBlock) {
-        const currentParentId = activeBlock.parent_id ?? rootParentId
-        const parentChanged = projected.parentId !== currentParentId
         // Send the 0-based sibling slot; the backend derives the
         // convergent fractional key (no colliding / `<= 0` positions).
         const newIndex = slotAmongAll(
@@ -489,30 +503,18 @@ export function useBlockDnD({
 
         // R5: a same-parent reorder takes the optimistic local-splice
         // path instead of `moveToParent`'s full `load()` refetch.
-        if (active.id !== over.id || (over.id as string) === SENTINEL_ID) {
-          restoreFocusOnSuccess('reorder', reorder(blockId, newIndex))
-        } else if (preDragFocusedId) {
-          // Zero-effective-movement drop (over self, same parent/depth):
-          // nothing moved, so treat it as a cancel and restore the editor
-          // focus the drag start cleared.
-          setFocused(preDragFocusedId)
-        }
+        restoreFocusOnSuccess('reorder', reorder(blockId, newIndex))
         return
       }
 
       // Fallback (no projection): same-parent reorder by sibling slot.
-      if (active.id !== over.id) {
-        const newIndex = computeDropIndex(
-          blocks,
-          activeBlock?.parent_id ?? rootParentId,
-          over.id as string,
-          blockId,
-        )
-        restoreFocusOnSuccess('reorder', reorder(blockId, newIndex))
-      } else if (preDragFocusedId) {
-        // Same zero-movement cancel semantics for the no-projection path.
-        setFocused(preDragFocusedId)
-      }
+      const newIndex = computeDropIndex(
+        blocks,
+        activeBlock?.parent_id ?? rootParentId,
+        over.id as string,
+        blockId,
+      )
+      restoreFocusOnSuccess('reorder', reorder(blockId, newIndex))
     },
     [
       blocks,

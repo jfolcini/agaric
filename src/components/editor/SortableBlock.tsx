@@ -768,8 +768,13 @@ function SortableBlockInner({
     [openContextMenu, swipeReset],
   )
 
-  const { handleTouchStart, handleTouchEnd, handleTouchMove, handleContextMenu } =
-    useBlockTouchLongPress({ openContextMenu: openContextMenuClaimingGesture, isDraggingRef })
+  const {
+    handleTouchStart,
+    handleTouchEnd,
+    handleTouchMove,
+    handleTouchCancel,
+    handleContextMenu,
+  } = useBlockTouchLongPress({ openContextMenu: openContextMenuClaimingGesture, isDraggingRef })
 
   const isTouchDevice = useIsTouch()
   const phoneLayout = usePhoneLayout()
@@ -906,6 +911,11 @@ function SortableBlockInner({
         handleTouchMove(e)
         // Findings 33/35 — post-claim moves must not (re-)arm the recognizer.
         if (!touchGestureClaimedRef.current) swipeHandlers.onTouchMove(e)
+      }}
+      onTouchCancel={() => {
+        // No `touchend` follows a touch the system takes away (a scroll, a call).
+        handleTouchCancel()
+        swipeReset()
       }}
       onContextMenu={handleContextMenu}
     >
