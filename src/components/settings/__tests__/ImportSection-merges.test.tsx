@@ -243,10 +243,10 @@ describe('ImportSection merge question', () => {
 
     await pick('Plan.md')
 
-    expect(await screen.findByTestId('import-result-cancelled')).toBeInTheDocument()
-    expect(screen.getByTestId('import-warning-item')).toHaveTextContent(
+    expect(await screen.findByTestId('import-result-error')).toHaveTextContent(
       t('data.importMergeCheckFailed', { reason: 'disk gone' }),
     )
+    expect(screen.queryByTestId('import-result-cancelled')).toBeNull()
     expect(mockImportMarkdown).not.toHaveBeenCalled()
   })
 })

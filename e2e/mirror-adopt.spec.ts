@@ -266,6 +266,11 @@ test.describe('Markdown mirror, opening a folder of notes in place (#6540) @mark
 
       const dialog = page.getByTestId('mirror-adopt-dialog')
       await expect(dialog).toHaveCount(1)
+      // It can open while the user types, and the keys must not answer it.
+      await expect(dialog).toBeFocused()
+      await page.keyboard.type(' x')
+      await page.keyboard.press('Enter')
+      await expect(dialog).toHaveCount(1)
       await expect(
         page.locator('[data-sonner-toast]').filter({ hasText: 'blocks from 2 files' }),
       ).toBeVisible()

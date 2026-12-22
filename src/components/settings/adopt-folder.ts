@@ -80,7 +80,9 @@ export async function adoptFolder(): Promise<void> {
         notes: false,
         loggerFailLabel: 'adopt import failed',
       })
-      announceRun(outcome, { spaceId, notes: false })
+      const importedNothing = outcome.navTitle === null && outcome.failedFiles.length === 0
+      // Of a folder without notes there is only the question to say.
+      if (outcome.cancelled || !importedNothing) announceRun(outcome, { spaceId, notes: false })
       if (outcome.cancelled) return null
       // The mirror keeps Markdown files only: another note format stays left alone.
       const files = outcome.imported

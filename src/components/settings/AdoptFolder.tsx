@@ -56,6 +56,7 @@ export function AdoptFolderDialog({
       confirmKey="data.mirrorAdoptConfirm"
       cancelKey="data.mirrorAdoptDecline"
       values={{ name: question?.name ?? '' }}
+      focusContent
       onConfirm={() => question?.answer(true)}
       contentTestId="mirror-adopt-dialog"
       actionTestId="mirror-adopt-confirm"

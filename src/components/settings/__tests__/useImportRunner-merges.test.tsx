@@ -17,6 +17,7 @@ import {
   importAlone,
   runImport,
   type RunOptions,
+  type RunOutcome,
   useImportRunner,
 } from '@/components/settings/useImportRunner'
 import type { ImportResult } from '@/lib/bindings'
@@ -274,7 +275,7 @@ describe('useImportRunner merges', () => {
     listImportMerges.mockRejectedValue({ kind: 'database', message: 'disk gone' })
     const { result } = renderHook(() => useImportRunner())
 
-    let outcome: unknown
+    let outcome: RunOutcome | null = null
     await act(async () => {
       outcome = await run({
         activeSpaceId: 'SPACE',
@@ -286,9 +287,11 @@ describe('useImportRunner merges', () => {
 
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(outcome).toMatchObject({ cancelled: true, succeededFiles: 0 })
-    expect(result.current.importResult?.warnings).toEqual([
-      t('data.importMergeCheckFailed', { reason: 'disk gone' }),
-    ])
+    const said = t('data.importMergeCheckFailed', { reason: 'disk gone' })
+    expect(result.current.importResult).toMatchObject({ stopped: said, warnings: [] })
+    announceRun(outcome, { spaceId: 'SPACE', notes: false })
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(said)
+    expect(toast).not.toHaveBeenCalled()
     expect(mockLoggerError).toHaveBeenCalledWith(
       'DataSettingsTab',
       'reading the pages the import updates failed',

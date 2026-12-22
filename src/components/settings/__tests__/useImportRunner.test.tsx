@@ -146,6 +146,7 @@ describe('useImportRunner', () => {
       succeededFiles: 1,
       failedFiles: [{ name: 'bad.md', reason: 'bad' }],
       cancelled: false,
+      stopped: null,
       navTitle: 'ok',
     })
 

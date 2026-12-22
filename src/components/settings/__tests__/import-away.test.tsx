@@ -14,8 +14,8 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { ImportQuestions } from '@/components/settings/ImportQuestions'
 import { ImportSection } from '@/components/settings/ImportSection'
 import { MirrorSection } from '@/components/settings/MirrorSection'
-import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
-import type { MirrorStatus } from '@/lib/bindings'
+import { __resetImportRunnerForTests, ask } from '@/components/settings/useImportRunner'
+import type { FolderFile, MirrorStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { useNavigationStore } from '@/stores/navigation'
@@ -53,6 +53,10 @@ let merges: { page_id: string; title: string }[]
 let adopted: string | null
 /** Whether the mirror's preview of the folder fails. */
 let previewFails: boolean
+/** Holds that preview back while set. */
+let previewHeld: Promise<void> | undefined
+/** The notes in the folder to open. */
+let listed: FolderFile[]
 let spaceCreated: string | Promise<string>
 let copyFilesSet: Promise<MirrorStatus>
 
@@ -78,6 +82,12 @@ beforeEach(() => {
   merges = []
   adopted = null
   previewFails = false
+  previewHeld = undefined
+  listed = [
+    { path: 'Inbox.md', size_bytes: 3 },
+    { path: 'Plan.md', size_bytes: 3 },
+    { path: 'Todo.org', size_bytes: 3 },
+  ]
   spaceCreated = 'NEW'
   const spaces = [
     { id: 'SPACE', name: 'Personal', accent_color: null },
@@ -97,18 +107,15 @@ beforeEach(() => {
     },
     get_mirror_status: () => mirrorStatus(),
     pick_mirror_folder: () => '/home/me/Vault',
-    list_adoption_folder: () => [
-      { path: 'Inbox.md', size_bytes: 3 },
-      { path: 'Plan.md', size_bytes: 3 },
-      { path: 'Todo.org', size_bytes: 3 },
-    ],
+    list_adoption_folder: () => listed,
     read_adoption_file: () => btoa('- x'),
     create_space: () => spaceCreated,
     set_mirror_copy_files: () => copyFilesSet,
-    preview_mirror_adoption: () =>
-      previewFails
-        ? Promise.reject({ kind: 'validation', message: 'folder gone' })
-        : { changes: [], left_alone: [] },
+    preview_mirror_adoption: async () => {
+      await previewHeld
+      if (previewFails) return Promise.reject({ kind: 'validation', message: 'folder gone' })
+      return { changes: [], left_alone: [] }
+    },
     adopt_mirror_folder: (args) => {
       adopted = args['folder'] as string
       return mirrorStatus()
@@ -356,7 +363,91 @@ describe('leaving Settings › Data while an import runs', () => {
   })
 })
 
+describe('a question that opens while the user types', () => {
+  const page = { page_id: 'A', title: 'a' }
+  it.each([
+    ['import-merge-dialog', () => ask('mergeQuestion', { pages: [page] })],
+    [
+      'import-vault-dialog',
+      () => ask('vaultQuestion', { spaces: [{ name: 'Work', exists: true }] }),
+    ],
+    [
+      'mirror-adopt-dialog',
+      () =>
+        ask('adoptionQuestion', {
+          folder: '/home/me/Vault',
+          name: 'Vault',
+          spaceId: 'NEW',
+          files: [],
+          preview: { changes: [], left_alone: [] },
+        }),
+    ],
+  ])('%s is not answered by the keys', async (testId, open) => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <textarea aria-label="Note" />
+        <ImportQuestions />
+      </>,
+    )
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), 'hello')
+    const answered = vi.fn()
+    act(() => void open().then(answered))
+    const dialog = await screen.findByTestId(testId)
+    await user.keyboard(' world{Enter}')
+    expect(dialog).toBeInTheDocument()
+    expect(answered).not.toHaveBeenCalled()
+
+    // The buttons are a Tab away.
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(answered).toHaveBeenCalledExactlyOnceWith(false))
+  })
+})
+
 describe('leaving Settings › Data while a folder opens', () => {
+  it('offers no Cancel once every note is imported, while the preview is read', async () => {
+    let previewed: () => void = () => {}
+    previewHeld = new Promise((resolve) => {
+      previewed = resolve
+    })
+    const user = userEvent.setup()
+    await adoptAndLeave(user)
+    render(<MirrorSection />)
+    render(<ImportQuestions />)
+    await releaseAll(3)
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('preview_mirror_adoption', expect.anything()),
+    )
+    expect(screen.queryByRole('button', { name: t('data.mirrorAdoptCancel') })).toBeNull()
+    expect(screen.getByRole('button', { name: t('data.mirrorAdoptButton') })).toBeDisabled()
+    await act(async () => previewed())
+    expect(await screen.findByTestId('mirror-adopt-dialog')).toBeInTheDocument()
+  })
+
+  it('says so when every note of the folder failed', async () => {
+    listed = [{ path: 'Inbox.md', size_bytes: 3 }]
+    const user = userEvent.setup()
+    await adoptAndLeave(user)
+    act(() => fail())
+    await waitFor(() =>
+      expect(notified.error).toHaveBeenCalledExactlyOnceWith(
+        t('data.importAllFailed', { count: 1 }),
+      ),
+    )
+  })
+
+  it('only asks about a folder without notes, reporting no import', async () => {
+    listed = []
+    const user = userEvent.setup()
+    render(<ImportQuestions />)
+    render(<MirrorSection />)
+    await user.click(await screen.findByRole('button', { name: t('data.mirrorAdoptButton') }))
+    expect(await screen.findByTestId('mirror-adopt-dialog')).toBeInTheDocument()
+    expect(notified.error).not.toHaveBeenCalled()
+    expect(notified.success).not.toHaveBeenCalled()
+  })
+
   it('asks once whether to keep the folder, says what it imported, and turns the mirror on', async () => {
     const user = userEvent.setup()
     await adoptAndLeave(user)

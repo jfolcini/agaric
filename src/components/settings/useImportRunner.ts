@@ -23,7 +23,7 @@ import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
 import { type AdoptionPreview, type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import { t } from '@/lib/i18n'
+import { t, type UiCopy } from '@/lib/i18n'
 import { importMarkdown } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -67,6 +67,8 @@ export interface ImportRunResult {
   importedCount: number
   /** Whether the user stopped the run between units. */
   cancelled: boolean
+  /** Why the run did not start, where that was not the user's doing. */
+  stopped: UiCopy | null
   blocksCreated: number
   propertiesSet: number
   /** Existing pages files merged into (#6277 decision 7). */
@@ -141,7 +143,10 @@ export interface RunOutcome {
   succeededFiles: number
   /** The combined seeded + per-unit failures (what the result panel showed). */
   failedFiles: FailedFile[]
+  /** Whether the run ended before its last unit, `stopped` included. */
   cancelled: boolean
+  /** Why the run did not start, where that was not the user's doing. */
+  stopped: UiCopy | null
   navTitle: string | null
 }
 
@@ -390,7 +395,9 @@ export function announceRun(
   if (outcome === null) return
   const { totalBlocks, pagesUpdated, upToDate, succeededFiles, failedFiles, navTitle } = outcome
   const { spaceId, notes, parseFailures = 0, inputId } = opts
-  if (outcome.cancelled) {
+  if (outcome.stopped !== null) {
+    notify.error(outcome.stopped)
+  } else if (outcome.cancelled) {
     notify(t('data.importCancelled', { count: succeededFiles }))
   } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
     if (failedFiles.length > parseFailures) {
@@ -453,11 +460,12 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   let lastTitle: string | null = null
   // True once the user hits Cancel mid-loop, or declines the merges.
   let cancelled: boolean
+  let stopped: UiCopy | null = null
   try {
     cancelled = !(await confirmAllMerges(groups))
   } catch (err) {
     logger.error('DataSettingsTab', 'reading the pages the import updates failed', undefined, err)
-    allWarnings.push(t('data.importMergeCheckFailed', { reason: formatErrorForDisplay(err) }))
+    stopped = t('data.importMergeCheckFailed', { reason: formatErrorForDisplay(err) })
     cancelled = true
   }
 
@@ -589,11 +597,13 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   const upToDate = totalBlocks === 0 && pagesUpdated === 0 && pagesUnchanged > 0
 
   updateImportRun({
+    ...NO_PROGRESS,
     importResult: {
       pageTitle: unitCount === 1 ? lastTitle : null,
       notes,
       importedCount: succeededFiles,
       cancelled,
+      stopped,
       blocksCreated: totalBlocks,
       propertiesSet: totalProps,
       pagesUpdated,
@@ -612,6 +622,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
     succeededFiles,
     failedFiles,
     cancelled,
+    stopped,
     navTitle,
   }
 }

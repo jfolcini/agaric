@@ -662,6 +662,7 @@ export function ImportSection(): React.ReactElement {
               pagesUnchanged,
               importedCount,
               cancelled,
+              stopped,
               pageTitle,
               navTitle,
               notes,
@@ -693,7 +694,11 @@ export function ImportSection(): React.ReactElement {
                 aria-live="polite"
                 aria-atomic="true"
               >
-                {cancelled ? (
+                {stopped !== null ? (
+                  <p className="text-destructive" data-testid="import-result-error">
+                    {stopped}
+                  </p>
+                ) : cancelled ? (
                   <p
                     className="text-status-pending-foreground"
                     data-testid="import-result-cancelled"
