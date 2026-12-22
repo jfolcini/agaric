@@ -32,7 +32,7 @@ block-type* — is implemented across **four independent type vocabularies** and
 | Due date | ✅ `DueDate` | ✅ `DueDate` | ✅ `hasDueDate` (bool) | ✅ `due:` |
 | Scheduled | — | ✅ `Scheduled` | ✅ `hasScheduledDate` (bool) | ✅ `scheduled:` |
 | Created range | ✅ `CreatedInRange` | ✅ `Created` | — | — |
-| Last edited | — | ✅ `LastEdited` | — | — |
+| Last edited | — | ✅ `LastEdited` | — | ✅ `edited:` |
 | Block type | ✅ `BlockType` | ✅ `BlockType` (multi) | — | — |
 | Path glob | — | ✅ `PathGlob` | — | ✅ `path:` / `not-path:` |
 | Source page | ✅ `SourcePage` | — | — | — |
