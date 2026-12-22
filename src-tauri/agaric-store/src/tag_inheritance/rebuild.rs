@@ -47,20 +47,23 @@ pub async fn rebuild_all(pool: &SqlitePool) -> Result<(), AppError> {
         .execute(&mut **tx)
         .await?;
 
-    sqlx::query(concat!(
-        "WITH RECURSIVE ",
-        crate::tag_inh_descendant_tags_full!(),
-        ", ",
-        crate::tag_inh_rebuild_nearest!(),
-        " INSERT OR IGNORE INTO block_tag_inherited (block_id, tag_id, inherited_from) \
-         SELECT block_id, tag_id, inherited_from FROM descendant_tags_nearest",
-    ))
-    .execute(&mut **tx)
-    .await?;
+    sqlx::query(REBUILD_RULE_SQL).execute(&mut **tx).await?;
+    crate::derivations::record(&mut **tx, crate::derivations::Derivation::TagInheritance).await?;
 
     tx.commit().await?;
     Ok(())
 }
+
+/// The statement that derives every row of `block_tag_inherited`: the rule
+/// `Derivation::TagInheritance` versions.
+pub(crate) const REBUILD_RULE_SQL: &str = concat!(
+    "WITH RECURSIVE ",
+    crate::tag_inh_descendant_tags_full!(),
+    ", ",
+    crate::tag_inh_rebuild_nearest!(),
+    " INSERT OR IGNORE INTO block_tag_inherited (block_id, tag_id, inherited_from) \
+     SELECT block_id, tag_id, inherited_from FROM descendant_tags_nearest",
+);
 
 /// [`rebuild_all`] that first compares the table with what it should hold, on
 /// `read_pool`, and returns without taking the writer lock when they agree.
@@ -95,7 +98,12 @@ pub async fn rebuild_all_split(
     .fetch_one(read_pool)
     .await?;
     if !stale {
-        return Ok(());
+        return crate::derivations::record_split(
+            write_pool,
+            read_pool,
+            crate::derivations::Derivation::TagInheritance,
+        )
+        .await;
     }
     rebuild_all(write_pool).await
 }

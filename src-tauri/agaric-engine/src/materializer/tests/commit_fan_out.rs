@@ -407,3 +407,28 @@ async fn foreground_pressure_warns_once_per_episode() {
     );
     mat.shutdown();
 }
+
+/// The change feed holds a delete's event until the rebuild the delete armed
+/// has fired, and a flush fires it ahead of its debounce. The flush wakes the
+/// feed, as the debounce's own fire does.
+#[tokio::test]
+async fn a_flush_that_fires_the_lifecycle_rebuild_wakes_the_change_feed() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let record = fake_op_record("delete_block", r#"{"block_id":"BLK-DEL"}"#);
+    mat.dispatch_commit(&[unhinted(&record)]);
+    let feed = mat.change_feed();
+    feed.changed().await;
+    assert!(
+        mat.lifecycle_rebuild_armed(),
+        "precondition: the commit's own wake is taken and its rebuild waits"
+    );
+
+    mat.flush_background().await.unwrap();
+
+    let mut woken = std::pin::pin!(feed.changed());
+    let woken =
+        std::future::poll_fn(|cx| std::task::Poll::Ready(woken.as_mut().poll(cx).is_ready())).await;
+    assert!(woken, "the feed is woken for the event it was holding");
+    mat.shutdown();
+}
