@@ -1,6 +1,7 @@
 /**
  * MonthlyDayCell — compact day cell for the monthly calendar grid.
- * Shows date number, colored count dots, and handles click-to-navigate.
+ * Shows date number, a mark when the day has a page, colored count dots, and
+ * handles click-to-navigate.
  */
 
 import { format } from 'date-fns'
@@ -49,18 +50,18 @@ export function MonthlyDayCell({
   const totalCount = agendaCount + backlinkCount
   const fullDate = format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })
 
-  // The decorative dots and total-count badge are aria-hidden, and the
-  // explicit aria-label below overrides any inner text, so a screen-reader user
-  // gets no indication of a day's density. Surface the counts in the label.
-  const countParts: string[] = []
+  // The decorative mark and dots are aria-hidden, and the explicit aria-label
+  // below overrides any inner text, so a screen-reader user gets no indication
+  // of a day's density. Surface the page and the counts in the label.
+  const labelParts = [fullDate]
+  if (entry.pageId) labelParts.push(t('journal.dayCellHasNotes'))
   if (agendaCount > 0) {
-    countParts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
+    labelParts.push(t('journal.dayCellAgendaCount', { count: agendaCount }))
   }
   if (backlinkCount > 0) {
-    countParts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
+    labelParts.push(t('journal.dayCellBacklinkCount', { count: backlinkCount }))
   }
-  const countLabel = countParts.join(', ')
-  const ariaLabel = countLabel ? `${fullDate}, ${countLabel}` : fullDate
+  const ariaLabel = labelParts.join(', ')
 
   const handleClick = () => {
     if (isCurrentMonth) onNavigateToDate(entry.dateStr)
@@ -96,17 +97,28 @@ export function MonthlyDayCell({
       onKeyDown={handleKeyDown}
       onFocus={onFocus}
     >
-      {/* Date number */}
-      <span
-        className={cn(
-          // The whole cell is the tap target, so the marker needs no 44 px size of
-          // its own; at 44 px it overflowed a phone-width cell.
-          'inline-flex items-center justify-center text-sm font-medium size-7 rounded-full',
-          isToday && 'bg-foreground text-background font-semibold',
+      {/* Date number, and at the end of its line the mark of a day with a page */}
+      <div className="flex items-center justify-between">
+        <span
+          className={cn(
+            // The whole cell is the tap target, so the marker needs no 44 px size of
+            // its own; at 44 px it overflowed a phone-width cell.
+            'inline-flex items-center justify-center text-sm font-medium size-7 shrink-0 rounded-full',
+            isToday && 'bg-foreground text-background font-semibold',
+          )}
+        >
+          {dayNumber}
+        </span>
+        {entry.pageId && (
+          <span
+            data-testid="day-has-page"
+            // Square and grey, apart from the round, coloured dots of the counts. On
+            // a 360 px phone it keeps off today's disc by going into the cell's padding.
+            className="size-1.5 shrink-0 max-sm:-mr-0.75 rounded-[1px] bg-foreground/60 forced-colors:bg-[CanvasText]"
+            aria-hidden="true"
+          />
         )}
-      >
-        {dayNumber}
-      </span>
+      </div>
 
       {/* Count dots — use the -foreground color tokens for WCAG contrast
           against the cell background in both light and dark modes. */}

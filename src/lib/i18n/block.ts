@@ -149,6 +149,22 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Paste as text',
   'block.pasteUndoStale': 'The page changed after the paste, so it can no longer be undone here',
 
+  // Translators: *Move to page…* window, opened from a block's menu, the selection bar or /move:
+  // it searches this space's pages; {{name}} = the typed text; leaveLink is a checkbox.
+  'moveToPage.title': 'Move to page',
+  'moveToPage.description': 'Pick the page to move the blocks to. They go to its end.',
+  'moveToPage.searchPlaceholder': 'Search pages…',
+  'moveToPage.recentPages': 'Recent pages',
+  'moveToPage.noMatch': 'No pages found',
+  'moveToPage.createPage': 'Create page “{{name}}”',
+  'moveToPage.leaveLink': 'Leave a link here',
+  // Translators: toasts after the move; {{title}} = the page the blocks went to.
+  'moveToPage.moved_one': 'Moved to {{title}}',
+  'moveToPage.moved_other': '{{count}} blocks moved to {{title}}',
+  'moveToPage.openPage': 'Open page',
+  'moveToPage.linkFailed': 'The blocks moved, but the link was not added',
+  'moveToPage.undoStale': 'The move can no longer be undone here',
+
   // Translators: Paperclip chip on a block that has attached files: screen-reader label and
   // tooltip; the click shows or hides the list of files. {{count}} = number of files.
   'block.attachments_one': '{{count}} attachment',

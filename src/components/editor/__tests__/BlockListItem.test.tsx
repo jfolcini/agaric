@@ -1107,7 +1107,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     const due = container.querySelector('[data-date-kind="due"]')
     const scheduled = container.querySelector('[data-date-kind="scheduled"]')
     for (const control of [due, scheduled, screen.getByTestId('reschedule-btn')]) {
-      expect(control).toHaveClass('max-sm:touch-hit-below')
+      expect(control).toHaveClass('two-line:touch-hit-below')
     }
     expect(due).toHaveClass('agenda-results-due')
     expect(scheduled).not.toHaveClass('agenda-results-due')

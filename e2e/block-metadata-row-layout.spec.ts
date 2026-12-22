@@ -238,9 +238,12 @@ test.describe('Reading width, desktop (#5332, #5354) @editor @mobile @journal @p
 
       await page.getByRole('tab', { name: 'Daily view' }).click()
       await expect(modeSwitch).toBeVisible()
-      expect((await box(panel)).width).toBe(READING_WIDTH)
-      await expectCentredInPane(panel, 'daily column')
-      await expectEndsAtRightEdge(dayActions, panel, "the day's Page actions")
+      // The notes; the day's tasks stand beside them (`journal-day-beside.spec.ts`).
+      const title = page.locator('[data-testid="view-header-outlet"]:visible header')
+      const day = await box(title)
+      expect(day.width).toBeLessThanOrEqual(READING_WIDTH)
+      expect(day.width).toBeGreaterThanOrEqual(700)
+      await expectEndsAtRightEdge(dayActions, title, "the day's Page actions")
 
       await page.getByRole('tab', { name: 'Continuous stream view' }).click()
       const stream = page.getByTestId('journal-stream')

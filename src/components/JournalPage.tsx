@@ -32,6 +32,7 @@ import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useJournalTemplatePreview } from '@/hooks/useJournalTemplatePreview'
+import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -67,6 +68,9 @@ interface JournalPageProps {
 }
 
 // ── Component ─────────────────────────────────────────────────────────
+
+/** The narrowest pane that holds the notes at about 700 px beside the 408 px of `--side-room`. */
+const TASKS_BESIDE_MIN_WIDTH = 1200
 
 export function JournalPage({
   onBlockClick: _onBlockClick,
@@ -137,6 +141,7 @@ export function JournalPage({
     [pageMap, createdPages, journalDateFormat],
   )
 
+  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily'
   const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
@@ -204,6 +209,7 @@ export function JournalPage({
     <div
       ref={journalRef}
       tabIndex={-1}
+      data-tasks-beside={tasksBeside ? '' : undefined}
       className={cn(
         'space-y-4 outline-none',
         mode !== 'monthly' && 'outline-column w-full max-w-reading mx-auto',

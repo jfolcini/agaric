@@ -100,11 +100,13 @@ export const pages: Record<string, string> = {
   'journal.backlinkCountBadge_other': '{{count}} references, click to view',
 
   // Screen-reader density suffix appended to a monthly day cell's aria-label
-  // when the day has agenda items and/or backlinks. The decorative
-  // dots/badge are aria-hidden, so these counts would otherwise be silent.
+  // when the day has a journal page, agenda items and/or backlinks. The decorative
+  // mark/dots/badge are aria-hidden, so these would otherwise be silent.
   // Translators: Journal Month view: screen-reader suffix after a day cell's full date, e.g.
-  // "Monday, June 17, 2026, 2 agenda items, 1 reference". Starts lowercase; joined with commas.
+  // "Monday, June 17, 2026, has notes, 2 agenda items, 1 reference". Starts lowercase; joined
+  // with commas. "has notes" = the day has a journal page.
   // Agenda items = tasks dated that day; references = links to that day.
+  'journal.dayCellHasNotes': 'has notes',
   'journal.dayCellAgendaCount_one': '{{count}} agenda item',
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',
   'journal.dayCellBacklinkCount_one': '{{count}} reference',
@@ -207,7 +209,7 @@ export const pages: Record<string, string> = {
   // at the bottom), the empty state, the search box (placeholder and aria-label), and the
   // "Journal template" badge on a template that is applied to new journal days.
   'templates.description':
-    'A template is a page you can copy into any other page with /template. The placeholders below fill in when it is inserted.',
+    'A template is a page you can start a new page from, or copy into any other page with /template. The placeholders below fill in when it is used.',
   'templates.empty': 'No templates yet. Mark a page as a template to see it here.',
   'templates.search': 'Search templates…',
   'templates.journalIndicator': 'Journal template',
@@ -682,13 +684,16 @@ export const pages: Record<string, string> = {
   'pageBrowser.createPageNamed': 'Create page \u201C{{name}}\u201D',
 
   // Translators: New page dialog: title, description, the title input's aria-label and placeholder
-  // ("Untitled", shown greyed out). {{path}} = the parent namespace the page is created in, like
-  // "Projects/Work".
+  // ("Untitled", shown greyed out). "Start from" labels a list, chosen from below the title: "Empty
+  // page", then the user's templates by name. {{path}} = the parent namespace the page is created
+  // in, like "Projects/Work".
   'newPageDialog.title': 'New page',
   'newPageDialog.description':
     'Pages with a similar name are listed below, so you can open one instead.',
   'newPageDialog.inputLabel': 'New page title',
   'newPageDialog.placeholder': 'Untitled',
+  'newPageDialog.startFrom': 'Start from',
+  'newPageDialog.emptyPage': 'Empty page',
   'newPageDialog.parentPath': 'Inside {{path}}',
 
   // Translators: New page dialog: list of pages with a similar name and the messages when the title

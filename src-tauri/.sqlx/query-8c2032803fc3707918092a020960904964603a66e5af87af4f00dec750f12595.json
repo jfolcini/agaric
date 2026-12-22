@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM blocks\n               WHERE deleted_at IS NULL AND todo_state IN ('TODO', 'DOING')\n                 AND COALESCE(due_date, scheduled_date) = ?2\n                 AND (id = ?1 OR id IN (SELECT block_id FROM block_properties\n                                        WHERE key = 'repeat-origin' AND value_text = ?1))\n           ) AS \"found!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "found!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8c2032803fc3707918092a020960904964603a66e5af87af4f00dec750f12595"
+}
