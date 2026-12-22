@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { useBlockStore } from '@/stores/blocks'
 
 interface BlockBatchActionMenuProps {
@@ -35,8 +36,8 @@ interface BlockBatchActionMenuProps {
    * (e.g. tests / surfaces without a priority handler) simply hide the button.
    */
   onBatchSetPriority?: (() => void | Promise<void>) | undefined
-  /** Ask which page the selection goes to; without it the button is hidden. */
-  onMoveToPage?: (() => void) | undefined
+  /** Ask which page the selection goes to. */
+  onMoveToPage: () => void
   onBatchDelete: () => void | Promise<void>
   onSetBatchDeleteConfirm: (open: boolean) => void
   onClearSelection: () => void
@@ -107,12 +108,17 @@ export function BlockBatchActionMenu({
           </Button>
         ) : null}
 
-        {onMoveToPage && (
-          <Button variant="outline" size="xs" disabled={batchInProgress} onClick={onMoveToPage}>
-            <FileOutput className="mr-1" />
-            {t('contextMenu.moveToPage')}
-          </Button>
-        )}
+        {/* An icon alone: a word more wraps the bar onto another row. */}
+        <IconButton
+          variant="outline"
+          size="icon-xs"
+          tooltip={t('contextMenu.moveToPage')}
+          ariaLabel={t('contextMenu.moveToPage')}
+          disabled={batchInProgress}
+          onClick={onMoveToPage}
+        >
+          <FileOutput />
+        </IconButton>
 
         <Button
           variant="destructive"

@@ -33,7 +33,7 @@ interface Overrides {
   batchDeleteConfirm?: boolean
   onBatchSetTodo?: (state: string | null) => void
   onBatchSetPriority?: (() => void) | undefined
-  onMoveToPage?: (() => void) | undefined
+  onMoveToPage?: () => void
   onBatchDelete?: () => void
   onSetBatchDeleteConfirm?: (open: boolean) => void
   onClearSelection?: () => void

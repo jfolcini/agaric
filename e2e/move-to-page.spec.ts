@@ -26,11 +26,12 @@ import {
 
 const SOURCE = 'Trip'
 const TARGET = 'Porto'
+const TARGET_ALIAS = 'Oporto'
 
 const texts = (page: Page) => page.locator('[data-testid="block-static"]')
 const field = (dialog: Locator) => dialog.getByRole('combobox')
 
-/** *Trip* with `one` to `four`, *Porto* with `already there`, and *Trip* open; the ids of Trip's blocks. */
+/** *Trip* with `one` to `four`, *Porto*, also called *Oporto*, with `already there`, and *Trip* open; the ids of Trip's blocks. */
 async function seed(page: Page): Promise<string[]> {
   const add = async (parentId: string, content: string) =>
     (
@@ -48,7 +49,9 @@ async function seed(page: Page): Promise<string[]> {
       content,
       spaceId: SEED_IDS.SPACE_PERSONAL,
     })
-  await add(await makePage(TARGET), 'already there')
+  const target = await makePage(TARGET)
+  await add(target, 'already there')
+  await ipc(page, 'set_page_aliases', { pageId: target, aliases: [TARGET_ALIAS] })
   const source = await makePage(SOURCE)
   const ids: string[] = []
   for (const content of ['one', 'two', 'three', 'four']) ids.push(await add(source, content))
@@ -144,6 +147,21 @@ test.describe('Move to page @editor @pages', () => {
     await expect(texts(page)).toHaveText(['one', 'three', 'four'])
     await openPage(page, 'Brand new')
     await expect(texts(page)).toHaveText(['two, edited'])
+  })
+
+  test('a page found by its alias goes by its own title, and its alias is no new page', async ({
+    page,
+  }) => {
+    const dialog = await openFromMenu(page, ids[1] as string)
+    await field(dialog).fill(TARGET_ALIAS)
+    const rows = dialog.getByRole('option')
+    await expect(rows).toHaveText([`${TARGET}alias: ${TARGET_ALIAS}`])
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText('Moved to Porto', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Open page' }).click()
+    await expect(pageTitle(page)).toHaveText(TARGET)
+    await expect(texts(page)).toHaveText(['already there', 'two'])
   })
 
   test('a folded heading takes the section its fold hides, and the toast counts it as one', async ({

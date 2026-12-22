@@ -118,6 +118,12 @@ export function MoveToPageDialog({
     )
   }
 
+  const rowText = (item: PickerItem) => {
+    if (item.isCreate) return t('moveToPage.createPage', { name: query })
+    // An alias row's label names the alias too, which the note beside it says.
+    return item.isAlias ? displayPageTitle(untitledOr(item.title ?? '')) : item.label
+  }
+
   return (
     <Root open onOpenChange={(open) => !open && onClose()}>
       <Content data-editor-portal="" onCloseAutoFocus={giveFocusBack}>
@@ -157,9 +163,7 @@ export function MoveToPageDialog({
                         className="gap-2"
                       >
                         {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
-                        <span className="min-w-0 flex-1 truncate">
-                          {item.isCreate ? t('moveToPage.createPage', { name: query }) : item.label}
-                        </span>
+                        <span className="min-w-0 flex-1 truncate">{rowText(item)}</span>
                         {note && (
                           <span className="max-w-1/2 truncate text-xs text-muted-foreground">
                             {note}

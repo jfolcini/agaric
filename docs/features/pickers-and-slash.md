@@ -27,7 +27,7 @@ The popup sits near the trigger and flips to stay on screen.
 - Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Page, tag, block and property results come from the active space only.
-- In `[[`, typing the start of a page's alias finds the page.
+- In `[[`, typing the start of a page's alias finds the page. A page's whole alias offers no *Create page*: the name is taken.
 
 ## Slash menu commands
 

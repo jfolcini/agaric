@@ -10,7 +10,14 @@ import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
 
 const PORTO: PickerItem = { id: 'PORTO', label: 'Porto', title: 'Trips/Porto', breadcrumb: 'Trips' }
-const HOUSE: PickerItem = { id: 'HOUSE', label: 'House', title: 'House', aliasText: 'por' }
+/** As the matcher answers a page found by its alias. */
+const HOUSE: PickerItem = {
+  id: 'HOUSE',
+  label: 'House (alias: por)',
+  title: 'House',
+  isAlias: true,
+  aliasText: 'por',
+}
 const CREATE: PickerItem = { id: '__create__', label: 'Por', isCreate: true }
 
 const searchPages = vi.fn<(query: string) => Promise<PickerItem[]>>()
@@ -104,6 +111,17 @@ describe('MoveToPageDialog', () => {
     await user.click(field())
     await user.keyboard('{ArrowDown}{ArrowUp}{Enter}')
     expect(onPick).toHaveBeenCalledExactlyOnceWith({ id: 'PORTO', title: 'Trips/Porto' }, false)
+  })
+
+  it('shows and picks a page found by its alias under its own title', async () => {
+    const user = userEvent.setup()
+    open()
+    await search('por')
+    const row = screen.getByRole('option', { name: /House/ })
+    expect(row).toHaveTextContent(`House${t('newPageDialog.aliasOf', { alias: 'por' })}`)
+    expect(row).not.toHaveTextContent('House (alias')
+    await user.click(row)
+    expect(onPick).toHaveBeenCalledExactlyOnceWith({ id: 'HOUSE', title: 'House' }, false)
   })
 
   it('picks with a click, with the link when the box is ticked', async () => {
