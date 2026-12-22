@@ -288,7 +288,7 @@ export function TemplatesView(): React.ReactElement {
                         >
                           <span className="text-sm font-medium truncate">{tpl.content}</span>
                           {tpl.preview && (
-                            <span className="text-xs text-muted-foreground truncate">
+                            <span className="font-note text-xs text-muted-foreground truncate">
                               {renderRichContent(tpl.preview, { inline: true, ...richCallbacks })}
                             </span>
                           )}

@@ -503,10 +503,10 @@ async function states({ page, profile, shot }: Scene): Promise<void> {
     await shot('pages-more-menu', () => page.getByTestId('page-browser-more').click())
     await dismiss(page, profile)
   }
-  await shot('settings-theme-select', async () => {
+  await shot('settings-select', async () => {
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Appearance')
-    await page.locator('#theme-select').click()
+    await page.locator('#font-size-select').click()
   })
   await dismiss(page, profile)
   await shot('settings-property-sheet', async () => {

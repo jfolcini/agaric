@@ -77,6 +77,15 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Pequeno',
   'settings.fontSizeMedium': 'Médio',
   'settings.fontSizeLarge': 'Grande',
+  'settings.makeItYours': 'Do seu jeito',
+  'settings.noteFontLabel': 'Fonte das notas',
+  'settings.noteFontHelp':
+    'Suas notas e os títulos de páginas e dias. Botões, menus e código mantêm a deles.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'Sistema',
+  'settings.noteFontSample': 'Suas notas',
   'settings.customCssLabel': 'CSS personalizado',
   'settings.customCssHelp':
     'Sua própria folha de estilos, aplicada depois da do aplicativo. Apenas os tokens documentados são mantidos de uma versão para outra; seletores, nomes de classes e a estrutura da página podem mudar. Se ela esconder o aplicativo, abra agaric://settings/safe-mode para desativá-la.',

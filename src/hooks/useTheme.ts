@@ -21,14 +21,14 @@
  * dark variants without duplication.
  *
  * Returns `{ theme, isDark, setTheme }`; `setTheme(value)` sets a specific
- * theme directly (used by the Settings Select which offers all 7 options).
+ * theme directly (used by the Settings cards, one per option).
  * `cycleThemePreference` (the palette's `toggle-theme` command) cycles
  * through `auto → dark → light` with smart skip (avoids visual no-ops).
  *
  * The preference lives in a MODULE-LEVEL store (localStorage as the
  * source of truth + a shared listener set), consumed via
  * `useSyncExternalStore`. The hook is mounted twice (App.tsx for the
- * Toaster, AppearanceTab for the Settings Select); the
+ * Toaster, AppearanceTab for the theme cards); the
  * previous per-instance `useState` meant a Settings choice never reached
  * App's instance, so (a) the sidebar tooltip/icon went stale, (b) the
  * toggle cycled from the OLD value and persisted it over the Settings
@@ -74,17 +74,18 @@ const ALL_THEMES: readonly ThemePreference[] = [
 /** Theme cycle for `cycleThemePreference` (classic light/dark/auto only). */
 const CYCLE: ThemePreference[] = ['auto', 'dark', 'light']
 
-/** Every CSS class the hook may add — cleared before applying the current one. */
-const THEME_CLASSES = [
-  'dark',
-  'theme-solarized-light',
-  'theme-solarized-dark',
-  'theme-dracula',
-  'theme-one-dark-pro',
-]
-
 /** Resolved theme is the actual visual theme after resolving 'auto'. */
-type ResolvedTheme = Exclude<ThemePreference, 'auto'>
+export type ResolvedTheme = Exclude<ThemePreference, 'auto'>
+
+/** The classes each theme puts on `<html>`; a theme card (`ThemeCards`) wears them too. */
+export const THEME_CLASSES: Record<ResolvedTheme, readonly string[]> = {
+  light: [],
+  dark: ['dark'],
+  'solarized-light': ['theme-solarized-light'],
+  'solarized-dark': ['dark', 'theme-solarized-dark'],
+  dracula: ['dark', 'theme-dracula'],
+  'one-dark-pro': ['dark', 'theme-one-dark-pro'],
+}
 
 function isValidTheme(v: string | null): v is ThemePreference {
   return v !== null && (ALL_THEMES as readonly string[]).includes(v)
@@ -163,43 +164,13 @@ function resolveTheme(theme: ThemePreference, systemDark: boolean): ResolvedThem
 }
 
 function isResolvedDark(resolved: ResolvedTheme): boolean {
-  return (
-    resolved === 'dark' ||
-    resolved === 'solarized-dark' ||
-    resolved === 'dracula' ||
-    resolved === 'one-dark-pro'
-  )
+  return THEME_CLASSES[resolved].includes('dark')
 }
 
 function applyThemeClasses(resolved: ResolvedTheme) {
   const root = document.documentElement
-  root.classList.remove(...THEME_CLASSES)
-  switch (resolved) {
-    case 'light': {
-      // no class — :root defaults apply
-      break
-    }
-    case 'dark': {
-      root.classList.add('dark')
-      break
-    }
-    case 'solarized-light': {
-      root.classList.add('theme-solarized-light')
-      break
-    }
-    case 'solarized-dark': {
-      root.classList.add('dark', 'theme-solarized-dark')
-      break
-    }
-    case 'dracula': {
-      root.classList.add('dark', 'theme-dracula')
-      break
-    }
-    case 'one-dark-pro': {
-      root.classList.add('dark', 'theme-one-dark-pro')
-      break
-    }
-  }
+  root.classList.remove(...Object.values(THEME_CLASSES).flat())
+  root.classList.add(...THEME_CLASSES[resolved])
 }
 
 /**

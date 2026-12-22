@@ -227,7 +227,7 @@ export function JournalPage({
       {mode !== 'agenda' && (dailyEntry == null || dailyLoading) && (
         <FeaturePageHeader
           title={dailyEntry?.displayDate ?? t('sidebar.journal')}
-          className="journal-page-header"
+          className={cn('journal-page-header', dailyEntry != null && '[&_h1]:font-note')}
         />
       )}
 

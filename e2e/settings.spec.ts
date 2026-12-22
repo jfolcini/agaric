@@ -58,30 +58,6 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.locator('[data-testid="settings-panel-general"]')).toBeVisible()
   })
 
-  test('Theme selector shows options', async ({ page }) => {
-    await page.getByRole('tab', { name: 'Appearance' }).click()
-    await expect(page.locator('[data-testid="settings-panel-appearance"]')).toBeVisible()
-
-    // Find and open the theme Select trigger
-    const themeTrigger = page.getByRole('combobox', { name: 'Theme' })
-    await expect(themeTrigger).toBeVisible()
-    await themeTrigger.click()
-
-    // Verify all 7 shipped theme options appear
-    const themeNames = [
-      'Light',
-      'Dark',
-      'System',
-      'Solarized Light',
-      'Solarized Dark',
-      'Dracula',
-      'One Dark Pro',
-    ]
-    for (const name of themeNames) {
-      await expect(page.getByRole('option', { name, exact: true })).toBeVisible()
-    }
-  })
-
   test('Keyboard settings tab renders shortcut list', async ({ page }) => {
     await page.getByRole('tab', { name: 'Keyboard' }).click()
     await expect(page.locator('[data-testid="settings-panel-keyboard"]')).toBeVisible()

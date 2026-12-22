@@ -53,6 +53,7 @@ import { useLanguage } from '@/hooks/useLanguage'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useMirrorIngestEvents } from '@/hooks/useMirrorIngestEvents'
 import { useMotionPreference } from '@/hooks/useMotionPreference'
+import { useNoteFont } from '@/hooks/useNoteFont'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePageRenameNotices } from '@/hooks/usePageRenameNotices'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -428,6 +429,8 @@ function App() {
   const { isDark } = useTheme()
   // Apply the editor font-size preference from boot, before Settings mounts.
   useFontSize()
+  // Apply the note typeface from boot.
+  useNoteFont()
   // Apply the interface zoom from boot.
   useInterfaceZoom()
   // Apply the user stylesheet from boot, unless its switch is off.

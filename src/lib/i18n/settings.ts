@@ -120,7 +120,7 @@ export const settings: Record<string, string> = {
   'settings.languageHelp': 'System follows your device language.',
   'settings.languageSystem': 'System',
 
-  // Translators: Settings › Appearance: Theme dropdown (color scheme) and its options. "System" =
+  // Translators: Settings › Appearance: Theme (color scheme) and its options, one card each. "System" =
   // follow the device's light/dark setting. Solarized, Dracula and One Dark Pro are names of
   // popular color schemes; keep the names, translate only "Light" / "Dark".
   'settings.themeLabel': 'Theme',
@@ -138,6 +138,20 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Small',
   'settings.fontSizeMedium': 'Medium',
   'settings.fontSizeLarge': 'Large',
+
+  // Translators: Settings › Appearance: heading of the card where people pick how their own notes
+  // look; then "Note typeface" (the font of note text): label, description, and the cards, each
+  // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
+  // device's own font. The sample is shown in each font, in little room: two words.
+  'settings.makeItYours': 'Make it yours',
+  'settings.noteFontLabel': 'Note typeface',
+  'settings.noteFontHelp':
+    'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'System',
+  'settings.noteFontSample': 'Your notes',
 
   // Translators: Settings › Appearance: Custom CSS row (your own stylesheet): label and
   // description, screen-reader label of the text box, and a button that opens the online list

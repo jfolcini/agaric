@@ -1003,6 +1003,29 @@ const LANGUAGE_PREFERENCE: PreferenceDefinition<LanguagePreference> = {
   serialize: identity,
 }
 
+/** Note typefaces to pick (`src/hooks/useNoteFont.ts`); `default` until one is picked. */
+export const NOTE_FONTS = ['default', 'literata', 'hyperlegible', 'system'] as const
+
+export type NoteFont = (typeof NOTE_FONTS)[number]
+
+/**
+ * `agaric:note-font` — device-scoped bare-string note typeface. The default is not
+ * named after its face: a mounted preference is written back to storage, and
+ * naming it would record a pick nobody made.
+ */
+const NOTE_FONT_PREFERENCE: PreferenceDefinition<NoteFont> = {
+  key: 'agaric:note-font',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'default',
+  parse: (raw) => {
+    const font = NOTE_FONTS.find((f) => f === raw)
+    if (font === undefined) throw new Error(`invalid note font: ${raw}`)
+    return font
+  },
+  serialize: identity,
+}
+
 /** Block-text font-size choices (`src/hooks/useFontSize.ts`). */
 export type FontSize = 'small' | 'medium' | 'large'
 
@@ -1609,6 +1632,7 @@ export const PREFERENCES = {
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
+  noteFont: NOTE_FONT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,
   customCss: CUSTOM_CSS_PREFERENCE,
   customCssEnabled: CUSTOM_CSS_ENABLED_PREFERENCE,

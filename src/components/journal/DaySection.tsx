@@ -349,6 +349,7 @@ function DaySectionInner({
         >
           <Heading
             className={cn(
+              'font-note',
               dayHeader
                 ? 'text-xl font-semibold tracking-tight'
                 : headingLevel === 'h2'
@@ -509,7 +510,7 @@ function DaySectionInner({
           {templatePreview.map((block) => (
             <span
               key={block.id}
-              className="block min-h-6 text-sm"
+              className="block min-h-6 font-note text-sm"
               style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
             >
               {renderRichContent(block.content, { inline: true })}

@@ -120,6 +120,11 @@ function expectTabSelected(id: string): void {
   expect(screen.getByRole('tabpanel')).toHaveAttribute('id', `settings-panel-${id}`)
 }
 
+function themeCard(name: string): HTMLElement {
+  const group = screen.getByRole('radiogroup', { name: t('settings.themeLabel') })
+  return within(group).getByRole('radio', { name: t(name) })
+}
+
 const ALL_THEME_CLASSES = [
   'dark',
   'theme-solarized-light',
@@ -603,9 +608,7 @@ describe('SettingsView', () => {
     const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
     await user.click(appearanceTab)
 
-    // Theme select should be present
-    const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-    expect(themeSelect).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: t('settings.themeLabel') })).toBeInTheDocument()
 
     // Font size select should be present
     const fontSizeSelect = screen.getByLabelText(t('settings.fontSizeLabel'))
@@ -614,7 +617,10 @@ describe('SettingsView', () => {
 
   it.each([
     ['settings.tabGeneral', () => screen.getByLabelText(t('settings.languageLabel'))],
-    ['settings.tabAppearance', () => screen.getByLabelText(t('settings.themeLabel'))],
+    [
+      'settings.tabAppearance',
+      () => screen.getByRole('radiogroup', { name: t('settings.themeLabel') }),
+    ],
     ['settings.tabEditor', () => screen.getByTestId('emoji-picker-toggle')],
     ['settings.tabProperties', () => screen.getByTestId('property-definitions-list')],
   ] as const)('%s content sits on a card surface like the other tabs', async (tabKey, control) => {
@@ -740,13 +746,11 @@ describe('SettingsView', () => {
     const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
     await user.click(appearanceTab)
 
-    const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-
     // Default should be system/auto
-    expect(themeSelect).toHaveValue('system')
+    expect(themeCard('settings.themeSystem')).toBeChecked()
 
     // Change to dark
-    await user.selectOptions(themeSelect, 'dark')
+    await user.click(themeCard('settings.themeDark'))
 
     await waitFor(() => {
       expect(localStorage.getItem('theme-preference')).toBe('dark')
@@ -754,7 +758,7 @@ describe('SettingsView', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
 
     // Change to light
-    await user.selectOptions(themeSelect, 'light')
+    await user.click(themeCard('settings.themeLight'))
 
     await waitFor(() => {
       expect(localStorage.getItem('theme-preference')).toBe('light')
@@ -770,40 +774,12 @@ describe('SettingsView', () => {
       render(<SettingsView />)
       const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
       await user.click(appearanceTab)
-      return { user, themeSelect: screen.getByLabelText(t('settings.themeLabel')) }
+      return user
     }
 
-    it('renders all 7 theme options', async () => {
-      const { themeSelect } = await openAppearance()
-      const options = Array.from((themeSelect as HTMLSelectElement).options).map((o) => o.value)
-      expect(options).toEqual([
-        'light',
-        'dark',
-        'system',
-        'solarized-light',
-        'solarized-dark',
-        'dracula',
-        'one-dark-pro',
-      ])
-    })
-
-    it('shows translated labels for each new theme', async () => {
-      await openAppearance()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeSolarizedLight') }),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeSolarizedDark') }),
-      ).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: t('settings.themeDracula') })).toBeInTheDocument()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeOneDarkPro') }),
-      ).toBeInTheDocument()
-    })
-
     it('selecting solarized-light persists and applies only the theme class', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'solarized-light')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeSolarizedLight'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-light')
@@ -811,12 +787,12 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('theme-solarized-light')).toBe(true)
       expect(cls.contains('dark')).toBe(false)
-      expect(themeSelect).toHaveValue('solarized-light')
+      expect(themeCard('settings.themeSolarizedLight')).toBeChecked()
     })
 
     it('selecting solarized-dark persists and applies .dark + theme-solarized-dark', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'solarized-dark')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeSolarizedDark'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-dark')
@@ -825,12 +801,12 @@ describe('SettingsView', () => {
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-solarized-dark')).toBe(true)
       expect(cls.contains('theme-solarized-light')).toBe(false)
-      expect(themeSelect).toHaveValue('solarized-dark')
+      expect(themeCard('settings.themeSolarizedDark')).toBeChecked()
     })
 
     it('selecting dracula persists and applies .dark + theme-dracula', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'dracula')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeDracula'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('dracula')
@@ -838,12 +814,12 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-dracula')).toBe(true)
-      expect(themeSelect).toHaveValue('dracula')
+      expect(themeCard('settings.themeDracula')).toBeChecked()
     })
 
     it('selecting one-dark-pro persists and applies .dark + theme-one-dark-pro', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'one-dark-pro')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeOneDarkPro'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('one-dark-pro')
@@ -851,17 +827,17 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-one-dark-pro')).toBe(true)
-      expect(themeSelect).toHaveValue('one-dark-pro')
+      expect(themeCard('settings.themeOneDarkPro')).toBeChecked()
     })
 
     it('switching from one custom theme to another removes the previous theme class', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'dracula')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeDracula'))
       await waitFor(() => {
         expect(document.documentElement.classList.contains('theme-dracula')).toBe(true)
       })
 
-      await user.selectOptions(themeSelect, 'solarized-light')
+      await user.click(themeCard('settings.themeSolarizedLight'))
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-light')
       })
@@ -871,15 +847,14 @@ describe('SettingsView', () => {
       expect(cls.contains('theme-solarized-light')).toBe(true)
     })
 
-    it('initialises the select value from a persisted custom theme', async () => {
+    it('initialises the chosen card from a persisted custom theme', async () => {
       localStorage.setItem('theme-preference', 'dracula')
       const user = userEvent.setup()
       render(<SettingsView />)
       const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
       await user.click(appearanceTab)
 
-      const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-      expect(themeSelect).toHaveValue('dracula')
+      expect(themeCard('settings.themeDracula')).toBeChecked()
       expect(document.documentElement.classList.contains('theme-dracula')).toBe(true)
       expect(document.documentElement.classList.contains('dark')).toBe(true)
     })

@@ -63,7 +63,9 @@ export function DayHeader({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   if (isTouch && phoneLayout) {
-    return <FeaturePageHeader title={displayDate} className="journal-page-header" />
+    return (
+      <FeaturePageHeader title={displayDate} className="journal-page-header [&_h1]:font-note" />
+    )
   }
   return (
     <ViewHeader>
@@ -71,7 +73,7 @@ export function DayHeader({
       <div className="outline-column max-w-reading mx-auto">
         <FeaturePageHeader
           title={displayDate}
-          className="journal-page-header"
+          className="journal-page-header [&_h1]:font-note"
           actions={actions}
           kebab={kebab}
         />

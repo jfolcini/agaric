@@ -171,16 +171,26 @@
 @theme {
   /* Inter Variable is bundled (`@fontsource-variable/inter`, imported in
    * main.tsx) so every webview sets the same face. */
-  --font-sans:
-    'Inter Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+  --font-sans: 'Inter Variable', var(--font-system);
+  /* The faces of *Note typeface* (Settings › Appearance). A letter a bundled
+   * face lacks falls back to the interface font, then the system's. */
+  --font-literata: 'Literata Variable', var(--font-sans);
+  --font-hyperlegible: 'Atkinson Hyperlegible Next Variable', var(--font-sans);
+  --font-system:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', 'Noto Color Emoji';
+  /* Note text, headings in notes, and page and day titles. */
+  --font-note: var(--font-sans);
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     monospace;
 }
 
 /* ── Agaric light theme ────────────────────────────────────────────── */
+/* `.theme-light` is for a theme card in Settings, light inside a dark app;
+ * `<html>` never wears it. */
+.theme-light,
 :root {
   /* Neutrals are warm stone (hue 70, low chroma), not Tailwind slate: the
    * blue cast fought the ink-and-red brand (#5332). */
@@ -936,6 +946,19 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
+/* ── Note typeface ─────────────────────────────────────────────────── */
+/* `useNoteFont` sets the attribute. `:where()` keeps these level with a custom
+ * stylesheet's `:root`, which comes later and wins. */
+:root:where([data-note-font='literata']) {
+  --font-note: var(--font-literata);
+}
+:root:where([data-note-font='hyperlegible']) {
+  --font-note: var(--font-hyperlegible);
+}
+:root:where([data-note-font='system']) {
+  --font-note: var(--font-system);
+}
+
 /* ── Embed container (#4550) ───────────────────────────────────────── */
 /* Derived from existing semantic tokens rather than restated per theme.
  * Every theme class (`.dark`, `.theme-*`) is applied to the SAME element as
@@ -1153,6 +1176,21 @@
     --fab-clearance: 6rem;
   }
 
+  /* In this layer, so a `font-mono` or `font-sans` on the same element wins. */
+  .ProseMirror,
+  .block-static {
+    font-family: var(--font-note);
+  }
+  /* Chips, embed frames and query results in that text are the app's, not the
+   * note's; the note text inside them says so with `text-block-sm`. */
+  .tag-ref-chip,
+  .block-ref-chip,
+  .block-metadata-row,
+  .embed-container,
+  .query-result {
+    font-family: var(--font-sans);
+  }
+
   body {
     @apply bg-background text-foreground;
     margin: 0;
@@ -1312,6 +1350,7 @@
 /* Note text a step under the body, following the font-size setting like it;
    `text-sm` at Medium. */
 @utility text-block-sm {
+  font-family: var(--font-note);
   font-size: calc(var(--agaric-font-size, 1rem) * 0.875);
   line-height: var(--text-sm--line-height);
 }
@@ -2670,6 +2709,7 @@ mark[data-highlight-color='purple'] {
    * in dark mode), hue preserved so semantic mapping is unchanged. */
 
   /* Light theme — darker, more saturated surfaces; deeper foregrounds. */
+  .theme-light,
   :root {
     /* Graph nodes, and the edges drawn from them. */
     --graph-node: oklch(0.4 0.01 70);

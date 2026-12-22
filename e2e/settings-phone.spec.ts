@@ -52,6 +52,20 @@ async function expectBackArrowOnTextEdge(page: Page) {
 test.describe('Settings on a phone @mobile @settings', () => {
   test.use({ ...phone, viewport: { width: 412, height: 915 } })
 
+  test('the typeface cards lay two to a row', async ({ page }) => {
+    await waitForBoot(page)
+    await navigateMobile(page, 'Settings')
+    await sectionList(page).getByRole('button', { name: 'Appearance', exact: true }).click()
+    const tops = await page
+      .getByRole('radiogroup', { name: 'Note typeface' })
+      .getByRole('radio')
+      .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)))
+    expect(tops).toHaveLength(4)
+    expect(tops[1]).toBe(tops[0])
+    expect(tops[2]).toBeGreaterThan(tops[0] ?? Number.NaN)
+    expect(tops[3]).toBe(tops[2])
+  })
+
   test('opens on its sections; one drills in, and Back returns to the list', async ({ page }) => {
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')

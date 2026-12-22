@@ -8,6 +8,11 @@ import '@/index.css'
 // Both axes (`opsz` + `wght`): the browser picks Inter's text or display cut
 // from the font size on its own (`font-optical-sizing: auto`).
 import '@fontsource-variable/inter/opsz.css'
+// The other faces of *Note typeface*; a webview reads a file only once text on screen uses it.
+import '@fontsource-variable/literata/wght.css'
+import '@fontsource-variable/literata/wght-italic.css'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { prefetchIntegrations } from '@/hooks/useIssueStatus'

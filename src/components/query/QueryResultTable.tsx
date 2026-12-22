@@ -160,7 +160,7 @@ export function QueryResultTable({
                     {col.key === 'content' ? (
                       <button
                         type="button"
-                        className="text-left hover:underline truncate max-w-[300px] block"
+                        className="block max-w-[300px] truncate text-left font-note hover:underline"
                         // See `resolveBlockDisplay` for why this string is
                         // safe as a name.
                         aria-label={title}
