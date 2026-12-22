@@ -4,6 +4,7 @@
  * that day on, sorted by the date that put it there, then priority.
  */
 
+import { RESCHEDULE_FIELDS, type RescheduleField } from '@/hooks/useBlockReschedule'
 import type { BlockRow } from '@/lib/bindings'
 import { priorityRank } from '@/lib/priority-levels'
 
@@ -109,6 +110,66 @@ export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
   }
   for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
   return days
+}
+
+/** A task in one of the week's lists, with the dates that put it there: a move changes those. */
+export interface PlacedTask {
+  task: BlockRow
+  fields: RescheduleField[]
+}
+
+interface WeekTasks {
+  /** By priority. A task due on one day and scheduled on another is on both. */
+  byDay: Map<string, PlacedTask[]>
+  /** Late today, and since before the week: a task late within it is on its day. */
+  overdue: PlacedTask[]
+  noDate: PlacedTask[]
+}
+
+/** The open tasks of the week of `days` (ISO, in order), and those no day of it holds. */
+export function weekTasks(
+  tasks: BlockRow[],
+  { days, today }: { days: string[]; today: string },
+): WeekTasks {
+  const weekStart = days[0] ?? today
+  const place = (isHere: (date: string, task: BlockRow, field: RescheduleField) => boolean) =>
+    tasks.flatMap((task): PlacedTask[] => {
+      const fields = RESCHEDULE_FIELDS.filter((field) => {
+        const date = task[field]
+        return date != null && isHere(date, task, field)
+      })
+      return fields.length > 0 ? [{ task, fields }] : []
+    })
+  const sorted = (rows: PlacedTask[], dateOf: (task: BlockRow) => string) => {
+    const order = byDateThenPriority(dateOf)
+    return rows.toSorted((a, b) => order(a.task, b.task))
+  }
+  // Planned for a day before the week and not late yet: today's, or no day would have it.
+  const isPassedPlan = (date: string, task: BlockRow, field: RescheduleField) =>
+    field === 'scheduled_date' && date < weekStart && !isOverdue(task, today)
+  const deadlineOf = (task: BlockRow) => task.due_date ?? task.scheduled_date ?? ''
+  return {
+    byDay: new Map(
+      days.map((day) => [
+        day,
+        sorted(
+          place(
+            (date, task, field) =>
+              date === day || (day === today && isPassedPlan(date, task, field)),
+          ),
+          () => day,
+        ),
+      ]),
+    ),
+    overdue: sorted(
+      place((date, task) => date < today && isOverdue(task, today) && deadlineOf(task) < weekStart),
+      deadlineOf,
+    ),
+    noDate: sorted(
+      tasks.filter((task) => taskDate(task) === null).map((task) => ({ task, fields: [] })),
+      () => '',
+    ),
+  }
 }
 
 /**

@@ -6,6 +6,12 @@
 
 export const pages: Record<string, string> = {
   'journal.dayProperties': 'Propiedades…',
+  'journal.dayActions': 'Acciones de {{date}}',
+  'journal.dayBookmark': 'Añadir a marcadores',
+  'journal.dayRemoveBookmark': 'Quitar de marcadores',
+  'journal.dayMoveToTrash': 'Mover a la papelera',
+  'journal.dayTasks': 'Tareas de {{date}}',
+  'journal.fromOtherPages': 'De otras páginas',
   'journal.today': 'Hoy',
   'journal.dayTab': 'Día',
   'journal.weekTab': 'Semana',

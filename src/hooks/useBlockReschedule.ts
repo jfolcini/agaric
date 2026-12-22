@@ -18,7 +18,11 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
-export type RescheduleField = 'due_date' | 'scheduled_date'
+export const RESCHEDULE_FIELDS = ['due_date', 'scheduled_date'] as const
+export type RescheduleField = (typeof RESCHEDULE_FIELDS)[number]
+
+/** Beside the block's id in a drag: the fields a drop moves, comma-separated. */
+export const RESCHEDULE_FIELDS_DRAG_TYPE = 'application/x-block-reschedule-fields'
 
 export interface UseBlockRescheduleReturn {
   /** Set or clear (date=null) the due_date property for a block. Throws on failure (callers should handle). */
