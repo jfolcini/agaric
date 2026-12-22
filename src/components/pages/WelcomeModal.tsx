@@ -342,7 +342,13 @@ export function WelcomeModal() {
           forEachPageStore((_pageId, store) => {
             shown ||= storeOwnsBlock(store, blockId)
           })
-          if (shown) useBlockStore.getState().setFocused(blockId)
+          if (!shown) return
+          useBlockStore.getState().setFocused(blockId)
+          // An editor that opened behind the welcome was refused the focus, so it is
+          // still open and the store already names its block.
+          document
+            .querySelector<HTMLElement>('[data-testid="block-editor"] [contenteditable="true"]')
+            ?.focus()
         }}
       >
         <Header>
