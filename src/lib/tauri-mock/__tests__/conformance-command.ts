@@ -284,6 +284,8 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   set_reminder_text: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // One `app_settings` row, observed by `get_sync_relay_settings`.
   set_sync_relay_settings: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
+  // The same, observed by `get_keep_running`.
+  set_keep_running: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // Its `(block_id, key)` echo is the caller's own args; the snapshot pins the row.
   delete_property: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // The two attachment writers that need no blob. `attachments` is

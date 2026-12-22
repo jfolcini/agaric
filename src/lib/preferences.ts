@@ -484,6 +484,19 @@ const GESTURE_COACHMARK_SEEN_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
+ * `agaric:keep-running-explained` — the first hidden window has had its
+ * notification (`src/hooks/useTray.ts`).
+ */
+const KEEP_RUNNING_EXPLAINED_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'agaric:keep-running-explained',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: (value) => String(value),
+}
+
+/**
  * `agaric-onboarding-done` — first-run welcome modal dismissed
  * (`src/lib/onboarding.ts`). Same presence-means-seen legacy format as
  * `gestureCoachmarkSeen`.
@@ -1587,6 +1600,7 @@ export const PREFERENCES = {
   weekStart: WEEK_START_PREFERENCE,
   journalDateFormat: JOURNAL_DATE_FORMAT_PREFERENCE,
   gestureCoachmarkSeen: GESTURE_COACHMARK_SEEN_PREFERENCE,
+  keepRunningExplained: KEEP_RUNNING_EXPLAINED_PREFERENCE,
   onboardingDone: ONBOARDING_DONE_PREFERENCE,
   defaultSpace: DEFAULT_SPACE_PREFERENCE,
   spaceTextJournalTemplatesDeleted: SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE,
