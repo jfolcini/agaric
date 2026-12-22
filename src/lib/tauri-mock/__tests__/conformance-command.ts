@@ -195,7 +195,11 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // key. See `projectReturn`. `set_todo_state_batch` answers `{ updated,
   // op_refs }`, which its attribute reads the same token off.
   set_property_batch: { idKey: HEADED_ID_KEY, attrs: ['updated'], lists: [] },
-  set_todo_state_batch: { idKey: HEADED_ID_KEY, attrs: ['updated'], lists: [] },
+  set_todo_state_batch: {
+    idKey: HEADED_ID_KEY,
+    attrs: ['updated', 'repeats_skipped?'],
+    lists: [],
+  },
   add_tags_by_ids: { idKey: HEADED_ID_KEY, attrs: ['tagged'], lists: [] },
   // The two batch commands that answer with a LIST OF ROWS. Each
   // element becomes its own row token in the order returned, so the returned

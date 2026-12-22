@@ -114,6 +114,27 @@ test('Ctrl+Click and Shift+Click select three pages, and batch Trash moves them 
   await expect(flatPageTitles(page)).toHaveText(['Getting Started', 'Quick Notes'])
 })
 
+test('Ctrl+Click and Shift+Click on page titles select them instead of opening them @pages', async ({
+  page,
+}) => {
+  const title = (name: string) => grid(page).getByText(name, { exact: true })
+  await title('Meeting Notes Template').click({ modifiers: ['ControlOrMeta'] })
+  await expect(page.getByRole('toolbar', { name: '1 selected', exact: true })).toBeVisible()
+  await title('Projects').click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('toolbar', { name: '3 selected', exact: true })).toBeVisible()
+  await expect(page.getByTestId(`page-select-${PAGE_MEETINGS}`)).toBeChecked()
+
+  await title('Meetings').click({ modifiers: ['ControlOrMeta'] })
+  await expect(page.getByRole('toolbar', { name: '2 selected', exact: true })).toBeVisible()
+  await expect(page.getByTestId(`page-select-${PAGE_MEETINGS}`)).not.toBeChecked()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
+  // The range is the pages', not a stretch of selected text.
+  expect(await page.evaluate(() => String(getSelection()))).toBe('')
+
+  await title('Quick Notes').click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
+})
+
 test('a saved view restores its sort and filter chips, stays out of the list, and deletes to the Trash @pages', async ({
   page,
 }) => {

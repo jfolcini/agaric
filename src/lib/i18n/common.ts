@@ -713,6 +713,9 @@ export const common: Record<string, string> = {
   // hint shown while no space is active yet, and the progress lines below.
   'data.importingMessage': 'Importing...',
   'data.importSpaceNotReady': 'Select a space before importing.',
+  // Translators: error toast when a second import is started while one runs.
+  'data.importAlreadyRunning':
+    'Another import is still running. Wait for it to end, or cancel it first.',
   // Translators: {{index}} = number of the file being imported, {{total}} = number of files,
   // {{name}} = its file name.
   'data.importingProgress': 'Importing file {{index}} of {{total}}: {{name}}',

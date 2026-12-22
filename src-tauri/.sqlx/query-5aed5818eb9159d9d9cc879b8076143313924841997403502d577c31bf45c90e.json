@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT bt.tag_id AS \"tag_id!: BlockId\" FROM block_tags bt\n           JOIN blocks t ON t.id = bt.tag_id AND t.deleted_at IS NULL\n           WHERE bt.block_id = ? ORDER BY bt.tag_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "tag_id!: BlockId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_tags",
+            "name": "tag_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5aed5818eb9159d9d9cc879b8076143313924841997403502d577c31bf45c90e"
+}

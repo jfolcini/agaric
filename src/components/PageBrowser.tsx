@@ -45,6 +45,7 @@ import { pageBrowserRowKey, usePageBrowserGrouping } from '@/hooks/usePageBrowse
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
@@ -156,6 +157,27 @@ function PageBrowserSettledEmptyState({
   )
 }
 
+/**
+ * The batch toolbar's place: above the list, or on a phone at the foot, above the capture
+ * button. Above the list there it pushed the held row away from under the finger.
+ */
+function BatchToolbarSlot({
+  foot,
+  children,
+}: {
+  foot: boolean
+  children: React.ReactNode
+}): React.ReactNode {
+  const phoneLayout = usePhoneLayout()
+  if (foot !== phoneLayout || !children) return null
+  if (!foot) return children
+  return (
+    <div className="sticky bottom-0 z-10 rounded-lg bg-background shadow-(--shadow-floating)">
+      {children}
+    </div>
+  )
+}
+
 export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElement {
   const { t } = useTranslation()
 
@@ -196,6 +218,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     loading,
     isError,
     hasMore,
+    allLoaded,
     loadMore,
     reload,
     displayTotalCount,
@@ -478,6 +501,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   usePageBrowserAutoLoad({
     listRef,
     hasMore,
+    isError,
     loading,
     loadMore,
     lastVisibleIndex,
@@ -565,9 +589,9 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // still gets the create-first state, and namespace folders still collapse.
   const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
   // The list viewport shows the "No matching pages" status (instead of
-  // the virtualized rows) whenever an active filter resolves to zero
-  // rows. Drives both the body branch and the grid-role suppression.
-  const showNoMatch = isFiltering && filteredPages.length === 0
+  // the virtualized rows) once every page is loaded and the active filter
+  // matches none. Drives both the body branch and the grid-role suppression.
+  const showNoMatch = isFiltering && allLoaded && filteredPages.length === 0
 
   // Keep the free-text count chip basis-consistent. The text box
   // narrows only the LOADED set client-side, so its numerator
@@ -582,6 +606,20 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // hidden when the backend never reported a total (unchanged behaviour).
   const headerTotalCount =
     hasTextQuery && typeof displayTotalCount === 'number' ? pages.length : displayTotalCount
+
+  // Rendered only when ≥1 page is selected (mirrors Trash/History). After a
+  // successful bulk op it clears the selection and `reload()`s so the existing
+  // query refetch path updates the view.
+  const batchToolbar = multiSelected.size > 0 && (
+    <PageBrowserBatchToolbar
+      selectedIds={Array.from(multiSelected)}
+      currentSpaceId={currentSpaceId}
+      onSelectAll={selectAllPages}
+      onClearSelection={clearMultiSelection}
+      listRef={listRef}
+      onMutated={reload}
+    />
+  )
 
   return (
     <div className="page-browser mx-auto w-full max-w-list space-y-4">
@@ -629,20 +667,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
       <PageBrowserCreateRow query={filterText} pages={pages} aliasMatchId={aliasMatchId} />
 
-      {/* #81 / batch-action toolbar. Rendered only when ≥1 page
-          is selected (mirrors Trash/History). After a successful bulk op
-          it clears the selection and `reload()`s so the existing query
-          refetch path updates the view. */}
-      {multiSelected.size > 0 && (
-        <PageBrowserBatchToolbar
-          selectedIds={Array.from(multiSelected)}
-          currentSpaceId={currentSpaceId}
-          onSelectAll={selectAllPages}
-          onClearSelection={clearMultiSelection}
-          listRef={listRef}
-          onMutated={reload}
-        />
-      )}
+      <BatchToolbarSlot foot={false}>{batchToolbar}</BatchToolbarSlot>
 
       {(!spaceIsReady || (loading && pages.length === 0)) && (
         <LoadingSkeleton
@@ -777,6 +802,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
           </>
         )}
       </ScrollArea>
+
+      <BatchToolbarSlot foot>{batchToolbar}</BatchToolbarSlot>
 
       <output className="sr-only" aria-live="polite">
         {loadMoreAnnouncement}

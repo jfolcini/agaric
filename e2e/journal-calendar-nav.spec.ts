@@ -37,8 +37,8 @@ test.describe('journal date navigation @journal', () => {
     page,
   }) => {
     for (const [tab, iso, shown] of [
-      ['Continuous stream view', '2026-10-20', 'Tue, Oct 20, 2026'],
-      ['Agenda view', '2026-10-06', 'Tue, Oct 6, 2026'],
+      ['Continuous stream view', '2026-10-20', 'Oct 20'],
+      ['Agenda view', '2026-10-06', 'Oct 6'],
     ] as const) {
       await page.getByRole('tab', { name: tab }).click()
       await expect(dateDisplay(page)).toHaveCount(0)
@@ -66,7 +66,7 @@ test.describe('journal date navigation @journal', () => {
       .click()
     await expect(picker(page)).toHaveCount(0)
     await expectMode(page, 'Weekly view')
-    await expect(dateDisplay(page)).toHaveText('Sep 14 - Sep 20, 2026')
+    await expect(dateDisplay(page)).toHaveText('Sep 14–20')
     await expect(page.locator('section[id="journal-2026-09-14"]')).toBeVisible()
   })
 
@@ -79,7 +79,7 @@ test.describe('journal date navigation @journal', () => {
       .getByRole('button', { name: '1 Due item, click to view' })
       .click()
     await expectMode(page, 'Daily view')
-    await expect(dateDisplay(page)).toHaveText('Thu, Oct 15, 2026')
+    await expect(dateDisplay(page)).toHaveText('Oct 15')
     await expect(
       page
         .getByTestId('due-panel')
@@ -106,15 +106,14 @@ test.describe('journal date navigation @journal', () => {
       .getByRole('button', { name: '1 reference, click to view' })
       .click()
     await expectMode(page, 'Daily view')
-    await expect(dateDisplay(page)).toHaveText('Wed, Oct 14, 2026')
+    await expect(dateDisplay(page)).toHaveText('Oct 14')
     const references = page.locator('#journal-references-panel')
     await expect(references.getByText('Retro notes from')).toBeVisible()
     // Today's Daily view opens at its top, and the Due panel above the references fits there.
-    await expect
-      .poll(() =>
-        references.evaluate((el) => el.closest('[data-slot="main-content"]')?.scrollTop ?? 0),
-      )
-      .toBeGreaterThan(0)
+    const scroller = page.locator('[data-slot="main-content"] > [data-slot="scroll-area-viewport"]')
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    // Only the viewport scrolls: the box around it moved the whole view up (#7590).
+    expect(await scroller.evaluate((el) => el.parentElement?.scrollTop)).toBe(0)
     await expect(references).toBeInViewport()
   })
 })

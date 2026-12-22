@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -38,11 +39,12 @@ export function CompactionCard(): React.ReactElement {
       setStatus(s)
     } catch (err) {
       logger.warn('CompactionCard', 'getCompactionStatus failed', undefined, err)
-      notify.error(t('compaction.loadFailed'))
+      // Numbers from before a compaction would be wrong, so the error replaces them.
+      setStatus(null)
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [])
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- kicks off the `get_compaction_status` IPC load; `fetchStatus` sets loading and status around that await, which no render-time derivation replaces; see #4407
@@ -127,7 +129,13 @@ export function CompactionCard(): React.ReactElement {
                 loading={compacting}
               />
             </>
-          ) : null}
+          ) : (
+            <ListErrorState
+              error={t('compaction.loadFailed')}
+              onRetry={() => void fetchStatus()}
+              testId="compaction-load-error"
+            />
+          )}
         </div>
       )}
     </div>

@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n             (SELECT COALESCE(MAX(id), 0) FROM loro_sync_inbox) AS \"inbox_id!: i64\",\n             (SELECT COALESCE(MAX(id), 0) FROM loro_sync_quarantine) AS \"quarantine_id!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "inbox_id!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "quarantine_id!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a9865e39102c58c1a8990619fe879893a22c3ae12eb5ec91707b50f6c2eab6c7"
+}

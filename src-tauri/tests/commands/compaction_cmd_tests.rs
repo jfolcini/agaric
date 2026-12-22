@@ -162,6 +162,44 @@ async fn compact_op_log_cmd_deletes_old_ops() {
     );
 }
 
+/// A boot whose replay failed left ops in the log and in no engine, and the
+/// next boot replays them from the log. The purge leaves them there.
+#[tokio::test]
+async fn a_purge_after_a_boot_that_left_ops_out_removes_no_history_6525() {
+    let (pool, _dir) = test_pool().await;
+    let block_id = "01HZ00000000000000000BLOCK01";
+    insert_block(&pool, block_id, "content", "old block", None, Some(1)).await;
+    sqlx::query(
+        "INSERT INTO op_log (device_id, seq, op_type, payload, hash, created_at) \
+         VALUES (?, 1, 'create_block', ?, 'fakehash1', 1704067200000)",
+    )
+    .bind(DEV)
+    .bind(format!(
+        r#"{{"block_id":"{block_id}","block_type":"content","content":"old block","parent_id":null,"position":1}}"#
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let materializer = Materializer::new(pool.clone());
+    materializer.loro_state().registry.boot_left_ops_out();
+
+    let result = compaction::save_engines_then_compact(&pool, &materializer, 90).await;
+
+    assert!(
+        matches!(result, Err(AppError::Snapshot(_))),
+        "the purge is refused, got {result:?}"
+    );
+    let ops: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM op_log")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        ops, 1,
+        "the op past the retention window is still in the log"
+    );
+    materializer.shutdown();
+}
+
 #[tokio::test]
 async fn compact_op_log_cmd_noop_when_no_old_ops() {
     let (pool, _dir) = test_pool().await;

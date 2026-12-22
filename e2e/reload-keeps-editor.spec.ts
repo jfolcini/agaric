@@ -261,6 +261,8 @@ test.describe('a reload of the open page keeps its editor and rows (#6533) @edit
       await expect(editor).toHaveText(`row ${LONG_ROWS} one`)
       const bottom = await scrollToBottom(page)
       expect(bottom).toBeGreaterThan(0)
+      // Its idle commit during the reload would rightly make the store read the page again.
+      await expect.poll(() => storedContent(page, lastId)).toBe(`row ${LONG_ROWS} one`)
       await installIpcRecorder(page)
       await watchTree(page)
       await delayPageLoads(page, 200)

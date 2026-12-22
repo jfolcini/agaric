@@ -179,6 +179,20 @@ export const block: Record<string, string> = {
   // scheduled date: the task is done, but no next copy of it was made, since a repeat counts on
   // from a date.
   'repeat.needsDate': 'No next occurrence: the repeat needs a due or scheduled date.',
+  // Translators: Toast after several tasks were marked done at once, for the repeating ones among
+  // them: no next copy of them was made, as marking one done by itself makes it.
+  'repeat.batchSkipped_one':
+    '{{count}} repeating task was completed without a next occurrence. One is only made for a task completed on its own.',
+  'repeat.batchSkipped_other':
+    '{{count}} repeating tasks were completed without a next occurrence. One is only made for a task completed on its own.',
+  // Translators: The question a repeating task asks when it is marked cancelled, and its three
+  // buttons: leave the task as it was, end the whole series, or skip this one date.
+  'repeat.cancelTitle': 'Cancel a repeating task',
+  'repeat.cancelDescription':
+    'End the series, or skip only this occurrence and make the next one? If the next one is already there, ending the series moves it to the Trash.',
+  'repeat.cancelKeep': 'Keep the task',
+  'repeat.cancelEndSeries': 'End the series',
+  'repeat.cancelSkip': 'Skip this occurrence',
 
   // Translators: Callout types (a coloured box with an icon): the label at the top of the box and
   // the choices in the callout menus. Also inserted as {{name}} in the screen-reader labels of a
@@ -267,15 +281,15 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel: warning about spaces (separate notebooks)
   // whose changes do not reach other devices; {{spaces}} = space names separated by commas,
-  // {{count}} = how many. In the hint, the quoted “…” section title, "Settings › Sync &
-  // devices" and "Help" name other parts of the app: keep them matching those labels.
+  // {{count}} = how many. In the hint, "Help" names another part of the app: keep it
+  // matching that label.
   // A space whose changes are held back from other devices.
   'status.exportRefusedMessage_one':
     'Changes in the space {{spaces}} are not reaching your other devices: its sync data and its database disagree about a deleted block.',
   'status.exportRefusedMessage_other':
     'Changes in the spaces {{spaces}} are not reaching your other devices: their sync data and their database disagree about a deleted block.',
   'status.exportRefusedHint':
-    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric, and retry any change listed under “Sync changes that could not be applied” in Settings › Sync & devices. If it is still here after that, report a bug from Help.',
+    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric. If it is still here after that, report a bug from Help.',
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.

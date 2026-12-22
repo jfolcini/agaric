@@ -295,7 +295,7 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     const monthLabel = (offset: number) => {
       const now = new Date()
       return new Date(now.getFullYear(), now.getMonth() + offset, 1).toLocaleDateString('en-US', {
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       })
     }

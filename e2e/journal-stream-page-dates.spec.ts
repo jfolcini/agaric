@@ -1,4 +1,4 @@
-import { expect, test, waitForBoot } from './helpers'
+import { expect, switchToSpace, test, waitForBoot } from './helpers'
 
 /**
  * A journal page created in Stream mode reaches the rest of the journal: Day
@@ -47,4 +47,29 @@ test('a page created in Stream shows in Day mode and in the date picker @pages @
     .getByTestId('calendar-dots')
   // The content dot has no semantic hook; `bg-primary` is its `DOT_MODIFIERS` colour.
   await expect(dots.locator('span.bg-primary')).toHaveCount(1)
+})
+
+test('Stream drops the last space’s days when the next space’s fail to load @journal @spaces', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW)
+  await waitForBoot(page)
+  // Each space keeps its own journal view: only with Stream in both does it stay mounted.
+  for (const space of ['Work', 'Personal']) {
+    await switchToSpace(page, space)
+    await page.getByRole('tab', { name: 'Continuous stream view' }).click()
+  }
+  const today = page.locator('[data-testid="journal-stream"] section[id="journal-2026-10-14"]')
+  await expect(today.locator('[data-testid="sortable-block"]')).not.toHaveCount(0)
+
+  await page.evaluate(() => {
+    ;(
+      window as unknown as { __injectMockError: (cmd: string, message: string) => void }
+    ).__injectMockError('list_journal_pages_in_range', 'database is locked')
+  })
+  await switchToSpace(page, 'Work')
+
+  await expect(page.getByText('Failed to load calendar')).toBeVisible()
+  await expect(today.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
+  await expect(today.locator('[data-testid="sortable-block"]')).toHaveCount(0)
 })

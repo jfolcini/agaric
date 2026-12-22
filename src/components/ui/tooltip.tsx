@@ -63,6 +63,17 @@ function isTriggerMenuOpen(trigger: HTMLElement | null): boolean {
   return trigger.matches(OPEN_POPUP_TRIGGER) || trigger.querySelector(OPEN_POPUP_TRIGGER) != null
 }
 
+/**
+ * A tooltip is the topmost Radix layer, so it takes the Escape pressed over an
+ * open popover. It closes alone: the editor behind a toolbar menu would take
+ * the same key as leaving the block.
+ */
+function keepEscapeFromBehindPopover(e: KeyboardEvent): void {
+  if (document.querySelector('[data-slot="popover-content"][data-state="open"]') !== null) {
+    e.stopPropagation()
+  }
+}
+
 function Tooltip({ openOnLongPress = false, open, onOpenChange, ...props }: TooltipProps) {
   const triggerRef = React.useRef<HTMLElement | null>(null)
   const pressedRef = React.useRef(false)
@@ -214,6 +225,7 @@ const TooltipContent = ({
       ref={ref}
       data-slot="tooltip-content"
       sideOffset={sideOffset}
+      onEscapeKeyDown={keepEscapeFromBehindPopover}
       className={cn(
         // Inverted in every theme, the text colour as its fill: in dark the popover fill
         // vanished over the card it opened on. Children inherit the text

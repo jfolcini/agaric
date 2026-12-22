@@ -20,6 +20,7 @@ import {
   openPageProperties,
   reopenTitled,
   rowOf,
+  switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
@@ -534,11 +535,8 @@ test.describe('Import run and result controls @markdown @settings', () => {
     return pages.map(({ content }) => content)
   }
 
-  test('Cancel stops the run between files, keeping the pages imported before it', async ({
-    page,
-  }) => {
-    await navigateToDataSettings(page)
-    // Hold the second file's import until Cancel is pressed, so the run is mid-way.
+  /** Hold the second file's import until {@link releaseImport}, so the run is mid-way. */
+  async function holdSecondImport(page: Page): Promise<void> {
     await page.evaluate(() => {
       type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
       const w = window as unknown as {
@@ -556,16 +554,29 @@ test.describe('Import run and result controls @markdown @settings', () => {
         return real(cmd, args, options)
       }
     })
-    await page.getByTestId('import-file-input').setInputFiles(
-      ['cancel-a', 'cancel-b', 'cancel-c'].map((title) => ({
-        name: `${title}.md`,
-        mimeType: 'text/markdown',
-        buffer: Buffer.from(`- ${title}-body\n`),
-      })),
-    )
+  }
+
+  const releaseImport = (page: Page) =>
+    page.evaluate(() => (window as unknown as { releaseImport: () => void }).releaseImport())
+
+  const notes = (...titles: string[]) =>
+    titles.map((title) => ({
+      name: `${title}.md`,
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(`- ${title}-body\n`),
+    }))
+
+  test('Cancel stops the run between files, keeping the pages imported before it', async ({
+    page,
+  }) => {
+    await navigateToDataSettings(page)
+    await holdSecondImport(page)
+    await page
+      .getByTestId('import-file-input')
+      .setInputFiles(notes('cancel-a', 'cancel-b', 'cancel-c'))
     await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 3')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await page.evaluate(() => (window as unknown as { releaseImport: () => void }).releaseImport())
+    await releaseImport(page)
     await expect(page.getByTestId('import-result-cancelled')).toHaveText(
       'Import cancelled — 2 files imported.',
     )
@@ -573,6 +584,47 @@ test.describe('Import run and result controls @markdown @settings', () => {
     const titles = await personalTitles(page)
     expect(titles).toEqual(expect.arrayContaining(['cancel-a', 'cancel-b']))
     expect(titles).not.toContain('cancel-c')
+  })
+
+  test('an import left running keeps its progress and Cancel in Settings', async ({ page }) => {
+    await navigateToDataSettings(page)
+    await holdSecondImport(page)
+    await page.getByTestId('import-file-input').setInputFiles(notes('left-a', 'left-b', 'left-c'))
+    await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 3')
+
+    await navigateToView(page, 'Pages')
+    await navigateToDataSettings(page)
+    await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 3')
+    await expect(page.getByTestId('import-folder-button')).toBeDisabled()
+    await page.getByTestId('import-cancel-button').click()
+    await releaseImport(page)
+    await expect(page.getByTestId('import-result-cancelled')).toHaveText(
+      'Import cancelled — 2 files imported.',
+    )
+    expect(await personalTitles(page)).not.toContain('left-c')
+  })
+
+  test('an import that ends in another space says so there, and its View opens the page @spaces', async ({
+    page,
+  }) => {
+    await navigateToDataSettings(page)
+    await holdSecondImport(page)
+    await page.getByTestId('import-file-input').setInputFiles(notes('gone-a', 'gone-b'))
+    await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 2')
+
+    await navigateToView(page, 'Pages')
+    await switchToSpace(page, 'Work')
+    await releaseImport(page)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'from 2 files' })
+    await expect(toast).toBeVisible()
+    expect(await personalTitles(page)).toEqual(expect.arrayContaining(['gone-a', 'gone-b']))
+
+    await toast.getByRole('button', { name: 'View', exact: true }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('gone-b')
+    await expect(rowOf(page, 'gone-b-body')).toBeVisible()
+
+    await navigateToDataSettings(page)
+    await expect(page.getByTestId('import-result')).toContainText('Imported “2 files”')
   })
 
   test('Show all lists every warning, Show less the first five, and View opens the page', async ({

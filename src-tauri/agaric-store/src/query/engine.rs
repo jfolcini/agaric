@@ -163,13 +163,11 @@ enum CursorValue {
     Null,
 }
 
-/// Epsilon band for the full-text `bm25` rank keyset comparison. Mirrors the
-/// `1e-9` band in `fts::search::fts_fetch_rows`: two ranks within this
-/// tolerance are treated as equal and fall through to the `b.id` tiebreak,
-/// so float-precision drift between the serialised cursor rank and SQLite's
-/// recomputation cannot re-emit or skip the boundary row. bm25 scores are
-/// O(1)–O(10) for typical corpora, far coarser than `1e-9`, so the band only
-/// ever absorbs precision drift — never two legitimately-different ranks.
+/// Epsilon band for the full-text `bm25` rank keyset comparison, as a fraction
+/// of the cursor's rank. Mirrors the band in `fts::search::fts_fetch_rows`:
+/// two ranks within it are treated as equal and fall through to the `b.id`
+/// tiebreak, so float-precision drift between the serialised cursor rank and
+/// SQLite's recomputation cannot re-emit or skip the boundary row.
 const RANK_EPSILON: f64 = 1e-9;
 
 /// The decoded keyset cursor: the sort-tuple values of the last row of the
@@ -467,7 +465,7 @@ fn keyset_predicate(
 /// still matches (SQLite spells it `expr IS ?`).
 ///
 /// For the full-text `bm25` rank ([`CursorValue::Real`]) the equality is an
-/// epsilon band (`ABS(expr - ?) < RANK_EPSILON`) rather than exact `IS`, so
+/// epsilon band (`ABS(expr - ?) <= RANK_EPSILON * ABS(?)`) rather than exact `IS`, so
 /// a boundary rank that drifts by float precision still threads to the
 /// `b.id` tiebreak instead of being skipped (mirrors the `fts::search`
 /// cursor's epsilon tiebreak).
@@ -490,7 +488,7 @@ fn eq_clause(expr: &str, val: &CursorValue, next_pos: &mut usize, binds: &mut Ve
             let p = *next_pos;
             *next_pos += 1;
             binds.push(Bind::Real(*r));
-            format!("ABS({expr} - ?{p}) < {RANK_EPSILON:e}")
+            format!("ABS({expr} - ?{p}) <= {RANK_EPSILON:e} * ABS(?{p})")
         }
     }
 }
@@ -526,9 +524,9 @@ fn strict_clause(
             *next_pos += 1;
             binds.push(Bind::Real(*r));
             if desc {
-                format!("{expr} < ?{p} - {RANK_EPSILON:e}")
+                format!("{expr} < ?{p} - {RANK_EPSILON:e} * ABS(?{p})")
             } else {
-                format!("{expr} > ?{p} + {RANK_EPSILON:e}")
+                format!("{expr} > ?{p} + {RANK_EPSILON:e} * ABS(?{p})")
             }
         }
         v => {

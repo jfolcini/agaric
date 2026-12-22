@@ -14,7 +14,7 @@
  *    hold (see `describe('mobile path …')` block).
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,6 +62,23 @@ describe('ConfirmDialog', () => {
     expect(screen.getByText(DESC_TEXT)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancel/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Confirm/ })).toBeInTheDocument()
+  })
+
+  it('hears the alternate answer, then asks to close', async () => {
+    const heard: unknown[] = []
+    render(
+      <ConfirmDialog
+        {...defaultProps}
+        contentTestId="dialog"
+        onOpenChange={(open) => heard.push(open)}
+        alternate={{ labelKey: 'action.delete', onSelect: () => heard.push('alternate') }}
+      />,
+    )
+    expect(screen.getByTestId('dialog')).not.toHaveAttribute('data-editor-portal')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(heard).toEqual(['alternate', false])
   })
 
   it('fires onConfirm when action button is clicked', async () => {
@@ -875,6 +892,31 @@ describe('ConfirmDialog', () => {
     })
   })
 
+  describe('Escape honors the isPending guard', () => {
+    it.each([
+      ['alert dialog', false],
+      ['phone sheet', true],
+    ])('keeps the %s open while its action runs, and closes it after', async (_name, isMobile) => {
+      mockedUseIsMobile.mockReturnValue(isMobile)
+      const user = userEvent.setup()
+      const onOpenChange = vi.fn()
+      let rejectAction: (reason: Error) => void = () => {}
+      const onConfirm = () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectAction = reject
+        })
+      render(<ConfirmDialog {...defaultProps} onConfirm={onConfirm} onOpenChange={onOpenChange} />)
+
+      await user.click(screen.getByRole('button', { name: /Confirm/ }))
+      await user.keyboard('{Escape}')
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      await act(async () => rejectAction(new Error('action failed')))
+      await user.keyboard('{Escape}')
+      expect(onOpenChange.mock.calls).toEqual([[false]])
+    })
+  })
+
   // ─── #1784: Confirm respects the isPending guard ─────────────────────────────
   //
   // runConfirm previously early-returned on the raw internal `pending` only, so
@@ -945,6 +987,33 @@ describe('ConfirmDialog', () => {
         expect(results).toHaveNoViolations()
       })
     })
+  })
+})
+
+describe('ConfirmDialog focusContent', () => {
+  it.each([
+    ['desktop', false],
+    ['mobile', true],
+  ])('takes focus itself on the %s path, so a key answers nothing', async (_path, isMobile) => {
+    mockedUseIsMobile.mockReturnValue(isMobile)
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        titleKey={TITLE_KEY}
+        descriptionKey={DESC_KEY}
+        onConfirm={onConfirm}
+        focusContent
+        contentTestId="content"
+      />,
+    )
+    expect(screen.getByTestId('content')).toHaveFocus()
+    await user.keyboard(' {Enter}')
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
 

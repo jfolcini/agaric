@@ -14,6 +14,7 @@ import { useFailedOnce } from '@/hooks/useFailedOnce'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { isCancellation } from '@/lib/app-error'
 import type { SearchBlockRow } from '@/lib/bindings'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -42,7 +43,10 @@ export function TagsModeBody({
   const query = useCommandPaletteStore((s) => s.query)
   const filter = query.trim()
 
-  const [tags, setTags] = useState<SearchBlockRow[]>([])
+  const [answer, setAnswer] = useState<{ query: string; rows: SearchBlockRow[] }>({
+    query: '',
+    rows: [],
+  })
   const [loading, setLoading] = useState(false)
   const [debouncedQuery, setDebouncedQuery] = useState('')
   // Shared race-discard hook.
@@ -79,7 +83,7 @@ export function TagsModeBody({
     )
       .then((resp) => {
         if (!tagsGen.isCurrent(gen)) return
-        setTags(resp.items)
+        setAnswer({ query: debouncedQuery, rows: resp.items })
         setLoading(false)
       })
       .catch((err) => {
@@ -89,12 +93,18 @@ export function TagsModeBody({
         logger.warn('CommandPalette', 'tags search failed', { query: debouncedQuery }, err)
         // Once-per-session toast for real failures.
         surfaceTagsFailureOnce('palette:tags', () => notify.error(t('search.failed')))
-        setTags([])
+        setAnswer({ query: debouncedQuery, rows: [] })
         setLoading(false)
       })
   }, [debouncedQuery, currentSpaceId, spaceIsReady, tagsGen, surfaceTagsFailureOnce, t])
 
-  if (!loading && tags.length === 0) {
+  // Until the typed text is answered, the older rows it is in stay up.
+  const answered = answer.query === filter
+  const tags = answered
+    ? answer.rows
+    : answer.rows.filter((tag) => matchesSearchFolded(tag.content ?? '', filter))
+
+  if (answered && !loading && tags.length === 0) {
     return (
       <CommandEmpty data-testid="palette-tags-empty">
         {filter.length === 0 ? t('palette.tagsWelcomeEmpty') : t('palette.tagsNoResults')}
