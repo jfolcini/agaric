@@ -293,14 +293,39 @@ pub async fn apply_edit_block_via_loro(
         }
     };
     let Some(snapshot) = snapshot else {
-        super::sql_only_fallback::record(
-            "edit_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
+        edit_reaches_sql_alone(&mut *conn, "edit_block", p.block_id.as_str(), replay).await?;
         return apply_edit_block_sql_only(conn, p.clone()).await;
     };
 
     projection::project_edit_block_to_sql(conn, &snapshot).await?;
+    Ok(())
+}
+
+/// An edit of `block_id` found no engine node for it and reaches SQL alone.
+///
+/// A block whose purge waits for the sweep is one: the import that brought
+/// the purge took it out of its engine. A local edit marks it in its own
+/// transaction, so the sweep keeps the block instead of purging text the
+/// purging device never saw (`sync_deferred_purges.edited`). A replayed op is
+/// not marked: it first ran before the purge arrived.
+async fn edit_reaches_sql_alone(
+    conn: &mut sqlx::SqliteConnection,
+    op: &'static str,
+    block_id: &str,
+    replay: bool,
+) -> Result<(), AppError> {
+    super::sql_only_fallback::record(
+        op,
+        super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
+    );
+    if !replay {
+        sqlx::query!(
+            "UPDATE sync_deferred_purges SET edited = 1 WHERE block_id = ?",
+            block_id,
+        )
+        .execute(conn)
+        .await?;
+    }
     Ok(())
 }
 
@@ -400,7 +425,7 @@ pub async fn apply_set_property_via_loro(
             }
             hydrate_page_subtree_into_engine(
                 conn,
-                state,
+                (&state.registry, &state.revert),
                 device_id,
                 &p.block_id,
                 &new_space,
@@ -457,10 +482,7 @@ pub async fn apply_set_property_via_loro(
         }
     };
     if !engine_applied {
-        super::sql_only_fallback::record(
-            "set_property",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
+        edit_reaches_sql_alone(&mut *conn, "set_property", p.block_id.as_str(), replay).await?;
         return apply_set_property_sql_only(conn, p.clone()).await;
     }
 
@@ -711,7 +733,7 @@ pub async fn hydrate_space_block_into_own_engine(
     let block_id = agaric_core::ulid::BlockId::from_trusted(space_id.as_str());
     hydrate_page_subtree_into_engine(
         tx,
-        state,
+        (&state.registry, &state.revert),
         device_id,
         &block_id,
         space_id,
@@ -888,10 +910,17 @@ async fn read_seed_attachments(
         .collect())
 }
 
+/// The registry [`hydrate_page_subtree_into_engine`] seeds into, and the log
+/// its engine writes are recorded in for the caller's rollback.
+pub type EngineWrite<'a> = (
+    &'a crate::loro::registry::LoroEngineRegistry,
+    &'a crate::loro::revert::RevertLog,
+);
+
 /// How [`hydrate_page_subtree_into_engine`] places a seeded block among the
 /// siblings its engine already holds.
 #[derive(Clone, Copy)]
-pub(crate) enum SeedRank<'a> {
+pub enum SeedRank<'a> {
     /// By their legacy `position` stamps, as a create op does: the seed at
     /// space assignment. Not by SQL there: a page's seed renumbers its group
     /// without the nested pages it stops at, so a nested page seeded
@@ -925,16 +954,14 @@ struct SeededGroup {
 /// `reproject_dense_tail` checks: a space's root holds every page and tag it
 /// has, and a seed there changes no rank before its own.
 fn seed_nodes_into_engine(
-    state: &crate::loro::shared::LoroState,
+    (registry, revert): EngineWrite<'_>,
     device_id: &str,
     space_id: &agaric_store::space::SpaceId,
     nodes: &[SeedNode],
     sql_ranks: Option<&std::collections::HashMap<String, i64>>,
     only: Option<&std::collections::HashSet<String>>,
 ) -> Result<Vec<SeededGroup>, AppError> {
-    let mut guard = state
-        .registry
-        .for_space_recording(space_id, device_id, &state.revert)?;
+    let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
     let engine = guard.engine_mut();
     let mut touched_parents: Vec<Option<String>> = Vec::new();
     let mut seeded: std::collections::HashSet<&str> = std::collections::HashSet::new();
@@ -1031,7 +1058,7 @@ fn seeded_groups(
 /// The whole sibling order of `group`, read again from the engine when the
 /// seed kept only its tail.
 fn whole_group_order<'a>(
-    state: &crate::loro::shared::LoroState,
+    registry: &crate::loro::registry::LoroEngineRegistry,
     device_id: &str,
     space_id: &agaric_store::space::SpaceId,
     group: &'a SeededGroup,
@@ -1039,7 +1066,7 @@ fn whole_group_order<'a>(
     if group.offset == 0 {
         return Ok(std::borrow::Cow::Borrowed(&group.order));
     }
-    let mut guard = state.registry.for_space(space_id, device_id)?;
+    let mut guard = registry.for_space(space_id, device_id)?;
     Ok(std::borrow::Cow::Owned(
         guard
             .engine_mut()
@@ -1133,9 +1160,9 @@ fn seed_attachments(
 /// `CommandTx::arm_engine_rollback` has it rewound if its tx aborts. An
 /// unarmed caller keeps the seeded nodes, which are idempotent and self-correct
 /// on retry.
-pub(crate) async fn hydrate_page_subtree_into_engine(
+pub async fn hydrate_page_subtree_into_engine(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    engines: EngineWrite<'_>,
     device_id: &str,
     page_id: &agaric_core::ulid::BlockId,
     space_id: &agaric_store::space::SpaceId,
@@ -1194,8 +1221,14 @@ pub(crate) async fn hydrate_page_subtree_into_engine(
     //    guard is `!Send`, so NO `.await` may run while it is alive. Skip nodes
     //    already present (idempotent), and record the post-seed sibling order of
     //    every parent group we actually touched for the dense reprojection.
-    let touched =
-        seed_nodes_into_engine(state, device_id, space_id, &nodes, sql_ranks.as_ref(), only)?;
+    let touched = seed_nodes_into_engine(
+        engines,
+        device_id,
+        space_id,
+        &nodes,
+        sql_ranks.as_ref(),
+        only,
+    )?;
 
     // 4. Reproject each touched parent group so the engine's sibling order and
     //    the SQL dense positions agree (mirrors the create path). Empty on a
@@ -1220,13 +1253,13 @@ pub(crate) async fn hydrate_page_subtree_into_engine(
             #[cfg(any(test, feature = "test-util"))]
             if cfg!(debug_assertions) {
                 let order = crate::loro::engine::sibling_read_spy::uncounted(|| {
-                    whole_group_order(state, device_id, space_id, group)
+                    whole_group_order(engines.0, device_id, space_id, group)
                 })?;
                 projection::assert_dense_positions(conn, &order).await?;
             }
             continue;
         }
-        let order = whole_group_order(state, device_id, space_id, group)?;
+        let order = whole_group_order(engines.0, device_id, space_id, group)?;
         projection::reproject_dense_positions(conn, &order).await?;
     }
     Ok(())

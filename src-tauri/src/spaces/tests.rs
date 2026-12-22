@@ -3205,6 +3205,95 @@ async fn a_pull_that_keeps_local_text_says_so_over_quic_6561() {
     fx.shutdown();
 }
 
+/// A purged the page, and the pull that brought the purge to B never ended, so
+/// the page is still on B's screen. B writes a block on it and edits another.
+/// B's next completed pull purges the page, keeps both blocks in B's Trash
+/// under a page of the same title, and says so. The kept page then reaches A.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_b_writes_on_a_page_awaiting_its_purge_is_kept_in_bs_trash_over_quic() {
+    use agaric_sync::sync_events::SyncEvent;
+
+    let fx = move_fixture().await;
+    let title = title_of(&fx.pool_a, &fx.page).await;
+    fx.purge_on_a(&fx.page).await;
+    fx.pull(&[&fx.old], SessionEnd::Interrupted).await;
+    assert!(
+        deferred_purges(&fx.pool_b)
+            .await
+            .iter()
+            .any(|id| id == fx.page.as_str()),
+        "precondition: the page waits for a sweep on B"
+    );
+    let written = write_on_b(&fx, "written on B").await;
+    crate::commands::edit_block_inner(
+        &fx.pool_b,
+        "device-B",
+        &fx.mat_b,
+        fx.first.clone(),
+        "first, edited on B".into(),
+    )
+    .await
+    .unwrap();
+    fx.mat_b.flush_background().await.unwrap();
+
+    let (state, events) =
+        pull_over_quic_recording(&fx.pool_a, &fx.mat_a, &fx.pool_b, &fx.mat_b).await;
+
+    assert_eq!(state, agaric_sync::sync_protocol::SyncState::Complete);
+    let kept: Vec<Vec<String>> = events
+        .into_iter()
+        .filter_map(|event| match event {
+            SyncEvent::LocalTextKept { page_titles } => Some(page_titles),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kept, vec![vec![title.clone()]]);
+    fx.mat_b.flush_inbound_rebuilds().await.unwrap();
+    assert_eq!(deferred_purges(&fx.pool_b).await, Vec::<String>::new());
+    let trash = trash_of_old_space(&fx, &fx.pool_b).await;
+    let [(kept_page, kind, kept_title)] = trash.as_slice() else {
+        panic!("B's Trash holds exactly the kept page, got {trash:?}");
+    };
+    assert_eq!((kind.as_str(), kept_title), ("page", &title));
+    let under_kept_page: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, content FROM blocks \
+         WHERE parent_id = ? AND page_id = ? AND deleted_at IS NOT NULL ORDER BY content",
+    )
+    .bind(kept_page)
+    .bind(kept_page)
+    .fetch_all(&fx.pool_b)
+    .await
+    .unwrap();
+    assert_eq!(
+        under_kept_page,
+        [
+            (
+                fx.first.as_str().to_owned(),
+                "first, edited on B".to_owned()
+            ),
+            (written.as_str().to_owned(), "written on B".to_owned()),
+        ],
+        "B's Trash page holds the edited block and the written one"
+    );
+    let page_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE page_id = ?")
+        .bind(fx.page.as_str())
+        .fetch_one(&fx.pool_b)
+        .await
+        .unwrap();
+    assert_eq!(
+        page_rows, 0,
+        "the purged page and the rest of it are gone on B"
+    );
+
+    assert_eq!(
+        fx.push(&fx.old).await,
+        Vec::<String>::new(),
+        "A keeps nothing"
+    );
+    fx.assert_b_matches_a("the kept page reached A").await;
+    fx.shutdown();
+}
+
 /// #5712 over a real QUIC session: A moves `page` from `old` to `new` and
 /// `away` from `new` to `old`, and B pulls both moves in one session. A sends
 /// its spaces in `HashMap` order, and whichever comes first is one page's old
