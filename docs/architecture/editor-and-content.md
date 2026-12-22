@@ -184,6 +184,8 @@ Two-tier:
 - **In-editor undo**: ProseMirror history. Scoped to one edit session. Survives only until the editor unmounts.
 - **Page-level undo**: `UndoStore` over the op log. Reversed via `src-tauri/agaric-engine/src/reverse/` (one reverse-op per source op type; see table below). Coalesces consecutive ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); redo stack capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
 
+A write that shows before its command answers has no undo entry yet, so it holds the page's undo (`holdUndo`, `src/stores/undo-holds.ts`): a Ctrl+Z pressed meanwhile waits for that entry instead of taking back the action before it.
+
 ### Addressing model
 
 Page-level undo is **op-ref addressed**: each mutating command returns the `OpRef`s it produced (`WithOps<T> = T & { op_refs: OpRef[] }`, captured backend-side via the `LAST_APPEND` task-local, so the refs are exactly this invocation's appends — never "latest"). `UndoStore` entries carry those refs; Ctrl+Z submits them to `undo_op` (single) or `undo_ops` (coalesced group, one atomic transaction, `NonReversible` aborts the whole set). This kills the positional-offset race: an op appended between the user's intent and the IPC cannot shift the target. The backend verifies each ref in-transaction — local (`is_replicated = 0`: replicated foreign ops are only revertible through the explicit History-view `revert_ops` path), forward (`is_undo = 0`), and not already reversed (via `op_log.reverses_device_id/reverses_seq` provenance, migration 0101; a target is "currently reversed" while an unreversed reverse of it exists, so undo→redo→undo cycles stay legal).

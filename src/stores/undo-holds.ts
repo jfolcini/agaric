@@ -1,0 +1,29 @@
+/**
+ * Writes that show before their undo entry is pushed, by page. An undo or redo
+ * pressed on what such a write shows waits for it: run at once, it would take
+ * back the action before it, and the entry then clears the redo.
+ */
+
+const held = new Map<string, Set<Promise<void>>>()
+
+/** Make undos and redos of `pageId` pressed from now on wait until the returned function is called. */
+export function holdUndo(pageId: string | null): () => void {
+  if (pageId === null) return () => undefined
+  const page = held.get(pageId) ?? new Set()
+  held.set(pageId, page)
+  let release: () => void = () => undefined
+  const recorded = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  page.add(recorded)
+  return () => {
+    page.delete(recorded)
+    if (page.size === 0 && held.get(pageId) === page) held.delete(pageId)
+    release()
+  }
+}
+
+/** The holds an undo or redo of `pageId` pressed now waits for. */
+export function undoHolds(pageId: string): readonly Promise<void>[] {
+  return [...(held.get(pageId) ?? [])]
+}

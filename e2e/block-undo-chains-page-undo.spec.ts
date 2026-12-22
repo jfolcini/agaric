@@ -11,6 +11,7 @@ import {
   replaceEditorText,
   saveBlock,
   selectEditorRange,
+  settleBackend,
   test,
   waitForBoot,
   waitForStableBlockRows,
@@ -66,6 +67,30 @@ async function insertOutsideHistory(page: Page): Promise<void> {
     view.dispatch(view.state.tr.insertText('unsaved ', 1).setMeta('addToHistory', false))
   })
 }
+
+interface HeldMergeWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __answerMerge?: () => void
+}
+
+/** `merge_blocks` writes at once, and answers only on `answerMerge`. */
+async function holdMergeAnswer(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as HeldMergeWindow
+    const { invoke } = w.__TAURI_INTERNALS__
+    const answered = new Promise<void>((resolve) => {
+      w.__answerMerge = resolve
+    })
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+      const answer = await invoke(cmd, args, opts)
+      if (cmd === 'merge_blocks') await answered
+      return answer
+    }
+  })
+}
+
+const answerMerge = (page: Page) =>
+  page.evaluate(() => (window as unknown as HeldMergeWindow).__answerMerge?.())
 
 test.describe('Ctrl+Z in a block with no editor history runs the page undo @editor', () => {
   test.beforeEach(async ({ page }) => {
@@ -148,6 +173,27 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await page.keyboard.press('Control+Shift+z')
     await expect(rows(page)).toHaveCount(before - 1)
     await expect(editor(page)).toBeFocused()
+  })
+
+  test('pressed before a Backspace merge has answered, it takes the merge back and a redo repeats it', async ({
+    page,
+  }) => {
+    const before = await rows(page).count()
+    await focusBlockById(page, GS_3)
+    await selectEditorRange(page, 0, 0)
+    await holdMergeAnswer(page)
+    await page.keyboard.press('Backspace')
+    await expect(rows(page)).toHaveCount(before - 1)
+
+    await page.keyboard.press('Control+z')
+    // An undo that did not wait lands first, and the merge's entry then clears its redo.
+    await settleBackend(page)
+    await answerMerge(page)
+    await expect(rows(page)).toHaveCount(before)
+    await expectEditing(page, GS_2)
+
+    await page.keyboard.press('Control+Shift+z')
+    await expect(rows(page)).toHaveCount(before - 1)
   })
 
   test('after /h2, the heading and the text typed before it are undone', async ({ page }) => {

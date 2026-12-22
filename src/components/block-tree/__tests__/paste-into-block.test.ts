@@ -239,6 +239,26 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     expect(now.slice(0, 2)).toEqual(pasted.slice(0, 2))
   })
 
+  it('takes nothing back when a write still unanswered hid which entry was the paste', async () => {
+    const answer = mockedInvoke.getMockImplementation() as typeof invoke
+    let answerEdit = () => {}
+    const held = new Promise<void>((resolve) => {
+      answerEdit = resolve
+    })
+    mockedInvoke.mockImplementation((cmd, args) =>
+      cmd === 'edit_block' ? held.then(() => answer(cmd, args)) : answer(cmd, args),
+    )
+    const edited = pageStore.getState().edit(NEXT, 'typed while pasting')
+    await pasteIntoBlock(target(), PASTE)
+
+    pastedToast().action.onClick()
+
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('block.pasteUndoStale'))
+    answerEdit()
+    await edited
+    expect(await topLevel()).toContain('typed while pasting')
+  })
+
   it('shows no toast for a paste that reads as one block', async () => {
     await pasteIntoBlock(target(), { ...PASTE, input: { kind: 'text', text: 'two\nlines' } })
 

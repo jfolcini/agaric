@@ -110,7 +110,7 @@ async function takeBack(
   pasted: readonly string[],
   asText?: string,
 ): Promise<void> {
-  if (latestUndoEntry(pageId) !== entry) {
+  if (entry === undefined || latestUndoEntry(pageId) !== entry) {
     notify(t('block.pasteUndoStale'))
     return
   }

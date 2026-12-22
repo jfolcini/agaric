@@ -9,6 +9,7 @@ import {
   MAX_REVERT_OPS,
   useUndoStore,
 } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 // The undo store reverts an entire Ctrl+Z group through a SINGLE
 // `undoPageGroup` IPC (one IMMEDIATE tx) instead of the old `findUndoGroup` +
@@ -2521,6 +2522,20 @@ describe('latestUndoEntry', () => {
     })
 
     expect(latestUndoEntry('page1')).toBe(newer)
+  })
+
+  it('is undefined while a write that shows has yet to push its entry', () => {
+    const entry = { refs: [{ device_id: 'device1', seq: 1 }], at: 1 }
+    useUndoStore.setState({
+      pages: new Map([
+        ['page1', { undoStack: [entry], redoStack: [], undoDepth: 0, redoGroupSizes: [] }],
+      ]),
+    })
+
+    const recorded = holdUndo('page1')
+    expect(latestUndoEntry('page1')).toBeUndefined()
+    recorded()
+    expect(latestUndoEntry('page1')).toBe(entry)
   })
 
   it('is undefined for a page with an empty undo stack or no undo state', () => {
