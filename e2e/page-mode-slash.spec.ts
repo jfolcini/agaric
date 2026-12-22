@@ -246,6 +246,35 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
     })
   }
 
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`after /assignee, the properties shortcut opens the drawer on no field (${mode})`, async ({
+      page,
+    }) => {
+      const seeded = mode === 'Page' ? inPage : inBlocks
+      await openPageByTitle(page, mode === 'Page' ? 'Slash in page' : 'Slash in blocks')
+      if (mode === 'Page') {
+        await modeSwitch(page, 'Page').click()
+        await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(2)
+        await caret(page, 0, 'end')
+      } else {
+        await focusBlockById(page, seeded.ids[0] as string)
+      }
+      await typeSlashCommand(page, 'assignee')
+      await activeSuggestionPopup(page).locator('[id="suggestion-assignee"]').click()
+      const sheet = activeSheet(page)
+      await expect(sheet.getByTestId('property-value-input-assignee')).toBeFocused()
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(sheet).toHaveCount(0)
+
+      if (mode === 'Page') await caret(page, 0, 'end')
+      else await focusBlockById(page, seeded.ids[0] as string)
+      await page.keyboard.press('Control+Shift+P')
+      await expect(sheet.getByText('No properties set')).toBeVisible()
+      await expect(sheet.getByTestId('property-value-input-assignee')).toHaveCount(0)
+      expect((await storedRows(page, seeded.pageId))[0]?.[3]).toEqual([])
+    })
+  }
+
   test('/table’s grid puts the table in the caret’s block, which keeps it', async ({ page }) => {
     await openPageByTitle(page, 'Slash in page')
     await modeSwitch(page, 'Page').click()

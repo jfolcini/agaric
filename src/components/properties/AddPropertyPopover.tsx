@@ -109,8 +109,8 @@ export function AddPropertyPopover({
   )
 
   const handleCreateDef = useCallback(async () => {
+    if (spaceId === null) return
     const key = defSearch.trim()
-    if (!key || spaceId === null) return
     try {
       const def = unwrap(
         await commands.createPropertyDef(
@@ -180,7 +180,8 @@ export function AddPropertyPopover({
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           const [match, ...others] = filteredDefs
-          if (defSearch.trim() === '' || match === undefined || others.length > 0) return
+          if (defSearch === '' || match === undefined || others.length > 0) return
+          // Or the key goes on to press the button the closing picker hands the focus to.
           e.preventDefault()
           void handleAddFromDef(match)
         }}

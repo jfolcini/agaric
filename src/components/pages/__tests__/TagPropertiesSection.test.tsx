@@ -82,6 +82,10 @@ describe('TagPropertiesSection', () => {
 
     expect(await screen.findByRole('button', { name: removeLabel('shelf') })).toBeInTheDocument()
     expect(tagKeys()).toEqual(['context', 'shelf'])
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
+      t('tagProperties.keyAdded', { key: 'shelf' }),
+      expect.anything(),
+    )
     const spaceId = useSpaceStore.getState().currentSpaceId as string
     expect(spacePropertyDefs(spaceId).get('shelf')).toMatchObject({ value_type: 'text' })
   })

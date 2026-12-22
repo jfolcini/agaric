@@ -21,6 +21,7 @@ import { axe } from 'vitest-axe'
 
 import type { PropertyDefinition } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
@@ -150,7 +151,8 @@ describe('AddPropertyPopover', () => {
   it.each([
     { typed: 'several matches', text: 'a{Enter}', defs: ['status', 'rating'] },
     { typed: 'no match', text: 'zzz{Enter}', defs: ['status'] },
-    { typed: 'nothing', text: ' {Enter}', defs: ['status'] },
+    { typed: 'nothing', text: '{Enter}', defs: ['status'] },
+    { typed: 'a space', text: ' {Enter}', defs: ['status'] },
     { typed: 'another key', text: 'stat{ArrowDown}', defs: ['status'] },
   ])('takes no property on $typed', async ({ text, defs }) => {
     const user = userEvent.setup()
@@ -161,6 +163,26 @@ describe('AddPropertyPopover', () => {
 
     expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
     expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it('offers to create nothing for a search of spaces', async () => {
+    const user = userEvent.setup()
+    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.type(await screen.findByLabelText('Search definitions'), '  ')
+
+    expect(screen.queryByText(/^Create/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the Enter it takes from the button the focus returns to', async () => {
+    const user = userEvent.setup()
+    render(<AddPropertyPopover definitions={[makeDef('status', 'text')]} onAdd={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    const search = await screen.findByLabelText('Search definitions')
+    await user.type(search, 'stat')
+
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false)
+    await waitFor(() => expect(search).not.toBeInTheDocument())
   })
 
   it('takes no property on the Enter that ends an input-method word', async () => {
@@ -544,6 +566,40 @@ describe('AddPropertyPopover', () => {
 
     await waitFor(() => expect(seen).toEqual([[makeDef('status'), createdDef('rating', 'number')]]))
     await waitFor(() => expect(screen.queryByLabelText('Search definitions')).toBeNull())
+  })
+
+  it('creates nothing without an active space', async () => {
+    const user = userEvent.setup()
+    useSpaceStore.setState({ currentSpaceId: null })
+    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.type(await screen.findByLabelText('Search definitions'), 'year')
+    await user.click(await screen.findByText(/Create "year"/))
+    await user.click(screen.getByRole('button', { name: /create definition/i }))
+
+    expect(vi.mocked(invoke)).not.toHaveBeenCalled()
+  })
+
+  it('logs a failure to create with its key, and says the property was not created', async () => {
+    const user = userEvent.setup()
+    const logged = vi.spyOn(logger, 'error')
+    const failure = new Error('ipc down')
+    stubInvoke(vi.mocked(invoke), { create_property_def: () => Promise.reject(failure) })
+    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.type(await screen.findByLabelText('Search definitions'), 'year')
+    await user.click(await screen.findByText(/Create "year"/))
+    await user.click(screen.getByRole('button', { name: /create definition/i }))
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.createDefFailed')),
+    )
+    expect(logged).toHaveBeenCalledWith(
+      'AddPropertyPopover',
+      expect.any(String),
+      { key: 'year' },
+      failure,
+    )
   })
 
   it('adds nothing and says why when the definition is refused', async () => {

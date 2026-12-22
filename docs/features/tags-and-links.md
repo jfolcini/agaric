@@ -30,9 +30,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A name with spaces is dashed (`[[Tag/deep work]]` makes `deep-work`), and you are told.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: a tag's page names the properties its blocks should have, like Logseq's classes.
-  Add a key from the space's definitions and it shows as a removable chip; each add and remove offers Undo.
-  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, marked *from #tag*, in the property drawer and the page's Properties table.
-  Nothing is written until you fill a row; its × hides it for now.
+  Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
+  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
+  Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
   The list travels in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
@@ -164,7 +164,7 @@ The page's last line, below them, is a muted *words · blocks · created* line.
   In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
   Open by default; it stays visible while a filter or link kind is set, so you can clear it.
   The journal's day view shows it too.
-- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*.
+- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*, which links the mention and keeps your words as the link's text.
   Collapsed by default.
 - **Outgoing links**: what this page's blocks link to, grouped by the page each target is on, each row naming the linking block and jumping to it.
   It has the same link kind toggle as Incoming links, and no sort or filter.
