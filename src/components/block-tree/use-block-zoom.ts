@@ -121,7 +121,13 @@ export function useBlockZoom(
   held?: HeldZoom,
 ): UseBlockZoomReturn {
   const [ownZoom, setOwnZoom] = useState<string | null>(null)
-  const zoomedBlockId = held === undefined ? ownZoom : held.zoomedBlockId
+  const keptZoom = held === undefined ? ownZoom : held.zoomedBlockId
+  // A zoom on a block the tree does not have (deleted since, or its page still
+  // loading) counts as none.
+  const zoomedBlockId = useMemo(
+    () => (blocks.some((b) => b.id === keptZoom) ? keptZoom : null),
+    [blocks, keptZoom],
+  )
   const setHeldZoom = held?.setZoomedBlockId
   const setZoomedBlockId = setHeldZoom ?? setOwnZoom
   const isHeld = held !== undefined

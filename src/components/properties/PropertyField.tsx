@@ -43,7 +43,7 @@ export interface PropertyFieldProps {
   ariaLabel: string
   /** Optional stable selector applied as `data-testid` on the value input (for E2E specs). */
   testId?: string | undefined
-  /** Called with the new value when the input loses focus or Enter is pressed. */
+  /** Called with the changed value when the input loses focus or Enter is pressed. */
   onSave: (value: string) => void
   /** When provided, renders the X (remove) button. Omit or pass null/undefined to hide it. */
   onRemove?: (() => void) | null | undefined
@@ -51,6 +51,8 @@ export interface PropertyFieldProps {
   removeAriaLabel?: string
   /** The value doesn't fit its key's definition: the field carries a mark. */
   unfit?: boolean | undefined
+  /** Save an untouched field too: a draft row's caller drops it on an empty save. */
+  forceSaveOnBlur?: boolean | undefined
 }
 
 export function PropertyField({
@@ -65,8 +67,14 @@ export function PropertyField({
   onRemove,
   removeAriaLabel,
   unfit = false,
+  forceSaveOnBlur = false,
 }: PropertyFieldProps): React.ReactElement {
   const { t } = useTranslation()
+  // Writing the untouched value back could overwrite a newer one that just synced in, be refused
+  // or rewritten to fit, or write a ref's title as text.
+  const save = (draft: string): void => {
+    if (forceSaveOnBlur || draft !== value) onSave(draft)
+  }
   const isDate = inputType === 'date'
   const isRepeat = propKey === 'repeat'
 
@@ -79,7 +87,7 @@ export function PropertyField({
     handleChange: handleDateChange,
     handleBlur: handleDateBlur,
     handleFocus: handleDateFocus,
-  } = useDateInput({ initialValue: value, onSave: isDate ? onSave : undefined })
+  } = useDateInput({ initialValue: value, onSave: isDate ? save : undefined })
 
   const input = (
     <Input
@@ -89,7 +97,7 @@ export function PropertyField({
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
       {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { defaultValue: value })}
       placeholder={isDate ? t('property.datePlaceholder') : undefined}
-      onBlur={isDate ? handleDateBlur : (e) => onSave(e.target.value)}
+      onBlur={isDate ? handleDateBlur : (e) => save(e.target.value)}
       onChange={isDate ? handleDateChange : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()

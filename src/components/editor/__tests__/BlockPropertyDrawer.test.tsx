@@ -1559,6 +1559,36 @@ describe('PropertyField', () => {
     expect(onSave).toHaveBeenCalledWith('hello')
   })
 
+  // The stored value may have changed under the open field; writing the shown one back would
+  // overwrite it.
+  it.each([
+    { inputType: 'text', value: 'active' },
+    { inputType: 'date', value: '2026-06-15' },
+  ])('writes nothing when an untouched $inputType field is left', async ({ inputType, value }) => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <PropertyField
+        label="Name"
+        value={value}
+        inputType={inputType}
+        ariaLabel="Name value"
+        onSave={onSave}
+      />,
+    )
+
+    const input = screen.getByLabelText('Name value')
+    await user.click(input)
+    expect(input).toHaveValue(value)
+    await user.tab()
+    expect(onSave).not.toHaveBeenCalled()
+
+    // Emptying it is an edit.
+    await user.clear(input)
+    await user.tab()
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('')
+  })
+
   it('calls onSave via Enter key', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

@@ -123,6 +123,7 @@ import {
 } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
+import { runUnmountFlush } from '@/stores/unmount-flush'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker and the template list load on first use, not boot.
@@ -781,24 +782,49 @@ export function BlockTree({
   // the shared `convertBlockContent`, as the `/turn` slash command does.
   const handleTurnInto = useCallback(
     async (blockId: string, blockType: BlockTypeToken, calloutType?: string) => {
+      if (!pageStore.getState().blocksById.has(blockId)) return
       // The context menu opens without flushing (its data-editor-portal
       // suppresses the blur persist), so the store content of a focused block can
       // lag live typing. Flush the mounted editor first so the conversion reads
-      // the live text, and remount with the converted content after, or the
-      // still-mounted editor keeps the old doc and its next blur overwrites the
-      // conversion.
-      const isLive = rovingEditorRef.current?.activeBlockId === blockId
-      if (isLive) handleFlush()
-      const current = pageStore.getState().blocksById.get(blockId)
-      if (!current) return
-      const newContent = convertBlockContent(current.content ?? '', blockType, calloutType)
+      // the live text.
+      const editor = rovingEditorRef.current
+      const isLive = editor?.activeBlockId === blockId
+      const loaded = editor?.originalMarkdown ?? ''
+      const stored = editor?.storedMarkdown ?? ''
+      const typed = isLive ? editor.unmount() : null
+      const flushed =
+        typed === null
+          ? undefined
+          : runUnmountFlush({
+              blockId,
+              loaded,
+              changed: typed,
+              base: stored,
+              edit,
+              splitBlock,
+              rootParentId,
+              pageStore,
+            }).outcome
+      const text = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      const newContent = convertBlockContent(text, blockType, calloutType)
       // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
       // save-failed toast and rolls back on failure, so no try/catch is needed.
-      const ok = await pageStore.getState().edit(blockId, newContent)
-      if (!ok) return
-      if (isLive) rovingEditorRef.current?.mount(blockId, newContent)
+      const written = edit(blockId, newContent)
+      // Not once the write answers: what is typed meanwhile would be lost, and
+      // the editor may be on another block by then.
+      if (isLive) editor.mount(blockId, newContent)
+      if (!(await written)) {
+        const unsaved = (await flushed) === false ? typed : null
+        const live = rovingEditorRef.current
+        if (!isLive || live?.activeBlockId !== blockId) return
+        // What was typed on top of the converted text stays, the conversion with it.
+        if (live.getMarkdown() === newContent) live.mount(blockId, unsaved ?? text)
+        // Against the text the backend holds, so the next leave writes the rest.
+        live.markCommitted(unsaved === null ? text : stored)
+        return
+      }
       // Write the `listStyle` property `blockType` implies: 'ordered'/'bullet'
       // for the two list targets, cleared for every other target, so converting
       // a styled block away from a list does not leave it flagged as one. See
@@ -817,7 +843,7 @@ export function BlockTree({
       if (style !== 'none') await clearTaskStates(pageStore, [blockId])
       await load()
     },
-    [pageStore, load, handleFlush, t],
+    [pageStore, load, edit, splitBlock, rootParentId, t],
   )
 
   // Duplicate a block and its subtree, inserting the copy right after the

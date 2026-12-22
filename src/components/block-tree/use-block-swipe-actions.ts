@@ -53,6 +53,8 @@ interface SwipeState {
   startY: number
   currentX: number
   swiping: boolean
+  /** The gesture began with the Delete button revealed, so it only closes it. */
+  closing: boolean
 }
 
 /**
@@ -90,6 +92,7 @@ interface SwipeOptions {
  *   colour change + `t('block.swipe.releaseToDelete')` label — before the gesture
  * Actually fires;).
  * - Vertical scroll > 10 px cancels the gesture (avoids scroll conflicts)
+ * - Any swipe that starts with the button revealed only closes it.
  *
  * Structural gestures (only when the matching handler is supplied):
  * - Swipe RIGHT > {@link INDENT_THRESHOLD} px → indent (`onIndent`)
@@ -127,6 +130,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     startY: 0,
     currentX: 0,
     swiping: false,
+    closing: false,
   })
 
   // Only active on coarse pointer devices (touch screens). useIsTouch
@@ -145,9 +149,10 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
         startY: touch.clientY,
         currentX: touch.clientX,
         swiping: false,
+        closing: isRevealed,
       }
     },
-    [isTouch],
+    [isTouch, isRevealed],
   )
 
   const onTouchMove = useCallback(
@@ -160,6 +165,13 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
 
       // Cancel if vertical scroll exceeds threshold before swiping started
       if (dy > VERTICAL_CANCEL_THRESHOLD && !stateRef.current.swiping) return
+
+      if (stateRef.current.closing) {
+        if (Math.abs(dx) <= 10) return
+        stateRef.current.swiping = true
+        setTranslateX(Math.min(Math.max(dx, 0) - REVEAL_THRESHOLD, 0))
+        return
+      }
 
       // Right swipe (positive dx) is the indent gesture. Track it so
       // touchEnd can fire indent, and give visual feedback by translating the
@@ -205,8 +217,21 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     [isTouch, onIndent, onOutdent],
   )
 
+  const reset = useCallback(() => {
+    stateRef.current.swiping = false
+    setTranslateX(0)
+    setIsRevealed(false)
+    setThresholdCrossed(false)
+    setGestureIntent(null)
+  }, [])
+
   const onTouchEnd = useCallback(() => {
     if (!stateRef.current.swiping) return
+
+    if (stateRef.current.closing) {
+      reset()
+      return
+    }
 
     // Read final delta from ref to avoid stale closure over translateX
     const dx = stateRef.current.currentX - stateRef.current.startX
@@ -214,11 +239,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     // Right swipe past the indent threshold → indent.
     if (onIndent && dx >= INDENT_THRESHOLD) {
       onIndent()
-      setTranslateX(0)
-      setIsRevealed(false)
-      stateRef.current.swiping = false
-      setThresholdCrossed(false)
-      setGestureIntent(null)
+      reset()
       return
     }
 
@@ -228,11 +249,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     // below the delete-reveal band so the two never collide.
     if (onOutdent && leftDist >= OUTDENT_THRESHOLD && leftDist < OUTDENT_MAX) {
       onOutdent()
-      setTranslateX(0)
-      setIsRevealed(false)
-      stateRef.current.swiping = false
-      setThresholdCrossed(false)
-      setGestureIntent(null)
+      reset()
       return
     }
 
@@ -261,14 +278,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     }
     stateRef.current.swiping = false
     setThresholdCrossed(false)
-  }, [onDelete, onIndent, onOutdent])
-
-  const reset = useCallback(() => {
-    setTranslateX(0)
-    setIsRevealed(false)
-    setThresholdCrossed(false)
-    setGestureIntent(null)
-  }, [])
+  }, [onDelete, onIndent, onOutdent, reset])
 
   return {
     translateX,

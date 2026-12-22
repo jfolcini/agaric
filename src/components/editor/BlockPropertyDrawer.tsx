@@ -409,6 +409,7 @@ export function BlockPropertyDrawer({
                     key={prop.key}
                     prop={prop}
                     unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
+                    isDraft={draftKeys.has(prop.key)}
                     onSave={(v) => void handleSaveField(prop.key, v, propType)}
                     onRemove={
                       !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
@@ -447,12 +448,19 @@ export function BlockPropertyDrawer({
 interface ValueFieldProps {
   prop: PropertyRow
   unfit: boolean
+  isDraft: boolean
   onSave: (value: string) => void
   onRemove: (() => void) | undefined
 }
 
 /** A property's value as text; a ref shows its target's title, a list its items' text. */
-function ValueField({ prop, unfit, onSave, onRemove }: ValueFieldProps): React.ReactElement {
+function ValueField({
+  prop,
+  unfit,
+  isDraft,
+  onSave,
+  onRemove,
+}: ValueFieldProps): React.ReactElement {
   const { t } = useTranslation()
   const refTitle = useRefTitle(prop.value_ref)
   const Icon = BUILTIN_PROPERTY_ICONS[prop.key]
@@ -477,12 +485,8 @@ function ValueField({ prop, unfit, onSave, onRemove }: ValueFieldProps): React.R
       unfit={unfit}
       ariaLabel={t('property.valueLabel', { key: prop.key })}
       testId={`property-value-input-${prop.key}`}
-      onSave={(v) => {
-        // Saving the untouched value back would refuse it, rewrite it to fit, or write a ref's
-        // title as text.
-        if ((unfit || refTitle !== null) && v === value) return
-        onSave(v)
-      }}
+      forceSaveOnBlur={isDraft}
+      onSave={onSave}
       onRemove={onRemove}
       removeAriaLabel={t('property.delete')}
     />

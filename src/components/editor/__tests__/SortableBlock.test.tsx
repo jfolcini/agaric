@@ -2286,6 +2286,53 @@ describe('SortableBlock touch gesture arbitration (findings 33/35)', () => {
     expect(swipeOnTouchMove).toHaveBeenCalledOnce()
     expect(swipeOnTouchEnd).toHaveBeenCalledOnce()
   })
+
+  it.each(['menu', 'cancelled drag'])(
+    'a second finger does not hand the touch a %s holds back to the swipe recognizer',
+    (holder) => {
+      mockUseSortable.mockReturnValue(makeSortable())
+      const { wrapper, rerender, makeUi } = renderRow()
+      const finger = { clientX: 100, clientY: 100 }
+      fireEvent.touchStart(wrapper, { touches: [finger] })
+      if (holder === 'menu') {
+        // Past the hold's tolerance the platform's own long-press opens it.
+        fireEvent.touchMove(wrapper, { touches: [{ clientX: 100, clientY: 108 }] })
+        fireEvent.contextMenu(wrapper)
+        expect(screen.getByTestId('block-context-menu')).toBeInTheDocument()
+      } else {
+        // Escape ends the drag with the finger still down.
+        for (const isDragging of [true, false]) {
+          mockUseSortable.mockReturnValue({ ...makeSortable(), isDragging })
+          rerender(makeUi())
+        }
+      }
+      swipeOnTouchMove.mockClear()
+
+      fireEvent.touchStart(wrapper, { touches: [finger, { clientX: 200, clientY: 100 }] })
+      fireEvent.touchMove(wrapper, { touches: [{ clientX: 180, clientY: 100 }] })
+      fireEvent.touchEnd(wrapper)
+
+      expect(swipeOnTouchMove).not.toHaveBeenCalled()
+      expect(swipeOnTouchEnd).not.toHaveBeenCalled()
+    },
+  )
+
+  it('a touch the system takes away puts the row back and ends the hold', () => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const { wrapper } = renderRow()
+
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchCancel(wrapper)
+    expect(swipeReset).toHaveBeenCalledOnce()
+
+    // The hold is over with the touch: a later context menu is not taken for its own.
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+    fireEvent.contextMenu(wrapper)
+    expect(screen.getByTestId('block-context-menu')).toBeInTheDocument()
+    expect(swipeOnTouchEnd).not.toHaveBeenCalled()
+  })
 })
 
 describe('SortableBlock due date chip', () => {

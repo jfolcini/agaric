@@ -158,8 +158,8 @@ function makeDefaultParams(
     rovingEditor: { activeBlockId: null },
     handleFlush: vi.fn(() => null),
     setFocused: vi.fn(),
-    reorder: vi.fn(async () => {}),
-    moveToParent: vi.fn(async () => {}),
+    reorder: vi.fn(async () => true),
+    moveToParent: vi.fn(async () => true),
     moveBlocks: vi.fn(async () => true),
     ...rest,
   }
@@ -1482,6 +1482,31 @@ describe('useBlockDnD', () => {
       expect(params.setFocused).toHaveBeenCalledWith('A')
     })
 
+    // The store's moves catch their own failure and answer `false`.
+    it.each([
+      { move: 'moveToParent', parentId: 'A', selectedBlockIds: [] },
+      { move: 'reorder', parentId: null, selectedBlockIds: [] },
+      { move: 'moveBlocks', parentId: null, selectedBlockIds: ['B', 'C'] },
+    ] as const)('sets no focus when $move answers false', async ({ move, parentId, ...rest }) => {
+      const failed = vi.fn(async () => false)
+      const params = makeDefaultParams({
+        selectedBlockIds: [...rest.selectedBlockIds],
+        [move]: failed,
+      })
+      mockedComputeSelectionRoots.mockReturnValue([...rest.selectedBlockIds])
+      mockedGetProjection.mockReturnValue({ depth: 0, parentId, maxDepth: 1, minDepth: 0 })
+      const { result } = renderHook(() => useBlockDnD(params))
+      await act(async () => {
+        result.current.handleDragStart(makeDragStartEvent('B') as never)
+      })
+      await act(async () => {
+        result.current.handleDragEnd(makeDragEndEvent('B', 'A') as never)
+      })
+
+      expect(failed).toHaveBeenCalledOnce()
+      expect(params.setFocused).not.toHaveBeenCalled()
+    })
+
     it('does NOT restore focus when moveToParent rejects', async () => {
       const blocks = [
         makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
@@ -1908,6 +1933,47 @@ describe('useBlockDnD', () => {
         // The other moving root R2 and every moving subtree are excluded; only
         // the active root R1 and the non-moving sibling X remain countable.
         expect(slotIds).toEqual(['R1', 'X'])
+      })
+    })
+
+    // A and C selected, B between them: `computeDropIndex` answers A's own slot, and a move there
+    // would pull C up next to it.
+    describe('dropped over itself', () => {
+      function dragOverItself(parentId: string | null, touch?: { x?: number; y?: number }) {
+        const params = makeDefaultParams({
+          blocks: threeBlocks,
+          collapsedVisible: threeBlocks,
+          selectedBlockIds: ['A', 'C'],
+          rovingEditor: { activeBlockId: 'B' },
+        })
+        mockedComputeSelectionRoots.mockReturnValue(['A', 'C'])
+        mockedGetProjection.mockReturnValue({ depth: 0, parentId, maxDepth: 1, minDepth: 0 })
+        const { result } = renderHook(() => useBlockDnD(params))
+        act(() => {
+          result.current.handleDragStart(makeDragStartEvent('A') as never)
+        })
+        vi.mocked(params.setFocused).mockClear()
+        act(() => {
+          result.current.handleDragEnd(makeDragEndEvent('A', 'A', touch) as never)
+        })
+        return params
+      }
+
+      it('moves nothing and gives the edited block its focus back', () => {
+        const params = dragOverItself(null)
+        expect(params.moveBlocks).not.toHaveBeenCalled()
+        expect(params.setFocused).toHaveBeenCalledExactlyOnceWith('B')
+      })
+
+      it('sets no focus after a still touch hold, whose release opens the block menu', () => {
+        const params = dragOverItself(null, {})
+        expect(params.moveBlocks).not.toHaveBeenCalled()
+        expect(params.setFocused).not.toHaveBeenCalled()
+      })
+
+      it('still moves the selection when the drag changed the depth', () => {
+        const params = dragOverItself('B', { x: 48 })
+        expect(params.moveBlocks).toHaveBeenCalledExactlyOnceWith(['A', 'C'], 'B', 0)
       })
     })
 

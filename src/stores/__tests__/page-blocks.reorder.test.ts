@@ -124,7 +124,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => moveResp('C', null, 0) })
 
-      await store.getState().reorder('C', 0)
+      expect(await store.getState().reorder('C', 0)).toBe(true)
 
       expect(mockedInvoke).toHaveBeenCalledWith(
         'move_block',
@@ -199,7 +199,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => Promise.reject(new Error('move failed')) })
 
-      await store.getState().reorder('B', 0)
+      expect(await store.getState().reorder('B', 0)).toBe(false)
 
       const blocks = store.getState().blocks
       expect(blocks[0]?.id).toBe('A')
