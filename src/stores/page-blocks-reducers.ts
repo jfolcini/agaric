@@ -56,6 +56,7 @@ import type {
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * Record a successful local write: push the undo entry (by the command's
@@ -276,6 +277,7 @@ export function createReducers({
 
       const anchorCreate = heldBlocks.get(afterBlockId)
       const settle = hold([newId])
+      const recorded = holdUndo(rootParentId)
       try {
         // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
         if (anchorCreate) await anchorCreate
@@ -310,6 +312,8 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to create block', { afterBlockId }, err)
         notify.error(i18n.t('error.createBlockFailed'))
         return null
+      } finally {
+        recorded()
       }
     },
 
@@ -322,6 +326,7 @@ export function createReducers({
       const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
       // Counted before the text is in the store, which a waiter may be watching.
       editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
+      const recorded = holdUndo(rootParentId)
       try {
         // Copy only the edited slot and key: rows memo on block object identity,
         // and a whole-array walk or Map rebuild per keystroke fans out to every
@@ -361,6 +366,7 @@ export function createReducers({
         notify.error(i18n.t('error.saveFailed'))
         return false
       } finally {
+        recorded()
         const others = (editsInFlight.get(blockId) ?? 1) - 1
         if (others > 0) {
           editsInFlight.set(blockId, others)
@@ -396,6 +402,7 @@ export function createReducers({
       let provBlocks: FlatBlock[] | null = null
       let removedIds: string[] = [blockId]
       const spaceId = useSpaceStore.getState().currentSpaceId
+      const recorded = holdUndo(rootParentId)
       set((state) => {
         prevBlocks = state.blocks
         prevById = state.blocksById
@@ -441,6 +448,8 @@ export function createReducers({
         if (needsReload) await get().load()
         logger.error('page-blocks', 'Failed to delete block', { blockId }, err)
         notify.error(i18n.t('error.deleteBlockFailed'))
+      } finally {
+        recorded()
       }
     },
 
@@ -492,6 +501,8 @@ export function createReducers({
       // A re-entrant duplicate persisted nothing; `false` is the safe answer.
       if (splitInProgress.has(blockId)) return false
       splitInProgress.add(blockId)
+      // Over the steps' own holds, or an undo runs between two of them.
+      const recorded = holdUndo(get().rootParentId)
       try {
         const plan = planSplit(markdown)
         if (plan.kind === 'noop') return true
@@ -522,6 +533,7 @@ export function createReducers({
         }
         return true
       } finally {
+        recorded()
         splitInProgress.delete(blockId)
       }
     },
@@ -550,6 +562,7 @@ export function createReducers({
         return { blocks }
       })
       const settle = hold([blockId, newId])
+      const recorded = holdUndo(rootParentId)
       try {
         if (earlier) await earlier
         const resp = await retryOnPoolBusy(() =>
@@ -571,6 +584,8 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to split block', { blockId }, err)
         notify.error(i18n.t('error.createBlockFailed'))
         return false
+      } finally {
+        recorded()
       }
     },
 
@@ -586,6 +601,7 @@ export function createReducers({
       const spaceId = useSpaceStore.getState().currentSpaceId
       set({ blocks: merged.blocks, blocksById: buildBlocksById(merged.blocks) })
       const settle = hold([intoId])
+      const recorded = holdUndo(state.rootParentId)
       try {
         await Promise.all(earlier)
         const resp = await retryOnPoolBusy(() =>
@@ -622,6 +638,8 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to merge blocks', { blockId, intoId }, err)
         notify.error(i18n.t('blockTree.mergeBlocksFailed'))
         return false
+      } finally {
+        recorded()
       }
     },
 

@@ -215,6 +215,18 @@ async function expectAudioPlays(id: string, seconds: number): Promise<void> {
     })
 }
 
+/** The `color` property the backend holds for the one tag this session coloured. */
+async function storedColour(): Promise<string | null | undefined> {
+  const blockId = await browser.execute(
+    () => Object.keys(JSON.parse(localStorage.getItem('tag-colors') ?? '{}'))[0],
+  )
+  const row = await invoke<{ value_text: string | null } | null>('get_property', {
+    blockId,
+    key: 'color',
+  })
+  return row?.value_text
+}
+
 /** Wait until the tag's badge in the Tags view paints `expected` as its `--tag-color`. */
 async function expectBadgeColour(expected: string, when: string): Promise<void> {
   await $(tagItem).waitForDisplayed({ timeout: NAV_TIMEOUT })
@@ -427,6 +439,11 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
     await rose.waitForClickable({ timeout: ACTION_TIMEOUT })
     await rose.click()
     await expectBadgeColour(ROSE, 'after picking rose')
+    // The badge paints from localStorage before the property is written.
+    await browser.waitUntil(async () => (await storedColour()) === 'accent-rose', {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: "the picked colour never reached the tag's `color` property",
+    })
 
     // Cleared on both sides of the restart, so boot cannot read the colour back from it either.
     await browser.execute(() => localStorage.removeItem('tag-colors'))

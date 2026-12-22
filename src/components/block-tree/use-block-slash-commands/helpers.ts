@@ -19,6 +19,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * `opRefs` threads a command's `op_refs` (the exact op-log refs it appended)
@@ -75,6 +76,7 @@ export async function applyContentEdit(
   }
   const shown = readCurrentContent(ctx)
   const stored = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
+  const recorded = holdUndo(ctx.rootParentId)
   // Out of the turn that picked the command: the editor's own transaction is still running in it.
   await Promise.resolve()
   setStoredContent(ctx, newContent)
@@ -100,6 +102,8 @@ export async function applyContentEdit(
     if (editing && kept === shown) ctx.rovingEditor.mount(ctx.blockId, shown)
     if (kept !== (stored ?? '')) void ctx.pageStore.getState().edit(ctx.blockId, kept)
     return false
+  } finally {
+    recorded()
   }
 }
 

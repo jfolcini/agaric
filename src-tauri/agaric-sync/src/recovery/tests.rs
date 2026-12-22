@@ -958,9 +958,6 @@ async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
     });
     append_local_op(&pool, device_id, create_op).await.unwrap();
 
-    // Sleep guard: ensure distinct created_at timestamps (ms precision)
-    tokio::time::sleep(std::time::Duration::from_millis(2)).await;
-
     // 2. edit_block (seq 2) — this should be the prev_edit
     let edit_op = OpPayload::EditBlock(EditBlockPayload {
         block_id: BlockId::test_id(block_id),
@@ -987,7 +984,7 @@ async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
         "SELECT payload FROM op_log \
          WHERE op_type = 'edit_block' \
          AND json_extract(payload, '$.block_id') = ? \
-         ORDER BY created_at DESC LIMIT 1",
+         ORDER BY seq DESC LIMIT 1",
         bid_upper
     )
     .fetch_one(&pool)
