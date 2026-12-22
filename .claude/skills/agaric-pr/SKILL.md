@@ -82,7 +82,7 @@ When it does not pass:
 
 - **A PR file changed on `main`, and git merges it cleanly:** test the combined tree and merge the reviewed head, without a push. In a clean checkout:
   1. `git fetch origin main <branch> && git switch --detach origin/main && git merge --no-ff --no-commit <PR head sha>`. The PR's changes are now the uncommitted work the related checks pick from.
-  2. `just check-fe` and/or `just check-be` (clippy included), as the PR's files call for, and the specs `just e2e-related` picks (`--run`, `--run-bridge`).
+  2. `just check-fe` and/or `just check-be` (clippy included), as the PR's files call for, and the specs `just e2e-related` picks (`--run`, `--run-bridge`; a lane it picks whole is left to the run on `main`).
   3. All green: `just merge-ready <pr> --tested-with "$(git rev-parse HEAD)"`, then the merge call above. `git merge --abort` cleans up.
 
   The full run on `main` checks everything afterwards; if it goes red because of the merge, whoever merged fixes that first.
