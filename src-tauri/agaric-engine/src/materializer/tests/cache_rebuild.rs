@@ -917,3 +917,28 @@ async fn a_large_inbound_change_seeds_its_vault_wide_rebuilds() {
             .unwrap();
     assert_eq!(marked, 8, "every row carries the inbound-sync marker");
 }
+
+/// The tag-inheritance seed tells its caller of a row an earlier import left,
+/// and the clear takes the row away.
+#[tokio::test]
+async fn the_inbound_tag_rebuild_seed_reports_a_row_already_owed() {
+    let (pool, _dir) = test_pool().await;
+    let mut conn = pool.acquire().await.unwrap();
+
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+        .await
+        .unwrap();
+    assert!(!owed, "the first seed finds nothing owed");
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (vec!["RebuildTagInheritanceCache".to_owned()], 1),
+    );
+    let owed = seed_inbound_tag_inheritance_rebuild_tx(&mut conn)
+        .await
+        .unwrap();
+    assert!(owed, "the second seed finds the first one's row");
+    drop(conn);
+
+    clear_inbound_tag_inheritance_rebuild(&pool).await.unwrap();
+    assert_eq!(global_retry_kinds(&pool).await, (Vec::new(), 0));
+}

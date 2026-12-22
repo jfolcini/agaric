@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT device_id, seq, op_type FROM op_log WHERE is_replicated = 0 AND (created_at > ?1 OR (created_at = ?1 AND (seq > ?2 OR (seq = ?2 AND device_id > ?3)))) ORDER BY created_at DESC, seq DESC, device_id DESC",
+  "query": "SELECT device_id, seq, op_type FROM op_log WHERE is_replicated = 0 AND NOT (op_type = 'restore_block' AND json_extract(payload, '$.deleted_at_ref') > ?1) AND (created_at > ?1 OR (created_at = ?1 AND (seq > ?2 OR (seq = ?2 AND device_id > ?3)))) ORDER BY created_at DESC, seq DESC, device_id DESC",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "1e66f75146232455bc59ad34b3088f6729d5e0bd8ac208e58b43479203cb32ff"
+  "hash": "fd2e6a3020308d421d27295e6f8dc5be4b4ecedfeccf6d06a33ea5897f1cf060"
 }

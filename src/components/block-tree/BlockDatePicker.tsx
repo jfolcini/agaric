@@ -7,8 +7,9 @@
  *   - Opened on a date the block has: that date selected and in view, and a
  *     "Clear date" button that removes it
  *
- * Radix Dialog provides: focus trap, Escape-to-close, focus-restore-to-trigger,
- * scroll-lock, outside-click dismissal, and proper ARIA semantics.
+ * Radix Dialog provides: focus trap, Escape-to-close, scroll-lock, outside-click
+ * dismissal, and proper ARIA semantics. No trigger opens it, so `useReturnFocus`
+ * gives the focus back.
  *
  * Extracted from BlockTree.tsx for file organization.
  * Refactored to Radix Dialog — removes the hand-rolled focus trap.
@@ -26,6 +27,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { parseDate } from '@/lib/parse-date'
 import { parseISODate } from '@/stores/journal'
@@ -57,6 +59,7 @@ export function BlockDatePicker({
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
   const { weekStartsOn } = useWeekStart()
+  const returnFocus = useReturnFocus(true)
   const [dateTextInput, setDateTextInput] = useState('')
   const [dateTextPreview, setDateTextPreview] = useState<string | null>(null)
 
@@ -154,6 +157,7 @@ export function BlockDatePicker({
         }
         data-testid="date-picker-popup"
         data-editor-portal=""
+        onCloseAutoFocus={returnFocus}
       >
         <Header>
           <Title>{title}</Title>

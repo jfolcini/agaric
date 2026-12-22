@@ -1,0 +1,278 @@
+{
+  "description": "An undo of `set_property_batch` gives each block the priority or date it held: its `set_property` ops record `prior` (#6014), and the value lives in a column of the block's row, not in a property row.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Batch undo",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "deleted_at": null,
+        "due_date": "2026-01-10",
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": "3",
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "none",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 14,
+      "ops": [
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_priority"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"priority\"]"],
+      "name": "hold_a_priority",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"due_date\"]"],
+      "name": "hold_a_due_date",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": [
+        "block:properties-changed#block_id=B2#changed_keys=[\"priority\"]",
+        "block:properties-changed#block_id=B3#changed_keys=[\"priority\"]"
+      ],
+      "name": "batch_priority",
+      "returns": ["set_property_batch#updated=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": [
+        "block:properties-changed#block_id=B2#changed_keys=[\"due_date\"]",
+        "block:properties-changed#block_id=B3#changed_keys=[\"due_date\"]"
+      ],
+      "name": "batch_due_date",
+      "returns": ["set_property_batch#updated=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"scheduled_date\"]"],
+      "name": "batch_scheduled_date",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_batches",
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"priority\"]"],
+      "name": "clear_priority",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_clear",
+      "returns": ["undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+    }
+  ],
+  "name": "undo_property_batch",
+  "ops": [
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "key": "priority",
+        "value": "3"
+      },
+      "command": "set_property_batch",
+      "comment": "O1 — S2's prior priority, which the undos must give back.",
+      "name": "hold_a_priority",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "key": "due_date",
+        "value": "2026-01-10"
+      },
+      "command": "set_property_batch",
+      "comment": "O2 — S2's prior due date.",
+      "name": "hold_a_due_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2", "S3"],
+        "key": "priority",
+        "value": "1"
+      },
+      "command": "set_property_batch",
+      "comment": "O3 sets S2 (prior 3), O4 sets S3 (prior none).",
+      "name": "batch_priority",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2", "S3"],
+        "key": "due_date",
+        "value": "2026-02-20"
+      },
+      "command": "set_property_batch",
+      "comment": "O5 sets S2 (prior 2026-01-10), O6 sets S3 (prior none).",
+      "name": "batch_due_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S3"],
+        "key": "scheduled_date",
+        "value": "2026-03-01"
+      },
+      "command": "set_property_batch",
+      "comment": "O7 — S3 had none, and it goes back to none.",
+      "name": "batch_scheduled_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O7", "O6", "O5", "O4", "O3"]
+      },
+      "command": "undo_ops",
+      "comment": "The three batches, newest first. Each held value is set back and each new one deleted.",
+      "name": "undo_batches",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "key": "priority",
+        "value": null
+      },
+      "command": "set_property_batch",
+      "comment": "O13 — the batch clear.",
+      "name": "clear_priority",
+      "via": "command"
+    },
+    {
+      "args": {
+        "opRef": "O13"
+      },
+      "command": "undo_op",
+      "comment": "The clear undone: the settled snapshot shows S2 at priority 3, due 2026-01-10, and S3 with neither.",
+      "name": "undo_clear",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Batch undo",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "none",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

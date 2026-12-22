@@ -165,7 +165,7 @@ export const block: Record<string, string> = {
   'status.exportRefusedMessage_other':
     'Änderungen in den Bereichen {{spaces}} erreichen deine anderen Geräte nicht: Ihre Sync-Daten und ihre Datenbank sind sich über einen gelöschten Block uneinig.',
   'status.exportRefusedHint':
-    'Agaric behebt das bei der nächsten Synchronisierung, sofern möglich. Bleibt diese Meldung bestehen, starte Agaric neu und versuche jede Änderung erneut, die unter “Synchronisierungsänderungen, die nicht übernommen werden konnten” in Einstellungen › Synchronisierung & Geräte aufgeführt ist. Ist sie danach immer noch da, melde einen Fehler über die Hilfe.',
+    'Agaric behebt das bei der nächsten Synchronisierung, sofern möglich. Bleibt diese Meldung bestehen, starte Agaric neu. Ist sie danach immer noch da, melde einen Fehler über die Hilfe.',
   'status.syncStatusTitle': 'Sync-Status',
   'status.syncIdle': 'Bereit',
   'status.syncSyncing': 'Wird synchronisiert...',
