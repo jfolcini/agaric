@@ -1,5 +1,5 @@
 {
-  "description": "#5071 keeps the markdown grammar in Rust, so `markdown_imports` is backend-only on the mock. This fixture compares the one input both importers read alike: plain paragraphs, one of them holding a `[[id]]` token. The token names S1, trashed before the import, so the import writes no edge to it and owes one instead (`block_links_unresolved`). Two spellings of one new name in a text make one page, titled by the first.",
+  "description": "#5071 keeps the markdown grammar in Rust, so `markdown_imports` is backend-only on the mock. This fixture compares the one input both importers read alike: plain paragraphs, one of them holding a `[[id]]` token. The token names S1, trashed before the import, so the import writes no edge to it and owes one instead (`block_links_unresolved`). Two spellings of one new name in a text make one page, titled by the one that sorts first, not the one written first.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -264,13 +264,13 @@
     },
     {
       "args": {
-        "content": "See [[Brand New]], [[brand new]] and [[Brand New|brand new]]\n",
+        "content": "See [[brand new]], [[Brand New]] and [[Brand New|brand new]]\n",
         "dialect": "Markdown",
         "filename": "Spellings.md",
         "spaceId": "C1"
       },
       "command": "import_markdown",
-      "comment": "The links name the one page the first makes, titled as it is spelled there, so a label spelled otherwise stays.",
+      "comment": "The links name one page, titled `Brand New`, so a label spelled otherwise stays.",
       "name": "two_spellings_of_a_new_name_make_one_page",
       "via": "command"
     }

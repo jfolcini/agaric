@@ -70,7 +70,8 @@ pub(super) struct InboundLinks {
 
 impl InboundLinks {
     /// Record `id`'s title: the snapshot's, or `created_as` for a page this
-    /// pass created, whose first spelling is its title.
+    /// pass created, titled by the spelling resolved first: the first in sort
+    /// order, as [`resolve_page_refs`] collects the names.
     fn remember_title(&mut self, id: &str, matches: &LinkMatches, created_as: &str) {
         let title = matches.titles.get(id).map_or(created_as, String::as_str);
         self.titles

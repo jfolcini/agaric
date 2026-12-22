@@ -8,7 +8,7 @@ Seven defects found by reading the Markdown mirror and the importer, none with a
 
 **Half an adoption.** `adopt()` wrote three settings one by one. With the adoption stored and no folder, the next folder chosen was mirrored as that one space. They are one transaction now, the cleared pause with them.
 
-**`[[Brand New]]` and `[[brand new]]`** made two pages because `resolve_or_create_link_target` remembered names as typed. It is keyed by `name_key`, and the page keeps the first spelling as its title, which decides whether a label is stored. *Edit as Markdown* and paste resolve through the same function.
+**`[[Brand New]]` and `[[brand new]]`** made two pages because `resolve_or_create_link_target` remembered names as typed. It is keyed by `name_key`, and the page is titled by the spelling that sorts first (the names are collected in a `BTreeSet`), which decides whether a label is stored. *Edit as Markdown* and paste resolve through the same function.
 
 **`aliases: [O'Brien, Smith]`** was one alias. A quote opens an item only at its start. The `''` inside a single-quoted item still works, since that item began with the same quote.
 
