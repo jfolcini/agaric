@@ -1,5 +1,5 @@
 {
-  "description": "Set typed user properties (Num/Text/Date/Ref/Bool) on a content block via set_property. Checks property value typing in the block_properties projection. Uses freeform (undefined) keys to avoid property_definitions select validation; value_ref points at seed page S1 (same space).",
+  "description": "Set typed user properties (Num/Text/Date/Ref/Bool) on a content block via set_property. Checks property value typing in the block_properties projection. Uses freeform (undefined) keys to avoid property_definitions select validation, so the date is held as text; value_ref points at seed page S1 (same space).",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -61,7 +61,7 @@
         "block_id": "B2",
         "key": "deadline",
         "value": "2026-07-01",
-        "value_type": "Date"
+        "value_type": "Text"
       },
       {
         "block_id": "B2",

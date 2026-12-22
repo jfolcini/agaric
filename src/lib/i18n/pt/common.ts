@@ -583,6 +583,14 @@ export const common: Record<string, string> = {
     'O banco de dados das suas notas e o mecanismo de sincronização têm versões diferentes destas linhas. Uma reconstrução não corrige isso, e sincronizar pode espalhar qualquer uma das versões.',
   'integrity.groupEngineAction':
     'Copie o relatório e registre um bug antes de sincronizar novamente.',
+  'integrity.summaryRecords_one':
+    '{{count}} registro dos seus arquivos anexos ou espaços não corresponde às suas notas (uma reconstrução não corrige isso).',
+  'integrity.summaryRecords_other':
+    '{{count}} registros dos seus arquivos anexos ou espaços não correspondem às suas notas (uma reconstrução não corrige isso).',
+  'integrity.groupRecordsTitle': 'Registros que uma reconstrução não reescreve',
+  'integrity.groupRecordsDetail':
+    'O aplicativo grava seu registro de arquivos anexos e sua lista de espaços enquanto você trabalha, em vez de construí-los a partir das suas notas, e estas linhas não correspondem mais às suas notas. Reconstruir os caches não as reescreve.',
+  'integrity.groupRecordsAction': 'Copie o relatório e registre um bug.',
   'integrity.summaryIds_one':
     '{{count}} bloco tem um ID em formato não padrão (as ações em massa da lixeira o ignoram).',
   'integrity.summaryIds_other':

@@ -385,34 +385,68 @@ async fn list_column_text(
     Ok((!kept.0.is_empty()).then(|| kept.to_json()))
 }
 
+/// The type `block_id`'s space declares `key` as, or a built-in gives it;
+/// `None` for a key with no definition. A space's own block is typed by its
+/// space, as a reprojection of that space's doc types it.
+async fn declared_value_type(
+    conn: &mut SqliteConnection,
+    block_id: &str,
+    key: &str,
+) -> Result<Option<String>, AppError> {
+    if let Some(def) = agaric_store::op::builtin_property_def(key) {
+        return Ok(Some(def.value_type.to_owned()));
+    }
+    // A block created in this transaction has its page before its own
+    // `space_id` (`resolve_block_space`).
+    Ok(sqlx::query_scalar!(
+        "SELECT d.value_type FROM blocks b \
+         LEFT JOIN blocks p ON p.id = b.page_id \
+         JOIN property_definitions d \
+           ON d.key = ?2 AND d.space_id IN (COALESCE(b.space_id, p.space_id), b.id) \
+         WHERE b.id = ?1",
+        block_id,
+        key,
+    )
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
 /// [`project_set_property_to_sql`]'s non-reserved arm: the `block_properties`
-/// row (INSERT OR REPLACE, or DELETE for a cleared value).
+/// row, replaced by the payload's value, or by no row for a cleared value and
+/// for a ref whose target has none. A date under a key with no definition is
+/// written as text, where a reprojection puts the engine's string.
 async fn project_property_row(
     conn: &mut SqliteConnection,
     payload: &SetPropertyPayload,
 ) -> Result<(), AppError> {
     let value_bool_int: Option<i64> = payload.value_bool.map(i64::from);
     let block_id = payload.block_id.as_str();
+    let declared = if payload.value_list.is_some() || payload.value_date.is_some() {
+        declared_value_type(conn, block_id, &payload.key).await?
+    } else {
+        None
+    };
     let value_list = match &payload.value_list {
-        Some(list) => {
-            let is_ref = sqlx::query_scalar!(
-                r#"SELECT EXISTS(
-                       SELECT 1 FROM blocks b JOIN property_definitions d
-                         ON d.space_id = b.space_id AND d.key = ?2
-                       WHERE b.id = ?1 AND d.value_type = 'ref') AS "e!: i64""#,
-                block_id,
-                payload.key,
-            )
-            .fetch_one(&mut *conn)
-            .await?
-                != 0;
-            list_column_text(conn, list, is_ref).await?
-        }
+        Some(list) => list_column_text(conn, list, declared.as_deref() == Some("ref")).await?,
         None => None,
     };
+    let (value_text, value_date) = if declared.is_none() && payload.value_date.is_some() {
+        (payload.value_date.as_deref(), None)
+    } else {
+        (payload.value_text.as_deref(), payload.value_date.as_deref())
+    };
+    // The row is replaced whole, and both ways of holding no row below leave
+    // it deleted: the engine holds the new value either way.
+    sqlx::query!(
+        "DELETE FROM block_properties WHERE block_id = ? AND key = ?",
+        block_id,
+        payload.key,
+    )
+    .execute(&mut *conn)
+    .await?;
     // The `block_properties.exactly_one_value` CHECK (migration 0062)
     // forbids an all-NULL row. An all-None payload represents a cleared
-    // property, whose correct SQL representation is row-absent (DELETE) —
+    // property, whose correct SQL representation is row-absent —
     // NOT an all-NULL INSERT, which would abort the apply/replay
     // transaction. Mirror the sibling `reproject_property_row_from_engine`
     // guard, which returns before the INSERT for the same case. `validate_set_property` (op.rs) only logs an all-None
@@ -427,13 +461,6 @@ async fn project_property_row(
         && value_bool_int.is_none()
         && value_list.is_none()
     {
-        sqlx::query!(
-            "DELETE FROM block_properties WHERE block_id = ? AND key = ?",
-            block_id,
-            payload.key,
-        )
-        .execute(&mut *conn)
-        .await?;
         return Ok(());
     }
     // FK safety: `value_ref` is a FK to `blocks(id)` (migration
@@ -449,15 +476,15 @@ async fn project_property_row(
     // the only valid representation — NULL-ing it would leave an all-NULL
     // row that violates the `exactly_one_value` CHECK (migration 0062).
     sqlx::query!(
-        "INSERT OR REPLACE INTO block_properties \
+        "INSERT INTO block_properties \
              (block_id, key, value_text, value_num, value_date, value_ref, value_bool, value_list) \
          SELECT ?, ?, ?, ?, ?, ?, ?, ? \
          WHERE ? IS NULL OR EXISTS (SELECT 1 FROM blocks WHERE id = ?)",
         block_id,
         payload.key,
-        payload.value_text,
+        value_text,
         payload.value_num,
-        payload.value_date,
+        value_date,
         payload.value_ref,
         value_bool_int,
         value_list,
@@ -2078,6 +2105,26 @@ pub async fn project_dropped_tags(
         .collect())
 }
 
+/// The blocks of `space_id`, the Trash's included, with a row under `key`: the
+/// holders SQL shows. An engine also holds a value SQL shows no row for (a ref
+/// whose target is gone), which a rename and a merge write over.
+pub async fn visible_holders(
+    conn: &mut SqliteConnection,
+    space_id: &str,
+    key: &str,
+) -> Result<std::collections::HashSet<String>, AppError> {
+    let ids = sqlx::query_scalar!(
+        r#"SELECT bp.block_id AS "block_id!: String" FROM block_properties bp
+           JOIN blocks b ON b.id = bp.block_id
+           WHERE bp.key = ?1 AND (b.space_id = ?2 OR b.id = ?2)"#,
+        key,
+        space_id,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(ids.into_iter().collect())
+}
+
 /// Project a `RenamePropertyKey`: every row of `space_id` under
 /// `old_key` whose block holds no `new_key` row moves to `new_key`, and the
 /// space's definition moves when it declares no `new_key`, keeping its
@@ -2825,7 +2872,7 @@ mod tests {
             "reserved key must NOT write to block_properties"
         );
 
-        // Non-reserved key — INSERT OR REPLACE into block_properties
+        // Non-reserved key — written to block_properties
         // with the typed value field.
         let non_reserved_payload = SetPropertyPayload {
             block_id: BlockId::from_trusted(BLOCK_A),
@@ -2999,6 +3046,16 @@ mod tests {
         .await
         .unwrap();
 
+        // An earlier value the dangling write replaces: the engine holds the
+        // new ref, so the row must not keep showing the old text.
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'related', 'old')",
+        )
+        .bind(BLOCK_A)
+        .execute(&pool)
+        .await
+        .unwrap();
+
         // BLOCK_B is never inserted → the ref dangles.
         let dangling_payload = SetPropertyPayload {
             block_id: BlockId::from_trusted(BLOCK_A),
@@ -3028,7 +3085,7 @@ mod tests {
         .expect("fetch count");
         assert_eq!(
             count.0, 0,
-            "a dangling value_ref must be dropped (row-absent), not inserted"
+            "a dangling value_ref is row-absent: not inserted, and the value it replaces gone"
         );
     }
 
@@ -6490,6 +6547,552 @@ mod tests {
                 (BLOCK_B.to_owned(), "Kept".to_owned()),
             ],
             "the lower page with a row takes each unheld alias as it spells it"
+        );
+    }
+
+    const RENAME_SPACE: &str = "01HZ0000000000000000000RS1";
+    const RENAME_OTHER: &str = "01HZ0000000000000000000RS2";
+
+    /// Two spaces, each a space block declaring `project` (text). Returns the
+    /// pool with no other block.
+    async fn seed_rename_spaces(pool: &SqlitePool) {
+        for (space, created_at) in [
+            (RENAME_SPACE, "2026-01-01T00:00:00.000Z"),
+            (RENAME_OTHER, "2026-02-02T00:00:00.000Z"),
+        ] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
+            )
+            .bind(space)
+            .execute(pool)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+                .bind(space)
+                .execute(pool)
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+                 VALUES (?, 'project', 'text', ?)",
+            )
+            .bind(space)
+            .bind(created_at)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    /// A block of `space` (or a trashed one) holding each `(key, text)`.
+    async fn seed_holder(
+        pool: &SqlitePool,
+        id: &str,
+        space: &str,
+        deleted_at: Option<i64>,
+        values: &[(&str, &str)],
+    ) {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id, deleted_at) \
+             VALUES (?1, 'page', 'X', ?1, ?2, ?3)",
+        )
+        .bind(id)
+        .bind(space)
+        .bind(deleted_at)
+        .execute(pool)
+        .await
+        .unwrap();
+        hold(pool, id, values).await;
+    }
+
+    async fn hold(pool: &SqlitePool, id: &str, values: &[(&str, &str)]) {
+        for (key, value) in values {
+            sqlx::query(
+                "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, ?, ?)",
+            )
+            .bind(id)
+            .bind(key)
+            .bind(value)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    async fn text_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
+        sqlx::query_as(
+            "SELECT block_id, key, value_text FROM block_properties ORDER BY block_id, key",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    async fn definition_rows(pool: &SqlitePool) -> Vec<(String, String, String, String)> {
+        sqlx::query_as(
+            "SELECT space_id, key, value_type, created_at FROM property_definitions \
+             ORDER BY space_id, key",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    /// The rename moves the space's rows, the Trash's and the space block's
+    /// own included, and its definition with its `created_at`; a block holding
+    /// the new key keeps both rows, and another space keeps everything.
+    #[tokio::test]
+    async fn a_key_rename_projects_the_spaces_rows_and_its_definition() {
+        const LIVE: &str = "01HZ0000000000000000000RB1";
+        const TRASHED: &str = "01HZ0000000000000000000RB2";
+        const HOLDS_BOTH: &str = "01HZ0000000000000000000RB3";
+        const ELSEWHERE: &str = "01HZ0000000000000000000RB4";
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        hold(&pool, RENAME_SPACE, &[("project", "own")]).await;
+        seed_holder(&pool, LIVE, RENAME_SPACE, None, &[("project", "p1")]).await;
+        seed_holder(&pool, TRASHED, RENAME_SPACE, Some(1), &[("project", "p2")]).await;
+        let both = [("project", "p3"), ("area", "kept")];
+        seed_holder(&pool, HOLDS_BOTH, RENAME_SPACE, None, &both).await;
+        seed_holder(&pool, ELSEWHERE, RENAME_OTHER, None, &[("project", "e")]).await;
+
+        let mut conn = pool.acquire().await.unwrap();
+        let shown = visible_holders(&mut conn, RENAME_SPACE, "area")
+            .await
+            .unwrap();
+        project_rename_property_key_to_sql(&mut conn, RENAME_SPACE, "project", "area")
+            .await
+            .unwrap();
+        drop(conn);
+
+        assert_eq!(
+            shown,
+            std::collections::HashSet::from([HOLDS_BOTH.to_owned()]),
+            "only the block with a row under the new key shows as holding it"
+        );
+        let row = |id: &str, key: &str, value: &str| (id.to_owned(), key.to_owned(), value.into());
+        assert_eq!(
+            text_rows(&pool).await,
+            vec![
+                row(LIVE, "area", "p1"),
+                row(TRASHED, "area", "p2"),
+                row(HOLDS_BOTH, "area", "kept"),
+                row(HOLDS_BOTH, "project", "p3"),
+                row(ELSEWHERE, "project", "e"),
+                row(RENAME_SPACE, "area", "own"),
+            ],
+            "the space's rows moved, the holder of both kept both, the other space untouched"
+        );
+        let def = |space: &str, key: &str, at: &str| {
+            (
+                space.to_owned(),
+                key.to_owned(),
+                "text".to_owned(),
+                at.into(),
+            )
+        };
+        assert_eq!(
+            definition_rows(&pool).await,
+            vec![
+                def(RENAME_SPACE, "area", "2026-01-01T00:00:00.000Z"),
+                def(RENAME_OTHER, "project", "2026-02-02T00:00:00.000Z"),
+            ],
+            "the space's definition moved with its created_at; the other space's stayed"
+        );
+    }
+
+    /// A space that already declares the new key keeps both definitions.
+    #[tokio::test]
+    async fn a_key_rename_leaves_the_definition_where_the_new_key_is_declared() {
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        sqlx::query(
+            "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+             VALUES (?, 'area', 'number', '2026-03-03T00:00:00.000Z')",
+        )
+        .bind(RENAME_SPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+        // The other space's `area` is no reason to keep this one's `project`.
+        sqlx::query("DELETE FROM property_definitions WHERE space_id = ?")
+            .bind(RENAME_OTHER)
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        project_rename_property_key_to_sql(&mut conn, RENAME_SPACE, "project", "area")
+            .await
+            .unwrap();
+        project_rename_property_key_to_sql(&mut conn, RENAME_OTHER, "project", "area")
+            .await
+            .unwrap();
+        drop(conn);
+
+        let keys: Vec<(String, String)> = definition_rows(&pool)
+            .await
+            .into_iter()
+            .map(|(_, key, value_type, _)| (key, value_type))
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                ("area".to_owned(), "number".to_owned()),
+                ("project".to_owned(), "text".to_owned()),
+            ],
+            "both definitions stay as they were"
+        );
+    }
+
+    async fn attachment_rows(
+        pool: &SqlitePool,
+    ) -> Vec<(
+        String,
+        String,
+        String,
+        String,
+        i64,
+        String,
+        i64,
+        Option<String>,
+    )> {
+        sqlx::query_as(
+            "SELECT id, block_id, mime_type, filename, size_bytes, fs_path, created_at, \
+                    content_hash FROM attachments ORDER BY id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    fn engine_attachment(
+        id: &str,
+        filename: &str,
+        fs_path: &str,
+        deleted_at: Option<i64>,
+    ) -> crate::loro::engine::EngineAttachment {
+        crate::loro::engine::EngineAttachment {
+            attachment_id: id.to_owned(),
+            fields: crate::loro::engine::AttachmentFields {
+                filename: filename.to_owned(),
+                mime_type: "text/plain".to_owned(),
+                fs_path: fs_path.to_owned(),
+                size_bytes: 7,
+                created_at: 42,
+                content_hash: Some("PEERHASH".to_owned()),
+            },
+            deleted_at,
+        }
+    }
+
+    /// An import writes a new entry's row from the engine, renames the row an
+    /// entry already has while keeping this device's path and hash, and
+    /// deletes the row of a tombstone.
+    #[tokio::test]
+    async fn attachments_reproject_from_the_engine_and_keep_this_devices_path() {
+        const NEW: &str = "01HZ0000000000000000000AT1";
+        const HELD: &str = "01HZ0000000000000000000AT2";
+        const DELETED: &str = "01HZ0000000000000000000AT3";
+        const UNSAFE: &str = "01HZ0000000000000000000AT4";
+        let (pool, _dir) = fresh_pool().await;
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+             VALUES (?, 'content', '', NULL, 0)",
+        )
+        .bind(BLOCK_A)
+        .execute(&pool)
+        .await
+        .unwrap();
+        for id in [HELD, DELETED] {
+            sqlx::query(
+                "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, \
+                 fs_path, created_at, content_hash) \
+                 VALUES (?, ?, 'image/png', 'old.png', 3, 'attachments/LOCAL', 9, 'LOCALHASH')",
+            )
+            .bind(id)
+            .bind(BLOCK_A)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let entries = [
+            engine_attachment(NEW, "new.txt", "attachments/PEERNEW", None),
+            engine_attachment(HELD, "renamed.txt", "attachments/PEERHELD", None),
+            engine_attachment(DELETED, "old.png", "attachments/LOCAL", Some(5)),
+            engine_attachment(UNSAFE, "../up.txt", "../../etc/passwd", None),
+        ];
+
+        let mut conn = pool.acquire().await.unwrap();
+        reproject_attachments_from_engine(&mut conn, BLOCK_A, &entries)
+            .await
+            .unwrap();
+        drop(conn);
+
+        let row = |id: &str, mime: &str, name: &str, size, path: &str, at, hash: &str| {
+            (
+                id.to_owned(),
+                BLOCK_A.to_owned(),
+                mime.to_owned(),
+                name.to_owned(),
+                size,
+                path.to_owned(),
+                at,
+                Some(hash.to_owned()),
+            )
+        };
+        let unsafe_name =
+            agaric_core::attachment_filename::sanitize_attachment_filename("../up.txt");
+        assert_ne!(
+            unsafe_name, "../up.txt",
+            "the fixture name is one the sanitiser rewrites"
+        );
+        assert_eq!(
+            attachment_rows(&pool).await,
+            vec![
+                row(
+                    NEW,
+                    "text/plain",
+                    "new.txt",
+                    7,
+                    "attachments/PEERNEW",
+                    42,
+                    "PEERHASH"
+                ),
+                row(
+                    HELD,
+                    "image/png",
+                    "renamed.txt",
+                    3,
+                    "attachments/LOCAL",
+                    9,
+                    "LOCALHASH"
+                ),
+                row(
+                    UNSAFE,
+                    "text/plain",
+                    &unsafe_name,
+                    7,
+                    &format!("attachments/{UNSAFE}"),
+                    42,
+                    "PEERHASH"
+                ),
+            ],
+            "a new row is the engine's, a held row keeps this device's path, hash and the \
+             rest, a tombstone's row is gone, and an unsafe name and path are made safe"
+        );
+    }
+
+    /// A rewrite's value writes replace each row, typed by the space's
+    /// definitions, remove one, drop a ref whose target has no row, and skip a
+    /// block that is not in the space.
+    #[tokio::test]
+    async fn value_writes_replace_remove_and_skip_by_space() {
+        use agaric_store::op::{PropertyValueFields, PropertyValueWrite};
+        const HOLDER: &str = "01HZ0000000000000000000RB1";
+        const ELSEWHERE: &str = "01HZ0000000000000000000RB4";
+        const GONE: &str = "01HZ0000000000000000000GNE";
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        let held = [
+            ("when", "old"),
+            ("stage", "a"),
+            ("link", "old"),
+            ("note", "n"),
+        ];
+        seed_holder(&pool, HOLDER, RENAME_SPACE, None, &held).await;
+        seed_holder(&pool, ELSEWHERE, RENAME_OTHER, None, &[("when", "theirs")]).await;
+        hold(&pool, RENAME_SPACE, &[("when", "own")]).await;
+        let text = |s: &str| {
+            Some(PropertyValueFields {
+                value_text: Some(s.to_owned()),
+                ..Default::default()
+            })
+        };
+        let write = |block: &str, key: &str, value| PropertyValueWrite {
+            block_id: BlockId::from_trusted(block),
+            key: key.to_owned(),
+            value,
+            prior: None,
+        };
+        let writes = [
+            write(HOLDER, "when", text("2026-01-05")),
+            write(HOLDER, "stage", None),
+            write(HOLDER, "link", text(GONE)),
+            write(ELSEWHERE, "when", text("2026-02-02")),
+            write(RENAME_SPACE, "when", text("2026-03-03")),
+        ];
+        let value_types = std::collections::HashMap::from([
+            ("when".to_owned(), "date".to_owned()),
+            ("link".to_owned(), "ref".to_owned()),
+        ]);
+
+        let mut conn = pool.acquire().await.unwrap();
+        project_property_value_writes(&mut conn, RENAME_SPACE, &writes, &value_types)
+            .await
+            .unwrap();
+        project_property_value_writes(&mut conn, RENAME_SPACE, &[], &value_types)
+            .await
+            .expect("no writes is no statement");
+        drop(conn);
+
+        let rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT block_id, key, value_text, value_date FROM block_properties \
+             ORDER BY block_id, key",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let date = |id: &str, d: &str| (id.to_owned(), "when".to_owned(), None, Some(d.to_owned()));
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    HOLDER.to_owned(),
+                    "note".to_owned(),
+                    Some("n".to_owned()),
+                    None
+                ),
+                date(HOLDER, "2026-01-05"),
+                (
+                    ELSEWHERE.to_owned(),
+                    "when".to_owned(),
+                    Some("theirs".to_owned()),
+                    None
+                ),
+                date(RENAME_SPACE, "2026-03-03"),
+            ],
+            "the space's writes land typed, the removal and the dangling ref leave no row, \
+             an unwritten key stays, and the other space's block is not written"
+        );
+    }
+
+    /// A list under a key the block's space declares a `ref` keeps the
+    /// targets that have a row; under any other key it is kept whole.
+    #[tokio::test]
+    async fn a_list_under_a_ref_key_keeps_only_the_targets_with_a_row() {
+        use agaric_store::op::{PropertyList, PropertyListItem};
+        const HOLDER: &str = "01HZ0000000000000000000RL1";
+        const NO_ROW: &str = "01HZ0000000000000000000RL9";
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        sqlx::query(
+            "INSERT INTO property_definitions (space_id, key, value_type, created_at, multiple) \
+             VALUES (?, 'reviewers', 'ref', '2026-01-01T00:00:00.000Z', 1)",
+        )
+        .bind(RENAME_SPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+        seed_holder(&pool, HOLDER, RENAME_SPACE, None, &[]).await;
+
+        let mut conn = pool.acquire().await.unwrap();
+        for key in ["reviewers", "others"] {
+            let list = [HOLDER, NO_ROW].map(|id| PropertyListItem::Text(id.to_owned()));
+            let payload = SetPropertyPayload {
+                value_list: Some(PropertyList(list.to_vec())),
+                ..SetPropertyPayload::with_value(
+                    BlockId::from_trusted(HOLDER),
+                    key.into(),
+                    agaric_store::op::PropertyValueFields::default(),
+                )
+            };
+            project_set_property_to_sql(&mut conn, &payload)
+                .await
+                .unwrap();
+        }
+        drop(conn);
+
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT key, value_list FROM block_properties ORDER BY key")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                ("others".to_owned(), format!(r#"["{HOLDER}","{NO_ROW}"]"#)),
+                ("reviewers".to_owned(), format!(r#"["{HOLDER}"]"#)),
+            ]
+        );
+    }
+
+    /// A date lands where a reprojection puts the engine's string: in
+    /// `value_date` under a key the block's space or a built-in declares, and
+    /// in `value_text` under a key with no definition there.
+    #[tokio::test]
+    async fn a_date_under_a_key_with_no_definition_projects_as_text() {
+        const HOLDER: &str = "01HZ0000000000000000000DT1";
+        const ELSEWHERE: &str = "01HZ0000000000000000000DT2";
+        const CREATED: &str = "01HZ0000000000000000000DT3";
+        let (pool, _dir) = fresh_pool().await;
+        seed_rename_spaces(&pool).await;
+        sqlx::query(
+            "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
+             VALUES (?, 'deadline', 'date', '2026-01-01T00:00:00.000Z')",
+        )
+        .bind(RENAME_SPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+        seed_holder(&pool, HOLDER, RENAME_SPACE, None, &[]).await;
+        seed_holder(&pool, ELSEWHERE, RENAME_OTHER, None, &[]).await;
+        // As a create leaves a block until its commit: its page, no space yet.
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, page_id) \
+             VALUES (?1, 'content', 'new', ?2, ?2)",
+        )
+        .bind(CREATED)
+        .bind(HOLDER)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        for (block, key) in [
+            (HOLDER, "deadline"),
+            (HOLDER, "when"),
+            (HOLDER, "repeat-until"),
+            (ELSEWHERE, "deadline"),
+            (CREATED, "deadline"),
+            (CREATED, "when"),
+            (RENAME_SPACE, "deadline"),
+        ] {
+            let payload = SetPropertyPayload {
+                value_date: Some("2026-03-04".into()),
+                ..SetPropertyPayload::with_value(
+                    BlockId::from_trusted(block),
+                    key.into(),
+                    agaric_store::op::PropertyValueFields::default(),
+                )
+            };
+            project_set_property_to_sql(&mut conn, &payload)
+                .await
+                .unwrap();
+        }
+        drop(conn);
+
+        let rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT block_id, key, value_text, value_date FROM block_properties \
+             ORDER BY block_id, key",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let day = || Some("2026-03-04".to_owned());
+        let row = |id: &str, key: &str, text, date| (id.to_owned(), key.to_owned(), text, date);
+        assert_eq!(
+            rows,
+            vec![
+                row(HOLDER, "deadline", None, day()),
+                row(HOLDER, "repeat-until", None, day()),
+                row(HOLDER, "when", day(), None),
+                row(ELSEWHERE, "deadline", day(), None),
+                row(CREATED, "deadline", None, day()),
+                row(CREATED, "when", day(), None),
+                row(RENAME_SPACE, "deadline", None, day()),
+            ],
+            "a date is text under a key its block's space does not declare"
         );
     }
 }

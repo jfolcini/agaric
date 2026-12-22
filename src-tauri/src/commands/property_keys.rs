@@ -15,6 +15,7 @@ use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
 use agaric_engine::import::write_property_list;
 use agaric_engine::loro::engine::PropertyValue;
+use agaric_engine::loro::projection::visible_holders;
 use agaric_engine::loro::shared::LoroState;
 use agaric_store::op::{
     OpPayload, PropertyDefState, PropertyDefWrite, PropertyValueFields, PropertyValueWrite,
@@ -199,26 +200,6 @@ async fn property_merge_counts(
         moved: row.held - row.dropped,
         dropped: row.dropped,
     })
-}
-
-/// The blocks of `space_id`, the Trash's included, holding a value of `key`
-/// SQL shows: the target values [`property_merge_counts`] counts, and the
-/// blocks a move of values that don't fit leaves alone.
-pub(super) async fn visible_holders(
-    conn: &mut SqliteConnection,
-    space_id: &str,
-    key: &str,
-) -> Result<HashSet<String>, AppError> {
-    let ids = sqlx::query_scalar!(
-        r#"SELECT bp.block_id AS "block_id!: String" FROM block_properties bp
-           JOIN blocks b ON b.id = bp.block_id
-           WHERE bp.key = ?1 AND (b.space_id = ?2 OR b.id = ?2)"#,
-        key,
-        space_id,
-    )
-    .fetch_all(conn)
-    .await?;
-    Ok(ids.into_iter().collect())
 }
 
 /// What merging `from_key` into `into_key` would move and drop in `space_id`,

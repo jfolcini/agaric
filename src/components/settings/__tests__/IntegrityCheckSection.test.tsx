@@ -487,6 +487,37 @@ describe('IntegrityCheckSection non-standard ids (#6488)', () => {
   })
 })
 
+describe('IntegrityCheckSection records no rebuild writes', () => {
+  it('gives the attachment files and the spaces list their own advice, and offers no rebuild for them', async () => {
+    mockReport({
+      blocks_scanned: 2441,
+      today: '2026-11-11',
+      total_divergences: 3,
+      artefacts: [
+        { artefact: 'attachment_blobs.refcount', count: 2, sample_keys: ['abc123'] },
+        { artefact: 'spaces.row', count: 1, sample_keys: ['01SPACE'] },
+      ],
+    })
+    const user = userEvent.setup()
+    const { container } = render(<Harness />)
+    await user.click(screen.getByTestId('integrity-run-button'))
+
+    expect(await screen.findByTestId('integrity-summary')).toHaveTextContent(
+      '3 records of your attachment files or spaces do not match your notes (a rebuild does not fix them). 2441 blocks checked on 2026-11-11.',
+    )
+    const records = within(screen.getByTestId('integrity-group-records'))
+    expect(
+      records.getByRole('heading', { name: t('integrity.groupRecordsTitle') }),
+    ).toBeInTheDocument()
+    expect(records.getByText(t('integrity.groupRecordsAction'))).toBeInTheDocument()
+    expect(records.getByText('Attachment files: counts out of date')).toBeInTheDocument()
+    expect(records.getByText('Spaces list: rows missing or left behind')).toBeInTheDocument()
+    expect(screen.queryByTestId('integrity-group-rebuildable')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('integrity-rebuild-button')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
 describe('IntegrityCheckSection sample keys and id samples (#6488)', () => {
   it('shows three keys and how many rows more, and copies every key', async () => {
     const keys = Array.from({ length: 10 }, (_k, i) => `01KNHVPXFE9T6SFZMNJXAYAP0${i}`)

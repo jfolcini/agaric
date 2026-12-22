@@ -147,7 +147,8 @@ Inline lines follow the same rules as imported files:
   A key that matches two definitions this way is kept as typed.
 - The value must fit the key's type: a select value must be one of its options, a number must parse, a date must be `YYYY-MM-DD`, a date and time takes a day and a time (read in the device's time zone unless it carries an offset), a boolean is exactly `true` or `false`, and `repeat` must be a valid rule.
   A ref key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
-  A key with no definition is written as text; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
+  A key with no definition is written as text, a date included; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
+  Declare the key a date to have its values read as dates, by the agenda among others.
 - If the key already has a value on the block, the line replaces it.
 - The line is removed as you leave the block, and the rest of the text is saved at once.
   If its property is refused (a value that doesn't fit the type, a bad option or rule), the line comes back as literal text, and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
@@ -237,6 +238,7 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
 - **A new definition can't contradict values you already have.**
   Creating a definition is refused when values already stored under the key would not fit the type you picked (declaring `year` a number while some blocks hold `year:: circa 1920`); the message names the key, how many values are in the way, and their shape.
   Otherwise those values would not fit, every later text edit of `year` would be refused, and the definition could not be removed while they exist.
+  A date is the exception when every value under the key is a day (`2026-03-04`): each becomes a date.
   A bibliography import instead leaves such a key undeclared and says so in its warnings.
 - **Moving a page to another space** drops each value the target space defines differently, after a preview; one undo restores them, and [spaces.md](spaces.md) gives the limits.
   A value stays when its key is built in, when both spaces define the key the same way, or when neither defines it.

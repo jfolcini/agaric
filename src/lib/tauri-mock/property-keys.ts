@@ -305,9 +305,11 @@ function refuseUnrenamableOption(
   if (options.includes(newOption)) {
     throw validation(`'${newOption}' is already an option of '${key}'`)
   }
-  const held = holders(spaceId, key).filter(
-    (blockId) => properties.get(blockId)?.get(key)?.['value_text'] === newOption,
-  ).length
+  const held = holders(spaceId, key).filter((blockId) => {
+    const row = properties.get(blockId)?.get(key)
+    const list = row?.['value_list']
+    return row?.['value_text'] === newOption || (Array.isArray(list) && list.includes(newOption))
+  }).length
   if (held > 0) {
     throw validation(
       `'${newOption}' is already held by ${held} block(s) of this space, the Trash included`,

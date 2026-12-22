@@ -507,6 +507,23 @@ export function propertyDefinition(
 }
 
 /**
+ * A property row's columns as `project_property_row` stores them: a date
+ * under a key with no definition is text.
+ */
+export function storedPropertyFields(
+  blockId: string,
+  key: string,
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  const date = fields['value_date']
+  if (date == null) return fields
+  const block = blocks.get(blockId)
+  const spaceId = block ? ((block['space_id'] as string | null) ?? ownerSpaceOf(block)) : null
+  if (propertyDefinition(spaceId, key)) return fields
+  return { ...fields, value_text: date, value_date: null }
+}
+
+/**
  * Mirror the backend's reserved-key value VALIDATION (NOT
  * normalization: `validate_property_value` in `agaric-engine/block_ops.rs` and
  * `validate_set_property` in `agaric-store/op.rs` only validate — they never

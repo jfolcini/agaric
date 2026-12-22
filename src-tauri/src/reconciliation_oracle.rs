@@ -1952,6 +1952,12 @@ const ENGINE_COLUMN_OWNER: &str = "the per-op projections in agaric-engine's lor
      window): SQL shows one value while the next sync merge and an engine-first recovery act \
      on the engine's";
 
+const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine \
+     (the cohort or ancestor fan-out, dispatch_restore_descendants / dispatch_restore_ancestors, \
+     skipped the block), or a delete whose SQL projection never committed: the next import of \
+     this space reads the register and moves the block to the Trash, and a peer already shows \
+     it there";
+
 const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: the \
      cohort fan-out (dispatch_delete_descendants) skipped the block, or a \
      delete replayed at boot that could not resolve its space (#5630). While it stands the \
@@ -2052,14 +2058,40 @@ fn sibling_places(
     places
 }
 
-/// Every engine-owned column of every node SQL also holds, then the one
-/// liveness direction production already requires to be empty.
+/// A node deleted on one side and live on the other.
+fn liveness_divergence(
+    key: String,
+    engine_live: bool,
+    sql_deleted_at: Option<i64>,
+) -> Option<Divergence> {
+    match (engine_live, sql_deleted_at) {
+        (true, Some(deleted_at)) => Some(Divergence {
+            artefact: "engine.blocks.deleted_at",
+            key,
+            expected: "live (the engine node carries no delete register)".to_owned(),
+            actual: format!("soft-deleted at {deleted_at}"),
+            owner: ENGINE_LIVENESS_OWNER,
+        }),
+        (false, None) => Some(Divergence {
+            artefact: "engine.blocks.deleted_at",
+            key,
+            expected: "soft-deleted (the engine node carries a delete register)".to_owned(),
+            actual: "live".to_owned(),
+            owner: ENGINE_LIVENESS_SQL_LIVE_OWNER,
+        }),
+        (true, None) | (false, Some(_)) => None,
+    }
+}
+
+/// Every engine-owned column of every node SQL also holds, then liveness in
+/// both directions.
 ///
-/// `deleted_at` is not compared value for value: the register holds a delete
-/// seed on the import path but the whole cohort on the op path
-/// (`reproject_block_deleted_at_from_engine`), so only "live in the engine,
-/// deleted in SQL" is a defect on every path. SQL NULL content reads as the
-/// empty string the engine holds for it.
+/// `deleted_at` is not compared value for value: a cascade member's register
+/// holds the cohort's timestamp or the seed's own
+/// (`reproject_block_deleted_at_from_engine`). Whether a node carries one is
+/// compared: every path that deletes or restores a row in SQL mirrors it onto
+/// the node's own register. SQL NULL content reads as the empty string the
+/// engine holds for it.
 fn diff_engine_columns(
     view: &EngineView,
     by_id: &BTreeMap<&str, &BaseBlock>,
@@ -2121,15 +2153,7 @@ fn diff_engine_columns(
         {
             differ(artefact, format!("{want:?}"), format!("{got:?}"), o);
         }
-        if let (true, Some(deleted_at)) = (engine.live, sql.deleted_at) {
-            out.push(Divergence {
-                artefact: "engine.blocks.deleted_at",
-                key,
-                expected: "live (the engine node carries no delete register)".to_owned(),
-                actual: format!("soft-deleted at {deleted_at}"),
-                owner: ENGINE_LIVENESS_OWNER,
-            });
-        }
+        out.extend(liveness_divergence(key, engine.live, sql.deleted_at));
     }
 }
 
@@ -2449,12 +2473,18 @@ pub struct BaseDefinition {
     value_type: String,
     /// A select's options, as the JSON array the row stores.
     options: Option<String>,
+    /// The key holds a list.
+    multiple: bool,
+    description: Option<String>,
 }
 
 async fn dump_property_definitions(pool: &SqlitePool) -> Result<Vec<BaseDefinition>, AppError> {
-    let rows = sqlx::query!("SELECT space_id, key, value_type, options FROM property_definitions")
-        .fetch_all(pool)
-        .await?;
+    let rows = sqlx::query!(
+        r#"SELECT space_id, key, value_type, options, multiple AS "multiple: bool", description
+           FROM property_definitions"#
+    )
+    .fetch_all(pool)
+    .await?;
     Ok(rows
         .into_iter()
         .map(|r| BaseDefinition {
@@ -2462,6 +2492,8 @@ async fn dump_property_definitions(pool: &SqlitePool) -> Result<Vec<BaseDefiniti
             key: r.key,
             value_type: r.value_type,
             options: r.options,
+            multiple: r.multiple,
+            description: r.description,
         })
         .collect())
 }
@@ -2564,15 +2596,15 @@ fn stored_cell(row: &BaseProperty) -> Option<PropertyCell> {
 ///   block has a row, no row when that block has none (the FK guard, and the
 ///   purge cascade that deletes a row its target takes with it), else
 ///   `value_text`;
-/// * a string under any other type, or none: `value_text`, or the slot a local
-///   write named. The local apply writes the payload's slot,
-///   `validate_declared_type` lets text and select take a ref and an
-///   undeclared key any slot, and no retype between types whose strings land
+/// * a string under any other type, or none: `value_text`, or `value_ref`
+///   when a local write named that slot. The local apply writes a ref in the
+///   payload's slot, `validate_declared_type` lets text, select and an
+///   undeclared key take one, and no retype between types whose strings land
 ///   in `value_text` (`str_column_for`) moves the row. A re-projection writes
 ///   `value_text`, so devices already differ here: a ULID can be in
-///   `value_ref`, or no row once its block is purged, and a date in
-///   `value_date`. The cost: a projection that wrongly sends such a string to
-///   `value_ref` or `value_date` reads as a local write and is not reported.
+///   `value_ref`, or no row once its block is purged. The cost: a projection
+///   that wrongly sends such a string to `value_ref` reads as a local write
+///   and is not reported. A date is text here on every path.
 fn admissible_rows(
     value: &PropertyValue,
     value_type: Option<&str>,
@@ -2623,7 +2655,7 @@ fn admissible_rows(
             text
         }],
         Some("ref") => vec![as_ref.unwrap_or(text)],
-        _ => std::iter::once(text).chain(as_ref).chain(as_date).collect(),
+        _ => std::iter::once(text).chain(as_ref).collect(),
     }
 }
 
@@ -2742,13 +2774,27 @@ fn diff_engine_block_properties(
     }
 }
 
-/// A definition as both sides are compared: its type, and a select's options
-/// as stored. Both sides take the one string the op carries.
-fn comparable_definition(value_type: &str, options: Option<&str>) -> String {
-    options.map_or_else(
-        || value_type.to_owned(),
-        |options| format!("{value_type} {options}"),
-    )
+/// A definition as both sides are compared: its type, whether it holds a
+/// list, a select's options as stored, and its description. Both sides take
+/// the strings the op carries.
+fn comparable_definition(
+    value_type: &str,
+    options: Option<&str>,
+    multiple: bool,
+    description: Option<&str>,
+) -> String {
+    let mut def = value_type.to_owned();
+    if multiple {
+        def.push_str(" list");
+    }
+    if let Some(options) = options {
+        def.push(' ');
+        def.push_str(options);
+    }
+    if let Some(description) = description {
+        def.push_str(&format!(" described {description:?}"));
+    }
+    def
 }
 
 /// `property_definitions` against each doc's root, both directions, for the
@@ -2763,7 +2809,12 @@ fn diff_engine_property_definitions(
         .definitions
         .iter()
         .map(|((space_id, key), def)| {
-            let def = comparable_definition(&def.value_type, def.options.as_deref());
+            let def = comparable_definition(
+                &def.value_type,
+                def.options.as_deref(),
+                def.multiple,
+                def.description.as_deref(),
+            );
             ((space_id.as_str(), key.as_str()), def)
         })
         .collect();
@@ -2771,7 +2822,12 @@ fn diff_engine_property_definitions(
         .iter()
         .filter(|def| view.spaces.contains(&def.space_id))
         .map(|def| {
-            let comparable = comparable_definition(&def.value_type, def.options.as_deref());
+            let comparable = comparable_definition(
+                &def.value_type,
+                def.options.as_deref(),
+                def.multiple,
+                def.description.as_deref(),
+            );
             ((def.space_id.as_str(), def.key.as_str()), comparable)
         })
         .collect();
@@ -2820,15 +2876,13 @@ fn diff_engine_properties(
 ///
 /// Compared: row membership, `block_type`, `content`, `parent_id`, sibling
 /// order (see [`sibling_places`]) and the four promoted property columns,
-/// plus "live in the engine, deleted in SQL", the `attachments` rows (see
+/// plus whether each node is deleted, the `attachments` rows (see
 /// [`diff_engine_attachments`]), the `block_tags` and `page_aliases` rows
 /// of the blocks both sides hold, with a purged tag's id dropped (see
 /// [`fold_engine_block_tags`]) and a contested alias given to the lower page
 /// id (see [`fold_engine_page_aliases`]), the other `block_properties` rows of
 /// those blocks against the rows their values admit (see [`admissible_rows`]),
-/// and `property_definitions` against each doc's root. Not compared,
-/// because a correct vault legitimately differs: the reverse liveness
-/// direction (see [`diff_engine_columns`]).
+/// and `property_definitions` against each doc's root.
 ///
 /// The engine side is read through the engine's own read API, the calls
 /// `db::recovery::engine::reproject_space_from_engine` makes; none of the projection

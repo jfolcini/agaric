@@ -45,6 +45,7 @@ import {
   propertyDefinition,
   rejectNonSpaceHolder,
   returnEmptyPage,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   refInclusiveTags,
@@ -160,7 +161,7 @@ function writePropertyRow(
     value_date: null,
     value_ref: null,
     value_bool: null,
-    ...value,
+    ...storedPropertyFields(blockId, key, value),
   })
   return pushOp('set_property', {
     block_id: blockId,

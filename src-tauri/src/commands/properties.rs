@@ -1484,9 +1484,8 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
         // A url is text with a link rendering, never a block reference.
         "url" => shape == "text",
         // Step 4 takes `value_date`, and step 2 only a stored datetime in it:
-        // no value an undeclared key holds is one, its `value_date`
-        // rows being days. `unfit_values` reads a declared key's rows, whose
-        // `value_date` is a stored datetime.
+        // no value an undeclared key holds is one. `unfit_values` reads a
+        // declared key's rows, whose `value_date` is a stored datetime.
         "datetime" => false,
         _ => true,
     }
@@ -1538,6 +1537,14 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
 /// a stored `value_text` outside the list is just as un-writable as a
 /// wrong-shaped one.
 ///
+/// # A date over days held as text
+///
+/// A date under a key with no definition is stored as text, so declaring the
+/// key a `date` is how its values become dates. When every text the key
+/// holds is a day, nothing is orphaned: the definition's apply moves each to
+/// `value_date` (`retype_moves_str_values`), as a type change from text to
+/// date does. One text that is no day keeps the refusal for them all.
+///
 /// # Deliberately no `blocks.deleted_at` filter
 ///
 /// The COUNT(*) that blocks [`delete_property_def_inner`] does not filter
@@ -1580,6 +1587,7 @@ async fn conflicting_existing_values(
         return Ok(None);
     }
 
+    let days_as_text = value_type == "date" && texts_are_days(conn, space_id, key).await?;
     let mut offending: i64 = 0;
     let mut parts: Vec<String> = Vec::new();
     for (n, shape) in [
@@ -1590,7 +1598,9 @@ async fn conflicting_existing_values(
         (counts.n_bool, "boolean"),
     ] {
         // A definition that holds a list takes no single value.
-        if n > 0 && (def.multiple || !declared_type_admits_shape(value_type, shape)) {
+        let admitted =
+            declared_type_admits_shape(value_type, shape) || (shape == "text" && days_as_text);
+        if n > 0 && (def.multiple || !admitted) {
             offending += n;
             parts.push(format!("{n} stored as {shape}"));
         }
@@ -1626,6 +1636,30 @@ async fn conflicting_existing_values(
          key exists there. Clear or convert those values first, or declare '{key}' as the type they \
          already use."
     )))
+}
+
+/// Whether every `value_text` `space_id` holds under `key` is a day, as the
+/// projection reads one under a `date` key.
+async fn texts_are_days(
+    conn: &mut sqlx::SqliteConnection,
+    space_id: &str,
+    key: &str,
+) -> Result<bool, AppError> {
+    use agaric_engine::loro::coerce::coerce;
+    use agaric_engine::loro::engine::PropertyValue;
+    let texts = sqlx::query_scalar!(
+        r#"SELECT bp.value_text AS "text!: String"
+           FROM block_properties bp
+           JOIN blocks b ON b.id = bp.block_id
+           WHERE bp.key = ?1 AND b.space_id = ?2 AND bp.value_text IS NOT NULL"#,
+        key,
+        space_id,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(texts
+        .into_iter()
+        .all(|text| coerce(&PropertyValue::Str(text), "date").is_some()))
 }
 
 /// The `value_text` rows `space_id` holds under `key` outside `opts` (a JSON

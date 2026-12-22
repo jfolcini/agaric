@@ -482,12 +482,12 @@ async fn agenda_cache_after_set_property() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     insert_block_direct(&pool, "BLK_AGD_1", "content", "task").await;
-    insert_property_date(&pool, "BLK_AGD_1", "due", "2025-03-15").await;
+    insert_property_date(&pool, "BLK_AGD_1", "meeting_date", "2025-03-15").await;
     let r = make_op_record(
         &pool,
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: BlockId::test_id("BLK_AGD_1"),
-            key: "due".into(),
+            key: "meeting_date".into(),
             value_text: None,
             value_num: None,
             value_date: Some("2025-03-15".into()),
@@ -516,7 +516,7 @@ async fn agenda_cache_after_set_property() {
     );
     assert_eq!(
         row.get::<String, _>("source"),
-        "property:due",
+        "property:meeting_date",
         "agenda source should indicate the property key"
     );
 }

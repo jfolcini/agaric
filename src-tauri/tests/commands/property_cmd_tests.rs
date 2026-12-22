@@ -2325,22 +2325,14 @@ async fn set_property_custom_date_typed_stores_value_date() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // Create a date-type property definition
-    create_test_property_def(&pool, "deadline".into(), "date".into(), None)
+    // A block in the space that declares the key a date: under a key its
+    // space does not declare, a date is text.
+    let page = super::page_cmd_tests::dup_page(&pool, &mat, "Dated").await;
+    let block = super::page_cmd_tests::dup_child(&pool, &mat, &page, "date round-trip").await;
+    let (key, date) = ("deadline".into(), "date".into());
+    create_property_def_inner(&pool, DEV, &mat, TEST_SPACE_ID, key, date, None)
         .await
         .unwrap();
-
-    let block = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "date round-trip test".into(),
-        None,
-        None,
-    )
-    .await
-    .unwrap();
 
     mat.flush_background().await.unwrap();
 
@@ -2349,7 +2341,7 @@ async fn set_property_custom_date_typed_stores_value_date() {
         &pool,
         DEV,
         &mat,
-        block.id.as_str().into(),
+        block.as_str().into(),
         "deadline".into(),
         None,
         None,
@@ -2364,7 +2356,7 @@ async fn set_property_custom_date_typed_stores_value_date() {
     mat.flush_background().await.unwrap();
 
     // Read back and verify round-trip
-    let props = get_properties_inner(&pool, block.id.clone()).await.unwrap();
+    let props = get_properties_inner(&pool, block.clone()).await.unwrap();
     let deadline = props.iter().find(|p| p.key == "deadline");
     assert!(
         deadline.is_some(),
