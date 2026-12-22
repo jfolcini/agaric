@@ -2,8 +2,8 @@
  * Tests for `useBootStore`.
  *
  * Before this fix, `boot()` unconditionally set `state: 'ready'` once
- * `refreshAvailableSpaces()` settled — even when it hard-failed (no usable
- * prior snapshot), leaving the app on `ready` with `currentSpaceId: null`
+ * `refreshAvailableSpaces()` settled — even when it hard-failed (no space
+ * list loaded), leaving the app on `ready` with `currentSpaceId: null`
  * and no toast/retry surface (every page load then silently no-ops,
  * `page-blocks.ts` `load()` early-returns, and the initial `loading: true`
  * skeleton spins forever).

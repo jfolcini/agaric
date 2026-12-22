@@ -142,7 +142,8 @@ async function repointBlockLinks(
   if (!content?.includes(attachmentRef(from))) return true
   const repointed = content.replaceAll(attachmentRef(from), attachmentRef(to))
   const ownerStore = openStoreOf(pageStore, page_id)
-  if (ownerStore) return ownerStore.getState().edit(blockId, repointed, { merge: false })
+  if (ownerStore)
+    return ownerStore.getState().edit(blockId, repointed, { merge: false, revertOnFailure: true })
   unwrap(await commands.editBlock(blockId, repointed, null))
   return true
 }

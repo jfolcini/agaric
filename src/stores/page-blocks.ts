@@ -27,10 +27,11 @@ import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { buildFlatTree } from '@/lib/tree-utils'
+import { unsavedBlockIds, unsavedEdit } from '@/lib/unsaved-edits'
 import { useBlockStore } from '@/stores/blocks'
 import { buildBlocksById, reuseUnchangedBlocks } from '@/stores/page-blocks-map'
 import { createReducers } from '@/stores/page-blocks-reducers'
-import type { PageBlockState } from '@/stores/page-blocks-types'
+import type { FlatBlock, PageBlockState } from '@/stores/page-blocks-types'
 import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -194,6 +195,25 @@ function reloadAfterUnseenFlushes(pageId: string): (reload: () => unknown) => vo
   }
 }
 
+/** `block` as the page shows it: with the text typed in it that could not be saved yet. */
+function showingUnsavedText(block: FlatBlock): FlatBlock {
+  const unsaved = unsavedEdit(block.id)
+  return unsaved ? { ...block, content: unsaved.content } : block
+}
+
+/**
+ * Send again the text of each block of `store` that could not be saved, as the
+ * page is left. Not a block with a save on its way, whose answer decides.
+ */
+export function saveUnsavedEdits(pageId: string, store: StoreApi<PageBlockState>): void {
+  const { edit, editInFlight } = store.getState()
+  for (const blockId of unsavedBlockIds()) {
+    const unsaved = unsavedEdit(blockId)
+    if (!unsaved || !storeOwnsBlock(store, blockId) || editInFlight(blockId)) continue
+    trackPageFlush(pageId, edit(blockId, unsaved.content))
+  }
+}
+
 export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
   /** Guard: block IDs currently being split. Prevents re-entrant splitBlock calls. */
   const splitInProgress = new Set<string>()
@@ -332,7 +352,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         // Reuse the held object for every unchanged row, so a reload that
         // changed one block does not memo-miss every mounted row.
         let newBlocks = reuseUnchangedBlocks(
-          buildFlatTree(allBlocks, rootParentId),
+          buildFlatTree(allBlocks, rootParentId).map(showingUnsavedText),
           get().blocksById,
         )
 

@@ -1548,6 +1548,87 @@ async fn a_cancel_during_the_dial_ends_it_and_books_nothing_5739() {
     materializer.shutdown();
 }
 
+/// `start_sync` answers "queued" once its probe finds the per-peer lock free. A
+/// session the peer dials in can take the lock before the daemon's round does,
+/// and the round then skips its dial. The press hears so on its progress
+/// channel, as it would have from `start_sync` a moment later; left unanswered
+/// it waited out its limit and reported a failed sync. A round with no press
+/// waiting says nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_sync_whose_dial_is_skipped_for_a_running_session_is_answered() {
+    const PEER: &str = "PEER_QUEUED_THEN_BUSY";
+    for pressed in [true, false] {
+        let (pool, _dir) = test_pool().await;
+        let materializer = Materializer::new(pool.clone());
+        let scheduler = Arc::new(SyncScheduler::new());
+        let base = Arc::new(RecordingEventSink::new());
+        let event_sink: Arc<dyn SyncEventSink> = base.clone();
+        let channel = Arc::new(RecordingEventSink::new());
+        if pressed {
+            let channel_sink: Arc<dyn SyncEventSink> = channel.clone();
+            scheduler.register_channel(PEER, Box::new(move |_base| channel_sink));
+        }
+        let cancel = AtomicBool::new(false);
+        let harness = ServiceHarness::new().await;
+
+        let peer = unreachable_peer(PEER);
+        let refs = vec![make_peer_ref(PEER)];
+        let _the_peers_session = scheduler
+            .try_lock_peer(&peer_lock_key(peer.endpoint_id.unwrap()))
+            .expect("setup: the session the peer dialled in holds the lock");
+        let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(materializer.clone());
+        let ctx = SyncSessionContext {
+            pool: &pool,
+            device_id: "LOCAL_DEV",
+            materializer: &apply_host,
+            scheduler: &scheduler,
+            event_sink: &event_sink,
+            cancel: &cancel,
+            endpoint: &harness.client_endpoint,
+            bind_prefix_len: None,
+            relay_url: None,
+        };
+
+        let was_cancelled = try_sync_with_peer(&ctx, &peer, &refs, None).await;
+
+        assert!(!was_cancelled, "nothing was cancelled");
+        let answered: Vec<(String, String)> = channel
+            .events()
+            .into_iter()
+            .map(|event| match event {
+                SyncEvent::Progress {
+                    state,
+                    remote_device_id,
+                    ..
+                } => (state, remote_device_id),
+                other => panic!("the press is answered by one progress update, got {other:?}"),
+            })
+            .collect();
+        let expected: Vec<(String, String)> = if pressed {
+            vec![("in_progress".to_owned(), PEER.to_owned())]
+        } else {
+            vec![]
+        };
+        assert_eq!(answered, expected, "pressed: {pressed}");
+        assert!(
+            base.events().is_empty(),
+            "a skipped dial is no event for the rest of the app, got {:?}",
+            base.events()
+        );
+        assert!(
+            scheduler.take_channel(PEER).is_none(),
+            "the channel is not left for the next, unrelated session"
+        );
+        assert_eq!(
+            scheduler.failure_count(PEER),
+            0,
+            "a skipped dial failed nothing"
+        );
+
+        materializer.shutdown();
+    }
+}
+
 /// A cancel reaches every session live when it was issued. An
 /// attempt that ends on a cancel while a sibling session is still live leaves
 /// the flag set for that sibling; only the last owner out resets it (its
@@ -2508,6 +2589,162 @@ async fn a_session_that_fails_after_importing_says_what_it_imported() {
         assert_eq!(failures, failed, "after {rest:?}, got {events:?}");
         let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
         assert_eq!(imported, said, "after {rest:?}, got {events:?}");
+    }
+}
+
+/// Sets the session's cancel flag when the session reports `state`, which is
+/// where a press on Cancel lands for a user who saw that state.
+struct CancelsAt {
+    state: &'static str,
+    cancel: Arc<AtomicBool>,
+    events: RecordingEventSink,
+}
+
+impl SyncEventSink for CancelsAt {
+    fn on_sync_event(&self, event: SyncEvent) {
+        if matches!(&event, SyncEvent::Progress { state, .. } if state == self.state) {
+            self.cancel.store(true, Ordering::SeqCst);
+        }
+        self.events.on_sync_event(event);
+    }
+}
+
+/// A cancel during the snapshot catch-up ends it at its next wait on the peer,
+/// as one during the exchange does: the catch-up's receives had no cancel, so
+/// the session sat out the receive clock of a peer that had gone quiet. A
+/// snapshot that had arrived is merged whole first, and the session says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_cancel_during_the_snapshot_catch_up_ends_it_at_the_next_receive() {
+    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::registry::LoroEngineRegistry;
+    use agaric_store::space::SpaceId;
+
+    const PEER: &str = "RESP_QUIET_IN_CATCH_UP";
+    const PAGE: &str = "01HZ0000000000000000PAGE92";
+    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let bytes = {
+        let peer_registry = LoroEngineRegistry::new();
+        let mut held = peer_registry.for_space(&space, PEER).expect("for_space");
+        let engine = held.engine_mut();
+        engine
+            .apply_create_block(PAGE, "page", "Plan", None, 0)
+            .expect("create");
+        engine.export_snapshot().expect("export")
+    };
+    let falls_back_to_a_snapshot = SyncMessage::ResetRequired {
+        reason: "scripted".into(),
+    };
+    let first_space_of_several = SyncMessage::LoroSync {
+        msg: LoroSyncMessage::Snapshot {
+            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
+            space_id: space,
+            bytes,
+        },
+        is_last: false,
+    };
+    let the_page = [PAGE.to_owned()];
+    // The peer goes quiet, its stream open, before its offer and in the middle
+    // of it.
+    let cancelled_at = [
+        (
+            "reset_required",
+            vec![falls_back_to_a_snapshot.clone()],
+            vec![],
+        ),
+        (
+            "loro_snapshot_merging",
+            vec![falls_back_to_a_snapshot, first_space_of_several],
+            vec![(PEER, &the_page[..], None)],
+        ),
+    ];
+    let harness = ServiceHarness::new().await;
+    for (state, frames, merged) in cancelled_at {
+        let (pool, _dir) = test_pool().await;
+        let materializer = Materializer::new(pool.clone());
+        let scheduler = SyncScheduler::new();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let sink = Arc::new(CancelsAt {
+            state,
+            cancel: Arc::clone(&cancel),
+            events: RecordingEventSink::new(),
+        });
+        let event_sink: Arc<dyn SyncEventSink> = sink.clone();
+        let responder = {
+            let service = harness.service.clone();
+            tokio::spawn(async move {
+                let mut session = service
+                    .accept()
+                    .await
+                    .expect("the accept loop does not error")
+                    .expect("an inbound connection is admitted")
+                    .establish()
+                    .await
+                    .expect("the initiator opens its stream");
+                recv_sync_message(&mut session.recv)
+                    .await
+                    .expect("the initiator's opening frame arrives");
+                for frame in &frames {
+                    send_sync_message(&mut session.send, frame)
+                        .await
+                        .expect("the frame is sent");
+                }
+                session.conn.closed().await;
+            })
+        };
+
+        let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(materializer.clone());
+        let ctx = SyncSessionContext {
+            pool: &pool,
+            device_id: "LOCAL_DEV",
+            materializer: &apply_host,
+            scheduler: &scheduler,
+            event_sink: &event_sink,
+            cancel: &cancel,
+            endpoint: &harness.client_endpoint,
+            bind_prefix_len: None,
+            relay_url: None,
+        };
+        let peer = discovered_service_peer(PEER, &harness);
+        let was_cancelled = tokio::time::timeout(
+            std::time::Duration::from_secs(15),
+            try_sync_with_peer(&ctx, &peer, &[make_peer_ref(PEER)], None),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("a cancel at {state} must end the catch-up's wait on the peer"));
+        tokio::time::timeout(std::time::Duration::from_secs(20), responder)
+            .await
+            .expect("the initiator closed the connection")
+            .expect("the responder does not panic");
+
+        assert!(was_cancelled, "at {state}: the attempt reports the cancel");
+        let events = sink.events.events();
+        assert!(
+            events.last().is_some_and(|end| is_user_cancel(end, PEER)),
+            "at {state}: the session ends as the user's cancel, got {events:?}"
+        );
+        let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
+        assert_eq!(imported, merged, "at {state}, got {events:?}");
+        let pages: Vec<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+            .bind(PAGE)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let whole: Vec<String> = merged.iter().map(|_| "Plan".to_owned()).collect();
+        assert_eq!(
+            pages, whole,
+            "at {state}: a snapshot is merged whole or not at all"
+        );
+        assert_eq!(
+            scheduler.failure_count(PEER),
+            0,
+            "at {state}: a cancel books no failure"
+        );
+        assert!(
+            !cancel.load(Ordering::Acquire),
+            "at {state}: the session that took the cancel resets the flag"
+        );
+
+        materializer.shutdown();
     }
 }
 
@@ -3537,7 +3774,8 @@ async fn handle_incoming_sync_admits_first_connection_while_pairing_pending() {
 /// Passphrase-proof driver: with a pairing pending (the marker holding the proof for
 /// `"the real passphrase"`), drive `handle_incoming_sync` against a first
 /// connection from an unbound key that offers `offered_proof`, and return
-/// `(response, victim_was_bound, still_pending)`.
+/// `(response, victim_was_bound, still_pending, events)`, the events being
+/// what this device told its own user.
 ///
 /// The per-peer lock for the dialling endpoint is pre-held throughout, so an
 /// ADMITTED connection has a distinct observable — the busy rejection — rather
@@ -3546,11 +3784,12 @@ async fn handle_incoming_sync_admits_first_connection_while_pairing_pending() {
 #[cfg(test)]
 async fn run_pairing_proof_scenario_855(
     offered_proof: Option<String>,
-) -> (SyncMessage, bool, bool) {
+) -> (SyncMessage, bool, bool, Vec<SyncEvent>) {
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
     let scheduler = Arc::new(SyncScheduler::new());
-    let event_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
+    let sink = Arc::new(RecordingEventSink::new());
+    let event_sink: Arc<dyn SyncEventSink> = sink.clone();
 
     let expected_proof = crate::pairing::pairing_proof("the real passphrase");
     peer_refs::set_pending_pairing(&pool, &expected_proof)
@@ -3592,7 +3831,30 @@ async fn run_pairing_proof_scenario_855(
     let still_pending = peer_refs::is_pending_pairing(&pool).await.unwrap();
 
     materializer.shutdown();
-    (response, victim_was_bound, still_pending)
+    (response, victim_was_bound, still_pending, sink.events())
+}
+
+/// A caller that offers no proof during a pairing window is not pairing: it is
+/// a device that still lists this one, dialling on its schedule. It is turned
+/// away with the same words as before, and this device's user is not told
+/// "wrong passphrase" for one they may have typed correctly. A proof that does
+/// not match is a mistyped passphrase, and they are told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_proof_that_does_not_match_is_this_users_wrong_passphrase() {
+    let wrong = crate::pairing::pairing_proof("a wrong passphrase guess");
+    let wrong_passphrase = vec![Rejection::PairingProofMissing.peer_message().to_owned()];
+    for (offered, told) in [(None, vec![]), (Some(wrong), wrong_passphrase)] {
+        let (response, _, _, events) = run_pairing_proof_scenario_855(offered.clone()).await;
+        assert_rejected(&response, &Rejection::PairingProofMissing);
+        let errors: Vec<String> = events
+            .into_iter()
+            .map(|event| match event {
+                SyncEvent::Error { message, .. } => message,
+                other => panic!("a rejection reports nothing else, got {other:?}"),
+            })
+            .collect();
+        assert_eq!(errors, told, "offered {offered:?}");
+    }
 }
 
 /// An unpaired device that connects during the pairing window
@@ -3606,7 +3868,7 @@ async fn run_pairing_proof_scenario_855(
 /// authorize a genuine but unknown identity.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn handle_incoming_sync_rejects_pairing_without_proof_855() {
-    let (response, victim_bound, still_pending) = run_pairing_proof_scenario_855(None).await;
+    let (response, victim_bound, still_pending, _) = run_pairing_proof_scenario_855(None).await;
     assert_rejected(&response, &Rejection::PairingProofMissing);
     assert!(
         !victim_bound,
@@ -3624,7 +3886,8 @@ async fn handle_incoming_sync_rejects_pairing_without_proof_855() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn handle_incoming_sync_rejects_pairing_with_wrong_proof_855() {
     let wrong = crate::pairing::pairing_proof("a wrong passphrase guess");
-    let (response, victim_bound, still_pending) = run_pairing_proof_scenario_855(Some(wrong)).await;
+    let (response, victim_bound, still_pending, _) =
+        run_pairing_proof_scenario_855(Some(wrong)).await;
     assert_rejected(&response, &Rejection::PairingProofMissing);
     assert!(
         !victim_bound,
@@ -3645,7 +3908,7 @@ async fn handle_incoming_sync_rejects_pairing_with_wrong_proof_855() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn handle_incoming_sync_admits_pairing_with_correct_proof_855() {
     let right = crate::pairing::pairing_proof("the real passphrase");
-    let (response, _victim_bound, still_pending) =
+    let (response, _victim_bound, still_pending, _) =
         run_pairing_proof_scenario_855(Some(right)).await;
     assert_rejected(&response, &Rejection::Busy);
     assert!(
@@ -6321,6 +6584,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
         &mut client.recv,
+        &AtomicBool::new(false),
         &init_pool,
         &init_mat,
         &init_sink,
@@ -6514,6 +6778,7 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
         &mut client.recv,
+        &AtomicBool::new(false),
         &init_pool,
         &init_mat,
         &init_sink,

@@ -306,6 +306,31 @@ export async function answerInvokeFromMock(
   )
 }
 
+/**
+ * Reject the next `times` calls of `commands` (every one by default), as a
+ * failing disk does, and answer everything else as before. Returns the way
+ * back to answering all of them.
+ */
+export function refuseInvoke(
+  mockedInvoke: MockedFunction<typeof invoke>,
+  commands: readonly string[],
+  times = Number.POSITIVE_INFINITY,
+): () => void {
+  const answer = (mockedInvoke.getMockImplementation() ?? strictInvokeFallback) as (
+    command: string,
+    args?: unknown,
+  ) => Promise<unknown>
+  let left = times
+  mockedInvoke.mockImplementation((command: string, args?: unknown) => {
+    if (!commands.includes(command) || left === 0) return answer(command, args)
+    left--
+    return Promise.reject(new Error('disk I/O error'))
+  })
+  return () => {
+    mockedInvoke.mockImplementation(answer)
+  }
+}
+
 /** A `move_block` response: `WithOps<MoveResponse>`, `op_refs` included. */
 export function moveResp(
   blockId: string,

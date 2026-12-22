@@ -28,10 +28,21 @@
 // which the slot the last case seeds would otherwise take. The last case
 // empties the quarantine as it seeds, so its row is the only one.
 //
+// Last, a restore boot gives up: no dialog writes a marker for a day with no
+// snapshot, so the case writes one beside the closed app's vault.
+//
 // Globals (`$`, `browser`, `expect`) come from @wdio/globals — see helpers.ts.
 // ---------------------------------------------------------------------------
 
-import { existsSync, readdirSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs'
+import {
+  existsSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -404,5 +415,19 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     const text = await row.getText()
     expect(text).toContain('Personal')
     expect(text).toContain('replay failed')
+  })
+
+  it('a restore of a day with no snapshot is given up, and the start says why and names the snapshot', async () => {
+    const vault = appVaultDir()
+    const marker = path.join(vault, 'notes.db.restore-pending')
+    const keptBefore = keptVaults(vault)
+
+    await restartApp('close', () => writeFileSync(marker, '2001-01-01 1\n'))
+
+    await waitForToast('The snapshot was not restored, and your notes are as they were.')
+    await waitForToast('What stopped it: No such file or directory')
+    await waitForToast('notes.db.daily-2001-01-01')
+    expect(existsSync(marker)).toBe(false)
+    expect(keptVaults(vault)).toEqual(keptBefore)
   })
 })
