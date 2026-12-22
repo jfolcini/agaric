@@ -365,6 +365,52 @@ async fn recover_single_draft_returns_err_when_enqueue_fails_1322() {
     );
 }
 
+/// The row recovery writes in its own transaction holds the replayed text,
+/// not the draft's: with the enqueue failed, nothing else writes it before
+/// the next boot.
+#[tokio::test]
+async fn recovery_writes_the_replayed_text_to_the_block_when_the_enqueue_fails() {
+    let (pool, _dir) = test_pool().await;
+    let block_id = "BLOCK000000000000000000141";
+    // The block holds a peer's edit of the text the draft started from.
+    insert_test_block(&pool, block_id, "ONE two").await;
+    agaric_engine::draft::save_draft_with_base(
+        &pool,
+        "dev-141",
+        block_id,
+        "one two three",
+        Some("one two"),
+    )
+    .await
+    .unwrap();
+    let draft = agaric_engine::draft::get_draft(&pool, block_id)
+        .await
+        .unwrap()
+        .expect("the draft");
+    let materializer = Materializer::new(pool.clone());
+    materializer.shutdown();
+
+    let result = super::draft_recovery::recover_single_draft(
+        &pool,
+        "dev-141",
+        &materializer,
+        &draft,
+        &std::collections::HashSet::from([block_id.to_string()]),
+    )
+    .await;
+
+    assert!(
+        matches!(result, Err(AppError::Channel(_))),
+        "the fixture: the enqueue failed, got {result:?}"
+    );
+    let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+        .bind(block_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(content.as_deref(), Some("ONE two three"));
+}
+
 /// A draft whose content exceeds `MAX_CONTENT_LENGTH` must not be
 /// recovered — boot recovery would otherwise append an over-cap `edit_block`
 /// op that `edit_block_inner` and the flush paths both reject, and replicate
