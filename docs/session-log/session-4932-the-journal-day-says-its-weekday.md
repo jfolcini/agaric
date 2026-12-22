@@ -20,3 +20,12 @@ PR 1 of #7590: the journal's titles.
 - ICU puts thin spaces (U+2009) around the dash of a range. Playwright's `toHaveText` normalises them; vitest needs `replace(/\s/g, ' ')`.
 - On `main`, opening today from a week day's references count scrolled `[data-slot="main-content"]` itself, not its viewport: the view moved up 141 px and left a blank band under it. `sr-only` text in the day was positioned against a box outside the scroller. `DaySection` is `relative` now, for today's line, and that ends it. `journal-calendar-nav.spec.ts` had pinned the wrong element.
 - `VIEW_HEADING.Journal` in `e2e/helpers.ts` is the journal's `<h1>` for every spec that calls `expectViewLoaded`.
+
+## Reds and runs
+
+- `journal-day-heading.spec.ts` on `main`: the `<h1>` reads "Wed, Nov 25, 2026", the week's reads "Journal", the title has a 1 px line under it, and no day carries today's line.
+- The references case in `journal-calendar-nav.spec.ts` on `main`: `main-content` is scrolled by 141, not 0.
+- The new unit tests on `main`'s source: 45 fail, on the old texts or the missing exports. Those of `DayHeader` fail only because it had no `date` prop there; the specs above are their red.
+- `journal-day-heading.spec.ts` against builds with one mutant each: the week title at the grid's edge fails *the title starts where the view under it does* (464 expected, 248 received); no `border-b-0!` fails *no line runs under the title* (1px).
+- `phone-content-edge.spec.ts` against a build whose line hangs without its cap: the line is at -4, off the screen, not 0.
+- Ran: the related vitest set of the pre-push check (29,239 passed), typecheck, lint, and the 112 Playwright spec files that touch the journal, on the mock. The bridge and WebdriverIO lanes are CI's.
