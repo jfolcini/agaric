@@ -725,14 +725,24 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  // A Settings section has its Back in the menu button's place.
-  const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
-  await expect(trigger.or(back).filter({ visible: true })).toBeVisible()
-  if (await back.isVisible()) await back.click()
+  // An open page has Back in the menu button's place, so the way to the drawer is another view.
+  if (await phoneMenuOrBack(page)) {
+    await (await phoneNavBar(page)).getByRole('button', { name: 'Journal', exact: true }).click()
+  }
+  await expect(trigger).toBeVisible()
   await trigger.click()
   const sheet = page.locator('[data-mobile="true"]')
   await expect(sheet).toBeVisible()
   return sheet
+}
+
+/** Waits for the top bar's first button; whether it is a page's Back and not the menu button. */
+async function phoneMenuOrBack(page: Page): Promise<boolean> {
+  const back = page.locator('[data-bar-back]')
+  await expect(
+    page.getByTestId('mobile-sidebar-trigger').or(back).filter({ visible: true }),
+  ).toBeVisible()
+  return back.isVisible()
 }
 
 /** What a touch phone's bottom bar goes to; its drawer has the rest. */
@@ -777,8 +787,7 @@ async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
  * regression that leaves it open fails here rather than silently downstream.
  */
 export async function navigateMobile(page: Page, view: string) {
-  // Hidden where a view's own Back takes its place.
-  await expect(page.getByTestId('mobile-sidebar-trigger')).toBeAttached()
+  await phoneMenuOrBack(page)
   if (PHONE_NAV_CELLS.has(view) && (await page.getByTestId('phone-nav-bar').count()) > 0) {
     const cell = page.getByTestId('phone-nav-bar').locator('button', { hasText: view })
     const there = (await cell.getAttribute('aria-current')) !== null

@@ -1,0 +1,273 @@
+import { devices, type Locator, type Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { blockRow } from './domain'
+import {
+  activeSheet,
+  expect,
+  focusBlockById,
+  ipc,
+  navigateMobile,
+  openPageMobile,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/**
+ * A touch phone's top bar (#7609): that the journal's controls fit it at every width and in every
+ * language, and what an open page puts in it. Real layout boxes, which the vitest DOM has not.
+ */
+
+const phone = devices['Pixel 7']
+const touchPhone = {
+  hasTouch: phone.hasTouch,
+  isMobile: phone.isMobile,
+  deviceScaleFactor: phone.deviceScaleFactor,
+  userAgent: phone.userAgent,
+}
+
+const topBar = (page: Page) => page.locator('[data-slot="app-header"]')
+const menuButton = (page: Page) => page.getByTestId('mobile-sidebar-trigger')
+const back = (page: Page) => topBar(page).getByRole('button', { name: 'Back', exact: true })
+const pageName = (page: Page) => page.getByTestId('phone-page-name')
+const blockEditor = (page: Page) => page.locator('#main-content .ProseMirror')
+const scrollTo = (page: Page, top: number) =>
+  page.locator('#main-content').evaluate((el, y) => el.scrollTo(0, y), top)
+
+/** The bar's journal controls, in their order. */
+const [MODE, NEXT, TODAY] = [1, 4, 5]
+const control = (page: Page, index: number) =>
+  topBar(page).locator('button').filter({ visible: true }).nth(index)
+
+/**
+ * How the bar's controls break its rules, as readable lines; none when they fit. `narrowSteps`:
+ * the two arrows beside the date may be 36 px wide.
+ */
+function misfits(bar: Locator, narrowSteps: boolean): Promise<string[]> {
+  return bar.evaluate((el, narrow) => {
+    const out: string[] = []
+    const shown = [...el.querySelectorAll('button')]
+      .map((b) => ({ name: b.getAttribute('aria-label') ?? '', r: b.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0)
+      .toSorted((a, b) => a.r.left - b.r.left)
+    shown.forEach(({ name, r }, i) => {
+      const width = narrow && (i === 2 || i === 4) ? 36 : 44
+      if (r.width < width - 0.5 || r.height < 43.5) out.push(`${name}: ${r.width} × ${r.height}`)
+      const from = shown[i - 1]?.r.right ?? 4
+      if (r.left < from - 0.5) out.push(`${name}: starts at ${r.left}, before ${from}`)
+      if (r.right > innerWidth - 3.5) out.push(`${name}: ends at ${r.right}`)
+    })
+    const date = el.querySelector('[data-testid="date-display"]')
+    if (date === null) out.push('no date')
+    else if (date.scrollWidth > date.clientWidth) out.push(`date cut: ${date.textContent}`)
+    return out
+  }, narrowSteps)
+}
+
+/** The day of 23 September: the longest short months, and a week that ends in the next month after it. */
+const LONG_DATES = {
+  en: { day: 'Sep 23', week: 'Sep 21–27', days: '21–27', across: '9/28–10/4', month: 'Sep 2026' },
+  de: {
+    day: '23. Sept.',
+    week: '21.–27. Sept.',
+    days: '21–27',
+    across: '28.9.–4.10.',
+    month: 'Sept. 2026',
+  },
+  es: {
+    day: '23 sept',
+    week: '21–27 sept',
+    days: '21–27',
+    across: '28/9–4/10',
+    month: 'sept 2026',
+  },
+  fr: {
+    day: '23 sept.',
+    week: '21–27 sept.',
+    days: '21–27',
+    across: '28/09–04/10',
+    month: 'sept. 2026',
+  },
+  pt: {
+    day: '23 de set.',
+    week: '21–27 de set.',
+    days: '21–27',
+    across: '28/09–04/10',
+    month: 'set. de 2026',
+  },
+}
+
+for (const width of [320, 360, 412]) {
+  test.describe(`the phone's journal bar at ${width} px @mobile @journal`, () => {
+    test.use({ ...touchPhone, viewport: { width, height: 800 } })
+
+    for (const [language, dates] of Object.entries(LONG_DATES)) {
+      test(`fits its controls and the whole date in ${language}`, async ({ page }) => {
+        await page.clock.setFixedTime(new Date('2026-09-23T10:00:00'))
+        await page.addInitScript((l) => localStorage.setItem('agaric-language', l), language)
+        await waitForBoot(page)
+        const bar = topBar(page)
+        const date = page.getByTestId('date-display')
+        const pickMode = async (index: number) => {
+          await control(page, MODE).tap()
+          await page.locator('[data-slot="popover-content"] li button').nth(index).tap()
+        }
+        const fits = async (text: string) => {
+          await expect(date).toHaveText(text, { useInnerText: true })
+          // Polled: a button just tapped is still growing back from its press.
+          await expect.poll(() => misfits(bar, width < 360), text).toEqual([])
+        }
+
+        await fits(dates.day)
+        await pickMode(1)
+        await fits(width < 360 ? dates.days : dates.week)
+        await control(page, NEXT).tap()
+        await fits(dates.across)
+        await control(page, TODAY).tap()
+        await fits(width < 360 ? dates.days : dates.week)
+        await pickMode(2)
+        await fits(dates.month)
+      })
+    }
+
+    test('has the bookmark, or the menu has it as its first row', async ({ page }) => {
+      await waitForBoot(page)
+      const inBar = topBar(page).getByRole('button', { name: /bookmark/i })
+      const more = page.getByRole('button', { name: 'Page actions', exact: true })
+      await expect(more).toHaveCount(1)
+      await expect(more).toBeVisible()
+      await more.tap()
+      const row = activeSheet(page).getByRole('menuitem', { name: /bookmark/i })
+      if (width >= 400) {
+        await expect(row).toBeHidden()
+        await page.keyboard.press('Escape')
+        await expect(inBar).toBeVisible()
+        return
+      }
+      await expect(row).toHaveText('Bookmark this page')
+      await expect(activeSheet(page).getByRole('menuitem').first()).toHaveText('Bookmark this page')
+      await row.tap()
+      await expect(inBar).toBeHidden()
+      // Read back after the day was left.
+      await navigateMobile(page, 'Pages')
+      await navigateMobile(page, 'Journal')
+      await more.tap()
+      await expect(row).toHaveText('Remove this page from bookmarks')
+    })
+  })
+}
+
+/** A page of `count` one-line blocks; returns their ids. */
+async function seedLongPage(page: Page, title: string, count: number): Promise<string[]> {
+  const parentId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const ids: string[] = []
+  for (let i = 0; i < count; i++) {
+    const row = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: `alpha beta gamma ${i}`,
+      parentId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    ids.push(row.id)
+  }
+  return ids
+}
+
+test.describe("a page in the phone's top bar @mobile @pages", () => {
+  test.use({ ...touchPhone, viewport: { width: 320, height: 700 } })
+
+  test('has its name there while its title is off the screen, and a tap goes to the top', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const title = 'A page with a name longer than the bar of a small phone has room for'
+    await seedLongPage(page, title, 40)
+    await openPageMobile(page, title)
+    await expect(pageTitle(page)).toBeInViewport()
+    await expect(pageName(page)).toHaveCount(0)
+
+    await scrollTo(page, 600)
+    await expect(pageName(page)).toHaveText(title)
+    const name = await pageName(page).evaluate((el) => ({
+      cut: el.scrollWidth > el.clientWidth,
+      right: el.getBoundingClientRect().right,
+    }))
+    const bookmark = await topBar(page)
+      .getByRole('button', { name: 'Bookmark this page' })
+      .boundingBox()
+    expect(name.cut).toBe(true)
+    expect(name.right).toBeLessThanOrEqual(bookmark?.x ?? 0)
+    for (const action of ['Bookmark this page', 'Page actions'])
+      await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(1)
+
+    await pageName(page).tap()
+    await expect(pageTitle(page)).toBeInViewport()
+    await expect(pageName(page)).toHaveCount(0)
+  })
+
+  test('Back stands in for the menu button and leads where the page was opened from', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await expect(menuButton(page)).toBeVisible()
+    await navigateMobile(page, 'Pages')
+    await expect(back(page)).toHaveCount(0)
+    await openPageMobile(page, 'Projects')
+    await expect(back(page)).toBeVisible()
+    await expect(menuButton(page)).toBeHidden()
+
+    await back(page).tap()
+    await expect(topBar(page).getByTestId('header-label')).toHaveText('Pages')
+    await expect(menuButton(page)).toBeVisible()
+  })
+})
+
+test.describe('a phone on its side has no top bar while a block is typed in @mobile @editor', () => {
+  test.use({
+    ...touchPhone,
+    viewport: { width: 915, height: 412 },
+    screen: { width: 915, height: 412 },
+  })
+
+  test('the bar goes with the tap, the cursor lands where the tap was, and the bar comes back', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const [first, second] = await seedLongPage(page, 'Sideways', 20)
+    await openPageMobile(page, 'Sideways')
+    await expect(topBar(page)).toBeVisible()
+
+    // Between "alpha" and "beta" of the second block.
+    const at = await blockRow(page, second ?? '').evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      let node = walker.nextNode()
+      while (node && !node.textContent?.startsWith('alpha')) node = walker.nextNode()
+      if (!node) throw new Error('no text')
+      const range = document.createRange()
+      range.setStart(node, 5)
+      range.setEnd(node, 5)
+      const r = range.getBoundingClientRect()
+      return { x: r.left, y: r.top + r.height / 2 }
+    })
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(blockEditor(page)).toBeFocused()
+    await expect(topBar(page)).toBeHidden()
+    await page.keyboard.type('X')
+    await expect(blockEditor(page)).toHaveText('alphaX beta gamma 1')
+
+    // The title is a text field too, but no block.
+    await scrollTo(page, 0)
+    await pageTitle(page).tap()
+    await expect(pageTitle(page)).toBeFocused()
+    await expect(topBar(page)).toBeVisible()
+    await focusBlockById(page, first ?? '')
+    await expect(topBar(page)).toBeHidden()
+  })
+})

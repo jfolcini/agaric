@@ -8,12 +8,12 @@
  * The day's title row works like a page's: on desktop it heads the
  * view, above the formatting toolbar, with the Blocks | Page switch, the
  * bookmark and the *Page actions* menu (Properties…, Delete). On a phone the
- * top bar shows the date, and a row of the bookmark and that menu, which also
- * holds the switch's row and *Find in page*, sits above the blocks.
+ * top bar shows the date, the bookmark and that menu, which there also holds
+ * the switch's row and *Find in page*.
  */
 
 import { differenceInCalendarDays } from 'date-fns'
-import { MoreVertical, Search, Settings2, Trash2 } from 'lucide-react'
+import { Bookmark, MoreVertical, Search, Settings2, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { JournalHeader } from '@/components/journal/JournalHeader'
+import { HeaderBar } from '@/components/layout/ViewHeaderOutlet'
 import { EditModeItem } from '@/components/pages/EditModeItem'
 import { EditModeSwitch } from '@/components/pages/EditModeSwitch'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
@@ -39,6 +40,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
+import { useStarredPages } from '@/hooks/useStarredPages'
 import { useToday } from '@/hooks/useToday'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import {
@@ -161,6 +163,33 @@ function DayActionsMenu({
   )
 }
 
+/** The phone menu's bookmark row, where the top bar has no room for the bookmark. */
+function BookmarkMenuRow({
+  pageId,
+  onDone,
+}: {
+  pageId: string
+  onDone: () => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const { isStarred, toggle } = useStarredPages()
+  const starred = isStarred(pageId)
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={cn(menuRowVariants(), 'min-[400px]:hidden')}
+      onClick={() => {
+        onDone()
+        toggle(pageId)
+      }}
+    >
+      <Bookmark fill={starred ? 'currentColor' : 'none'} aria-hidden="true" />
+      {starred ? t('pageHeader.removeBookmark') : t('pageHeader.addBookmark')}
+    </button>
+  )
+}
+
 interface DayPageEditorProps {
   pageId: string
   /** The day, its view's heading. */
@@ -259,80 +288,75 @@ export function DayPageEditor({
         }
       />
       {onPhone && (
-        // The icons, not their 44 px buttons, in their columns: the ⋮ on the
-        // content's edge, the bookmark centred over the checkboxes, which
-        // are narrower than its glyph, so the left margin reaches further.
-        <div className="flex flex-wrap items-center gap-2 mb-2 coarse:-ml-3.25 coarse:-mr-3">
-          {actions}
-          <div className="ml-auto">
-            <MenuSheet
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              title={t('pageHeader.pageActions')}
-              onCloseAutoFocus={() => {
-                const action = afterMenuClose.current
-                afterMenuClose.current = null
-                action?.()
-              }}
-              trigger={
-                <SheetTrigger asChild>
-                  <Button
-                    ref={pageActionsRef}
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('pageHeader.pageActions')}
-                  >
-                    <MoreVertical />
-                  </Button>
-                </SheetTrigger>
-              }
-            >
-              <div role="menu" aria-label={t('pageHeader.pageActions')}>
+        <HeaderBar>
+          {/* Under 400 px the day's own controls leave it no room: it is the menu's first row. */}
+          <div className="flex max-[400px]:hidden">{actions}</div>
+          <MenuSheet
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            title={t('pageHeader.pageActions')}
+            onCloseAutoFocus={() => {
+              const action = afterMenuClose.current
+              afterMenuClose.current = null
+              action?.()
+            }}
+            trigger={
+              <SheetTrigger asChild>
+                <Button
+                  ref={pageActionsRef}
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('pageHeader.pageActions')}
+                >
+                  <MoreVertical />
+                </Button>
+              </SheetTrigger>
+            }
+          >
+            <div role="menu" aria-label={t('pageHeader.pageActions')}>
+              <BookmarkMenuRow pageId={pageId} onDone={() => setMenuOpen(false)} />
+              <button
+                type="button"
+                role="menuitem"
+                className={menuRowVariants()}
+                onClick={() => closeMenuThen(() => useSearchSheetStore.getState().open$('in-page'))}
+              >
+                <Search aria-hidden="true" />
+                {t('findInPage.toolbarLabel')}
+              </button>
+              <EditModeItem
+                role="menuitem"
+                className={menuRowVariants()}
+                mode={pageMode.mode}
+                blocked={pageMode.blocked}
+                onModeChange={(mode) => {
+                  setMenuOpen(false)
+                  pageMode.changeMode(mode)
+                }}
+              />
+              <button
+                type="button"
+                role="menuitem"
+                className={menuRowVariants()}
+                onClick={() => closeMenuThen(openProperties)}
+              >
+                <Settings2 aria-hidden="true" />
+                {t('journal.dayProperties')}
+              </button>
+              {onDeleteRequest && (
                 <button
                   type="button"
                   role="menuitem"
-                  className={menuRowVariants()}
-                  onClick={() =>
-                    closeMenuThen(() => useSearchSheetStore.getState().open$('in-page'))
-                  }
+                  className={cn(menuRowVariants({ tone: 'destructive' }))}
+                  onClick={() => closeMenuThen(onDeleteRequest)}
                 >
-                  <Search aria-hidden="true" />
-                  {t('findInPage.toolbarLabel')}
+                  <Trash2 aria-hidden="true" />
+                  {t('pageHeader.deletePage')}
                 </button>
-                <EditModeItem
-                  role="menuitem"
-                  className={menuRowVariants()}
-                  mode={pageMode.mode}
-                  blocked={pageMode.blocked}
-                  onModeChange={(mode) => {
-                    setMenuOpen(false)
-                    pageMode.changeMode(mode)
-                  }}
-                />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuRowVariants()}
-                  onClick={() => closeMenuThen(openProperties)}
-                >
-                  <Settings2 aria-hidden="true" />
-                  {t('journal.dayProperties')}
-                </button>
-                {onDeleteRequest && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={cn(menuRowVariants({ tone: 'destructive' }))}
-                    onClick={() => closeMenuThen(onDeleteRequest)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    {t('pageHeader.deletePage')}
-                  </button>
-                )}
-              </div>
-            </MenuSheet>
-          </div>
-        </div>
+              )}
+            </div>
+          </MenuSheet>
+        </HeaderBar>
       )}
       {propertiesUsed && (
         <PagePropertyTable

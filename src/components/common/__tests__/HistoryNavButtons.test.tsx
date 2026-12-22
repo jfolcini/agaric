@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
+import { HistoryNavButtons, PhoneBackButton } from '@/components/common/HistoryNavButtons'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -148,5 +148,40 @@ describe('HistoryNavButtons', () => {
     await visit('settings')
 
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('PhoneBackButton', () => {
+  const back = () => screen.queryByRole('button', { name: 'Back' })
+
+  it('is there while there is a step back, and takes it', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<PhoneBackButton />)
+    expect(back()).toBeNull()
+
+    await visit('tags')
+    expect(back()).toBeEnabled()
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(back() as HTMLElement)
+
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    expect(back()).toBeNull()
+  })
+
+  it('goes when the page it led back to is deleted', async () => {
+    await openPage('A')
+    await openPage('B')
+    render(<PhoneBackButton />)
+    expect(back()).toBeEnabled()
+    useNavigationStore.setState((s) => ({
+      navHistoryBySpace: Object.fromEntries(
+        Object.entries(s.navHistoryBySpace).map(([k, h]) => [
+          k,
+          { entries: h.entries.slice(-2), index: 1 },
+        ]),
+      ),
+    }))
+    deletePage('A')
+    expect(back()).toBeNull()
   })
 })

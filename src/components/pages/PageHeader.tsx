@@ -13,6 +13,7 @@ import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { ViewHeader } from '@/components/layout/ViewHeader'
+import { PhonePageBar } from '@/components/mobile/PhonePageBar'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
@@ -148,6 +149,7 @@ export function PageHeader({
 
   // --- Title editing ---
   const titleRef = useRef<HTMLDivElement>(null)
+  const [titleRow, setTitleRow] = useState<HTMLDivElement | null>(null)
   // The typed title shown until its save answers. It names its page because this header stays
   // mounted across a page change.
   const [draft, setDraft] = useState<TitleDraft | null>(null)
@@ -638,8 +640,56 @@ export function PageHeader({
     setShowTagPicker(false)
   }, [tagQuery, handleCreateTag])
 
+  const pageActions = (
+    <>
+      <PageBookmarkButton pageId={pageId} />
+      <PageHeaderMenu
+        canRedo={canRedo}
+        kebabOpen={kebabOpen}
+        isTemplate={isTemplate}
+        isJournalTemplate={isJournalTemplate}
+        onUndo={handlePageUndo}
+        onRedo={handlePageRedo}
+        onOpenHistory={handleKebabOpenHistory}
+        onOpenOutline={handleKebabOpenOutline}
+        onFindInPage={onPhone ? handleKebabFindInPage : undefined}
+        onShowInGraph={handleKebabShowInGraph}
+        onInsertEmoji={handleKebabInsertEmoji}
+        onKebabOpenChange={setKebabOpen}
+        onAddAlias={handleKebabAddAlias}
+        onAddTag={handleKebabAddTag}
+        onOpenProperties={handleKebabOpenProperties}
+        onToggleTemplate={() => void handleToggleTemplate()}
+        onToggleJournalTemplate={() => void handleToggleJournalTemplate()}
+        isCanvas={canvasView !== undefined}
+        onToggleCanvas={handleToggleCanvas}
+        onExport={() => void handleExport()}
+        onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
+        // Not on Android: printing there is out of scope.
+        onPrint={isAndroid() ? undefined : handlePrint}
+        onCopyAppLink={() => void handleCopyAppLink()}
+        onEditSource={handleEditSource}
+        editMode={editMode}
+        onEditModeChange={onPhone ? handleMenuEditModeChange : undefined}
+        editModeBlocked={editModeBlocked}
+        canvasView={onPhone ? menuCanvasView : undefined}
+        kebabRef={kebab}
+        onDeleteRequest={handleRequestDelete}
+        onOpenInNewTab={handleOpenInNewTab}
+        isSpaceBlock={isSpaceBlock}
+        moveTargets={moveTargets}
+        onMoveToSpace={(targetSpaceId) => void handleMoveToSpace(targetSpaceId)}
+      />
+    </>
+  )
+
   return (
     <>
+      {onPhone && (
+        <PhonePageBar name={title} titleElement={titleRow}>
+          {pageActions}
+        </PhonePageBar>
+      )}
       <ViewHeader>
         {/* Capped and centred like `.page-editor`, so the title and its
             actions line up with the column below the outlet. */}
@@ -649,7 +699,7 @@ export function PageHeader({
               (on a phone the switch too, so the row fits one line). If the
               title is wider than the row, the controls wrap right-aligned
               below it; the title keeps its minimum width (`PageTitleEditor`). */}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
             <PageTitleEditor
               title={typedTitle?.renderedTitle ?? title}
               editableTitle={editableTitle}
@@ -667,44 +717,7 @@ export function PageHeader({
                 canvas={canvasView}
               />
             )}
-            <PageBookmarkButton pageId={pageId} />
-            <PageHeaderMenu
-              canRedo={canRedo}
-              kebabOpen={kebabOpen}
-              isTemplate={isTemplate}
-              isJournalTemplate={isJournalTemplate}
-              onUndo={handlePageUndo}
-              onRedo={handlePageRedo}
-              onOpenHistory={handleKebabOpenHistory}
-              onOpenOutline={handleKebabOpenOutline}
-              onFindInPage={onPhone ? handleKebabFindInPage : undefined}
-              onShowInGraph={handleKebabShowInGraph}
-              onInsertEmoji={handleKebabInsertEmoji}
-              onKebabOpenChange={setKebabOpen}
-              onAddAlias={handleKebabAddAlias}
-              onAddTag={handleKebabAddTag}
-              onOpenProperties={handleKebabOpenProperties}
-              onToggleTemplate={() => void handleToggleTemplate()}
-              onToggleJournalTemplate={() => void handleToggleJournalTemplate()}
-              isCanvas={canvasView !== undefined}
-              onToggleCanvas={handleToggleCanvas}
-              onExport={() => void handleExport()}
-              onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
-              // Not on Android: printing there is out of scope.
-              onPrint={isAndroid() ? undefined : handlePrint}
-              onCopyAppLink={() => void handleCopyAppLink()}
-              onEditSource={handleEditSource}
-              editMode={editMode}
-              onEditModeChange={onPhone ? handleMenuEditModeChange : undefined}
-              editModeBlocked={editModeBlocked}
-              canvasView={onPhone ? menuCanvasView : undefined}
-              kebabRef={kebab}
-              onDeleteRequest={handleRequestDelete}
-              onOpenInNewTab={handleOpenInNewTab}
-              isSpaceBlock={isSpaceBlock}
-              moveTargets={moveTargets}
-              onMoveToSpace={(targetSpaceId) => void handleMoveToSpace(targetSpaceId)}
-            />
+            {!onPhone && pageActions}
           </div>
 
           {/* Breadcrumb for namespaced page titles. Consumes the
