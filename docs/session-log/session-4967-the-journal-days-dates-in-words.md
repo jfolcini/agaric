@@ -12,7 +12,7 @@ PR 3 of #7590, the last of its four, on top of #7633.
 
 - The chip's name opens with the words on it, then the full date, since voice control presses what it reads. A date that already holds its word ("Due Friday, …") is not said twice.
 - A closed task's past date stays a date: how late it is no longer matters.
-- `RestingDayContext` carries the day to a block, wherever the day's page is drawn: Day, Week and Stream. A block embedded from another page is under it too, and leaves out the same date.
+- `RestingDayContext` carries the day to a block, wherever the day's page is drawn: Day, Week and Stream. A block embedded there from another page keeps its date.
 - Grouped by page, a row with no chip takes one line. Its second line held only the calendar button, hidden until pointed at.
 
 ## Traps
