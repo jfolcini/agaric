@@ -331,10 +331,12 @@ by cause:
   compacted away (*Compact* in the History view). A tag that was removed from
   a block is on it again. If 0.5.0 stops with `while executing migration 62`,
   the vault holds a property whose value was a link to a block since deleted
-  for good. With Agaric closed and the data folder copied, remove those empty
-  rows with the `sqlite3` tool, then start 0.5.0 again:
+  for good. Quit Agaric, copy the whole data folder (with Agaric closed the
+  copy includes `notes.db-wal`), then count those empty rows with the
+  `sqlite3` tool, remove them, and start 0.5.0 again:
 
   ```bash
+  sqlite3 notes.db "SELECT COUNT(*) FROM block_properties WHERE value_text IS NULL AND value_num IS NULL AND value_date IS NULL AND value_ref IS NULL AND value_bool IS NULL;"
   sqlite3 notes.db "DELETE FROM block_properties WHERE value_text IS NULL AND value_num IS NULL AND value_date IS NULL AND value_ref IS NULL AND value_bool IS NULL;"
   ```
 
@@ -366,5 +368,7 @@ On Android only a debug build reaches the data folder
 in the system's app settings, or reinstall it, and pair it again: its notes come
 back from its other devices, and a phone that was never paired cannot reach its
 backups. A vault too old for this version has no other fix on a phone: Android
-does not install an older version over a newer one, and uninstalling deletes
-the vault.
+does not install an older version over a newer one. Removing the app or
+clearing its storage deletes the vault, so do it only when another paired
+device holds the notes; sync that device with the rest first. What the phone
+had not synced is lost.
