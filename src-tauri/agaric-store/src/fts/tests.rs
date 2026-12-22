@@ -4569,7 +4569,7 @@ async fn search_last_edited_no_op_log_block_excluded_from_rolling() {
 // D — Chunked rebuild_fts_index regression test
 // ======================================================================
 //
-// Before D, `rebuild_fts_index_impl` ran the entire DELETE + per-row
+// Before D, `rebuild_fts_index` ran the entire DELETE + per-row
 // INSERT loop inside one BEGIN…COMMIT, holding the writer lock for
 // several seconds on a 100k-block vault. Now the rebuild splits into
 // `FTS_REINDEX_CHUNK`-sized batches with a fresh transaction per chunk.
