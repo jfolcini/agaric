@@ -18,8 +18,9 @@
  *   command runs as it is picked (`runsAtOnce`) when it changes nothing but
  *   the document (a mark toggled at the caret, which a save's change would
  *   clear, and what inserts at the caret), and `/attach`, whose file dialog
- *   WebKit opens only inside the key or click that picked it; the file chosen is attached once the block is saved, and, as block
- *   mode's `/attach`, an image is not put in the text.
+ *   WebKit opens only inside the key or click that picked it; the file chosen
+ *   is attached once the block is saved, and, as block mode's `/attach`, an
+ *   image is not put in the text.
  *
  * `/duplicate` and `/template` are not offered: they write blocks through the
  * block store, outside the document, which owns the page's structure here.
