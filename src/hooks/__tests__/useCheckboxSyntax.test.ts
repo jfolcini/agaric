@@ -175,6 +175,7 @@ describe('useCheckboxSyntax', () => {
       createBelow: vi.fn(),
       edit: vi.fn(),
       whenEditsSettle: vi.fn(),
+      editInFlight: vi.fn(),
       remove: vi.fn(),
       removeMany: vi.fn(),
       splitBlock: vi.fn(),

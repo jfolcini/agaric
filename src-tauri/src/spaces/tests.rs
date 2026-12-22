@@ -2237,9 +2237,15 @@ async fn move_fixture() -> MoveFixture {
         "precondition: B holds every row A holds"
     );
 
-    agaric_engine::draft::save_draft(&fx.pool_b, "device-B", fx.first.as_str(), "unsaved words")
-        .await
-        .unwrap();
+    agaric_engine::draft::save_draft(
+        &fx.pool_b,
+        "device-B",
+        fx.first.as_str(),
+        "unsaved words",
+        None,
+    )
+    .await
+    .unwrap();
     record_page_open_inner(&fx.pool_b, fx.page.clone())
         .await
         .unwrap();
@@ -3263,9 +3269,15 @@ async fn crossing_moves_reach_the_peer_whole_over_quic_5712() {
     .id;
     fx.mat_a.flush_background().await.unwrap();
     fx.pull(&[&fx.new], SessionEnd::Completed).await;
-    agaric_engine::draft::save_draft(&fx.pool_b, "device-B", away_child.as_str(), "far words")
-        .await
-        .unwrap();
+    agaric_engine::draft::save_draft(
+        &fx.pool_b,
+        "device-B",
+        away_child.as_str(),
+        "far words",
+        None,
+    )
+    .await
+    .unwrap();
     record_page_open_inner(&fx.pool_b, away.clone())
         .await
         .unwrap();

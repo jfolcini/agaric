@@ -32,8 +32,12 @@ interface UseJournalAutoCreateOptions {
    * creates the day when the user starts writing in it.
    */
   hasJournalTemplate: boolean | undefined
-  handleAddBlock: (dateStr: string) => void | Promise<void>
+  /** Resolves false when it created nothing. */
+  handleAddBlock: (dateStr: string) => Promise<boolean>
 }
+
+/** The journal stays mounted across a space switch, and each space has its own page for a day. */
+const claimKey = (spaceId: string | null, dateStr: string): string => `${spaceId}|${dateStr}`
 
 export function useJournalAutoCreate({
   loading,
@@ -46,7 +50,18 @@ export function useJournalAutoCreate({
   hasJournalTemplate,
   handleAddBlock,
 }: UseJournalAutoCreateOptions): (dateStr: string) => void {
+  /** The space and date this hook last created, or is creating. */
   const autoCreatedRef = useRef<string | null>(null)
+  const createPage = useEffectEvent(async (dateStr: string): Promise<void> => {
+    const claim = claimKey(spaceId, dateStr)
+    // Rapid double presses fire two probes before either resolves; both see
+    // "no page" and would each create one. The first resolution claims the
+    // date; the second bails.
+    if (autoCreatedRef.current === claim) return
+    autoCreatedRef.current = claim
+    const created = await handleAddBlock(dateStr)
+    if (!created && autoCreatedRef.current === claim) autoCreatedRef.current = null
+  })
 
   // Auto-create *today*'s page on mount when the journal opens in daily mode.
   // Follow-up: the prior behaviour fired on every date change, which
@@ -63,7 +78,6 @@ export function useJournalAutoCreate({
   // the page through "Add your first block" while the probe was out.
   const hasCreatedPage = useEffectEvent((dateStr: string) => createdPages.has(dateStr))
   const freshPageMap = useEffectEvent(() => (pageMapFetchedThisMount ? pageMap : null))
-  const createPage = useEffectEvent(handleAddBlock)
   useEffect(() => {
     if (loading) return
     if (hasJournalTemplate !== false) return
@@ -72,13 +86,11 @@ export function useJournalAutoCreate({
     if (spaceId == null) return
     const dateStr = formatDate(currentDate)
     if (dateStr !== formatDate(new Date())) return
-    if (autoCreatedRef.current === dateStr) return
     if (hasCreatedPage(dateStr)) return
     // A map this mount fetched is the probe's answer; skip the round trip.
     const fresh = freshPageMap()
     if (fresh != null) {
       if (fresh.has(dateStr)) return
-      autoCreatedRef.current = dateStr
       void createPage(dateStr)
       return
     }
@@ -89,9 +101,7 @@ export function useJournalAutoCreate({
       .then((page) => {
         if (cancelled) return
         if (page != null) return
-        if (autoCreatedRef.current === dateStr) return
         if (hasCreatedPage(dateStr)) return
-        autoCreatedRef.current = dateStr
         void createPage(dateStr)
       })
       .catch((err: unknown) => {
@@ -136,13 +146,7 @@ export function useJournalAutoCreate({
         .then(unwrap)
         .then((page) => {
           if (page != null) return
-          // Same in-flight guard as the mount path. Rapid double
-          // presses fire two probes before either resolves; both see
-          // "no page" and would each create one. First resolution claims
-          // the date; the second bails.
-          if (autoCreatedRef.current === dateStr) return
-          autoCreatedRef.current = dateStr
-          void handleAddBlock(dateStr)
+          void createPage(dateStr)
         })
         .catch((err: unknown) => {
           // Probe failure leaves the shortcut as a no-op for this press.
@@ -151,11 +155,14 @@ export function useJournalAutoCreate({
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [mode, currentDate, spaceId, createdPages, handleAddBlock])
+  }, [mode, currentDate, spaceId, createdPages])
 
   // Once a claimed date's page is deleted, the claim would leave the create
   // shortcut dead on that empty day for the rest of the session.
-  return useCallback((dateStr: string) => {
-    if (autoCreatedRef.current === dateStr) autoCreatedRef.current = null
-  }, [])
+  return useCallback(
+    (dateStr: string) => {
+      if (autoCreatedRef.current === claimKey(spaceId, dateStr)) autoCreatedRef.current = null
+    },
+    [spaceId],
+  )
 }

@@ -49,7 +49,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click, or on touch by holding a row.
   The bar that appears trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
-- **Rename** a page by editing its title in the page editor.
+- **Rename** a page by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).

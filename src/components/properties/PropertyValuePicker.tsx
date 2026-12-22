@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
@@ -42,14 +42,12 @@ export function PropertyValuePicker({
     return ''
   })
 
-  useEffect(() => {
-    if (propertyKey) {
-      const filterValue = propertyValue ? `${propertyKey}:${propertyValue}` : propertyKey
-      onChange([filterValue])
-    } else {
-      onChange([])
-    }
-  }, [propertyKey, propertyValue, onChange])
+  const change = (key: string, value: string) => {
+    setPropertyKey(key)
+    setPropertyValue(value)
+    if (key) onChange([value ? `${key}:${value}` : key])
+    else onChange([])
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -58,7 +56,7 @@ export function PropertyValuePicker({
       </Label>
       <Select
         value={propertyKey || '__none__'}
-        onValueChange={(val) => setPropertyKey(val === '__none__' ? '' : val)}
+        onValueChange={(val) => change(val === '__none__' ? '' : val, propertyValue)}
       >
         <SelectTrigger id="prop-filter-key" size="sm">
           <SelectValue placeholder={t('agendaFilter.selectProperty')} />
@@ -80,7 +78,7 @@ export function PropertyValuePicker({
         className="h-7 text-xs"
         placeholder={t('agendaFilter.propertyValuePlaceholder')}
         value={propertyValue}
-        onChange={(e) => setPropertyValue(e.target.value)}
+        onChange={(e) => change(propertyKey, e.target.value)}
       />
     </div>
   )

@@ -1005,15 +1005,14 @@ function postWorkerUpdate(worker: Worker, ctx: SimulationCtx): void {
 function createWorkerDrag(worker: Worker): ReturnType<typeof drag<SVGGElement, GraphNode>> {
   return drag<SVGGElement, GraphNode>()
     .on('start', (event, d) => {
-      if (!event.active) {
-        worker.postMessage({
-          type: 'drag',
-          nodeId: d.id,
-          x: event.x,
-          y: event.y,
-          phase: 'start' as const,
-        })
-      }
+      // Every finger's start and end: the worker runs while any node is held.
+      worker.postMessage({
+        type: 'drag',
+        nodeId: d.id,
+        x: event.x,
+        y: event.y,
+        phase: 'start' as const,
+      })
       d.fx = d.x
       d.fy = d.y
     })
@@ -1029,15 +1028,13 @@ function createWorkerDrag(worker: Worker): ReturnType<typeof drag<SVGGElement, G
       d.fy = event.y
     })
     .on('end', (event, d) => {
-      if (!event.active) {
-        worker.postMessage({
-          type: 'drag',
-          nodeId: d.id,
-          x: event.x,
-          y: event.y,
-          phase: 'end' as const,
-        })
-      }
+      worker.postMessage({
+        type: 'drag',
+        nodeId: d.id,
+        x: event.x,
+        y: event.y,
+        phase: 'end' as const,
+      })
       d.fx = null
       d.fy = null
     })
