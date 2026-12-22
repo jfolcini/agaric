@@ -220,6 +220,21 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks[0]?.id).toBe('FRESH')
     })
 
+    it('reads the page itself when the prefetch failed', async () => {
+      const rows = [makeBlock({ id: 'A', parent_id: 'PAGE_1' })]
+      let call = 0
+      stubInvoke(mockedInvoke, {
+        load_page_subtree: () =>
+          call++ === 0 ? Promise.reject(new Error('database is locked')) : subtreeResp(rows),
+      })
+      prefetchPageSubtree(TEST_SPACE_ID, 'PAGE_1')
+
+      await store.getState().load()
+
+      expect(store.getState().blocks.map((b) => b.id)).toEqual(['A'])
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
     it('#2802/#2810 — a prefetched snapshot for a page since moved out of the active space still hits the rejection/heal path', async () => {
       useTabsStore.setState({
         tabs: [
@@ -243,17 +258,15 @@ describe('PageBlockStore', () => {
         new Error(`block 'PAGE_1' not in current space '${TEST_SPACE_ID}'`),
         { kind: 'validation', code: 'PageNotInSpace' },
       )
-      // Backs the PREFETCH's IPC — the prefetch itself is what rejects, not
-      // a fresh fetch inside load().
+      // Rejects the prefetch and the page's own read after it.
       stubInvoke(mockedInvoke, { load_page_subtree: () => Promise.reject(membershipRejection) })
 
       prefetchPageSubtree(TEST_SPACE_ID, 'PAGE_1')
       await store.getState().load()
 
-      // Exactly one IPC fired (the prefetch's) — load() consumed it rather
-      // than dispatching its own, and STILL ran the full heal path on the
-      // rejection it observed from that consumed promise.
-      expect(mockedInvoke).toHaveBeenCalledTimes(1)
+      // The prefetch, then the read the page makes once that failed, whose
+      // rejection runs the full heal path.
+      expect(mockedInvoke).toHaveBeenCalledTimes(2)
       expect(toast.error).not.toHaveBeenCalled()
       expect(toast.info).toHaveBeenCalledWith(
         translate('error.pageNotInCurrentSpace'),

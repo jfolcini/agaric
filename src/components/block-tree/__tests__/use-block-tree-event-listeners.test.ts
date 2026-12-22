@@ -54,7 +54,7 @@ function makePageStore(
   const blocksById = new Map(blocks.map((b) => [b.id, b]))
   return {
     setState: vi.fn(),
-    getState: () => ({ blocksById, blocks }),
+    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn() }),
     getInitialState: vi.fn(),
     subscribe: vi.fn(),
   } as unknown as UseBlockTreeEventListenersOptions['pageStore']
@@ -367,7 +367,11 @@ describe('useBlockTreeEventListeners', () => {
         rovingEditor: { editor: null, mount, unmount: vi.fn() } as unknown as RovingEditorHandle,
         pageStore: {
           setState: vi.fn(),
-          getState: () => ({ blocksById, blocks: [{ id: 'BLOCK_1', content }] }),
+          getState: () => ({
+            blocksById,
+            blocks: [{ id: 'BLOCK_1', content }],
+            holdLoads: () => vi.fn(),
+          }),
           getInitialState: vi.fn(),
           subscribe: vi.fn(),
         } as unknown as UseBlockTreeEventListenersOptions['pageStore'],

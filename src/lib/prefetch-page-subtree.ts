@@ -126,8 +126,8 @@ function sweepExpiredAndCountLive(now: number): number {
  * fetch that nobody ends up consuming (the common case — most hovers don't
  * turn into clicks before the TTL) must not surface as an unhandled
  * rejection just because no `.catch`/`await` ever observed it. A rejected
- * prefetch simply means `load()` finds no live entry (or a since-expired
- * one) and fetches fresh, exactly as if nothing had been prefetched.
+ * prefetch stays parked, and the `load()` that consumes it fetches fresh,
+ * exactly as if nothing had been prefetched.
  */
 export function prefetchPageSubtree(spaceId: string, pageId: string): void {
   const now = Date.now()

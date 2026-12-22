@@ -98,6 +98,7 @@ async function writeTodoStates(
   // Optimistic FE update — flip the badge instantly while the
   // batch round-trips. On failure the toast below says so;
   // the next page load will re-read the truthful state from the backend.
+  const release = pageStore.getState().holdLoads()
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) => (idSet.has(b.id) ? { ...b, todo_state: state } : b)),
   }))
@@ -117,6 +118,8 @@ async function writeTodoStates(
     }
   } catch {
     // Counted below: every id of the refused chunk and of the chunks after it.
+  } finally {
+    release()
   }
   // Cancelling a repeating task trashes the occurrence made from it, which may be on this page.
   if (state === 'CANCELLED') await pageStore.getState().load()
