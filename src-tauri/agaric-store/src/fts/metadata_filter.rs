@@ -360,7 +360,7 @@ fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
             FilterExpr::And { children } | FilterExpr::Or { children } => {
                 children.iter().try_for_each(validate_leaves)
             }
-            FilterExpr::Not { .. } => Ok(()),
+            FilterExpr::Not { child } => validate_leaves(child),
         }
     }
     validate_leaves(expr)
