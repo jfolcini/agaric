@@ -1,13 +1,11 @@
 /**
- * Data-driven column derivation for inline-query table mode.
+ * The values and the saved column choice of an inline query's table.
  *
  * The four reserved block fields (`todo_state`, `priority`, `due_date`,
- * `scheduled_date`) are read straight off `BlockRow` and shown as the fixed
- * `KNOWN_PROPERTY_KEYS` columns. Arbitrary *custom* properties live in the
- * separate `block_props` table and are not carried on `BlockRow`, so they are
- * fetched per result block via `getBatchProperties` and folded in here as
- * additional columns — the union of non-reserved keys present across the
- * displayed rows.
+ * `scheduled_date`) are read straight off `BlockRow`. Arbitrary *custom*
+ * properties live in the separate `block_props` table and are not carried on
+ * `BlockRow`, so they are fetched per result block via `getBatchProperties`
+ * and mapped here to display and sort values.
  */
 
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
@@ -21,8 +19,8 @@ import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
  * `priority` cannot collide with a structural / reserved column). */
 export const CUSTOM_COLUMN_PREFIX = 'prop:'
 
-/** Keys never surfaced as a custom column: the reserved block fields (already
- * shown as `KNOWN_PROPERTY_KEYS`), the app's bookkeeping keys, and the space
+/** Keys never surfaced as a custom column: the reserved block fields (columns
+ * of their own), the app's bookkeeping keys, and the space
  * membership. */
 export function isExcludedColumnKey(key: string): boolean {
   return APP_MANAGED_BUILTIN_KEYS.has(key) || isInternalPropertyKey(key)
@@ -72,30 +70,6 @@ export function buildCustomPropsMap(
     if (props.size > 0) byBlock.set(blockId, props)
   }
   return byBlock
-}
-
-export interface CustomColumn {
-  key: string
-  label: string
-  propKey: string
-}
-
-/** Derive custom-property columns from the union of property keys present
- * across the displayed result blocks, sorted alphabetically for a stable
- * column order. */
-export function deriveCustomColumns(
-  results: BlockRow[],
-  customProps: Map<string, Map<string, string>>,
-): CustomColumn[] {
-  const keys = new Set<string>()
-  for (const block of results) {
-    const props = customProps.get(block.id)
-    if (!props) continue
-    for (const key of props.keys()) keys.add(key)
-  }
-  return [...keys]
-    .toSorted((a, b) => a.localeCompare(b))
-    .map((key) => ({ key: `${CUSTOM_COLUMN_PREFIX}${key}`, label: key, propKey: key }))
 }
 
 /** Resolve the sort/display value for any column key against a block. Custom

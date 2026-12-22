@@ -8,7 +8,6 @@ import {
   buildCustomPropsMap,
   columnValue,
   propertyRowSortValue,
-  deriveCustomColumns,
   propertyRowDisplay,
   readQueryColumns,
   writeQueryColumns,
@@ -88,26 +87,6 @@ describe('buildCustomPropsMap', () => {
     expect(map.has('B1')).toBe(false)
     expect(map.has('B2')).toBe(false)
     expect(map.has('B3')).toBe(false)
-  })
-})
-
-describe('deriveCustomColumns', () => {
-  it('unions keys across blocks, sorted, prefixed', () => {
-    const cols = deriveCustomColumns(
-      [makeBlock({ id: 'B1' }), makeBlock({ id: 'B2' })],
-      new Map([
-        ['B1', new Map([['status', 'open']])],
-        ['B2', new Map([['area', 'fe']])],
-      ]),
-    )
-    expect(cols).toEqual([
-      { key: 'prop:area', label: 'area', propKey: 'area' },
-      { key: 'prop:status', label: 'status', propKey: 'status' },
-    ])
-  })
-
-  it('returns nothing when no custom properties present', () => {
-    expect(deriveCustomColumns([makeBlock({ id: 'B1' })], new Map())).toEqual([])
   })
 })
 

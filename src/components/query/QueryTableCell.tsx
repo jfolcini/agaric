@@ -1,10 +1,14 @@
 /**
  * One editable cell of a query table: a button showing the value that
- * opens, in place, the Properties table's editor for the key's type. Committing
+ * opens the Properties table's editor for the key's type. Committing
  * is one write of that block, with the board's Undo toast (`recordBlockWrite`);
- * Escape closes the editor and writes nothing. A key that holds several values
- * shows its items, a ref list its pages' titles, and opens the list
- * editor, each added or removed item one write of the whole list.
+ * Escape closes the editor and writes nothing. A page shows by its title. A key
+ * that holds several values shows its items and opens the list editor, each
+ * added or removed item one write of the whole list.
+ *
+ * Opening moves nothing in the table: a field lies over the cell, which keeps
+ * its value underneath for its size, and an editor larger than a cell (a list,
+ * a date with a time) is a popover.
  */
 
 import type React from 'react'
@@ -17,6 +21,7 @@ import { ListEditor } from '@/components/properties/PropertyRowEditor/ListEditor
 import { readCurrentValue } from '@/components/properties/PropertyRowEditor/shared'
 import { usePropertyRowEditor } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { useRefTitles } from '@/components/properties/useRefTitle'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isUnfit, valueForm } from '@/lib/property-fit'
@@ -27,6 +32,22 @@ import { cn } from '@/lib/utils'
  * beside a long text, up to the width at which a long value wraps instead.
  */
 export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
+
+/**
+ * An editor laid over its cell (`relative` on the `td`): the control takes the
+ * cell's box and the value's place in it, and its ring stays inside, where the
+ * table's scroll box cannot clip it. A date's preview goes above, over the row
+ * before it or the headings.
+ */
+const IN_CELL_CLASS = cn(
+  'absolute inset-0 flex items-center bg-background',
+  '[&>:is(input,button)]:h-full [&>:is(input,button)]:rounded-none [&>:is(input,button)]:px-[11px]',
+  '[&>:is(input,button)]:text-xs [&>:is(input,button)]:shadow-none',
+  '[&>:is(input,button)]:focus-visible:-outline-offset-3',
+  '[&>button]:overflow-hidden [&>button>svg]:hidden',
+  '[&>div]:px-3',
+  '[&>p]:absolute [&>p]:bottom-full [&>p]:left-0 [&>p]:z-10 [&>p]:rounded-sm [&>p]:border [&>p]:bg-popover [&>p]:px-2 [&>p]:py-0.5 [&>p]:whitespace-nowrap',
+)
 
 export interface QueryTableCellProps {
   block: BlockRow
@@ -44,8 +65,14 @@ function CellEditor({
   label,
   prop,
   def,
+  listDef,
+  inCell,
   onClose,
 }: Omit<QueryTableCellProps, 'display'> & {
+  /** The definition its list editor works under, or `null` for one value. */
+  listDef: PropertyDefinition | null
+  /** Laid over the cell, not in a popover, which closes itself. */
+  inCell: boolean
   onClose: (restoreFocus: boolean) => void
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -87,50 +114,57 @@ function CellEditor({
   })
   const { valueType } = bag
   const { open: pickerOpen, handleOpen: openPicker } = bag.refPicker
-  const listDef = listDefinition(prop, def)
   const multiple = listDef !== null
 
   // A ref's picker loads its pages and opens; a select opens by itself; the
   // other controls take the focus the cell's button had, a list's its add
   // control, which follows its items' remove buttons.
   useEffect(() => {
-    if (valueType === 'ref') openPicker()
-    else if (multiple) {
+    if (multiple) {
       ;[...(wrapperRef.current?.querySelectorAll<HTMLElement>('input, button') ?? [])]
         .at(-1)
         ?.focus()
-    } else if (valueType !== 'select') {
+    } else if (valueType === 'ref') openPicker()
+    else if (valueType !== 'select') {
       wrapperRef.current?.querySelector<HTMLElement>('input, button')?.focus()
     }
   }, [valueType, multiple, openPicker])
 
-  // The picker closing, on a pick or a dismissal, closes the cell with it.
+  // The picker closing, on a pick or a dismissal, closes the cell with it; a
+  // list stays open for its next page.
   const pickerWasOpen = useRef(false)
   useEffect(() => {
+    if (multiple) return
     if (pickerOpen) pickerWasOpen.current = true
     else if (pickerWasOpen.current) onClose(true)
-  }, [pickerOpen, onClose])
+  }, [multiple, pickerOpen, onClose])
 
   return (
     /* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the keys and the blur bubble up from the editor's own control; the wrapper takes no focus itself */
     <div
       ref={wrapperRef}
+      className={inCell ? IN_CELL_CLASS : undefined}
       onKeyDown={(e) => {
-        // Enter in a field commits by blurring it, which hands the focus back
-        // to the cell's button; unprevented, the same key press would then
-        // press that button and open the cell again.
-        if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
+        // Enter commits a field, by blurring it, or picks a select's option,
+        // which hands the focus back to the cell's button; unprevented, the same
+        // key press would then press that button and open the cell again.
+        if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) e.preventDefault()
         if (e.key !== 'Escape') return
         e.stopPropagation()
         cancelled.current = true
         onClose(true)
       }}
       onBlur={(e) => {
+        if (!inCell) return
         // A text field left behind closes the cell. A picker's own field lives
         // in a portal, outside this element, and leaving it is the picker's affair.
-        const inCell = (node: EventTarget | null): boolean =>
+        const isInside = (node: EventTarget | null): boolean =>
           node instanceof Node && e.currentTarget.contains(node)
-        if (e.target instanceof HTMLInputElement && inCell(e.target) && !inCell(e.relatedTarget)) {
+        if (
+          e.target instanceof HTMLInputElement &&
+          isInside(e.target) &&
+          !isInside(e.relatedTarget)
+        ) {
           onClose(e.relatedTarget === null)
         }
       }}
@@ -163,12 +197,18 @@ function CellEditor({
 export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
   const { label, prop, def } = props
   const { t } = useTranslation()
-  const refItems = def?.value_type === 'ref' ? (prop.value_list?.map(String) ?? []) : []
+  const refItems =
+    def?.value_type === 'ref'
+      ? (prop.value_list ?? (prop.value_ref ? [prop.value_ref] : [])).map(String)
+      : []
   const titles = useRefTitles(refItems)
   const display = refItems.length > 0 ? titles : props.display
+  const shown = display || '—'
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
+  const listDef = listDefinition(prop, def)
+  const inCell = listDef === null && def?.value_type !== 'datetime'
 
   useEffect(() => {
     if (open || !refocus.current) return
@@ -176,18 +216,28 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
     buttonRef.current?.focus()
   }, [open])
 
-  if (open) {
+  const editor = (
+    <CellEditor
+      {...props}
+      listDef={listDef}
+      inCell={inCell}
+      onClose={(restoreFocus) => {
+        refocus.current = restoreFocus
+        setOpen(false)
+      }}
+    />
+  )
+  if (open && inCell) {
     return (
-      <CellEditor
-        {...props}
-        onClose={(restoreFocus) => {
-          refocus.current = restoreFocus
-          setOpen(false)
-        }}
-      />
+      <>
+        <span aria-hidden="true" className={cn('invisible', QUERY_VALUE_CLASS)}>
+          {shown}
+        </span>
+        {editor}
+      </>
     )
   }
-  return (
+  const button = (
     <button
       ref={buttonRef}
       type="button"
@@ -205,7 +255,16 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
         setOpen(true)
       }}
     >
-      {display || '—'}
+      {shown}
     </button>
+  )
+  if (inCell) return button
+  return (
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={label}>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <PopoverContent align="start" aria-label={label}>
+        {editor}
+      </PopoverContent>
+    </Popover>
   )
 }
