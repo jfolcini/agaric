@@ -2,9 +2,7 @@ use sqlx::SqlitePool;
 use std::collections::HashSet;
 
 use agaric_core::error::AppError;
-use agaric_core::ulid::BlockId;
-use agaric_store::op::{EditBlockPayload, OpPayload};
-use agaric_store::op_log::append_local_op_in_tx;
+use agaric_engine::draft::DraftWrite;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -91,118 +89,44 @@ pub(super) async fn recover_single_draft(
         return Ok(false);
     }
 
-    // Check if an edit_block or create_block op exists for this block_id
-    // that supersedes the draft.
-    //
-    // MONOTONIC supersession anchor, not a wall-clock comparison.
-    // `op_log.created_at` and `block_drafts.updated_at` are both
-    // INTEGER epoch-ms from `now_ms()`, which `db/pool.rs` documents as
-    // NON-monotonic: it steps BACKWARD on an NTP correction or a manual clock
-    // change. Counting ops with `created_at > draft.updated_at` would break on
-    // a backward step > 1 ms between the last `save_draft` and the superseding
-    // flush op: the flush op's `created_at < draft.updated_at` → 0 matching
-    // ops → recovery re-applies the OLDER draft as a fresh `edit_block`,
-    // clobbering the newer edit.
-    //
-    // So each draft carries `(draft_anchor_device, draft_anchor_seq)`
-    // — the local device's op-log high-water `MAX(seq)` captured at save time
-    // (migration 0092, written by `draft::save_draft`). `seq` is a per-device
-    // strictly-increasing counter (`op_log` PRIMARY KEY `(device_id, seq)`,
-    // assigned via `COALESCE(MAX(seq),0)+1`), so it is immune to wall-clock
-    // motion. A draft is SUPERSEDED iff a block-scoped op exists with
-    //
-    // device_id = <anchor device> AND seq > draft_anchor_seq
-    //
-    // — i.e. an op the draft's view had not yet seen. This is a pure integer
-    // comparison within a single per-device seq space; no timestamps, no
-    // content tie-breaker, clock-independent.
-    //
-    // Multi-device note: `seq` is only comparable WITHIN one device's space
-    // (device A's seq 5 and device B's seq 5 are causally unrelated). Drafts
-    // are device-local and never synced, so the anchor device IS the local
-    // device that typed the draft; the superseding flush comes from that same
-    // device. We therefore scope the comparison to `draft_anchor_device`. A
-    // NULL anchor device (a draft that survived the 0092 upgrade with the
-    // backfill default) falls back to the recovering `device_id`, and the
-    // anchor seq backfills to 0, so ANY existing op on the local device has
-    // `seq > 0` and supersedes it — the safe bias that defers to existing ops.
-    //
-    // Uses the indexed op_log.block_id column (migration 0030)
-    // for O(log N) block-scoped lookups instead of json_extract across the
-    // full table. block_id is populated on insert by append_local_op_in_tx
-    // and the remote ingest using OpPayload::block_id() / JSON extraction.
     check_block_id_shape(draft.block_id.as_str())?;
-    // Normalize to uppercase — BlockId serializes uppercase, but the draft
-    // table stores the raw string that may differ in case.
-    let bid_upper = draft.block_id.as_str().to_ascii_uppercase();
-    // A NULL anchor device (legacy/backfilled draft) is treated as the
-    // recovering device's seq space.
-    let anchor_device = draft.draft_anchor_device.as_deref().unwrap_or(device_id);
-    let row: i64 = sqlx::query_scalar!(
-        "SELECT COUNT(*) FROM op_log \
-         WHERE block_id = ?1 \
-         AND op_type IN ('edit_block', 'create_block') \
-         AND device_id = ?2 \
-         AND seq > ?3",
-        bid_upper,
-        anchor_device,
-        draft.draft_anchor_seq
-    )
-    .fetch_one(pool)
-    .await?;
-    let matching_ops = row;
-
-    if matching_ops == 0 {
-        write_back_unflushed_draft(pool, device_id, materializer, draft).await?;
-        Ok(true)
-    } else {
-        Ok(false)
-    }
-}
-
-/// Write an unflushed draft back as a real edit: the synthetic `edit_block`
-/// op and the `blocks.content` update land in one IMMEDIATE transaction, and
-/// the op is then dispatched so the engine observes the recovered text.
-async fn write_back_unflushed_draft(
-    pool: &SqlitePool,
-    device_id: &str,
-    materializer: &agaric_engine::materializer::Materializer,
-    draft: &agaric_engine::draft::Draft,
-) -> Result<(), AppError> {
-    // Never append an over-cap op. `edit_block_inner` and the flush
-    // paths reject this content, so recovery must not smuggle it into the
-    // op log and on to peers. This LOSES that text, deliberately. The
-    // `block_drafts` row stays, but nothing reads one back. `Err`, not
-    // `Ok(false)`, because the caller deletes the row on either `Ok`.
-    if draft.content.len() > agaric_engine::block_ops::MAX_CONTENT_LENGTH {
-        return Err(AppError::validation(format!(
-            "draft content {} exceeds maximum {}",
-            draft.content.len(),
-            agaric_engine::block_ops::MAX_CONTENT_LENGTH,
-        )));
-    }
-
-    // Draft was NOT flushed — recover it.
     let prev_edit = find_prev_edit(pool, draft.block_id.as_str(), device_id).await?;
 
-    let op = OpPayload::EditBlock(EditBlockPayload {
-        block_id: BlockId::from_trusted(draft.block_id.as_str()),
-        to_text: draft.content.clone(),
-        prev_edit,
-        prior_text: None,
-    });
-
-    // Use a single IMMEDIATE transaction to atomically write the
-    // synthetic op AND update blocks.content — same pattern as
-    // commands::edit_block_inner. The direct content UPDATE keeps SQL
-    // consistent with op_log even if the engine dispatch below fails.
+    // The synthetic op and the `blocks.content` update land in one IMMEDIATE
+    // transaction — same pattern as commands::edit_block_inner. The direct
+    // content UPDATE keeps SQL consistent with op_log even if the engine
+    // dispatch below fails.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "draft_recovery").await?;
-    let record = append_local_op_in_tx(&mut tx, device_id, op, agaric_store::db::now_ms()).await?;
-    // The direct content UPDATE lives behind the
-    // `blocks`-owning engine crate (`set_block_content` — unguarded
-    // `UPDATE blocks SET content = ? WHERE id = ?`, byte-identical SQL).
-    agaric_engine::block_ops::set_block_content(&mut tx, draft.block_id.as_str(), &draft.content)
-        .await?;
+    let written = agaric_engine::draft::write_draft_in_tx(
+        &mut tx,
+        materializer.loro_state(),
+        device_id,
+        draft,
+        (prev_edit, None),
+    )
+    .await?;
+    let record = match written {
+        DraftWrite::Superseded => {
+            tx.commit().await?;
+            return Ok(false);
+        }
+        // Never append an over-cap op. `edit_block_inner` and the flush
+        // paths reject this content, so recovery must not smuggle it into the
+        // op log and on to peers. This LOSES that text, deliberately. The
+        // `block_drafts` row stays, but nothing reads one back. `Err`, not
+        // `Ok(false)`, because the caller deletes the row on either `Ok`.
+        DraftWrite::Oversized(len) => {
+            return Err(AppError::validation(format!(
+                "draft content {len} exceeds maximum {}",
+                agaric_engine::block_ops::MAX_CONTENT_LENGTH,
+            )));
+        }
+        DraftWrite::Written { record, to_text } => {
+            agaric_engine::block_ops::set_block_content(&mut tx, draft.block_id.as_str(), &to_text)
+                .await?;
+            record
+        }
+    };
     tx.commit().await?;
 
     // Dispatch the synthetic record to the materializer as a
@@ -240,7 +164,7 @@ async fn write_back_unflushed_draft(
     }
 
     tracing::info!(block_id = %draft.block_id, "recovered unflushed draft");
-    Ok(())
+    Ok(true)
 }
 
 /// Find the most recent edit head for a given block using DAG-based resolution.

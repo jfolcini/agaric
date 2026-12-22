@@ -7506,9 +7506,15 @@ async fn save_and_flush_draft() {
     .unwrap();
 
     // Save a draft
-    draft::save_draft(&pool, DEV, "01HZ000000000000000000DRF01", "draft content")
-        .await
-        .unwrap();
+    draft::save_draft(
+        &pool,
+        DEV,
+        "01HZ000000000000000000DRF01",
+        "draft content",
+        None,
+    )
+    .await
+    .unwrap();
 
     // Verify it persists
     let d = draft::get_draft(&pool, "01HZ000000000000000000DRF01")
@@ -7563,9 +7569,15 @@ async fn delete_draft_removes_entry() {
     .unwrap();
 
     // Save a draft
-    draft::save_draft(&pool, DEV, "01HZ000000000000000000DRF02", "to be deleted")
-        .await
-        .unwrap();
+    draft::save_draft(
+        &pool,
+        DEV,
+        "01HZ000000000000000000DRF02",
+        "to be deleted",
+        None,
+    )
+    .await
+    .unwrap();
 
     // Verify it exists
     assert!(
@@ -7614,12 +7626,24 @@ async fn list_drafts_returns_all_drafts() {
     }
 
     // Save two drafts
-    draft::save_draft(&pool, DEV, "01HZ000000000000000000DRF03", "content one")
-        .await
-        .unwrap();
-    draft::save_draft(&pool, DEV, "01HZ000000000000000000DRF04", "content two")
-        .await
-        .unwrap();
+    draft::save_draft(
+        &pool,
+        DEV,
+        "01HZ000000000000000000DRF03",
+        "content one",
+        None,
+    )
+    .await
+    .unwrap();
+    draft::save_draft(
+        &pool,
+        DEV,
+        "01HZ000000000000000000DRF04",
+        "content two",
+        None,
+    )
+    .await
+    .unwrap();
 
     let result = list_drafts_inner(&pool).await.unwrap();
     assert_eq!(result.len(), 2, "should return both drafts");
@@ -7682,7 +7706,7 @@ async fn flush_all_drafts_writes_one_op_log_row_per_draft() {
 
     // Seed three drafts.
     for (i, id) in block_ids.iter().enumerate() {
-        draft::save_draft(&pool, DEV, id, &format!("flushed-content-{i}"))
+        draft::save_draft(&pool, DEV, id, &format!("flushed-content-{i}"), None)
             .await
             .unwrap();
     }
@@ -7763,10 +7787,10 @@ async fn flush_all_drafts_skips_oversized_draft_and_flushes_the_rest_3262() {
     }
 
     // Two healthy drafts via the public API.
-    draft::save_draft(&pool, DEV, valid_a, "valid content A")
+    draft::save_draft(&pool, DEV, valid_a, "valid content A", None)
         .await
         .unwrap();
-    draft::save_draft(&pool, DEV, valid_b, "valid content B")
+    draft::save_draft(&pool, DEV, valid_b, "valid content B", None)
         .await
         .unwrap();
 

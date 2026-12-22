@@ -346,7 +346,7 @@ test.describe('a reload of the open page keeps its editor and rows (#6533) @edit
     // The recorder does see draft traffic: the autosave's own debounce saves this one.
     await expect
       .poll(() => getInvokeCalls(page, 'save_draft'))
-      .toEqual([{ blockId: GS3, content: 'status:: kept' }])
+      .toEqual([{ blockId: GS3, content: 'status:: kept', baseText: GS3_TEXT }])
     expect(await getInvokeCalls(page, 'flush_draft')).toEqual([])
   })
 
@@ -614,5 +614,28 @@ test.describe('a dirty editor’s save keeps the peer’s edit a reload brought 
 
     await expect.poll(() => storedContent(page, GS3)).toBe(`${PEER_TEXT}!`)
     await expect(page.locator(`li[data-block-id="${GS3}"]`)).toContainText(`${PEER_TEXT}!`)
+  })
+
+  // The draft row is the only save of a `key:: value` line, which the idle commit leaves to
+  // blur. Hiding the page saves the row at once, and the app writes every row back as it opens.
+  test('a draft written back when the app next opens keeps the peer’s edit', async ({ page }) => {
+    const draftedBlocks = async () =>
+      (await ipc<{ block_id: string }[]>(page, 'list_drafts', {})).map((row) => row.block_id)
+    await focusBlockById(page, GS3)
+    await delayPageLoads(page, 0)
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('status:: kept')
+    await ipc(page, 'edit_block', { blockId: GS3, toText: PEER_TEXT })
+    await emitMockEvent(page, 'sync:complete', syncComplete([PAGE_GS]))
+    await expect.poll(() => loadsSettled(page, PAGE_GS)).toBe(1)
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    await expect.poll(draftedBlocks).toEqual([GS3])
+
+    await waitForBoot(page)
+
+    await expect(
+      page.getByLabel('Notifications alt+T').getByText('Recovered 1 unsaved draft'),
+    ).toBeVisible()
+    expect(await storedContent(page, GS3)).toBe(`${PEER_TEXT}\nstatus:: kept`)
   })
 })
