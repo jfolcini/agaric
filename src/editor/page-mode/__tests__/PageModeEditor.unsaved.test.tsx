@@ -159,6 +159,93 @@ describe('PageModeEditor: text a save could not write', () => {
     expect(backendText(first)).toBe('first')
   })
 
+  it('stays unsaved when block mode’s save of it failed, though this page saves', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const [first = ''] = ids
+    const { container, handle, store } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    await act(async () => {
+      await store.getState().edit(first, 'first typed', { baseText: 'first' })
+    })
+    backend()
+
+    typeAt(editor, 1, 6, ' more')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(backendText(ids[1] ?? '')).toBe('second more')
+    expect(unsavedEdit(first)).toMatchObject({ content: 'first typed' })
+    expect(await drafts()).toEqual([
+      { block_id: first, content: 'first typed', base_text: 'first' },
+    ])
+  })
+
+  it('stays unsaved when block mode’s save of it failed after this page had saved it', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const [first = '', second = ''] = ids
+    const { container, handle, store } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    // The first block's text lands; the save still ends in an error, at the second block's delete.
+    backend('delete_block', 'delete_blocks_by_ids')
+    act(() => {
+      const from = editor.state.doc.child(0).nodeSize
+      editor.commands.deleteRange({ from, to: from + editor.state.doc.child(1).nodeSize })
+    })
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(backendText(first)).toBe('first typed')
+    expect(backendText(second)).toBe('second')
+    backend('edit_block')
+    await act(async () => {
+      await store.getState().edit(first, 'first typed again', { baseText: 'first typed' })
+    })
+
+    backend()
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(unsavedEdit(first)).toMatchObject({ content: 'first typed again' })
+  })
+
+  it('stays unsaved when block mode’s save of it failed after the person took this page’s text back', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const [first = ''] = ids
+    const { container, handle, store } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    act(() => {
+      editor.commands.deleteRange({ from: posIn(editor, 0, 5), to: posIn(editor, 0, 11) })
+    })
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(unsavedEdit(first)).toBeUndefined()
+    await act(async () => {
+      await store.getState().edit(first, 'first again', { baseText: 'first' })
+    })
+
+    backend()
+    typeAt(editor, 1, 6, ' more')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(unsavedEdit(first)).toMatchObject({ content: 'first again' })
+  })
+
   it('stays unsaved on another page when this page saves', async () => {
     const { ids: elsewhere } = seedPage(['elsewhere'], 'Another page')
     const [other = ''] = elsewhere
