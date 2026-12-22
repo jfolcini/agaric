@@ -19,3 +19,9 @@ Shown red with `just falsify <file> <old> <new> -- npx vitest run <test>`:
 Two mutants showed code that did nothing, which went: `preventScroll` after the scroll, and a separate case for a result that is a section.
 
 The palette was the page's first `[cmdk-input]` for the e2e specs; on Settings it no longer is, so the specs that open it from there look in its dialog.
+
+The independent review had three findings, all fixed:
+
+- The word split left out `\p{M}`, which only the manual-stage hook `unanchored-content-regex` sees, so a local commit passes and CI's `lint` fails.
+- Everyday words such as "Dunkelmodus", "Schriftart", "Update" and "restore" found nothing. The words were added; the matching rule stays.
+- The rail stays pinned under its results, so a list longer than the window could not be scrolled to its end. On a desktop the list scrolls by itself.

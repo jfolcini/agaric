@@ -236,7 +236,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
 
 function wordsOf(text: string): string[] {
   return foldForSearch(text)
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
     .filter((word) => word !== '')
 }
 

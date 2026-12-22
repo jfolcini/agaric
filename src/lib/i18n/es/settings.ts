@@ -384,7 +384,7 @@ export const settings: Record<string, string> = {
   'settings.search.import': 'importar importación',
   'settings.search.export': 'exportar exportación descargar zip',
   'settings.search.mirror': 'espejo markdown archivos',
-  'settings.search.snapshot': 'copia de seguridad respaldo backup',
+  'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.history': 'historial versiones deshacer',
   'settings.search.reportBug': 'comentarios problema error fallo',
   'settings.search.welcomeTour': 'ayuda introducción tutorial',

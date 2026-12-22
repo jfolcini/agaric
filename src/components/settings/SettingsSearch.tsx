@@ -51,8 +51,12 @@ export function SettingsSearch({
             {t('settings.search.empty', { query: typed })}
           </output>
         )}
+        {/* A desktop's rail is pinned, so a list longer than the window scrolls by itself. */}
         {found.length > 0 && (
-          <CommandList label={t('settings.search.label')} className="max-h-none">
+          <CommandList
+            label={t('settings.search.label')}
+            className="max-h-none md:max-h-[calc(100dvh-10rem)]"
+          >
             {found.map((entry) => {
               const section = SETTINGS_TAB_LABEL_KEYS[entry.tab]
               return (

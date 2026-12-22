@@ -383,6 +383,21 @@ test.describe('Finding a setting @settings', () => {
     )
   })
 
+  test('the last of many results is a scroll of the list away', async ({ page }) => {
+    // Tall enough for the rail to be pinned, so the page's own scroll does not move it.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openSettingsTab(page, 'Data')
+    await page.getByRole('combobox', { name: 'Find a setting' }).fill('a')
+    const list = page.getByRole('listbox', { name: 'Find a setting' })
+    const last = list.getByRole('option').last()
+    await expect(last).not.toBeInViewport()
+    await expect(list).toBeInViewport({ ratio: 1 })
+
+    await list.hover()
+    await page.mouse.wheel(0, 2000)
+    await expect(last).toBeInViewport({ ratio: 1 })
+  })
+
   test('names what it did not find, and Clear brings the sections back', async ({ page }) => {
     await page.getByRole('combobox', { name: 'Find a setting' }).fill('fnt')
     await expect(page.getByText('No setting called “fnt”.')).toBeVisible()

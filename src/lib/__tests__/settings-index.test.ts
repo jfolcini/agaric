@@ -25,6 +25,19 @@ describe('searchSettings', () => {
     },
   )
 
+  it.each([
+    ['en', 'restore', 'data.snapshotLabel'],
+    ['en', 'startup', 'settings.autostart.label'],
+    ['de', 'Dunkelmodus', 'settings.themeLabel'],
+    ['de', 'dunkles Design', 'settings.themeLabel'],
+    ['de', 'Schriftart', 'settings.fontSizeLabel'],
+    ['de', 'Update', 'help.updateTitle'],
+    ['de', 'Wochenbeginn', 'settings.weekStartLabel'],
+  ] as const)('in %s, "%s" finds %s', async (locale, query, labelKey) => {
+    await setLocale(locale)
+    expect(found(query)).toContain(labelKey)
+  })
+
   it('needs every typed word, from the name or the everyday words, whatever its case', () => {
     expect(found('FONT size')).toEqual(['settings.fontSizeLabel'])
     expect(found('font daily')).toEqual([])

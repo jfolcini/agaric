@@ -609,7 +609,7 @@ export const settings: Record<string, string> = {
   // separated by spaces. The key's last part names the setting. Do not translate word by word:
   // write what a person would type to find it, leaving out words already in the setting's name.
   'settings.search.language': 'locale translation',
-  'settings.search.startup': 'start launch boot login autostart',
+  'settings.search.startup': 'start launch boot login autostart startup',
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
@@ -632,7 +632,7 @@ export const settings: Record<string, string> = {
   'settings.search.import': 'import',
   'settings.search.export': 'export download zip',
   'settings.search.mirror': 'mirror markdown files',
-  'settings.search.snapshot': 'backup copy',
+  'settings.search.snapshot': 'backup copy restore',
   'settings.search.history': 'history versions undo',
   'settings.search.reportBug': 'feedback problem error crash',
   'settings.search.welcomeTour': 'help introduction tutorial',
