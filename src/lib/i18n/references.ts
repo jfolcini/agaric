@@ -350,12 +350,12 @@ export const references: Record<string, string> = {
 
   // Translators: A tag's own page (opened by clicking a tag): sections listing the pages and the
   // blocks that carry the tag. Section headings, a block list's aria-label ({{title}} = page
-  // title), empty states, error.
+  // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
+  // it is typed in a note, like "#book"), error.
   'taggedItems.pages': 'Pages',
   'taggedItems.blocks': 'Blocks',
   'taggedItems.blocksIn': 'Blocks in {{title}}',
-  'taggedItems.noPages': 'No pages have this tag.',
-  'taggedItems.noBlocks': 'No blocks have this tag.',
+  'taggedItems.nothing': 'Nothing has this tag yet. Write {{tag}} in a note to use it.',
   'taggedItems.loadFailed': 'Failed to load what this tag is on.',
 
   // Translators: A tag's own page, an expanded block: shown when it has no child blocks, or when
@@ -369,11 +369,10 @@ export const references: Record<string, string> = {
   'taggedItems.searchUnder': 'Search everything under #{{name}}',
 
   // Translators: A tag's own page: the section holding the notes written on the tag (the blocks of
-  // its page "Tag/<name>"). Section heading, the hint and the button shown before any note exists,
-  // error toasts.
+  // its page "Tag/<name>"). Section heading, the one-line button shown before any note exists, error
+  // toasts.
   'tagNotes.title': 'Notes',
-  'tagNotes.empty': 'Nothing is written on this tag yet.',
-  'tagNotes.add': 'Add notes',
+  'tagNotes.add': 'Add notes about this tag',
   'tagNotes.createFailed': 'Failed to start the notes of this tag',
   'tagNotes.loadFailed': 'Failed to load the notes of this tag',
 

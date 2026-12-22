@@ -18,7 +18,7 @@ import {
 
 /**
  * #6755, mock lane: a tag names the properties its blocks should have. Added
- * on the tag's page under "Properties for tagged blocks", a key is an empty
+ * on the tag's page, in "Fields and bulk edit", a key is an empty
  * row under "From #work" in the drawer of a block tagged `work`, written once
  * filled, the caret then in the next one; "Set on tagged blocks" sets a value on every block tagged `work`
  * that lacks it, and the toast's Undo takes the whole set back. Its two boxes
@@ -45,12 +45,19 @@ async function openBlockDrawer(page: Page, blockId: string): Promise<Locator> {
   return sheet
 }
 
-/** Open `work`'s page and offer `effort` to its blocks. */
-async function offerEffortOnWork(page: Page): Promise<Locator> {
+/** Open `work`'s page and its closed *Fields and bulk edit*. */
+async function openFieldsOfWork(page: Page): Promise<Locator> {
   await navigateToView(page, 'Tags')
   await page.getByTestId('tag-item-work').click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('work')
-  const section = page.getByTestId('tag-properties')
+  const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
+  await section.getByRole('button', { name: 'Expand Fields and bulk edit', exact: true }).click()
+  return section
+}
+
+/** Open `work`'s page and offer `effort` to its blocks. */
+async function offerEffortOnWork(page: Page): Promise<Locator> {
+  const section = await openFieldsOfWork(page)
   await section.getByRole('button', { name: 'Add property', exact: true }).click()
   await activePopover(page)
     .getByRole('button', { name: /^Effort/ })
@@ -84,6 +91,25 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('A tag names the properties of its blocks @pages @editor', () => {
+  test('the section stays as it was left, on every tag', async ({ page }) => {
+    await openFieldsOfWork(page)
+    await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeVisible()
+
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-idea').click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('idea')
+    await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Collapse Fields and bulk edit', exact: true }).click()
+
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-work').click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('work')
+    await expect(
+      page.getByRole('button', { name: 'Expand Fields and bulk edit', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add property', exact: true })).toHaveCount(0)
+  })
+
   test('a key the tag offers is an empty row in a tagged block, kept once filled', async ({
     page,
   }) => {
@@ -107,9 +133,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
   test('properties created on the tag are its fields, and Tab goes from one to the next', async ({
     page,
   }) => {
-    await navigateToView(page, 'Tags')
-    await page.getByTestId('tag-item-work').click()
-    const section = page.getByTestId('tag-properties')
+    const section = await openFieldsOfWork(page)
     for (const key of ['shelf', 'isbn']) {
       await section.getByRole('button', { name: 'Add property', exact: true }).click()
       const picker = activePopover(page)
