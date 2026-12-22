@@ -307,6 +307,7 @@ export const references: Record<string, string> = {
   'search.filterCategory.priority': 'Prioridad',
   'search.filterCategory.due': 'Fecha de vencimiento',
   'search.filterCategory.scheduled': 'Fecha programada',
+  'search.filterCategory.lastEdited': 'Última edición',
   'search.filterCategory.prop': 'Propiedad',
   'search.filterCategoryTip': 'Escribe `tag:` o `path:` directamente para saltarte este menú',
   'search.removeFilter': 'Quitar el filtro {{token}}',
@@ -321,6 +322,8 @@ export const references: Record<string, string> = {
   'searchQuery.dateExpectedAfterOperator':
     "se esperaba YYYY-MM-DD tras '{{op}}', pero se ha recibido '{{rest}}'",
   'searchQuery.unknownDate': "fecha desconocida: '{{value}}'",
+  'searchQuery.unknownEdited':
+    "valor desconocido: '{{value}}'; usa today, this-week, this-month, older, un número de días (7d) o una fecha (2026-01-31, >=2026-01-01)",
   'searchQuery.propKeyValueRequired': '{{prefix}}: se necesita key=value',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: se esperaba 'key=value'",
   'searchQuery.propKeyEmpty': '{{prefix}}: la clave no puede estar vacía',
@@ -355,6 +358,8 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateOpLabel': 'Operador de comparación',
   'search.filterHelper.dateValueLabel': 'Fecha',
   'search.filterHelper.dateInvalid': 'Introduce una fecha válida (YYYY-MM-DD)',
+  'search.filterHelper.daysValueLabel': 'Número de días',
+  'search.filterHelper.daysInvalid': 'Introduce un número entero de días, desde 1',
   'search.filterHelper.propKeyLabel': 'Clave de propiedad',
   'search.filterHelper.propKeyPlaceholder': 'área',
   'search.filterHelper.propValueLabel': 'Valor de propiedad',
@@ -568,6 +573,8 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.due':
     'Rango con nombre (today, this-week, overdue, …), fecha ISO o comparación (>=2026-01-01).',
   'search.help.filter.cell.scheduled': 'Igual que due:, pero sobre scheduled_date.',
+  'search.help.filter.cell.edited':
+    'Último cambio del propio bloque: today, this-week, this-month (las últimas 24 horas, 7 y 30 días, no la semana ni el mes del calendario), older (antes de eso), 7d, fecha ISO o comparación (>=2026-01-01).',
   'search.help.filter.cell.prop':
     'El bloque tiene la propiedad KEY con el valor VALUE. Valor vacío = solo comprueba que exista la clave.',
   'search.help.filter.cell.notProp': 'El bloque NO tiene esa propiedad/valor.',

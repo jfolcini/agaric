@@ -74,4 +74,7 @@ export const errors: Record<string, string> = {
     'Cette propriété est intégrée, elle ne peut donc pas être modifiée.',
   'errorCode.unacknowledgedPropertyLoss':
     'Les valeurs ont changé depuis l’aperçu. Affichez de nouveau l’aperçu avant de confirmer.',
+  'errorCode.moveUnderItself': 'Un bloc ne peut pas aller dans une page qui se trouve sous lui.',
+  'errorCode.moveTooDeep':
+    'Les blocs seraient imbriqués trop profondément\u00A0; rien n’a été déplacé.',
 }

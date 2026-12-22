@@ -21,6 +21,9 @@ export function blockRow(page: Page, blockId: string): Locator {
   return page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
 }
 
+/** The menu of task states at a checkbox. */
+export const stateMenu = (page: Page): Locator => page.getByRole('dialog', { name: 'Task state' })
+
 /** The Pages list row for the page titled `title`. */
 export function pageRow(page: Page, title: string): Locator {
   return page

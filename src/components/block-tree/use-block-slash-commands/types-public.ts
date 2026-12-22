@@ -35,6 +35,8 @@ export interface UseBlockSlashCommandsParams {
   openVoiceNoteRecorder: (blockId: string) => void
   /** Open the *New meeting* dialog, linking the meeting from `blockId` (#5364). */
   openMeetingDialog: (blockId: string) => void
+  /** Open *Move to page…* for a block. */
+  openMoveToPage: (blockId: string) => void
 }
 
 export interface UseBlockSlashCommandsReturn {

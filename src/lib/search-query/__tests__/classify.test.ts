@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { i18n } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { classify, parse } from '@/lib/search-query/classify'
 import { ensureRegistered } from '@/lib/search-query/register'
 import type { RawToken } from '@/lib/search-query/tokenize'
@@ -456,6 +456,44 @@ describe('classify / parse', () => {
         throw new Error(`expected invalid token for '${query}'`)
       }
     }
+  })
+
+  it.each([
+    ['today', { type: 'Rolling', days: 1 }],
+    ['this-week', { type: 'Rolling', days: 7 }],
+    ['this-month', { type: 'Rolling', days: 30 }],
+    ['older', { type: 'OlderThan', days: 30 }],
+    ['7d', { type: 'Rolling', days: 7 }],
+    ['>=2026-12-01', { type: 'Range', end: '9999-12-31T23:59:59.999Z' }],
+  ])('recognises edited:%s', (raw, value) => {
+    expect(parse(`edited:${raw}`).filters).toMatchObject([{ kind: 'edited', raw, value }])
+  })
+
+  it.each(['soon', '0d', '2026-13-01'])('edited:%s is a red chip naming the forms', (value) => {
+    expect(parse(`edited:${value}`).filters).toMatchObject([
+      {
+        kind: 'invalid',
+        source: `edited:${value}`,
+        error: `InvalidDateFilter: ${t('searchQuery.unknownEdited', { value })}`,
+      },
+    ])
+  })
+
+  it('edited: alone asks for its value', () => {
+    expect(parse('edited:').filters).toMatchObject([
+      { kind: 'invalid', error: 'edited: value required' },
+    ])
+  })
+
+  it('two edited: in one group: the earlier one is flagged, one per side of an OR is not', () => {
+    expect(parse('edited:today edited:7d').filters).toMatchObject([
+      { kind: 'invalid', source: 'edited:today', error: expect.stringContaining('last edited:') },
+      { kind: 'edited', raw: '7d' },
+    ])
+    expect(parse('edited:today OR edited:older').filters.map((f) => f.kind)).toEqual([
+      'edited',
+      'edited',
+    ])
   })
 
   it('recognises prop:key=value tokens', () => {

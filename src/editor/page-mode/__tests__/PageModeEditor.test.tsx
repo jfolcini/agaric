@@ -1746,7 +1746,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     const editor = await editorIn(container)
 
     expect((await checkbox(container, ids[0] as string)).getAttribute('aria-label')).toBe(
-      t('block.taskCycle', { state: 'TODO' }),
+      t('block.taskComplete', { state: 'TODO' }),
     )
     expect(
       (await checkbox(container, ids[2] as string)).querySelector(
@@ -1764,7 +1764,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     })
   })
 
-  it('a click cycles the state through the command, and the backend holds it', async () => {
+  it('a click ticks the task through the command, and the backend holds it', async () => {
     const { pageId, ids } = seedPage(['buy milk'])
     dispatch('set_todo_state', { blockId: ids[0], state: 'TODO' })
     const { container } = renderPageMode(pageId)
@@ -1775,11 +1775,11 @@ describe('PageModeEditor tasks (#5743)', () => {
     })
 
     await waitFor(() => {
-      expect(backendState(ids[0] as string)).toBe('DOING')
+      expect(backendState(ids[0] as string)).toBe('DONE')
     })
     await waitFor(async () => {
       expect((await checkbox(container, ids[0] as string)).getAttribute('aria-label')).toBe(
-        t('block.taskCycle', { state: 'DOING' }),
+        t('block.taskReopen', { state: 'DONE' }),
       )
     })
     expect(docTexts(editor)).toEqual(['buy milk'])
@@ -1804,7 +1804,7 @@ describe('PageModeEditor tasks (#5743)', () => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.setTaskStateFailed'))
     })
     expect((await checkbox(container, ids[0] as string)).getAttribute('aria-label')).toBe(
-      t('block.taskCycle', { state: 'TODO' }),
+      t('block.taskComplete', { state: 'TODO' }),
     )
     expect(backendState(ids[0] as string)).toBe('TODO')
   })
@@ -2015,10 +2015,10 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(blockIdOf(editor.state.doc.child(2))).toBe(ids[1])
     const added = blockIdOf(editor.state.doc.child(1)) as string
     expect((await checkbox(container, ids[1] as string)).getAttribute('aria-label')).toBe(
-      t('block.taskCycle', { state: 'DONE' }),
+      t('block.taskReopen', { state: 'DONE' }),
     )
     expect((await checkbox(container, added)).getAttribute('aria-label')).toBe(
-      t('block.taskCycle', { state: 'TODO' }),
+      t('block.taskComplete', { state: 'TODO' }),
     )
     expect(container.querySelectorAll('[data-testid="task-marker"]')).toHaveLength(2)
     expect(liveControls(editor)).toBe(2)
@@ -3116,7 +3116,7 @@ describe('PageModeEditor properties (#5743)', () => {
         container
           .querySelector(`[data-page-block-id="${next}"] [data-testid="task-marker"]`)
           ?.getAttribute('aria-label'),
-      ).toBe(t('block.taskCycle', { state: 'TODO' }))
+      ).toBe(t('block.taskComplete', { state: 'TODO' }))
     })
     expect(
       container
@@ -3694,7 +3694,7 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
     expect(liveControls(editor)).toBe(0)
     const box = blockEl(container, ids[2]).querySelector('.page-block-controls') as HTMLElement
     expect(box.getAttribute('role')).toBe('img')
-    expect(box.getAttribute('aria-label')).toBe(t('block.todoCycleTip', { state: 'TODO' }))
+    expect(box.getAttribute('aria-label')).toBe(t('block.taskComplete', { state: 'TODO' }))
     expect(
       blockEl(container, ids[2]).querySelector('.page-block-metadata')?.childElementCount,
     ).toBe(0)
@@ -3705,7 +3705,7 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
     report(io, blockEl(container, ids[2]), true)
     await waitFor(() => {
       expect(inBlock(container, ids[2], MARKER)?.getAttribute('aria-label')).toBe(
-        t('block.taskCycle', { state: 'TODO' }),
+        t('block.taskComplete', { state: 'TODO' }),
       )
     })
     expect(inBlock(container, ids[2], BADGE)).not.toBeNull()
@@ -3746,7 +3746,7 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
     })
     await waitFor(() => {
       expect(inBlock(container, ids[1] as string, MARKER)?.getAttribute('aria-label')).toBe(
-        t('block.taskCycle', { state: 'TODO' }),
+        t('block.taskComplete', { state: 'TODO' }),
       )
     })
   })
@@ -3764,7 +3764,7 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
         blockEl(container, ids[2])
           .querySelector('.page-block-controls')
           ?.getAttribute('aria-label'),
-      ).toBe(t('block.todoCycleTip', { state: 'DONE' }))
+      ).toBe(t('block.taskReopen', { state: 'DONE' }))
     })
     expect(blockEl(container, ids[2]).getAttribute('data-todo-state')).toBe('DONE')
 
@@ -3797,7 +3797,7 @@ describe('PageModeEditor mounts a block’s controls as it nears the viewport (#
       if (found === null) throw new Error('no checkbox box yet')
       return found
     })
-    expect(box.getAttribute('aria-label')).toBe(t('block.todoCycleTip', { state: 'DONE' }))
+    expect(box.getAttribute('aria-label')).toBe(t('block.taskReopen', { state: 'DONE' }))
     const row = inBlock(container, ids[1] as string, '.page-block-metadata') as HTMLElement
     expect(row.childElementCount).toBe(0)
     expect(row.hasAttribute('data-priority')).toBe(true)
@@ -4830,7 +4830,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
       expect(backendRow(ids[1] as string).todo_state).toBe('DOING')
     })
     expect((await checkboxIn(container, ids[1] as string)).getAttribute('aria-label')).toBe(
-      t('block.taskCycle', { state: 'DOING' }),
+      t('block.taskComplete', { state: 'DOING' }),
     )
     expect(backendRow(ids[0] as string).todo_state).toBeNull()
 

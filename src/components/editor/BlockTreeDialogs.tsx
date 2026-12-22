@@ -10,7 +10,7 @@
  */
 import type { Dispatch, SetStateAction } from 'react'
 import type React from 'react'
-import { lazy, Suspense } from 'react'
+import { type ComponentProps, lazy, Suspense } from 'react'
 
 const QueryBuilderModal = lazy(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({
@@ -30,6 +30,11 @@ const VoiceNoteDialog = lazy(() =>
 const MeetingDialog = lazy(() =>
   import('@/components/attachments/MeetingDialog').then((m) => ({
     default: m.MeetingDialog,
+  })),
+)
+const MoveToPageDialog = lazy(() =>
+  import('@/components/block-tree/MoveToPageDialog').then((m) => ({
+    default: m.MoveToPageDialog,
   })),
 )
 const BlockHistorySheet = lazy(() =>
@@ -57,6 +62,8 @@ interface BlockTreeDialogsProps {
   setMeetingBlockId?: Dispatch<SetStateAction<string | null>>
   /** Reload the blocks once a meeting's link is written into one. */
   onMeetingCreated?: () => void
+  /** What *Move to page…* asks with while it is open; a tree without it leaves this out. */
+  moveToPage?: ComponentProps<typeof MoveToPageDialog> | null
   historyBlockId: string | null
   setHistoryBlockId: Dispatch<SetStateAction<string | null>>
   propertyDrawerBlockId: string | null
@@ -77,6 +84,7 @@ export function BlockTreeDialogs({
   meetingBlockId,
   setMeetingBlockId,
   onMeetingCreated,
+  moveToPage,
   historyBlockId,
   setHistoryBlockId,
   propertyDrawerBlockId,
@@ -122,6 +130,12 @@ export function BlockTreeDialogs({
             onClose={() => setMeetingBlockId?.(null)}
             onCreated={() => onMeetingCreated?.()}
           />
+        </Suspense>
+      )}
+
+      {moveToPage && (
+        <Suspense fallback={null}>
+          <MoveToPageDialog {...moveToPage} />
         </Suspense>
       )}
 

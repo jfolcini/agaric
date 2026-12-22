@@ -147,4 +147,6 @@ export const errors: Record<string, string> = {
   'errorCode.builtinPropertyLocked': 'This property is built in, so it cannot be changed.',
   'errorCode.unacknowledgedPropertyLoss':
     'The values changed since the preview. Preview again before you confirm.',
+  'errorCode.moveUnderItself': "A block can't move into a page that lies under it.",
+  'errorCode.moveTooDeep': 'That would nest the blocks too deep, so nothing moved.',
 }

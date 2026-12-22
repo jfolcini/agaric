@@ -534,7 +534,7 @@ pub async fn nearest_tombstoned_ancestor(
 /// **It returns the boolean only — NOT a rejection.** The two callers reject
 /// differently and that difference is intentional, so each keeps its own
 /// handling:
-/// * `move_block_inner` → `Err(AppError::validation("cycle detected"))`
+/// * `move_block_inner` → `Err` with `ValidationCode::MoveUnderItself`
 ///   (a user-driven command must surface the error).
 /// * `apply_move_block_sql_only` → no-op-warn + `Ok(())` (the sync-replay
 ///   fallback must not wedge inbound sync on a self-evidently invalid op).

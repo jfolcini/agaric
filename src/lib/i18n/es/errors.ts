@@ -79,4 +79,7 @@ export const errors: Record<string, string> = {
   'errorCode.builtinPropertyLocked': 'Esta propiedad es predefinida, así que no se puede cambiar.',
   'errorCode.unacknowledgedPropertyLoss':
     'Los valores han cambiado desde la vista previa. Vuelve a verla antes de confirmar.',
+  'errorCode.moveUnderItself': 'Un bloque no puede moverse a una página que está debajo de él.',
+  'errorCode.moveTooDeep':
+    'Los bloques quedarían anidados a demasiada profundidad, así que no se ha movido nada.',
 }

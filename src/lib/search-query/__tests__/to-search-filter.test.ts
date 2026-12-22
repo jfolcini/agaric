@@ -152,6 +152,12 @@ describe('astToFilterProjection —  (metadata)', () => {
     expect(p.dueFilter).toEqual({ kind: 'named', name: 'this-week' })
   })
 
+  it('projects edited: into lastEdited, and nothing when it is absent or invalid', () => {
+    expect(project('edited:older due:today').lastEdited).toEqual({ type: 'OlderThan', days: 30 })
+    expect(project('due:today').lastEdited).toBeNull()
+    expect(project('edited:soon').lastEdited).toBeNull()
+  })
+
   it('projects prop: tokens into propertyFilters (AND fan-out)', () => {
     const p = project('prop:status=done prop:assignee=me')
     expect(p.propertyFilters).toEqual([

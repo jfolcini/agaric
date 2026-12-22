@@ -92,8 +92,15 @@ void test('green: every check passes and the exit code is 0', () => {
   assert.ok(line(r.out, 'main CI').includes('run 43715117315 on 2eff170'), r.out)
 })
 
-void test('usage: a missing or non-numeric PR number exits 2 without calling the API', () => {
-  for (const args of [[], ['abc'], ['1', '2']]) {
+void test('usage: a missing or malformed argument exits 2 without calling the API', () => {
+  for (const args of [
+    [],
+    ['abc'],
+    ['1', '2'],
+    ['1', '--tested-with'],
+    ['1', '--tested-with', 'main'],
+    ['1', '--other', 'd'.repeat(40)],
+  ]) {
     const r = run(undefined, args)
     assert.equal(r.status, 2, args.join(' '))
     assert.ok(r.err.includes('usage'), r.err)
@@ -296,7 +303,8 @@ void test('main moved onto a PR file: the file is named with the PR that changed
   })
   assertFailsOnly(shared, 'main moved', '1 PR file(s)')
   assert.ok(shared.out.includes(`        ${SHARED}  (#6900, ccccccc)`), shared.out)
-  assert.ok(shared.out.includes('merge main into the branch'), shared.out)
+  assert.ok(shared.out.includes('merge main into the branch and push'), shared.out)
+  assert.ok(shared.out.includes('--tested-with <main sha>'), shared.out)
 })
 
 void test('main moved onto a PR file among large patches: still found, the overlap never fails open', () => {
@@ -427,6 +435,48 @@ void test('main moved: when the tested commit cannot be found it falls back to t
     delete routes[ROUTE.mergeBase]
   })
   assertFailsOnly(none, 'main moved', 'no base')
+})
+
+const TESTED = 'd'.repeat(40)
+const testedWith = (compare) =>
+  run(
+    (routes) => {
+      // Main moved onto a PR file since CI ran; the author tested the merge with main at TESTED.
+      routes[ROUTE.mainFiles].files.push(sharedChange)
+      if (compare) routes[`${R}/compare/${TESTED}...main?per_page=100`] = compare
+      routes[`${R}/commits?sha=main&path=${SHARED}&since=2026-11-15T14:00:00Z&per_page=20`] = [
+        { sha: 'b'.repeat(40), commit: { message: 'fix: a later change (#6901)' } },
+      ]
+    },
+    ['6820', '--tested-with', TESTED],
+  )
+const since = (status, files) => ({
+  status,
+  base_commit: { sha: TESTED, commit: { committer: { date: '2026-11-15T14:00:00Z' } } },
+  files,
+})
+
+void test('--tested-with: an overlap before the tested commit passes and says who tested it', () => {
+  for (const status of ['ahead', 'identical']) {
+    const r = testedWith(since(status, []))
+    assert.equal(r.status, 0, r.out)
+    const l = line(r.out, 'main moved')
+    assert.ok(l.startsWith('ok') && l.includes('ddddddd'), l)
+    assert.ok(l.includes('the author, not CI, tested'), l)
+  }
+})
+
+void test('--tested-with: an overlap since the tested commit fails and names the PR', () => {
+  const r = testedWith(since('ahead', [sharedChange]))
+  assertFailsOnly(r, 'main moved', 'ddddddd')
+  assert.ok(r.out.includes(`        ${SHARED}  (#6901)`), r.out)
+})
+
+void test('--tested-with: a commit that is unknown, or not on main, fails', () => {
+  assertFailsOnly(testedWith(null), 'main moved', 'could not be read')
+  for (const status of ['diverged', 'behind', undefined]) {
+    assertFailsOnly(testedWith(since(status, [])), 'main moved', 'is not a commit on main')
+  }
 })
 
 void test('main CI: a failed newest run fails and is named', () => {
