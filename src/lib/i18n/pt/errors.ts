@@ -68,4 +68,6 @@ export const errors: Record<string, string> = {
   'errorCode.builtinPropertyLocked': 'Esta propriedade é nativa, então não pode ser alterada.',
   'errorCode.unacknowledgedPropertyLoss':
     'Os valores mudaram desde a pré-visualização. Pré-visualize novamente antes de confirmar.',
+  'errorCode.moveUnderItself': 'Um bloco não pode ir para uma página que está abaixo dele.',
+  'errorCode.moveTooDeep': 'Os blocos ficariam aninhados fundo demais, então nada foi movido.',
 }

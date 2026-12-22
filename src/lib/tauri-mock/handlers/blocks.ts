@@ -1233,7 +1233,13 @@ function validateMove(blockId: string, newParentId: string | null): void {
     ancestors.push(up)
     row = blocks.get(up)
   }
-  if (ancestors.includes(blockId)) throw validationRejection('cycle detected')
+  if (ancestors.includes(blockId)) {
+    throw appErrorRejection({
+      kind: 'validation',
+      code: 'MoveUnderItself',
+      message: 'cycle detected',
+    })
+  }
   let subtreeDepth = 0
   for (let level = [blockId]; subtreeDepth < 100; subtreeDepth++) {
     const ids = new Set(level)
@@ -1243,7 +1249,11 @@ function validateMove(blockId: string, newParentId: string | null): void {
     if (level.length === 0) break
   }
   if (ancestors.length + subtreeDepth > MAX_BLOCK_DEPTH) {
-    throw validationRejection(`maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`)
+    throw appErrorRejection({
+      kind: 'validation',
+      code: 'MoveTooDeep',
+      message: `maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`,
+    })
   }
 }
 

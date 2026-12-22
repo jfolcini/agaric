@@ -7,6 +7,7 @@
  *   - emoji picker
  *   - voice-note recorder
  *   - *New meeting* dialog
+ *   - *Move to page…* window
  *
  * Extracted verbatim from BlockTree — a mechanical move with zero
  * behavior change. The dialog MOUNTS themselves render in `<BlockTreeDialogs/>`,
@@ -23,7 +24,8 @@
  * value, the recording) then has no block left to land in.
  *
  * The overlays that DON'T have this problem — the date picker, the template
- * picker, the block context menu, the formatting toolbar, the emoji picker —
+ * picker, the block context menu, the formatting toolbar, the emoji picker, the
+ * *Move to page…* window —
  * are spared by `data-editor-portal` (see `useEditorBlur`): their blur never
  * fires at all, so focus never leaves and the cleanup never runs. The emoji
  * picker needs that: its pick goes into the live editor at the caret, which an
@@ -80,12 +82,16 @@ export interface UseBlockDialogsResult {
   setVoiceNoteBlockId: Dispatch<SetStateAction<string | null>>
   meetingBlockId: string | null
   setMeetingBlockId: Dispatch<SetStateAction<string | null>>
+  /** The blocks *Move to page…* is asking about, or null while it is closed. */
+  movingIds: string[] | null
+  setMovingIds: Dispatch<SetStateAction<string[] | null>>
   handleShowHistory: (blockId: string) => void
   handleShowProperties: (blockId: string) => void
   openQueryBuilder: () => void
   openEmojiPicker: () => void
   openVoiceNoteRecorder: (blockId: string) => void
   openMeetingDialog: (blockId: string) => void
+  openMoveToPage: (ids: string[]) => void
   handleEmojiSelect: (char: string) => void
   handleQuerySave: (expression: string) => Promise<void>
 }
@@ -138,6 +144,8 @@ export function useBlockDialogs({
 
   // ── New meeting: /meeting links a new meeting page from the block. ─
   const [meetingBlockId, setMeetingBlockId] = useState<string | null>(null)
+
+  const [movingIds, setMovingIds] = useState<string[] | null>(null)
 
   /**
    * Exempt `blockId` from the ONE focus-leave that opening a dialog
@@ -221,6 +229,10 @@ export function useBlockDialogs({
     },
     [preserveEmptyBlock],
   )
+  // In a transition as the emoji picker, and an editor portal as it is.
+  const openMoveToPage = useCallback((ids: string[]) => {
+    startTransition(() => setMovingIds(ids))
+  }, [])
   // Insert the chosen native emoji at the caret via the active roving editor.
   // The dialog dismisses itself on select (closeOnSelect default).
   const handleEmojiSelect = useCallback((char: string) => {
@@ -255,12 +267,15 @@ export function useBlockDialogs({
     setVoiceNoteBlockId,
     meetingBlockId,
     setMeetingBlockId,
+    movingIds,
+    setMovingIds,
     handleShowHistory,
     handleShowProperties,
     openQueryBuilder,
     openEmojiPicker,
     openVoiceNoteRecorder,
     openMeetingDialog,
+    openMoveToPage,
     handleEmojiSelect,
     handleQuerySave,
   }

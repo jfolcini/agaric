@@ -11,6 +11,7 @@ import {
 import {
   blockWith,
   dismiss,
+  enterText,
   focusText,
   goToPage,
   pageActions,
@@ -104,6 +105,14 @@ export async function pageMenus({ page, layout, shot }: Scene): Promise<void> {
     crop: page.getByRole('dialog', { name: 'Select template' }),
     around: 60,
   })
+  await dismiss(page, layout)
+  await shot('move-to-page', () => command('move', /^MOVE/), dialog)
+  const findPage = async (text: string, row: RegExp) => {
+    await enterText(page, layout, text)
+    await expect(activeDialog(page).getByRole('option', { name: row })).toBeVisible()
+  }
+  await shot('move-to-page-results', () => findPage('pro', /“pro”/), dialog)
+  await shot('move-to-page-none', () => findPage('ject notes 2027', /2027”/), dialog)
   await dismiss(page, layout)
   await shot('query-builder', () => command('query', /^QUERY/), dialog)
   await dismiss(page, layout)

@@ -21,6 +21,7 @@ import {
   CircleDot,
   Code,
   CopyPlus,
+  FileOutput,
   Grid3x3,
   Hash,
   Heading1,
@@ -328,6 +329,12 @@ export const SLASH_COMMANDS: PickerItem[] = [
     label: 'DUPLICATE — Copy this block and its subtree',
     category: 'slashCommand.categories.structure',
     icon: CopyPlus,
+  },
+  {
+    id: 'move',
+    label: 'MOVE — Move this block to another page',
+    category: 'slashCommand.categories.structure',
+    icon: FileOutput,
   },
   {
     id: 'query',

@@ -128,6 +128,7 @@ const REAL_BACKEND_SPECS = [
   'mirror-settings.spec.ts',
   'mirror-spaces.spec.ts',
   'mirror-structure.spec.ts',
+  'move-to-page-kept.spec.ts',
   'navigation-history.spec.ts',
   'nested-tags.spec.ts',
   'new-page-dialog.spec.ts',

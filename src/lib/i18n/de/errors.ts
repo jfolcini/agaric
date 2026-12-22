@@ -70,4 +70,7 @@ export const errors: Record<string, string> = {
     'Diese Eigenschaft ist integriert und kann daher nicht geändert werden.',
   'errorCode.unacknowledgedPropertyLoss':
     'Die Werte haben sich seit der Vorschau geändert. Sieh dir die Vorschau erneut an, bevor du bestätigst.',
+  'errorCode.moveUnderItself':
+    'Ein Block kann nicht auf eine Seite verschoben werden, die unter ihm liegt.',
+  'errorCode.moveTooDeep': 'Die Blöcke wären zu tief verschachtelt, daher wurde nichts verschoben.',
 }

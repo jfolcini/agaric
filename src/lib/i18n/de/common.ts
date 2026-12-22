@@ -157,6 +157,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Ausrücken',
   'contextMenu.moveUp': 'Nach oben verschieben',
   'contextMenu.moveDown': 'Nach unten verschieben',
+  'contextMenu.moveToPage': 'Auf Seite verschieben…',
   'contextMenu.merge': 'Mit vorherigem Block zusammenführen',
   'contextMenu.moveArrange': 'Verschieben & anordnen',
   'contextMenu.collapse': 'Einklappen',

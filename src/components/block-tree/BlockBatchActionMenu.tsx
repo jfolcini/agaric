@@ -6,6 +6,7 @@
  * the page) with:
  *   - Count of selected blocks
  *   - TODO state buttons (Clear / TODO / DOING / DONE)
+ *   - *Move to page…*
  *   - Delete button with confirmation dialog
  *   - Clear selection button
  *
@@ -14,7 +15,7 @@
  * menu in `src/components/editor/BlockContextMenu.tsx`.
  */
 
-import { Signal, Trash2, X } from 'lucide-react'
+import { FileOutput, Signal, Trash2, X } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,6 +35,8 @@ interface BlockBatchActionMenuProps {
    * (e.g. tests / surfaces without a priority handler) simply hide the button.
    */
   onBatchSetPriority?: (() => void | Promise<void>) | undefined
+  /** Ask which page the selection goes to; without it the button is hidden. */
+  onMoveToPage?: (() => void) | undefined
   onBatchDelete: () => void | Promise<void>
   onSetBatchDeleteConfirm: (open: boolean) => void
   onClearSelection: () => void
@@ -45,6 +48,7 @@ export function BlockBatchActionMenu({
   batchDeleteConfirm,
   onBatchSetTodo,
   onBatchSetPriority,
+  onMoveToPage,
   onBatchDelete,
   onSetBatchDeleteConfirm,
   onClearSelection,
@@ -102,6 +106,13 @@ export function BlockBatchActionMenu({
             {t('contextMenu.cyclePrioritySelected')}
           </Button>
         ) : null}
+
+        {onMoveToPage && (
+          <Button variant="outline" size="xs" disabled={batchInProgress} onClick={onMoveToPage}>
+            <FileOutput className="mr-1" />
+            {t('contextMenu.moveToPage')}
+          </Button>
+        )}
 
         <Button
           variant="destructive"

@@ -334,6 +334,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Dedent',
   'contextMenu.moveUp': 'Move up',
   'contextMenu.moveDown': 'Move down',
+  'contextMenu.moveToPage': 'Move to page…',
   'contextMenu.merge': 'Merge with previous',
   'contextMenu.moveArrange': 'Move & arrange',
   'contextMenu.collapse': 'Collapse',

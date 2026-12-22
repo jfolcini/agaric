@@ -1,5 +1,5 @@
 {
-  "description": "#7458 — `validate_move_in_tx`'s refusals, in its order, for `move_block` and `move_blocks_batch`: self-parent (`invalid_operation`), a missing or trashed block and a missing or trashed parent (`not_found`), a tag parent, a cycle, and the depth cap (`validation`). The mock's `validateMove` mirrors it (#7453). S4 is in the trash and S8 was purged. S10–S29 is a chain under S1 with S29 at depth 20. A batch is refused whole when one member is, and a move that lands exactly at the cap succeeds.",
+  "description": "#7458 — `validate_move_in_tx`'s refusals, in its order, for `move_block` and `move_blocks_batch`: self-parent (`invalid_operation`), a missing or trashed block and a missing or trashed parent (`not_found`), a tag parent (`validation`), a cycle and the depth cap (`validation`, coded). The mock's `validateMove` mirrors it (#7453). S4 is in the trash and S8 was purged. S10–S29 is a chain under S1 with S29 at depth 20. A batch is refused whole when one member is, and a move that lands exactly at the cap succeeds.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -413,13 +413,13 @@
       "returns": []
     },
     {
-      "code": null,
+      "code": "MoveUnderItself",
       "error": "validation",
       "name": "move_block_cycle",
       "returns": []
     },
     {
-      "code": null,
+      "code": "MoveTooDeep",
       "error": "validation",
       "name": "move_block_depth_cap",
       "returns": []
@@ -461,19 +461,19 @@
       "returns": []
     },
     {
-      "code": null,
+      "code": "MoveUnderItself",
       "error": "validation",
       "name": "move_blocks_batch_cycle",
       "returns": []
     },
     {
-      "code": null,
+      "code": "MoveTooDeep",
       "error": "validation",
       "name": "move_blocks_batch_depth_cap",
       "returns": []
     },
     {
-      "code": null,
+      "code": "MoveUnderItself",
       "error": "validation",
       "name": "move_blocks_batch_refuses_all_for_one",
       "returns": []
@@ -585,6 +585,7 @@
       },
       "command": "move_block",
       "comment": "S3 is S2's child.",
+      "expect_code": "MoveUnderItself",
       "expect_error": "validation",
       "name": "move_block_cycle",
       "via": "command"
@@ -597,6 +598,7 @@
       },
       "command": "move_block",
       "comment": "S29 is at depth 20, so S6 would land at 21, past `MAX_BLOCK_DEPTH`.",
+      "expect_code": "MoveTooDeep",
       "expect_error": "validation",
       "name": "move_block_depth_cap",
       "via": "command"
@@ -681,6 +683,7 @@
       },
       "command": "move_blocks_batch",
       "comment": "S3 is S2's child.",
+      "expect_code": "MoveUnderItself",
       "expect_error": "validation",
       "name": "move_blocks_batch_cycle",
       "via": "command"
@@ -693,6 +696,7 @@
       },
       "command": "move_blocks_batch",
       "comment": "S29 is at depth 20, so S6 would land at 21, past `MAX_BLOCK_DEPTH`.",
+      "expect_code": "MoveTooDeep",
       "expect_error": "validation",
       "name": "move_blocks_batch_depth_cap",
       "via": "command"
@@ -705,6 +709,7 @@
       },
       "command": "move_blocks_batch",
       "comment": "S6 alone could move under S3, but S2 cycles: every member is validated before the first moves, so S6 stays under S1.",
+      "expect_code": "MoveUnderItself",
       "expect_error": "validation",
       "name": "move_blocks_batch_refuses_all_for_one",
       "via": "command"
