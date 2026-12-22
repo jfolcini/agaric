@@ -1832,6 +1832,18 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
+  it('a digit is left to the input where pages are searched', () => {
+    seedRecentPagesStore([
+      { pageId: 'PAGE_RECENT', title: '2026 goals', visitedAt: '2026-05-01T00:00:00Z' },
+    ])
+    render(<CommandPalette />)
+    openPalette()
+    expect(screen.getByText('2026 goals')).toBeInTheDocument()
+    // `true`: not default-prevented, so the browser types it.
+    expect(fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: '1' })).toBe(true)
+    expect(useCommandPaletteStore.getState().open).toBe(true)
+  })
+
   it('numeric prefix is ignored when the input has content (Phase 7)', async () => {
     render(<CommandPalette />)
     openPalette()
@@ -1840,11 +1852,11 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('palette-cmd-go-pages')).toBeInTheDocument()
     })
-    // Type something first → the digit guard no longer triggers, so
-    // pressing "2" must NOT close the palette or call setView.
     fireEvent.change(input, { target: { value: 'tag' } })
+    // The row the digit would run.
+    expect(screen.getByTestId('palette-cmd-go-tags')).toBeInTheDocument()
     const navBefore = useNavigationStore.getState().currentView
-    fireEvent.keyDown(input, { key: '2' })
+    expect(fireEvent.keyDown(input, { key: '1' })).toBe(true)
     // No view change, palette still open.
     expect(useNavigationStore.getState().currentView).toBe(navBefore)
     expect(useCommandPaletteStore.getState().open).toBe(true)

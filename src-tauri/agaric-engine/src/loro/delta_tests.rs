@@ -3,7 +3,10 @@
 
 use sqlx::SqlitePool;
 
-use super::delta::{commit_with_deltas, insert_delta, saved_engine_divergences, write_engines};
+use super::delta::{
+    boots_from_saved_rows, commit_with_deltas, insert_delta, insert_held_delta, save_held_delta,
+    saved_engine_divergences, set_boots_from_saved_rows, write_engines,
+};
 use super::revert::{RevertLog, RevertScope};
 use super::shared::LoroState;
 use agaric_core::error::AppError;
@@ -303,5 +306,267 @@ async fn the_oracle_counts_an_inbound_blob_its_projection_has_not_cleared_6521()
             .unwrap(),
         Vec::<String>::new(),
         "the delta alone rebuilds what the import added"
+    );
+}
+
+/// A purge evicts its space's engine before it commits. When the commit then
+/// fails, the rollback puts the engine back: the rows the purge deleted are
+/// back too, and nothing else would rebuild the engine before the next boot.
+#[tokio::test]
+async fn a_rolled_back_purge_puts_the_evicted_engine_back_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    create_saved(&pool, &state, SPACE_A, "KEPT").await.unwrap();
+    let generation = state.registry.generation();
+
+    let scope = RevertScope::arm(&state);
+    state
+        .registry
+        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block("ROLLED_BACK", "content", "lost", None, 1)
+        .expect("create");
+    state.registry.evict_space(&space(SPACE_A), &state.revert);
+    assert!(
+        state.registry.loro_vv(&space(SPACE_A)).is_none(),
+        "the purge evicts the engine"
+    );
+    scope.detach().revert();
+
+    assert!(
+        state.registry.loro_vv(&space(SPACE_A)).is_some(),
+        "the rollback puts the evicted engine back"
+    );
+    assert!(holds(&state, SPACE_A, "KEPT"), "with what it held");
+    assert!(
+        !holds(&state, SPACE_A, "ROLLED_BACK"),
+        "and without the transaction's own write"
+    );
+    assert_eq!(
+        state.registry.generation(),
+        generation + 1,
+        "a pass that collected the engine while it was evicted still aborts"
+    );
+    assert_eq!(
+        saved_engine_divergences(&pool, &state.registry)
+            .await
+            .unwrap(),
+        Vec::<String>::new(),
+        "the engine equals its saved rows again"
+    );
+}
+
+/// Import a peer's block into `space_id`'s engine outside any transaction, as
+/// a sync import does, and return the delta its projection has yet to save.
+fn import_unsaved(state: &LoroState, space_id: &str) -> Vec<u8> {
+    let blob = LoroState::new()
+        .registry
+        .with_engine(&space(space_id), "peer-device", |engine| {
+            engine
+                .apply_create_block("FROM_PEER", "content", "peer", None, 0)
+                .expect("create");
+            engine.export_snapshot()
+        })
+        .unwrap()
+        .unwrap();
+    let (imported, delta) = state
+        .registry
+        .with_engine(&space(space_id), DEVICE, |engine| {
+            engine.capturing_delta(|engine| engine.import(&blob))
+        })
+        .unwrap()
+        .unwrap();
+    imported.expect("the blob imports");
+    delta.expect("the import added ops")
+}
+
+#[tokio::test]
+async fn a_delta_captured_outside_the_lock_is_saved_while_its_engine_holds_it_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    let delta = import_unsaved(&state, SPACE_A);
+
+    let saved = save_held_delta(&pool, &state.registry, &space(SPACE_A), &delta)
+        .await
+        .unwrap();
+
+    assert!(saved, "the engine holds the import");
+    assert_eq!(delta_rows(&pool, SPACE_A).await, 1);
+    assert_eq!(
+        saved_engine_divergences(&pool, &state.registry)
+            .await
+            .unwrap(),
+        Vec::<String>::new(),
+        "the row rebuilds the engine"
+    );
+    assert!(
+        state.registry.full_pass_owed().is_none(),
+        "a saved delta owes no pass"
+    );
+}
+
+/// A purge that commits while an import waits for the write lock evicts the
+/// engine the import wrote. Its delta is built on ops no saved row holds any
+/// more, so it is not saved.
+#[tokio::test]
+async fn a_delta_whose_engine_a_purge_evicted_is_not_saved_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    create_saved(&pool, &state, SPACE_A, "BASE").await.unwrap();
+    // An update built on `BASE`, not a snapshot: the row would depend on it.
+    let delta = {
+        let mut guard = state.registry.for_space(&space(SPACE_A), DEVICE).unwrap();
+        let (created, delta) = guard
+            .engine_mut()
+            .capturing_delta(|engine| engine.apply_create_block("ON_TOP", "content", "x", None, 1))
+            .unwrap();
+        created.unwrap();
+        delta.expect("the write added ops")
+    };
+    state
+        .registry
+        .evict_space(&space(SPACE_A), &RevertLog::new());
+    sqlx::query("DELETE FROM loro_doc_delta")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut conn = pool.acquire().await.unwrap();
+    let saved = insert_held_delta(&mut conn, &state.registry, &space(SPACE_A), &delta)
+        .await
+        .unwrap();
+
+    assert!(!saved, "no engine holds the write");
+    assert_eq!(delta_rows(&pool, SPACE_A).await, 0);
+}
+
+/// A rollback that rewound the engine past an import dropped the import's ops:
+/// the delta saved afterwards would give a boot ops the engine does not hold.
+#[tokio::test]
+async fn a_delta_whose_engine_was_rewound_past_it_is_not_saved_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    let scope = RevertScope::arm(&state);
+    state
+        .registry
+        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block("ROLLED_BACK", "content", "lost", None, 0)
+        .expect("create");
+    let delta = import_unsaved(&state, SPACE_A);
+    scope.detach().revert();
+
+    let saved = save_held_delta(&pool, &state.registry, &space(SPACE_A), &delta)
+        .await
+        .unwrap();
+
+    assert!(!saved, "the rewind dropped the import");
+    assert_eq!(delta_rows(&pool, SPACE_A).await, 0);
+    assert_eq!(
+        saved_engine_divergences(&pool, &state.registry)
+            .await
+            .unwrap(),
+        Vec::<String>::new(),
+        "no row holds ops the engine lost"
+    );
+}
+
+#[tokio::test]
+async fn a_delta_that_cannot_be_saved_owes_a_full_pass_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    let delta = import_unsaved(&state, SPACE_A);
+    refuse_deltas(&pool).await;
+
+    let saved = save_held_delta(&pool, &state.registry, &space(SPACE_A), &delta).await;
+
+    assert!(saved.is_err(), "the caller learns no row holds the write");
+    assert!(
+        state.registry.full_pass_owed().is_some(),
+        "the next check saves the engine whole"
+    );
+}
+
+/// Commit a transaction that wrote `block` to `space_id`'s engine.
+async fn create_in_a_transaction(
+    pool: &SqlitePool,
+    state: &LoroState,
+    space_id: &str,
+    block: &str,
+) -> Result<(), AppError> {
+    let tx = agaric_store::db::begin_immediate_logged(pool, "test_create")
+        .await
+        .unwrap();
+    let scope = RevertScope::arm(state);
+    state
+        .registry
+        .for_space_recording(&space(space_id), DEVICE, &state.revert)
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block(block, "content", block, None, 0)
+        .expect("create");
+    commit_with_deltas(tx, &state.registry, scope.detach()).await
+}
+
+/// The commit that follows a rewind past an import clears the marker. When
+/// that commit fails, the marker stays and the next commit clears it.
+#[tokio::test]
+async fn a_failed_commit_leaves_the_marker_for_the_next_commit_to_clear_6525() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    set_boots_from_saved_rows(&pool, true).await.unwrap();
+    let scope = RevertScope::arm(&state);
+    state
+        .registry
+        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block("ROLLED_BACK", "content", "lost", None, 0)
+        .expect("create");
+    import_unsaved(&state, SPACE_A);
+    scope.detach().revert();
+    sqlx::query(
+        "CREATE TRIGGER keep_settings BEFORE DELETE ON app_settings \
+         BEGIN SELECT RAISE(ABORT, 'no deletes today'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let failed = create_in_a_transaction(&pool, &state, SPACE_B, "NEVER_COMMITTED").await;
+    assert!(failed.is_err(), "the marker cannot be cleared");
+    assert!(
+        boots_from_saved_rows(&pool).await.unwrap(),
+        "the failed commit left the marker"
+    );
+    assert!(
+        state.registry.full_pass_owed().is_none(),
+        "a commit that cleared nothing owes no pass"
+    );
+
+    sqlx::query("DROP TRIGGER keep_settings")
+        .execute(&pool)
+        .await
+        .unwrap();
+    create_in_a_transaction(&pool, &state, SPACE_B, "COMMITTED")
+        .await
+        .expect("the next commit");
+    assert!(
+        !boots_from_saved_rows(&pool).await.unwrap(),
+        "the next commit clears the marker the rewind owed"
+    );
+    assert!(
+        state.registry.full_pass_owed().is_some(),
+        "and owes the pass that restores it"
+    );
+
+    create_in_a_transaction(&pool, &state, SPACE_B, "LATER")
+        .await
+        .expect("a later commit");
+    assert!(
+        state.registry.take_marker_cleared(),
+        "the commit that cleared the marker recorded it"
     );
 }

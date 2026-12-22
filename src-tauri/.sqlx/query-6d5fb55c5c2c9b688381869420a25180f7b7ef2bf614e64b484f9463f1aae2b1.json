@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM loro_doc_delta WHERE id <= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "6d5fb55c5c2c9b688381869420a25180f7b7ef2bf614e64b484f9463f1aae2b1"
+}
