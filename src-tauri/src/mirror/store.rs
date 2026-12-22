@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use agaric_core::error::AppError;
 
@@ -38,8 +38,10 @@ const ADOPTED_KEY: &str = "mirror.adopted";
 
 /// `app_settings` key a restore from a daily snapshot writes
 /// (`db::snapshot_restore`): the folder's files may be newer than the
-/// vault now. While it is set the mirror is paused; choosing the folder again
-/// clears it.
+/// vault now. While it is set the mirror is paused; choosing a folder, again
+/// or anew, or turning the mirror off clears it, but choosing the folder of an
+/// [`Adoption`] again does not: the restore dropped the states that said which
+/// file is which page's.
 pub const RESTORED_KEY: &str = "mirror.restored";
 
 /// The file in the mirror's folder that names the device writing it, so a
@@ -58,10 +60,10 @@ pub async fn folder(pool: &SqlitePool) -> Result<Option<String>, AppError> {
 }
 
 /// Store the mirror's folder, or with `None` turn the mirror off.
-pub async fn set_folder(pool: &SqlitePool, folder: Option<&str>) -> Result<(), AppError> {
+pub async fn set_folder(db: impl SqliteExecutor<'_>, folder: Option<&str>) -> Result<(), AppError> {
     let Some(folder) = folder else {
         sqlx::query!("DELETE FROM app_settings WHERE key = ?", FOLDER_KEY)
-            .execute(pool)
+            .execute(db)
             .await?;
         return Ok(());
     };
@@ -76,7 +78,7 @@ pub async fn set_folder(pool: &SqlitePool, folder: Option<&str>) -> Result<(), A
         folder,
         now,
     )
-    .execute(pool)
+    .execute(db)
     .await?;
     Ok(())
 }
@@ -171,10 +173,10 @@ pub async fn settings(pool: &SqlitePool) -> Result<Settings, AppError> {
     })
 }
 
-/// The folder was chosen: the mirror resumes after a restore.
-pub async fn clear_restored(pool: &SqlitePool) -> Result<(), AppError> {
+/// The folder was chosen or adopted: the mirror resumes after a restore.
+pub async fn clear_restored(db: impl SqliteExecutor<'_>) -> Result<(), AppError> {
     sqlx::query!("DELETE FROM app_settings WHERE key = ?", RESTORED_KEY)
-        .execute(pool)
+        .execute(db)
         .await?;
     Ok(())
 }
@@ -187,10 +189,13 @@ pub fn forget_everything(app_data_dir: &Path) -> std::io::Result<()> {
 }
 
 /// Store the folder's [`Adoption`], or with `None` drop it.
-pub async fn set_adoption(pool: &SqlitePool, adoption: Option<&Adoption>) -> Result<(), AppError> {
+pub async fn set_adoption(
+    db: impl SqliteExecutor<'_>,
+    adoption: Option<&Adoption>,
+) -> Result<(), AppError> {
     let Some(adoption) = adoption else {
         sqlx::query!("DELETE FROM app_settings WHERE key = ?", ADOPTED_KEY)
-            .execute(pool)
+            .execute(db)
             .await?;
         return Ok(());
     };
@@ -206,7 +211,7 @@ pub async fn set_adoption(pool: &SqlitePool, adoption: Option<&Adoption>) -> Res
         value,
         now,
     )
-    .execute(pool)
+    .execute(db)
     .await?;
     Ok(())
 }
@@ -229,8 +234,8 @@ pub async fn set_unmirrored(pool: &SqlitePool, spaces: &[String]) -> Result<(), 
     Ok(())
 }
 
-pub async fn set_read_back(pool: &SqlitePool, read_back: bool) -> Result<(), AppError> {
-    set_flag(pool, READ_BACK_KEY, read_back).await
+pub async fn set_read_back(db: impl SqliteExecutor<'_>, read_back: bool) -> Result<(), AppError> {
+    set_flag(db, READ_BACK_KEY, read_back).await
 }
 
 pub async fn set_copy_files(pool: &SqlitePool, copy_files: bool) -> Result<(), AppError> {
@@ -241,7 +246,7 @@ pub async fn set_ask_mass_change(pool: &SqlitePool, ask: bool) -> Result<(), App
     set_flag(pool, ASK_MASS_CHANGE_KEY, ask).await
 }
 
-async fn set_flag(pool: &SqlitePool, key: &str, on: bool) -> Result<(), AppError> {
+async fn set_flag(db: impl SqliteExecutor<'_>, key: &str, on: bool) -> Result<(), AppError> {
     let value = if on { "true" } else { "false" };
     let now = crate::db::now_ms();
     sqlx::query!(
@@ -254,7 +259,7 @@ async fn set_flag(pool: &SqlitePool, key: &str, on: bool) -> Result<(), AppError
         value,
         now,
     )
-    .execute(pool)
+    .execute(db)
     .await?;
     Ok(())
 }

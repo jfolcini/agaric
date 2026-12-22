@@ -44,7 +44,9 @@
     {
       "name": "a ref in inline code is skipped",
       "input": "`![](skip.png)` ![](keep.png) `![[skip.pdf]]`",
-      "refs": ["keep.png"]
+      "refs": ["keep.png"],
+      "tsRefs": ["skip.pdf", "skip.png", "keep.png"],
+      "note": "The scan reads a whole note, where a stray backtick would pair with one in a later block, so it lists a ref in inline code too; the import ignores the file."
     },
     {
       "name": "URLs, data: URIs and attachment: refs are skipped",
@@ -140,7 +142,9 @@
     {
       "name": "a link in inline code is skipped",
       "input": "`[skip](skip.pdf)` [keep](keep.pdf)",
-      "refs": ["keep.pdf"]
+      "refs": ["keep.pdf"],
+      "tsRefs": ["skip.pdf", "keep.pdf"],
+      "note": "The scan reads a whole note, where a stray backtick would pair with one in a later block, so it lists a ref in inline code too; the import ignores the file."
     },
     {
       "name": "a link to a note is not a ref",

@@ -415,6 +415,150 @@ async fn choosing_another_folder_gives_the_adopted_one_back_and_choosing_it_agai
     assert!(!fx.vault.join(store::MARKER_NAME).exists());
 }
 
+/// Mark the vault restored from a daily snapshot, as the restore does.
+async fn restored(fx: &Fx) {
+    sqlx::query("INSERT INTO app_settings (key, value, updated_at) VALUES (?, 'true', 0)")
+        .bind(store::RESTORED_KEY)
+        .execute(&fx.pool)
+        .await
+        .unwrap();
+}
+
+async fn paused(fx: &Fx) -> Option<String> {
+    get_mirror_status_inner(&fx.pool, DEV, &fx.state)
+        .await
+        .unwrap()
+        .paused
+}
+
+/// A snapshot from before the folder was adopted leaves the mirror off and
+/// its pause set: adopting a folder ends the pause, as choosing one does.
+#[tokio::test]
+async fn adopting_a_folder_ends_the_pause_a_restore_left() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
+    restored(&fx).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 1).await;
+    assert_eq!(paused(&fx).await, None);
+}
+
+/// A snapshot from after the adoption drops the states that say which file is
+/// which page's, so choosing the folder again cannot resume it: the pause
+/// names the way out, turning the mirror off and opening the folder again,
+/// which resumes it and changes no file.
+#[tokio::test]
+async fn an_adopted_folder_paused_by_a_restore_says_how_to_resume() {
+    let fx = Fx::new(&[("Inbox.md", "* A loose thought\n")]).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    fx.adopt(files.clone()).await.unwrap();
+    let before = fx.files();
+    restored(&fx).await;
+    store::forget_everything(&fx.data).unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 1).await;
+    let why = paused(&fx).await.expect("paused after the restore");
+    assert!(why.contains("a daily snapshot was restored"), "{why}");
+    assert!(!why.contains("choose the folder again"), "{why}");
+    assert!(why.contains("turn the mirror off"), "{why}");
+    assert!(why.contains("open the folder of notes again"), "{why}");
+
+    // Chosen again, it stays paused and adopted.
+    set_mirror_folder_inner(&fx.pool, DEV, &fx.state, Some(fx.folder()), true)
+        .await
+        .unwrap();
+    fx.ticks(&mut mirror, 1).await;
+    assert_eq!(paused(&fx).await, Some(why));
+
+    set_mirror_folder_inner(&fx.pool, DEV, &fx.state, None, true)
+        .await
+        .unwrap();
+    fx.adopt(files).await.unwrap();
+    fx.ticks(&mut mirror, 3).await;
+    assert_eq!(paused(&fx).await, None);
+    assert_eq!(fx.files(), before);
+}
+
+/// The other two pauses a folder of space folders leaves by being chosen
+/// again: a vault older than the folder, and an emptied folder.
+#[tokio::test]
+async fn an_adopted_folder_paused_otherwise_says_how_to_resume() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 1).await;
+    let inbox = fx.vault.join("Inbox.md");
+
+    let text = std::fs::read(&inbox).unwrap();
+    std::fs::remove_file(&inbox).unwrap();
+    fx.ticks(&mut mirror, 1).await;
+    let why = paused(&fx).await.expect("paused while emptied");
+    assert!(
+        why.ends_with("is empty; put its files back, or turn the mirror off"),
+        "{why}"
+    );
+    std::fs::write(&inbox, text).unwrap();
+    fx.ticks(&mut mirror, 1).await;
+    assert_eq!(paused(&fx).await, None, "its files back, it resumes");
+
+    let mut states = StateDir::new(&fx.data);
+    states.bind(&fx.folder()).unwrap();
+    let head = states.head().unwrap().unwrap();
+    states
+        .save_head(&store::Head {
+            older: true,
+            ..head
+        })
+        .unwrap();
+    fx.ticks(&mut mirror, 1).await;
+    let why = paused(&fx).await.expect("paused while behind");
+    assert!(why.contains("the vault is older than the folder"), "{why}");
+    assert!(!why.contains("choose the folder again"), "{why}");
+    assert!(why.contains("open the folder of notes again"), "{why}");
+}
+
+/// Whether changes are read back is the user's answer when they adopt.
+#[tokio::test]
+async fn adopting_a_folder_keeps_the_read_back_chosen() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    let request = Request {
+        folder: &fx.vault,
+        space_id: TEST_SPACE_ID,
+        files: &files,
+        read_back: false,
+    };
+    adopt(&fx.pool, DEV, &fx.state, request).await.unwrap();
+    assert!(!store::settings(&fx.pool).await.unwrap().read_back);
+}
+
+/// The settings of an adoption are written together: one that fails part way
+/// leaves none, so the next folder chosen is not taken for one space's.
+#[tokio::test]
+async fn an_adoption_that_fails_part_way_leaves_no_setting() {
+    let fx = Fx::new(&[("Inbox.md", "A loose thought\n")]).await;
+    let files = fx.import(&["Inbox.md"]).await;
+    let before = store::settings(&fx.pool).await.unwrap();
+    sqlx::query(
+        "CREATE TRIGGER crash BEFORE INSERT ON app_settings WHEN NEW.key = 'mirror.folder' \
+         BEGIN SELECT RAISE(ABORT, 'crash'); END",
+    )
+    .execute(&fx.pool)
+    .await
+    .unwrap();
+    let request = Request {
+        folder: &fx.vault,
+        space_id: TEST_SPACE_ID,
+        files: &files,
+        read_back: false,
+    };
+    let failed = adopt(&fx.pool, DEV, &fx.state, request).await;
+    assert!(failed.is_err_and(|e| e.to_string().contains("crash")));
+    assert_eq!(store::settings(&fx.pool).await.unwrap(), before);
+}
+
 /// The user's own note goes to the OS trash, not away for good, when its
 /// page is trashed in Agaric. Read back through the trash's own listing,
 /// which the trash crate offers on Linux and Windows.
