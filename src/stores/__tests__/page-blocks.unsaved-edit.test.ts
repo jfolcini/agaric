@@ -142,7 +142,7 @@ describe('a block whose save fails', () => {
 
   it('does not write an older failed save over newer typed text', async () => {
     let fail: (err: Error) => void = () => undefined
-    // The first edit's `edit_block`, answered once the second has landed.
+    // The first edit's `edit_block`, which the second waits for.
     mockedInvoke.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
         fail = reject
@@ -150,10 +150,10 @@ describe('a block whose save fails', () => {
     )
     const first = page.getState().edit(BLOCK, typed, { baseText: loaded })
     const second = page.getState().edit(BLOCK, `${typed} more`, { baseText: loaded })
-    expect(await second).toBe(true)
     fail(new Error('disk I/O error'))
 
     expect(await first).toBe(false)
+    expect(await second).toBe(true)
     expect(shown()).toBe(`${typed} more`)
     // The newer save holds the older one's text: nothing is left unsaved.
     expect(unsavedEdit(BLOCK)).toBeUndefined()
@@ -161,9 +161,9 @@ describe('a block whose save fails', () => {
     expect(await backendText()).toBe(`${typed} more`)
   })
 
-  it('stays unsaved when an older save lands under it', async () => {
+  it('is unsaved from the text of the save that landed before it', async () => {
     let land: () => void = () => undefined
-    // The first edit's `edit_block`, answered after the second has failed.
+    // The first edit's `edit_block`, which the second waits for.
     mockedInvoke.mockReturnValueOnce(
       new Promise((resolve) => {
         land = () => resolve(dispatch('edit_block', { blockId: BLOCK, toText: typed }))
@@ -171,13 +171,15 @@ describe('a block whose save fails', () => {
     )
     const first = page.getState().edit(BLOCK, typed, { baseText: loaded })
     refuse('edit_block')
-    expect(await page.getState().edit(BLOCK, `${typed} more`, { baseText: loaded })).toBe(false)
+    const second = page.getState().edit(BLOCK, `${typed} more`, { baseText: loaded })
     land()
 
     expect(await first).toBe(true)
+    expect(await second).toBe(false)
     expect(shown()).toBe(`${typed} more`)
-    expect(unsavedEdit(BLOCK)?.content).toBe(`${typed} more`)
-    expect((await drafts()).map((row) => row.content)).toEqual([`${typed} more`])
+    expect(await drafts()).toEqual([
+      { block_id: BLOCK, content: `${typed} more`, base_text: typed },
+    ])
   })
 
   it('is no longer unsaved when its save lands after the block left the page', async () => {

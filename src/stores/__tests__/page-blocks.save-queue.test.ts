@@ -7,9 +7,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, holdInvoke } from '@/__tests__/helpers/invoke'
+import { notify } from '@/lib/notify'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { unsavedEdit } from '@/lib/unsaved-edits'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
@@ -24,9 +26,8 @@ describe('a save sent under an unanswered one (#7625)', () => {
   let page: ReturnType<typeof createPageBlockStore>
   let text: string
   let nextText: string
-  /** The held saves in the order they went out; each stores or fails when called. */
-  let sent: Array<(outcome: Outcome) => void>
-  let commandsSent: string[]
+  let held: ReturnType<typeof holdInvoke>['held']
+  let sent: string[]
   let heldCommands: string[]
 
   beforeEach(async () => {
@@ -37,20 +38,8 @@ describe('a save sent under an unanswered one (#7625)', () => {
     await page.getState().load()
     text = shown(BLOCK) ?? ''
     nextText = shown(NEXT) ?? ''
-    sent = []
-    commandsSent = []
     heldCommands = ['edit_block', 'split_block', 'merge_blocks']
-    const answerNow = mockedInvoke.getMockImplementation() as typeof invoke
-    mockedInvoke.mockImplementation((cmd, args, options) => {
-      commandsSent.push(cmd)
-      if (!heldCommands.includes(cmd)) return answerNow(cmd, args, options)
-      return new Promise((resolve, reject) => {
-        sent.push((outcome) => {
-          if (outcome === 'stored') resolve(answerNow(cmd, args, options))
-          else reject(new Error('disk I/O error'))
-        })
-      })
-    })
+    ;({ held, sent } = holdInvoke(mockedInvoke, (command) => heldCommands.includes(command)))
   })
 
   const shown = (id: string) => page.getState().blocksById.get(id)?.content
@@ -60,8 +49,8 @@ describe('a save sent under an unanswered one (#7625)', () => {
 
   /** Answer the save that went out `n`th (from 0), waiting for it to go out. */
   async function answer(n: number, outcome: Outcome) {
-    await vi.waitFor(() => expect(sent).toHaveLength(n + 1))
-    sent[n]?.(outcome)
+    await vi.waitFor(() => expect(held).toHaveLength(n + 1))
+    held[n]?.(outcome === 'failed' ? new Error('disk I/O error') : undefined)
   }
 
   for (const outcome of ['stored', 'failed'] as const) {
@@ -122,7 +111,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
     void page.getState().edit(BLOCK, `${text} one two`, { baseText: text })
     const last = page.getState().edit(BLOCK, `${text} one two three`, { baseText: text })
     await answer(0, 'stored')
-    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    await vi.waitFor(() => expect(held).toHaveLength(2))
     peerEdits(`Peer: ${text} one`)
     await answer(1, 'failed')
     await answer(2, 'stored')
@@ -131,20 +120,35 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect(stored(BLOCK)).toBe(`Peer: ${text} one two three`)
   })
 
-  it('two edits that both fail put back the text from before the first', async () => {
-    void page.getState().edit(BLOCK, `${text} one`, { baseText: text })
-    const last = page.getState().edit(BLOCK, `${text} one two`, { baseText: text })
-    await answer(0, 'failed')
-    await answer(1, 'failed')
+  for (const second of ['a reverted edit', 'a command’s text', 'a merge'] as const) {
+    it(`typing whose save fails stays unsaved when ${second} queued behind it fails too`, async () => {
+      const typed = `${text} one`
+      void page.getState().edit(BLOCK, typed, { baseText: text })
+      const { edit, sendText, mergeInto } = page.getState()
+      const last = {
+        'a reverted edit': () =>
+          edit(BLOCK, `${typed} two`, { baseText: text, revertOnFailure: true }),
+        'a command’s text': () => sendText(BLOCK, `# ${typed}`).then(null, () => false),
+        'a merge': () => mergeInto(NEXT, BLOCK, `${typed}${nextText}`, { baseText: text }),
+      }[second]()
+      await answer(0, 'failed')
+      await answer(1, 'failed')
 
-    expect(await last).toBe(false)
-    expect(shown(BLOCK)).toBe(text)
-  })
+      expect(await last).toBe(false)
+      expect(unsavedEdit(BLOCK)).toEqual({ content: typed, base: text, shownBefore: text })
+      // The caller of `sendText` takes its text back itself.
+      if (second !== 'a command’s text') expect(shown(BLOCK)).toBe(typed)
+      await page.getState().load()
+      expect(shown(BLOCK)).toBe(typed)
+    })
+  }
 
-  it('an edit that fails after a stored one puts back the stored text', async () => {
+  it('a reverted edit after a stored one puts back the stored text', async () => {
     void page.getState().edit(BLOCK, `${text} one`, { baseText: text })
     peerEdits(`Peer: ${text}`)
-    const last = page.getState().edit(BLOCK, `${text} one two`, { baseText: text })
+    const last = page
+      .getState()
+      .edit(BLOCK, `${text} one two`, { baseText: text, revertOnFailure: true })
     await answer(0, 'stored')
     await answer(1, 'failed')
 
@@ -165,7 +169,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
 
   it('an edit with none ahead goes out at once', () => {
     void page.getState().edit(BLOCK, `${text}!`, { baseText: text })
-    expect(commandsSent).toEqual(['edit_block'])
+    expect(sent).toEqual(['edit_block'])
   })
 
   it('a split behind two edits, and a load meanwhile, all finish', async () => {
@@ -185,18 +189,22 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect([shown(BLOCK), shown(NEW_ID)]).toEqual([`${text.slice(0, 5)}.`, `${text.slice(5)}!?`])
   })
 
-  it('an edit that fails after a split or a merge puts back what that stored', async () => {
+  it('a reverted edit after a split or a merge puts back what that stored', async () => {
     const [head, tail] = [text.slice(0, 5), text.slice(5)]
     peerEdits(`Peer: ${text}`)
     void page.getState().splitOff(BLOCK, head, tail, NEW_ID, { baseText: text })
-    const afterSplit = page.getState().edit(BLOCK, `${head}.`, { baseText: head })
+    const afterSplit = page
+      .getState()
+      .edit(BLOCK, `${head}.`, { baseText: head, revertOnFailure: true })
     await answer(0, 'stored')
     await answer(1, 'failed')
     expect(await afterSplit).toBe(false)
     expect(shown(BLOCK)).toBe(`Peer: ${head}`)
 
     void page.getState().mergeInto(NEW_ID, BLOCK, text, { baseText: head })
-    const afterMerge = page.getState().edit(BLOCK, `${text}.`, { baseText: text })
+    const afterMerge = page
+      .getState()
+      .edit(BLOCK, `${text}.`, { baseText: text, revertOnFailure: true })
     await answer(2, 'stored')
     await answer(3, 'failed')
     expect(await afterMerge).toBe(false)
@@ -250,8 +258,8 @@ describe('a save sent under an unanswered one (#7625)', () => {
       )
       const gone = act()
       await answer(0, 'stored')
-      await vi.waitFor(() => expect(sent).toHaveLength(2))
-      expect(commandsSent.filter((cmd) => /delete|merge/.test(cmd))).toEqual([])
+      await vi.waitFor(() => expect(held).toHaveLength(2))
+      expect(sent.filter((cmd) => /delete|merge/.test(cmd))).toEqual([])
       await answer(1, 'stored')
       if (name.startsWith('a merge')) await answer(2, 'stored')
 
@@ -306,7 +314,7 @@ describe('a save sent under an unanswered one (#7625)', () => {
   it('a delete goes out at once under an unanswered save of another block', async () => {
     void page.getState().edit(BLOCK, `${text}!`, { baseText: text })
     void page.getState().remove(NEXT)
-    expect(commandsSent).toEqual(['edit_block', 'delete_block'])
+    expect(sent).toEqual(['edit_block', 'delete_block'])
   })
 
   for (const outcome of ['stored', 'failed'] as const) {
@@ -350,9 +358,11 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect(stored(BLOCK)).toMatch(/^# /)
   })
 
-  it('an edit that fails after a command’s text puts that text back', async () => {
+  it('a reverted edit after a command’s text puts that text back', async () => {
     void page.getState().sendText(BLOCK, `# ${text}`)
-    const typed = page.getState().edit(BLOCK, `# ${text}.`, { baseText: `# ${text}` })
+    const typed = page
+      .getState()
+      .edit(BLOCK, `# ${text}.`, { baseText: `# ${text}`, revertOnFailure: true })
     await answer(0, 'stored')
     await answer(1, 'failed')
 
@@ -365,18 +375,18 @@ describe('a save sent under an unanswered one (#7625)', () => {
     const gone = page.getState().remove(BLOCK)
     await answer(0, 'stored')
     await gone
-    commandsSent = []
+    sent.length = 0
 
     void page.getState().createBelow(LOWER, 'new')
-    expect(commandsSent).toEqual(['create_block'])
+    expect(sent).toEqual(['create_block'])
   })
 
   it('a merge waits for the create of the block it deletes', async () => {
     heldCommands = ['create_block']
     void page.getState().createBelow(BLOCK, 'new', NEW_ID)
     const merge = page.getState().mergeInto(NEW_ID, BLOCK, `${text}new`, { baseText: text })
-    await vi.waitFor(() => expect(sent).toHaveLength(1))
-    expect(commandsSent).toEqual(['create_block'])
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    expect(sent).toEqual(['create_block'])
     await answer(0, 'stored')
 
     expect(await merge).toBe(true)
@@ -387,8 +397,8 @@ describe('a save sent under an unanswered one (#7625)', () => {
     heldCommands = ['create_block']
     void page.getState().createBelow(BLOCK, '', NEW_ID)
     const written = page.getState().sendText(NEW_ID, '# new')
-    await vi.waitFor(() => expect(sent).toHaveLength(1))
-    expect(commandsSent).toEqual(['create_block'])
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    expect(sent).toEqual(['create_block'])
     await answer(0, 'stored')
 
     expect((await written).content).toBe('# new')
@@ -400,16 +410,113 @@ describe('a save sent under an unanswered one (#7625)', () => {
       const block = await page.getState().createBelow(LOWER, 'gone')
       if (block === null) throw new Error('the block was not created')
       heldCommands = ['edit_block']
-      sent = []
+      held.length = 0
       void page.getState().edit(block, 'typed', { baseText: 'gone' })
       const gone = page.getState().remove(block)
-      commandsSent = []
+      sent.length = 0
       await answer(0, 'stored')
       for (let tick = 0; tick < ticks; tick++) await Promise.resolve()
       const created = page.getState().createBelow(LOWER, 'new')
       await Promise.all([gone, created])
 
-      expect(commandsSent, `after ${ticks} ticks`).toEqual(['delete_block', 'create_block'])
+      expect(sent, `after ${ticks} ticks`).toEqual(['delete_block', 'create_block'])
     }
+  })
+
+  it('typing whose saves all fail stays, unsaved from the text last stored', async () => {
+    void page.getState().edit(BLOCK, `${text} one`, { baseText: text })
+    const last = page.getState().edit(BLOCK, `${text} one two`, { baseText: text })
+    await answer(0, 'failed')
+    await answer(1, 'failed')
+    expect(await last).toBe(false)
+    expect(shown(BLOCK)).toBe(`${text} one two`)
+    expect(unsavedEdit(BLOCK)).toEqual({
+      content: `${text} one two`,
+      base: text,
+      shownBefore: text,
+    })
+
+    // The editor's baseline is the unsaved text by now, which the backend never held.
+    peerEdits(`Peer: ${text}`)
+    const retry = page.getState().edit(BLOCK, `${text} one two.`, {
+      baseText: `${text} one two`,
+    })
+    await answer(2, 'stored')
+    expect(await retry).toBe(true)
+    expect(stored(BLOCK)).toBe(`Peer: ${text} one two.`)
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+  })
+
+  it('the same text saved twice, the first refused, is never told as unsaved', async () => {
+    const told = vi.spyOn(notify, 'error')
+    const first = page.getState().edit(BLOCK, `${text}!`, { baseText: text })
+    const second = page.getState().edit(BLOCK, `${text}!`, { baseText: text })
+    await answer(0, 'failed')
+    await answer(1, 'stored')
+
+    expect(await Promise.all([first, second])).toEqual([false, true])
+    expect(told).not.toHaveBeenCalled()
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+  })
+
+  it('a save after a failed one of no known base goes out as it is', async () => {
+    void page.getState().edit(BLOCK, 'as sent')
+    const second = page.getState().edit(BLOCK, 'as sent.', { baseText: 'as sent' })
+    await answer(0, 'failed')
+    await answer(1, 'stored')
+
+    expect(await second).toBe(true)
+    expect(stored(BLOCK)).toBe('as sent.')
+  })
+
+  it('a command’s text that lands takes the place of unsaved typing', async () => {
+    const typed = page.getState().edit(BLOCK, `${text} one`, { baseText: text })
+    await answer(0, 'failed')
+    await typed
+    const written = page.getState().sendText(BLOCK, `# ${text} one`)
+    await answer(1, 'stored')
+    await written
+
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+    await page.getState().load()
+    expect(shown(BLOCK)).toBe(`# ${text} one`)
+  })
+
+  for (const second of ['a split', 'a merge'] as const) {
+    it(`${second} of unsaved typing keeps a peer’s edit`, async () => {
+      const typed = page.getState().edit(BLOCK, `${text}!`, { baseText: text })
+      await answer(0, 'failed')
+      await typed
+      peerEdits(`Peer: ${text}`)
+      const done =
+        second === 'a split'
+          ? page.getState().splitOff(BLOCK, text.slice(0, 5), `${text.slice(5)}!`, NEW_ID, {
+              baseText: `${text}!`,
+            })
+          : page.getState().mergeInto(NEXT, BLOCK, `${text}!${nextText}`, { baseText: `${text}!` })
+      await answer(1, 'stored')
+
+      expect(await done).toBe(true)
+      expect(stored(BLOCK)).toBe(
+        second === 'a split' ? `Peer: ${text.slice(0, 5)}` : `Peer: ${text}!${nextText}`,
+      )
+      expect(unsavedEdit(BLOCK)).toBeUndefined()
+    })
+  }
+
+  it('a split of unsaved typing that has to reload shows the split', async () => {
+    const typed = page.getState().edit(BLOCK, `${text}!`, { baseText: text })
+    await answer(0, 'failed')
+    await typed
+    const done = page
+      .getState()
+      .splitOff(BLOCK, text.slice(0, 5), `${text.slice(5)}!`, NEW_ID, { baseText: `${text}!` })
+    // A row above moves the created one, so the answer reloads the page.
+    const above = page.getState().createBelow(BLOCK, 'above')
+    await answer(1, 'stored')
+
+    expect(await done).toBe(true)
+    await above
+    expect([shown(BLOCK), shown(NEW_ID)]).toEqual([text.slice(0, 5), `${text.slice(5)}!`])
   })
 })

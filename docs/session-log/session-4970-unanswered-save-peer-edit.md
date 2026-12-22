@@ -11,11 +11,21 @@ A save tells the backend which text it started from, so the backend can replay t
 The page store sends the saves of one block one at a time. A save made while another is unanswered waits for the answer and starts from the text that save sent, or, if it failed, from the text that one had started from. Taking the sent text after a failure would make a second save of the same text look like no change, and the words would be gone.
 
 - A save with none ahead still goes out in the caller's tick.
-- An edit that fails puts back what the save before it left, and only if no newer save of the block is waiting.
+- An edit that fails acts on the block only if no newer save of it is waiting. A reverted one puts back what the save before it left; typed text stays, as session 4960 has it.
 - A delete waits for the unanswered saves of the blocks it removes, since a queued one would find its block gone.
 - A slash command or *Turn into* writes its text through the same queue (`sendText`), so it has the last word over the saves before it.
 - A split, merge or delete that waits for a save is on screen before its command goes out. A create or move made meanwhile counts its slot with that change done, so it goes out after it (`inTurn`).
 - A split or merge gives its answer before it reloads the page: the reload waits for the edits queued behind it, and they wait for that answer.
+
+**Merged with #7629**
+
+#7629 keeps the typed text of a failed save in the block as unsaved, with the text the backend held as its base. The two meet in these places:
+
+- A save with none ahead of it starts from the unsaved text's base when the block has one. A save that waited starts from what the save before it left, which is that same base after a failure.
+- What a reverted edit puts back (the text shown before it) and what the list check compares with (the text last saved) are now two values: they differ once a failed save's text stays on screen.
+- Typed text whose save fails is marked unsaved even when a newer save is waiting behind it, without a toast. If the newer one lands, the mark goes; if it is a checkbox, a slash command or a merge and fails too, the typed text is what the block goes back to.
+- A split that lands clears the mark before it may reload the page, which showed the whole unsaved text again, the part it had cut off included.
+- A slash command's write that lands clears the unsaved mark. Without that, a reload would show the older unsaved text over the command's.
 
 **Checked and left alone**
 

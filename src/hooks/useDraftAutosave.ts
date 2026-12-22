@@ -90,6 +90,8 @@ export function useDraftAutosave(
   // None while a save of the block is unanswered: the row cannot wait for the
   // answer as the store's `edit` does, and a replay from the stored text would
   // write that save's change twice.
+  // A block whose last save failed takes that save's base: the editor's
+  // baseline is then the unsaved text, which the backend never held.
   const baseOf = useCallback(
     (id: string): string | null => {
       if (editInFlight(id)) return null
