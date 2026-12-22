@@ -9,7 +9,7 @@
  * The roving editor still holds the pre-paste document, and the tree's reload
  * unmounts the focused block, which saves what the editor holds as a draft and
  * flushes it over the block. So the editor is remounted on the anchor's new
- * text as soon as the paste returns, before the reload (`onSpliced`). For the
+ * text as soon as the paste returns, before the reload (`onPasted`). For the
  * same reason a pending debounced commit is flushed first (`flushActiveDraft`,
  * as the slash commands do), and the toast's actions leave the pasted blocks
  * before they undo. After the reload the caret goes where a text editor leaves
@@ -132,14 +132,19 @@ export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePaylo
 
 async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
   const { input, splice, asText } = payload
+  const pageId = target.rootParentId
   await flushActiveDraft()
+  let pushed: UndoStackEntry | undefined
   const ids = await target.pageStore
     .getState()
-    .pasteBlocks(target.blockId, input, splice, (content) => remount(target, content))
+    .pasteBlocks(target.blockId, input, splice, (content) => {
+      if (content !== null) remount(target, content)
+      // Not after the reload, which waits for other writes: their entries land on the paste's.
+      if (pageId !== null) pushed = latestUndoEntry(pageId)
+    })
   if (splice) caretAtJoin(target, ids, splice.after)
-  const pageId = target.rootParentId
   if (ids.length < 2 || pageId == null) return
-  const entry = latestUndoEntry(pageId)
+  const entry = pushed
   const message = t('block.pastedBlocks', { count: ids.length })
   // Another write is about to push its entry on the paste's, so neither could take the paste back.
   if (entry === undefined) {

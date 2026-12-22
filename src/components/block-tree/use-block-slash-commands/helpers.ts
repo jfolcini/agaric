@@ -82,7 +82,8 @@ export async function applyContentEdit(
   setStoredContent(ctx, newContent)
   ctx.rovingEditor.mount(ctx.blockId, newContent)
   try {
-    const resp = unwrap(await commands.editBlock(ctx.blockId, newContent, null))
+    const release = ctx.pageStore.getState().holdLoads()
+    const resp = unwrap(await commands.editBlock(ctx.blockId, newContent, null).finally(release))
     // Heading/callout/numbered-list/divider slash commands
     // must clear the redo stack just like every other content-edit
     // mutation in `pageStore.edit()`. Pre-fix this was missing, so a

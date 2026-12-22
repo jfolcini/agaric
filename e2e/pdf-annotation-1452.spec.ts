@@ -113,10 +113,14 @@ async function seedLinkedPdf(page: import('@playwright/test').Page): Promise<voi
 }
 
 /**
- * Open the reader from the block's chip, place a comment, and Save; resolves
+ * Open the reader from the block's chip, place a comment, and Save (or `save`); resolves
  * the annotated copy's id, once it is the block's only attachment.
  */
-async function annotateAndSave(page: import('@playwright/test').Page): Promise<string> {
+async function annotateAndSave(
+  page: import('@playwright/test').Page,
+  save: (reader: import('@playwright/test').Locator) => Promise<void> = (reader) =>
+    reader.getByTestId('pdf-save').click(),
+): Promise<string> {
   await page.getByRole('button', { name: 'Open file report.pdf' }).click()
   const reader = activeDialog(page)
   await expect(reader.getByTestId('pdf-page-indicator')).toContainText('1 / 1', { timeout: 15000 })
@@ -125,7 +129,7 @@ async function annotateAndSave(page: import('@playwright/test').Page): Promise<s
   // Leaving the comment commits it, which enables Save.
   await reader.getByTestId('pdf-tool-comment').click()
   await expect(reader.getByTestId('pdf-save')).toBeEnabled()
-  await reader.getByTestId('pdf-save').click()
+  await save(reader)
   await expect(reader).toBeHidden()
   const rows = await ipc<AttachmentRow[]>(page, 'list_attachments', { blockId: BLOCK_GS_1 })
   expect(rows.map((r) => r.filename)).toEqual(['report (annotated).pdf'])
@@ -183,6 +187,20 @@ test.describe('Saving PDF annotations keeps the block linking the file (#6629) @
     await reopenPage(page, 'Getting Started')
     await expect(link).toHaveAttribute('data-attachment-id', annotated)
     expect(await linkedFilename(page)).toBe('report (annotated).pdf')
+  })
+
+  test('a reader closed while Save runs keeps the comment', async ({ page }) => {
+    await seedLinkedPdf(page)
+    await openPage(page, 'Getting Started')
+    // One task, so the close comes before pdf.js has written the file, and after the
+    // render of the click on Save, as a second click by hand does.
+    await annotateAndSave(page, (reader) =>
+      reader.evaluate(async (dialog) => {
+        dialog.querySelector<HTMLElement>('[data-testid="pdf-save"]')?.click()
+        await Promise.resolve()
+        dialog.querySelector<HTMLElement>('[data-slot="dialog-close"]')?.click()
+      }),
+    )
   })
 
   test('page mode: the link names the annotated copy', async ({ page }) => {
