@@ -1115,15 +1115,10 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
     );
 }
 
-/// A block a sync import took out of its doc waits in
-/// `sync_deferred_purges` for the pull's sweep. Boot replays the sync inbox
-/// before the repair runs, so the repair can meet one, and must not seed it
-/// back into the doc it left.
-#[tokio::test]
-async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
-    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
-
-    let (pool, _dir) = fresh_pool_with_registered_space().await;
+/// A page and its child that a sync import took out of the doc: both wait in
+/// `sync_deferred_purges`, in SQL and in no engine.
+async fn page_awaiting_its_purge() -> (SqlitePool, TempDir, crate::loro::shared::LoroState) {
+    let (pool, dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
     apply(
@@ -1147,6 +1142,134 @@ async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
             .await
             .expect("Pass D defers it");
     }
+    (pool, dir, state)
+}
+
+/// The deferred blocks the sweep is to keep as edited.
+async fn edited_awaiting_purge(pool: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT block_id FROM sync_deferred_purges WHERE edited = 1 ORDER BY block_id",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("read the deferred purges")
+}
+
+fn edit_op(block_id: &str, to_text: &str) -> OpPayload {
+    OpPayload::EditBlock(EditBlockPayload {
+        block_id: BlockId::from_trusted(block_id),
+        to_text: to_text.into(),
+        prev_edit: None,
+        prior_text: None,
+    })
+}
+
+/// A `SetProperty` of a text `value`, or of a date for the two date keys.
+fn set_property_op(block_id: &str, key: &str, value: &str) -> OpPayload {
+    let is_date = matches!(key, "due_date" | "scheduled_date");
+    OpPayload::SetProperty(SetPropertyPayload {
+        block_id: BlockId::from_trusted(block_id),
+        key: key.into(),
+        value_text: (!is_date).then(|| value.into()),
+        value_num: None,
+        value_date: is_date.then(|| value.into()),
+        value_ref: None,
+        value_bool: None,
+        prior: None,
+        value_list: None,
+    })
+}
+
+/// A local edit of a block whose purge waits for the sweep finds no engine
+/// node and reaches SQL alone. Each kind that does marks the block, so the
+/// sweep keeps it: its text, a property, its task state, a date.
+#[tokio::test]
+async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
+    for (block, op) in [
+        (CHILD_ID, edit_op(CHILD_ID, "child, edited here")),
+        (PAGE_ID, edit_op(PAGE_ID, "page, renamed here")),
+        (CHILD_ID, set_property_op(CHILD_ID, "note", "hi")),
+        (CHILD_ID, set_property_op(CHILD_ID, "todo_state", "TODO")),
+        (
+            CHILD_ID,
+            set_property_op(CHILD_ID, "due_date", "2026-05-01"),
+        ),
+        (
+            CHILD_ID,
+            set_property_op(CHILD_ID, "scheduled_date", "2026-05-01"),
+        ),
+        (CHILD_ID, set_property_op(CHILD_ID, "priority", "A")),
+    ] {
+        let (pool, _dir, state) = page_awaiting_its_purge().await;
+        assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
+
+        apply(&pool, &state, op.clone()).await;
+
+        assert_eq!(edited_awaiting_purge(&pool).await, [block], "{op:?}");
+    }
+}
+
+/// The mark is the edit's: an edit that rolls back leaves none.
+#[tokio::test]
+async fn an_edit_that_rolls_back_leaves_the_block_unmarked() {
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
+    let record =
+        agaric_store::op_log::append_local_op(&pool, DEVICE_ID, edit_op(CHILD_ID, "edited"))
+            .await
+            .expect("append op");
+
+    let mut tx = pool.begin().await.expect("begin");
+    super::apply_op_tx(&mut tx, &record, None, &state)
+        .await
+        .expect("apply_op_tx");
+    let marked_in_tx: i64 = sqlx::query_scalar("SELECT SUM(edited) FROM sync_deferred_purges")
+        .fetch_one(&mut *tx)
+        .await
+        .expect("read inside the transaction");
+    tx.rollback().await.expect("rollback");
+
+    assert_eq!(marked_in_tx, 1, "the mark is written with the edit");
+    assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
+}
+
+/// A replayed edit first ran before the purge arrived, when the purging
+/// device may have seen it: it marks nothing.
+#[tokio::test]
+async fn a_replayed_edit_of_a_block_awaiting_its_purge_does_not_mark_it() {
+    for op in [
+        edit_op(CHILD_ID, "edited before the purge"),
+        set_property_op(CHILD_ID, "note", "hi"),
+    ] {
+        let (pool, _dir, state) = page_awaiting_its_purge().await;
+        let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, op)
+            .await
+            .expect("append op");
+
+        let mut tx = pool.begin().await.expect("begin");
+        crate::apply::kernel::apply_op_tx_with_mode(
+            &mut tx,
+            &record,
+            None,
+            &state,
+            crate::apply::kernel::ApplyMode::ReplayRouted,
+        )
+        .await
+        .expect("replay the op");
+        tx.commit().await.expect("commit");
+
+        assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
+    }
+}
+
+/// A block a sync import took out of its doc waits in
+/// `sync_deferred_purges` for the pull's sweep. Boot replays the sync inbox
+/// before the repair runs, so the repair can meet one, and must not seed it
+/// back into the doc it left.
+#[tokio::test]
+async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
+    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
+
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
 
     let mut tx = pool.begin().await.expect("begin");
     let missing = hydrate_engine_missing_blocks(&mut tx, &state, DEVICE_ID)

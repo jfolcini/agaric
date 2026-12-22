@@ -2015,11 +2015,22 @@ impl SyncOrchestrator {
         let swept = crate::sync_protocol::loro_sync::sweep_deferred_purges_if_last(
             &self.pool,
             &self.loro_state().registry,
+            &self.device_id,
             self.inbound.take(),
         )
         .await?;
-        self.session.changed_blocks = self.session.changed_blocks.saturating_add(swept.len());
-        if let Err(e) = self.host.enqueue_inbound_sync_rebuilds(&[], &swept).await {
+        if let Some(report) = crate::sync_protocol::loro_sync::local_text_kept_report(&swept.kept) {
+            self.emit(report);
+        }
+        self.session.changed_blocks = self
+            .session
+            .changed_blocks
+            .saturating_add(swept.purged.len() + swept.changed.len());
+        if let Err(e) = self
+            .host
+            .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
+            .await
+        {
             tracing::warn!(
                 device_id = %self.device_id,
                 error = %e,

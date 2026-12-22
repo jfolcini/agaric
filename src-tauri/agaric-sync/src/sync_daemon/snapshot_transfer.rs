@@ -483,13 +483,22 @@ async fn sweep_after_catchup(
     pool: &SqlitePool,
     engine: &EngineReloadCtx<'_>,
     materializer: &dyn ApplyHost,
+    event_sink: &Arc<dyn SyncEventSink>,
     remote_device_id: &str,
     inbound: InboundSync,
 ) -> Result<(), AppError> {
-    let swept =
-        loro_sync::sweep_deferred_purges_if_last(pool, engine.registry, Some(inbound)).await?;
+    let swept = loro_sync::sweep_deferred_purges_if_last(
+        pool,
+        engine.registry,
+        engine.device_id,
+        Some(inbound),
+    )
+    .await?;
+    if let Some(report) = loro_sync::local_text_kept_report(&swept.kept) {
+        event_sink.on_sync_event(report);
+    }
     if let Err(e) = materializer
-        .enqueue_inbound_sync_rebuilds(&[], &swept)
+        .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
         .await
     {
         tracing::warn!(
@@ -660,7 +669,15 @@ async fn merge_snapshot_catchup(
         }
         (loro_msg, is_last) = next_snapshot_frame(recv).await?;
     }
-    sweep_after_catchup(pool, &engine, materializer, remote_device_id, inbound).await?;
+    sweep_after_catchup(
+        pool,
+        &engine,
+        materializer,
+        event_sink,
+        remote_device_id,
+        inbound,
+    )
+    .await?;
 
     // The caller already resolved the identity (session id, else the
     // daemon's authenticated peer identity, logged there). Empty at this point

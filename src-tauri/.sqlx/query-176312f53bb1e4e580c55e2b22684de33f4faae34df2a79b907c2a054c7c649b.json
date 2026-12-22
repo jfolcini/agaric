@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE below(id, block_type, depth) AS (\n               SELECT id, block_type, 0 FROM blocks WHERE id = ?\n               UNION ALL\n               SELECT b.id, b.block_type, below.depth + 1 FROM blocks b\n                 JOIN below ON b.parent_id = below.id\n                WHERE below.depth < 100\n           )\n           SELECT id AS \"id!\" FROM below WHERE block_type = 'page' ORDER BY depth, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "176312f53bb1e4e580c55e2b22684de33f4faae34df2a79b907c2a054c7c649b"
+}
