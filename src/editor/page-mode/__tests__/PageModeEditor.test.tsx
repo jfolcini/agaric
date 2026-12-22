@@ -827,6 +827,12 @@ describe('PageModeEditor', () => {
       editor.commands.undo()
     })
     vi.mocked(toast.error).mockClear()
+    // Each answer in a task of its own, as the real IPC's: the editor is gone before the save ends.
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      await new Promise((resolve) => setTimeout(resolve))
+      return dispatch(cmd, args)
+    })
+    const fits = callsTo('get_batch_properties')
     closing.unmount()
 
     // The next session waits for that save before it reads the page.
@@ -834,6 +840,8 @@ describe('PageModeEditor', () => {
 
     expect(docTexts(reopened)).toEqual(['first', 'second', 'third'])
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+    // The save of an editor gone brought nothing in: the one read to show is the reopening's.
+    expect(callsTo('get_batch_properties')).toBe(fits + 1)
   })
 
   it('a block deleted elsewhere and then edited here keeps the text as a new block, with a notice', async () => {
@@ -886,6 +894,97 @@ describe('PageModeEditor', () => {
       expect(docTexts(editor)).toEqual(['first, from a peer', 'from a peer', 'second'])
     })
     expect(blockIdOf(editor.state.doc.child(1))).toBe(added.id)
+  })
+
+  it('brings in a store reload that landed while page mode was opening', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    let opening = true
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      // Page mode holds the rows it opens on by now, and hears of no reload yet.
+      if (cmd === 'get_batch_properties' && opening) {
+        opening = false
+        dispatch('edit_block', { blockId: ids[0], toText: 'first, from a peer' })
+        await store.getState().load()
+      }
+      return dispatch(cmd, args)
+    })
+    const { container, store } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    await waitFor(() => {
+      expect(docTexts(editor)).toEqual(['first, from a peer', 'second'])
+    })
+  })
+
+  /** A sync's reload of `store`, started now, that lands only as a load started after it does. */
+  function overtakenReload(store: { getState: () => { load: () => Promise<void> } }): void {
+    let loads = 0
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'load_page_subtree') {
+        loads += 1
+        if (loads === 1) await held
+        else release()
+      }
+      return dispatch(cmd, args)
+    })
+    act(() => {
+      void store.getState().load()
+    })
+  }
+
+  it('brings in a peer’s change whose reload the read after a restore overtook', async () => {
+    const { pageId, ids } = seedPage(['first', 'second', 'third'])
+    const { container, store, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    act(() => {
+      editor.view.dispatch(editor.state.tr.delete(at(editor, 1, 0) - 2, at(editor, 2, 0) - 2))
+    })
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    act(() => {
+      editor.commands.undo()
+    })
+    dispatch('edit_block', { blockId: ids[0], toText: 'first, from a peer' })
+    overtakenReload(store)
+
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    await waitFor(() => {
+      expect(docTexts(editor)).toEqual(['first, from a peer', 'second', 'third'])
+    })
+  })
+
+  it('brings in a peer’s change whose reload the read for an embed of this page overtook', async () => {
+    const { pageId, ids } = seedPage(['first', 'second', 'third'])
+    dispatch('edit_block', { blockId: ids[1], toText: `{{embed ((${ids[0]}))}}` })
+    const { container, store, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    typeAt(editor, 0, 5, '!')
+    dispatch('edit_block', { blockId: ids[2], toText: 'third, from a peer' })
+    overtakenReload(store)
+
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    await waitFor(() => {
+      expect(docTexts(editor)[2]).toBe('third, from a peer')
+    })
+    expect(backendText(ids[0] as string)).toBe('first!')
+
+    // A save that wrote nothing reads nothing.
+    const reads = callsTo('load_page_subtree')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(callsTo('load_page_subtree')).toBe(reads)
   })
 
   it('reads the store again when its reload overlapped a save, and reverts nothing typed', async () => {

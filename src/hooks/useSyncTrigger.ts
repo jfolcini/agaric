@@ -7,7 +7,6 @@ import { commands } from '@/lib/bindings'
 import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
 import { startSync } from '@/lib/ipc-helpers'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { peerDisplayName, peerName } from '@/lib/peer-display-name'
 import { lastSyncActivityAt } from '@/lib/peer-sync-activity'
@@ -395,33 +394,25 @@ export function useSyncTrigger() {
   //   the existing timer first so we never run two concurrent chains), and
   //   kick an immediate `syncAll()`. `syncAll`'s own `syncInProgressRef`
   //   guard prevents overlapping a run that's genuinely still active.
-  // - hidden: `flushAllDrafts()` so up to ~2s of unsaved typing survives
-  //   the OS killing the backgrounded process (the satellite LOW fix —
-  //   previously drafts flushed only at boot + pre-update).
+  // - hidden: nothing here. The focused block's draft row, written as the
+  //   window hides (`useDraftAutosave`), is what survives the OS killing the
+  //   backgrounded process, and the next start writes it to the block. Writing
+  //   it now would change the block under an editor that still holds the older
+  //   baseline, whose next commit would then write its text twice.
   useEffect(() => {
     if (typeof document === 'undefined') return
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        // Invalidate any background-suspended run so its late timeout toast
-        // is swallowed; the fresh run below supersedes it.
-        syncGenerationRef.current++
-        // Re-arm cleanly: cancel the (possibly throttled) pending timer so
-        // we don't end up with two concurrent self-rescheduling chains.
-        if (timerRef.current) clearTimeout(timerRef.current)
-        scheduleNext()
-        // `syncAll` no-ops if one is already in flight (overlap guard).
-        void syncAll()
-      } else {
-        // hidden — best-effort flush; failures are non-fatal here (boot
-        // recovery re-flushes any orphans on next launch).
-        void commands
-          .flushAllDrafts()
-          .then(unwrap)
-          .catch((err: unknown) => {
-            logger.warn('useSyncTrigger', 'background draft flush failed', undefined, err)
-          })
-      }
+      if (document.visibilityState !== 'visible') return
+      // Invalidate any background-suspended run so its late timeout toast
+      // is swallowed; the fresh run below supersedes it.
+      syncGenerationRef.current++
+      // Re-arm cleanly: cancel the (possibly throttled) pending timer so
+      // we don't end up with two concurrent self-rescheduling chains.
+      if (timerRef.current) clearTimeout(timerRef.current)
+      scheduleNext()
+      // `syncAll` no-ops if one is already in flight (overlap guard).
+      void syncAll()
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)

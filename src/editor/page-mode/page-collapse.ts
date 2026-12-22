@@ -42,6 +42,7 @@ import {
   depthOf,
   firstTokenPos,
   PAGE_BLOCK,
+  REMOTE_PATCH,
   startOf,
 } from '@/editor/page-mode/page-document'
 import { blockIdOf } from '@/editor/token-ids'
@@ -341,7 +342,11 @@ export const PageCollapse = Extension.create<PageCollapseOptions>({
             return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc) }
           },
         },
-        appendTransaction: (_transactions, before, after) => keepHidden(before, after),
+        // A change from elsewhere made no block here: what a peer moved out of the block stays moved.
+        appendTransaction: (transactions, before, after) =>
+          transactions.some((tr) => tr.getMeta(REMOTE_PATCH) === true)
+            ? null
+            : keepHidden(before, after),
         view: () => ({
           update: (view, previous) => {
             const now = stateOf(view.state).collapsed
