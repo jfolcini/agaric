@@ -556,7 +556,9 @@ REMOTE apply and a replay boot advance the cursor in that transaction; the live 
 Local ops move the cursor with the compaction check.
 `loro::snapshot::compact_when_due` runs every five minutes, on exit and when a mobile OS suspends the app.
 Below the threshold it reads the local op-log head, drains the background queue and advances the cursor to the head; a replay boot rewinds a cursor above the lowest row stamp before it applies anything.
-When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES` it runs a snapshot pass instead.
+When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES`, when the saved-rows marker is absent or when a full pass is owed, it runs a snapshot pass instead.
+A full pass is owed after a delta could not be saved and after a commit cleared the marker (`LoroEngineRegistry::owe_full_pass`): it writes every engine, not the dirty ones, and deletes every row up to the head it read.
+The daily vault snapshot runs the check first, so a vault copied without the marker holds its engines saved at the op-log head.
 Nothing is saved when a sync session ends: every engine write is durable with its own transaction.
 A snapshot pass (`loro::snapshot::save_engines_and_advance_cursor`, run by the compaction check and before an op-log compaction, #6518) reads the local op-log head before collecting any engine, writes every dirty engine stamped with that head, deletes the `loro_doc_delta` rows those snapshots cover and moves every other row's stamp up to the head, all in one transaction, drains the background queue so no op the cursor is about to pass still owes its index fan-out, and then advances the cursor to the head.
 A pass that cannot write one space writes none and leaves the cursor where it was.
@@ -574,10 +576,10 @@ The rows of a pass carry one stamp, so together they hold every local op up to t
 Boot replays:
 
 - on the first boot of a new vault, or of one last opened by a build that kept no rows across a boot;
-- when a space's rows leave changes pending, because they depend on an engine write no row holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
+- when a space's rows leave changes pending, because they depend on an engine write that neither a row nor a blob in `loro_sync_inbox` or `loro_sync_quarantine` holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
 - after disaster recovery rebuilt SQL from the snapshots (`db/recovery/engine.rs` clears the marker);
-- after a rollback rewound an engine past ops a sync import had added to it: the import's row is saved all the same, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`);
-- after a boot that left an op in the log and in no engine: a replay that aborted, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
+- after a rollback rewound an engine past ops a sync import had added to it, if the app is killed before the next compaction check: a row saved before the rewind may hold those ops, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`) and owes a full pass, and that pass, having replaced every row, sets the marker again unless an op is parked;
+- after a boot that left an op in the log and in no engine: a replay that aborted or whose cursor heal failed, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
 
 `recover_at_boot` sets the marker at its end when none of the last group holds.
 The marker speaks for each op's engine writes, its cascade included, not for the one engine write that follows a commit: a kill between a sync import's projection and the tombstones it swept leaves the marker set and those blocks live in the engine until the next export mirrors them.

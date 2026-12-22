@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT bytes FROM loro_sync_inbox WHERE space_id = ?1 UNION ALL SELECT bytes FROM loro_sync_quarantine WHERE space_id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "bytes",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "loro_sync_inbox",
+            "name": "bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f5ad7127f0b735af5fcf5ddbe473490b803baab0ebd10651a6448f820395dc40"
+}

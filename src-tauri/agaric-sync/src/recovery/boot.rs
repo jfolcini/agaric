@@ -217,16 +217,16 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // edit/move to fail "block not found". Resetting the cursor to 0
     // makes the replay below rebuild the engine from the full op-log.
     // Non-fatal: a failure here is logged and boot continues (the replay
-    // step still runs from whatever cursor survives).
+    // step still runs from whatever cursor survives). That replay may start
+    // past ops no engine holds, so the failure is a replay error: the boot
+    // is reported degraded and the next one replays again.
     // -----------------------------------------------------------------
-    match heal_orphaned_apply_cursor(pool).await {
-        // Silent here: the heal announces its own rewind, with the readings
-        // this call site lacks.
-        Ok(_) => {}
-        Err(e) => {
-            tracing::warn!(error = %e, "recovery: cursor self-heal check failed — continuing");
-        }
-    }
+    // Silent on success: the heal announces its own rewind, with the readings
+    // this call site lacks.
+    let heal_error = heal_orphaned_apply_cursor(pool).await.err().map(|e| {
+        tracing::warn!(error = %e, "recovery: cursor self-heal failed — continuing");
+        format!("cursor heal failed: {e}")
+    });
 
     // -----------------------------------------------------------------
     // Step 1.5: replay unmaterialized ops before draft recovery.
@@ -250,7 +250,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // they arrive inside `Ok(report)` as "reproject degraded (…)" entries
     // (ops applied, cursor advanced, only that group's positions stale).
     // -----------------------------------------------------------------
-    match replay_unmaterialized_ops(pool, materializer).await {
+    let mut report = match replay_unmaterialized_ops(pool, materializer).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = %e, "op-log replay failed — continuing with draft recovery");
@@ -260,7 +260,9 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
                 replay_errors: vec![format!("replay aborted: {e}")],
             }
         }
-    }
+    };
+    report.replay_errors.splice(0..0, heal_error);
+    report
 }
 
 /// The boot sync-inbox replay, bracketed by the quarantine census.

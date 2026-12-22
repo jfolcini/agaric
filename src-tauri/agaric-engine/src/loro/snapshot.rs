@@ -217,8 +217,16 @@ pub async fn rehydrate_registry(
         mut engine,
         needs_index,
         from_deltas,
+        inbound,
     } in imported
     {
+        // Boot's inbox replay imports these again, adds nothing and so saves
+        // no row when it clears their slots: the rows built on them would
+        // then depend on ops nothing holds.
+        for blob in &inbound {
+            let mut conn = pool.acquire().await?;
+            crate::loro::delta::insert_delta(&mut conn, &space_id, blob).await?;
+        }
         if needs_index {
             // The rebuild can append the one-time sibling-order migration.
             let ((), migration) = engine.capturing_delta(LoroEngine::rebuild_index_after_import)?;
@@ -245,6 +253,9 @@ struct ImportedSpace {
     needs_index: bool,
     /// The engine holds `loro_doc_delta` rows on top of its snapshot.
     from_deltas: bool,
+    /// The inbound blobs the engine was built with, which no
+    /// `loro_doc_delta` row holds yet ([`import_with_inbound_blobs`]).
+    inbound: Vec<Vec<u8>>,
 }
 
 /// What is saved for one space: its `loro_doc_state` snapshot, if a pass has
@@ -300,22 +311,76 @@ async fn import_spaces(
             Ok(rows) => rows,
             Err(e) => return Err(unreadable_snapshot(&space_id, &engine, &e)),
         };
+        let mut inbound = Vec::new();
         if !rows.complete {
-            tracing::error!(
-                space_id,
-                rows = deltas.len(),
-                "loro: a space's saved rows depend on engine writes no row holds (#6521)",
-            );
-            return Ok(None);
+            let Some(with_inbound) = import_with_inbound_blobs(
+                pool,
+                registry,
+                device_id,
+                &space_id,
+                snapshot.as_deref(),
+                &deltas,
+                &engine,
+            )
+            .await?
+            else {
+                tracing::error!(
+                    space_id,
+                    rows = deltas.len(),
+                    "loro: a space's saved rows depend on engine writes no row holds (#6521)",
+                );
+                return Ok(None);
+            };
+            (engine, inbound) = with_inbound;
         }
         imported.push(ImportedSpace {
             space_id: SpaceId::from_trusted(&space_id),
             engine,
-            needs_index: rows.needs_index,
+            needs_index: rows.needs_index || !inbound.is_empty(),
             from_deltas: !deltas.is_empty(),
+            inbound,
         });
     }
     Ok(Some(imported))
+}
+
+/// The engine for a space whose rows leave changes pending in `pending`,
+/// built with the inbound blobs that supply what is missing, and those blobs.
+/// `None` when the blobs held for the space do not supply it.
+///
+/// An import reaches the engine before its projection saves what it added. A
+/// kill before that projection commits leaves the blob in `loro_sync_inbox`,
+/// or in `loro_sync_quarantine` once boot gave up projecting it, and a local
+/// write committed on top of the import left a row built on it.
+///
+/// Only the blobs the rows are built on are imported: the engine held those.
+/// The others have yet to pass the gates of boot's inbox replay.
+async fn import_with_inbound_blobs(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    space_id: &str,
+    snapshot: Option<&[u8]>,
+    deltas: &[Vec<u8>],
+    pending: &LoroEngine,
+) -> Result<Option<(LoroEngine, Vec<Vec<u8>>)>, AppError> {
+    let mut held = crate::loro::delta::load_inbound_blobs(pool, space_id).await?;
+    let built_on = pending.inbound_blobs_rows_are_built_on(deltas, &held);
+    if built_on.is_empty() {
+        return Ok(None);
+    }
+    // Highest index first, so each `swap_remove` leaves the others in place.
+    let inbound: Vec<Vec<u8>> = built_on
+        .into_iter()
+        .rev()
+        .map(|i| held.swap_remove(i))
+        .collect();
+    let rows: Vec<Vec<u8>> = deltas.iter().chain(&inbound).cloned().collect();
+    let mut engine = LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?;
+    let complete = engine
+        .import_saved_rows(snapshot, &rows)
+        .is_ok_and(|rows| rows.complete);
+    Ok(complete.then_some((engine, inbound)))
 }
 
 /// The error for a snapshot that failed to import into `engine`, worded for the
@@ -356,7 +421,26 @@ pub struct SavePass {
 /// of them or none (`write_pass`). A pass that fails is logged and leaves
 /// its spaces dirty for the next one. Passes run one at a time, whoever starts
 /// them.
+///
+/// When a full pass is owed ([`LoroEngineRegistry::owe_full_pass`]) the pass
+/// persists every engine, dirty or not.
 pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) -> SavePass {
+    save_pass(pool, registry, || {
+        std::future::ready(registry.snapshot_dirty_engines())
+    })
+    .await
+}
+
+/// [`save_all_engines`], with the collect of the dirty engines' exports as a
+/// parameter: a test commits a write as the engines are collected.
+async fn save_pass<C>(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    collect: impl FnOnce() -> C,
+) -> SavePass
+where
+    C: Future<Output = Vec<(SpaceId, u64, Result<Vec<u8>, AppError>)>>,
+{
     let _pass = ONE_PASS_AT_A_TIME.lock().await;
     // `snapshot_dirty_engines` collects the
     // per-space engine `Arc`s of ONLY the dirty spaces under the registry's
@@ -383,8 +467,14 @@ pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) 
         // Capture the clear-generation BEFORE collecting doc
         // handles; `write_pass` checks it before it commits.
         let collected = Collected::read(registry);
-        let pairs = registry.snapshot_dirty_engines();
+        if collected.full_pass.is_some() {
+            registry.mark_all_dirty();
+        }
+        let pairs = collect().await;
         let written = write_pass(pool, registry, collected, pairs, covered).await?;
+        if let Some(owed) = collected.full_pass {
+            registry.full_pass_ran(owed);
+        }
         Ok::<_, AppError>((written, applied_through_seq))
     };
     match pass.await {
@@ -427,6 +517,8 @@ struct Covered {
 struct Collected {
     generation: u64,
     rewinds: u64,
+    /// [`LoroEngineRegistry::full_pass_owed`]: `Some` makes this a full pass.
+    full_pass: Option<u64>,
 }
 
 impl Collected {
@@ -434,6 +526,7 @@ impl Collected {
         Self {
             generation: registry.generation(),
             rewinds: registry.rewinds(),
+            full_pass: registry.full_pass_owed(),
         }
     }
 }
@@ -490,6 +583,26 @@ impl Collected {
 /// later write's delta would keep the rolled-back write and drop the committed
 /// one. So a pass during which any engine was rewound commits nothing; its
 /// spaces stay dirty, and the next pass exports the engines as rewound.
+///
+/// ## A full pass
+///
+/// Owed when the rows stopped rebuilding the engines
+/// ([`LoroEngineRegistry::owe_full_pass`]). `pairs` then holds every engine,
+/// and every `loro_doc_delta` row up to `covered.delta_id` is deleted: each is
+/// in its engine's export, or holds ops its engine lost to a rewind, or
+/// belongs to a space with no engine. What is left is a snapshot per engine
+/// and the rows committed since the head was read, each the delta of a write
+/// its engine holds ([`insert_held_delta`](crate::loro::delta::insert_held_delta)
+/// refuses the row of a write an engine lost). So the rows rebuild the
+/// engines again, and the pass sets the saved-rows marker again when a
+/// commit of this process cleared it
+/// ([`LoroEngineRegistry::marker_cleared`]) and no op is parked outside the
+/// engines.
+///
+/// One row can still slip through: the delta of an import that also appended
+/// ops of this device's own (the one-time sibling-order migration), rewound,
+/// and saved after this pass read the head and after later writes reused
+/// those op ids. `insert_held_delta` compares op ids, not ops.
 async fn write_pass(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -524,7 +637,25 @@ async fn write_pass(
             "a transaction rolled back an engine write mid-pass (#6521)".to_owned(),
         ));
     }
-    tx.commit().await?;
+    let sets_marker = collected.full_pass.is_some() && registry.take_marker_cleared();
+    let committed = async {
+        if collected.full_pass.is_some() {
+            sqlx::query!("DELETE FROM loro_doc_delta WHERE id <= ?", delta_id)
+                .execute(&mut **tx)
+                .await?;
+        }
+        if sets_marker && !crate::materializer::retry_queue::has_parked_apply_ops(&mut **tx).await?
+        {
+            crate::loro::delta::set_marker(&mut tx).await?;
+        }
+        tx.commit().await?;
+        Ok::<_, AppError>(())
+    }
+    .await;
+    if committed.is_err() && sets_marker {
+        registry.marker_cleared();
+    }
+    committed?;
     Ok(written)
 }
 
@@ -608,10 +739,19 @@ async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
 
 /// What the periodic tick, an OS suspend and the app's exit run. Every
 /// engine write saves its delta in its own transaction, so no pass is needed
-/// for durability: a space whose rows reach [`DELTA_COMPACTION_BYTES`] gets
-/// one, which folds every dirty space's rows into its snapshot
-/// ([`save_engines_and_advance_cursor`]). Otherwise only the apply cursor
-/// moves, so the next boot does not fan out again the index work that ran.
+/// for durability while the saved rows rebuild the engines. A pass
+/// ([`save_engines_and_advance_cursor`]) runs when:
+///
+/// * a space's rows reach [`DELTA_COMPACTION_BYTES`]: it folds every dirty
+///   space's rows into its snapshot;
+/// * the rows stopped rebuilding the engines
+///   ([`LoroEngineRegistry::owe_full_pass`]): it saves every engine;
+/// * the saved-rows marker is absent: the next boot then replays the op log
+///   past the snapshots, and an op a snapshot already holds is one that
+///   replay need not write a second time.
+///
+/// Otherwise only the apply cursor moves, so the next boot does not fan out
+/// again the index work that ran.
 ///
 /// The pass covers every dirty space, not only the one that reached the
 /// threshold: `write_pass` stamps the rows it does not write as holding the
@@ -625,18 +765,27 @@ pub async fn compact_when_due(
     compact_past(pool, materializer, DELTA_COMPACTION_BYTES).await
 }
 
+/// Whether a space's rows reach `threshold` bytes or the saved-rows marker is
+/// absent.
+async fn rows_are_due(pool: &SqlitePool, threshold: i64) -> Result<bool, sqlx::Error> {
+    Ok(largest_delta_tail(pool).await? >= threshold
+        || !crate::loro::delta::boots_from_saved_rows(pool).await?)
+}
+
 async fn compact_past(
     pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     threshold: i64,
 ) -> usize {
-    let due = match largest_delta_tail(pool).await {
-        Ok(bytes) => bytes >= threshold,
-        Err(e) => {
+    let due = materializer
+        .loro_state()
+        .registry
+        .full_pass_owed()
+        .is_some()
+        || rows_are_due(pool, threshold).await.unwrap_or_else(|e| {
             tracing::warn!(error = %e, "loro: the delta rows could not be measured; compacting");
             true
-        }
-    };
+        });
     if due {
         return save_engines_and_advance_cursor(pool, materializer)
             .await
@@ -1663,7 +1812,7 @@ mod tests {
     /// a boot builds from the rows is the live one either way.
     #[tokio::test]
     async fn delta_rows_are_compacted_once_they_reach_the_threshold_6521() {
-        let (pool, _dir) = fresh_pool().await;
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let first = write_with_its_delta(&pool, &materializer, SPACE_A, "BLOCK_ONE").await;
         let second = write_with_its_delta(&pool, &materializer, SPACE_A, "BLOCK_TWO").await;
@@ -1742,12 +1891,52 @@ mod tests {
         materializer.shutdown();
     }
 
+    /// A pass reads the op-log head and the delta head before it collects any
+    /// engine. A write that commits as the engines are collected is then
+    /// above both: its row stays, and no snapshot is stamped as holding its
+    /// op, which the export may lack.
+    #[tokio::test]
+    async fn a_write_committed_as_the_engines_are_collected_is_above_both_heads_6525() {
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+        let registry = &materializer.loro_state().registry;
+        write_with_its_delta(&pool, &materializer, SPACE_A, "BEFORE").await;
+        seed_op_log_head(&pool, 7).await;
+
+        let pass = save_pass(&pool, registry, || async {
+            let exported = registry.snapshot_dirty_engines();
+            write_with_its_delta(&pool, &materializer, SPACE_A, "DURING").await;
+            seed_op_log_head(&pool, 8).await;
+            exported
+        })
+        .await;
+
+        assert_eq!(
+            pass.persisted_through,
+            Some(7),
+            "the op that committed after the export is not stamped as held"
+        );
+        assert_eq!(
+            delta_rows(&pool).await,
+            1,
+            "the row of the write the export lacks stays"
+        );
+        assert_eq!(
+            crate::loro::delta::saved_engine_divergences(&pool, registry)
+                .await
+                .expect("oracle"),
+            Vec::<String>::new(),
+            "the snapshot and the row left rebuild the engine"
+        );
+        materializer.shutdown();
+    }
+
     /// A tick with nothing to compact still moves the apply cursor to
     /// the op-log head once the queue has drained, so the next boot does not
     /// fan out again the index work that ran.
     #[tokio::test]
     async fn a_tick_below_the_threshold_moves_only_the_cursor_6521() {
-        let (pool, _dir) = fresh_pool().await;
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
         let materializer = crate::materializer::Materializer::new(pool.clone());
         write_with_its_delta(&pool, &materializer, SPACE_A, "BLOCK_ONE").await;
         seed_op_log_head(&pool, 7).await;
@@ -1758,16 +1947,170 @@ mod tests {
         materializer.shutdown();
     }
 
-    /// The `tokio::spawn` seam in [`spawn_periodic_compaction`], driven end to
-    /// end with a 1-second cadence: the task finds a space past the threshold
-    /// through the materializer it was handed and compacts it.
+    async fn marker(pool: &SqlitePool) -> bool {
+        crate::loro::delta::boots_from_saved_rows(pool)
+            .await
+            .expect("read the marker")
+    }
+
+    /// Without the marker the next boot replays the op log onto the
+    /// snapshots, so every check then runs a pass, whatever the rows weigh:
+    /// the replay starts from engines that hold what the live ones do. Why the
+    /// marker is absent is boot's to know, so the pass leaves it absent.
+    #[tokio::test]
+    async fn a_check_without_the_marker_saves_the_dirty_engines_6525() {
+        let (pool, _dir) = fresh_pool().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+        write_with_its_delta(&pool, &materializer, SPACE_A, "BLOCK_ONE").await;
+
+        assert_eq!(
+            compact_when_due(&pool, &materializer).await,
+            1,
+            "the dirty space is saved though its rows are far below the threshold"
+        );
+        assert_eq!(delta_rows(&pool).await, 0, "the snapshot holds the row");
+        assert!(
+            !marker(&pool).await,
+            "a pass does not know that every op is in an engine"
+        );
+        materializer.shutdown();
+    }
+
+    /// Roll a write to `space` back with a sync import on top of it, and
+    /// return the import's delta: the row its projection saves all the same.
+    fn rewind_past_an_import(state: &crate::loro::shared::LoroState, space: &SpaceId) -> Vec<u8> {
+        let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
+        peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
+            .expect("create");
+        let update = peer.export_snapshot().expect("export");
+        let scope = crate::loro::revert::RevertScope::arm(state);
+        state
+            .registry
+            .for_space_recording(space, "device-1", &state.revert)
+            .expect("engine")
+            .engine_mut()
+            .apply_create_block("ROLLED_BACK", "content", "never committed", None, 0)
+            .expect("create");
+        let (imported, delta) = state
+            .registry
+            .with_engine(space, "device-1", |engine| {
+                engine.capturing_delta(|engine| engine.import(&update))
+            })
+            .expect("engine")
+            .expect("export the import's delta");
+        imported.expect("import");
+        scope.detach().revert();
+        delta.expect("the import added ops")
+    }
+
+    /// A commit that follows a rewind past an import clears the marker: a row
+    /// holds ops its engine lost. The next check saves every engine, the
+    /// clean one that row belongs to included, deletes every row, and sets the
+    /// marker again, so the next boot builds from rows and replays nothing.
+    #[tokio::test]
+    async fn a_check_after_a_rewind_cost_the_marker_saves_every_engine_and_sets_it_6525() {
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+        let state = materializer.loro_state();
+        let space_a = SpaceId::from_trusted(SPACE_A);
+        create_saving_its_delta(&pool, state, SPACE_A, "KEPT").await;
+
+        let import_delta = rewind_past_an_import(state, &space_a);
+        // A pass saves the rewound engine, which is then clean.
+        assert_eq!(save_all_engines(&pool, &state.registry).await.saved, 1);
+        let mut conn = pool.acquire().await.expect("conn");
+        crate::loro::delta::insert_delta(&mut conn, &space_a, &import_delta)
+            .await
+            .expect("the import's row is saved all the same");
+        drop(conn);
+        create_saving_its_delta(&pool, state, SPACE_B, "NEXT_COMMIT").await;
+        assert!(!marker(&pool).await, "the commit cleared the marker");
+        assert_eq!(state.registry.dirty_count(), 1, "only the committed space");
+
+        assert_eq!(
+            compact_when_due(&pool, &materializer).await,
+            2,
+            "both engines are saved, the clean one too"
+        );
+        assert_eq!(delta_rows(&pool).await, 0, "no row outlives the pass");
+        assert_eq!(
+            crate::loro::delta::saved_engine_divergences(&pool, &state.registry)
+                .await
+                .expect("oracle"),
+            Vec::<String>::new(),
+            "the snapshots rebuild the engines"
+        );
+        assert!(marker(&pool).await, "the next boot builds from the rows");
+
+        // Once: the next check is an ordinary one.
+        write_with_its_delta(&pool, &materializer, SPACE_A, "LATER").await;
+        assert_eq!(compact_when_due(&pool, &materializer).await, 0);
+        materializer.shutdown();
+    }
+
+    /// An engine write whose delta could not be saved leaves a gap in the
+    /// rows. The next check saves every engine, whatever the rows weigh.
+    #[tokio::test]
+    async fn a_check_after_a_delta_was_not_saved_saves_every_engine_6525() {
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+        let materializer = crate::materializer::Materializer::new(pool.clone());
+        let state = materializer.loro_state();
+        create_saving_its_delta(&pool, state, SPACE_A, "SAVED").await;
+        sqlx::query(
+            "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
+             BEGIN SELECT RAISE(ABORT, 'no deltas today'); END",
+        )
+        .execute(&pool)
+        .await
+        .expect("refuse the next delta");
+        let log = crate::loro::revert::RevertLog::new();
+        let ((), saved) =
+            crate::loro::delta::write_engines(&pool, &state.registry, &log, "test_write", || {
+                state
+                    .registry
+                    .for_space_recording(&SpaceId::from_trusted(SPACE_A), "device-1", &log)
+                    .expect("engine")
+                    .engine_mut()
+                    .apply_create_block("UNSAVED", "content", "unsaved", None, 0)
+                    .expect("create");
+            })
+            .await;
+        assert!(saved.is_err(), "the fixture: the delta was refused");
+        sqlx::query("DROP TRIGGER refuse_deltas")
+            .execute(&pool)
+            .await
+            .expect("accept deltas again");
+
+        assert_eq!(
+            compact_when_due(&pool, &materializer).await,
+            1,
+            "the space is saved though its rows are far below the threshold"
+        );
+        assert_eq!(
+            crate::loro::delta::saved_engine_divergences(&pool, &state.registry)
+                .await
+                .expect("oracle"),
+            Vec::<String>::new(),
+            "the snapshot holds the write no row held"
+        );
+        assert!(marker(&pool).await, "the marker was never cleared");
+        materializer.shutdown();
+    }
+
+    /// The task [`spawn_periodic_compaction`] hands to `spawn`, at a 1-second
+    /// cadence: it finds a space past the threshold through the materializer
+    /// it was handed and compacts it.
+    ///
+    /// The test polls the task itself and waits for the snapshot with no
+    /// deadline of its own: a loaded machine delays the tick by any amount. A
+    /// task that never compacts is stopped by nextest's timeout.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn spawn_periodic_compaction_compacts_a_space_past_the_threshold() {
         use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::atomic::AtomicBool;
         use std::time::Duration;
 
-        let (pool, _dir) = fresh_pool().await;
+        let (pool, _dir) = vault_that_boots_from_saved_rows().await;
         let space = SpaceId::from_trusted(SPACE_PERIODIC);
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let mut written = 0;
@@ -1779,30 +2122,32 @@ mod tests {
                     .await;
         }
 
-        let shutdown = Arc::new(AtomicBool::new(false));
+        let mut task = None;
         spawn_periodic_compaction(
             pool.clone(),
-            shutdown.clone(),
+            Arc::new(AtomicBool::new(false)),
             1,
             materializer.clone(),
-            |fut| {
-                tokio::spawn(fut);
-            },
+            |fut| task = Some(fut),
         );
-        // Polled rather than slept: done as soon as the snapshot lands.
-        let mut persisted = false;
-        for _ in 0..50 {
-            if load_snapshot(&pool, &space).await.expect("load").is_some() {
-                persisted = true;
-                break;
+        let snapshot_lands = async {
+            while load_snapshot(&pool, &space).await.expect("load").is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
             }
-            tokio::time::sleep(Duration::from_millis(100)).await;
+        };
+        tokio::select! {
+            () = task.expect("the task is handed to `spawn`") => {
+                panic!("the periodic task ended before it compacted")
+            }
+            () = snapshot_lands => {}
         }
-        shutdown.store(true, Ordering::Relaxed);
         materializer.shutdown();
 
-        assert!(persisted, "the periodic task compacts within ~5s");
-        assert_eq!(delta_rows(&pool).await, 0);
+        assert_eq!(
+            delta_rows(&pool).await,
+            0,
+            "the pass that wrote the snapshot deleted the rows it holds"
+        );
     }
 
     // -----------------------------------------------------------------
@@ -2542,6 +2887,102 @@ mod tests {
             "both rows are in the engine, whichever was imported first"
         );
         assert_eq!(delta_spaces(&pool).await, [SPACE_A, SPACE_A]);
+    }
+
+    /// Save `blob` for `space` as the inbound row a sync import writes before
+    /// it touches the engine: in the inbox, or where boot replay moves a row
+    /// it gave up on projecting.
+    async fn hold_inbound_blob(pool: &SqlitePool, table: &str, space: &str, blob: &[u8]) {
+        let insert = match table {
+            "loro_sync_inbox" => {
+                "INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)"
+            }
+            _ => {
+                "INSERT INTO loro_sync_quarantine \
+                     (inbox_id, space_id, bytes, declared_end_vv, last_reason, \
+                      unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
+                 VALUES (1, ?, ?, '[]', 'test', 3, 0, 0)"
+            }
+        };
+        sqlx::query(insert)
+            .bind(space)
+            .bind(blob)
+            .execute(pool)
+            .await
+            .expect("hold the inbound blob");
+    }
+
+    /// A sync import reaches the engine before its projection commits, and
+    /// until then only its inbound row holds what it added. A local write made
+    /// on top of it commits a row that depends on it, so after a kill the
+    /// rows are complete with that inbound row and pending without it. Boot
+    /// builds the engine from both and saves the blob as a row; a blob no row
+    /// was written on is left to the inbox replay.
+    #[tokio::test]
+    async fn rows_written_on_an_import_its_inbound_row_still_holds_build_the_engine_6525() {
+        for table in ["loro_sync_inbox", "loro_sync_quarantine"] {
+            let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+            let space = SpaceId::from_trusted(SPACE_A);
+            let state = crate::loro::shared::LoroState::new();
+            create_saving_its_delta(&pool, &state, SPACE_A, "IN_SNAPSHOT").await;
+            assert_eq!(save_all_engines(&pool, &state.registry).await.saved, 1);
+
+            let mut peer = LoroEngine::with_peer_id("device-2").expect("engine");
+            peer.apply_create_block("FROM_PEER", "content", "peer", None, 0)
+                .expect("create");
+            let imported_blob = peer.export_snapshot().expect("export");
+            hold_inbound_blob(&pool, table, SPACE_A, &imported_blob).await;
+            state
+                .registry
+                .with_engine(&space, "device-1", |engine| engine.import(&imported_blob))
+                .expect("engine")
+                .expect("import");
+            create_saving_its_delta(&pool, &state, SPACE_A, "LOCAL_ON_TOP").await;
+            // Delivered and not imported before the kill.
+            let mut other_peer = LoroEngine::with_peer_id("device-3").expect("engine");
+            other_peer
+                .apply_create_block("NEVER_IMPORTED", "content", "peer", None, 0)
+                .expect("create");
+            let unimported_blob = other_peer.export_snapshot().expect("export");
+            hold_inbound_blob(&pool, table, SPACE_A, &unimported_blob).await;
+
+            let booted = LoroEngineRegistry::new();
+            rehydrate_registry(&pool, &booted, "device-1")
+                .await
+                .expect("rehydrate");
+
+            assert_eq!(
+                booted.loro_vv(&space),
+                state.registry.loro_vv(&space),
+                "{table}: the engine holds the import and the write made on it"
+            );
+            assert!(
+                !holds(&booted, SPACE_A, "NEVER_IMPORTED"),
+                "{table}: a blob the dead process never imported waits for the replay"
+            );
+            assert!(marker(&pool).await, "{table}: boot replays no op");
+
+            // The replay projects the blob and clears its row, saving no delta
+            // for an import that adds nothing: the rows must hold it by then.
+            let clear = match table {
+                "loro_sync_inbox" => "DELETE FROM loro_sync_inbox",
+                _ => "DELETE FROM loro_sync_quarantine",
+            };
+            sqlx::query(clear)
+                .execute(&pool)
+                .await
+                .expect("clear the inbound rows");
+            let next_boot = LoroEngineRegistry::new();
+            rehydrate_registry(&pool, &next_boot, "device-1")
+                .await
+                .expect("rehydrate");
+            assert_eq!(
+                next_boot.loro_vv(&space),
+                state.registry.loro_vv(&space),
+                "{table}: the rows alone build the engine at the next boot"
+            );
+            assert!(marker(&pool).await, "{table}: and that boot replays no op");
+        }
     }
 
     /// Rows that leave changes pending send boot to the snapshots,

@@ -6647,6 +6647,61 @@ async fn an_aborted_replay_leaves_the_next_boot_on_the_replay_6521() {
     mat.shutdown();
 }
 
+/// A cursor heal that fails leaves the cursor past ops no snapshot holds, and
+/// the replay starts after them. They are in no engine, so the boot reports
+/// the failure and the next one replays again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_cursor_heal_leaves_the_next_boot_on_the_replay_6525() {
+    let (pool, _dir) = test_pool().await;
+    append_local_op(
+        &pool,
+        "dev-6525",
+        OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::test_id("BLK6525HEAL"),
+            block_type: "content".into(),
+            parent_id: None,
+            position: Some(1),
+            index: None,
+            content: "past the cursor's snapshot".into(),
+        }),
+    )
+    .await
+    .unwrap();
+    // The cursor covers the op and no snapshot does: the heal must rewind
+    // it, and the trigger refuses the rewind.
+    // dynamic-sql: static SQL, test-only fixture.
+    sqlx::query(
+        "UPDATE materializer_apply_cursor SET materialized_through_seq = 1 WHERE id = 1; \
+         CREATE TRIGGER refuse_rewind_6525 BEFORE UPDATE ON materializer_apply_cursor \
+         WHEN NEW.materialized_through_seq < OLD.materialized_through_seq \
+         BEGIN SELECT RAISE(ABORT, 'injected #6525'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (mat, report) = boot_6521(&pool, "dev-6525").await;
+
+    assert_eq!(
+        report.ops_replayed, 0,
+        "the fixture: the replay started past the op"
+    );
+    assert_eq!(
+        report.replay_errors,
+        vec![
+            "cursor heal failed: Database error: error returned from database: \
+             (code: 1811) injected #6525"
+                .to_owned()
+        ],
+        "the failed heal is a replay error"
+    );
+    assert!(
+        !boots_from_saved_rows(&pool).await,
+        "an op in no engine must not leave boot building from saved rows"
+    );
+    mat.shutdown();
+}
+
 /// An op that exhausted its apply retries is in the op log and in no
 /// engine. While one is parked, boot keeps replaying.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

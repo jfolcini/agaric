@@ -157,6 +157,24 @@ pub async fn daily_snapshot_tick(db_path: &Path, last_attempt_day: &AtomicI32) {
     }
 }
 
+/// What the maintenance job runs: [`daily_snapshot_tick`], after the engines'
+/// compaction check.
+///
+/// A vault whose saved-rows marker is absent boots by replaying the op log
+/// past its engine snapshots, and a restored vault does so under a new peer
+/// id. An op a snapshot lacks would then be written a second time, beside the
+/// one the peers hold. On such a vault the check saves every engine at the
+/// op-log head (`compact_when_due`), so the copy holds them.
+pub async fn save_engines_and_snapshot(
+    db_path: &Path,
+    pool: &sqlx::SqlitePool,
+    materializer: &agaric_engine::materializer::Materializer,
+    last_attempt_day: &AtomicI32,
+) {
+    agaric_engine::loro::snapshot::compact_when_due(pool, materializer).await;
+    daily_snapshot_tick(db_path, last_attempt_day).await;
+}
+
 /// When the file at `path` was written, in Unix milliseconds.
 fn written_ms(path: &Path) -> std::io::Result<i64> {
     let written = std::fs::metadata(path)?
@@ -394,6 +412,67 @@ mod tests {
         let next_launch = AtomicI32::new(0);
         daily_snapshot_tick(&db_path, &next_launch).await;
         assert!(last_daily_snapshot_ms(&db_path).unwrap().is_some());
+    }
+
+    /// A vault whose saved-rows marker is absent boots by replaying the op
+    /// log past its engine snapshots, and a restored one does so under a new
+    /// peer id. The copy therefore holds every engine saved at the op-log
+    /// head: an op a snapshot lacks would be written a second time.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_vault_without_the_marker_is_copied_with_its_engines_saved_6525() {
+        use agaric_store::space::SpaceId;
+
+        let (_dir, db_path) = vault().await;
+        let pool = init_pool(&db_path).await.unwrap();
+        let materializer = agaric_engine::materializer::Materializer::new(pool.clone());
+        let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+        let delta = {
+            let mut guard = materializer
+                .loro_state()
+                .registry
+                .for_space(&space, "device-6525")
+                .unwrap();
+            let (created, delta) = guard
+                .engine_mut()
+                .capturing_delta(|engine| {
+                    engine.apply_create_block("BLOCK6525", "content", "typed", None, 0)
+                })
+                .unwrap();
+            created.unwrap();
+            delta.unwrap()
+        };
+        let mut conn = pool.acquire().await.unwrap();
+        agaric_engine::loro::delta::insert_delta(&mut conn, &space, &delta)
+            .await
+            .unwrap();
+        drop(conn);
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, parent_seqs, hash, op_type, payload, created_at) \
+             VALUES ('device-6525', 3, NULL, 'hash-3', 'create_block', '{}', 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        save_engines_and_snapshot(&db_path, &pool, &materializer, &AtomicI32::new(0)).await;
+
+        let (_, copy) = daily_snapshots(&db_path).unwrap().pop().unwrap();
+        let copy = init_pool(&copy).await.unwrap();
+        let stamps: Vec<i64> = sqlx::query_scalar("SELECT applied_through_seq FROM loro_doc_state")
+            .fetch_all(&copy)
+            .await
+            .unwrap();
+        assert_eq!(
+            stamps,
+            [3],
+            "the copy holds the engine, saved at the op-log head"
+        );
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_doc_delta")
+            .fetch_one(&copy)
+            .await
+            .unwrap();
+        assert_eq!(rows, 0, "and no row a replay boot would discard");
+        materializer.shutdown();
     }
 
     #[tokio::test]
