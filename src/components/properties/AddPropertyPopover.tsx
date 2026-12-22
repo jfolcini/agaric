@@ -26,6 +26,7 @@ import {
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
@@ -88,6 +89,8 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
+  const newKey = defSearch.trim()
+
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
   // (`café-visits` matching `cafe`), otherwise the picker shows
@@ -96,7 +99,7 @@ export function AddPropertyPopover({
   const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, defSearch))
 
   const searchMatchesExistingDef = definitions.some(
-    (d) => foldForSearch(d.key) === foldForSearch(defSearch.trim()),
+    (d) => foldForSearch(d.key) === foldForSearch(newKey),
   )
 
   const handleAddFromDef = useCallback(
@@ -205,16 +208,22 @@ export function AddPropertyPopover({
         ))}
       </ScrollArea>
 
+      {isInternalPropertyKey(newKey) && (
+        <p role="alert" className="text-xs text-destructive">
+          {t('propertiesView.reservedKey', { key: newKey })}
+        </p>
+      )}
+
       {/* "Create new definition" prompt —  sub-fix 7: surface the
           default value type so users know what they get when clicking. */}
-      {defSearch.trim() && !searchMatchesExistingDef && !creatingDef && (
+      {newKey && !isInternalPropertyKey(newKey) && !searchMatchesExistingDef && !creatingDef && (
         <Button
           variant="ghost"
           size="sm"
           className="w-full text-muted-foreground"
           onClick={() => setCreatingDef(true)}
         >
-          {t('pageProperty.createButton', { name: defSearch.trim() })}
+          {t('pageProperty.createButton', { name: newKey })}
           <span className="ml-1 text-xs text-muted-foreground" data-testid="create-new-type-hint">
             {t('properties.createNewTypeHint')}
           </span>

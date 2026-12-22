@@ -352,6 +352,26 @@ describe('AddPropertyPopover', () => {
     })
   })
 
+  // Its row would be hidden as the app's own value (`isListedPropertyKey`).
+  it.each(['bookmark', ' template ', 'canvas'])(
+    'offers no property under the name "%s", which the app keeps, and says so',
+    async (name) => {
+      const user = userEvent.setup()
+      render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+      const search = await screen.findByLabelText('Search definitions')
+
+      await user.type(search, name)
+      expect(
+        screen.getByText(t('propertiesView.reservedKey', { key: name.trim() })),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/^Create "/)).not.toBeInTheDocument()
+
+      await user.type(search, 's')
+      expect(screen.getByText(/^Create "/)).toBeInTheDocument()
+      expect(screen.queryByText(/is used by the app/)).not.toBeInTheDocument()
+    },
+  )
+
   // Sub-fix 7 — surface the default value type next to the
   // "Create new" label so users know what they get when clicking.
   it(' sub-fix 7 — surfaces the default "(text)" hint on the Create new button', async () => {

@@ -1434,6 +1434,38 @@ describe('BlockPropertyDrawer', () => {
       expect(await screen.findByTestId('property-value-input-context')).not.toHaveFocus()
     })
 
+    // A list's first control is the remove button of its first item.
+    it.each([
+      { value_type: 'text', items: ['Ana', 'Bo'], typed: 'Mary Ann{Enter}', added: ['Mary Ann'] },
+      { value_type: 'ref', items: [SEED_IDS.PAGE_QUICK_NOTES], typed: ' ', added: [] },
+    ])('is ready to take another item in a $value_type list, and keeps its items', async (c) => {
+      const user = userEvent.setup()
+      spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).set('assignee', {
+        ...makeDef('assignee', c.value_type),
+        multiple: true,
+      })
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+      await dispatch('set_property', {
+        blockId,
+        key: 'assignee',
+        value: { value_list: c.items },
+      })
+      renderWithProvider(
+        <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="assignee" />,
+      )
+      expect(
+        await screen.findByLabelText(t('property.addListItem', { key: 'assignee' })),
+      ).toHaveFocus()
+
+      await user.keyboard(c.typed)
+      await waitFor(() =>
+        expect(properties.get(blockId)?.get('assignee')?.['value_list']).toEqual([
+          ...c.items,
+          ...c.added,
+        ]),
+      )
+    })
+
     it('drops the empty field when it is left untouched', async () => {
       const user = userEvent.setup()
       renderWithProvider(
