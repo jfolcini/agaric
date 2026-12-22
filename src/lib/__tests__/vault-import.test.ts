@@ -551,6 +551,68 @@ async function loadAll(files: File[]): Promise<Array<{ path: string; content: st
   )
 }
 
+/** `file`, whose text cannot be read, as one deleted or locked after the pick. */
+function unreadable(file: File): File {
+  Object.defineProperty(file, 'text', {
+    value: () => Promise.reject(new Error(`cannot read ${file.name}`)),
+  })
+  return file
+}
+
+/** What each unit of a pick may merge into and loads, in pick order; a refusal as its message. */
+async function settleUnits(files: File[]): Promise<Array<{ merges: unknown; load: string }>> {
+  const units = mdFilesToUnits(files, indexVaultFiles(files), false)
+  const settled: Array<{ merges: unknown; load: string }> = []
+  for (const unit of units) {
+    const { merges } = unit
+    settled.push({
+      merges: await (typeof merges === 'function' ? merges() : merges),
+      load: await unit.load().then(
+        ({ path, content }) => `${path}: ${content}`,
+        (err: Error) => err.message,
+      ),
+    })
+  }
+  return settled
+}
+
+describe('a pick holding a file that cannot be read', () => {
+  it('imports the rest of a Logseq graph, and only that page fails', async () => {
+    const files = [
+      folderFile([''], 'config.edn', 'Graph/logseq/config.edn', ''),
+      folderFile(['title:: Real\n\n- see [[a]]'], 'home.md', 'Graph/pages/home.md'),
+      unreadable(folderFile(['- a'], 'a.md', 'Graph/pages/a.md')),
+      unreadable(folderFile(['* b'], 'b.org', 'Graph/pages/b.org', '')),
+    ]
+
+    expect(await settleUnits(files)).toEqual([
+      { merges: 'Real.md', load: 'Real.md: title:: Real\n\n- see [[a]]' },
+      { merges: 'a.md', load: 'cannot read a.md' },
+      { merges: 'b.md', load: 'cannot read b.org' },
+    ])
+  })
+
+  it('imports the rest of a folder of Org files, a link to the lost one keeping its name', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const files = [
+      unreadable(folderFile(['#+TITLE: Lost'], 'a.org', 'Vault/a.org', '')),
+      folderFile(['#+TITLE: Beta\n* see [[file:a.org][a]]'], 'b.org', 'Vault/b.org', ''),
+    ]
+
+    expect(await settleUnits(files)).toEqual([
+      { merges: 'a.md', load: 'cannot read a.org' },
+      { merges: 'Beta.md', load: 'Beta.md: - see [a](a.md)\n' },
+    ])
+    expect(warn).toHaveBeenCalledWith(
+      'vault-import',
+      'a picked note could not be read',
+      { name: 'a.org' },
+      new Error('cannot read a.org'),
+    )
+    warn.mockRestore()
+  })
+})
+
 // A folder pick dropped every note that was not `.md`, saying nothing.
 // #6277 decision 8 — an unzipped export folder-picked back in.
 describe('restoring an export', () => {
