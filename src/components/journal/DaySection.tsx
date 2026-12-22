@@ -574,6 +574,13 @@ function DaySectionInner({
               excludePageId={entry.pageId ?? undefined}
             />
           </div>
+          <div id="journal-done-panel">
+            <DonePanel
+              date={entry.dateStr}
+              onNavigateToPage={onNavigateToPage}
+              excludePageId={entry.pageId ?? undefined}
+            />
+          </div>
           {entry.pageId && (
             <div id="journal-references-panel">
               <LinkedReferences
@@ -589,13 +596,6 @@ function DaySectionInner({
               onNavigateToPage={onNavigateToPage}
             />
           )}
-          <div id="journal-done-panel">
-            <DonePanel
-              date={entry.dateStr}
-              onNavigateToPage={onNavigateToPage}
-              excludePageId={entry.pageId ?? undefined}
-            />
-          </div>
         </div>
       )}
 

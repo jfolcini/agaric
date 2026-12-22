@@ -1089,12 +1089,15 @@
  * where it meets the pane's padding (`--pane-gutter`), it keeps room inside
  * itself for what its blocks hang left of its edge (`--block-room`). A section
  * heading's button hangs its own `px-3`, as a block's text box hangs its
- * inset, so its chevron starts the edge. */
+ * inset, so its chevron starts the edge, and its name starts where a task's
+ * text does (`--block-task-shift`), past the 1rem chevron. */
 @utility outline-column {
   --outline-margin: max(0px, (100% - var(--container-reading)) / 2);
   padding-left: max(0px, calc(var(--block-room) - var(--pane-gutter) - var(--outline-margin)));
   & .collapsible-panel-header {
     margin-left: -0.75rem;
+    width: calc(100% + 0.75rem);
+    gap: calc(var(--block-task-shift) - 1rem);
   }
 }
 

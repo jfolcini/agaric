@@ -10,6 +10,7 @@ import {
   formatDate,
   formatDateDisplay,
   formatJournalTitle,
+  formatNearDay,
   formatRelativeDay,
   formatWeekRange,
   getCalendarMonthRange,
@@ -292,6 +293,33 @@ describe('formatRelativeDay (#7590)', () => {
   ])('says how far off a day is, with a capital (%s)', async (lng, expected) => {
     await i18n.changeLanguage(lng)
     expect([-3, -1, 0, 1, 5].map(formatRelativeDay)).toEqual(expected)
+  })
+})
+
+describe('formatNearDay (#7590)', () => {
+  afterEach(async () => {
+    vi.useRealTimers()
+    await i18n.changeLanguage('en')
+  })
+
+  it.each([
+    ['en', ['Yesterday', 'Today', 'Tomorrow', 'Friday', 'Tuesday']],
+    ['fr', ['Hier', 'Aujourd’hui', 'Demain', 'Vendredi', 'Mardi']],
+  ])('says a day near today in a word, up to the sixth from it (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    const days = ['11-24', '11-25', '11-26', '11-27', '12-01']
+    expect(days.map((d) => formatNearDay(`2026-${d}`, '2026-11-25'))).toEqual(expected)
+  })
+
+  it('writes any other day as its date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+    const days = ['2026-11-23', '2026-12-02', '2027-01-04']
+    expect(days.map((d) => formatNearDay(d, '2026-11-25'))).toEqual([
+      'Nov 23',
+      'Dec 2',
+      'Jan 4, 2027',
+    ])
   })
 })
 

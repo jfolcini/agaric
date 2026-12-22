@@ -54,16 +54,21 @@ export interface GroupItem {
   blocks: { id: string }[]
 }
 
-/** The header row of a group, shared by the reference sections so their groups read alike. */
+/**
+ * The header row of a group, shared by the reference sections so their groups
+ * read alike. Its chevron starts the outline's edge and its title the text edge
+ * (`--block-task-shift`): the margin makes up what the chevron's box and the gap
+ * leave of that. A touch screen's wider box runs a little under the title, so it
+ * keeps the taps there.
+ */
 export const GROUP_HEADER_CLASS =
-  'flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
+  '[&>:first-child]:mr-[calc(var(--block-task-shift)-1.6875rem)] coarse:[&>:first-child]:relative coarse:[&>:first-child]:z-1 coarse:[&>:first-child]:mr-[calc(var(--block-task-shift)-2.5rem)] flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
 
 /**
- * A group's rows, inset so their text starts under the header's title: the
- * header's padding, the chevron's box and the gap after it, less a row's own
- * `px-2`. A touch screen's wider chevron box moves the title, and the rows with it.
+ * A group's rows, inset so their text starts under the header's title and ends
+ * where its count does: the header's `px-3`, less a row's own `px-2`.
  */
-export const GROUP_LIST_CLASS = 'mt-1 ml-6.5 coarse:ml-11 space-y-1'
+export const GROUP_LIST_CLASS = 'mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */
@@ -223,12 +228,13 @@ function CollapsibleGroupListInner<G extends GroupItem>({
             <div className={headerClassName ?? GROUP_HEADER_CLASS}>
               {/* The negative margins pull the button's box onto the header's padding and
                   the gap, so the chevron starts at the padding and the title follows it by
-                  the gap. On a coarse pointer the 44 px box keeps its right side, which
-                  the title would otherwise cover. */}
+                  the gap. On a coarse pointer the 44 px box fills the padding, so its
+                  chevron starts there instead of the middle, and keeps its right side,
+                  which the title would otherwise cover. */}
               <IconButton
                 variant="ghost"
                 size="icon-xs"
-                className="-mx-1.25 coarse:-ml-3 coarse:mr-0"
+                className="-mx-1.25 coarse:-ml-3 coarse:mr-0 coarse:justify-start coarse:pl-3"
                 onClick={() => onToggleGroup(group.page_id)}
                 aria-expanded={isExpanded}
                 ariaLabel={toggleLabel}
