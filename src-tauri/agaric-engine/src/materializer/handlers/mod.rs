@@ -48,7 +48,7 @@ pub use attachments::DELETED_ATTACHMENT_RETENTION_MS;
 // Test-only: the GC's in-window rendezvous, so the race test can commit a
 // reference at the instant the GC checks.
 #[cfg(any(test, feature = "test-util"))]
-pub use attachments::GC_RACE_RENDEZVOUS;
+pub use attachments::{GC_RACE_RENDEZVOUS, age_past_reap_window};
 // Process-global counter accessors, renamed because both submodules name their
 // getter `count()`; `materializer/mod.rs` surfaces them to the OTel pipeline.
 pub use descendant_fanout_dropped::count as descendant_fanout_dropped_count;
@@ -78,8 +78,8 @@ pub use task_handlers::{handle_background_task_metered, handle_foreground_task};
 // Test-only: the consumer routes through `handle_background_task_metered`.
 #[cfg(any(test, feature = "test-util"))]
 pub use task_handlers::handle_background_task;
-// `agaric-sync` pins the temp-reap window against its receive timeout.
-pub use attachments::TRANSFER_TEMP_REAP_AFTER;
+// `agaric-sync` pins the reap window against its receive timeout.
+pub use attachments::UNREFERENCED_REAP_AFTER;
 
 #[cfg(test)]
 mod create_edit_convergence_tests;

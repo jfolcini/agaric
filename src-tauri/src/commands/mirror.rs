@@ -87,7 +87,8 @@ pub async fn set_mirror_folder_inner(
         .filter(|_| settings.adopted.is_some())
     {
         // Chosen again, an adopted folder stays adopted: laid out as one of
-        // space folders, its files would move.
+        // space folders, its files would move. A pause stays too, and names
+        // the way out: starting fresh would forget which file is which page's.
         if path.as_deref() == Some(adopted) {
             return get_mirror_status_inner(pool, device_id, mirror).await;
         }

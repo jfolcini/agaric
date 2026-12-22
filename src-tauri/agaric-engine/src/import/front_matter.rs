@@ -107,9 +107,9 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
 
 /// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
 /// items, IN ORDER, item boundaries preserved. Items are
-/// split on top-level commas (commas inside a quoted item do NOT split), each
-/// item is trimmed and unquoted via [`flow_item`], and empty items are
-/// dropped.
+/// split on top-level commas (commas inside a quoted item do NOT split; a quote
+/// opens one only at its start, so `O'Brien` is plain text), each item is
+/// trimmed and unquoted via [`flow_item`], and empty items are dropped.
 ///
 /// Callers that only need the canonical display/round-trip scalar (the same
 /// shape an exported `aliases: a, b` would carry) join the returned items
@@ -137,7 +137,15 @@ fn parse_flow_sequence_items(raw: &str) -> Vec<String> {
                 prev_backslash = q == '"' && c == '\\' && !prev_backslash;
             }
             None => match c {
-                '"' | '\'' => {
+                // At the item's start, or closing and reopening it, as the `''`
+                // of a single-quoted item does.
+                '"' | '\''
+                    if current
+                        .trim_start()
+                        .chars()
+                        .next()
+                        .is_none_or(|first| first == c) =>
+                {
                     in_quote = Some(c);
                     current.push(c);
                     prev_backslash = false;

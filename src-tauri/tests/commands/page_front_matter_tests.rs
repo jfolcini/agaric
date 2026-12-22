@@ -583,6 +583,110 @@ async fn apply_page_source_merge_keeps_the_front_matter_the_page_changed() {
     );
 }
 
+/// The front matter saves key by key against the source the edit started from
+/// and the page now, each side having left, changed or deleted the property:
+/// a change one side made stands, the buffer's value wins over another the
+/// page took meanwhile, and a delete never wins over a change. What is lost is
+/// a warning.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apply_page_source_merges_each_property_by_what_either_side_did() {
+    // What the buffer writes, what the page holds now, and what it holds after
+    // the save, `None` for no property; each started as `open`, or as nothing.
+    let from_open = Some("open");
+    let cases: [(_, _, _, _, &[&str]); 13] = [
+        (from_open, from_open, from_open, from_open, &[]),
+        (from_open, from_open, Some("page"), Some("page"), &[]),
+        (from_open, from_open, None, None, &[]),
+        (from_open, Some("mine"), from_open, Some("mine"), &[]),
+        (
+            from_open,
+            Some("mine"),
+            Some("page"),
+            Some("mine"),
+            &[
+                "property 'mood' was changed here and on the page; your 'mine' kept, not the page's 'page'",
+            ],
+        ),
+        (from_open, Some("same"), Some("same"), Some("same"), &[]),
+        (
+            from_open,
+            Some("mine"),
+            None,
+            None,
+            &["property 'mood' was deleted on the page; your 'mine' was not saved"],
+        ),
+        (from_open, None, from_open, None, &[]),
+        (
+            from_open,
+            None,
+            Some("page"),
+            Some("page"),
+            &["property 'mood' changed on the page to 'page'; your delete was not applied"],
+        ),
+        (from_open, None, None, None, &[]),
+        (None, Some("mine"), None, Some("mine"), &[]),
+        (None, None, Some("page"), Some("page"), &[]),
+        (
+            None,
+            Some("mine"),
+            Some("page"),
+            Some("mine"),
+            &[
+                "property 'mood' was changed here and on the page; your 'mine' kept, not the page's 'page'",
+            ],
+        ),
+    ];
+    for (from, mine, on_page, after, warnings) in cases {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let (page, _) = front_matter_page(&pool, &mat).await;
+        let hold = async |value: Option<&str>| {
+            match value {
+                Some(value) => set_text(&pool, &mat, &page, "mood", value).await,
+                None => {
+                    delete_property_inner(&pool, DEV, &mat, page.as_str().into(), "mood".into())
+                        .await
+                        .unwrap();
+                }
+            }
+            settle(&mat).await;
+        };
+        if from.is_some() {
+            hold(from).await;
+        }
+        let base = page_source(&pool, &page).await;
+        let line = |value: Option<&str>| value.map_or_else(String::new, |v| format!("mood: {v}\n"));
+        let source = with(
+            &base,
+            &format!("{}stage: open\n", line(from)),
+            &format!("{}stage: open\n", line(mine)),
+        );
+        if on_page != from {
+            hold(on_page).await;
+        }
+        let (text, line_ids) = anchor_free(&source);
+        let flags = SourceSaveFlags {
+            merge: true,
+            line_ids,
+        };
+
+        let report =
+            apply_page_source_inner(&pool, DEV, &mat, page.as_str(), text, base, flags).await;
+
+        let case = format!("from {from:?}, the buffer's {mine:?}, the page's {on_page:?}");
+        assert_eq!(report.unwrap().warnings, warnings, "{case}");
+        settle(&mat).await;
+        let held: Option<String> = sqlx::query_scalar(
+            "SELECT value_text FROM block_properties WHERE block_id = ? AND key = 'mood'",
+        )
+        .bind(page.as_str())
+        .fetch_optional(&pool)
+        .await
+        .unwrap();
+        assert_eq!(held.as_deref(), after, "{case}");
+    }
+}
+
 /// A multi-line page property is the export's YAML block scalar in the front
 /// matter, `key: |` and its lines indented: the page's own source reads it
 /// back as it is, so saving it writes nothing, and an edited one is saved

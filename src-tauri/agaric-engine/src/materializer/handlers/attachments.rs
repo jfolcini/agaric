@@ -36,46 +36,42 @@ pub(super) const CLEANUP_BATCH_SLEEP_MS: u64 = 10;
 ///   separate boot-time sweep of its own.
 const GC_QUARANTINE_PREFIX: &str = ".agaric-gc-";
 
-/// The filename shape both attachment-bytes writers leave on disk
-/// while a write is still in flight: `<final name>.tmp-<32 lower-case hex>`.
+/// How long an unreferenced file must sit untouched before the sweep takes it
+/// as an orphan.
 ///
-/// `agaric_sync::sync_files::write_attachment_streaming` (the sync receive
-/// path) and `write_attachment_file` (the local `add_attachment` path) both
-/// build their temp as a SIBLING of the final path — which they must, so the
-/// publishing `rename` is same-filesystem and therefore atomic. Since every
-/// attachment's `fs_path` is `attachments/<storage_id>`, that sibling lands
-/// *inside* this GC's walk root, and it is unreferenced by construction: no
-/// `attachments` row will ever name a temp, so neither the bulk snapshot nor
-/// the write-pool re-check can vouch for one. Walking them as ordinary
-/// candidates therefore misclassifies every in-flight write as an orphan.
-const TRANSFER_TEMP_MARKER: &str = ".tmp-";
-
-/// Length of the hex suffix in [`TRANSFER_TEMP_MARKER`]'s shape — a
-/// `u128::from(Ulid)` rendered `{:032x}`.
-const TRANSFER_TEMP_HEX_LEN: usize = 32;
-
-/// How stale a transfer temp must be before the GC will reclaim it.
+/// A file can be unreferenced because the row naming it has not committed yet,
+/// and no query tells that apart from an orphan:
 ///
-/// Skipping temps outright would trade one leak for another: `Drop` on
-/// `TempAttachmentWriter` unlinks the temp on every ordinary exit path, but
-/// never on `SIGKILL` / OOM-kill / power loss, and nothing else on the system
-/// reclaims one. (Contrast `sweep_orphaned_snapshot_temps`, which can delete
-/// its own temps unconditionally *because* it runs once at boot before the
-/// daemon accepts connections — a luxury this GC does not have: it is enqueued
-/// at boot, every 24 h, and after compaction, all of them concurrent with live
-/// sync.) So we age-gate instead.
+/// * `agaric_sync::sync_files::write_attachment_streaming` (the sync receive
+///   path) and `write_attachment_file` (the local add path) both write a
+///   `<final name>.tmp-<hex>` sibling of the final path, which they must for
+///   the publishing `rename` to be atomic. It sits inside this walk root and
+///   no row will ever name it.
+/// * `add_attachment` and `add_meeting` publish the bytes under their final
+///   name before the transaction naming them commits.
+///
+/// Taking either destroys a write in flight: on Unix a receive keeps filling
+/// the unreachable inode and its publishing `rename` fails, and an add commits
+/// a row over bytes that are gone. So the sweep waits. It cannot wait for ever,
+/// because `Drop` on `TempAttachmentWriter` unlinks a temp on every ordinary
+/// exit path but never on `SIGKILL` / OOM-kill / power loss, and nothing else
+/// reclaims one. (Contrast `sweep_orphaned_snapshot_temps`, which deletes its
+/// own temps unconditionally *because* it runs once at boot before the daemon
+/// accepts connections; this sweep is enqueued at boot, every 24 h, and after
+/// compaction, all of them concurrent with live sync.)
 ///
 /// The bound comes from the protocol, not from taste. Every receive on the
 /// file-transfer path is wrapped in `transport::RECV_TIMEOUT` (180 s), so an in-flight
 /// temp cannot go longer than that without a frame arriving (which retouches
 /// its mtime) or the transfer erroring out and `Drop` unlinking it. A live
-/// temp's mtime is therefore always younger than `RECV_TIMEOUT`. Twenty times
+/// temp's mtime is therefore always younger than `RECV_TIMEOUT`, and an add
+/// commits its row far sooner than that. Twenty times
 /// that is the margin for a slow or coarse-granularity filesystem clock, and
-/// costs only that a crash-stranded temp is reclaimed by a later pass rather
+/// costs only that an orphan is reclaimed by a later pass rather
 /// than the very next one. The sync crate owns the timeout and this module no
 /// longer reads it; `reap_window_is_twenty_receive_timeouts` pins the
 /// two together.
-pub const TRANSFER_TEMP_REAP_AFTER: std::time::Duration = std::time::Duration::from_secs(180 * 20);
+pub const UNREFERENCED_REAP_AFTER: std::time::Duration = std::time::Duration::from_secs(180 * 20);
 
 /// How long a deleted attachment's bytes survive the sweep, in
 /// milliseconds (the unit `op_log.created_at` is stored in).
@@ -135,34 +131,13 @@ async fn undoable_deleted_paths(
         .collect())
 }
 
-/// Does this file name have the in-flight-transfer temp shape?
+/// Has this file sat untouched for [`UNREFERENCED_REAP_AFTER`]?
 ///
-/// Deliberately exact rather than a loose `contains(".tmp")`: the GC's own
-/// [`GC_QUARANTINE_PREFIX`] files also end in `.tmp`, and the quarantine depends on a
-/// stranded quarantine file being walked and reclaimed as an orphan by the
-/// next pass. Requiring the marker to be followed by exactly
-/// [`TRANSFER_TEMP_HEX_LEN`] lower-case hex digits — the `{:032x}` the writers
-/// emit — keeps the two schemes disjoint, and keeps a user-named file like
-/// `notes.tmp-draft` out of the exemption.
-fn is_transfer_temp(file_name: &str) -> bool {
-    let Some((stem, suffix)) = file_name.rsplit_once(TRANSFER_TEMP_MARKER) else {
-        return false;
-    };
-    !stem.is_empty()
-        && suffix.len() == TRANSFER_TEMP_HEX_LEN
-        && suffix
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// Has this transfer temp been sitting untouched long enough that no live
-/// writer can still own it?
-///
-/// Answers conservatively — an unreadable mtime, or one the clock places in
+/// Answers conservatively: an unreadable mtime, or one the clock places in
 /// the future, yields `false` (keep the file). Being wrong in this direction
-/// costs one abandoned temp's disk until a later pass; being wrong in the
-/// other destroys a transfer in flight.
-async fn transfer_temp_is_abandoned(path: &Path) -> bool {
+/// costs one orphan's disk until a later pass; being wrong in the other
+/// destroys a write in flight.
+async fn untouched_for_reap_window(path: &Path) -> bool {
     let Ok(meta) = tokio::fs::metadata(path).await else {
         return false;
     };
@@ -171,7 +146,29 @@ async fn transfer_temp_is_abandoned(path: &Path) -> bool {
     };
     modified
         .elapsed()
-        .is_ok_and(|age| age >= TRANSFER_TEMP_REAP_AFTER)
+        .is_ok_and(|age| age >= UNREFERENCED_REAP_AFTER)
+}
+
+/// Backdates the file at `path`, or every file under the directory there,
+/// by [`UNREFERENCED_REAP_AFTER`]: the age at which the sweep stops reading
+/// an unreferenced file as one whose row has yet to commit.
+#[cfg(any(test, feature = "test-util"))]
+pub fn age_past_reap_window(path: &Path) {
+    let kind = std::fs::symlink_metadata(path)
+        .expect("stat an attachment fixture")
+        .file_type();
+    if kind.is_dir() {
+        for entry in std::fs::read_dir(path).expect("list an attachment fixture directory") {
+            age_past_reap_window(&entry.expect("read a fixture directory entry").path());
+        }
+    } else if kind.is_file() {
+        let aged = std::time::SystemTime::now() - UNREFERENCED_REAP_AFTER;
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(aged))
+            .expect("backdate an attachment fixture");
+    }
 }
 
 /// Build the quarantine sibling for `full_path`. The ULID makes the name
@@ -355,24 +352,18 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// file — and, on the failure path, orphan bytes surviving one extra pass.
 /// Nothing is serialised, and the writer is never held across I/O.
 ///
-/// # In-flight transfer temps
+/// # Files whose row has not committed yet
 ///
 /// Everything above reasons about a file that either is or is not referenced
-/// by a row. A `*.tmp-<hex>` being written right now is neither: it is a file
-/// whose row does not exist *yet* and, by design, will never name it — the
-/// `attachments` row points at the final path, and the temp only becomes that
-/// path via `rename` once the last byte has landed. So no query this pass can
-/// run vouches for it, the bulk snapshot misses it, the write-pool re-check
-/// misses it, and even the post-quarantine confirmation misses it. The
-/// pass would take the bytes out from under an active writer — on Unix the
-/// writer keeps filling the now-unreachable inode, so the whole transfer is
-/// silently discarded and its publishing `rename` fails.
+/// by a row. A file being written right now is neither: no query this pass can
+/// run vouches for it, so the bulk snapshot, the write-pool re-check and the
+/// post-quarantine confirmation all miss it. An unreferenced file is therefore
+/// left alone until it has sat untouched for [`UNREFERENCED_REAP_AFTER`], which
+/// names the writers this protects.
 ///
-/// Such names are therefore skipped in the walk, subject to
-/// [`TRANSFER_TEMP_REAP_AFTER`] so a temp stranded by a process kill is still
-/// reclaimed. See [`is_transfer_temp`] for why the match is exact rather than
-/// a loose `.tmp` test — the quarantine files above end in `.tmp` too, and
-/// the quarantine depends on those *being* collected.
+/// The GC's own quarantine files are not special-cased: a `rename` keeps the
+/// mtime, and only a file already past the window is ever quarantined, so one
+/// stranded by a crash is collected by the next pass.
 ///
 /// # Undo retention
 ///
@@ -437,7 +428,7 @@ pub async fn cleanup_orphaned_attachments(
         return Ok(());
     };
 
-    let (files, exempted_temps) = walk_attachment_files(&attachments_root).await;
+    let files = walk_attachment_files(&attachments_root).await;
 
     // Refcount-aware blob reconciliation. The file walk below
     // already implements the refcount-on-demand contract for BYTES: a blob
@@ -469,19 +460,15 @@ pub async fn cleanup_orphaned_attachments(
     // It also runs BEFORE the "nothing to walk" early return, not
     // after. Rows whose path is not on disk at all are exactly the rows an
     // empty walk leaves behind, so the case where this sweep is the ONLY thing
-    // that can help is the case the early return would skip, including a
-    // directory holding only in-flight temps (it walks to zero candidates).
+    // that can help is the case the early return would skip.
     let pruned_blobs = prune_unreferenced_blob_rows(pool).await;
 
-    // Safety check: even if the directory exists, there may be nothing to
-    // consider — every attachment already deleted, or every file
-    // present being written right now. Either way there is no candidate to
-    // walk, so return; the blob sweep above has already run, which is the part
-    // that still had work to do.
+    // Safety check: even if the directory exists, it may hold no file at
+    // all. Then there is no candidate to walk, so return; the blob sweep above
+    // has already run, which is the part that still had work to do.
     if files.is_empty() {
         tracing::debug!(
             path = %attachments_root.display(),
-            exempted_temps,
             pruned_blobs,
             "cleanup_orphaned_attachments: no walkable candidates — no-op"
         );
@@ -505,7 +492,6 @@ pub async fn cleanup_orphaned_attachments(
 
     let mut counters = CleanupCounters {
         pruned_blobs,
-        exempted_temps,
         ..CleanupCounters::default()
     };
     sweep_walked_attachments(
@@ -524,20 +510,14 @@ pub async fn cleanup_orphaned_attachments(
 }
 
 /// Collects every regular file under `attachments_root` as an unlink
-/// candidate, returning them with the count of in-flight transfer temps the
-/// walk exempted.
-async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
+/// candidate.
+async fn walk_attachment_files(attachments_root: &Path) -> Vec<PathBuf> {
     // Walk the attachments subtree iteratively (DFS via a Vec stack)
     // to avoid stack-recursion overhead on deeply nested layouts. We
     // collect file paths first, then process them in batches of
     // `CLEANUP_BATCH_SIZE` so a vault with thousands of attachments
     // does not block the materializer for seconds.
     let mut files: Vec<PathBuf> = Vec::new();
-    // In-flight transfer temps skipped by the walk. Counted, not just
-    // logged, because "no files to consider" and "the only files here are
-    // being written right now" are different states and the pass must not
-    // report the second as the first.
-    let mut exempted_temps: u64 = 0;
     let mut dir_stack: Vec<PathBuf> = vec![attachments_root.to_path_buf()];
     while let Some(dir) = dir_stack.pop() {
         let mut rd = match tokio::fs::read_dir(&dir).await {
@@ -569,25 +549,7 @@ async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
                     if file_type.is_dir() {
                         dir_stack.push(path);
                     } else if file_type.is_file() {
-                        // An in-flight `*.tmp-<hex>` is a write in
-                        // progress, not an orphan. It can never be referenced
-                        // — the row naming it is committed only after the
-                        // publishing rename — so every check this pass makes
-                        // would classify it as garbage and destroy a transfer
-                        // mid-flight. Exempt it unless it is old enough that
-                        // no live writer could still own it, which is how a
-                        // temp stranded by a process kill still gets reclaimed.
-                        if is_transfer_temp(&entry.file_name().to_string_lossy())
-                            && !transfer_temp_is_abandoned(&path).await
-                        {
-                            exempted_temps += 1;
-                            tracing::debug!(
-                                path = %path.display(),
-                                "cleanup_orphaned_attachments: skipping an in-flight transfer temp (#3325)"
-                            );
-                        } else {
-                            files.push(path);
-                        }
+                        files.push(path);
                     }
                     // Symlinks and other entry types are intentionally
                     // ignored: the attachment writer only
@@ -606,7 +568,7 @@ async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
             }
         }
     }
-    (files, exempted_temps)
+    files
 }
 
 /// Loads every `attachments.fs_path` as the referenced-path set. `None` means
@@ -672,7 +634,8 @@ struct CleanupCounters {
     /// value is the scheme earning its keep, not a fault.
     restored: u64,
     pruned_blobs: u64,
-    exempted_temps: u64,
+    /// Candidates left alone because the row naming them may yet commit.
+    recent: u64,
 }
 
 /// Emits the one-line per-pass summary.
@@ -684,7 +647,7 @@ fn log_cleanup_summary(counters: &CleanupCounters) {
         retained,
         restored,
         pruned_blobs,
-        exempted_temps,
+        recent,
     } = counters;
     tracing::info!(
         scanned,
@@ -693,8 +656,8 @@ fn log_cleanup_summary(counters: &CleanupCounters) {
         retained,
         errors,
         pruned_blobs,
-        exempted_temps,
-        "cleanup_orphaned_attachments: scanned {scanned} files, unlinked {unlinked} orphans, restored {restored} raced, retained {retained} for undo, {errors} errors, pruned {pruned_blobs} blob rows, skipped {exempted_temps} in-flight temps"
+        recent,
+        "cleanup_orphaned_attachments: scanned {scanned} files, unlinked {unlinked} orphans, restored {restored} raced, retained {retained} for undo, {errors} errors, pruned {pruned_blobs} blob rows, left {recent} recent files for a later pass"
     );
 }
 
@@ -774,6 +737,16 @@ async fn process_walked_attachment(
         tracing::debug!(
             path = %full_path.display(),
             "cleanup_orphaned_attachments: keeping a recently-deleted attachment's bytes for undo (#4250)"
+        );
+        return;
+    }
+
+    // Unreferenced, but perhaps only so far: see `UNREFERENCED_REAP_AFTER`.
+    if !untouched_for_reap_window(full_path).await {
+        counters.recent += 1;
+        tracing::debug!(
+            path = %full_path.display(),
+            "cleanup_orphaned_attachments: leaving a recent unreferenced file for a later pass"
         );
         return;
     }

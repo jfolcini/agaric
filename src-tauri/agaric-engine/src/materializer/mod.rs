@@ -68,12 +68,12 @@ pub use metrics::{QueueMetrics, StatusInfo, SyncStatus};
 // through `test-util`.
 #[cfg(any(test, feature = "test-util"))]
 pub use handlers::{
-    GC_RACE_RENDEZVOUS, handle_background_task, handle_background_task_metered,
-    handle_foreground_task,
+    GC_RACE_RENDEZVOUS, age_past_reap_window, handle_background_task,
+    handle_background_task_metered, handle_foreground_task,
 };
 // Pinned from `agaric-sync`, which sees both halves of the pair: the transport
-// receive timeout against the attachment temp-file reap window.
-pub use handlers::TRANSFER_TEMP_REAP_AFTER;
+// receive timeout against the unreferenced-attachment reap window.
+pub use handlers::UNREFERENCED_REAP_AFTER;
 use serde::Deserialize;
 use std::sync::Arc;
 

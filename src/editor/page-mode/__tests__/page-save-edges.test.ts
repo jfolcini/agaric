@@ -84,6 +84,7 @@ function stubApi(rows: TreeRow[]) {
     createBatch: (creates) => log(`create ${creates.map((create) => create.id).join(' ')}`),
     removeBatch: (ids) => log(`delete ${ids.join(' ')}`).then((refs) => ({ deletedAt: 1, refs })),
     tree: () => Promise.resolve(rows),
+    liveRows: () => Promise.resolve(rows),
   }
   return { api, calls }
 }
