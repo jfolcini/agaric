@@ -145,10 +145,10 @@ test('the tabs are one row that nothing scrolls, a count 8 px after its label @j
   await expect(count).toHaveCSS('font-weight', '400')
 })
 
-test.describe('on a phone', () => {
+test.describe('the edges on a phone @journal', () => {
   test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true })
 
-  test('the references’ chevrons keep the edge at a finger’s size @journal', async ({ page }) => {
+  test('the references’ chevrons keep the edge at a finger’s size', async ({ page }) => {
     await waitForBoot(page)
     await seedDay(page)
 
