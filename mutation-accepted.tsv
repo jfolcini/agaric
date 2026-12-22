@@ -154,3 +154,7 @@ frontend	src/components/filters/forms/TagSearchList.tsx	ConditionalExpression	2	
 frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
 # held-caret: both texts compared are built by this function, so a constant prefix leaves their equality as it was
 frontend	src/editor/held-caret.ts	ArrayDeclaration	25	1	const parts: string[] = []
+# attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.
+rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {

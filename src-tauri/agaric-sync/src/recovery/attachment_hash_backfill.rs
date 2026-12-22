@@ -22,6 +22,10 @@
 //! * **Tolerates a missing file.** If the file is absent on disk (or the stored
 //!   `fs_path` is malformed), the row is logged and left `NULL` — never an error
 //!   that aborts boot. Sync GC reconciles missing attachments separately.
+//! * **Hashes only the whole file.** A file of another length than the row
+//!   records is a truncated copy, and its hash would outlive it: the row would
+//!   then refuse every offer of the real bytes as other bytes. The row is left
+//!   `NULL`, and `find_missing_attachments` re-requests the file.
 //! * **Best-effort.** Called from `recover_at_boot` and wrapped so any failure
 //!   is logged and boot continues.
 
@@ -36,15 +40,16 @@ use agaric_core::error::AppError;
 pub struct BackfillReport {
     /// Rows whose `content_hash` was successfully computed and persisted.
     pub hashed: u64,
-    /// Rows skipped because the file was missing on disk or its `fs_path` was
-    /// malformed — left `NULL`.
+    /// Rows skipped because the file was missing on disk, was another length
+    /// than the row records, or its `fs_path` was malformed — left `NULL`.
     pub skipped_missing: u64,
 }
 
-/// One `(id, fs_path)` candidate for hashing.
+/// One row to hash, with the length its file must have.
 struct Candidate {
     id: String,
     fs_path: String,
+    size_bytes: i64,
 }
 
 /// Backfill `content_hash` for every attachment row that has none yet and whose
@@ -67,7 +72,8 @@ pub async fn backfill_attachment_content_hashes(
     // NULL` filter is what makes the pass idempotent across boots.
     let candidates = sqlx::query_as!(
         Candidate,
-        "SELECT id, fs_path FROM attachments WHERE content_hash IS NULL"
+        r#"SELECT id, fs_path, size_bytes as "size_bytes!"
+           FROM attachments WHERE content_hash IS NULL"#
     )
     .fetch_all(pool)
     .await?;
@@ -81,13 +87,22 @@ pub async fn backfill_attachment_content_hashes(
         // independent of file size) instead of materialising the whole file
         // in a `Vec<u8>` just to hash and discard it, which would OOM a phone
         // at boot on large unhashed attachments. A backfilled hash still
-        // matches a sync offer's `blake3_hash` byte-for-byte. We only need the
-        // hash; the returned size is ignored (the UPDATE writes content_hash).
+        // matches a sync offer's `blake3_hash` byte-for-byte.
         let hash = match crate::sync_files::read_attachment_file_metadata(app_data_dir, &c.fs_path)
             .await
         {
-            // The file hashed cleanly.
-            Ok((_size, hash)) => hash,
+            Ok((size, hash)) if i64::try_from(size) == Ok(c.size_bytes) => hash,
+            Ok((size, _)) => {
+                tracing::warn!(
+                    attachment_id = %c.id,
+                    fs_path = %c.fs_path,
+                    expected_size = c.size_bytes,
+                    actual_size = size,
+                    "attachment content_hash backfill: file is another length than its row — leaving NULL"
+                );
+                report.skipped_missing += 1;
+                continue;
+            }
             // The file is missing / unreadable / fs_path malformed — tolerate
             // it: leave the row NULL and move on (sync GC reconciles missing
             // files; the next attach or a future backfill can fill it later).
@@ -279,5 +294,27 @@ mod tests {
             None,
             "missing-file row left NULL"
         );
+    }
+
+    /// A file shorter than its row records is not the attachment's bytes.
+    /// Hashing it would pin the row to the truncated copy for good: every
+    /// later offer of the whole file is refused as other bytes.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_leaves_a_truncated_file_unhashed() {
+        let (pool, dir) = test_pool().await;
+        let app_data_dir = dir.path();
+
+        insert_block(&pool, "BLK-3").await;
+        std::fs::create_dir_all(app_data_dir.join("attachments")).unwrap();
+        let fs_path = "attachments/truncated.bin";
+        std::fs::write(app_data_dir.join(fs_path), b"only").unwrap();
+        insert_hashless_attachment(&pool, "ATT-SHORT", "BLK-3", fs_path, 3000).await;
+
+        let r = backfill_attachment_content_hashes(&pool, app_data_dir)
+            .await
+            .unwrap();
+        assert_eq!(r.hashed, 0, "a truncated file is not hashed");
+        assert_eq!(r.skipped_missing, 1);
+        assert_eq!(fetch_hash(&pool, "ATT-SHORT").await, None);
     }
 }

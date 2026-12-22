@@ -1339,6 +1339,29 @@ fn parse_frontmatter_flow_sequence_quoted_items_split_top_level_only_1917() {
     );
 }
 
+/// A quote opens a quoted item only at the item's start, so an apostrophe or a
+/// double quote inside one is text and its comma still splits; a doubled `'`
+/// stays inside a single-quoted item.
+#[test]
+fn parse_frontmatter_flow_sequence_quote_opens_only_at_an_items_start() {
+    let cases: [(&str, &[&str]); 6] = [
+        ("aliases: [O'Brien, Smith]", &["O'Brien", "Smith"]),
+        (
+            "aliases: [Smith, O'Brien, Jones]",
+            &["Smith", "O'Brien", "Jones"],
+        ),
+        ("aliases: [6\" nail, Smith]", &["6\" nail", "Smith"]),
+        ("aliases: [ 'Beta, Inc', Smith]", &["Beta, Inc", "Smith"]),
+        ("aliases: ['It''s, well', Smith]", &["It''s, well", "Smith"]),
+        ("aliases: [\"It's, well\", Smith]", &["It's, well", "Smith"]),
+    ];
+    for (yaml, items) in cases {
+        let mut list_items = std::collections::HashMap::new();
+        parse_frontmatter(yaml, &mut list_items, &mut Vec::new());
+        assert_eq!(list_items["aliases"], items, "{yaml}");
+    }
+}
+
 /// Block-style sequences (`key:` then `- item` lines) round-trip
 /// identically to the inline flow form.
 #[test]
