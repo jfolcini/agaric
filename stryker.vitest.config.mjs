@@ -18,13 +18,6 @@ import { MODULES } from './stryker.modules.mjs'
 const moduleName = process.env.STRYKER_MODULE
 const mod = moduleName ? MODULES[moduleName] : undefined
 
-if (!mod) {
-  throw new Error(
-    `stryker.vitest.config.mjs: STRYKER_MODULE must be one of: ${Object.keys(MODULES).join(', ')} ` +
-      `(got ${JSON.stringify(moduleName)}). Run mutation testing via \`npm run mutation\`, not vitest/stryker directly.`,
-  )
-}
-
 // #5101 — `@stryker-mutator/vitest-runner@10.0.0` selects the tests to run
 // per mutant with a `testNamePattern` regex built from suite and test names
 // joined by ' ', but vitest 5 matches that regex against names joined by
@@ -62,7 +55,9 @@ export default defineConfig({
     // still has to be a DOM one — `happy-dom`, matching the real suite,
     // rather than `node`.
     environment: 'happy-dom',
-    include: mod.tests,
+    // Empty, not a throw, without a module: knip imports this config with none
+    // set, and vitest and Stryker both fail a run that finds no tests.
+    include: mod?.tests ?? [],
     // Not vitest's CI default, which adds `github-actions`: Stryker runs the
     // suite once per mutant, and that reporter appends a job summary each time.
     reporters: ['default'],
@@ -79,7 +74,7 @@ export default defineConfig({
     // `vitest.config.ts` because `src/test-setup.ts` depends on it (its
     // strict-IPC `afterEach` must run LAST, see #3225) and a setup file
     // loaded under different hook ordering is a different setup file.
-    ...(mod.setup
+    ...(mod?.setup
       ? { setupFiles: ['./src/test-setup.ts'], sequence: { hooks: 'stack' }, testTimeout: 20_000 }
       : {}),
   },

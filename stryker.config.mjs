@@ -17,7 +17,7 @@ const mod = moduleName ? MODULES[moduleName] : undefined
 // at all. A hard crash on import would break `npx knip` (pre-push hook +
 // `_validate.yml` CI). Instead: warn loudly and mutate nothing, so a real
 // bare `npx stryker run` (never the supported entry point — use
-// `npm run mutation`) fails Stryker's own "no files to mutate" check with
+// `npm run mutation`) fails Stryker's own "No tests were executed" check with
 // this warning already printed above it, rather than crashing at import.
 if (!mod) {
   console.error(
