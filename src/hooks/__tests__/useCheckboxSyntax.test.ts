@@ -17,7 +17,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore, type StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, makePropertyRow, withOps } from '@/__tests__/fixtures'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { mockInvokeCommands, stubInvoke } from '@/__tests__/helpers/invoke'
+import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { commands } from '@/lib/bindings'
 import type { AppError, PropertyRow } from '@/lib/bindings'
@@ -142,7 +143,7 @@ describe('useCheckboxSyntax', () => {
     })
 
     // Also pins the positional argument order of the migrated call.
-    expect(mockedSetTodoState).toHaveBeenCalledWith('B1', 'DONE')
+    expect(mockedSetTodoState).toHaveBeenCalledWith('B1', 'DONE', false)
     await waitFor(() => {
       expect(mockedLoggerError).toHaveBeenCalledWith(
         'useCheckboxSyntax',
@@ -211,6 +212,34 @@ describe('useCheckboxSyntax', () => {
       const block = pageStore.getState().blocks.find((b) => b.id === 'B1')
       expect(block?.todo_state).toBe('TODO')
     })
+  })
+
+  it('puts the state back without an error when the user keeps a repeating task', async () => {
+    mockedGetProperty.mockResolvedValue({
+      status: 'ok',
+      data: makePropertyRow({ key: 'repeat', value_text: 'weekly' }),
+    })
+    stubInvoke(vi.mocked(invoke), {
+      get_block: () => makeBlockRow({ id: 'B1', todo_state: 'TODO' }),
+    })
+    const pageStore = createPageBlockStore('R1')
+    pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: 'TODO' })] })
+    const { result } = renderHook(() =>
+      useCheckboxSyntax({
+        focusedBlockId: 'B1',
+        rootParentId: 'R1',
+        pageStore,
+        t: ((k: string) => k) as unknown as TFunction,
+      }),
+    )
+
+    act(() => result.current('CANCELLED'))
+    await answerRepeatCancel(null)
+
+    await waitFor(() => expect(pageStore.getState().blocksById.get('B1')?.todo_state).toBe('TODO'))
+    expect(mockedSetTodoState).not.toHaveBeenCalled()
+    expect(mockedLoggerError).not.toHaveBeenCalled()
+    expect(mockedToastError).not.toHaveBeenCalled()
   })
 
   it('drops a rapid second invocation on the same block while the first is in flight (#1341)', async () => {

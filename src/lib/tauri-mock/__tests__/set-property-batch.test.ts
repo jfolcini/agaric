@@ -71,6 +71,16 @@ describe('tauri-mock set_property_batch', () => {
     expect(payload).not.toHaveProperty('value_date')
   })
 
+  it('clearing the priority of a task leaves its `created_at`', () => {
+    dispatch('set_property_batch', { blockIds: [A], key: 'todo_state', value: 'TODO' })
+    dispatch('set_property_batch', { blockIds: [A], key: 'priority', value: '1' })
+
+    dispatch('set_property_batch', { blockIds: [A], key: 'priority', value: null })
+
+    expect(blocks.get(A)?.['priority']).toBeNull()
+    expect([...(properties.get(A)?.keys() ?? [])]).toEqual(['created_at'])
+  })
+
   it('routes due_date/scheduled_date to value_date', () => {
     dispatch('set_property_batch', {
       blockIds: [A],

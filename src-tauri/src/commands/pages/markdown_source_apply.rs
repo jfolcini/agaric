@@ -21,7 +21,7 @@ use crate::commands::blocks::crud::{
 use crate::commands::blocks::move_ops::{move_block_in_tx, ordered_live_children};
 use crate::commands::pages::inline_query_md::{query_page_names, query_tag_names};
 use crate::commands::properties::{
-    PriorTaskState, delete_repeat_bounds_in_tx, resolve_prior_task_states_batch,
+    PriorTaskState, delete_repeat_bounds_in_tx, end_series_in_tx, resolve_prior_task_states_batch,
     set_todo_state_in_tx,
 };
 
@@ -253,6 +253,7 @@ async fn apply_page_source_in_tx(
             .iter()
             .map(|slot| slot.map(|slot| base.ids[slot].clone()))
             .collect(),
+        cancelled: Vec::new(),
         report: PageSourceReport::default(),
     };
     Box::pin(place_blocks(
@@ -274,7 +275,9 @@ async fn apply_page_source_in_tx(
     ))
     .await?;
     names_created.extend(tags);
-    let deletes = Box::pin(delete_dropped(&mut tx, &mut save, &base, &buffer)).await?;
+    let mut deletes = Box::pin(delete_dropped(&mut tx, &mut save, &base, &buffer)).await?;
+    let loro = materializer.loro_state();
+    deletes.extend(end_series_in_tx(&mut tx, loro, device_id, &save.cancelled).await?);
     save.report.names_created = names_created;
     warnings.append(&mut save.report.warnings);
     save.report.warnings = warnings;
@@ -749,6 +752,8 @@ struct Save<'a> {
     lines: &'a PropertyLines,
     device_id: &'a str,
     ids: Vec<Option<String>>,
+    /// The tasks the buffer cancels.
+    cancelled: Vec<String>,
     report: PageSourceReport,
 }
 
@@ -1099,7 +1104,11 @@ async fn write_properties(
             &mut save.report.properties_deleted
         };
         *counter += 1;
-        let set = set_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state);
+        if prior.is_cancelled_by(state.as_deref()) {
+            save.cancelled.push(id.to_owned());
+        }
+        let set =
+            set_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state, false);
         if set.await?.repeat_needs_date {
             save.report.warnings.push(
                 "a repeating task has no due or scheduled date, so no next occurrence was made"

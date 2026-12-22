@@ -27,7 +27,7 @@ import { useSpaceStore } from '@/stores/space'
 
 const BLOCK = SEED_IDS.BLOCK_GS_1
 
-async function commit(content: string) {
+async function commit(content: string, pageStore?: ReturnType<typeof createPageBlockStore>) {
   const edit = vi.fn<(blockId: string, content: string) => Promise<boolean>>(() =>
     Promise.resolve(true),
   )
@@ -37,10 +37,14 @@ async function commit(content: string) {
     inlineProps: parseInlineProperties(content),
     mySeq: bumpFlushSeq(BLOCK),
     edit,
+    pageStore,
     rootParentId: null,
   })
   return edit
 }
+
+/** Whether the commit asked if the task repeats, which only a page to reload needs. */
+const looksUpRepeat = () => vi.mocked(invoke).mock.calls.some(([cmd]) => cmd === 'get_property')
 
 function stored(): { row: BlockRow; properties: PropertyRow[] } {
   return {
@@ -165,6 +169,22 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
       'No next occurrence: the repeat needs a due or scheduled date.',
     )
+    expect(looksUpRepeat()).toBe(false)
+  })
+
+  it('a typed task state shows the next occurrence, and takes it off the page again', async () => {
+    const store = createPageBlockStore(SEED_IDS.PAGE_GETTING_STARTED)
+    await store.getState().load()
+    dispatch('set_due_date', { blockId: BLOCK, date: '2026-06-01' })
+    const before = store.getState().blocks.map((b) => b.id)
+
+    await commit('task\nrepeat:: +1w\ntodo_state:: DONE\nmood:: calm', store)
+    const [next, ...more] = store.getState().blocks.filter((b) => !before.includes(b.id))
+    expect(next?.due_date).toBe('2026-06-08')
+    expect(more).toEqual([])
+
+    await commit('task\ntodo_state:: CANCELLED', store)
+    expect(store.getState().blocks.map((b) => b.id)).toEqual(before)
   })
 
   it('a value that cannot be stored stays as text, and one toast names it (D11)', async () => {
@@ -258,10 +278,12 @@ describe('commitCheckboxState — a typed `- [x]` on a repeating task (#5285)', 
     useSpaceStore.setState({ currentSpaceId: null })
   })
 
-  /** Folds `- [x] task` on BLOCK_1 into DONE; returns the page's block ids afterwards. */
-  async function completeTask(
+  /** Folds a typed task on BLOCK_1 into `todoState`; returns the page's block ids afterwards. */
+  async function commitTask(
     repeat: PropertyRow | null,
     overrides: TypedInvokeHandlers = {},
+    todoState: 'DONE' | 'CANCELLED' = 'DONE',
+    onPage = true,
   ): Promise<string[]> {
     stubInvoke(vi.mocked(invoke), {
       set_todo_state: () => withOps(makeBlockRow({ id: 'BLOCK_1', todo_state: 'DONE' })),
@@ -285,10 +307,10 @@ describe('commitCheckboxState — a typed `- [x]` on a repeating task (#5285)', 
       blockId: 'BLOCK_1',
       content: '- [x] task',
       cleanContent: 'task',
-      todoState: 'DONE',
+      todoState,
       mySeq: bumpFlushSeq('BLOCK_1'),
       edit: () => Promise.resolve(true),
-      pageStore,
+      pageStore: onPage ? pageStore : undefined,
       rootParentId: null,
     })
     return pageStore.getState().blocks.map((b) => b.id)
@@ -298,11 +320,20 @@ describe('commitCheckboxState — a typed `- [x]` on a repeating task (#5285)', 
     ['shows the next occurrence of a repeating task', REPEAT, ['BLOCK_1', 'BLOCK_NEXT']],
     ['does not reload for a task without repeat', null, ['BLOCK_1']],
   ])('%s', async (_name, repeat, ids) => {
-    expect(await completeTask(repeat)).toEqual(ids)
+    expect(await commitTask(repeat)).toEqual(ids)
+  })
+
+  it('cancels a repeating task without asking, and shows what is left', async () => {
+    expect(await commitTask(REPEAT, {}, 'CANCELLED')).toEqual(['BLOCK_1', 'BLOCK_NEXT'])
+  })
+
+  it('looks up no repeat for a block off its page', async () => {
+    await commitTask(REPEAT, {}, 'DONE', false)
+    expect(looksUpRepeat()).toBe(false)
   })
 
   it('does not reload when set_todo_state fails', async () => {
-    const ids = await completeTask(REPEAT, {
+    const ids = await commitTask(REPEAT, {
       set_todo_state: () => {
         throw new Error('IPC down')
       },
