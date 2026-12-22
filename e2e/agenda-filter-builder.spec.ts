@@ -414,7 +414,14 @@ test('an undated task gets a date from its row in the Agenda @journal @editor', 
   await row.hover()
   await expect(calendar).toHaveCSS('opacity', '1')
   await calendar.click()
+  await expect(activePopover(page)).toBeVisible()
+  // The open calendar still points at its button once the mouse is off the row.
+  await page.mouse.move(0, 0)
+  await calendar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await expect(calendar).toHaveCSS('opacity', '1')
   await activePopover(page).locator('[role="gridcell"][data-today]').getByRole('button').click()
   await expect(row.getByRole('button', { name: /^Due / })).toBeVisible()
   await expect(page.getByTestId('reschedule-calendar')).toHaveCount(0)
+  // The button went with the missing date, so the row takes the focus back.
+  await expect(row).toBeFocused()
 })

@@ -16,7 +16,7 @@
 
 import { CalendarDays, CheckCircle2 } from 'lucide-react'
 import type React from 'react'
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, type DateKind } from '@/components/common/DateChip'
@@ -414,6 +414,7 @@ function BlockListItemInner({
     useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const datePicked = useRef(false)
   const { reschedule } = useBlockReschedule()
 
   // The resolve callbacks are stable identities (`useCallback` with empty
@@ -456,6 +457,7 @@ function BlockListItemInner({
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
     const dateStr = formatDate(date)
+    datePicked.current = true
     setPopoverOpen(false)
     if (onReschedule) {
       onReschedule(id, dateStr)
@@ -574,7 +576,7 @@ function BlockListItemInner({
               // made every row two targets tall.
               className={cn(
                 'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last max-sm:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area max-sm:touch-hit-below focus-ring-visible',
-                undatedTask ? 'hover-reveal' : 'not-coarse:hidden',
+                undatedTask ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
@@ -591,6 +593,13 @@ function BlockListItemInner({
               className="w-auto p-0"
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
+              // The date just picked can take the button away, and the focus with it.
+              onCloseAutoFocus={(e) => {
+                if (!datePicked.current) return
+                datePicked.current = false
+                e.preventDefault()
+                rowRef.current?.focus()
+              }}
             >
               <RescheduleCalendar
                 date={dueDate || scheduledDate}

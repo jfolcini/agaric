@@ -28,4 +28,17 @@ Ten small defects from an audit of the task surfaces, checked in the code and sh
 
 - The new and changed unit tests on `main`'s code: 34 fail, each on its own assertion (`npx vitest run` over the changed `__tests__` files). The four browser tests for title taps, the own-day drag and the kept text fail there too.
 - Day counts without the new SQL line: `count_agenda_batch_by_source_leaves_out_finished_and_cancelled_tasks` and the `query_keyed_counts` fixture fail.
-- Mutants of the changed frontend lines, by an ad hoc Stryker run over those line ranges (only `page-tasks` and `task-states` are enrolled): two of the row's survivors are the popover's close, which `agenda-filter-builder.spec.ts` checks, and a layout class that only moved; `DateChip`'s `date !== undefined` is there for the type and changes nothing at run time.
+- Quick capture without the checkbox split: `quick_capture_reads_a_leading_checkbox_as_the_task_state` fails, and so does the checkbox case of `capture-deep-link.spec.ts`.
+- Mutants of the changed frontend lines, by an ad hoc Stryker run over those line ranges (only `page-tasks` and `task-states` are enrolled), before the review fixes: 208 of 212 caught. Left: the popover's close, which `agenda-filter-builder.spec.ts` checks; a layout class that only moved; a `?? ''` in the mock that no test reaches; and `DateChip`'s `date !== undefined`, equivalent and listed in `mutation-accepted.tsv`.
+- Rust mutants of the two changed functions (`cargo mutants --in-diff`, whole bodies only): 11 caught, 1 does not build.
+- `count_agenda_batch_by_source` at 100K blocks, `bench-slo` dispatched on the branch: passes its 40 ms budget.
+
+## Review
+
+An independent `review-branch` run reproduced the reds and found six things, all fixed:
+
+- The merge of `main` did not build: #7578 had given `set_todo_state_in_tx` an argument, which is no textual conflict. A merge that touches Rust gets a `cargo check` before its push.
+- An impossible date (`2026-02-30`) was offered and then refused in silence. The preview now parses it, as Enter does.
+- Dating an undated task from the keyboard dropped the focus, because the button leaves with the missing date. The row takes it. The button also stays visible while its calendar is open.
+- Two comments kept the 44 px, one said a tag filter holds ids, one said a later capture always starts empty.
+- The equivalent mutant was not listed.

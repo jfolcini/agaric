@@ -1,7 +1,7 @@
 /**
  * useAgendaPreferences — localStorage persistence for the agenda's grouping and
  * sorting, and for its filters, which opening a task would otherwise reset. The
- * filters are kept per space: a tag filter holds ids of one space.
+ * filters are kept per space: a tag filter names tags of one space.
  *
  * Extracted from AgendaView.tsx. Migrated to the shared
  * `useLocalStoragePreference` hook in.

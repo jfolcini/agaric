@@ -194,3 +194,5 @@ rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
 frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
+# DateChip: `true` arm: the test only narrows the type, since `undefined < string` is already false; the `false` arm shares this key and is killed by 'a due date is red once past, amber today and neutral later'
+frontend	src/components/common/DateChip.tsx	ConditionalExpression	46	1	const overdue = kind === 'due' && !closed && date !== undefined && date < getTodayString()

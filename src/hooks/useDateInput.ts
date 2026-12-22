@@ -105,8 +105,8 @@ export function useDateInput({
         return
       }
       if (ISO_DATE.test(trimmed)) {
-        // ISO is synchronous and reliable
-        setDatePreview(trimmed)
+        // A whole date, so there is nothing to wait for.
+        setDatePreview(parseDate(trimmed))
         return
       }
       // Debounced, so partial keystrokes ("tomo" on the way to "tomorrow") do not

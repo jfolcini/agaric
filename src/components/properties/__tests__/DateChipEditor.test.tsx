@@ -289,6 +289,16 @@ describe('DateChipEditor', () => {
     expect(mockedSetDueDate).not.toHaveBeenCalled()
   })
 
+  it('says a date that does not exist is none, instead of offering it', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
+
+    const input = screen.getByRole('textbox')
+    await user.type(input, '2026-02-30')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText('2026-02-30')).not.toBeInTheDocument()
+  })
+
   it('Enter applies the text as it stands, not the date it last parsed as', async () => {
     const user = userEvent.setup()
     render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
