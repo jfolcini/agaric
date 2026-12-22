@@ -2637,8 +2637,7 @@ async fn search_pagination_close_ranks_epsilon_boundary() {
     // truly different ranks.
     //
     // Trigram BM25 produces very small rank differences for similar-length
-    // documents, so we use drastically different document lengths to push
-    // the scores apart beyond the 1e-9 epsilon.
+    // documents; these lengths differ drastically.
     let (pool, _dir) = test_pool().await;
 
     let long_padding = " filler".repeat(200); // ~1400 chars of padding
@@ -2769,12 +2768,74 @@ async fn search_pagination_equal_ranks_id_tiebreak() {
     assert_eq!(unique.len(), 3, "no equal-rank row skipped or duplicated");
 }
 
+/// A word most blocks hold has bm25 ranks near -1e-6 (FTS5 floors its inverse
+/// document frequency there), so blocks differing by one character rank closer
+/// together than 1e-9. Paging has to keep those ranks apart: shorter blocks rank
+/// better and here carry the larger ids, so a tie band that swallows them skips
+/// every following block, whose id is smaller than the cursor's.
+#[tokio::test]
+async fn search_pagination_of_a_common_word_returns_every_row_once() {
+    const BLOCKS: usize = 60;
+    let (pool, _dir) = test_pool().await;
+    for i in 0..BLOCKS {
+        insert_block(
+            &pool,
+            &format!("01COMMON{:018}", BLOCKS - i),
+            "content",
+            &format!("pagination {}", "x".repeat(1000 + i)),
+            None,
+            Some(0),
+        )
+        .await;
+    }
+    rebuild_fts_index(&pool).await.unwrap();
+
+    let fetch = async |cursor: Option<String>, limit: i64| {
+        search_fts(
+            &pool,
+            "pagination",
+            &PageRequest::new(cursor, Some(limit)).unwrap(),
+            None,
+            None,
+            &SearchScope::AllSpaces,
+            &[],
+            &[],
+            None,
+            &crate::fts::metadata_filter::MetadataPredicates::default(),
+            None,
+        )
+        .await
+        .unwrap()
+    };
+    let unpaged: Vec<String> = fetch(None, 100)
+        .await
+        .items
+        .into_iter()
+        .map(|row| row.id.into())
+        .collect();
+    assert_eq!(unpaged.len(), BLOCKS);
+
+    let mut paged: Vec<String> = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = fetch(cursor, 7).await;
+        paged.extend(page.items.into_iter().map(|row| String::from(row.id)));
+        assert!(paged.len() <= BLOCKS, "a row repeats: {paged:?}");
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        paged, unpaged,
+        "paging must yield the unpaged rows, once each"
+    );
+}
+
 /// The cursor keyset predicate must absorb float-precision drift
 /// proportional to the rank's *magnitude*, so pagination correctness is
-/// not coupled to bm25's numeric scale. Real trigram bm25 ranks are
-/// sub-unit (≈ -1e-6), where the relative band `1e-9 * MAX(1, |rank|)`
-/// collapses to the old fixed `1e-9` — so the two only diverge at large
-/// magnitudes. To exercise that regime directly we run the EXACT
+/// not coupled to bm25's numeric scale. A common word's bm25 ranks are
+/// tiny (≈ -1e-6), so to exercise large magnitudes we run the EXACT
 /// production WHERE predicate against a synthetic rowset.
 ///
 /// Scenario: the boundary row (the last row of page 1, the one the cursor
@@ -2830,8 +2891,8 @@ async fn fts_cursor_keyset_predicate_scale_invariant() {
     let sql_rel = format!(
         "WITH rows(rank, id) AS (VALUES {values_clause}) \
          SELECT id FROM rows \
-         WHERE rank > ?1 + (1e-9 * MAX(1.0, ABS(?1))) \
-            OR (ABS(rank - ?1) <= (1e-9 * MAX(1.0, ABS(?1))) AND id > ?2) \
+         WHERE rank > ?1 + (1e-9 * ABS(?1)) \
+            OR (ABS(rank - ?1) <= (1e-9 * ABS(?1)) AND id > ?2) \
          ORDER BY rank, id"
     );
     let page2_rel: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql_rel))
@@ -5686,7 +5747,7 @@ fn partitioned_snippet_skipped_when_post_filter_clears_it() {
 }
 
 /// The FTS cursor keyset must scale the rank epsilon by the cursor
-/// magnitude (a RELATIVE band `1e-9 * MAX(1.0, ABS(?3))`), not a fixed
+/// magnitude (a RELATIVE band `1e-9 * ABS(?3)`), not a fixed
 /// `1e-9`, so pagination stays correct independent of bm25's numeric scale.
 /// Pins the SQL `build_fts_fetch` itself emits, so a revert to the
 /// scale-coupled fixed epsilon fails CI — the inline-SQL predicate tests
@@ -5698,8 +5759,8 @@ fn fts_cursor_predicate_uses_relative_rank_epsilon_1598() {
     for with_snippet in [true, false] {
         let sql = fts_select_prefix_for_test(with_snippet);
         assert!(
-            sql.contains("1e-9 * MAX(1.0, ABS(?3))"),
-            "cursor keyset must use the relative rank epsilon `1e-9 * MAX(1.0, ABS(?3))` \
+            sql.contains("(1e-9 * ABS(?3))"),
+            "cursor keyset must use the relative rank epsilon `1e-9 * ABS(?3)` \
              (not a fixed 1e-9) — see #1598 (with_snippet={with_snippet}): {sql}"
         );
     }

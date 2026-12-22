@@ -8,6 +8,8 @@
 
 import { create } from 'zustand'
 
+import { holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
+
 /** Palette modes. `'nav'`, `'spaces'`, `'agents'` and `'settings'` are reserved for later. */
 export type PaletteMode =
   | 'search'
@@ -62,6 +64,8 @@ interface CommandPaletteState {
    * `insertPageLinkInto` then reads the input's `selectionStart`.
    */
   previousSelectionRange: Range | null
+  /** Reopens the block that was being edited at open; `null` when none was. */
+  reopenHeldCaret: ReopenHeldCaret | null
 
   /** Open the palette in search mode. Captures the current focused element. */
   open$: () => void
@@ -91,6 +95,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   pendingViewQuery: null,
   previousFocusedElement: null,
   previousSelectionRange: null,
+  reopenHeldCaret: null,
 
   open$: () => {
     // `HTMLElement` so `.focus()` is callable; `<body>` means nothing was focused.
@@ -115,6 +120,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       queryByMode: emptyQueryByMode(),
       previousFocusedElement: focused,
       previousSelectionRange: snapshotRange,
+      reopenHeldCaret: holdCaret(),
     })
   },
 
@@ -126,6 +132,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       queryByMode: emptyQueryByMode(),
       previousFocusedElement: null,
       previousSelectionRange: null,
+      reopenHeldCaret: null,
     })
   },
 
@@ -153,3 +160,15 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
     set({ pendingViewQuery: q })
   },
 }))
+
+/** Resolves once the palette is closed; at once when it is. */
+export function paletteClosed(): Promise<void> {
+  if (!useCommandPaletteStore.getState().open) return Promise.resolve()
+  return new Promise((resolve) => {
+    const stop = useCommandPaletteStore.subscribe((state) => {
+      if (state.open) return
+      stop()
+      resolve()
+    })
+  })
+}

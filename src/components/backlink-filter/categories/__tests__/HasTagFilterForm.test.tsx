@@ -48,7 +48,7 @@ beforeEach(() => {
 describe('HasTagFilterForm — happy path', () => {
   it('surfaces tags resolved by the debounced listTagsByPrefix search', async () => {
     const user = userEvent.setup()
-    stubTagSearch(() => [makeTagRow('01TAG_BETA', 'Beta'), makeTagRow('01TAG_GAMMA', 'Gamma')])
+    stubTagSearch(() => [makeTagRow('01TAG_GAMMA', 'Gamma')])
 
     const ref = createRef<FilterFormHandle>()
     render(<HasTagFilterForm ref={ref} tags={[{ id: '01TAG_ALPHA', name: 'Alpha' }]} />)
@@ -58,12 +58,12 @@ describe('HasTagFilterForm — happy path', () => {
     await user.click(screen.getByRole('button', { name: 'Alpha' }))
 
     const searchInput = screen.getByLabelText(t('search.searchTags'))
-    await user.type(searchInput, 'be')
+    await user.type(searchInput, 'ga')
 
     // The debounced IPC fires with the exact command + arg shape.
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('list_tags_by_prefix', {
-        prefix: 'be',
+        prefix: 'ga',
         limit: 50,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
       })

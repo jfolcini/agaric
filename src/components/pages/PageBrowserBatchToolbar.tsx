@@ -67,6 +67,7 @@ import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
+import { setTodoStateBatch } from '@/lib/repeat-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { useResolveStore } from '@/stores/resolve'
@@ -442,7 +443,10 @@ export function PageBrowserBatchToolbar({
         : propertyValue
     setBusy(true)
     try {
-      const count = unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value))
+      const count =
+        propertyKey === 'todo_state'
+          ? (await setTodoStateBatch(selectedIds, value)).updated
+          : unwrap(await commands.setPropertyBatch(selectedIds, propertyKey, value))
       closePickers()
       onClearSelection()
       onMutated()

@@ -3725,10 +3725,25 @@ async fn projected_agenda_past_window_is_read_from_the_cache_5421() {
         "daily",
     )
     .await;
-    sqlx::query("UPDATE blocks SET todo_state = 'DONE' WHERE id = 'PA5421H0000000000000000000'")
-        .execute(&pool)
-        .await
-        .unwrap();
+    insert_repeater(
+        &pool,
+        "PA5421J0000000000000000000",
+        Some(ago(30)),
+        None,
+        "daily",
+    )
+    .await;
+    for (id, state) in [
+        ("PA5421H0000000000000000000", "DONE"),
+        ("PA5421J0000000000000000000", "CANCELLED"),
+    ] {
+        sqlx::query("UPDATE blocks SET todo_state = ? WHERE id = ?")
+            .bind(state)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
 
     agaric_store::cache::rebuild_projected_agenda_cache_with_today(&pool, today)
         .await
@@ -3768,7 +3783,8 @@ async fn projected_agenda_past_window_is_read_from_the_cache_5421() {
 
     // A: 41 of its 50 counted days fall in the window; B: 7 weekly until
     // T-10; C: 14 every third day; F: 4 days x 2 sources; G: 3 months; the
-    // today-anchored D/E project nothing before today and DONE H is skipped.
+    // today-anchored D/E project nothing before today, and DONE H and
+    // CANCELLED J are skipped.
     assert_eq!(
         cached.len(),
         73,
@@ -3985,6 +4001,45 @@ async fn projected_agenda_empty_window_with_stale_rebuild_today_still_expands() 
         "a cache whose reference date is no longer today cannot prove a window \
          empty — the fallback must still answer it (#3160)"
     );
+}
+
+/// A page the fallback answered hands out a cursor the stale cache holds
+/// nothing past, so the page after it is the fallback's too.
+#[tokio::test]
+async fn projected_agenda_second_page_over_a_stale_cache_is_expanded_too() {
+    let (pool, _dir) = test_pool().await;
+    let rebuilt_on = chrono::NaiveDate::from_ymd_opt(2050, 4, 6).unwrap();
+    let base = chrono::NaiveDate::from_ymd_opt(2050, 3, 30).unwrap();
+    seed_daily_repeater_and_rebuild(&pool, "PA5000A0000000000000000000", base, rebuilt_on).await;
+    sqlx::query("DELETE FROM projected_agenda_cache")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assign_all_to_test_space(&pool).await;
+
+    let mut dates = Vec::new();
+    let mut cursor = None;
+    for _ in 0..2 {
+        let page = list_projected_agenda_inner_with_today(
+            &pool,
+            "2050-04-08".into(),
+            "2050-04-11".into(),
+            cursor.take(),
+            Some(2),
+            &test_space_scope(),
+            rebuilt_on + chrono::Duration::days(1),
+        )
+        .await
+        .unwrap();
+        dates.extend(page.items.into_iter().map(|e| e.projected_date));
+        cursor = page.next_cursor;
+    }
+
+    assert_eq!(
+        dates,
+        ["2050-04-08", "2050-04-09", "2050-04-10", "2050-04-11"]
+    );
+    assert_eq!(cursor, None);
 }
 
 /// A horizon row written before migration 0105 carries no `rebuild_today`.
@@ -5613,6 +5668,7 @@ async fn agenda_range_returns_dated_and_projected_rows_once_5393() {
     insert_dated_block(&pool, "AR_WEEKLY", Some("TODO"), Some("2026-03-03"), None).await;
     insert_repeat_rule(&pool, "AR_WEEKLY", "weekly").await;
     insert_dated_block(&pool, "AR_DONE", Some("DONE"), Some("2026-03-06"), None).await;
+    insert_dated_block(&pool, "AR_OFF", Some("CANCELLED"), Some("2026-03-06"), None).await;
     insert_dated_block(&pool, "AR_FIRST", Some("TODO"), Some("2026-03-02"), None).await;
     insert_dated_block(&pool, "AR_LAST", Some("TODO"), None, Some("2026-03-15")).await;
     insert_dated_block(&pool, "AR_BEFORE", Some("TODO"), Some("2026-03-01"), None).await;

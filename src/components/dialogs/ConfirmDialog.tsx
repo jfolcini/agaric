@@ -23,7 +23,8 @@
  * When `variant === 'destructive'`, initial focus lands on the
  * Cancel button (not the Action button) so that a reflex Enter keypress
  * dismisses the dialog instead of confirming the destructive action.
- * Non-destructive callers retain action-button focus.
+ * Non-destructive callers retain action-button focus. A dialog that can open
+ * while the user types elsewhere passes `focusContent`, which focuses neither.
  *
  * There is no "arming" grace period for destructive dialogs: focus starts
  * on Cancel, so a reflex Enter does not fire the destructive action, and an
@@ -79,6 +80,12 @@ export interface ConfirmDialogProps {
   variant?: 'default' | 'destructive'
 
   /**
+   * Focus the dialog itself as it opens, not a button: for a question that can
+   * open while the user types, where the next key would answer it unread.
+   */
+  focusContent?: boolean
+
+  /**
    * Async-aware confirm handler. Promise rejections keep the dialog open;
    * resolves close it via `onOpenChange(false)`. Sync (void) handlers
    * close the dialog immediately after invocation.
@@ -87,6 +94,15 @@ export interface ConfirmDialogProps {
 
   /** Optional explicit cancel hook fired before the dialog closes. */
   onCancel?: () => void
+
+  /**
+   * A second answer beside the confirm button, for a question a yes or no does
+   * not settle; the dialog closes once `onSelect` has heard it.
+   */
+  alternate?: { labelKey: string; onSelect: () => void }
+
+  /** The dialog asks about the block being edited, so opening it does not end the edit. */
+  keepsEditor?: boolean
 
   /**
    * Externally controlled loading state. When `true`, both buttons are
@@ -114,6 +130,45 @@ export interface ConfirmDialogProps {
   actionTestId?: string | undefined
 }
 
+/** The dialog's texts, each from its key or a default. */
+function useConfirmLabels({
+  titleKey,
+  descriptionKey,
+  confirmKey,
+  cancelKey,
+  values,
+}: {
+  [
+    K in 'titleKey' | 'descriptionKey' | 'confirmKey' | 'cancelKey' | 'values'
+  ]: ConfirmDialogProps[K]
+}) {
+  const { t } = useTranslation()
+  // exactOptionalPropertyTypes: i18next's t() overload set rejects an
+  // explicit `undefined` for the second arg, so we only pass `values`
+  // when the caller actually provided it.
+  const tk = useCallback((key: string): string => (values ? t(key, values) : t(key)), [t, values])
+
+  // AlertDialog/Sheet require a non-empty accessible name (axe
+  // aria-dialog-name). `titleKey` is optional, so a caller omitting it would
+  // otherwise ship an empty Title node. Fall back to a generic i18n "Confirm"
+  // string and warn in dev so the omission is caught.
+  const resolvedTitleRaw = titleKey ? tk(titleKey) : ''
+  const hasTitle = resolvedTitleRaw.trim().length > 0
+  if (import.meta.env.DEV && !hasTitle) {
+    console.warn(
+      'ConfirmDialog: `titleKey` did not resolve to a non-empty string; ' +
+        'falling back to a generic accessible name. Provide a titleKey to ' +
+        'avoid an empty aria-dialog-name (a11y) violation.',
+    )
+  }
+  return {
+    title: hasTitle ? resolvedTitleRaw : t('dialog.confirm'),
+    description: descriptionKey ? tk(descriptionKey) : '',
+    cancelLabel: cancelKey ? t(cancelKey) : t('dialog.cancel'),
+    actionLabel: confirmKey ? t(confirmKey) : t('dialog.confirm'),
+  }
+}
+
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -123,8 +178,11 @@ export function ConfirmDialog({
   cancelKey,
   values,
   variant,
+  focusContent = false,
   onConfirm,
   onCancel,
+  alternate,
+  keepsEditor = false,
   loading = false,
   returnFocusRef,
   children,
@@ -146,33 +204,18 @@ export function ConfirmDialog({
     }
   }
 
-  // exactOptionalPropertyTypes: i18next's t() overload set rejects an
-  // explicit `undefined` for the second arg, so we only pass `values`
-  // when the caller actually provided it.
-  const tk = useCallback((key: string): string => (values ? t(key, values) : t(key)), [t, values])
-
-  // ─── Resolve labels (i18n key > default) ──────────────────────────────
-  // AlertDialog/Sheet require a non-empty accessible name (axe
-  // aria-dialog-name). `titleKey` is optional, so a caller omitting it would
-  // otherwise ship an empty Title node. Fall back to a generic i18n "Confirm"
-  // string and warn in dev so the omission is caught.
-  const resolvedTitleRaw = titleKey ? tk(titleKey) : ''
-  const hasTitle = resolvedTitleRaw.trim().length > 0
-  if (import.meta.env.DEV && !hasTitle) {
-    console.warn(
-      'ConfirmDialog: `titleKey` did not resolve to a non-empty string; ' +
-        'falling back to a generic accessible name. Provide a titleKey to ' +
-        'avoid an empty aria-dialog-name (a11y) violation.',
-    )
-  }
-  const resolvedTitle = hasTitle ? resolvedTitleRaw : t('dialog.confirm')
-  const resolvedDescription = descriptionKey ? tk(descriptionKey) : ''
-  const resolvedCancelLabel = cancelKey ? t(cancelKey) : t('dialog.cancel')
-  const resolvedActionLabel = confirmKey ? t(confirmKey) : t('dialog.confirm')
+  const { title, description, cancelLabel, actionLabel } = useConfirmLabels({
+    titleKey,
+    descriptionKey,
+    confirmKey,
+    cancelKey,
+    values,
+  })
 
   // ─── Resolve variant + handler ────────────────────────────────────────
   const effectiveVariant = variant ?? 'default'
   const isDestructive = effectiveVariant === 'destructive'
+  const focusConfirm = !isDestructive && !focusContent
   const effectiveOnConfirm: ConfirmHandler = onConfirm ?? NOOP_CONFIRM
 
   const isPending = pending || loading
@@ -240,6 +283,19 @@ export function ConfirmDialog({
     [effectiveOnConfirm, runConfirm],
   )
 
+  const alternateButton = alternate !== undefined && (
+    <Button
+      variant="outline"
+      disabled={isPending}
+      onClick={() => {
+        alternate.onSelect()
+        onOpenChange(false)
+      }}
+    >
+      {t(alternate.labelKey)}
+    </Button>
+  )
+
   const parts = useDialogOrSheet()
   const { Root, Content, Header, Title, Footer } = parts
 
@@ -248,6 +304,15 @@ export function ConfirmDialog({
       <Content
         className={className}
         data-testid={contentTestId}
+        data-editor-portal={keepsEditor ? '' : undefined}
+        onOpenAutoFocus={
+          focusContent
+            ? (event) => {
+                event.preventDefault()
+                ;(event.currentTarget as HTMLElement).focus()
+              }
+            : undefined
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           const moved = returnFocusRef?.current
@@ -256,11 +321,11 @@ export function ConfirmDialog({
         }}
       >
         <Header>
-          <Title>{resolvedTitle}</Title>
+          <Title>{title}</Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}
-          <parts.Description>{resolvedDescription}</parts.Description>
+          <parts.Description>{description}</parts.Description>
         </Header>
         {/*
           PEND dialog-responsiveness-primitive-2026-05-13: when the caller
@@ -285,19 +350,19 @@ export function ConfirmDialog({
                 autoFocus={isDestructive}
                 data-testid={cancelTestId}
               >
-                {resolvedCancelLabel}
+                {cancelLabel}
               </Button>
+              {alternateButton}
               <Button
                 variant={isDestructive ? 'destructive' : 'default'}
                 disabled={isPending}
                 onClick={(event) => void handleConfirmClick(event)}
-                // Only auto-focus Action for non-destructive variants.
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (mobile Sheet): focus the primary Action on open so Enter confirms the expected, safe choice
-                autoFocus={!isDestructive}
+                autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}
-                {resolvedActionLabel}
+                {actionLabel}
               </Button>
             </>
           ) : (
@@ -314,19 +379,19 @@ export function ConfirmDialog({
                 autoFocus={isDestructive}
                 data-testid={cancelTestId}
               >
-                {resolvedCancelLabel}
+                {cancelLabel}
               </AlertDialogCancel>
+              {alternateButton}
               <AlertDialogAction
                 className={cn(isDestructive && buttonVariants({ variant: 'destructive' }))}
                 onClick={(event) => void handleConfirmClick(event)}
                 disabled={isPending}
-                // Only auto-focus Action for non-destructive variants.
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (desktop AlertDialog): focus the primary Action on open so Enter confirms the expected, safe choice
-                autoFocus={!isDestructive}
+                autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}
-                {resolvedActionLabel}
+                {actionLabel}
               </AlertDialogAction>
             </>
           )}

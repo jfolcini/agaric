@@ -3,13 +3,12 @@ import { useCallback, useRef, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
-import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
+import { setTodoStateBatch } from '@/lib/repeat-utils'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
@@ -113,7 +112,7 @@ async function writeTodoStates(
   const chunkRefs: OpRef[][] = []
   try {
     for (const chunk of chunks) {
-      const set = unwrap(await commands.setTodoStateBatch(chunk, state))
+      const set = await setTodoStateBatch(chunk, state)
       successCount += set.updated
       chunkRefs.push(set.op_refs)
     }
@@ -122,6 +121,8 @@ async function writeTodoStates(
   } finally {
     release()
   }
+  // Cancelling a repeating task trashes the occurrence made from it, which may be on this page.
+  if (state === 'CANCELLED') await pageStore.getState().load()
   // An id the backend silently skipped (missing / already-deleted) counts as
   // a fail too, so the user sees an honest summary.
   const failCount = ids.length - successCount

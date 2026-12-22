@@ -90,6 +90,16 @@ export const block: Record<string, string> = {
   'repeat.everyYears_other': 'a cada {{count}} anos',
   'repeat.needsDate':
     'Nenhuma próxima ocorrência: a repetição precisa de uma data de vencimento ou agendada.',
+  'repeat.batchSkipped_one':
+    '{{count}} tarefa recorrente foi concluída sem a próxima ocorrência. Ela só é criada quando uma tarefa é concluída separadamente.',
+  'repeat.batchSkipped_other':
+    '{{count}} tarefas recorrentes foram concluídas sem a próxima ocorrência. Ela só é criada quando uma tarefa é concluída separadamente.',
+  'repeat.cancelTitle': 'Cancelar uma tarefa recorrente',
+  'repeat.cancelDescription':
+    'Encerrar a série ou pular apenas esta ocorrência e criar a próxima? Se a próxima já existir, encerrar a série a move para a lixeira.',
+  'repeat.cancelKeep': 'Manter a tarefa',
+  'repeat.cancelEndSeries': 'Encerrar a série',
+  'repeat.cancelSkip': 'Pular esta ocorrência',
   'callout.info': 'Informação',
   'callout.warning': 'Aviso',
   'callout.tip': 'Dica',
@@ -101,9 +111,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Sem endereço',
   'status.editAddress': 'Editar',
   'status.addressUpdated': 'Endereço atualizado',
-  'status.addressInvalid': 'Formato de endereço inválido (esperado host:port)',
+  'status.addressInvalid': 'Formato de endereço inválido (esperado IP:port)',
   'status.addressInvalidWithFormat':
-    'Formato de endereço inválido. Esperado host:port (ex.: {{format}}).',
+    'Formato de endereço inválido. Esperado IP:port (ex.: {{format}}).',
   'status.manualIpHint':
     'Pareie os dispositivos na mesma rede local, ou pela internet com um código QR ou código de pareamento quando ambos estiverem com a alternativa pela internet ativada; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
   'status.importTitle': 'Importar',

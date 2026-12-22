@@ -147,3 +147,36 @@ pub async fn prune(
     disable_op_log_mutation_bypass_conn(&mut *conn).await?;
     Ok(res.rows_affected())
 }
+
+/// Flag every op a device other than `device_id` authored as replicated;
+/// answers how many.
+///
+/// Migration 0099 added `is_replicated` with every existing row local, but a
+/// vault that synced with Agaric 0.1.19 or older holds its peers' ops in
+/// `op_log`. A peer's history, never replayed here, is what the flag means.
+///
+/// Only a log whose local rows span more than one device is touched. A data
+/// folder copied to make a new device holds one identity's ops, none of them
+/// `device_id`'s, and they are that vault's own history.
+///
+/// Brackets the bypass around its own UPDATE and opens no transaction, like
+/// [`prune`].
+///
+/// # Errors
+/// Returns [`AppError`] if a bypass statement or the UPDATE fails.
+pub async fn flag_other_devices_ops_as_replicated(
+    conn: &mut sqlx::SqliteConnection,
+    device_id: &str,
+) -> Result<u64, AppError> {
+    enable_op_log_mutation_bypass_conn(&mut *conn).await?;
+    let res = sqlx::query!(
+        "UPDATE op_log SET is_replicated = 1 \
+         WHERE is_replicated = 0 AND device_id <> ? \
+           AND (SELECT COUNT(DISTINCT device_id) FROM op_log WHERE is_replicated = 0) > 1",
+        device_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+    disable_op_log_mutation_bypass_conn(&mut *conn).await?;
+    Ok(res.rows_affected())
+}

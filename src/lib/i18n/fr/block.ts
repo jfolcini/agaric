@@ -92,6 +92,16 @@ export const block: Record<string, string> = {
   'repeat.everyYears_other': 'tous les {{count}} ans',
   'repeat.needsDate':
     'Pas d’occurrence suivante : la répétition a besoin d’une date d’échéance ou planifiée.',
+  'repeat.batchSkipped_one':
+    '{{count}} tâche récurrente a été terminée sans occurrence suivante. Elle n’est créée que pour une tâche terminée séparément.',
+  'repeat.batchSkipped_other':
+    '{{count}} tâches récurrentes ont été terminées sans occurrence suivante. Elle n’est créée que pour une tâche terminée séparément.',
+  'repeat.cancelTitle': 'Annuler une tâche récurrente',
+  'repeat.cancelDescription':
+    'Terminer la série, ou ignorer seulement cette occurrence et créer la suivante\u00A0? Si la suivante existe déjà, terminer la série la déplace vers la corbeille.',
+  'repeat.cancelKeep': 'Garder la tâche',
+  'repeat.cancelEndSeries': 'Terminer la série',
+  'repeat.cancelSkip': 'Ignorer cette occurrence',
   'callout.info': 'Information',
   'callout.warning': 'Avertissement',
   'callout.tip': 'Astuce',
@@ -103,9 +113,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Aucune adresse',
   'status.editAddress': 'Modifier',
   'status.addressUpdated': 'Adresse mise à jour',
-  'status.addressInvalid': 'Format d’adresse non valide (host:port attendu)',
+  'status.addressInvalid': 'Format d’adresse non valide (IP:port attendu)',
   'status.addressInvalidWithFormat':
-    'Format d’adresse non valide. Utilisez host:port (par ex. {{format}}).',
+    'Format d’adresse non valide. Utilisez IP:port (par ex. {{format}}).',
   'status.manualIpHint':
     'Associez les appareils sur le même réseau local, ou par Internet avec un code QR ou un code d’association si le secours par Internet est activé sur les deux appareils\u00A0; vous ne pouvez pas associer un appareil en saisissant une adresse. Si un appareil associé sur ce réseau n’est plus détecté par la suite, définissez son adresse ci-dessous.',
   'status.importTitle': 'Importation',

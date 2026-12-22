@@ -656,7 +656,9 @@ fn tool_desc_set_property() -> ToolDescription {
                       `due_date` and `scheduled_date` take value_date, and `todo_state = DONE` \
                       stamps `completed_at` and creates a repeating task's next occurrence; \
                       a repeating task with neither a due nor a scheduled date gets none, \
-                      and the result says `repeat_needs_date: true`."
+                      and the result says `repeat_needs_date: true`. `todo_state = CANCELLED` \
+                      ends a repeating task's series: a next occurrence made from it that is \
+                      still open goes to the Trash."
             .to_string(),
         input_schema: json!({
             "type": "object",
@@ -2469,7 +2471,7 @@ async fn run_batch(
 }
 
 /// `op` written in `tx` as its tool writes it in its own transaction, and the
-/// result that tool returns. A delete also goes on `deletes`, for the
+/// result that tool returns. What it trashes also goes on `deletes`, for the
 /// post-commit FTS removal.
 async fn apply_batch_op(
     mut tx: CommandTx,
@@ -2505,21 +2507,16 @@ async fn apply_batch_op(
             with_warnings(&row, &warnings)?
         }
         BatchOp::SetProperty(args) => {
-            Box::pin(set_property_in_batch(&mut tx, loro, device_id, args)).await?
+            let set = set_property_in_batch(&mut tx, loro, device_id, args, deletes);
+            Box::pin(set).await?
         }
         BatchOp::AddTag { block, tag } => {
             add_tag_in_tx(&mut tx, loro, device_id, &block, &tag).await?;
-            to_tool_result(&TagResponse {
-                block_id: block.into_string(),
-                tag_id: tag.into_string(),
-            })?
+            tag_result(block, tag)?
         }
         BatchOp::RemoveTag { block, tag } => {
             remove_tag_inner_in_tx(&mut tx, loro, device_id, &block, &tag).await?;
-            to_tool_result(&TagResponse {
-                block_id: block.into_string(),
-                tag_id: tag.into_string(),
-            })?
+            tag_result(block, tag)?
         }
         BatchOp::MoveBlocks {
             blocks,
@@ -2550,6 +2547,13 @@ async fn apply_batch_op(
     Ok((tx, result))
 }
 
+fn tag_result(block: BlockId, tag: BlockId) -> Result<Value, AppError> {
+    to_tool_result(&TagResponse {
+        block_id: block.into_string(),
+        tag_id: tag.into_string(),
+    })
+}
+
 /// A batch's `set_property` op written in `tx`, and the block row the tool
 /// returns.
 async fn set_property_in_batch(
@@ -2557,6 +2561,7 @@ async fn set_property_in_batch(
     loro: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     mut args: SetPropertyArgs,
+    deletes: &mut Vec<DeleteInTx>,
 ) -> Result<Value, AppError> {
     let active_id =
         crate::ulid::verify_active_in_tx(tx, &BlockId::from_trusted(&args.block_id)).await?;
@@ -2577,6 +2582,7 @@ async fn set_property_in_batch(
         args.value_ref,
         args.value_bool,
         Some(TOOL_SET_PROPERTY),
+        deletes,
     )
     .await?;
     to_tool_result(&set)

@@ -3,12 +3,12 @@
  * `useBibliographyImport`, which calls the `import_bibliography` Tauri command.
  *
  * The primary test drives the bibliography IPC to REJECT and asserts the
- * component surfaces the failure (error toast + input reset + `setImporting`
+ * component surfaces the failure (error toast + input reset + the import
  * released) rather than swallowing it. It is non-tautological: if the handler
  * swallowed the rejection, `toast.error` would never fire and the test fails.
  */
 
-import { act, render, renderHook, screen } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,7 @@ import {
   BibliographyResultPanel,
   useBibliographyImport,
 } from '@/components/settings/BibliographySection'
+import { __resetImportRunnerForTests, useImportRunner } from '@/components/settings/useImportRunner'
 import type { SpaceRow } from '@/lib/bindings'
 import { useSpaceStore } from '@/stores/space'
 
@@ -54,6 +55,7 @@ function fileEvent(file: File): React.ChangeEvent<HTMLInputElement> {
 }
 
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportBibliography.mockReset()
   useSpaceStore.setState({
@@ -69,17 +71,25 @@ describe('useBibliographyImport (IPC error path)', () => {
     // carry real text the user should see.
     // The bridge's wire shape: an uncoded validation message keeps its
     // `Validation error: ` prefix, which the toast must not show.
-    mockImportBibliography.mockRejectedValueOnce({
-      kind: 'validation',
-      message: 'Validation error: unbalanced braces at line 3',
-    })
+    const { result: run } = renderHook(() => useImportRunner())
+    let fail: (err: unknown) => void = () => {}
+    mockImportBibliography.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
+    )
 
-    const setImporting = vi.fn()
-    const { result } = renderHook(() => useBibliographyImport(setImporting))
+    const { result } = renderHook(() => useBibliographyImport())
 
     const event = fileEvent(new File(['@article{x, title={Y}}'], 'bad.bib', { type: 'text/plain' }))
+    let running: Promise<void> | undefined
     await act(async () => {
-      await result.current.handleBibliographyImport(event)
+      running = result.current.handleBibliographyImport(event)
+    })
+    await waitFor(() => expect(run.current.source).toBe('bibliography'))
+    await act(async () => {
+      fail({ kind: 'validation', message: 'Validation error: unbalanced braces at line 3' })
+      await running
     })
 
     // The IPC was actually attempted with the inferred format + active space.
@@ -104,22 +114,29 @@ describe('useBibliographyImport (IPC error path)', () => {
       expect.anything(),
     )
 
-    // `importing` is toggled on for the run and released in `finally` even
-    // though the IPC threw — otherwise every import button would stay disabled.
-    expect(setImporting).toHaveBeenNthCalledWith(1, true)
-    expect(setImporting).toHaveBeenLastCalledWith(false)
+    // Released even though the IPC threw — otherwise every import button would
+    // stay disabled.
+    expect(run.current.source).toBeNull()
 
     // The input is reset so a retry re-opens the picker cleanly.
     expect(event.target.value).toBe('')
 
     // No success toast on a failed import, and no result panel state.
     expect(toast.success).not.toHaveBeenCalled()
-    expect(result.current.bibResult).toBeNull()
+    expect(run.current.bibResult).toBeNull()
+  })
+
+  it('names the file alone when the failure gives no reason', async () => {
+    mockImportBibliography.mockRejectedValueOnce({ kind: 'validation', message: '' })
+    const { result } = renderHook(() => useBibliographyImport())
+    await act(async () => {
+      await result.current.handleBibliographyImport(fileEvent(new File(['@a{x}'], 'bad.bib')))
+    })
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Failed to import bad.bib')
   })
 
   it('does not fire the IPC (or crash) for an empty file — surfaces a reason instead', async () => {
-    const setImporting = vi.fn()
-    const { result } = renderHook(() => useBibliographyImport(setImporting))
+    const { result } = renderHook(() => useBibliographyImport())
 
     const event = fileEvent(new File(['   \n'], 'empty.bib', { type: 'text/plain' }))
     await act(async () => {
@@ -128,8 +145,6 @@ describe('useBibliographyImport (IPC error path)', () => {
 
     expect(mockImportBibliography).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Cannot import empty.bib: the file is empty.')
-    // Guard branch returns before `setImporting(true)`.
-    expect(setImporting).not.toHaveBeenCalled()
     expect(event.target.value).toBe('')
   })
 })
