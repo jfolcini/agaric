@@ -9,8 +9,8 @@
  *     runner drives. Keeping these here (no React, no state) makes them
  *     independently unit-testable.
  *
- * The stateful progress/summary bookkeeping lives in the
- * `useImportRunner` hook, which consumes the {@link ImportUnit}s produced here.
+ * The stateful progress/summary bookkeeping lives in `runImport`
+ * (`useImportRunner.ts`), which consumes the {@link ImportUnit}s produced here.
  * {@link restoreSpaceFile} is the one step here that writes: an export's space
  * file must land before its first note.
  */
