@@ -20,6 +20,7 @@ import {
   deleteBlock,
   duplicateBlock,
   frontMatterProperties,
+  insertQuery,
   insertTagTrigger,
   insertTrigger,
   readBlocks,
@@ -365,17 +366,17 @@ function readBack(ed: Editor): [string[], Array<string | null>] {
 }
 
 describe('the block’s text', () => {
-  it('is replaced, its markers and property lines kept: a divider, a query', () => {
+  it('is replaced, its markers and property lines kept', () => {
     const ed = build([
       ['- [x] a', A],
       ['  more', null],
       ['  due_date:: 2026-10-01', null],
     ])
 
-    run(ed, setBlockText(block(ed, 0), '{{query tag:x}}'))
+    run(ed, setBlockText(block(ed, 0), 'b'))
 
     expect(lines(ed)).toEqual([
-      ['- [x] {{query tag:x}}', A],
+      ['- [x] b', A],
       ['  due_date:: 2026-10-01', null],
     ])
   })
@@ -395,6 +396,101 @@ describe('the block’s text', () => {
       ['b', B],
     ])
     expect(readBlocks(...readBack(ed)).map((read) => read.text)).toEqual(['---', 'b'])
+  })
+})
+
+describe('a query from the builder', () => {
+  const QUERY = '{{query tag:x}}'
+
+  it.each([
+    ['an empty task', '- [ ] '],
+    ['a query', '- [ ] {{query tag:old}}'],
+  ])('fills %s in place, its property lines kept', (_what, line) => {
+    const ed = build([
+      [line, A],
+      ['  due_date:: 2026-10-01', null],
+      ['', null],
+      ['b', B],
+    ])
+
+    run(ed, insertQuery(block(ed, 0), QUERY))
+
+    expect(lines(ed)).toEqual([
+      [`- [ ] ${QUERY}`, A],
+      ['  due_date:: 2026-10-01', null],
+      ['', null],
+      ['b', B],
+    ])
+  })
+
+  it('goes in a new block below one with text, after its children, and one undo takes it back', () => {
+    const before = [...PAGE]
+    const ed = build(before)
+
+    run(ed, insertQuery(block(ed, 4), QUERY))
+
+    expect(lines(ed)).toEqual([
+      ...before.slice(0, 10),
+      ['', null],
+      [QUERY, null],
+      ['', null],
+      ['c', C],
+    ])
+    expect(ed.state.selection.head).toBe(at(ed, 11, QUERY.length))
+
+    ed.commands.undo()
+
+    expect(lines(ed)).toEqual(before)
+  })
+
+  it('goes at the end of the buffer, below its last block', () => {
+    const ed = build([['a', A]])
+
+    run(ed, insertQuery(block(ed, 0), QUERY))
+
+    expect(lines(ed)).toEqual([
+      ['a', A],
+      ['', null],
+      [QUERY, null],
+    ])
+  })
+
+  it('takes the indentation of the nested block it goes below, and is its sibling', () => {
+    const ed = build([
+      ['- a', A],
+      ['  1. b', B],
+      ['  2. c', C],
+      ['  3. d', null],
+    ])
+
+    run(ed, insertQuery(block(ed, 1), QUERY))
+
+    expect(lines(ed)).toEqual([
+      ['- a', A],
+      ['  1. b', B],
+      [`  + ${QUERY}`, null],
+      ['  1. c', C],
+      ['  2. d', null],
+    ])
+    expect(
+      readBlocks(...readBack(ed)).map(({ depth, listStyle, text }) => [depth, listStyle, text]),
+    ).toEqual([
+      [0, 'bullet', 'a'],
+      [1, 'ordered', 'b'],
+      [1, 'none', QUERY],
+      [1, 'ordered', 'c'],
+      [1, 'ordered', 'd'],
+    ])
+  })
+
+  it('changes nothing when only asked, or for a block no longer there', () => {
+    const ed = build([['a', A]])
+    const gone = { line: 5, end: 6, subtreeEnd: 6, id: null }
+
+    expect(insertQuery(block(ed, 0), QUERY)(ed.state)).toBe(true)
+    expect(insertQuery(gone, QUERY)(ed.state, ed.view.dispatch)).toBe(true)
+
+    expect(lines(ed)).toEqual([['a', A]])
   })
 })
 

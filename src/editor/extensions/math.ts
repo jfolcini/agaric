@@ -138,8 +138,8 @@ export const MathBlock = Node.create({
 
   // Typing a single-line `$$ … $$` (the whole line) converts to a display-math
   // block. A custom InputRule (not nodeInputRule) so the `$$` delimiters are
-  // consumed; the `^` anchor requires the fence to be the entire textblock so
-  // we can replace the enclosing (now-empty) paragraph with the block atom.
+  // consumed. TipTap matches only the text before the caret, so text after the
+  // fence is checked for apart: the atom replaces the whole enclosing textblock.
   addInputRules() {
     const type = this.type
     return [
@@ -158,6 +158,7 @@ export const MathBlock = Node.create({
           ) {
             return
           }
+          if (range.to !== $from.end()) return
           // Replace the entire enclosing textblock (paragraph) with the atom.
           const blockStart = $from.before($from.depth)
           const blockEnd = $from.after($from.depth)

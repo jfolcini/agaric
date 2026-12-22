@@ -4,6 +4,7 @@ import {
   focusBlock,
   openPage,
   reopenPage,
+  replaceEditorText,
   saveBlock,
   seedSearchBlocks,
   test,
@@ -49,6 +50,7 @@ test.describe('Query block creation @editor @search', () => {
     page,
   }) => {
     await focusBlock(page)
+    await replaceEditorText(page, '')
     const list = await typeSlashCommand(page, 'query')
 
     // The QUERY command should be visible in the suggestion list
@@ -95,8 +97,27 @@ test.describe('Query block creation @editor @search', () => {
     await expect(firstBlock.locator('[data-testid="query-result"]')).toBeVisible({ timeout: 5000 })
   })
 
+  test('/query in a block with text keeps it and puts the query in a new block below', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('open work ', { delay: 20 })
+    await typeSlashCommand(page, 'query')
+    await page.keyboard.press('Enter')
+    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('button', { name: 'Insert query' }).click()
+
+    await reopenPage(page, 'Getting Started')
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    await expect(blocks.nth(0)).toContainText('open work')
+    await expect(blocks.nth(0).getByTestId('query-result')).toHaveCount(0)
+    await expect(blocks.nth(1).getByTestId('query-result')).toContainText('4 result')
+  })
+
   test('the builder picks a backlink target by page title', async ({ page }) => {
     await focusBlock(page)
+    await replaceEditorText(page, '')
     await typeSlashCommand(page, 'query')
     await page.keyboard.press('Enter')
 
