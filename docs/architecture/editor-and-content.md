@@ -182,7 +182,7 @@ Suggestion-popup passthrough: when a picker is visible, `Enter / Tab / Escape / 
 Two-tier:
 
 - **In-editor undo**: ProseMirror history. Scoped to one edit session. Survives only until the editor unmounts.
-- **Page-level undo**: `UndoStore` over the op log. Reversed via `src-tauri/agaric-engine/src/reverse/` (one reverse-op per source op type; see table below). Coalesces consecutive ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); redo stack capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
+- **Page-level undo**: `UndoStore` over the op log. Reversed via `src-tauri/agaric-engine/src/reverse/` (one reverse-op per source op type; see table below). Coalesces consecutive ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); redo keeps at most `MAX_REDO_STACK` undone groups, each whole (`src/stores/undo.ts`).
 
 A write that shows before its command answers has no undo entry yet. The page store's writes, and the writers outside it that call `holdUndo` (`src/stores/undo-holds.ts`), hold the page's undo until it is pushed: a Ctrl+Z pressed meanwhile waits for that entry instead of taking back the action before it.
 
@@ -190,7 +190,7 @@ A write that shows before its command answers has no undo entry yet. The page st
 
 Page-level undo is **op-ref addressed**: each mutating command returns the `OpRef`s it produced (`WithOps<T> = T & { op_refs: OpRef[] }`, captured backend-side via the `LAST_APPEND` task-local, so the refs are exactly this invocation's appends — never "latest"). `UndoStore` entries carry those refs; Ctrl+Z submits them to `undo_op` (single) or `undo_ops` (coalesced group, one atomic transaction, `NonReversible` aborts the whole set). This kills the positional-offset race: an op appended between the user's intent and the IPC cannot shift the target. The backend verifies each ref in-transaction — local (`is_replicated = 0`: replicated foreign ops are only revertible through the explicit History-view `revert_ops` path), forward (`is_undo = 0`), and not already reversed (via `op_log.reverses_device_id/reverses_seq` provenance, migration 0101; a target is "currently reversed" while an unreversed reverse of it exists, so undo→redo→undo cycles stay legal).
 
-The **positional** path (`undo_page_group`, which seeds a coalesced group at `undoDepth` in the page's undoable-op stream) survives as the fallback for call sites that do not thread refs and for history predating ref tracking; `undoDepth` is display/fallback state only. The redo stack holds refs, and a redone group's `new_op_ref`s are pushed back as one ref entry.
+The **positional** path (`undo_page_group`) survives as the fallback for call sites that do not thread refs and for history predating ref tracking. It takes the newest coalesced group of the page's undoable ops, leaving out every op already reversed, so it needs no count of what was undone and works the same after a reload. An op undone and redone stays out as well: its redo op stands in for it. The redo stack holds refs, and a redone group's `new_op_ref`s are pushed back as one ref entry.
 
 Reverse-op table (canonical):
 

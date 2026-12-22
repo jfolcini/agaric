@@ -30,6 +30,7 @@ import {
 } from '@/lib/tauri-mock/property-keys'
 import { fitToDeclaredType } from '@/lib/tauri-mock/property-type-change'
 import { type MockOpLogEntry, opLog, spacePropertyDefs } from '@/lib/tauri-mock/seed'
+import { insertAtSlotIn, renumberSiblingsIn } from '@/lib/tauri-mock/siblings'
 
 type BlockRow = Record<string, unknown>
 type Blocks = Map<string, BlockRow>
@@ -64,46 +65,6 @@ export function priorIsHeld(prior: Record<string, unknown>): boolean {
 }
 
 /**
- * Assign dense 1-based `position` to every LIVE child of `parentId`, in
- * `position ASC, id ASC` order: reverting a move must collapse the moved block
- * AND the sibling group it rejoins back to dense ranks, otherwise the restored
- * raw `old_position` collides with the sibling now occupying that slot and the
- * `position ASC, id ASC` load ordering breaks (order/depth fails to revert in
- * place).
- *
- * This looks like a twin of `renumberSiblings` in
- * `handlers/shared.ts`, which ranks tombstones too, and it deliberately is not.
- * They mirror two DIFFERENT backend paths, and the backend disagrees with
- * itself here on purpose:
- *
- *   * forward apply (`handlers/shared.ts`) → `reproject_dense_positions`, which
- *     ranks the whole ordered group, tombstone included.
- *   * reverse apply (here) → `apply_reverse_in_tx`'s MoveBlock arm, whose
- *     target group is `WHERE parent_id IS ? AND deleted_at IS NULL`, densified
- *     by `reproject_live_sibling_group` — "tombstoned siblings are excluded:
- *     they are not part of the live order a user sees"
- *     (`src-tauri/src/commands/history.rs`).
- *
- * So a tombstone keeps its stale position across an undo and a live sibling may
- * legitimately share it. Aligning this with its apparent twin is a divergence,
- * not a fix.
- */
-function renumberSiblingsIn(blocks: Blocks, parentId: string | null): void {
-  const siblings = [...blocks.values()].filter(
-    (b) => ((b['parent_id'] as string | null) ?? null) === parentId && !b['deleted_at'],
-  )
-  siblings.sort((x, y) => {
-    const px = (x['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-    const py = (y['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-    if (px !== py) return px - py
-    return (x['id'] as string).localeCompare(y['id'] as string)
-  })
-  siblings.forEach((b, i) => {
-    b['position'] = i + 1
-  })
-}
-
-/**
  * The `refreshDescendantPageIds` walk, over the caller-supplied
  * `blocks` map. A moved subtree's descendants must carry the restored page
  * root, exactly as on the forward path.
@@ -126,44 +87,6 @@ function refreshDescendantPageIdsIn(blocks: Blocks, rootBlockId: string): void {
       queue.push(id)
     }
   }
-}
-
-/**
- * Place `blockId` at the 0-based `slot` among `parentId`'s OTHER live
- * children, then collapse the whole group to dense 1-based positions. Mirrors
- * `insertAtSlotAndRenumber` in `handlers.ts`. Restoring a move's raw
- * `old_position` directly collides with the sibling now in that slot; giving
- * the moved block a fractional key that sorts JUST before the slot's current
- * occupant, then renumbering, lands it back at the intended rank.
- */
-function insertAtSlotIn(
-  blocks: Blocks,
-  parentId: string | null,
-  blockId: string,
-  slot: number,
-): void {
-  const moved = blocks.get(blockId)
-  if (!moved) return
-  // Live-only, for the reason on `renumberSiblingsIn` above — the
-  // reverse-apply path clamps the slot to the LIVE group's length.
-  const others = [...blocks.values()].filter(
-    (b) =>
-      ((b['parent_id'] as string | null) ?? null) === parentId &&
-      !b['deleted_at'] &&
-      b['id'] !== blockId,
-  )
-  others.sort((x, y) => {
-    const px = (x['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-    const py = (y['position'] as number | null) ?? Number.MAX_SAFE_INTEGER
-    if (px !== py) return px - py
-    return (x['id'] as string).localeCompare(y['id'] as string)
-  })
-  const clamped = Math.max(0, Math.min(slot, others.length))
-  others.forEach((b, i) => {
-    b['position'] = i + 1
-  })
-  moved['position'] = clamped + 0.5
-  renumberSiblingsIn(blocks, parentId)
 }
 
 /**

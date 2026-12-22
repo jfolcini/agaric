@@ -815,9 +815,9 @@ describe('HistoryPanel', () => {
   // bypasses the page store. The panel must (39) patch the mounted page
   // store that owns the block so the restored content is visible immediately
   // (and a later roving-editor mount doesn't flush the stale content back
-  // over the restore), and (40) reset the page's undo/redo anchors via
+  // over the restore), and (40) clear the page's redo via
   // `useUndoStore.onNewAction` — restore is a new user mutation, so the
-  // positional undoDepth and stale redoStack must not survive it.
+  // stale redoStack must not survive it.
   // ===========================================================================
   describe('restore updates the mounted page store and undo anchors', () => {
     function setupRestoreFixture() {
@@ -902,7 +902,6 @@ describe('HistoryPanel', () => {
             {
               undoStack: [],
               redoStack: [{ device_id: 'DEVICE01', seq: 9 }],
-              undoDepth: 1,
               redoGroupSizes: [1],
             },
           ],
@@ -917,7 +916,6 @@ describe('HistoryPanel', () => {
           // by the op ref the edit_block response carried.
           undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
           redoStack: [],
-          undoDepth: 0,
           redoGroupSizes: [],
         })
       })
@@ -948,7 +946,6 @@ describe('HistoryPanel', () => {
             {
               undoStack: [],
               redoStack: [{ device_id: 'DEVICE01', seq: 9 }],
-              undoDepth: 1,
               redoGroupSizes: [1],
             },
           ],
@@ -965,7 +962,6 @@ describe('HistoryPanel', () => {
           // See above: the toast-Undo edit is itself ref-addressed.
           undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
           redoStack: [],
-          undoDepth: 0,
           redoGroupSizes: [],
         })
       })
@@ -1020,6 +1016,91 @@ describe('HistoryPanel', () => {
       })
     })
 
+    it('ArrowDown steps through two devices’ edits that share a seq, each with its own diff', async () => {
+      const user = userEvent.setup()
+      const local = makeHistoryEntry(7, 'edit_block', { to_text: 'from here' }, 1737115200000)
+      const peer = {
+        ...makeHistoryEntry(7, 'edit_block', { to_text: 'from the peer' }, 1737028800000),
+        device_id: 'DEVICE02',
+      }
+      setupInvokeRouter({
+        get_block_history: () => ({
+          items: [local, peer],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        }),
+        compute_block_vs_current_diff: () => [],
+        compute_edit_diff: () => [],
+      })
+
+      render(<HistoryPanel blockId="BLOCK001" />)
+      const list = await screen.findByTestId('history-panel-list')
+      list.focus()
+
+      await user.keyboard('{ArrowDown}')
+      expect(await screen.findByTestId('block-history-panel-0')).toBeInTheDocument()
+      expect(screen.queryByTestId('block-history-panel-1')).not.toBeInTheDocument()
+
+      await user.keyboard('{ArrowDown}')
+      expect(await screen.findByTestId('block-history-panel-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('block-history-panel-0')).not.toBeInTheDocument()
+
+      // A mouse open loads the row's own diff and scrolls to it, not to its seq twin.
+      const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+      await user.click(screen.getByTestId('block-history-row-0'))
+      await user.click(screen.getByTestId('block-history-row-1'))
+      expect(scrolled.mock.contexts.map((el) => (el as HTMLElement).dataset['entryKey'])).toEqual([
+        'DEVICE01:7',
+        'DEVICE02:7',
+      ])
+      expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' })
+      scrolled.mockRestore()
+      await waitFor(() => {
+        expect(
+          mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'compute_edit_diff').map(([, a]) => a),
+        ).toEqual([
+          { deviceId: 'DEVICE01', seq: 7 },
+          { deviceId: 'DEVICE02', seq: 7 },
+        ])
+      })
+    })
+
+    it('a second click collapses the row, and a third keeps the diff it loaded', async () => {
+      const user = userEvent.setup()
+      setupKeyboardFixture()
+      render(<HistoryPanel blockId="BLOCK001" />)
+      const row = await screen.findByTestId('block-history-row-1')
+      const diffsLoaded = () =>
+        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'compute_edit_diff').length
+
+      await user.click(row)
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+      await waitFor(() => expect(diffsLoaded()).toBe(1))
+
+      await user.click(row)
+      expect(screen.queryByTestId('block-history-panel-1')).not.toBeInTheDocument()
+
+      await user.click(row)
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+      expect(diffsLoaded()).toBe(1)
+    })
+
+    it('a filter change collapses the open row', async () => {
+      const user = userEvent.setup()
+      setupKeyboardFixture()
+      render(<HistoryPanel blockId="BLOCK001" />)
+      await user.click(await screen.findByTestId('block-history-row-1'))
+      expect(screen.getByTestId('block-history-panel-1')).toBeInTheDocument()
+
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: /Filter by operation type/ }),
+        'edit_block',
+      )
+      expect(await screen.findByTestId('block-history-row-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('block-history-panel-1')).not.toBeInTheDocument()
+    })
+
     it('ArrowUp moves focus / expansion to the previous row', async () => {
       const user = userEvent.setup()
       setupKeyboardFixture()
@@ -1071,7 +1152,7 @@ describe('HistoryPanel', () => {
 
     // Regression guard — arrow-key navigation must move DOM
     // focus to the newly-expanded row's `Restore` button (focus follows
-    // state). Before the fix, `↓`/`↑` updated `expandedSeq` but left
+    // state). Before the fix, `↓`/`↑` updated `expandedKey` but left
     // focus on the originally-focused row, so a subsequent `Enter`
     // double-fired: the row's own `handleRowKeyDown` toggled the
     // originally-focused row's expansion AND the panel handler restored

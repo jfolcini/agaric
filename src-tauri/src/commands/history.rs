@@ -35,39 +35,60 @@ use super::*;
 /// error instead.
 pub const MAX_REVERT_OPS: usize = 5000;
 
-/// Re-densify the LIVE children of `parent_id` to dense 1-based positions
-/// inside an existing transaction.
-///
-/// Reads the canonical sibling order — `(position ASC, id ASC)`, the same tuple
-/// the read side and engine projection use — over the non-tombstoned children of
-/// `parent_id`, then delegates to
-/// [`agaric_engine::loro::projection::reproject_dense_positions`] (a single set-based
-/// `UPDATE … FROM json_each`). This is the SQL-only analogue of the engine
-/// reprojection the foreground apply path runs: the reverse-apply path
-/// ([`apply_reverse_in_tx`]) never enters `apply_op_tx`, so its MoveBlock arm
-/// must re-densify the affected groups itself or leave gaps/dupes.
-///
-/// Tombstoned siblings are excluded: they are not part of the live order a user
-/// sees, and the reverse path has no engine fractional order to anchor their
-/// retained slot to. Live siblings collapse to `1..N` with no duplicates/gaps.
-async fn reproject_live_sibling_group(
+/// The live children of `parent_id` in the order the read side shows them.
+async fn live_children_in_order(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     parent_id: Option<&str>,
-) -> Result<(), AppError> {
-    // `parent_id IS ?` matches NULL (top-level blocks) and concrete parents
-    // alike; `deleted_at IS NULL` keeps tombstones out of the dense order.
-    // dynamic-sql: test-only fixture/verification query (differential enumeration test, #2190 review).
-    let ordered: Vec<String> = sqlx::query_scalar::<_, String>(
-        "SELECT id FROM blocks \
-         WHERE parent_id IS ? AND deleted_at IS NULL \
-         ORDER BY position ASC, id ASC",
+) -> Result<Vec<String>, AppError> {
+    // `parent_id IS ?` matches NULL (top-level blocks) too.
+    Ok(sqlx::query_scalar!(
+        r#"SELECT id AS "id!: String" FROM blocks
+           WHERE parent_id IS ? AND deleted_at IS NULL
+           ORDER BY position ASC, id ASC"#,
+        parent_id,
     )
-    .bind(parent_id)
     .fetch_all(&mut **tx)
-    .await?;
-    // `reproject_dense_positions` takes `&mut SqliteConnection`; `&mut Transaction`
-    // deref-coerces to it, so pass `tx` directly (clippy::explicit_auto_deref).
-    agaric_engine::loro::projection::reproject_dense_positions(tx, &ordered).await
+    .await?)
+}
+
+/// Whether `id` is outside the trash; `None` once it is purged.
+async fn is_live_block(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    id: &BlockId,
+) -> Result<Option<bool>, AppError> {
+    let id = id.as_str();
+    Ok(sqlx::query_scalar!(
+        r#"SELECT deleted_at IS NULL AS "live!: bool" FROM blocks WHERE id = ?"#,
+        id,
+    )
+    .fetch_optional(&mut **tx)
+    .await?)
+}
+
+/// Refuse a reverse today's blocks cannot take: a text or a place for a block
+/// in the trash (a peer deleted it), or a tag or a reference to a block purged
+/// since. [`apply_reverses_in_order`] runs this before it appends the reverse,
+/// so a point-in-time restore skips and counts the op.
+async fn reverse_preflight(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    payload: &OpPayload,
+) -> Result<(), AppError> {
+    let applies = match payload {
+        OpPayload::MoveBlock(p) => return reverse_move_preflight(tx, p).await,
+        OpPayload::EditBlock(p) => is_live_block(tx, &p.block_id).await? == Some(true),
+        OpPayload::AddTag(p) => is_live_block(tx, &p.tag_id).await?.is_some(),
+        OpPayload::SetProperty(p) => match &p.value_ref {
+            Some(target) => is_live_block(tx, target).await?.is_some(),
+            None => true,
+        },
+        _ => true,
+    };
+    if applies {
+        return Ok(());
+    }
+    Err(AppError::NonReversible {
+        op_type: payload.op_type_str().to_owned(),
+    })
 }
 
 /// Preflight a reverse [`OpPayload::MoveBlock`] against the CURRENT tree
@@ -98,6 +119,16 @@ async fn reverse_move_preflight(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     p: &agaric_store::op::MoveBlockPayload,
 ) -> Result<(), AppError> {
+    if is_live_block(tx, &p.block_id).await? != Some(true) {
+        tracing::warn!(
+            block_id = %p.block_id,
+            "reverse move rejected: the block is missing or soft-deleted",
+        );
+        return Err(AppError::NonReversible {
+            op_type: "move_block".into(),
+        });
+    }
+
     // A move back to top level (`new_parent_id = None`) has no target parent
     // to validate and can never form a cycle.
     let Some(parent) = p.new_parent_id.as_ref() else {
@@ -109,13 +140,7 @@ async fn reverse_move_preflight(
     // (`move_block_in_tx`). A purged parent would otherwise abort the COMMIT
     // on the deferred `parent_id` FK; a tombstoned one would strand the moved
     // block as a live orphan.
-    let parent_live = sqlx::query!(
-        r#"SELECT 1 as "v: i32" FROM blocks WHERE id = ? AND deleted_at IS NULL"#,
-        pid
-    )
-    .fetch_optional(&mut **tx)
-    .await?;
-    if parent_live.is_none() {
+    if is_live_block(tx, parent).await? != Some(true) {
         tracing::warn!(
             block_id = %p.block_id,
             prior_parent = %pid,
@@ -167,35 +192,25 @@ async fn reverse_move_preflight(
 /// Reverse a [`OpPayload::MoveBlock`] inside an existing transaction as a
 /// single inseparable unit: the current-state preflight
 /// ([`reverse_move_preflight`]), the raw `parent_id`/`position` UPDATE, the
-/// dense 1-based reprojection of BOTH affected sibling groups, the `page_id` /
-/// `space_id` re-derivation of the moved subtree, and the per-space engine
-/// convergence apply.
+/// `page_id` / `space_id` re-derivation of the moved subtree, the engine move
+/// ([`reverse_move_in_engine`]) and the dense ranks of BOTH affected sibling
+/// groups.
 ///
 /// The reverse-apply path ([`apply_reverse_in_tx`]) never enters `apply_op_tx`,
-/// so the engine reprojection the forward path relies on does NOT run here. The
-/// raw UPDATE writes the PROVISIONAL `new_position`
-/// (`index_to_provisional_position`); without the immediately following
-/// reprojection the moved block would persist that provisional rank while its
-/// new siblings keep their old ranks — duplicates/gaps that never converge
-/// (this path only enqueues a background CACHE rebuild). Folding the write and
-/// both reprojections into one helper makes the densification structurally
-/// inseparable from the raw write, so the settled position is what persists, not
-/// the transient provisional one.
-///
-/// After the SQL settle, the SAME reverse move is driven into the shared
-/// per-space Loro engine (`apply_move_block_to` with the SQL-settled slot):
-/// the forward move path is engine-authoritative — it translates the
-/// requested slot against the ENGINE's sibling order and dense-reprojects
-/// EVERY sibling's SQL position from it — so leaving the engine on the
-/// pre-undo order would make the NEXT forward move in the group silently
-/// re-apply the undone move over SQL.
+/// so the ranks the forward path writes are written here: the raw UPDATE's
+/// `new_position` is PROVISIONAL (`index_to_provisional_position`) and can
+/// collide with a sibling's. They are the engine's, which count trashed
+/// siblings: an import writes the engine's rank to the blocks it changed alone,
+/// so in a group ranked any other way one synced edit would move its block past
+/// its siblings, on this device only. A group the engine lacks ranks its live
+/// blocks among themselves.
 ///
 /// `extra_exclude` (#2305 cross-parent-swap fix): block ids to exclude from
 /// the target sibling-group baseline IN ADDITION to `p.block_id` itself.
 /// `revert_ops_in_tx`'s ascending-`(parent, slot)` batch path passes the
 /// CROSS-FRAME subset of the distinct-move group here — every group member
 /// whose OWN reverse targets a parent DIFFERENT from `p`'s — because the
-/// target-group query below reads LIVE state, and such a sibling (its own
+/// slot is read off LIVE state ([`reverse_move_slot`]), and such a sibling (its own
 /// reverse hasn't run yet) may currently be sitting inside `p`'s target parent
 /// (e.g. two separate moves that swap a block each BETWEEN two parents: A:
 /// P1→P2, B: P2→P1, grouped into one undo — B is a permanent contaminant of
@@ -236,49 +251,26 @@ async fn reverse_move_block(
     // (single undo, redo, batch revert).
     reverse_move_preflight(tx, p).await?;
 
-    // Capture the moved block's CURRENT parent BEFORE the reverse UPDATE
-    // reparents it. The reverse of a move re-homes the block from its present
-    // parent (the forward move's target) back to `new_parent_id` (the forward
-    // move's source). BOTH groups change membership, so — exactly like the
-    // forward `apply_move_block_via_loro` — both need a dense 1-based
-    // reprojection afterward.
-    let old_parent_id: Option<String> =
-        // dynamic-sql: test-only fixture/verification query (differential enumeration test, #2190 review).
-        sqlx::query_scalar::<_, Option<String>>("SELECT parent_id FROM blocks WHERE id = ?")
-            .bind(move_block_id_str)
-            .fetch_optional(&mut **tx)
-            .await?
-            .flatten();
+    // Read before the reparent below. A move changes both groups, the one it
+    // leaves and the one it joins, so both are ranked again.
+    let old_parent_id: Option<String> = sqlx::query_scalar!(
+        "SELECT parent_id FROM blocks WHERE id = ?",
+        move_block_id_str
+    )
+    .fetch_optional(&mut **tx)
+    .await?
+    .flatten();
 
-    // Raw write of the PROVISIONAL `new_position`. This rank is transient: the
-    // reprojections below replace it with the settled dense 1-based position.
+    // Raw write of the PROVISIONAL `new_position`, which the ranks below replace.
     // The raw reparent UPDATE lives behind the `blocks`-owning engine crate
     // (`reparent_active_block`: `UPDATE ... WHERE id = ? AND deleted_at IS NULL`).
-    let rows_affected = agaric_engine::block_ops::reparent_active_block(
+    agaric_engine::block_ops::reparent_active_block(
         tx,
         move_block_id_str,
         new_parent_id_str,
         p.new_position,
     )
     .await?;
-    if rows_affected == 0 {
-        return Err(AppError::NotFound(format!(
-            "block '{}' not found or soft-deleted during undo",
-            p.block_id
-        )));
-    }
-
-    // Settle BOTH affected sibling groups to dense 1-based
-    // positions.
-    let slot = settle_reverse_move_target_group(tx, p, extra_exclude).await?;
-
-    // Source group — it lost a member on a cross-parent undo and must
-    // re-densify (order unchanged, so the `(position, id)` sort is exact
-    // here). A same-parent undo touches a single group (old == new), already
-    // settled above.
-    if old_parent_id.as_deref() != new_parent_id_str {
-        reproject_live_sibling_group(tx, old_parent_id.as_deref()).await?;
-    }
 
     // Refresh `page_id` AND `space_id` for the moved block and its
     // descendants synchronously, mirroring `move_block_inner`. Without this sync
@@ -287,106 +279,96 @@ async fn reverse_move_block(
     // materializer task lands.
     agaric_store::block_descendants::rederive_page_and_space_ids(tx, move_block_id_str).await?;
 
-    converge_reverse_move_engine(tx, state, device_id, p, slot).await
+    // The engine moves the block and both groups take its ranks, trashed
+    // siblings counted, as the forward move does.
+    let slot = reverse_move_slot(tx, p, extra_exclude).await?;
+    if let Some((left, joined)) = reverse_move_in_engine(tx, state, device_id, p, slot).await? {
+        for group in [left, joined] {
+            agaric_engine::loro::projection::reproject_dense_positions(tx, &group).await?;
+        }
+        return Ok(());
+    }
+
+    // With no engine order, the live siblings rank among themselves.
+    let mut joined = live_children_in_order(tx, new_parent_id_str).await?;
+    joined.retain(|id| id != move_block_id_str);
+    joined.insert(slot, move_block_id_str.to_owned());
+    agaric_engine::loro::projection::reproject_dense_positions(tx, &joined).await?;
+    if old_parent_id.as_deref() != new_parent_id_str {
+        let left = live_children_in_order(tx, old_parent_id.as_deref()).await?;
+        agaric_engine::loro::projection::reproject_dense_positions(tx, &left).await?;
+    }
+    Ok(())
 }
 
-/// Target group of a reverse move — the payload's placement is a 0-based SLOT
-/// (`new_index`; `new_position - 1` for older payloads without it), so place the block
-/// at that slot among the group's OTHER live siblings and densify in that
-/// explicit order — the same interpretation the forward engine path gives the
-/// same fields. Re-densifying by `(position, id)` with the raw provisional rank
-/// is NOT faithful when that rank collides with an
-/// existing sibling's: the ULID tie-break, not the slot, would decide the
-/// order, so undoing/redoing a move could land the block on the wrong side
-/// of a same-ranked sibling (caught by the batched-move undo→redo→undo
-/// trace in `conformance.rs`).
-///
-/// Returns the settled 0-based live-sibling slot, which the engine
-/// convergence ([`converge_reverse_move_engine`]) must mirror.
-async fn settle_reverse_move_target_group(
+/// The 0-based slot among its other live siblings that a reverse move puts its
+/// block at. The payload's placement (`new_index`; `new_position - 1` for older
+/// payloads without it) counts the siblings without `extra_exclude`; one of
+/// those still in the group shifts the slot by the place it takes.
+async fn reverse_move_slot(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     p: &agaric_store::op::MoveBlockPayload,
     extra_exclude: &std::collections::HashSet<&str>,
 ) -> Result<usize, AppError> {
-    let new_parent_id_str = p.new_parent_id.as_ref().map(BlockId::as_str);
-    let move_block_id_str = p.block_id.as_str();
-    // dynamic-sql: test-only fixture/verification query (differential enumeration test, #2190 review).
-    // `extra_exclude` is filtered IN RUST rather than folded into the
-    // SQL `WHERE` so the caller can pass an arbitrarily large distinct-move
-    // group without building a dynamic `NOT IN (...)` list.
-    let mut target_group: Vec<String> = sqlx::query_scalar::<_, String>(
-        "SELECT id FROM blocks \
-         WHERE parent_id IS ? AND deleted_at IS NULL \
-         ORDER BY position ASC, id ASC",
-    )
-    .bind(new_parent_id_str)
-    .fetch_all(&mut **tx)
-    .await?;
-    target_group
-        .retain(|id| id.as_str() != move_block_id_str && !extra_exclude.contains(id.as_str()));
-    let group_len = i64::try_from(target_group.len()).unwrap_or(i64::MAX);
-    let slot = p
+    let mut group =
+        live_children_in_order(tx, p.new_parent_id.as_ref().map(BlockId::as_str)).await?;
+    group.retain(|id| id != p.block_id.as_str());
+    let recorded = p
         .new_index
         .unwrap_or_else(|| p.new_position.saturating_sub(1))
-        .clamp(0, group_len);
-    let slot = usize::try_from(slot).unwrap_or(target_group.len());
-    target_group.insert(slot, move_block_id_str.to_owned());
-    agaric_engine::loro::projection::reproject_dense_positions(tx, &target_group).await?;
-    Ok(slot)
+        .max(0);
+    let recorded = usize::try_from(recorded).unwrap_or(usize::MAX);
+    // Right after the sibling the recorded slot follows, or after the last one.
+    Ok(group
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| !extra_exclude.contains(id.as_str()))
+        .take(recorded)
+        .last()
+        .map_or(0, |(at, _)| at + 1))
 }
 
-/// Drive the SAME reverse move into the shared per-space engine so its
-/// fractional sibling order converges with the SQL settle
-/// ([`settle_reverse_move_target_group`]). The engines are session-persistent
-/// singletons that boot replay does not re-sync; without this apply the engine
-/// keeps the PRE-undo order and the next forward move in either affected group
-/// reprojects that stale order over SQL — silently resurrecting the undone
-/// move. `slot` is the SQL-settled live-sibling slot, the same interpretation
-/// `apply_move_block_to` gives a forward move's `new_index`. Mirrors the
-/// forward path's engine-unavailable handling (`apply_move_block_via_loro`):
-/// an unresolved space or a block/parent missing from the engine falls back
-/// to the SQL-only result with a breadcrumb, which the integrity check reports.
-async fn converge_reverse_move_engine(
+/// Move the block in its space's engine to the live-sibling `slot`
+/// (`apply_move_block_to`), and answer with the engine's order of the group it
+/// left and, when it is another, of the group it joined (else empty).
+/// The engines are session-persistent and boot replay does not re-sync them, so
+/// one left on the pre-undo order would have the next forward move in the group
+/// write the undone move back over SQL.
+///
+/// `None`, with a breadcrumb the integrity check reports, when the block has no
+/// space or the engine lacks the block or its parent.
+async fn reverse_move_in_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     p: &agaric_store::op::MoveBlockPayload,
     slot: usize,
-) -> Result<(), AppError> {
-    let new_parent_id_str = p.new_parent_id.as_ref().map(BlockId::as_str);
-    let move_block_id_str = p.block_id.as_str();
-    let space_id = agaric_store::space::resolve_block_space(&mut **tx, &p.block_id).await?;
-    if let Some(space_id) = space_id {
-        // Record a rollback checkpoint (the reverse-move is the only
-        // engine mutation on the undo/redo path, which bypasses
-        // `apply_op_projected`) so an aborted undo tx rewinds it.
-        let mut guard = state
-            .registry
-            .for_space_recording(&space_id, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        let block_in_engine = engine.read_block(move_block_id_str)?.is_some();
-        let parent_in_engine = match new_parent_id_str {
-            Some(pid) => engine.read_block(pid)?.is_some(),
-            None => true,
-        };
-        if block_in_engine && parent_in_engine {
-            engine.apply_move_block_to(move_block_id_str, new_parent_id_str, slot)?;
-        } else {
-            tracing::warn!(
-                block_id = %move_block_id_str,
-                "reverse move: block or prior parent missing from the per-space \
-                 engine; SQL reversed without engine convergence",
-            );
-        }
-        drop(guard);
-    } else {
+) -> Result<Option<(Vec<String>, Vec<String>)>, AppError> {
+    let Some(space_id) = agaric_store::space::resolve_block_space(&mut **tx, &p.block_id).await?
+    else {
         tracing::warn!(
-            block_id = %move_block_id_str,
+            block_id = %p.block_id,
             "reverse move: space unresolved; SQL reversed without engine \
              convergence",
         );
+        return Ok(None);
+    };
+    let placed = agaric_store::op::MoveBlockPayload {
+        new_index: Some(i64::try_from(slot).unwrap_or(i64::MAX)),
+        ..p.clone()
+    };
+    // Records a rollback checkpoint, so an aborted undo rewinds the engine.
+    let moved = agaric_engine::apply::loro_apply::move_block_in_engine(
+        state, device_id, &space_id, &placed,
+    )?;
+    if moved.is_none() {
+        tracing::warn!(
+            block_id = %p.block_id,
+            "reverse move: block or prior parent missing from the per-space \
+             engine; SQL reversed without engine convergence",
+        );
     }
-    Ok(())
+    Ok(moved.map(|(_, _, left, joined)| (left, joined)))
 }
 
 /// Mint the SINGLE timestamp for a reverse op: it becomes both the op's
@@ -548,16 +530,12 @@ fn reverse_add_attachment_fs_path(
 /// (`revert_ops`, `undo_ops`/`undo_op`, `undo_page_group` (since #4247 made
 /// the positional path able to select a `delete_attachment` at all),
 /// `redo_page_op`),
-/// where aborting the transaction is the whole behaviour and the pre-append
-/// preflight in [`revert_ops_in_tx`] and the in-arm check in
-/// [`apply_reverse_in_tx`] are indistinguishable. The preflight is kept
-/// anyway so that the day `delete_attachment` leaves the static list, a
-/// restore skips this op instead of failing whole — but that is future-proofing,
-/// not a behaviour anything exercises now.
+/// where aborting the transaction is the whole behaviour, so it runs once, in
+/// [`apply_reverse_in_tx`].
 ///
-/// That future-proofing is also why not every refusal below is
-/// `NonReversible`: a skippable class is a licence to DROP the op, so only
-/// the ONE refusal that is an ordinary, expected statement about today's
+/// The class still matters to the caller: the page undo drops an entry refused
+/// as `NonReversible` and keeps one that failed otherwise, to press again. So
+/// only the ONE refusal that is an ordinary, expected statement about today's
 /// vault gets it — the bytes are gone, which is what the orphan GC does as a
 /// matter of course. A stat that merely FAILED gets [`AppError::Io`] instead,
 /// and so does a stat that SUCCEEDS on a non-regular file: a
@@ -641,15 +619,6 @@ fn reverse_add_attachment_fs_path(
 /// `EIO`/`ENOTCONN` from a network vault that briefly unmounted are all
 /// TRANSIENT — the bytes may well be sitting right there, and the same stat a
 /// second later succeeds.
-///
-/// That distinction is invisible today (every reaching caller has
-/// `skip_non_reversible = false`, so both classes abort the same
-/// transaction), but the preflight in [`revert_ops_in_tx`] exists precisely
-/// as future-proofing for the day `delete_attachment` leaves
-/// `STATIC_NON_REVERSIBLE_OP_TYPES` — and on that day a skippable
-/// classification means a one-off `EIO` makes a point-in-time restore
-/// SKIP-AND-COUNT the op and silently drop it from the restore. A dropped op
-/// is unrecoverable; a failed restore is retryable.
 ///
 /// So only `io::ErrorKind::NotFound` — the kind the GC actually produces —
 /// keeps the skippable [`AppError::NonReversible`] classification. Every
@@ -1183,7 +1152,8 @@ async fn apply_reverse_delete_block(
 /// `RestoreBlock` arm of [`apply_reverse_in_tx`]: cascade restore (same as
 /// `restore_block_inner`). Returns everything it brought back to life — the
 /// descendant cohort followed by the ancestor chain — or an empty list
-/// when the seed row is gone.
+/// when there is nothing to restore: the block was purged since, or a later
+/// delete put it in the trash, and that one is not being undone.
 ///
 /// Cohort-contiguous, depth-UNBOUNDED walk + json_each UPDATE — the same
 /// shape as `restore_block_inner` / `project_restore_block_to_sql` /
@@ -1195,6 +1165,12 @@ async fn apply_reverse_restore_block(
     device_id: &str,
     p: &agaric_store::op::RestoreBlockPayload,
 ) -> Result<Vec<String>, AppError> {
+    let trashed_at = sqlx::query_scalar!("SELECT deleted_at FROM blocks WHERE id = ?", p.block_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+    if !matches!(trashed_at, Some(at) if at.is_none_or(|at| at == p.deleted_at_ref)) {
+        return Ok(Vec::new());
+    }
     let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
         tx,
         p.block_id.as_str(),
@@ -1233,22 +1209,6 @@ async fn apply_reverse_restore_block(
         agaric_store::block_descendants::restore_deleted_ancestor_chain(tx, p.block_id.as_str())
             .await?;
     let restored_ancestor_top = restored_chain.topmost.clone();
-
-    // Idempotency guard: the reverse of a delete may target a block
-    // that was since PURGED (row gone). The cohort UPDATE above
-    // matched zero rows — fine per the idempotency policy — but the
-    // page/space re-derivation reads the seed row and errors on a
-    // missing block, so probe first.
-    let seed_id = p.block_id.as_str();
-    let seed_row = sqlx::query!(
-        "SELECT deleted_at, block_type FROM blocks WHERE id = ?",
-        seed_id
-    )
-    .fetch_optional(&mut **tx)
-    .await?;
-    if seed_row.is_none() {
-        return Ok(Vec::new());
-    }
 
     // Refresh `page_id` AND `space_id` for the restored
     // subtree synchronously, mirroring `restore_block_inner` and
@@ -1588,10 +1548,6 @@ async fn apply_reverse_delete_property(
 /// to re-request from. Checked BEFORE the write so the failure rolls the
 /// whole reverse back.
 ///
-/// `revert_ops_in_tx` runs the same check as a pre-append preflight; this one
-/// covers the path that does not go through it — `redo_page_op_inner`
-/// redoing an undone `add_attachment` after a sweep.
-///
 /// The row is written by the forward `apply_add_attachment_via_loro`,
 /// which clears the engine tombstone and runs the filename
 /// sanitising and #3370 `fs_path` coercion a reverse payload needs: it may be
@@ -1744,7 +1700,7 @@ async fn revert_ops_in_tx(
     }
 
     // A tag's rename and its page's are reverted together.
-    let (ops, paired) = crate::commands::tag_pages::with_tag_path_partners(tx, ops).await?;
+    let ops = crate::commands::tag_pages::with_tag_path_partners(tx, ops).await?;
 
     // Phase 1: Validate all ops are reversible by computing their reverse payloads.
     let (reverses, computed_skipped, moves_recorded_priors) =
@@ -1772,16 +1728,7 @@ async fn revert_ops_in_tx(
             .then_with(|| b.1.reversed_op.seq.cmp(&a.1.reversed_op.seq))
             .then_with(|| b.1.reversed_op.device_id.cmp(&a.1.reversed_op.device_id))
     });
-    let results: Vec<UndoResult> = results_tagged
-        .into_iter()
-        .map(|(_, mut r)| {
-            r.paired_rename_of = paired
-                .iter()
-                .find(|(op, _)| *op == r.reversed_op)
-                .map(|(_, block)| block.clone());
-            r
-        })
-        .collect();
+    let results: Vec<UndoResult> = results_tagged.into_iter().map(|(_, r)| r).collect();
 
     Ok((results, computed_skipped + applied_skipped, cohort_fanout))
 }
@@ -2064,6 +2011,10 @@ async fn apply_reverses_in_order(
     let mut results_tagged: Vec<(i64, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
     let mut cohort_fanout = ReverseCohortFanout::default();
+    // The stamp each block this batch trashed carries now. Reversing a restore
+    // trashes the block anew, so the reverse of the delete before it has to
+    // name this stamp, not the delete's own.
+    let mut trashed_at: std::collections::HashMap<BlockId, i64> = std::collections::HashMap::new();
 
     for &idx in &plan.apply_order {
         let (op_ref, reverse_payload, created_at, reversed_op_type) = &reverses[idx];
@@ -2075,40 +2026,21 @@ async fn apply_reverses_in_order(
         // point-in-time restore path SKIPS the op; the interactive
         // paths (`skip_non_reversible = false`) abort the whole batch with the
         // same classified error — the tx rolls back, nothing is applied.
-        //
-        // #3706 joins the same gate with a second state-dependent reverse: an
-        // `AddAttachment` reverse (the undo of a `delete_attachment`) whose
-        // bytes the orphan GC has already reclaimed cannot be honoured
-        // against today's vault either, and restoring the row anyway commits
-        // a live reference over a file that is gone.
-        //
-        // Unlike the MoveBlock arm, this one changes nothing TODAY by being
-        // here rather than only inside `apply_reverse_in_tx`: the only op
-        // whose reverse is an `AddAttachment` is `delete_attachment`, and the
-        // sole `skip_non_reversible = true` caller
-        // (`restore_page_to_op_inner`) already drops `delete_attachment` from
-        // its candidate set via `reverse::is_statically_non_reversible`, so
-        // this branch is only ever reached with `skip_non_reversible = false`
-        // — where preflight and in-arm check both roll the same tx back. It
-        // is a pre-append gate so that a future restore which DOES sweep
-        // `delete_attachment` in skips-and-counts it instead of failing
-        // whole. See `require_reverse_attachment_bytes` for the full note.
-        let preflight = match reverse_payload {
-            OpPayload::MoveBlock(p) => reverse_move_preflight(tx, p).await,
-            OpPayload::AddAttachment(p) => require_reverse_attachment_bytes(app_data_dir, p).await,
-            _ => Ok(()),
-        };
-        if let Err(e) = preflight {
+        if let Err(e) = reverse_preflight(tx, reverse_payload).await {
             if skip_non_reversible && reverse::is_skippable_non_reversible(&e) {
                 non_reversible_skipped += 1;
                 continue;
             }
             return Err(e);
         }
-        let reverse_payload =
-            &with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
-
-        let new_op_type = reverse_payload.op_type_str().to_owned();
+        let mut reverse_payload =
+            with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
+        if let OpPayload::RestoreBlock(p) = &mut reverse_payload
+            && let Some(stamp) = trashed_at.remove(&p.block_id)
+        {
+            p.deleted_at_ref = stamp;
+        }
+        let reverse_payload = &reverse_payload;
 
         // Append reverse op to log first, then apply — same order as
         // redo_page_op_inner.  The clone is needed
@@ -2127,6 +2059,9 @@ async fn apply_reverses_in_order(
         // produced by EVERY path (batch revert, group undo, ref undo,
         // restore), not just `undo_op`/`undo_ops` themselves.
         let op_ts = reverse_op_timestamp(reverse_payload);
+        if let OpPayload::DeleteBlock(p) = reverse_payload {
+            trashed_at.insert(p.block_id.clone(), op_ts);
+        }
         let op_record = op_log::append_local_undo_op_in_tx(
             tx,
             device_id,
@@ -2158,10 +2093,6 @@ async fn apply_reverses_in_order(
             // the same inherited-tag recompute for the moved subtree.
             agaric_store::tag_inheritance::apply_op_tag_inheritance(tx, reverse_payload).await?;
         } else {
-            // The byte-existence guard already ran as this loop's
-            // preflight, so the `AddAttachment` arm's own check is a no-op
-            // here; the argument is threaded rather than passed `None` so the
-            // two can never disagree if the preflight is ever narrowed.
             // Fold this op's cascade lists into the batch's fan-out —
             // one repair over the union after the commit, not one per op.
             cohort_fanout.merge(
@@ -2179,9 +2110,8 @@ async fn apply_reverses_in_order(
                     device_id: op_record.device_id.clone(),
                     seq: op_record.seq,
                 },
-                new_op_type,
+                new_op_type: reverse_payload.op_type_str().to_owned(),
                 is_redo: false,
-                paired_rename_of: None,
             },
         ));
 
@@ -2368,6 +2298,9 @@ pub async fn restore_page_to_op_inner(
 /// transaction), not the bare pool, so the membership read and the revert are
 /// atomic.
 ///
+/// Left out: the restore of a delete later than the target. The block was live
+/// at the target, so reversing that restore would trash it.
+///
 /// NOTE: We intentionally do NOT filter by deleted_at IS NULL in the blocks
 /// subquery. We need to find ops on blocks that may have been deleted after
 /// the target point, since restoring to that point means un-deleting those
@@ -2391,6 +2324,7 @@ async fn select_ops_after_target(
             // an otherwise-legitimate point-in-time restore.
             "SELECT device_id, seq, op_type FROM op_log \
              WHERE is_replicated = 0 \
+             AND NOT (op_type = 'restore_block' AND json_extract(payload, '$.deleted_at_ref') > ?1) \
              AND (created_at > ?1 OR (created_at = ?1 AND (seq > ?2 OR (seq = ?2 AND device_id > ?3)))) \
              ORDER BY created_at DESC, seq DESC, device_id DESC",
             target_ts,
@@ -2436,6 +2370,7 @@ async fn select_ops_after_target(
                )) \
              ) \
              AND o.is_replicated = 0 \
+             AND NOT (o.op_type = 'restore_block' AND json_extract(o.payload, '$.deleted_at_ref') > ?2) \
              AND (o.created_at > ?2 OR (o.created_at = ?2 AND (o.seq > ?3 OR (o.seq = ?3 AND o.device_id > ?4)))) \
              ORDER BY o.created_at DESC, o.seq DESC, o.device_id DESC",
             subtree_json,
@@ -2556,8 +2491,6 @@ pub async fn redo_page_op_inner(
     };
     let reverse_payload =
         with_recorded_prior_in_tx(&mut tx, &reverse_payload, (undo_created_at, &undo_ref)).await?;
-    // Named as the undo named it.
-    let paired_rename_of = crate::commands::tag_pages::paired_rename_of(&mut tx, &undo_ref).await?;
     let op_ts = reverse_op_timestamp(&reverse_payload);
     let op_record = op_log::append_local_redo_op_in_tx(
         &mut tx,
@@ -2568,10 +2501,6 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
-    // Redoing an undone `add_attachment` is the one production path
-    // into the row-restoring reverse arm that does NOT go through
-    // `revert_ops_in_tx`'s preflight, so the guard inside
-    // `apply_reverse_in_tx` is what covers it.
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),
@@ -2603,7 +2532,6 @@ pub async fn redo_page_op_inner(
         },
         new_op_type,
         is_redo: true,
-        paired_rename_of,
     })
 }
 
@@ -2712,7 +2640,8 @@ pub async fn find_undo_group_inner(
     // 'housekeeping'`) must neither seed a group nor be counted into one.
     //
     // So is the page-birth exclusion (the root's `create_block` and
-    // first `set_property(space)`) — same note.
+    // first `set_property(space)`), and the exclusion of ops already reversed —
+    // same note.
     let count: Option<i64> = undo_group_size(pool, page_id, seed_rn, window_ms).await?;
 
     // `MAX(count_so_far)` is NULL when the seed row doesn't exist (depth
@@ -2775,8 +2704,7 @@ async fn undo_group_size(
                      ) \
                  ) \
              ) \
-               AND ol.is_undo = 0 \
-               AND ol.is_replicated = 0 \
+               AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
@@ -2785,6 +2713,10 @@ async fn undo_group_size(
                        AND json_extract(prior.payload, '$.key') = 'space' \
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
+               AND NOT EXISTS (SELECT 1 FROM op_log r \
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq \
+                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1 \
+                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq)) \
          ), \
          walk(rn, device_id, created_at, count_so_far) AS ( \
              SELECT rn, device_id, created_at, 1 \
@@ -2934,6 +2866,11 @@ pub async fn undo_page_group_inner(
 ///   `set_property(space)` push no frontend undo entry, and reversing them
 ///   trashes the open page or leaves it in no space. "First" counts
 ///   replicated rows, as `reverse::property_ops::find_prior_property` does.
+/// - **No reversed op**: an op already undone or reverted has nothing left to
+///   take back, so a caller asks for the newest op still standing with depth 0.
+///   An op undone and redone stays out too: its redo is in the stream for it.
+///   An undo reverted from the History view has no such stand-in (`is_undo` is
+///   set on its reverse), so the op it undid is back in.
 ///
 /// A delete whose bytes the orphan GC reclaimed is refused by
 /// `require_reverse_attachment_bytes` and aborts the whole group.
@@ -2978,8 +2915,7 @@ async fn enumerate_undo_group_in_tx(
                      )
                  )
              )
-               AND ol.is_undo = 0
-               AND ol.is_replicated = 0
+               AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -2988,11 +2924,13 @@ async fn enumerate_undo_group_in_tx(
                        AND json_extract(prior.payload, '$.key') = 'space'
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
+               AND NOT EXISTS (SELECT 1 FROM op_log r
+                   WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq
+                   AND NOT EXISTS (SELECT 1 FROM op_log u WHERE u.is_undo = 1
+                       AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
-             SELECT rn, device_id, seq, created_at, 1
-             FROM ordered_ops
-             WHERE rn = ?2
+             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2
              UNION ALL
              SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
              FROM walk w
@@ -3002,8 +2940,7 @@ async fn enumerate_undo_group_in_tx(
                AND w.count_so_far < ?4
          )
          SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
-         FROM walk
-         ORDER BY count_so_far"#,
+         FROM walk ORDER BY count_so_far"#,
         page_id,
         seed_rn,
         window_ms,

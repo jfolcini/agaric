@@ -159,6 +159,9 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAtt
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
+# undo: `redo` tells `'ok'` and `'dropped'` from the rest and reads no other status, so a retained attempt with another text, or with none, ends the group the same way; the type admits neither
+frontend	src/stores/undo.ts	ObjectLiteral	8	1	return { status: 'retained' }
+frontend	src/stores/undo.ts	StringLiteral	18	1	return { status: 'retained' }
 # picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
 frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }

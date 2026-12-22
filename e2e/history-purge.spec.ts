@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { pageRow } from './domain'
 import {
   activeAlertDialog,
+  chooseSelectOption,
   expect,
   ipc,
   navigateToView,
@@ -24,10 +25,8 @@ import {
 
 const BADGES = '[data-history-item] [data-testid="history-type-badge"]'
 
-async function filterHistoryTo(page: Page, opType: string): Promise<void> {
-  await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
-  await page.getByRole('option', { name: opType, exact: true }).click()
-}
+const filterHistoryTo = (page: Page, opType: string) =>
+  chooseSelectOption(page, 'Filter by operation type', opType)
 
 test.describe('History: a purge is listed in its space (#7343) @pages', () => {
   test.beforeEach(async ({ page }) => {

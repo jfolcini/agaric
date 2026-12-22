@@ -346,8 +346,8 @@
       <div class="bar">
         <div class="row">
           <input type="search" id="search" placeholder="Find a shot" aria-label="Find a shot" />
-          <span class="group" id="profiles" role="group" aria-label="Profile"></span>
-          <span class="group" id="looks" role="group" aria-label="Theme"></span>
+          <span class="group" id="profiles" role="group" aria-label="Window"></span>
+          <span class="group" id="looks" role="group" aria-label="Look"></span>
         </div>
         <div class="group" id="statuses" role="group" aria-label="Status"></div>
       </div>
@@ -360,8 +360,8 @@
         <span class="title" id="vtitle"></span>
         <span class="group" id="modes" role="group" aria-label="Shot shown"></span>
         <span class="group">
-          <button type="button" id="look" title="T">Other theme</button>
-          <button type="button" id="profile" title="P">Other profile</button>
+          <button type="button" id="look" title="T">Other look</button>
+          <button type="button" id="profile" title="P">Other window</button>
         </span>
         <button type="button" id="close">Close</button>
       </div>
@@ -403,7 +403,7 @@
       const state = {
         search: '',
         profile: changed.has(profiles[0]) || !changed.size ? profiles[0] : [...changed][0],
-        look: 'both',
+        look: 'all',
         status: changed.size ? 'changed' : 'all',
         rows: [],
         entry: null,
@@ -420,10 +420,7 @@
 
       function summary() {
         const n = (s) => DATA.entries.filter((e) => e.status === s).length
-        const parts = [
-          `${DATA.entries.length} shots`,
-          `${values('set').length} profile × theme sets`,
-        ]
+        const parts = [`${DATA.entries.length} shots`, `${values('set').length} window × look sets`]
         if (DATA.hasBase)
           parts.push(
             `${n('changed')} changed`,
@@ -452,9 +449,9 @@
       }
 
       function buttons() {
-        const both = (list) => [...list.map((v) => [v, title(v)]), ['both', 'Both']]
-        group('profiles', 'profile', both(profiles))
-        group('looks', 'look', both(looks))
+        const withAll = (list) => [...list.map((v) => [v, title(v)]), ['all', 'All']]
+        group('profiles', 'profile', withAll(profiles))
+        group('looks', 'look', withAll(looks))
         const listed = DATA.entries.filter(inSets)
         group(
           'statuses',
@@ -469,8 +466,8 @@
 
       const hasStatus = (e) => state.status === 'all' || e.status === state.status
       const inSets = (e) =>
-        (state.profile === 'both' || e.profile === state.profile) &&
-        (state.look === 'both' || e.look === state.look) &&
+        (state.profile === 'all' || e.profile === state.profile) &&
+        (state.look === 'all' || e.look === state.look) &&
         e.row.includes(state.search.trim().toLowerCase())
 
       /** The shots listed, each with its entry in every set shown: `{ scene, name, entries }`. */
@@ -697,7 +694,7 @@
       function step(d) {
         const { rows, entry } = state
         const [first] = rows[(position() + d + rows.length) % rows.length]
-        // The set in view, which `t` or `p` can have taken past the profile and theme
+        // The set in view, which `t` or `p` can have taken past the window and look
         // picked, else the first that has the status picked.
         const listed = DATA.entries.filter((e) => e.row === first.row && hasStatus(e))
         state.entry =
@@ -710,7 +707,7 @@
         const entry = DATA.entries.find((e) => `${e.set}/${e.row}` === key)
         if (!entry) return
         if (!state.rows.some((es) => es.includes(entry))) {
-          Object.assign(state, { search: '', profile: entry.profile, look: 'both', status: 'all' })
+          Object.assign(state, { search: '', profile: entry.profile, look: 'all', status: 'all' })
           $('search').value = ''
           render()
         }
