@@ -712,25 +712,32 @@ async fn replay_unmaterialized_ops_with(
     Ok(report)
 }
 
+/// Flag the ops other devices authored as replicated, so the replay that
+/// follows skips them instead of refusing the whole log
+/// ([`ensure_single_device_op_log`]).
+pub(super) async fn flag_other_devices_ops_as_replicated(
+    pool: &SqlitePool,
+    device_id: &str,
+) -> Result<(), AppError> {
+    // allow-raw-tx: flips provenance on rows already in the log; appends no op.
+    let mut tx = agaric_store::db::begin_immediate_logged(pool, "flag_replicated_ops").await?;
+    let flagged =
+        agaric_store::op_log::flag_other_devices_ops_as_replicated(&mut tx, device_id).await?;
+    tx.commit().await?;
+    tracing::info!(
+        flagged,
+        "replay: other devices' ops a sync before 0.1.20 stored as local are flagged as replicated"
+    );
+    Ok(())
+}
+
 async fn ensure_single_device_op_log(pool: &SqlitePool) -> Result<(), AppError> {
-    // The apply cursor is a SINGLE GLOBAL scalar, but `op_log.seq` is a
-    // PER-DEVICE counter (PK `(device_id, seq)`). The `WHERE seq > cursor` walk
-    // below is only sound when the entire op_log belongs to ONE device — with
-    // two devices, device B's low seqs sit `<= cursor` and are silently never
-    // replayed (ops dropped on the floor at boot). Multi-device sync is not yet
-    // shipped (the remote-apply path is test-only and the SyncDaemon is dormant
-    // until a peer is paired), so a multi-device op_log reaching here means
-    // multi-device sync was enabled BEFORE the per-device watermark cursor
-    // landed. The batch-apply path already has a `debug_assert!` for the write
-    // side; this is the release-build guard for the read/replay side — fail
-    // loudly rather than silently diverge. The full fix (a per-device cursor +
-    // `WHERE device_id = ? AND seq > ?` replay) is deferred to when
-    // multi-device sync ships (schema migration, AGENTS.md arch-stability gate).
-    // `is_replicated = 0` — count only locally-authored devices. A
-    // replicated foreign device's audit rows legitimately live in op_log now
-    // (audit-only replication) but are NEVER replayed, so they must not trip
-    // the single-device guard. This is the isolation boundary that lets
-    // replicated records coexist in op_log without breaking boot replay.
+    // The apply cursor is one global scalar and `op_log.seq` counts per
+    // device, so the `WHERE seq > cursor` walk is sound only over one device's
+    // ops: a second device's low seqs sit at or below the cursor and would
+    // never be replayed. Boot flags every other device's rows as replicated
+    // first ([`flag_other_devices_ops_as_replicated`]), and the walk skips
+    // those; this refuses the log when that did not happen.
     let distinct_devices: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(DISTINCT device_id) AS "n!: i64" FROM op_log WHERE is_replicated = 0"#
     )

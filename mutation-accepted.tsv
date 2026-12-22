@@ -164,3 +164,9 @@ frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const 
 rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {
+# import-runner: `adoptions` is only a dependency of MirrorSection's status effect, which reruns on any change of it, so counting down reads the status as counting up does
+# import-runner: the name is shown only while `currentFileIndex` is set, and both are set in one update
+# import-runner: `importAlone` clears the flag before every run, so its value at load is never read
+frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
+frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
+frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
