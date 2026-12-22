@@ -30,3 +30,7 @@ ignoreUntil = 2027-03-22
 [[IgnoredVulns]]
 id = "GHSA-pvqx-4ghw-x6gp"
 ignoreUntil = 2027-03-22
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-03-22
