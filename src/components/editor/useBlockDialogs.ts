@@ -45,6 +45,7 @@ import { startTransition, useCallback, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
+import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 
@@ -98,10 +99,10 @@ export async function writeBuiltQuery(
   expression: string,
 ): Promise<boolean> {
   const { blocksById, createBelow, edit } = pageStore.getState()
-  const text = blocksById.get(blockId)?.content?.trim() ?? ''
   const query = `{{query ${expression}}}`
-  const holdsText = text !== '' && !(text.startsWith('{{query ') && text.endsWith('}}'))
-  return holdsText ? (await createBelow(blockId, query)) !== null : edit(blockId, query)
+  return takesBuiltQuery(blocksById.get(blockId)?.content ?? '')
+    ? edit(blockId, query)
+    : (await createBelow(blockId, query)) !== null
 }
 
 export function useBlockDialogs({

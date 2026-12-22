@@ -200,7 +200,7 @@ Incoming links and Outgoing links also carry a **link kind** toggle, All / Page 
 ## Inline query blocks
 
 An `{{query …}}` block shows a live, filtered list inside any page.
-`/query`, or typing `{{`, opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
+`/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far.
 
