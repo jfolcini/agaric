@@ -257,11 +257,17 @@ function isInsideQuote(input: string, caret: number): boolean {
  * Returns `caret` unchanged when the caret is already at a token boundary (or on
  * whitespace) — i.e. there is nothing after the caret to absorb, preserving the
  * caret-at-end behaviour.
+ *
+ * Stops before trailing `)`s: in `(tag:#a OR tag:#ur)` they close the group. A
+ * value that ends in one is quoted.
  */
 function tokenEndForCaret(input: string, caret: number): number {
-  for (const tok of tokenize(input)) {
+  for (const tok of tokenize(input, true)) {
     const [start, end] = tok.span
-    if (caret >= start && caret < end) return end
+    if (caret < start || caret >= end) continue
+    let stop = end
+    while (stop > caret && input[stop - 1] === ')') stop--
+    return stop
   }
   return caret
 }

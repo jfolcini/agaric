@@ -17,7 +17,7 @@ use super::sanitizer::prepare_query;
 ///
 /// Results are ordered by FTS5 rank (best match first) with `block_id` as
 /// tiebreaker; a query of short terms alone has no rank and is newest first.  The cursor is a composite `(rank, id)` pair.  Rank comparison
-/// uses a *relative* epsilon — `ABS(rank - cursor_rank) <= 1e-9 * MAX(1, ABS(cursor_rank))`
+/// uses a *relative* epsilon — `ABS(rank - cursor_rank) <= 1e-9 * ABS(cursor_rank)`
 /// — instead of a fixed absolute band, so the tolerance scales with the
 /// rank's magnitude.  This absorbs floating-point precision drift between cursor
 /// serialization and SQLite's re-computation of the FTS5 rank without coupling

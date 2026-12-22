@@ -19,6 +19,7 @@ import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { isCancellation, unwrap } from '@/lib/app-error'
 import type { AutocompleteItem } from '@/lib/autocomplete-item'
 import { commands } from '@/lib/bindings'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { getPathHistory } from '@/lib/path-history'
@@ -104,7 +105,8 @@ export function useAutocompleteSources(
   const query = anchor?.query ?? ''
 
   // Tag IPC state — kept separate from synchronous projections so the
-  // popover can stay open with stale items while a new request flies.
+  // popover can stay open, on the previous items the typed query still
+  // matches, while a new request flies.
   const [tagItems, setTagItems] = useState<AutocompleteItem[]>([])
   const [tagLoading, setTagLoading] = useState(false)
 
@@ -292,7 +294,11 @@ export function useAutocompleteSources(
       return { items: projectStatic(history, anchor.query), loading: false }
     }
     case 'tag': {
-      return { items: tagItems, loading: tagLoading }
+      const typedPrefix = foldForSearch(anchor.query)
+      return {
+        items: tagItems.filter((tag) => foldForSearch(tag.value).startsWith(typedPrefix)),
+        loading: tagLoading,
+      }
     }
     case 'propKey': {
       // `usePropertyKeysCache` returns the stable empty array until the

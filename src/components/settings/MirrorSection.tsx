@@ -45,9 +45,8 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
-import { AdoptFolderDialog, AdoptFolderRow } from '@/components/settings/AdoptFolder'
-import { ImportMergeDialog } from '@/components/settings/ImportMergeDialog'
-import { useAdoptFolder } from '@/components/settings/useAdoptFolder'
+import { AdoptFolderRow } from '@/components/settings/AdoptFolder'
+import { useImportRunner } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -95,7 +94,7 @@ export function MirrorSection(): React.ReactElement | null {
   const focusAfterQuestion = useRef<HTMLElement | null>(null)
   const [status, setStatus] = useState<MirrorStatus | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  const adopt = useAdoptFolder(setStatus)
+  const adoptions = useImportRunner((run) => run.adoptions)
   const [pending, setPending] = useState<Action | null>(null)
   const [askToReadPending, setAskToReadPending] = useState(false)
 
@@ -121,7 +120,8 @@ export function MirrorSection(): React.ReactElement | null {
         logger.warn(MODULE, 'failed to load the mirror status; hiding the card', undefined, err)
         setLoadFailed(true)
       })
-  }, [])
+    // A folder adopted since the last read turned the mirror on.
+  }, [adoptions])
 
   const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
   const reload = () => {
@@ -308,7 +308,7 @@ export function MirrorSection(): React.ReactElement | null {
           </div>
         </SettingRow>
 
-        {!on && <AdoptFolderRow adopt={adopt} disabled={pending !== null} />}
+        {!on && <AdoptFolderRow disabled={pending !== null} />}
 
         <ToggleRow
           id={readBackId}
@@ -468,14 +468,6 @@ export function MirrorSection(): React.ReactElement | null {
           </div>
         )}
       </CardContent>
-      <AdoptFolderDialog
-        question={adopt.question}
-        onConfirm={() => {
-          void adopt.confirm()
-        }}
-        onDismiss={adopt.dismiss}
-      />
-      <ImportMergeDialog question={adopt.runner.mergeQuestion} />
     </Card>
   )
 }

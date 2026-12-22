@@ -16,9 +16,12 @@ import { axe } from 'vitest-axe'
 
 import { withOps } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { ImportQuestions } from '@/components/settings/ImportQuestions'
 import { ImportSection } from '@/components/settings/ImportSection'
+import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
 const notified = vi.hoisted(() =>
@@ -56,7 +59,16 @@ const listAdoptionFolder = vi.fn()
 const FOLDER = '/home/me/Notes'
 const toBase64 = (text: string) => btoa(String.fromCodePoint(...new TextEncoder().encode(text)))
 
+/** The card, and the questions `App` shows beside it. */
+const card = (
+  <>
+    <ImportSection />
+    <ImportQuestions />
+  </>
+)
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
   listImportMerges.mockReset()
@@ -151,7 +163,7 @@ const VAULT = (): File[] => [
 
 async function pick(files: File[]): Promise<void> {
   const input = screen.getByTestId('import-folder-input') as HTMLInputElement
-  Object.defineProperty(input, 'files', { value: files })
+  Object.defineProperty(input, 'files', { value: files, configurable: true })
   await act(async () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
@@ -166,7 +178,7 @@ describe.each([
 ])('ImportSection %s button', (_, buttonId, inputId) => {
   it('on desktop picks the folder in the system dialog and imports its notes from disk', async () => {
     const user = userEvent.setup()
-    render(<ImportSection />)
+    render(card)
     const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
 
     await user.click(screen.getByTestId(buttonId))
@@ -184,7 +196,7 @@ describe.each([
   it('on desktop does nothing when the pick is cancelled', async () => {
     const user = userEvent.setup()
     picked = null
-    render(<ImportSection />)
+    render(card)
 
     await user.click(screen.getByTestId(buttonId))
 
@@ -200,7 +212,7 @@ describe.each([
     listAdoptionFolder.mockImplementation(() =>
       Promise.reject({ kind: 'io', message: 'permission denied' }),
     )
-    render(<ImportSection />)
+    render(card)
 
     await user.click(screen.getByTestId(buttonId))
 
@@ -227,7 +239,7 @@ describe.each([
 
     it("opens the browser's folder picker, not the system dialog", async () => {
       const user = userEvent.setup()
-      render(<ImportSection />)
+      render(card)
       const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
 
       await user.click(screen.getByTestId(buttonId))
@@ -238,10 +250,53 @@ describe.each([
   })
 })
 
+it.each(['import-file-input', 'import-enex-input', 'import-jex-input', 'import-bib-input'])(
+  '%s speaks the language the user changed to while the card was open',
+  async (testId) => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    i18n.addResource('qqx', 'translation', 'data.importSpaceNotReady', 'Pick a space, in qqx')
+    render(card)
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('qqx')
+      })
+      const input = screen.getByTestId(testId) as HTMLInputElement
+      Object.defineProperty(input, 'files', { value: [file('x', 'refs.bib')] })
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(notified.error).toHaveBeenCalledExactlyOnceWith('Pick a space, in qqx')
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+      i18n.removeResourceBundle('qqx', 'translation')
+    }
+  },
+)
+
+it.each([
+  ['import-file-input', []],
+  ['import-file-input', null],
+  ['import-enex-input', []],
+  ['import-enex-input', null],
+  ['import-jex-input', []],
+  ['import-jex-input', null],
+])('%s starts nothing on a pick of %j', async (testId, files) => {
+  render(card)
+  const input = screen.getByTestId(testId) as HTMLInputElement
+  Object.defineProperty(input, 'files', { value: files })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(notified.error).not.toHaveBeenCalled()
+  expect(screen.queryByTestId('import-result')).toBeNull()
+})
+
 describe('ImportSection vault restore', () => {
   it('lists each space as existing or new, then imports each into its own space', async () => {
     const user = userEvent.setup()
-    const { baseElement } = render(<ImportSection />)
+    const { baseElement } = render(card)
 
     await pick(VAULT())
 
@@ -278,7 +333,7 @@ describe('ImportSection vault restore', () => {
     const user = userEvent.setup()
     spaces.push({ id: 'TEAM', name: 'Team', accent_color: null })
     useSpaceStore.setState({ availableSpaces: [...spaces] })
-    render(<ImportSection />)
+    render(card)
 
     await pick([
       spaceFile('Team', 'Team'),
@@ -317,7 +372,7 @@ describe('ImportSection vault restore', () => {
       }),
       'Work/Roadmap.md': '- plan',
     }
-    render(<ImportSection />)
+    render(card)
 
     await user.click(screen.getByTestId('import-folder-button'))
     const dialog = await screen.findByRole('alertdialog')
@@ -330,7 +385,7 @@ describe('ImportSection vault restore', () => {
 
   it('writes nothing when the user declines', async () => {
     const user = userEvent.setup()
-    render(<ImportSection />)
+    render(card)
 
     await pick(VAULT())
     const dialog = await screen.findByRole('alertdialog')
@@ -345,7 +400,7 @@ describe('ImportSection vault restore', () => {
 
   it('reports a space it could not create and still imports the others', async () => {
     const user = userEvent.setup()
-    render(<ImportSection />)
+    render(card)
 
     await pick([spaceFile('Broken', 'Broken'), file('- x', 'Broken/Lost.md'), ...VAULT().slice(2)])
     const dialog = await screen.findByRole('alertdialog')
@@ -359,6 +414,37 @@ describe('ImportSection vault restore', () => {
         reason: t('data.importSpaceCreateFailed', { reason: 'boom' }),
       }),
     )
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      'DataSettingsTab',
+      'space restore failed: Broken',
+      { name: 'Broken' },
+      expect.anything(),
+    )
+  })
+
+  it('names a note of a restored space that failed, and offers no page of several spaces', async () => {
+    const user = userEvent.setup()
+    render(card)
+    const restore = async () => {
+      await pick(VAULT())
+      const dialog = await screen.findByRole('alertdialog')
+      await user.click(within(dialog).getByRole('button', { name: t('data.importVaultConfirm') }))
+      await screen.findByTestId('import-result')
+    }
+    await restore()
+    expect(notified.success).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      action: undefined,
+    })
+
+    mockImportMarkdown.mockRejectedValue({ kind: 'validation', message: 'bad note' })
+    await restore()
+    await waitFor(() => expect(notified.error).toHaveBeenCalledOnce())
+    expect(logger.error).toHaveBeenCalledWith(
+      'DataSettingsTab',
+      expect.stringMatching(/^file import failed: /),
+      expect.anything(),
+      expect.anything(),
+    )
   })
 
   it("asks before updating an existing space's pages, after the list of spaces", async () => {
@@ -366,7 +452,7 @@ describe('ImportSection vault restore', () => {
     listImportMerges.mockImplementation((args: { spaceId: string }) =>
       args.spaceId === 'WORK' ? [{ page_id: 'ROADMAP', title: 'Roadmap' }] : [],
     )
-    render(<ImportSection />)
+    render(card)
 
     await pick(VAULT())
     await user.click(
