@@ -284,7 +284,7 @@ pub async fn flush_all_drafts_inner(
 }
 
 /// Tauri command: save a draft for a block, with the text its editor started
-/// from. Delegates to [`draft::save_draft_with_base`].
+/// from. Delegates to [`draft::save_draft`].
 #[tauri::command]
 #[specta::specta]
 pub async fn save_draft(
@@ -295,7 +295,7 @@ pub async fn save_draft(
 ) -> Result<(), AppError> {
     // Pass `device_id` so `save_draft` can capture the local op-log
     // high-water as the draft's monotonic supersession anchor (migration 0092).
-    draft::save_draft_with_base(
+    draft::save_draft(
         ctx.pool(),
         ctx.device_id(),
         block_id.as_str(),
@@ -437,7 +437,7 @@ mod draft_recovery_check_tests {
         let mat = crate::materializer::Materializer::new(pool.clone());
         insert_soft_deleted_block(&pool, DEAD_BLOCK).await;
 
-        draft::save_draft(&pool, DEVICE, DEAD_BLOCK, "stale content")
+        draft::save_draft(&pool, DEVICE, DEAD_BLOCK, "stale content", None)
             .await
             .unwrap();
         assert!(draft_exists(&pool, DEAD_BLOCK).await);
@@ -559,7 +559,7 @@ mod draft_recovery_check_tests {
     async fn hard_delete_block_cascades_to_block_drafts() {
         let (pool, _dir) = test_pool().await;
         insert_live_block(&pool, LIVE_BLOCK).await;
-        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body")
+        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body", None)
             .await
             .unwrap();
         assert!(draft_exists(&pool, LIVE_BLOCK).await, "draft seeded");
@@ -620,7 +620,7 @@ mod draft_recovery_check_tests {
         let mat = crate::materializer::Materializer::new(pool.clone());
         insert_live_block(&pool, LIVE_BLOCK).await;
 
-        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "final content")
+        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "final content", None)
             .await
             .unwrap();
 
@@ -749,7 +749,7 @@ mod draft_recovery_check_tests {
         // a `continue` that skipped the rest of the loop would show up as an
         // unflushed third draft.
         for (i, id) in [FIRST, DEAD_BLOCK, SECOND].iter().enumerate() {
-            draft::save_draft(&pool, DEVICE, id, "typed but never flushed")
+            draft::save_draft(&pool, DEVICE, id, "typed but never flushed", None)
                 .await
                 .unwrap();
             let ts: i64 = 1_735_689_600_000 + i64::try_from(i).unwrap();
@@ -801,7 +801,7 @@ mod draft_recovery_check_tests {
 
         // Anchors are captured at save time, so both drafts anchor at seq 0.
         for (i, id) in [STALE, FRESH].iter().enumerate() {
-            draft::save_draft(&pool, DEVICE, id, "stale keystrokes")
+            draft::save_draft(&pool, DEVICE, id, "stale keystrokes", None)
                 .await
                 .unwrap();
             let ts: i64 = 1_735_689_600_000 + i64::try_from(i).unwrap();

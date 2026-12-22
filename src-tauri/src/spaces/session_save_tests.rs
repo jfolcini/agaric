@@ -1085,7 +1085,7 @@ async fn a_draft_typed_before_a_peers_edit_arrived(
         .await
         .unwrap();
     b.pull(&a, &space).await;
-    agaric_engine::draft::save_draft_with_base(&b.pool, DEV_B, x.as_str(), "one two three", base)
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, x.as_str(), "one two three", base)
         .await
         .unwrap();
     edit_block_inner(&a.pool, DEV_A, &a.mat, x.clone(), "ONE two".into())
@@ -1194,7 +1194,7 @@ async fn a_draft_saved_before_the_upgrade_is_written_back_whole() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_draft_flushed_between_a_sync_import_and_its_projection_keeps_the_peers_edit() {
     let (a, b, space, _page, x) = paired(Boot::SavedRows).await;
-    agaric_engine::draft::save_draft_with_base(&b.pool, DEV_B, x.as_str(), "abcY", Some("abc"))
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, x.as_str(), "abcY", Some("abc"))
         .await
         .unwrap();
     edit_block_inner(&a.pool, DEV_A, &a.mat, x.clone(), "Xabc".into())

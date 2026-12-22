@@ -79,7 +79,7 @@ async fn set_updated_at(pool: &SqlitePool, block_id: &str, updated_at: i64) {
 async fn save_draft_creates_row() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1, None)
         .await
         .unwrap();
 
@@ -95,10 +95,10 @@ async fn save_draft_creates_row() {
 async fn save_draft_upserts_existing_row() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1, None)
         .await
         .unwrap();
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V2)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V2, None)
         .await
         .unwrap();
 
@@ -126,7 +126,7 @@ async fn save_draft_anchor_seq_is_this_devices_op_log_high_water() {
     // A DIFFERENT device carrying a HIGHER seq (5) that must be ignored.
     insert_op_log_row(&pool, "other-device-999", 5).await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1, None)
         .await
         .unwrap();
 
@@ -152,7 +152,7 @@ async fn save_draft_anchor_seq_is_zero_without_local_ops() {
     let (pool, _dir) = test_pool().await;
     insert_op_log_row(&pool, "other-device-999", 7).await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1, None)
         .await
         .unwrap();
 
@@ -167,7 +167,7 @@ async fn save_draft_anchor_seq_is_zero_without_local_ops() {
 async fn save_draft_preserves_empty_content() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "", None).await.unwrap();
 
     let d = get_draft(&pool, BLOCK_A).await.unwrap().unwrap();
     assert_eq!(d.content, "", "empty string must round-trip");
@@ -188,7 +188,9 @@ async fn save_draft_preserves_unicode_content() {
 
     for &(block_id, content) in cases {
         seed_block(&pool, block_id).await;
-        save_draft(&pool, DEVICE, block_id, content).await.unwrap();
+        save_draft(&pool, DEVICE, block_id, content, None)
+            .await
+            .unwrap();
         let d = get_draft(&pool, block_id).await.unwrap().unwrap();
         assert_eq!(
             d.content, content,
@@ -202,7 +204,9 @@ async fn save_draft_handles_large_content() {
     let (pool, _dir) = test_pool().await;
 
     let large = "A".repeat(100 * 1024);
-    save_draft(&pool, DEVICE, BLOCK_A, &large).await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, &large, None)
+        .await
+        .unwrap();
 
     let d = get_draft(&pool, BLOCK_A).await.unwrap().unwrap();
     assert_eq!(
@@ -221,7 +225,7 @@ async fn save_draft_handles_large_content() {
 async fn save_draft_refreshes_updated_at_on_resave() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V1, None)
         .await
         .unwrap();
     // Force the first save's timestamp far into the past so the resave's
@@ -233,7 +237,7 @@ async fn save_draft_refreshes_updated_at_on_resave() {
         "precondition: first timestamp forced to the past"
     );
 
-    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V2)
+    save_draft(&pool, DEVICE, BLOCK_A, CONTENT_V2, None)
         .await
         .unwrap();
     let ts2 = get_draft(&pool, BLOCK_A).await.unwrap().unwrap().updated_at;
@@ -305,7 +309,9 @@ async fn save_draft_if_changed_writes_when_content_differs() {
 async fn delete_draft_removes_existing_row() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "content").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "content", None)
+        .await
+        .unwrap();
     delete_draft(&pool, BLOCK_A).await.unwrap();
 
     assert!(
@@ -335,7 +341,9 @@ async fn get_draft_returns_none_for_missing_block() {
 async fn get_draft_returns_draft_when_present() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "hello").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "hello", None)
+        .await
+        .unwrap();
 
     let d = get_draft(&pool, BLOCK_A).await.unwrap().unwrap();
     assert_eq!(d.block_id, BLOCK_A);
@@ -356,8 +364,12 @@ async fn get_all_drafts_returns_empty_vec_when_no_drafts() {
 async fn get_all_drafts_ordered_by_updated_at_ascending() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "first").await.unwrap();
-    save_draft(&pool, DEVICE, BLOCK_B, "second").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "first", None)
+        .await
+        .unwrap();
+    save_draft(&pool, DEVICE, BLOCK_B, "second", None)
+        .await
+        .unwrap();
 
     // Force DISTINCT, INVERTED timestamps: BLOCK_A (saved first) gets the LATER
     // time and BLOCK_B the earlier one. If the query orders by updated_at ASC
@@ -393,13 +405,15 @@ async fn draft_count_tracks_inserts_upserts_and_deletes() {
 
     assert_eq!(draft_count(&pool).await.unwrap(), 0, "initially zero");
 
-    save_draft(&pool, DEVICE, BLOCK_A, "a").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "a", None).await.unwrap();
     assert_eq!(draft_count(&pool).await.unwrap(), 1, "after first insert");
 
-    save_draft(&pool, DEVICE, BLOCK_B, "b").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_B, "b", None).await.unwrap();
     assert_eq!(draft_count(&pool).await.unwrap(), 2, "after second insert");
 
-    save_draft(&pool, DEVICE, BLOCK_A, "a2").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "a2", None)
+        .await
+        .unwrap();
     assert_eq!(
         draft_count(&pool).await.unwrap(),
         2,
@@ -416,7 +430,7 @@ async fn draft_count_tracks_inserts_upserts_and_deletes() {
 async fn flush_draft_writes_op_and_removes_draft() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "final content")
+    save_draft(&pool, DEVICE, BLOCK_A, "final content", None)
         .await
         .unwrap();
 
@@ -443,7 +457,9 @@ async fn flush_draft_writes_op_and_removes_draft() {
 async fn flush_draft_includes_prev_edit_in_payload() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "updated").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "updated", None)
+        .await
+        .unwrap();
 
     let prev = Some((DEVICE.to_owned(), 3));
     let record = flush_draft(&pool, DEVICE, BLOCK_A, "updated", prev)
@@ -476,10 +492,10 @@ async fn flush_draft_succeeds_without_existing_draft_row() {
 async fn flush_draft_only_deletes_target_block_draft() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "content A")
+    save_draft(&pool, DEVICE, BLOCK_A, "content A", None)
         .await
         .unwrap();
-    save_draft(&pool, DEVICE, BLOCK_B, "content B")
+    save_draft(&pool, DEVICE, BLOCK_B, "content B", None)
         .await
         .unwrap();
 
@@ -503,7 +519,9 @@ async fn flush_draft_only_deletes_target_block_draft() {
 async fn delete_draft_in_tx_removes_row_on_commit() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "content").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "content", None)
+        .await
+        .unwrap();
 
     let mut tx = pool.begin().await.unwrap();
     delete_draft_in_tx(&mut tx, BLOCK_A).await.unwrap();
@@ -519,7 +537,9 @@ async fn delete_draft_in_tx_removes_row_on_commit() {
 async fn delete_draft_in_tx_rollback_preserves_row() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "content").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "content", None)
+        .await
+        .unwrap();
 
     let mut tx = pool.begin().await.unwrap();
     delete_draft_in_tx(&mut tx, BLOCK_A).await.unwrap();
@@ -537,7 +557,7 @@ async fn delete_draft_in_tx_rollback_preserves_row() {
 async fn flush_draft_is_atomic_op_and_draft_delete_share_transaction() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "atomic content")
+    save_draft(&pool, DEVICE, BLOCK_A, "atomic content", None)
         .await
         .unwrap();
 
@@ -565,7 +585,7 @@ async fn flush_draft_rollback_neither_op_nor_draft_deleted() {
 
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "rollback test")
+    save_draft(&pool, DEVICE, BLOCK_A, "rollback test", None)
         .await
         .unwrap();
 
@@ -616,13 +636,17 @@ async fn flush_draft_rollback_neither_op_nor_draft_deleted() {
 async fn flush_draft_sequential_flushes_produce_chained_ops() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft(&pool, DEVICE, BLOCK_A, "v1").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "v1", None)
+        .await
+        .unwrap();
     let r1 = flush_draft(&pool, DEVICE, BLOCK_A, "v1", None)
         .await
         .unwrap();
     assert_eq!(r1.seq, 1);
 
-    save_draft(&pool, DEVICE, BLOCK_A, "v2").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_A, "v2", None)
+        .await
+        .unwrap();
     let r2 = flush_draft(&pool, DEVICE, BLOCK_A, "v2", None)
         .await
         .unwrap();
@@ -649,7 +673,7 @@ async fn flush_draft_when_delete_draft_fails_after_op_commit() {
     let (pool, _dir) = test_pool().await;
 
     // Create and flush a draft for BLOCK_A — normal path.
-    save_draft(&pool, DEVICE, BLOCK_A, "content A")
+    save_draft(&pool, DEVICE, BLOCK_A, "content A", None)
         .await
         .unwrap();
     let r1 = flush_draft(&pool, DEVICE, BLOCK_A, "content A", None)
@@ -704,7 +728,7 @@ async fn sweep_orphan_drafts_deletes_drafts_for_missing_blocks() {
 
     // 1. Live block — draft should survive (BLOCK_A is auto-seeded by
     //    `test_pool`).
-    save_draft(&pool, DEVICE, BLOCK_A, "live draft")
+    save_draft(&pool, DEVICE, BLOCK_A, "live draft", None)
         .await
         .unwrap();
 
@@ -719,7 +743,7 @@ async fn sweep_orphan_drafts_deletes_drafts_for_missing_blocks() {
     .execute(&pool)
     .await
     .unwrap();
-    save_draft(&pool, DEVICE, soft_deleted, "draft for trashed block")
+    save_draft(&pool, DEVICE, soft_deleted, "draft for trashed block", None)
         .await
         .unwrap();
 
@@ -749,7 +773,7 @@ async fn sweep_orphan_drafts_returns_zero_when_all_drafts_are_live() {
     let (pool, _dir) = test_pool().await;
 
     // BLOCK_A is auto-seeded by `test_pool` (FK).
-    save_draft(&pool, DEVICE, BLOCK_A, "live draft")
+    save_draft(&pool, DEVICE, BLOCK_A, "live draft", None)
         .await
         .unwrap();
 
@@ -792,7 +816,7 @@ async fn spawn_orphan_drafts_sweeper_runs_boot_one_shot() {
     .execute(&pool)
     .await
     .unwrap();
-    save_draft(&pool, DEVICE, soft_deleted, "draft for trashed block")
+    save_draft(&pool, DEVICE, soft_deleted, "draft for trashed block", None)
         .await
         .unwrap();
     assert_eq!(draft_count(&pool).await.unwrap(), 1, "orphan seeded");
@@ -844,7 +868,7 @@ async fn block_id_with_like_wildcards() {
 
     for &bid in &ids_with_wildcards {
         seed_block(&pool, bid).await;
-        save_draft(&pool, DEVICE, bid, &format!("content for {bid}"))
+        save_draft(&pool, DEVICE, bid, &format!("content for {bid}"), None)
             .await
             .unwrap();
     }
@@ -905,7 +929,9 @@ async fn content_containing_json_like_strings() {
     for (i, content) in json_like_contents.iter().enumerate() {
         let bid = format!("01HZ000000000000000000JSON{i:02}");
         seed_block(&pool, &bid).await;
-        save_draft(&pool, DEVICE, &bid, content).await.unwrap();
+        save_draft(&pool, DEVICE, &bid, content, None)
+            .await
+            .unwrap();
 
         let d = get_draft(&pool, &bid)
             .await
@@ -948,7 +974,7 @@ async fn draft_over(pool: &SqlitePool, current: &str, content: &str, base: Optio
         .execute(pool)
         .await
         .unwrap();
-    save_draft_with_base(pool, DEVICE, BLOCK_A, content, base)
+    save_draft(pool, DEVICE, BLOCK_A, content, base)
         .await
         .unwrap();
 }
@@ -1006,10 +1032,12 @@ fn written_text(written: &DraftWrite) -> Option<&str> {
 async fn save_draft_stores_the_base_text_it_is_given() {
     let (pool, _dir) = test_pool().await;
 
-    save_draft_with_base(&pool, DEVICE, BLOCK_A, "one two three", Some("one two"))
+    save_draft(&pool, DEVICE, BLOCK_A, "one two three", Some("one two"))
         .await
         .unwrap();
-    save_draft(&pool, DEVICE, BLOCK_B, "no base").await.unwrap();
+    save_draft(&pool, DEVICE, BLOCK_B, "no base", None)
+        .await
+        .unwrap();
 
     let base = |draft: Option<Draft>| draft.unwrap().base_text;
     assert_eq!(

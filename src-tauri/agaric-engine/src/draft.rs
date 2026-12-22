@@ -75,19 +75,11 @@ pub enum DraftWrite {
 /// for display/ordering, but recovery's supersession check keys on the
 /// clock-independent `(draft_anchor_device, draft_anchor_seq)` pair so a
 /// backward clock step cannot resurrect a stale draft.
-pub async fn save_draft(
-    pool: &SqlitePool,
-    device_id: &str,
-    block_id: &str,
-    content: &str,
-) -> Result<(), AppError> {
-    save_draft_with_base(pool, device_id, block_id, content, None).await
-}
-
-/// [`save_draft`] for an editor: `base_text` is the text it started from, the
-/// `base_text` a save of `content` would send now.
+///
+/// `base_text` is the text the editor started from, the `base_text` a save of
+/// `content` would send now; `None` writes the draft back whole.
 #[tracing::instrument(skip(pool, device_id, content, base_text), fields(content_len = content.len()), err)]
-pub async fn save_draft_with_base(
+pub async fn save_draft(
     pool: &SqlitePool,
     device_id: &str,
     block_id: &str,
@@ -135,7 +127,7 @@ pub async fn save_draft_if_changed(
     {
         return Ok(false);
     }
-    save_draft(pool, device_id, block_id, content).await?;
+    save_draft(pool, device_id, block_id, content, None).await?;
     Ok(true)
 }
 
