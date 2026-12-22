@@ -1,0 +1,26 @@
+# Session 4958 — The reload spec counted a second page read that was right
+
+`e2e/reload-keeps-editor.spec.ts`, "keys typed during and after the reload land", failed once on the bridge lane of #7573: two page loads where it expects one. The flake came with #7575 (session 4912).
+
+**Cause**
+
+The spec types " one", scrolls, sends the sync event and types " two". Its set-up takes most of the idle commit's debounce, so " one" could be committed after the event had started the reload and before the first key of " two" re-armed the debounce. Since #7575 an edit takes a load hold, and a snapshot read before the edit is read again. The second read is right; the spec's premise that nothing is written during the reload was not kept.
+
+**Fix**
+
+The spec waits until " one" is stored before it sends the event. The next commit can then come only a whole debounce after the last key of " two". The count stays: it still says that one event reloads the page once.
+
+**Not changed**
+
+- The tests that reload under an unsaved key (selection and undo history, "a dirty editor keeps…", "a dirty editor's save keeps…") have the same window, and three of the four tried fail in it when the event is held back to just before the commit. They send the event right after the key, so only a stall of nearly the whole debounce would get them there. Their subject is a key not saved yet, so a commit in that window breaks what they test, and accepting a second read would hide it.
+- No other spec counts the loads of a page it reloads.
+
+**Loops, on the bridge**
+
+A temporary sweep held the event back until 600 to 720 ms after the last key of " one", in ten steps, each of the three reloads three times.
+
+- Before the fix: 26 of 90 failed, all on `expect(await pageLoads(page, pageId)).toBe(1)` with 2, all with the event 650 to 690 ms after the key.
+- With the fix: 90 of 90 passed. The wait for the save puts every event after the commit.
+- The spec as committed, three workers: the three tests, 20 times each, 60 of 60 passed.
+- Before that, the three tests with the CPU slowed 1, 4, 10 and 20 times, twice each: all 24 passed, so the keys of " two" do not reach the commit on a slow runner either.
+- The whole file on the bridge: 18 passed.
