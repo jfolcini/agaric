@@ -20,8 +20,10 @@ import { notify } from '@/lib/notify'
 import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { requireActiveScope } from '@/lib/space-scope'
+import { useBlockStore } from '@/stores/blocks'
 import { useBootStore } from '@/stores/boot'
 import { useNavigationStore } from '@/stores/navigation'
+import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -238,6 +240,15 @@ export function WelcomeModal() {
     }
   }, [handleCreateSamplePages])
 
+  // The block that had the caret as the welcome opened, or took it behind the
+  // welcome since. The dialog takes the focus, which closes that block's
+  // editor, so closing gives the caret back.
+  const caretBlock = useRef<string | null>(null)
+  const noteCaret = (blockId: string | null) => {
+    if (blockId !== null) caretBlock.current = blockId
+  }
+  useEffect(() => useBlockStore.subscribe((state) => noteCaret(state.focusedBlockId)), [])
+
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
 
@@ -320,8 +331,18 @@ export function WelcomeModal() {
         // Get started takes focus, so Enter on open dismisses. No ring: it opens
         // before the user has done anything.
         onOpenAutoFocus={(e) => {
+          noteCaret(useBlockStore.getState().focusedBlockId)
           e.preventDefault()
           getStartedRef.current?.focus({ focusVisible: false })
+        }}
+        // Not when the close left the view that block is on (sample pages, Settings).
+        onCloseAutoFocus={() => {
+          const blockId = caretBlock.current
+          let shown = false
+          forEachPageStore((_pageId, store) => {
+            shown ||= storeOwnsBlock(store, blockId)
+          })
+          if (shown) useBlockStore.getState().setFocused(blockId)
         }}
       >
         <Header>

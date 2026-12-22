@@ -174,6 +174,8 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1
 frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
 # use-block-swipe-actions: a constant in the dependency list never changes, as an empty list does not
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
+# BootGate StartingText: a constant in the dependency list never changes, as an empty list does not
+frontend	src/components/pages/BootGate.tsx	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
 # paste-into-block: `true` arm: no undo stack is kept for a null page, so the lookup finds nothing, and landPaste returns on a null pageId before it reads the entry; the `false` arm shares this key and is killed by the Undo tests
@@ -213,5 +215,7 @@ frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let canc
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
 # DateChip: `true` arm: the test only narrows the type, since `undefined < string` is already false; the `false` arm shares this key and is killed by 'a due date is red once past, amber today and neutral later'
 frontend	src/components/common/DateChip.tsx	ConditionalExpression	46	1	const overdue = kind === 'due' && !closed && date !== undefined && date < getTodayString()
+# unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
+frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
 rust	agaric-store/src/derivations.rs	replace Derivation::version -> i64 with 1	match self {

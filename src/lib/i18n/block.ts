@@ -54,6 +54,9 @@ export const block: Record<string, string> = {
   // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
   // exactly as is, in English.
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
+  // Translators: Small label under a block whose text could not be saved yet. It is still on screen
+  // and is saved again later.
+  'block.notSaved': 'Not saved',
 
   // Translators: Block controls: the selection checkbox shown on hover (label and tooltip; Ctrl and
   // Shift are keys), the delete button revealed by swiping a block left on phones, and the arrow

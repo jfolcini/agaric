@@ -30,6 +30,7 @@ export const block: Record<string, string> = {
   'block.reorder': 'Reordenar bloco (arraste ou use o teclado)',
   'block.reorderTip': 'Reordenar — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
+  'block.notSaved': 'Não salvo',
   'block.selectBlock': 'Selecionar bloco',
   'block.selectTip': 'Selecionar — Ctrl+Clique para seleção múltipla, Shift+Clique para intervalo',
   'block.delete': 'Excluir bloco',

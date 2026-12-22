@@ -44,6 +44,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { DEEPLINK_EVENT_CAPTURE, handleCapturePayload } from '@/hooks/useDeepLinkRouter'
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
@@ -90,6 +91,12 @@ export interface UseAppDialogsReturn {
   setNewMeetingOpen: React.Dispatch<React.SetStateAction<boolean>>
 }
 
+/**
+ * Open an overlay a person types into within the event that asks for it, so
+ * the next key lands in its field however soon it comes.
+ */
+const openForTyping = flushSync
+
 export function useAppDialogs(): UseAppDialogsReturn {
   const [bugReportOpen, setBugReportOpen] = useState<boolean>(false)
   const [bugReportPrefill, setBugReportPrefill] = useState<BugReportEventDetail | null>(null)
@@ -135,7 +142,7 @@ export function useAppDialogs(): UseAppDialogsReturn {
       if (tagName === 'input' || tagName === 'textarea') return
       if (target.isContentEditable || target.getAttribute?.('contenteditable') === 'true') return
       e.preventDefault()
-      setShortcutsOpen(true)
+      openForTyping(() => setShortcutsOpen(true))
     }
     document.addEventListener('keydown', handleShowShortcuts)
     return () => document.removeEventListener('keydown', handleShowShortcuts)
@@ -157,7 +164,7 @@ export function useAppDialogs(): UseAppDialogsReturn {
 
   useEffect(() => {
     function handleOpenNewPageDialog(e: Event) {
-      setNewPageTitle((e as CustomEvent<string>).detail)
+      openForTyping(() => setNewPageTitle((e as CustomEvent<string>).detail))
     }
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, handleOpenNewPageDialog)
     return () => window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, handleOpenNewPageDialog)
@@ -186,8 +193,10 @@ export function useAppDialogs(): UseAppDialogsReturn {
   useEffect(() => {
     function handleOpenQuickCapture(e: Event) {
       // A new object per link, so a second link with the same text still reaches the open dialog.
-      setQuickCapturePrefill({ text: (e as CustomEvent<string>).detail })
-      setQuickCaptureOpen(true)
+      openForTyping(() => {
+        setQuickCapturePrefill({ text: (e as CustomEvent<string>).detail })
+        setQuickCaptureOpen(true)
+      })
     }
     window.addEventListener(OPEN_QUICK_CAPTURE_EVENT, handleOpenQuickCapture)
     return () => window.removeEventListener(OPEN_QUICK_CAPTURE_EVENT, handleOpenQuickCapture)

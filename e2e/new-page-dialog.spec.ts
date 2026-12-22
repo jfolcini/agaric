@@ -9,7 +9,16 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { createPageFromPagesView, expect, navigateToView, test, waitForBoot } from './helpers'
+import {
+  createPageFromPagesView,
+  expect,
+  focusBlock,
+  navigateToView,
+  openPage,
+  replaceEditorText,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -27,6 +36,16 @@ async function expectOnePageTitled(page: Page, title: string): Promise<void> {
   await navigateToView(page, 'Pages')
   await searchInput(page).fill(title)
   await expect(page.getByRole('grid').getByText(title, { exact: true })).toHaveCount(1)
+}
+
+/**
+ * Resolves once the code the app loads when idle after boot has arrived: an
+ * idle callback queued after the app's runs after it, and the network then
+ * goes quiet.
+ */
+async function idlePreloadsDone(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())))
+  await page.waitForLoadState('networkidle')
 }
 
 async function createInOpenDialog(page: Page, title: string): Promise<void> {
@@ -110,6 +129,28 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
       await expectOnePageTitled(page, title)
     })
   }
+
+  // The keys follow the chord at once, as a person's do: no wait for the field.
+  test('Ctrl+N and typing at once keeps every letter', async ({ page }) => {
+    await idlePreloadsDone(page)
+    await page.keyboard.press('Control+n')
+    await page.keyboard.type('Weekly review', { delay: 40 })
+    await expect(titleInput(page)).toHaveValue('Weekly review')
+  })
+
+  test('Ctrl+N from inside a block and typing at once leaves the block as it was', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    await focusBlock(page, 0)
+    await replaceEditorText(page, 'Existing note')
+    await idlePreloadsDone(page)
+    await page.keyboard.press('Control+n')
+    await page.keyboard.type('Weekly review', { delay: 40 })
+    await expect(titleInput(page)).toHaveValue('Weekly review')
+    await titleInput(page).press('Escape')
+    await expect(page.getByText('Existing note', { exact: true })).toBeVisible()
+  })
 
   test('an exact duplicate, ignoring case, offers the existing page instead of creating', async ({
     page,

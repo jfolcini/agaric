@@ -56,6 +56,7 @@ import {
   type BlockPropertyEditorProps,
 } from '@/components/editor/BlockPropertyEditor'
 import { EditableBlock } from '@/components/editor/EditableBlock'
+import { UnsavedMark } from '@/components/editor/UnsavedMark'
 import { RESCHEDULE_DRAG_TYPE } from '@/components/journal/RescheduleDropZone'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
@@ -495,6 +496,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             />
           </div>
 
+          <UnsavedMark blockId={blockId} className="self-start" />
           <BlockMetadataRow
             blockId={blockId}
             priority={priority}
