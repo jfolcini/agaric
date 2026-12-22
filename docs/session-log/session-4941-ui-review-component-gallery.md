@@ -15,7 +15,7 @@ Traps:
 - A tooltip opens on focus as well as hover, so a menu's button can show one over the next layer.
 - A step outside a shot's `open` that throws ends the scene and loses every shot after it. The review found eight; each now sits in the `open` that needs it.
 - On a phone a block selection cannot be started by touch, so there is no such shot; the Pages list's selection is `pages-batch`.
-- Picking an option near the end of a long Select with a click can pick nothing, which failed `history-purge.spec.ts` on this PR's CI. Radix unmounts the list's bottom scroll button between the press and the release, the options move a row, and the two land on different options. Radix also scrolls the focused option back into view, so scrolling first does not help. `chooseSelectOption` now focuses the option and presses Enter, and the two History specs use it.
+- Picking an option near the end of a long Select with a click can pick nothing, which failed `history-purge.spec.ts` on this PR's CI. Radix unmounts the list's bottom scroll button between the press and the release, the options move a row, and the two land on different options. Radix also scrolls the focused option back into view, so scrolling first does not help. `chooseSelectOption` now focuses the option and presses Enter, and the purge spec uses it.
 - A shot that fails after the seed is usually the shot before it leaving a layer open: look at `<name>.failed.png` first.
 
 What the shots showed, left alone here:
