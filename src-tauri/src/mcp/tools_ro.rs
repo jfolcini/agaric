@@ -1139,7 +1139,8 @@ fn tool_desc_list_spaces() -> ToolDescription {
         name: TOOL_LIST_SPACES.to_string(),
         description: "List the spaces you may use as { id, name, is_default }. Every other \
              tool requires a space_id — call this first to discover one. is_default marks the \
-             seeded Personal space."
+             space that takes a page with none: Personal, or the oldest other space once \
+             Personal is deleted."
             .to_string(),
         input_schema: json!({
             "type": "object",

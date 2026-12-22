@@ -1,10 +1,8 @@
-//! Boot-time bootstrap for the two seeded spaces + migration of existing
-//! pages into the Personal space.
+//! Boot-time bootstrap: the two seeded spaces of a vault that holds no space,
+//! and a space for every page and tag that has none.
 //!
-//! Runs once per boot (fast-path short-circuit when both space blocks
-//! already exist with `is_space = "true"`). Each step inside the
-//! transaction is individually idempotent so a partial/crashed bootstrap
-//! can be retried safely on the next boot.
+//! Runs once per boot. Each step inside the transaction is individually
+//! idempotent.
 //!
 //! The neutral, transaction-scoped inner core (the seeded-block / `is_space` /
 //! `accent_color` writers, the page-space backfill, and the orphan-tag
@@ -40,25 +38,23 @@ pub use agaric_engine::spaces::{
 // The inner-core helpers driven by the orchestrator below live in the engine.
 use agaric_engine::spaces::{
     ensure_accent_color_property, ensure_is_space_property, ensure_space_block,
-    give_seeded_spaces_their_doc, is_bootstrap_complete, migrate_pages_to_personal_space,
-    pages_without_space,
+    give_seeded_spaces_their_doc, has_a_space, migrate_pages_to_default_space, pages_without_space,
+    restore_seeded_spaces_deleted_in_their_doc_only,
 };
 
-/// Bootstrap the two seeded spaces and migrate existing pages into Personal.
+/// Give a vault that holds no space Personal and Work, and every page and tag
+/// that has no space the default one.
 ///
-/// Safe to call repeatedly. The seeded-space-block creation step is
-/// fast-pathed when both space blocks already exist with
-/// `is_space = "true"` (skipping it avoids re-emitting redundant
-/// `is_space = "true"` `SetProperty` ops every boot). The
-/// `pages_without_space` backfill, however, runs on EVERY boot so any
-/// page that arrives without a `space` property — via a misbehaving
-/// frontend, sync replay from a peer that bypassed the invariant, or
-/// any other path — is captured and assigned to the Personal space.
+/// Safe to call repeatedly. The seeded spaces are created only in a vault
+/// with no space at all ([`has_a_space`]): a new one. A seeded space its user
+/// deleted is therefore never brought back, whether it is in the Trash state
+/// or purged. The `pages_without_space` backfill runs on EVERY boot, so any
+/// page that arrives without a space (sync from a peer that bypassed the
+/// invariant, or any other path) goes to the first live space
+/// ([`agaric_engine::spaces::default_space`]).
 ///
 /// The backfill is naturally idempotent: only fires for pages WITHOUT
-/// a `space` property, so steady-state boots emit zero new ops. The
-/// scan uses the `idx_block_properties_space` index already in place,
-/// so the per-boot cost is one indexed `NOT EXISTS` lookup per page.
+/// a `space` property, so steady-state boots emit zero new ops.
 ///
 /// # Errors
 ///
@@ -70,14 +66,8 @@ pub async fn bootstrap_spaces(
     device_id: &str,
     materializer: &Materializer,
 ) -> Result<(), AppError> {
-    // Split the seeded-block creation fast-path from
-    // the `pages_without_space` backfill. The seeded-block path stays
-    // gated on `is_bootstrap_complete` (so we don't re-emit `is_space`
-    // / `accent_color` ops every boot); the backfill runs every boot
-    // to catch any page that slipped through `create_block`'s
-    // page+space invariant (legacy callsites, sync replay, etc.).
     let state = materializer.loro_state();
-    let seeded_blocks_already_done = is_bootstrap_complete(pool).await?;
+    let vault_has_a_space = has_a_space(pool).await?;
 
     // — `CommandTx` so the op records emitted below
     // are coupled to a post-commit materializer dispatch instead of
@@ -85,7 +75,7 @@ pub async fn bootstrap_spaces(
     // which we drain into the tx's pending queue before commit.
     let mut tx = CommandTx::begin_immediate(pool, "bootstrap_spaces").await?;
     // Rollback-safe engine apply. The page backfill hydrates each
-    // space-less page into Personal's LoroDoc, and the misfiled-tag
+    // space-less page into the default space's LoroDoc, and the misfiled-tag
     // repair below prunes a tag out of one space's LoroDoc and hydrates it
     // into another, both inside this tx; if the commit then fails, the
     // in-memory docs must be rewound so they never sit ahead of the
@@ -94,18 +84,15 @@ pub async fn bootstrap_spaces(
     tx.arm_engine_rollback(state);
     let mut records: Vec<OpRecord> = Vec::new();
 
-    let (spaces_created, is_space_props_set, accent_props_set) = if seeded_blocks_already_done {
-        tracing::debug!(
-            "spaces bootstrap: seeded-space blocks already in place; \
-             skipping is_space/accent op emission and only running pages_without_space backfill"
-        );
+    let (spaces_created, is_space_props_set, accent_props_set) = if vault_has_a_space {
         (0, 0, 0)
     } else {
         ensure_seeded_space_blocks(&mut tx, state, device_id, &mut records).await?
     };
+    restore_seeded_spaces_deleted_in_their_doc_only(&mut tx, state, device_id, &mut records)
+        .await?;
 
-    // Always run, even when the seeded-block fast-path skipped above; the
-    // same pass runs after every inbound sync (`place_space_less_blocks`).
+    // The same pass runs after every inbound sync (`place_space_less_blocks`).
     let (migrated, tags_migrated) =
         backfill_space_less_in_tx(&mut tx, state, device_id, &mut records).await?;
 
@@ -141,17 +128,15 @@ pub async fn bootstrap_spaces(
         pages_migrated = migrated,
         tags_migrated,
         tags_repaired,
-        seeded_blocks_already_done,
         "spaces bootstrap complete"
     );
     Ok(())
 }
 
 /// The two seeded space blocks plus their `is_space` and `accent_color`
-/// properties. Each writer short-circuits when its row already exists, so a
-/// re-run / partial-resume never piles up duplicate ops. A fresh vault's
-/// Personal and Work get the default property definitions, as a space
-/// `create_space` makes does.
+/// properties, and the default property definitions, as a space
+/// `create_space` makes gets them. Each writer short-circuits when its row
+/// already exists.
 ///
 /// Returns `(spaces_created, is_space_props_set, accent_props_set)`.
 async fn ensure_seeded_space_blocks(
@@ -204,10 +189,8 @@ async fn ensure_seeded_space_blocks(
     ))
 }
 
-/// [`ensure_space_block`], and a block that did not exist at all gets the
-/// default property definitions. A soft-deleted one it restores keeps
-/// its own: re-adding a default its user deleted could declare a type over
-/// values that contradict it.
+/// [`ensure_space_block`], and the block it creates gets the default property
+/// definitions.
 async fn ensure_seeded_space_block(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
@@ -216,15 +199,8 @@ async fn ensure_seeded_space_block(
     name: &str,
     records: &mut Vec<OpRecord>,
 ) -> Result<bool, AppError> {
-    let existed = sqlx::query_scalar!(
-        r#"SELECT 1 AS "v!: i32" FROM blocks WHERE id = ?"#,
-        space_id
-    )
-    .fetch_optional(&mut ***tx)
-    .await?
-    .is_some();
     let created = ensure_space_block(tx, device_id, space_id, name, records).await?;
-    if !existed {
+    if created {
         crate::commands::seed_default_property_defs_in_tx(tx, state, device_id, space_id).await?;
     }
     Ok(created)
@@ -259,10 +235,10 @@ async fn hydrate_user_space_blocks(
     Ok(())
 }
 
-/// The two backfills that give a space-less block a space: pages go to
-/// Personal, tags to the space that references them most (Personal when
-/// nothing does). Both are idempotent — each selects `space_id IS NULL`
-/// rows only, an indexed lookup that costs nothing when there are none.
+/// The two backfills that give a space-less block a space: pages go to the
+/// default space, tags to the space that references them most (the default
+/// one when nothing does). Both are idempotent — each selects `space_id IS
+/// NULL` rows only, an indexed lookup that costs nothing when there are none.
 ///
 /// Returns `(pages_placed, tags_placed)`.
 async fn backfill_space_less_in_tx(
@@ -272,8 +248,8 @@ async fn backfill_space_less_in_tx(
     records: &mut Vec<OpRecord>,
 ) -> Result<(usize, usize), AppError> {
     let pages_to_migrate = pages_without_space(tx).await?;
-    let pages = pages_to_migrate.len();
-    migrate_pages_to_personal_space(tx, state, device_id, &pages_to_migrate, records).await?;
+    let pages =
+        migrate_pages_to_default_space(tx, state, device_id, &pages_to_migrate, records).await?;
     let tags = migrate_orphan_tags_to_space(tx, state, device_id, records).await?;
     Ok((pages, tags))
 }
@@ -398,72 +374,6 @@ mod tests {
         assert_eq!(
             count, 2,
             "re-running bootstrap must not duplicate registry rows"
-        );
-    }
-
-    /// A soft-deleted seeded space block makes `is_bootstrap_complete`
-    /// report `false` forever (slow transactional path every boot) while
-    /// `ensure_space_block`'s bare-existence check never re-creates it. The
-    /// fix aligns the predicates (`deleted_at IS NULL`) and restores the
-    /// tombstoned block, so bootstrap completes fast again on the next boot.
-    #[tokio::test]
-    async fn soft_deleted_seeded_space_is_restored_and_bootstrap_completes_681() {
-        let tmp = TempDir::new().unwrap();
-        let db_path: PathBuf = tmp.path().join("test.db");
-        let pool = init_pool(&db_path).await.unwrap();
-
-        // First boot: both seeded spaces created + flagged + registered.
-        bootstrap_spaces_for_test(&pool, DEV).await.unwrap();
-        assert!(
-            agaric_engine::spaces::is_bootstrap_complete(&pool)
-                .await
-                .unwrap(),
-            "bootstrap must report complete after a clean first boot"
-        );
-
-        // Soft-delete the seeded Personal space block (its `is_space`
-        // property and `spaces` registry row survive, mirroring the
-        // user-facing delete-space flow / migration-0089 semantics).
-        let now = crate::db::now_ms();
-        sqlx::query!(
-            "UPDATE blocks SET deleted_at = ? WHERE id = ?",
-            now,
-            SPACE_PERSONAL_ULID,
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        // Now the fast path correctly reports incomplete (the regression:
-        // it would stay incomplete forever without the restore).
-        assert!(
-            !agaric_engine::spaces::is_bootstrap_complete(&pool)
-                .await
-                .unwrap(),
-            "a soft-deleted seeded space must make bootstrap report incomplete"
-        );
-
-        // Re-boot: bootstrap must RESTORE the soft-deleted seed block.
-        bootstrap_spaces_for_test(&pool, DEV).await.unwrap();
-
-        let deleted_at: Option<i64> = sqlx::query_scalar!(
-            r#"SELECT deleted_at FROM blocks WHERE id = ?"#,
-            SPACE_PERSONAL_ULID,
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(
-            deleted_at.is_none(),
-            "the soft-deleted seeded space block must be restored (deleted_at NULL)"
-        );
-
-        // And the fast path is honest again — next boot takes the cheap path.
-        assert!(
-            agaric_engine::spaces::is_bootstrap_complete(&pool)
-                .await
-                .unwrap(),
-            "after restore, bootstrap must report complete (fast path)"
         );
     }
 

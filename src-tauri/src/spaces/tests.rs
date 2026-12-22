@@ -303,12 +303,13 @@ async fn bootstrap_skips_pages_that_already_have_space_property() {
         Some(SPACE_WORK_ULID),
         "existing `space` property must not be overwritten"
     );
+    // The vault holds a space, so the launch adds no Personal to it.
     assert_eq!(
         space_property(&pool, "01JABCD0000000000000000002")
             .await
             .as_deref(),
-        Some(SPACE_PERSONAL_ULID),
-        "unscoped page must be migrated to Personal"
+        Some(SPACE_WORK_ULID),
+        "unscoped page must go to the vault's one space"
     );
 }
 
@@ -477,37 +478,6 @@ async fn bootstrap_gives_personal_and_work_the_default_property_defs_5841() {
             "{space} holds exactly the defaults"
         );
     }
-}
-
-/// A seeded space bootstrap RESTORES keeps its own definitions: a
-/// default its user deleted is not added back.
-#[tokio::test]
-async fn bootstrap_restoring_a_seeded_space_does_not_re_add_a_deleted_default_5841() {
-    let (pool, _dir) = test_pool().await;
-    bootstrap_spaces(&pool, DEV).await.unwrap();
-    let mat = crate::materializer::Materializer::new(pool.clone());
-    crate::commands::delete_property_def_inner(&pool, DEV, &mat, SPACE_WORK_ULID, "effort".into())
-        .await
-        .unwrap();
-    sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
-        .bind(SPACE_WORK_ULID)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    bootstrap_spaces(&pool, DEV).await.unwrap();
-
-    let restored: Option<i64> = sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-        .bind(SPACE_WORK_ULID)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(restored, None, "seed precondition: bootstrap restored Work");
-    assert_eq!(
-        property_def_keys(&pool, SPACE_WORK_ULID).await,
-        ["assignee", "location", "status", "url"],
-        "the deleted default stays deleted"
-    );
 }
 
 /// Running bootstrap twice on a vanilla install must not
@@ -4237,4 +4207,347 @@ async fn a_seeded_space_renamed_before_it_had_a_doc_keeps_its_name_7457() {
     }
     mat_a.shutdown();
     mat_b.shutdown();
+}
+
+// ---------------------------------------------------------------------
+// Deleting Personal or Work: the delete sticks.
+// ---------------------------------------------------------------------
+
+fn personal() -> BlockId {
+    BlockId::from_trusted(SPACE_PERSONAL_ULID)
+}
+
+async fn live_space_names(pool: &SqlitePool) -> Vec<String> {
+    crate::commands::list_spaces_inner(pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.name)
+        .collect()
+}
+
+async fn op_count(pool: &SqlitePool, op_type: Option<&str>) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM op_log WHERE ?1 IS NULL OR op_type = ?1")
+        .bind(op_type)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// A booted vault with its materializer, for a test that launches it again.
+async fn launched(device: &str) -> (SqlitePool, crate::materializer::Materializer, TempDir) {
+    let (pool, dir) = test_pool().await;
+    let mat = crate::materializer::Materializer::new(pool.clone());
+    super::bootstrap::bootstrap_spaces(&pool, device, &mat)
+        .await
+        .unwrap();
+    (pool, mat, dir)
+}
+
+/// Deleting Personal sticks: the next launch leaves it deleted in SQL and in
+/// its doc, and writes no op.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_seeded_space_stays_deleted_at_the_next_launch() {
+    let (pool, mat, _dir) = launched(DEV).await;
+    crate::commands::delete_block_inner(&pool, DEV, &mat, personal())
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
+    let ops = op_count(&pool, None).await;
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    assert!(
+        deleted_at_of(&pool, SPACE_PERSONAL_ULID).await.is_some(),
+        "the launch must not bring the deleted space back"
+    );
+    assert!(
+        matches!(
+            doc_deleted_at(&mat, DEV, &personal(), SPACE_PERSONAL_ULID),
+            Some(Some(_))
+        ),
+        "it stays deleted in its doc too"
+    );
+    assert_eq!(live_space_names(&pool).await, ["Work"]);
+    assert_eq!(op_count(&pool, None).await, ops, "the launch writes no op");
+    mat.shutdown();
+}
+
+/// A purged Personal is gone for good: the next launch does not create it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_seeded_space_is_not_created_again() {
+    let (pool, mat, _dir) = launched(DEV).await;
+    crate::commands::delete_block_inner(&pool, DEV, &mat, personal())
+        .await
+        .unwrap();
+    crate::commands::purge_block_inner(&pool, DEV, &mat, personal())
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    let registered: Vec<String> = sqlx::query_scalar("SELECT id FROM spaces ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(registered, [SPACE_WORK_ULID]);
+    assert_eq!(live_space_names(&pool).await, ["Work"]);
+    mat.shutdown();
+}
+
+async fn insert_orphan_tag(pool: &SqlitePool, id: &str) {
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+         VALUES (?, 'tag', 'stray', NULL, 1)",
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// With Personal deleted, a page and a tag that arrive without a space go to
+/// the first live space, which is also the one MCP offers as the default.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_with_no_space_goes_to_the_first_live_space_when_personal_is_deleted() {
+    const PAGE: &str = "01JABCD0000000000000000001";
+    const TAG: &str = "01JABCD0000000000000000002";
+    let (pool, mat, _dir) = launched(DEV).await;
+    crate::commands::delete_block_inner(&pool, DEV, &mat, personal())
+        .await
+        .unwrap();
+    insert_page(&pool, PAGE, "Stray").await;
+    insert_orphan_tag(&pool, TAG).await;
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    for id in [PAGE, TAG] {
+        assert_eq!(
+            space_property(&pool, id).await.as_deref(),
+            Some(SPACE_WORK_ULID),
+            "{id} goes to Work, the first live space"
+        );
+    }
+    let offered: Vec<(String, bool)> = crate::commands::list_spaces_registry_inner(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.name, s.is_default))
+        .collect();
+    assert_eq!(offered, [("Work".to_owned(), true)]);
+    mat.shutdown();
+}
+
+/// With no live space, a launch places nothing and still succeeds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_launch_with_no_live_space_places_nothing() {
+    const PAGE: &str = "01JABCD0000000000000000001";
+    const TAG: &str = "01JABCD0000000000000000002";
+    let (pool, mat, _dir) = launched(DEV).await;
+    for space in [SPACE_PERSONAL_ULID, SPACE_WORK_ULID] {
+        crate::commands::delete_block_inner(&pool, DEV, &mat, BlockId::from_trusted(space))
+            .await
+            .unwrap();
+    }
+    insert_page(&pool, PAGE, "Stray").await;
+    insert_orphan_tag(&pool, TAG).await;
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    assert_eq!(live_space_names(&pool).await, Vec::<String>::new());
+    for id in [PAGE, TAG] {
+        assert_eq!(space_property(&pool, id).await, None, "{id} is left alone");
+    }
+    mat.shutdown();
+}
+
+/// An older build's launch brought a deleted Personal back in SQL only. The
+/// user sees it live and may have put pages in it, so the launch restores it
+/// in its doc, once, and it reaches a peer live with its page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_seeded_space_an_older_build_brought_back_is_restored_in_its_doc() {
+    let (pool_a, mat_a, _dir_a) = launched("device-A").await;
+    crate::commands::delete_block_inner(&pool_a, "device-A", &mat_a, personal())
+        .await
+        .unwrap();
+    // What the older launch left: the row live again, the doc's block deleted.
+    sqlx::query("UPDATE blocks SET deleted_at = NULL WHERE id = ?")
+        .bind(SPACE_PERSONAL_ULID)
+        .execute(&pool_a)
+        .await
+        .unwrap();
+    let page = crate::commands::create_page_in_space_inner(
+        &pool_a,
+        "device-A",
+        &mat_a,
+        None,
+        "Kept".into(),
+        SPACE_PERSONAL_ULID.to_owned(),
+    )
+    .await
+    .unwrap();
+    mat_a.flush_background().await.unwrap();
+
+    for launch in 1..=2 {
+        super::bootstrap::bootstrap_spaces(&pool_a, "device-A", &mat_a)
+            .await
+            .unwrap();
+        assert_eq!(
+            doc_deleted_at(&mat_a, "device-A", &personal(), SPACE_PERSONAL_ULID),
+            Some(None),
+            "launch {launch}: Personal is live in its doc"
+        );
+        assert_eq!(
+            op_count(&pool_a, Some("restore_block")).await,
+            1,
+            "launch {launch}: restored once"
+        );
+    }
+    assert_eq!(deleted_at_of(&pool_a, SPACE_PERSONAL_ULID).await, None);
+    mat_a.flush_background().await.unwrap();
+
+    let (pool_b, mat_b, _dir_b) = launched("device-B").await;
+    sync_space(
+        (&pool_a, &mat_a, "device-A"),
+        SPACE_PERSONAL_ULID,
+        (&pool_b, &mat_b, "device-B"),
+    )
+    .await;
+    assert_eq!(deleted_at_of(&pool_b, SPACE_PERSONAL_ULID).await, None);
+    assert_eq!(
+        space_property(&pool_b, page.as_str()).await.as_deref(),
+        Some(SPACE_PERSONAL_ULID),
+        "the page reaches the peer in Personal"
+    );
+    mat_a.shutdown();
+    mat_b.shutdown();
+}
+
+/// A fresh device seeds its own Personal, then syncs with one that deleted
+/// Personal: the delete reaches it and sticks across its next launch, and
+/// syncing back does not bring Personal back on the first device.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_seeded_space_stays_deleted_on_a_fresh_device_that_syncs_with_it() {
+    let (pool_a, mat_a, _dir_a) = launched("device-A").await;
+    crate::commands::delete_block_inner(&pool_a, "device-A", &mat_a, personal())
+        .await
+        .unwrap();
+    mat_a.flush_background().await.unwrap();
+    let a = (&pool_a, &mat_a, "device-A");
+
+    let (pool_b, mat_b, _dir_b) = launched("device-B").await;
+    let b = (&pool_b, &mat_b, "device-B");
+    assert_eq!(live_space_names(&pool_b).await, ["Personal", "Work"]);
+    sync_space(a, SPACE_PERSONAL_ULID, b).await;
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
+        .await
+        .unwrap();
+    assert_eq!(
+        live_space_names(&pool_b).await,
+        ["Work"],
+        "the delete reaches the fresh device and survives its next launch"
+    );
+
+    mat_b.flush_background().await.unwrap();
+    sync_space(b, SPACE_PERSONAL_ULID, a).await;
+    super::bootstrap::bootstrap_spaces(&pool_a, "device-A", &mat_a)
+        .await
+        .unwrap();
+    assert_eq!(live_space_names(&pool_a).await, ["Work"]);
+    for (mat, device) in [(&mat_a, "device-A"), (&mat_b, "device-B")] {
+        assert!(
+            matches!(
+                doc_deleted_at(mat, device, &personal(), SPACE_PERSONAL_ULID),
+                Some(Some(_))
+            ),
+            "{device}: Personal is deleted in its doc"
+        );
+    }
+    mat_a.shutdown();
+    mat_b.shutdown();
+}
+
+/// A vault that lost every space to a purge holds none, like a new one, and
+/// gets Personal and Work again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_vault_that_lost_every_space_gets_personal_and_work_again() {
+    let (pool, mat, _dir) = launched(DEV).await;
+    for space in [SPACE_PERSONAL_ULID, SPACE_WORK_ULID] {
+        let space = BlockId::from_trusted(space);
+        crate::commands::delete_block_inner(&pool, DEV, &mat, space.clone())
+            .await
+            .unwrap();
+        crate::commands::purge_block_inner(&pool, DEV, &mat, space)
+            .await
+            .unwrap();
+    }
+    mat.flush_background().await.unwrap();
+    assert_eq!(count_rows(&pool, "spaces").await, 0);
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    assert_eq!(live_space_names(&pool).await, ["Personal", "Work"]);
+    mat.shutdown();
+}
+
+/// A seeded space deleted before it had a block in its doc gets none at
+/// launch: the genesis block is live, and would say the space is too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_seeded_space_deleted_before_it_had_a_doc_gets_no_live_block() {
+    let (pool, _dir) = test_pool().await;
+    for (id, name, deleted_at) in [
+        (SPACE_PERSONAL_ULID, "Personal", Some(1_i64)),
+        (SPACE_WORK_ULID, "Work", None),
+    ] {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, deleted_at) \
+             VALUES (?1, 'page', ?2, NULL, 1, ?1, ?3)",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(deleted_at)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'is_space', 'true')",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let mat = crate::materializer::Materializer::new(pool.clone());
+
+    super::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        doc_deleted_at(&mat, DEV, &personal(), SPACE_PERSONAL_ULID),
+        None,
+        "the deleted space's doc gets no block"
+    );
+    assert_eq!(
+        doc_deleted_at(
+            &mat,
+            DEV,
+            &BlockId::from_trusted(SPACE_WORK_ULID),
+            SPACE_WORK_ULID
+        ),
+        Some(None),
+        "the live one's does"
+    );
+    mat.shutdown();
 }
