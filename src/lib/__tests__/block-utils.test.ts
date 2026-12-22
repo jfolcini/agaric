@@ -15,6 +15,7 @@ import { MAX_MARKER_INDENT, TASK_ITEM_RE } from '@/editor/markdown-parse/vocab'
 import {
   INTERNAL_PROPERTY_KEYS,
   isInternalPropertyKey,
+  isListedPropertyKey,
   isSortablePropertyType,
   processCheckboxSyntax,
 } from '@/lib/block-utils'
@@ -172,6 +173,21 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
     expect(isInternalPropertyKey('canvas_edge_01J7214CANVASTARGET000000001')).toBe(true)
     expect(
       ['canvas_edge', 'canvas_edges', 'canvasx', 'my_canvas_edge_X'].filter(isInternalPropertyKey),
+    ).toEqual([])
+  })
+})
+
+describe('isListedPropertyKey', () => {
+  it("lists a user's keys and the repeat rule and dates a task's rows show", () => {
+    const listed = ['effort', 'repeat', 'repeat-seq', 'repeat-origin', 'created_at', 'completed_at']
+    expect(listed.filter(isListedPropertyKey)).toEqual(listed)
+  })
+
+  it('leaves out the keys the app keeps for itself', () => {
+    expect(
+      ['bookmark', 'listStyle', 'canvas_edge_01J7214CANVASTARGET000000001'].filter(
+        isListedPropertyKey,
+      ),
     ).toEqual([])
   })
 })

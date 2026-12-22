@@ -71,6 +71,23 @@ export function isInternalPropertyKey(key: string): boolean {
   return INTERNAL_PROPERTY_KEY_SET.has(key) || key.startsWith(CANVAS_EDGE_KEY_PREFIX)
 }
 
+/** The internal keys a task's rule and dates sit under, which its property rows edit or show. */
+const LISTED_INTERNAL_KEYS: ReadonlySet<string> = new Set([
+  'repeat',
+  'repeat-seq',
+  'repeat-origin',
+  'created_at',
+  'completed_at',
+])
+
+/**
+ * Whether a list of the properties a block holds (the Block properties drawer,
+ * a page's Properties) shows and counts this key.
+ */
+export function isListedPropertyKey(key: string): boolean {
+  return LISTED_INTERNAL_KEYS.has(key) || !isInternalPropertyKey(key)
+}
+
 /**
  * Whether a property of this definition type has an order worth sorting by,
  * the one rule every sort control applies to the user's properties. `number`,

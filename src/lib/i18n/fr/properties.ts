@@ -526,7 +526,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Colonnes issues des résultats',
   'filter.dimension.status.description':
     'État de la tâche dans son cycle — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Niveau de priorité — de A (la plus haute) à C',
+  'filter.dimension.priority.description': 'Niveau de priorité — de 1 (la plus haute) à 3',
   'filter.dimension.dueDate.description': 'Date d’échéance ferme — en retard si elle est passée',
   'filter.dimension.scheduledDate.description':
     'Début planifié indicatif — pas en retard s’il est passé',
@@ -536,7 +536,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.tag.description': 'Trouve les blocs portant une étiquette (#tag) précise',
   'filter.dimension.property.description': 'Trouve une paire clé/valeur de propriété personnalisée',
 
-  'property.suggestedFrom': 'de #{{tag}}',
+  'property.suggestedFrom': 'De #{{tag}}',
   'tagProperties.title': 'Propriétés des blocs étiquetés',
   'tagProperties.description':
     'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette.',

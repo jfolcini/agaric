@@ -3,7 +3,7 @@
  * page title text without a [[link]], grouped by source page.
  *
  * Collapsed by default. Each block result has a `t('unlinkedRefs.linkIt')` button that
- * converts the first plain-text mention into a [[pageId]] link.
+ * converts the first plain-text mention into a link that reads as the mention did.
  */
 
 import type { InfiniteData } from '@tanstack/react-query'
@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionCount } from '@/components/ui/section-count'
 import { Spinner } from '@/components/ui/spinner'
+import { blockLinkToken, storableLinkLabel } from '@/editor/markdown-common'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
@@ -108,6 +109,9 @@ function buildBoundaryRegex(term: string): RegExp {
  */
 const STORED_LINK_RE = /\[\[[0-9A-Z]{26}(?:\\?\|[^\]\n]*)?\]\]/g
 
+/** A table row starts with `|`, after a quote's marks or a list item's indent. */
+const TABLE_ROW_START_RE = /^[\s>]*\|/
+
 /**
  * The first whole-word mention of `term` in `content` that is not inside a
  * stored link: a title inside another link's label is FTS text, so
@@ -122,6 +126,23 @@ function firstMentionOutsideLinks(content: string, term: string): RegExpExecArra
     if (!links.some(([start, end]) => m.index >= start && m.index < end)) return m
   }
   return null
+}
+
+/**
+ * `content` with `mention` a link to page `id`. Words that differ from the
+ * page's title (its case, an alias) stay as the link's text; a table cell
+ * takes that link's `|` escaped, or it would end the cell.
+ */
+function linkMention(content: string, mention: RegExpExecArray, id: string, title: string): string {
+  const words = mention[0]
+  const link = blockLinkToken(id, words === title ? undefined : storableLinkLabel(words))
+  const before = content.slice(0, mention.index)
+  const line = before.slice(before.lastIndexOf('\n') + 1)
+  return (
+    before +
+    (TABLE_ROW_START_RE.test(line) ? link.replace('|', '\\|') : link) +
+    content.slice(mention.index + words.length)
+  )
 }
 
 /** Reports once it nears the viewport. */
@@ -284,8 +305,7 @@ export function UnlinkedReferences({
       for (const term of candidates) {
         const mention = firstMentionOutsideLinks(content, term)
         if (mention) {
-          const end = mention.index + mention[0].length
-          newContent = `${content.slice(0, mention.index)}[[${pageId}]]${content.slice(end)}`
+          newContent = linkMention(content, mention, pageId, pageTitle)
           replaced = true
           break
         }

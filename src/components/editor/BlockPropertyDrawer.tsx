@@ -4,7 +4,7 @@
  *
  * Follows the HistorySheet pattern: a Sheet component controlled from BlockTree
  * state. Displays property rows with inline editing, deletion, and an
- * AddPropertyPopover for adding new properties from existing definitions.
+ * AddPropertyPopover for adding new properties, from existing definitions or new ones.
  *
  * Built-in block fields (due_date, scheduled_date) are shown as read-only
  * summary rows at the top, sourced from the block store for reactivity.
@@ -34,10 +34,11 @@ import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
 import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
+import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { announce } from '@/lib/announcer'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
+import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isUnfit, valueForm } from '@/lib/property-fit'
@@ -50,6 +51,8 @@ import {
 import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+
+const NO_DEFINITIONS: PropertyDefinition[] = []
 
 export interface BlockPropertyDrawerProps {
   blockId: string | null
@@ -64,9 +67,15 @@ export function BlockPropertyDrawer({
 }: BlockPropertyDrawerProps): React.ReactElement {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
-  const [loading, setLoading] = useState(true)
+  const [propertiesLoading, setPropertiesLoading] = useState(true)
   const [properties, setProperties] = useState<PropertyRow[]>([])
-  const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
+  // The block is in the active space, whose definitions apply.
+  const {
+    data: definitions = NO_DEFINITIONS,
+    error: defsError,
+    isPending: defsPending,
+  } = useSpacePropertyDefList(open)
+  const loading = propertiesLoading || defsPending
   // Keys of properties added but not yet persisted (`opensDraftRow`).
   // Such properties have no valid empty value (the real backend rejects it),
   // so we render a local DRAFT row for value entry and only write on the first
@@ -75,7 +84,7 @@ export function BlockPropertyDrawer({
   // or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
   const { setDueDate: setDueDateCmd, setScheduledDate: setScheduledDateCmd } = useBlockReschedule()
-  const { getProperties, listPropertyDefs, setProperty } = useBlockPropertyIpc()
+  const { getProperties, setProperty } = useBlockPropertyIpc()
   // Keys the block's tags offer it, shown as empty rows.
   const suggestions = useSuggestedProperties(open ? blockId : null)
 
@@ -90,46 +99,33 @@ export function BlockPropertyDrawer({
   const dueDate = block?.due_date ?? null
   const scheduledDate = block?.scheduled_date ?? null
 
-  // Load properties + definitions when blockId changes or drawer opens
+  // Load properties when blockId changes or drawer opens
   useEffect(() => {
     if (!blockId || !open) return
-    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the properties/definitions IPC this effect starts for the new `blockId`; loading tracks that request, not props; see #4407
-    setLoading(true)
+    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the properties IPC this effect starts for the new `blockId`; loading tracks that request, not props; see #4407
+    setPropertiesLoading(true)
     // Drop any unsaved draft rows from a previous block/session so they can't
     // leak into this block's drawer (drafts are transient, never persisted).
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
-    // `listPropertyDefs` is paginated. The drawer is single-page-by-design —
-    // it shows the property-defs vocabulary picker, which fits well under one page.
-    // Use `Promise.allSettled` so a single rejection does not fail the
-    // whole load. Each fetch reports its own failure via `reportIpcError`, and
-    // the failed slice falls back to an empty array so the user still sees the
-    // half that loaded.
-    void Promise.allSettled([getProperties(blockId), listPropertyDefs()]).then(
-      ([propsResult, defsResult]) => {
-        if (propsResult.status === 'fulfilled') {
-          const props = propsResult.value
-          setProperties(Array.isArray(props) ? props : [])
-        } else {
-          reportIpcError('BlockPropertyDrawer', 'property.loadFailed', propsResult.reason, t, {
-            blockId: blockId ?? '',
-            fetch: 'getProperties',
-          })
-          setProperties([])
-        }
-        if (defsResult.status === 'fulfilled') {
-          const defsPage = defsResult.value
-          setDefinitions(Array.isArray(defsPage?.items) ? defsPage.items : [])
-        } else {
-          reportIpcError('BlockPropertyDrawer', 'property.loadFailed', defsResult.reason, t, {
-            blockId: blockId ?? '',
-            fetch: 'listPropertyDefs',
-          })
-          setDefinitions([])
-        }
-        setLoading(false)
-      },
-    )
-  }, [blockId, open, t, getProperties, listPropertyDefs])
+    void getProperties(blockId)
+      .then((props) => setProperties(Array.isArray(props) ? props : []))
+      .catch((err: unknown) => {
+        reportIpcError('BlockPropertyDrawer', 'property.loadFailed', err, t, {
+          blockId,
+          fetch: 'getProperties',
+        })
+        setProperties([])
+      })
+      .finally(() => setPropertiesLoading(false))
+  }, [blockId, open, t, getProperties])
+
+  useEffect(() => {
+    if (!defsError) return
+    reportIpcError('BlockPropertyDrawer', 'property.loadFailed', defsError, t, {
+      blockId: blockId ?? '',
+      fetch: 'listPropertyDefs',
+    })
+  }, [defsError, blockId, t])
 
   // Save / delete via shared hook
   const { handleSave, handleDelete } = usePropertySave({
@@ -230,7 +226,8 @@ export function BlockPropertyDrawer({
   // Add property from definition
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
-      if (!blockId) return
+      // A key the block holds keeps its value: creating it again answers its definition.
+      if (!blockId || properties.some((p) => p.key === def.key)) return
       // `opensDraftRow` names the definitions with no valid empty
       // initializer: the backend rejects an empty `value_text`, a ref with no
       // target, for select any value outside the definition's options, and
@@ -281,7 +278,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, setProperty, getProperties],
+    [blockId, properties, t, setProperty, getProperties],
   )
 
   const forgetDraft = useCallback((key: string) => {
@@ -341,6 +338,8 @@ export function BlockPropertyDrawer({
       !isInternalPropertyKey(d.key),
   )
 
+  const listed = properties.filter((p) => isListedPropertyKey(p.key))
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* As wide as Block history (`HistorySheet`): the two block sheets open from the same
@@ -360,7 +359,7 @@ export function BlockPropertyDrawer({
               <BuiltinDateFields
                 dueDate={dueDate}
                 scheduledDate={scheduledDate}
-                hasCustomProperties={properties.length > 0}
+                hasCustomProperties={listed.length > 0}
                 onSaveDate={(field, value) => void handleSaveBuiltinDate(field, value)}
                 onClearDate={(field) => void handleClearBuiltinDate(field)}
               />
@@ -373,10 +372,10 @@ export function BlockPropertyDrawer({
                 aria-label={t('properties.loadingPropertiesTitle')}
                 data-testid="block-property-drawer-loading"
               />
-            ) : properties.length === 0 && !hasBuiltinDates && suggestions.length === 0 ? (
+            ) : listed.length === 0 && !hasBuiltinDates && suggestions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('property.noProperties')}</p>
             ) : (
-              properties.map((prop) => {
+              listed.map((prop) => {
                 const propType = getType(prop.key)
                 const def = definitions.find((d) => d.key === prop.key)
                 // A ref's page picker, a boolean's checkbox, a datetime's date and time

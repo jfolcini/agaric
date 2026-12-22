@@ -56,6 +56,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { BlockPropertyDrawer } from '@/components/editor/BlockPropertyDrawer'
 import { PropertyField } from '@/components/properties/PropertyField'
+import { invalidateDomains } from '@/hooks/derived-caches'
 
 let pageStore: StoreApi<PageBlockState>
 
@@ -1361,6 +1362,78 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
+  describe('a property with a new name, against the real mock', () => {
+    const blockId = SEED_IDS.BLOCK_GS_1
+
+    beforeEach(() => {
+      seedBlocks()
+      mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    })
+
+    async function createNumber(user: ReturnType<typeof userEvent.setup>, key: string) {
+      renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Add property' })).toBeEnabled(),
+      )
+      await user.click(screen.getByRole('button', { name: 'Add property' }))
+      await user.type(await screen.findByLabelText(t('pageProperty.searchLabel')), key)
+      await user.click(
+        await screen.findByRole('button', {
+          name: new RegExp(`^${t('pageProperty.createButton', { name: key })}`),
+        }),
+      )
+      await user.selectOptions(screen.getByLabelText(t('pageProperty.valueTypeLabel')), 'number')
+      await user.click(
+        screen.getByRole('button', { name: t('pageProperty.createDefinitionButton') }),
+      )
+    }
+
+    it('is declared, and its row saves as the type picked', async () => {
+      const user = userEvent.setup()
+      await createNumber(user, 'mileage')
+
+      const field = await screen.findByTestId('property-value-input-mileage')
+      expect(spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).get('mileage')).toMatchObject({
+        value_type: 'number',
+      })
+      await user.clear(field)
+      await user.type(field, '42{Enter}')
+      await waitFor(() => expect(properties.get(blockId)?.get('mileage')?.['value_num']).toBe(42))
+    })
+
+    it('keeps the value of a key the block holds', async () => {
+      const user = userEvent.setup()
+      const space = SEED_IDS.SPACE_PERSONAL
+      await dispatch('create_property_def', {
+        spaceId: space,
+        key: 'mileage',
+        valueType: 'number',
+        options: null,
+        multiple: null,
+        description: null,
+      })
+      await dispatch('set_property', { blockId, key: 'mileage', value: { value_num: 42 } })
+      await createNumber(user, 'mileage')
+
+      await waitFor(() =>
+        expect(screen.queryByLabelText(t('pageProperty.searchLabel'))).not.toBeInTheDocument(),
+      )
+      expect(properties.get(blockId)?.get('mileage')?.['value_num']).toBe(42)
+    })
+
+    it('shows none of the keys the app keeps, and says there are no properties', async () => {
+      await dispatch('set_property', {
+        blockId,
+        key: 'listStyle',
+        value: { value_text: 'bullet' },
+      })
+      renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+
+      expect(await screen.findByText(t('property.noProperties'))).toBeInTheDocument()
+      expect(screen.queryByText('listStyle')).not.toBeInTheDocument()
+    })
+  })
+
   it('does not crash when reloading properties after ref save fails', async () => {
     const props = [makeProp('linked_page', { value_ref: null })]
     const defs = [makeDef('linked_page', 'ref')]
@@ -1863,6 +1936,22 @@ describe('BlockPropertyDrawer offers the user-set built-ins', () => {
         key: 'tag_properties',
         value: { value_list: ['isbn'] },
       })
+    })
+
+    // The tag of `#work` typed just before is indexed after its text is saved,
+    // and the change feed reports the edit once it is.
+    it('offers the keys of a tag indexed while it is open', async () => {
+      const untagged = SEED_IDS.BLOCK_GS_1
+      renderWithProvider(<BlockPropertyDrawer blockId={untagged} open onOpenChange={vi.fn()} />)
+      expect(await screen.findByText(t('property.noProperties'))).toBeInTheDocument()
+
+      await dispatch('edit_block', { blockId: untagged, toText: `Read #[${SEED_IDS.TAG_WORK}]` })
+      invalidateDomains(['structure'])
+
+      expect(
+        await screen.findByText(t('property.suggestedFrom', { tag: 'work' })),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(t('property.noProperties'))).not.toBeInTheDocument()
     })
 
     it('offers the key from its tag and writes it once filled', async () => {

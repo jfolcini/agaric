@@ -26,9 +26,8 @@ import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
+import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
-import { notify } from '@/lib/notify'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import {
   buildInitParams,
@@ -210,10 +209,7 @@ export function PagePropertyTable({
   // target, for select any value outside the definition's options, and
   // anything but a list under a list definition). Add a local draft row
   // for value entry instead of persisting an invalid placeholder; it writes on
-  // the first non-empty save (see `doSaveProperty`). Shared by both
-  // `handleAddFromDef` (existing def) and `handleCreateDef` (brand-new
-  // def) since both land on the same "just-added property with no
-  // value yet" state.
+  // the first non-empty save (see `doSaveProperty`).
   const addDraftRow = useCallback((def: PropertyDefinition) => {
     setDraftKeys((prev) => {
       if (prev.has(def.key)) return prev
@@ -240,7 +236,9 @@ export function PagePropertyTable({
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
-      // Mirrors `BlockPropertyDrawer.handleAddFromDef`.
+      // Mirrors `BlockPropertyDrawer.handleAddFromDef`. A key the page holds
+      // keeps its value: creating it again answers its definition.
+      if (properties.some((p) => p.key === def.key)) return
       if (opensDraftRow(def)) {
         addDraftRow(def)
         return
@@ -260,67 +258,13 @@ export function PagePropertyTable({
         const updated = unwrap(await commands.getProperties(pageId))
         setProperties(updated)
       } catch (err) {
-        logger.warn('PagePropertyTable', 'add property failed', { pageId }, err)
-        notify.error(t('pageProperty.addFailed'))
-      }
-    },
-    [pageId, t, addDraftRow],
-  )
-
-  const handleCreateDef = useCallback(
-    async (key: string, valueType: string, options: string | null, multiple: boolean) => {
-      if (spaceId === null) return
-      try {
-        const newDef = unwrap(
-          await commands.createPropertyDef(
-            spaceId,
-            key,
-            valueType,
-            options,
-            multiple ? true : null,
-            null,
-          ),
-        )
-        updateDefinitions((prev) => [...prev, newDef])
-        // Same rationale as `handleAddFromDef`: a brand-new def
-        // `opensDraftRow` names has no valid empty initializer, so add a
-        // draft row instead of init-persisting an empty value.
-        if (opensDraftRow(newDef)) {
-          addDraftRow(newDef)
-          return
-        }
-        const params = buildInitParams(pageId, newDef)
-        if (params) {
-          unwrap(
-            await commands.setProperty(params.blockId, params.key, {
-              value_text: params.valueText ?? null,
-              value_num: params.valueNum ?? null,
-              value_date: params.valueDate ?? null,
-              value_ref: params.valueRef ?? null,
-              value_bool: params.valueBool ?? null,
-            }),
-          )
-          const updated = unwrap(await commands.getProperties(pageId))
-          setProperties(updated)
-        }
-      } catch (err: unknown) {
-        // This intended to surface the backend's own reason, and
-        // could not: `unwrap` throws the deserialized `AppError` OBJECT, so
-        // `err instanceof Error` is false for exactly the IPC rejections
-        // whose message matters and every one of them fell through to the
-        // generic toast. It matters more now that `create_property_def`
-        // refuses to declare a type over a key whose existing values
-        // contradict it — the refusal names the key, the count and the
-        // stored shapes. Shared helper so this and the Settings → Properties
-        // call site cannot drift; it also adds the structured log line this
-        // branch never had.
-        reportIpcErrorWithReason('PagePropertyTable', 'property.createDefFailed', err, t, {
+        reportIpcErrorWithReason('PagePropertyTable', 'pageProperty.addFailed', err, t, {
           pageId,
-          key,
+          key: def.key,
         })
       }
     },
-    [pageId, spaceId, t, addDraftRow, updateDefinitions],
+    [pageId, t, addDraftRow, properties],
   )
 
   // Definitions available for the add-property popover:
@@ -370,33 +314,35 @@ export function PagePropertyTable({
               )}
 
               {!loading &&
-                properties.map((prop) => {
-                  const def = findDef(prop.key)
-                  const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                  return (
-                    <PropertyRowEditor
-                      key={prop.key}
-                      blockId={pageId}
-                      prop={prop}
-                      def={def}
-                      onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
-                      forceSaveOnBlur={draftKeys.has(prop.key)}
-                      onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
-                      onDefUpdated={(updatedDef) => {
-                        updateDefinitions((prev) =>
-                          prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
-                        )
-                      }}
-                      onRefSaved={() =>
-                        void (async () => {
-                          forgetDraft(prop.key)
-                          const updated = unwrap(await commands.getProperties(pageId))
-                          setProperties(updated)
-                        })()
-                      }
-                    />
-                  )
-                })}
+                properties
+                  .filter((p) => isListedPropertyKey(p.key))
+                  .map((prop) => {
+                    const def = findDef(prop.key)
+                    const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                    return (
+                      <PropertyRowEditor
+                        key={prop.key}
+                        blockId={pageId}
+                        prop={prop}
+                        def={def}
+                        onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
+                        forceSaveOnBlur={draftKeys.has(prop.key)}
+                        onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
+                        onDefUpdated={(updatedDef) => {
+                          updateDefinitions((prev) =>
+                            prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
+                          )
+                        }}
+                        onRefSaved={() =>
+                          void (async () => {
+                            forgetDraft(prop.key)
+                            const updated = unwrap(await commands.getProperties(pageId))
+                            setProperties(updated)
+                          })()
+                        }
+                      />
+                    )
+                  })}
 
               {!loading && (
                 <SuggestedPropertyRows
@@ -423,12 +369,7 @@ export function PagePropertyTable({
               )}
 
               {!loading && (
-                <AddPropertyPopover
-                  definitions={availableDefs}
-                  onAdd={handleAddFromDef}
-                  supportCreateDef
-                  onCreateDef={handleCreateDef}
-                />
+                <AddPropertyPopover definitions={availableDefs} onAdd={handleAddFromDef} />
               )}
             </div>
           </Body>

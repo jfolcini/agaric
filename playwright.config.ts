@@ -239,6 +239,7 @@ const REAL_BACKEND_SPECS = [
   'trashed-page-recents.spec.ts',
   'typed-anchor-links-6033.spec.ts',
   'typed-metadata-one-leave.spec.ts',
+  'typed-tag-suggestions.spec.ts',
   'typing-popups-stay-still.spec.ts',
   'undo-redo-blocks.spec.ts',
   'unlinked-references.spec.ts',

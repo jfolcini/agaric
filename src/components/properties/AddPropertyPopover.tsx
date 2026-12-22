@@ -1,9 +1,6 @@
 /**
  * AddPropertyPopover — shared popover for adding a property from
- * existing definitions, with optional "create new definition" flow.
- *
- * Used by both PagePropertyTable (with `supportCreateDef`) and
- * BlockPropertyDrawer (without).
+ * existing definitions, or from one it creates in the active space.
  */
 
 import { Plus } from 'lucide-react'
@@ -26,29 +23,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { commands } from '@/lib/bindings'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
+import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
+import { queryClient } from '@/lib/query-client'
+import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { useSpaceStore } from '@/stores/space'
 
 export interface AddPropertyPopoverProps {
   /** Definitions to show in the picker. Already filtered by the parent. */
   definitions: PropertyDefinition[]
-  /** Called when the user picks an existing definition. */
-  onAdd: (def: PropertyDefinition) => void | Promise<void>
-  /** When true, show the "Create new definition" flow. */
-  supportCreateDef?: boolean
   /**
-   * Called when a new definition is created via the create flow. `options` is
-   * the select's options JSON, `null` for every other type; `multiple` that the
-   * key holds a list of `valueType` items.
+   * Called with the definition the user picks, or the one they just created.
+   * Creating answers a key the space already declares with its definition, so
+   * this can name a key the caller holds and left out of `definitions`.
    */
-  onCreateDef?: (
-    key: string,
-    valueType: string,
-    options: string | null,
-    multiple: boolean,
-  ) => void | Promise<void>
+  onAdd: (def: PropertyDefinition) => void | Promise<void>
   /** Controlled open state (optional). */
   open?: boolean
   /** Controlled open-change handler (optional). */
@@ -62,14 +56,14 @@ export interface AddPropertyPopoverProps {
 export function AddPropertyPopover({
   definitions,
   onAdd,
-  supportCreateDef,
-  onCreateDef,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   disabled,
   disabledTooltip,
 }: AddPropertyPopoverProps) {
   const { t } = useTranslation()
+  // What it adds to is in the active space, whose definitions apply.
+  const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const [internalOpen, setInternalOpen] = useState(false)
   const [defSearch, setDefSearch] = useState('')
   const [creatingDef, setCreatingDef] = useState(false)
@@ -116,15 +110,36 @@ export function AddPropertyPopover({
 
   const handleCreateDef = useCallback(async () => {
     const key = defSearch.trim()
-    if (!key || !onCreateDef) return
-    await onCreateDef(key, newDefType, newDefOptionsJson, newDefMultiple)
+    if (!key || spaceId === null) return
+    try {
+      const def = unwrap(
+        await commands.createPropertyDef(
+          spaceId,
+          key,
+          newDefType,
+          newDefOptionsJson,
+          newDefMultiple ? true : null,
+          null,
+        ),
+      )
+      // The new row edits as its type before the change feed re-reads the list.
+      queryClient.setQueryData<PropertyDefinition[]>(
+        propertyDefsQueryKey(spaceId),
+        (prev) => prev && [...prev.filter((d) => d.key !== def.key), def],
+      )
+      await onAdd(def)
+    } catch (err) {
+      // The refusal names what is in the way, such as values already held
+      // under the key that the type would contradict.
+      reportIpcErrorWithReason('AddPropertyPopover', 'property.createDefFailed', err, t, { key })
+    }
     setPopoverOpen(false)
     setDefSearch('')
     setCreatingDef(false)
     setNewDefType('text')
     setNewDefOptions('')
     setNewDefSeveral(false)
-  }, [defSearch, newDefType, newDefOptionsJson, newDefMultiple, onCreateDef, setPopoverOpen])
+  }, [defSearch, newDefType, newDefOptionsJson, newDefMultiple, spaceId, onAdd, t, setPopoverOpen])
 
   const triggerButton = (
     <Button
@@ -184,7 +199,7 @@ export function AddPropertyPopover({
 
       {/* "Create new definition" prompt —  sub-fix 7: surface the
           default value type so users know what they get when clicking. */}
-      {supportCreateDef && defSearch.trim() && !searchMatchesExistingDef && !creatingDef && (
+      {defSearch.trim() && !searchMatchesExistingDef && !creatingDef && (
         <Button
           variant="ghost"
           size="sm"

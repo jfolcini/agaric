@@ -1,15 +1,17 @@
 /**
- * The empty rows a block's tags offer it: labelled with the tag they
+ * The empty rows a block's tags offer it: grouped under the tag they
  * come from, edited in the key's definition type (text when undeclared),
  * saving only a filled value, and hidden by their remove button. A key the
  * block shows a row for already is not offered.
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import { SuggestedPropertyRows } from '@/components/properties/SuggestedPropertyRows'
 import type { PropertyDefinition, SuggestedProperty } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -17,10 +19,16 @@ import { t } from '@/lib/i18n'
 const SUGGESTIONS: SuggestedProperty[] = [
   { key: 'isbn', tag_id: 'TAG1', tag_name: 'book' },
   { key: 'pages', tag_id: 'TAG2', tag_name: 'book/novel' },
+  { key: 'genre', tag_id: 'TAG2', tag_name: 'book/novel' },
 ]
-const DEFS: PropertyDefinition[] = [
-  { key: 'pages', value_type: 'number', options: null, created_at: '', builtin: false },
-]
+const PAGES_DEF: PropertyDefinition = {
+  key: 'pages',
+  value_type: 'number',
+  options: null,
+  created_at: '',
+  builtin: false,
+}
+const DEFS = [PAGES_DEF]
 
 const onSave = vi.fn()
 const onWritten = vi.fn()
@@ -47,7 +55,7 @@ beforeEach(() => {
 })
 
 describe('SuggestedPropertyRows', () => {
-  it('labels each row with its tag and types it by its definition', () => {
+  it("heads each tag's rows once and types a row by its definition", () => {
     renderRows()
     expect(screen.getByText(t('property.suggestedFrom', { tag: 'book' }))).toBeInTheDocument()
     expect(screen.getByText(t('property.suggestedFrom', { tag: 'book/novel' }))).toBeInTheDocument()
@@ -76,6 +84,68 @@ describe('SuggestedPropertyRows', () => {
     )
     expect(screen.queryByTestId('suggested-property-isbn')).not.toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  // As both surfaces do: a saved key is shown by the surface, once its write returns.
+  function Surface({ write }: { write: Promise<void> }) {
+    const [held, setHeld] = useState<ReadonlySet<string>>(new Set())
+    return (
+      <>
+        <input aria-label="elsewhere" />
+        <SuggestedPropertyRows
+          blockId="BLOCK"
+          suggestions={SUGGESTIONS}
+          definitions={[
+            ...DEFS,
+            { ...PAGES_DEF, key: 'genre', value_type: 'text', multiple: true },
+          ]}
+          shownKeys={held}
+          onSave={(key) => void write.then(() => setHeld((prev) => new Set(prev).add(key)))}
+          onWritten={() => setHeld((prev) => new Set(prev).add('genre'))}
+        />
+      </>
+    )
+  }
+
+  it('gives the next field the focus a saved row held', async () => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    render(<Surface write={write.promise} />)
+    await user.type(input('isbn'), '978')
+    await user.tab()
+    // The row keeps the focus, on its remove button, until its value is stored.
+    expect(screen.getByTestId('suggested-property-isbn')).toContainElement(
+      document.activeElement as HTMLElement,
+    )
+    await act(async () => write.resolve())
+
+    expect(screen.queryByTestId('suggested-property-isbn')).not.toBeInTheDocument()
+    expect(input('pages')).toHaveFocus()
+  })
+
+  it('leaves the focus where the user took it while the value was stored', async () => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    render(<Surface write={write.promise} />)
+    await user.type(input('isbn'), '978')
+    await user.click(screen.getByLabelText('elsewhere'))
+    await act(async () => write.resolve())
+
+    expect(screen.queryByTestId('suggested-property-isbn')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('elsewhere')).toHaveFocus()
+  })
+
+  it('passes over a following row that left too', async () => {
+    const user = userEvent.setup()
+    const write = deferred<void>()
+    render(<Surface write={write.promise} />)
+    await user.type(input('pages'), '3')
+    await user.type(input('isbn'), '978')
+    await user.tab()
+    await act(async () => write.resolve())
+
+    expect(screen.queryByTestId('suggested-property-pages')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(t('property.addListItem', { key: 'genre' }))).toHaveFocus()
   })
 
   it('has no a11y violations', async () => {
