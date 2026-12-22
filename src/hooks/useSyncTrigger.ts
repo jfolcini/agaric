@@ -141,10 +141,6 @@ async function syncOnePeerWithToast(
       const onProgress = (update: SyncProgressUpdate) => {
         store.recordPeerProgress(peerId, update)
         if (update.kind === 'sync') {
-          if (update.state === 'in_progress') {
-            endSession('busy')
-            return
-          }
           const unanswered = useSyncStore.getState().state === 'syncing'
           // The terminal `error` follows the `sync:error` event of the same outcome
           // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel:
@@ -156,6 +152,7 @@ async function syncOnePeerWithToast(
           store.setOpsReceived(update.ops_received)
           store.setOpsSent(update.ops_sent)
           if (update.state === 'complete') endSession('complete')
+          if (update.state === 'in_progress') endSession('busy')
           if (update.state === 'error') endSession(unanswered ? 'failed' : 'reported')
         }
       }

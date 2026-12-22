@@ -497,13 +497,17 @@ describe('useSyncTrigger', () => {
       const { result, run, send } = await pressSync()
       await act(async () => {
         send(terminal('in_progress'))
-        await run
+        await vi.advanceTimersByTimeAsync(0)
       })
 
       expect(toast.info).toHaveBeenCalledWith(
         'Already syncing with Pixel 8',
         expect.objectContaining({ id: 'sync-peer-busy:PEER_PRESS_123' }),
       )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_100)
+        await run
+      })
       expect(toast.error).not.toHaveBeenCalled()
       // The running session has not finished, so nothing says it has.
       expect(toast.success).not.toHaveBeenCalled()

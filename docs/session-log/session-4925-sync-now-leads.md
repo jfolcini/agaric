@@ -33,7 +33,7 @@ With a pairing window open, the responder rejects an unknown key whose proof doe
 - `a_queued_sync_whose_dial_is_skipped_for_a_running_session_is_answered` (`just test-be -E 'test(…)'`): the channel's events, left `[]`, right `[("in_progress", peer)]`.
 - `a_cancel_during_the_snapshot_catch_up_ends_it_at_the_next_receive`: "a cancel at reset_required must end the catch-up's wait on the peer", the 15 s bound on a wait that would last `RECV_TIMEOUT`.
 - `only_a_proof_that_does_not_match_is_this_users_wrong_passphrase`: the responder's own events for a caller with no proof, left `["pairing passphrase proof required"]`, right `[]`.
-- `useSyncTrigger.test.ts`, "answers a queued press whose dial found the peer already syncing, and not as a failure": the press never ended. `sync.test.ts`, "shows no session for a dial skipped as already syncing": the peer kept an `ops` entry.
+- `useSyncTrigger.test.ts`, "answers a queued press whose dial found the peer already syncing, and not as a failure": the *Already syncing* toast was never raised; the press was still waiting. `sync.test.ts`, "shows no session for a dial skipped as already syncing": the peer kept an `ops` entry.
 - `e2e/sync-peer-progress.spec.ts`, "a syncing device row at 1440 px": with the pane open the progress text was 48 px tall where one line is under 24. The pane-closed arm pins the other side: with the row pushed out to `@7xl` the buttons sat under the text.
 
 ## Checks
