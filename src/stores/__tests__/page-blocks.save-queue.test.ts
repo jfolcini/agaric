@@ -8,11 +8,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock, holdInvoke } from '@/__tests__/helpers/invoke'
+import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { unsavedEdit } from '@/lib/unsaved-edits'
-import { createPageBlockStore } from '@/stores/page-blocks'
+import { createPageBlockStore, saveUnsavedEdits } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -518,5 +519,82 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect(await done).toBe(true)
     await above
     expect([shown(BLOCK), shown(NEW_ID)]).toEqual([text.slice(0, 5), `${text.slice(5)}!`])
+  })
+
+  for (const change of ['a reverted edit', 'a command’s text', 'a split'] as const) {
+    it(`typing that lands after a failed save is not unsaved when ${change} behind it fails`, async () => {
+      const refused = page.getState().edit(BLOCK, `${text} two`, { baseText: text })
+      await answer(0, 'failed')
+      await refused
+      const { edit, sendText, splitOff } = page.getState()
+      const typed = `${text} two three`
+      const lands = edit(BLOCK, typed, { baseText: `${text} two` })
+      const fails = {
+        'a reverted edit': () =>
+          edit(BLOCK, `[x] ${typed}`, { baseText: typed, revertOnFailure: true }),
+        'a command’s text': () => sendText(BLOCK, `# ${typed}`).then(null, () => false),
+        'a split': () => splitOff(BLOCK, text, ' two three', NEW_ID, { baseText: typed }),
+      }[change]()
+      await answer(1, 'stored')
+      await answer(2, 'failed')
+
+      expect(await Promise.all([lands, fails])).toEqual([true, false])
+      expect(unsavedEdit(BLOCK)).toBeUndefined()
+      await page.getState().load()
+      expect([shown(BLOCK), stored(BLOCK)]).toEqual([typed, typed])
+    })
+  }
+
+  it('a split that lands after a failed save keeps the cut text in one block', async () => {
+    const refused = page.getState().edit(BLOCK, `${text} two`, { baseText: text })
+    await answer(0, 'failed')
+    await refused
+    const split = page.getState().splitOff(BLOCK, text, 'two', NEW_ID, { baseText: `${text} two` })
+    const toggle = page
+      .getState()
+      .edit(BLOCK, `[x] ${text}`, { baseText: text, revertOnFailure: true })
+    await answer(1, 'stored')
+    await answer(2, 'failed')
+
+    expect(await Promise.all([split, toggle])).toEqual([true, false])
+    expect(unsavedEdit(BLOCK)).toBeUndefined()
+    await page.getState().load()
+    expect([shown(BLOCK), shown(NEW_ID)]).toEqual([text, 'two'])
+  })
+
+  for (const removal of ['a delete', 'a merge'] as const) {
+    it(`typing whose save fails stays unsaved when ${removal} of its block fails too`, async () => {
+      heldCommands.push('delete_block')
+      const told = vi.spyOn(notify, 'error')
+      const typed = `${nextText} two`
+      const edited = page.getState().edit(NEXT, typed, { baseText: nextText })
+      const removed =
+        removal === 'a delete'
+          ? page.getState().remove(NEXT)
+          : page.getState().mergeInto(NEXT, BLOCK, `${text}${typed}`, { baseText: text })
+      await answer(0, 'failed')
+      await edited
+      expect(told).toHaveBeenCalledExactlyOnceWith(t('error.saveFailed'))
+      await answer(1, 'failed')
+      await removed
+
+      expect(unsavedEdit(NEXT)).toEqual({ content: typed, base: nextText, shownBefore: nextText })
+      await page.getState().load()
+      expect(shown(NEXT)).toBe(typed)
+    })
+  }
+
+  it('an edit of no known base that fails behind another keeps the base of that one', async () => {
+    const first = page.getState().edit(BLOCK, `${text} two`, { baseText: text })
+    const second = page.getState().edit(BLOCK, `${text} two three`)
+    await answer(0, 'failed')
+    await answer(1, 'failed')
+    await Promise.all([first, second])
+    peerEdits(`Peer: ${text}`)
+    saveUnsavedEdits(SEED_IDS.PAGE_GETTING_STARTED, page)
+    await answer(2, 'stored')
+
+    await page.getState().whenEditsSettle(BLOCK)
+    expect(stored(BLOCK)).toBe(`Peer: ${text} two three`)
   })
 })

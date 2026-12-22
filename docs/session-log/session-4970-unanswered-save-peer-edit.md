@@ -24,6 +24,8 @@ The page store sends the saves of one block one at a time. A save made while ano
 - A save with none ahead of it starts from the unsaved text's base when the block has one. A save that waited starts from what the save before it left, which is that same base after a failure.
 - What a reverted edit puts back (the text shown before it) and what the list check compares with (the text last saved) are now two values: they differ once a failed save's text stays on screen.
 - Typed text whose save fails is marked unsaved even when a newer save is waiting behind it, without a toast. If the newer one lands, the mark goes; if it is a checkbox, a slash command or a merge and fails too, the typed text is what the block goes back to.
+- A save that lands always clears the mark, as one save goes out at a time and the mark can only be an older one's. It used to stay when newer text was in the block; if that text then failed and was taken back, leaving the page stored `one two three two`.
+- Typed text whose save fails is marked even when its block has just been deleted or merged away: that change may fail too and bring the block back.
 - A split that lands clears the mark before it may reload the page, which showed the whole unsaved text again, the part it had cut off included.
 - A slash command's write that lands clears the unsaved mark. Without that, a reload would show the older unsaved text over the command's.
 
@@ -55,3 +57,5 @@ Its second pass, over those fixes, found three smaller gaps, each fixed with a s
 - Already on `main`: typing on after a slash command and leaving the block, then having the command's write fail, put the text from before the command over the typing.
 
 3,600 random interleavings of the store's actions, run by the reviewer, never hung.
+
+A third pass, over the last fixes and the merge with #7629, found the two faults above about the mark, both also on `main`, and a base forgotten when an edit sent without one failed behind an edit that had one. Each has a store test that was red first.

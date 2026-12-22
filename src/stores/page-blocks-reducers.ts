@@ -275,12 +275,6 @@ export function createReducers({
     return turn
   }
 
-  /** `sent` reached the backend: nothing of `blockId` is unsaved, unless it holds newer text. */
-  function textLanded(blockId: string, sent: string): void {
-    const live = get().blocksById.get(blockId)?.content
-    if (live === undefined || live === sent) markSaved(blockId)
-  }
-
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
@@ -430,7 +424,7 @@ export function createReducers({
           commands.editBlock(blockId, content, base).then(unwrap),
         )
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
-        textLanded(blockId, content)
+        markSaved(blockId)
         adoptWrittenText(blockId, content, resp?.content)
         const cleared = await leaveListIfTextDid(blockId, before.lastSaved, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
@@ -445,22 +439,22 @@ export function createReducers({
         const live = get().blocksById.get(blockId)?.content
         // Not over newer text, which a later edit wrote, one of the same text included.
         const own = live === content && save.isNewest()
-        if (live === undefined || revertOnFailure) {
+        if (revertOnFailure || before.shown === undefined) {
           if (own) set((state) => withFields(state, blockId, { content: before.shown ?? null }))
           notify.error(i18n.t('error.saveFailed'))
         } else {
           // The typed text stays in the block; a draft of it is start-up
-          // recovery's copy until a save lands. A newer save waiting behind
-          // this one may fail too and put this text back.
+          // recovery's copy until a save lands. A newer change waiting behind
+          // this one, a delete included, may fail too and put this text back.
           saved = { ...before, shown: content }
-          const drafting = markUnsaved(blockId, content, base, before.lastSaved)
+          const drafting = markUnsaved(blockId, content, before.text, before.lastSaved)
           // With a newer save waiting, its answer tells.
           if (own) {
             notify.error(
               i18n.t((await drafting) ? 'error.blockNotSaved' : 'error.blockNotSavedNoDraft'),
               { id: `block-not-saved-${blockId}`, action: copyMyTextAction(content) },
             )
-          }
+          } else if (live === undefined) notify.error(i18n.t('error.saveFailed'))
         }
         return false
       } finally {
@@ -481,7 +475,7 @@ export function createReducers({
         if (held) await held
         const resp = await commands.editBlock(blockId, content, null).then(unwrap)
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
-        textLanded(blockId, content)
+        markSaved(blockId)
         return resp
       } finally {
         release()
@@ -684,7 +678,7 @@ export function createReducers({
             .then(unwrap),
         )
         // Before the reconcile, whose reload shows text that is still unsaved.
-        textLanded(blockId, before)
+        markSaved(blockId)
         // With the hold: a queued save waits on this one, and a load on that save.
         save.settle({ text: before, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
@@ -727,7 +721,7 @@ export function createReducers({
         )
         save.settle({ text: mergedText, shown: resp.block.content, lastSaved: resp.block.content })
         settle()
-        textLanded(intoId, mergedText)
+        markSaved(intoId)
         adoptWrittenText(intoId, mergedText, resp.block.content)
         // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])
