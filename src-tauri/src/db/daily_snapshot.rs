@@ -163,8 +163,9 @@ pub async fn daily_snapshot_tick(db_path: &Path, last_attempt_day: &AtomicI32) {
 /// A vault whose saved-rows marker is absent boots by replaying the op log
 /// past its engine snapshots, and a restored vault does so under a new peer
 /// id. An op a snapshot lacks would then be written a second time, beside the
-/// one the peers hold. On such a vault the check saves every engine at the
-/// op-log head (`compact_when_due`), so the copy holds them.
+/// one the peers hold. A commit that cleared the marker owes the pass that
+/// saves every engine and sets it again; the check runs that pass
+/// (`compact_when_due`), so the copy is not taken in between.
 pub async fn save_engines_and_snapshot(
     db_path: &Path,
     pool: &sqlx::SqlitePool,
@@ -414,12 +415,12 @@ mod tests {
         assert!(last_daily_snapshot_ms(&db_path).unwrap().is_some());
     }
 
-    /// A vault whose saved-rows marker is absent boots by replaying the op
-    /// log past its engine snapshots, and a restored one does so under a new
-    /// peer id. The copy therefore holds every engine saved at the op-log
-    /// head: an op a snapshot lacks would be written a second time.
+    /// While a full pass is owed the saved rows do not rebuild the engines,
+    /// and a vault restored from a copy taken then replays ops under a new
+    /// peer id. The pass runs before the copy, which therefore holds every
+    /// engine saved at the op-log head.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_vault_without_the_marker_is_copied_with_its_engines_saved_6525() {
+    async fn a_vault_that_owes_a_full_pass_is_copied_after_it_6525() {
         use agaric_store::space::SpaceId;
 
         let (_dir, db_path) = vault().await;
@@ -453,6 +454,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        materializer.loro_state().registry.owe_full_pass();
 
         save_engines_and_snapshot(&db_path, &pool, &materializer, &AtomicI32::new(0)).await;
 

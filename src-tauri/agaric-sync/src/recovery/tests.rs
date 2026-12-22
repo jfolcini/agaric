@@ -6702,6 +6702,80 @@ async fn a_failed_cursor_heal_leaves_the_next_boot_on_the_replay_6525() {
     mat.shutdown();
 }
 
+/// A boot whose cursor heal failed left an op in the log and in no engine,
+/// and the marker absent so that the next boot replays it. The compaction
+/// check that runs in between saves no snapshot over it: a pass stamps every
+/// snapshot with the op-log head, and the next boot's replay would start
+/// above the op.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525() {
+    const DEV: &str = "dev-6525";
+    const SPACE: &str = "01HZ0000000000000006525SP1";
+    const PAGE: &str = "01HZ0000000000000006525PG1";
+    const GAP: &str = "01HZ0000000000000006525GAP";
+    const LATER: &str = "01HZ0000000000000006525LTR";
+
+    let (pool, _dir) = test_pool().await;
+    let seeded = Materializer::new(pool.clone());
+    seed_space_and_page(&pool, seeded.loro_state(), DEV, SPACE, PAGE).await;
+    let saved =
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &seeded.loro_state().registry).await;
+    assert_eq!(saved.saved, 1, "the fixture: the space has a snapshot");
+    seeded.shutdown();
+    // An op the snapshot lacks, under a cursor that covers it: the heal must
+    // rewind the cursor, and the trigger refuses the rewind.
+    append_local_op(
+        &pool,
+        DEV,
+        OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::from_trusted(GAP),
+            block_type: "content".into(),
+            parent_id: Some(BlockId::from_trusted(PAGE)),
+            position: None,
+            index: None,
+            content: "in no engine".into(),
+        }),
+    )
+    .await
+    .unwrap();
+    // dynamic-sql: static SQL, test-only fixture.
+    sqlx::query(
+        "UPDATE materializer_apply_cursor SET materialized_through_seq = 1 WHERE id = 1; \
+         CREATE TRIGGER refuse_rewind_6525 BEFORE UPDATE ON materializer_apply_cursor \
+         WHEN NEW.materialized_through_seq < OLD.materialized_through_seq \
+         BEGIN SELECT RAISE(ABORT, 'injected #6525'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (first, report) = boot_6521(&pool, DEV).await;
+    assert!(report.replay_failed(), "the fixture: the heal failed");
+    // The session goes on: a write, then the periodic check.
+    create_child_6521(&pool, &first, DEV, (LATER, PAGE, "later"), true).await;
+
+    agaric_engine::loro::snapshot::compact_when_due(&pool, &first).await;
+
+    first.shutdown();
+    sqlx::query("DROP TRIGGER refuse_rewind_6525")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (second, report) = boot_6521(&pool, DEV).await;
+    assert_eq!(
+        report.replay_errors,
+        Vec::<String>::new(),
+        "the next boot heals and replays"
+    );
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let holds_the_op = second
+        .loro_state()
+        .registry
+        .with_engine(&space, DEV, |engine| engine.contains_block(GAP))
+        .unwrap();
+    assert!(holds_the_op, "the next boot's replay reaches the op");
+    second.shutdown();
+}
+
 /// An op that exhausted its apply retries is in the op log and in no
 /// engine. While one is parked, boot keeps replaying.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

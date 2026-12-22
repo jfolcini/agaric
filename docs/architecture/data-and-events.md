@@ -556,9 +556,10 @@ REMOTE apply and a replay boot advance the cursor in that transaction; the live 
 Local ops move the cursor with the compaction check.
 `loro::snapshot::compact_when_due` runs every five minutes, on exit and when a mobile OS suspends the app.
 Below the threshold it reads the local op-log head, drains the background queue and advances the cursor to the head; a replay boot rewinds a cursor above the lowest row stamp before it applies anything.
-When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES`, when the saved-rows marker is absent or when a full pass is owed, it runs a snapshot pass instead.
+When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES`, or when a full pass is owed, it runs a snapshot pass instead.
 A full pass is owed after a delta could not be saved and after a commit cleared the marker (`LoroEngineRegistry::owe_full_pass`): it writes every engine, not the dirty ones, and deletes every row up to the head it read.
-The daily vault snapshot runs the check first, so a vault copied without the marker holds its engines saved at the op-log head.
+An absent marker alone does not make a pass due: boot leaves it absent when an op is in the log and in no engine, and a pass would stamp the snapshots past that op.
+The daily vault snapshot runs the check first, so no copy is taken while a full pass is owed.
 Nothing is saved when a sync session ends: every engine write is durable with its own transaction.
 A snapshot pass (`loro::snapshot::save_engines_and_advance_cursor`, run by the compaction check and before an op-log compaction, #6518) reads the local op-log head before collecting any engine, writes every dirty engine stamped with that head, deletes the `loro_doc_delta` rows those snapshots cover and moves every other row's stamp up to the head, all in one transaction, drains the background queue so no op the cursor is about to pass still owes its index fan-out, and then advances the cursor to the head.
 A pass that cannot write one space writes none and leaves the cursor where it was.

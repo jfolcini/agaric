@@ -4,13 +4,15 @@ A launch that finds no `loro.boots_from_saved_rows` marker deletes every `loro_d
 
 ## What changed
 
-**The rows and the marker (1).** The registry now counts full passes owed (`LoroEngineRegistry::owe_full_pass`). A delta that could not be saved owes one (`write_engines`, `save_held_delta`), and so does a commit that cleared the marker after a rollback rewound an engine past an import. `compact_when_due` runs a pass when one is owed, and also whenever the marker is absent. A full pass exports every engine, not the dirty ones, and deletes every row up to the head it read. The comments that said "the next snapshot pass saves it" were wrong for a space whose rows stay under `DELTA_COMPACTION_BYTES`: no pass ran.
+**The rows and the marker (1).** The registry now counts full passes owed (`LoroEngineRegistry::owe_full_pass`). A delta that could not be saved owes one (`write_engines`, `save_held_delta`), and so does a commit that cleared the marker after a rollback rewound an engine past an import. `compact_when_due` runs a pass when one is owed. A full pass exports every engine, not the dirty ones, and deletes every row up to the head it read. The comments that said "the next snapshot pass saves it" were wrong for a space whose rows stay under `DELTA_COMPACTION_BYTES`: no pass ran.
 
-The marker is set again by that full pass only when a commit of this process deleted a marker boot had set (`marker_cleared`), and not while an op is parked in the retry queue. The argument, in `write_pass`'s docs: boot set the marker, so every local op was in an engine; a running app writes an op's engine half in the op's transaction; and the pass leaves a snapshot per engine plus rows committed after its head, each refused unless its engine holds it. A boot that left the marker absent (a parked op, an aborted replay) is not undone by a pass: that session stays marker-less, and each check then saves the dirty engines so the next replay has less to re-apply.
+The marker is set again by that full pass only when a commit of this process deleted a marker boot had set (`marker_cleared`), and not while an op is parked in the retry queue. The argument, in `write_pass`'s docs: boot set the marker, so every local op was in an engine; a running app writes an op's engine half in the op's transaction; and the pass leaves a snapshot per engine plus rows committed after its head, each refused unless its engine holds it.
+
+**Not done: an absent marker does not make the check due.** The brief suggested it, and the first build had it. At runtime the marker is absent either because a commit of this process cleared it, which the owed full pass covers, or because boot left an op in the log and in no engine (a replay that aborted, the failed heal of item 5, a parked op, a draft). A pass stamps every snapshot with the op-log head, so in the second case the next boot's replay starts above that op: the gap item 5 keeps open for the next boot would be sealed five minutes later. `a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot_6525` was red on the first build for exactly that. A threshold pass or an owed full pass in such a session still stamps over the gap, as before this change; nothing here tells a pass that boot left a gap.
 
 Boot no longer gives up on a space's rows when the write they depend on is still in `loro_sync_inbox` or `loro_sync_quarantine` (a kill after an import reached the engine and before its projection committed, with a local write on top). `import_with_inbound_blobs` picks the blobs the rows are built on from the blob metadata, rebuilds the engine with them and saves each as a row, because the inbox replay that follows imports them as a no-op and saves nothing.
 
-**Daily snapshot (2).** The maintenance job runs `compact_when_due` before `VACUUM INTO` (`save_engines_and_snapshot`), so a copy taken without the marker holds its engines at the op-log head.
+**Daily snapshot (2).** The maintenance job runs `compact_when_due` before `VACUUM INTO` (`save_engines_and_snapshot`), so no copy is taken between a marker-clearing commit or a failed delta save and the full pass it owes. A session whose boot left the marker absent still copies a vault that replays when restored, for the reason above.
 
 **Purge (3).** `evict_space` takes the transaction's `RevertLog`; the log entry keeps the evicted engine and the map it came from, and `revert_entries` puts it back after the rewind.
 
@@ -29,13 +31,14 @@ Boot no longer gives up on a space's rows when the write they depend on is still
 - A kill between a marker-clearing commit, or a failed delta save, and the next compaction check (the five-minute tick, a suspend, the exit): the next boot replays, or finds a gap in the rows and replays.
 - The delta of an import that also carried ops of this device's own (the one-time sibling-order migration), rewound, then saved after a full pass read its head and after later writes reused those op ids. `insert_held_delta` compares op ids, not ops.
 - A rewind past an import during a replay boot: boot's end sets the marker over the stale row. The full pass is owed, so the window is the same kill-before-the-next-check.
+- A session whose boot left the marker absent stays without it, and its daily snapshot is a vault that replays. Every boot replays while an op is parked.
+- A pass in such a session stamps the snapshots past the ops boot left out of the engines, as before this change.
 - A kill mid-replay, and an op parked at runtime (the marker stays set until the next boot), are as before.
 - `export_snapshot`'s format-stamp op is written outside the write lock under this device's peer id; a rewind past it is not flagged by `imported_since`. Read in the code, not reproduced, not changed.
 
 ## Existing tests changed
 
-- `delta_rows_are_compacted_once_they_reach_the_threshold_6521`, `a_tick_below_the_threshold_moves_only_the_cursor_6521` (`snapshot.rs`) and `suspend_moves_the_cursor_and_leaves_the_delta_rows_6521` (`lib.rs`): the fixture now sets the marker, as boot leaves it. Without it every check is due.
-- `spawn_periodic_compaction_compacts_a_space_past_the_threshold`: rewritten as above, same assertion.
+- `spawn_periodic_compaction_compacts_a_space_past_the_threshold`: rewritten as above, same assertion. No other existing test changed.
 
 ## Checked
 

@@ -4173,10 +4173,6 @@ mod boot_path_tests {
             .await
             .expect("a migrated pool");
         let materializer = crate::materializer::Materializer::new(pool.clone());
-        // As boot leaves it: without the marker every check saves the engines.
-        agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
-            .await
-            .expect("the marker");
         crate::commands::create_space_inner(&pool, "dev-6521", &materializer, "S".into(), None)
             .await
             .expect("a write");
