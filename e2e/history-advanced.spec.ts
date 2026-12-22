@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   attachFile,
+  chooseSelectOption,
   clearConsoleErrors,
   clearInvokeCalls,
   expect,
@@ -208,8 +209,7 @@ test.describe('HistoryView — filter bar @pages', () => {
     const createBadges = page.locator(`${badges}[data-op-type="create_block"]`)
     await expect(createBadges.first()).toBeVisible()
 
-    await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
-    await page.getByRole('option', { name: 'Edit', exact: true }).click()
+    await chooseSelectOption(page, 'Filter by operation type', 'Edit')
     await expect(createBadges).toHaveCount(0)
     await expect(page.locator(`${badges}:not([data-op-type="edit_block"])`)).toHaveCount(0)
     await expect(
@@ -323,13 +323,7 @@ test('each op type option lists only that type, and All types brings the others 
   await navigateToView(page, 'History')
 
   const badges = '[data-history-item] [data-testid="history-type-badge"]'
-  const pick = async (label: string) => {
-    await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
-    await page
-      .locator('[data-slot="select-content"]')
-      .getByRole('option', { name: label, exact: true })
-      .click()
-  }
+  const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
   for (const [label, opType] of OP_TYPE_OPTIONS) {
     await test.step(label, async () => {
       await pick(label)
