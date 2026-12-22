@@ -5,7 +5,9 @@ import { blockRow } from './domain'
 import {
   activeMenu,
   activeSuggestionList,
+  clearConsoleErrors,
   expect,
+  failNext,
   focusBlockById,
   ipc,
   openPage,
@@ -194,5 +196,24 @@ test.describe('Turn into from the block context menu @editor', () => {
       'data-callout-type',
       'info',
     )
+  })
+
+  test('a failed conversion keeps the block editable', async ({ page }) => {
+    const editor = await focusBlockById(page, GS_1)
+    await editor.click({ button: 'right' })
+    const menu = activeMenu(page)
+    await menu.getByRole('menuitem', { name: /Turn into/ }).click()
+    await failNext(page, 'edit_block', 'disk full')
+    await menu.getByRole('menuitem', { name: /^Heading 2( |$)/ }).click()
+    await expect(page.getByText('Failed to save', { exact: false }).first()).toBeVisible()
+    clearConsoleErrors(page)
+
+    await expect(editor).toHaveText(TEXT)
+    await editor.press('End')
+    await page.keyboard.type(' typed after')
+    await saveBlock(page)
+    await expect
+      .poll(() => stored(page, GS_1))
+      .toEqual({ content: `${TEXT} typed after`, listStyle: null })
   })
 })
