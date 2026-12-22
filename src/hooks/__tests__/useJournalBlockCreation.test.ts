@@ -44,6 +44,7 @@ import { seedBlocks } from '@/lib/tauri-mock/seed'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -136,6 +137,7 @@ describe('useJournalBlockCreation', () => {
     expect(pageCreatedCalls).toEqual([{ dateStr: '2025-06-15', pageId: 'PNEW' }])
     // createdPages map updated
     expect(result.current.createdPages.get('2025-06-15')).toBe('PNEW')
+    expect(useResolveStore.getState().resolveStatus('PNEW')).toBe('active')
   })
 
   it('parks an empty subtree for a day the backend left empty, so its first load skips the IPC (#5438)', async () => {
@@ -309,7 +311,7 @@ describe('useJournalBlockCreation', () => {
     const { result } = setup()
 
     await act(async () => {
-      await result.current.handleAddBlock('2025-06-15')
+      expect(await result.current.handleAddBlock('2025-06-15')).toBe(false)
     })
 
     await waitFor(() => {
@@ -393,6 +395,39 @@ describe('useJournalBlockCreation', () => {
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_block')).toEqual([])
   })
 
+  it('creates the day in a second space while the first space’s create is out', async () => {
+    let answerFirst: (pageId: string) => void = () => {}
+    stubInvoke({
+      create_page_in_space: ({ spaceId }) =>
+        spaceId === 'SPACE_TEST'
+          ? new Promise<string>((resolve) => {
+              answerFirst = resolve
+            })
+          : 'PAGE_IN_OTHER',
+      first_child_for_blocks: () => ({}),
+    })
+    const { result } = setup()
+    let first: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      first = result.current.handleAddBlock('2025-06-15')
+    })
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
+    })
+
+    await act(async () => {
+      expect(await result.current.handleAddBlock('2025-06-15')).toBe(true)
+    })
+
+    expect([...result.current.createdPages]).toEqual([['2025-06-15', 'PAGE_IN_OTHER']])
+    await act(async () => {
+      answerFirst('PAGE_IN_TEST')
+      expect(await first).toBe(true)
+    })
+    // The first space's day is not shown in the second.
+    expect([...result.current.createdPages]).toEqual([['2025-06-15', 'PAGE_IN_OTHER']])
+  })
+
   // `createdPages` is only updated AFTER the whole page-create +
   // template-load sequence settles, so (unlike the previous test, which
   // covers the ALREADY-created case) a genuine double-click BEFORE the
@@ -411,8 +446,8 @@ describe('useJournalBlockCreation', () => {
 
     const { result } = setup()
 
-    let p1: Promise<void> = Promise.resolve()
-    let p2: Promise<void> = Promise.resolve()
+    let p1: Promise<boolean> = Promise.resolve(false)
+    let p2: Promise<boolean> = Promise.resolve(false)
     act(() => {
       p1 = result.current.handleAddBlock('2025-06-15')
       p2 = result.current.handleAddBlock('2025-06-15')
@@ -426,6 +461,8 @@ describe('useJournalBlockCreation', () => {
       resolvers[0]?.('PNEW')
       await Promise.all([p1, p2])
     })
+    // The first added the day; the second did nothing.
+    expect(await Promise.all([p1, p2])).toEqual([true, false])
 
     const createPageCalls = mockedInvoke.mock.calls.filter(
       ([cmd]) => cmd === 'create_page_in_space',
@@ -444,8 +481,8 @@ describe('useJournalBlockCreation', () => {
 
     const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
 
-    let p1: Promise<void> = Promise.resolve()
-    let p2: Promise<void> = Promise.resolve()
+    let p1: Promise<boolean> = Promise.resolve(false)
+    let p2: Promise<boolean> = Promise.resolve(false)
     act(() => {
       p1 = result.current.handleAddBlock('2025-06-15')
       p2 = result.current.handleAddBlock('2025-06-15')
@@ -460,6 +497,10 @@ describe('useJournalBlockCreation', () => {
 
     const createBlockCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_block')
     expect(createBlockCalls).toHaveLength(1)
+
+    // Answered, it holds back no later press.
+    act(() => void result.current.handleAddBlock('2025-06-15'))
+    expect(resolvers).toHaveLength(2)
   })
 
   // The hook set focus via a raw `useBlockStore.setState({
@@ -553,7 +594,7 @@ describe('useJournalBlockCreation — blank last block', () => {
     const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
 
     await act(async () => {
-      await result.current.handleAddBlock('2025-06-15')
+      expect(await result.current.handleAddBlock('2025-06-15')).toBe(true)
     })
 
     expect(useBlockStore.getState().focusedBlockId).toBe('BLANK')
@@ -636,13 +677,13 @@ describe('useJournalBlockCreation — blank last block', () => {
     act(() => store?.setState({ seeding: new Promise((resolve) => (seeded = resolve)) }))
     const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
 
-    let added: Promise<void> = Promise.resolve()
+    let added: Promise<boolean> = Promise.resolve(false)
     act(() => {
       added = result.current.handleAddBlock('2025-06-15')
     })
     await act(async () => {
       seeded('SEED')
-      await added
+      expect(await added).toBe(true)
     })
 
     expect(useBlockStore.getState().focusedBlockId).toBe('SEED')

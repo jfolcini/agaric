@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
@@ -75,22 +76,43 @@ describe('PropertyValuePicker', () => {
     expect(onChange).toHaveBeenCalled()
   })
 
-  it('calls onChange with key:value format', async () => {
-    stubInvoke({ list_property_keys: () => ['project'] })
-
+  it('reports a chosen key with the value, and nothing once no key is chosen', async () => {
+    stubInvoke({ list_property_keys: () => ['project', 'effort'] })
+    const user = userEvent.setup()
     const onChange = vi.fn()
     renderPicker({ selected: ['project:alpha'], onChange })
+    await screen.findByRole('option', { name: 'effort' })
 
-    const lastCall = onChange.mock.calls.at(-1)
-    expect(lastCall?.[0]).toEqual(['project:alpha'])
+    await user.selectOptions(screen.getByLabelText('Property key'), 'effort')
+    await user.selectOptions(screen.getByLabelText('Property key'), '__none__')
+    await user.type(screen.getByLabelText('Value (optional)'), '!')
+
+    expect(onChange.mock.calls).toEqual([[['effort:alpha']], [[]], [[]]])
   })
 
-  it('calls onChange with empty array when no key selected', () => {
-    stubInvoke({ list_property_keys: () => [] })
-    const onChange = vi.fn()
-    renderPicker({ onChange })
+  it('reports each edit once to a parent that renders it with a new handler', async () => {
+    stubInvoke({ list_property_keys: () => ['project'] })
+    const user = userEvent.setup()
+    const reported: string[][] = []
+    function Host() {
+      const [values, setValues] = useState(['project:a'])
+      return (
+        <PropertyValuePicker
+          selected={values}
+          onChange={(next) => {
+            reported.push(next)
+            // A picker that reports from an effect would never stop.
+            if (reported.length < 10) setValues(next)
+          }}
+        />
+      )
+    }
+    render(<Host />)
+    expect(reported).toEqual([])
 
-    expect(onChange).toHaveBeenCalledWith([])
+    await user.type(screen.getByLabelText('Value (optional)'), 'b')
+
+    expect(reported).toEqual([['project:ab']])
   })
 
   // -----------------------------------------------------------------------
