@@ -412,8 +412,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 correspondance',
   'search.matchCountInGroupPlural': '{{count}} correspondances',
   'search.matchCountInGroupNameOnly': '1 correspondance (dans le nom)',
-  'search.groupCollapsedLabel': 'Afficher les correspondances dans {{pageTitle}}',
-  'search.groupExpandedLabel': 'Masquer les correspondances dans {{pageTitle}}',
   'search.helpButtonLabel': 'Aide sur la recherche',
   'search.help.description':
     'Notions de base\u00A0: recherche plein texte paginée dans les blocs et les pages.',

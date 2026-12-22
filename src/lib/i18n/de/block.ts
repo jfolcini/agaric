@@ -30,7 +30,6 @@ export const block: Record<string, string> = {
   'block.reorder': 'Block verschieben (ziehen oder Tastatur verwenden)',
   'block.reorderTip': 'Verschieben — Ctrl+Shift+↑/↓',
   'block.reorderKeyshortcuts': 'Control+Shift+ArrowUp Control+Shift+ArrowDown',
-  'block.swipeRowDescription': 'Nach links wischen, um diesen Block zu löschen',
   'block.selectBlock': 'Block auswählen',
   'block.selectTip': 'Auswählen — Ctrl+Klick für Mehrfachauswahl, Shift+Klick für einen Bereich',
   'block.delete': 'Block löschen',

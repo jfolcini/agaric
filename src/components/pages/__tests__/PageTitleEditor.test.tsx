@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, type RefObject } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,6 +57,16 @@ describe('PageTitleEditor rendering', () => {
     expect(ref.current).toBeInstanceOf(HTMLDivElement)
     expect(ref.current?.textContent).toBe('My Page')
   })
+
+  it.each(['My Page', 'Hello [[01HXXXXXXX]] world'])(
+    'heads the page with the text box of %j',
+    (title) => {
+      render(<PageTitleEditor {...defaultProps} title={title} />)
+
+      const heading = screen.getByRole('heading', { level: 1 })
+      expect(within(heading).getByRole('textbox', { name: /page title/i })).toBeInTheDocument()
+    },
+  )
 
   it('sets the title in a real hierarchy step over the 16px body text', () => {
     render(<PageTitleEditor {...defaultProps} />)

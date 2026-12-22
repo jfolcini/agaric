@@ -16,7 +16,7 @@
 
 import { CalendarDays, CheckCircle2 } from 'lucide-react'
 import type React from 'react'
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, type DateKind } from '@/components/common/DateChip'
@@ -113,6 +113,7 @@ RowDateChip.displayName = 'RowDateChip'
 
 interface RowLeadProps {
   blockId: string | null | undefined
+  textId: string
   taskState: string | null | undefined
   statusIconState: string | null | undefined
   statusIconShowDone: boolean | undefined
@@ -123,6 +124,7 @@ interface RowLeadProps {
 /** What leads the row, before its title: the task checkbox, or a state icon. */
 function RowLead({
   blockId,
+  textId,
   taskState,
   statusIconState,
   statusIconShowDone,
@@ -135,6 +137,7 @@ function RowLead({
       {taskState && blockId && (
         <TaskMarkerButton
           blockId={blockId}
+          textId={textId}
           todoState={taskState}
           onToggleTodo={(id) => void cycleTaskState(id, taskState)}
         />
@@ -229,7 +232,7 @@ function leadHangClass({
   statusIconState,
   statusIconShowDone,
   showCompletedIcon,
-}: Omit<RowLeadProps, 'blockId' | 'completedIconClassName'>): string | undefined {
+}: Omit<RowLeadProps, 'blockId' | 'textId' | 'completedIconClassName'>): string | undefined {
   if (taskState) {
     // The checkbox's 1.125em box and its p-0.5, then the row's gap-2.
     return 'max-sm:pl-[calc(0.75rem+1.875rem)] max-sm:[&>.task-marker]:-ml-[1.875rem] max-sm:[&>.task-marker]:self-start'
@@ -450,6 +453,7 @@ function BlockListItemInner({
     [rowRef, liRef],
   )
 
+  const textId = useId()
   const leadHang = leadHangClass({
     taskState,
     statusIconState,
@@ -490,6 +494,7 @@ function BlockListItemInner({
     >
       <RowLead
         blockId={dueDateBlockId ?? blockId}
+        textId={textId}
         taskState={taskState}
         statusIconState={statusIconState}
         statusIconShowDone={statusIconShowDone}
@@ -501,6 +506,7 @@ function BlockListItemInner({
           via contentClassName="line-clamp-2" when a truncated preview is needed
           (e.g. SearchPanel). Agenda shows full content. */}
       <span
+        id={textId}
         className={cn(
           'tag-chip-row text-block-sm min-w-0 max-sm:basis-full bidi-plaintext',
           contentClassName,

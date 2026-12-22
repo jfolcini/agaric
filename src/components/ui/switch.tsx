@@ -19,6 +19,8 @@ const Switch = ({
       // `bg-input`, still shows on a white page. The dark themes' lighter grey
       // takes a fainter tint, or the coral would not clear 3:1 against it.
       'data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/40 dark:data-[state=unchecked]:bg-muted-foreground/10',
+      // Off is outlined: its fill alone is under 3:1 on every surface.
+      'data-[state=unchecked]:border-muted-foreground/80',
       // Compact beside 36 px controls; the 44 px target is invisible.
       'coarse:h-6 coarse:w-11 touch-hit-area',
       className,

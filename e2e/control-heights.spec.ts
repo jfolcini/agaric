@@ -112,6 +112,17 @@ for (const profile of PROFILES) {
       }
     })
 
+    // `--radius` is offered to users (docs/features/appearance.md), and half a
+    // 16 px box is a circle.
+    test('a rounder --radius leaves checkboxes square', async ({ page }) => {
+      await page.evaluate(() => document.documentElement.style.setProperty('--radius', '1rem'))
+      const corner = (box: Locator) => box.evaluate((el) => getComputedStyle(el).borderRadius)
+      await navigateToView(page, 'Pages')
+      expect(await corner(page.locator('[data-slot="checkbox"]').first())).toBe('4px')
+      await navigateToView(page, 'Agenda')
+      expect(await corner(page.locator('.task-checkbox').first())).toBe('4px')
+    })
+
     test('a switch is compact, centred on its row, and coral when on', async ({ page }) => {
       await navigateToView(page, 'Settings')
       await openSettingsTab(page, 'Tasks & reminders')
@@ -129,6 +140,7 @@ for (const profile of PROFILES) {
       expect(Math.abs(box.y + box.height / 2 - (rowBox.y + rowBox.height / 2))).toBeLessThan(1)
 
       const track = () => sw.evaluate((el) => getComputedStyle(el).backgroundColor)
+      const outline = () => sw.evaluate((el) => getComputedStyle(el).borderTopColor)
       // The muted grey at 40 % in light, 12 % in the dark themes, where 40 % of
       // their lighter grey left the coral under 3:1 against it.
       const thumb = () =>
@@ -141,6 +153,13 @@ for (const profile of PROFILES) {
         const theme = dark ? 'dark' : 'light'
         await expect(sw).toHaveAttribute('aria-checked', 'false')
         const offGrey = `color-mix(in oklab, var(--muted-foreground) ${dark ? 10 : 40}%, transparent)`
+        // Its fill alone is under 2:1 on every surface; this outline is over 3:1.
+        expect(await outline(), `${theme} off outline`).toBe(
+          await resolvedColor(
+            page,
+            'color-mix(in oklab, var(--muted-foreground) 80%, transparent)',
+          ),
+        )
         expect(await track(), `${theme} off track`).toBe(await resolvedColor(page, offGrey))
         expect(await thumb(), `${theme} thumb on the off track`).toBe(white)
         await sw.click()

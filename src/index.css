@@ -19,7 +19,7 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
-  /* `max-w-reading`: about 80 characters of block text per line (#5332). */
+  /* `max-w-reading`: the line length of block text (#5332); fixed, so a larger font size fits fewer characters. */
   --container-reading: 46rem;
   /* `max-w-list`: list views (Pages, Search, Tags, …) keep a row's title and metadata in reach. */
   --container-list: 60rem;

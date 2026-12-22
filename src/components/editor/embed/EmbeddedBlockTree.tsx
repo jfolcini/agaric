@@ -37,7 +37,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useBlockProperties } from '@/components/block-tree/use-block-properties'
@@ -307,6 +307,7 @@ function EmbeddedRowBody({
 }): React.ReactElement {
   const content = row.content ?? ''
   const task = row.todo_state || null
+  const textId = useId()
   const showsListMarker = listStyle !== 'none' && contentShowsListMarker(content)
   const filteredProperties = useMemo(
     () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
@@ -317,12 +318,17 @@ function EmbeddedRowBody({
       {task !== null && (
         // The tick changes no text and no structure, so it needs no unlock.
         <div className="flex min-h-block-line flex-shrink-0 items-center pl-1">
-          <TaskMarkerButton blockId={row.id} todoState={task} onToggleTodo={onToggleTodo} />
+          <TaskMarkerButton
+            blockId={row.id}
+            textId={textId}
+            todoState={task}
+            onToggleTodo={onToggleTodo}
+          />
         </div>
       )}
       <div className="min-w-0 flex-1">
         {/* Its text and marker take its own direction, as `StaticBlock`'s do (#7040). */}
-        <div dir="auto" className="px-3 py-1">
+        <div id={textId} dir="auto" className="px-3 py-1">
           {task === null && !showsListMarker && (
             <span className="embed-row-marker" aria-hidden="true" />
           )}

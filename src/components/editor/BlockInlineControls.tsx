@@ -50,6 +50,8 @@ export function getInlinePropertyLimit(isMobile: boolean): number {
 
 export interface BlockInlineControlsProps {
   blockId: string
+  /** See {@link TaskMarkerButton}. */
+  textId?: string | undefined
   todoState?: (string | null) | undefined
   onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
 }
@@ -470,7 +472,12 @@ function AttachmentBadge({
  * hiding it moved the text left under the user's eyes.
  */
 export const BlockInlineControls = React.memo(
-  ({ blockId, todoState, onToggleTodo }: BlockInlineControlsProps): React.ReactElement | null => {
+  ({
+    blockId,
+    textId,
+    todoState,
+    onToggleTodo,
+  }: BlockInlineControlsProps): React.ReactElement | null => {
     const isTouch = useIsTouch()
 
     // Only a task has a checkbox, so a plain line keeps no room for one: a
@@ -495,7 +502,12 @@ export const BlockInlineControls = React.memo(
         )}
       >
         {task !== null && (
-          <TaskMarkerButton blockId={blockId} todoState={task} onToggleTodo={onToggleTodo} />
+          <TaskMarkerButton
+            blockId={blockId}
+            textId={textId}
+            todoState={task}
+            onToggleTodo={onToggleTodo}
+          />
         )}
       </div>
     )

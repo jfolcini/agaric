@@ -292,6 +292,8 @@ function gateOf(editor: Editor): ControlsGate {
   return gate
 }
 
+let nextTextId = 0
+
 /**
  * Block mode's component, outside the block's editable text: its box at
  * once, the component in it from `mount` on.
@@ -407,6 +409,8 @@ class PageBlockView implements NodeView {
     // the text's first strong letter; the controls carry their own.
     this.dom.dir = 'auto'
     this.contentDOM.className = 'page-block-content'
+    // Not the block's id: two panes can hold one page.
+    this.contentDOM.id = `page-block-text-${nextTextId++}`
     this.dom.append(this.contentDOM)
     this.gutter.show(foldIn(decorations))
     this.show()
@@ -486,6 +490,7 @@ class PageBlockView implements NodeView {
     }
     this.dom.setAttribute('data-todo-state', state)
     const props: BlockInlineControlsProps = {
+      textId: this.contentDOM.id,
       blockId: id,
       todoState: state,
       onToggleTodo: this.tasks.cycle,

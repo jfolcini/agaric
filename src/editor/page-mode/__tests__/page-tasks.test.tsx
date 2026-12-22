@@ -153,7 +153,7 @@ describe('the checkbox', () => {
 
     const block = blockEl(container, A)
     const checkbox = await findIn(block, MARKER)
-    expect(checkbox.getAttribute('aria-label')).toBe(t('block.taskCycle', { state: 'TODO' }))
+    expect(checkbox).toHaveAccessibleName(`${t('block.taskCycle', { state: 'TODO' })} buy milk`)
     expect(block).toHaveAttribute('data-todo-state', 'TODO')
     expect(block).toHaveAttribute('data-page-block', '')
     expect(block).toHaveAttribute('data-depth', '0')
