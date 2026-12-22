@@ -22,3 +22,4 @@ PR 1 of #7592. In Month, a day with a journal page and no dated entry looked emp
 - Red first: `npx vitest run src/components/journal/__tests__/MonthlyDayCell.test.tsx`, 2 failed: no element `day-has-page`, and the name without "has notes".
 - Falsified in `MonthlyDayCell.tsx`: each `labelParts` condition, the separator, the mark's condition and its `aria-hidden` (vitest); `forced-colors:bg-[CanvasText]`, `max-sm:-mr-0.75`, `items-center` and `justify-between` (`e2e/journal-month-grid.spec.ts`). Each went red on its own assertion.
 - `just ui-review --base origin/main -- --grep views`, looked at Month on the phone and the desktop, light and dark, and at 320, 360 and 412 px.
+- Independent review: one finding, the header comment of `MonthlyView.tsx` listed a cell's contents without the mark; fixed. It re-ran each red above and the five touched Playwright specs.
