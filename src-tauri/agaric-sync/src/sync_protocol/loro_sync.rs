@@ -361,10 +361,12 @@ pub async fn prepare_outgoing(
             })
             .await??;
             if let Some(stamp) = &stamp
-                && let Err(error) = save_stamp_delta(pool, space_id, stamp).await
+                && let Err(error) =
+                    agaric_engine::loro::delta::save_held_delta(pool, registry, space_id, stamp)
+                        .await
             {
                 // As a swept-tombstone fan-out's write stands without its row:
-                // the space is marked, so the next snapshot pass saves it.
+                // the pass that saves its engine whole is owed.
                 tracing::warn!(
                     space_id = %space_id.as_str(),
                     %error,
@@ -392,16 +394,6 @@ pub async fn prepare_outgoing(
             }))
         }
     }
-}
-
-async fn save_stamp_delta(
-    pool: &SqlitePool,
-    space_id: &SpaceId,
-    stamp: &[u8],
-) -> Result<(), AppError> {
-    let mut conn = pool.acquire().await?;
-    agaric_engine::loro::delta::insert_delta(&mut conn, space_id, stamp).await?;
-    Ok(())
 }
 
 /// Write SQL's tombstone onto the engine for each of `stale_ids`, the
@@ -1682,15 +1674,16 @@ fn project_space_block_first(
 /// coupling enforces for everything else.
 ///
 /// What the import added to the engine is saved here, with its
-/// projection.
+/// projection, unless the engine has lost it since
+/// (`insert_held_delta`).
 async fn clear_inbox_slots(
     tx: &mut sqlx::SqliteConnection,
+    (registry, _, space_id): (&LoroEngineRegistry, &str, &SpaceId),
     clearable_ids: &[i64],
-    space_id: &SpaceId,
     engine_delta: Option<&[u8]>,
 ) -> Result<(), AppError> {
     if let Some(delta) = engine_delta {
-        agaric_engine::loro::delta::insert_delta(&mut *tx, space_id, delta).await?;
+        agaric_engine::loro::delta::insert_held_delta(&mut *tx, registry, space_id, delta).await?;
     }
     for id in clearable_ids {
         sqlx::query!("DELETE FROM loro_sync_inbox WHERE id = ?", id)
@@ -1777,7 +1770,7 @@ pub(super) async fn fan_out_swept_tombstones(
             tracing::warn!(
                 error = %err,
                 "engine tombstone fan-out applied without its loro_doc_delta row; \
-                 the next snapshot pass saves its space"
+                 the full pass it owes saves its space"
             );
         }
         if let Err(err) = fanout_result {
@@ -2550,21 +2543,16 @@ pub(crate) async fn import_and_project(
     // The engine keeps what the import added whatever became of its
     // projection, and a retry of the same bytes adds nothing, so the delta
     // the projection did not commit is saved on its own.
-    if let Some(delta) = unsaved_delta {
-        let saved = match pool.acquire().await {
-            Ok(mut conn) => {
-                agaric_engine::loro::delta::insert_delta(&mut conn, space_id, &delta).await
-            }
-            Err(e) => Err(e),
-        };
-        if let Err(error) = saved {
-            tracing::warn!(
-                space_id = space_id.as_str(),
-                %error,
-                "loro_sync: an import's loro_doc_delta row was not saved; the next \
-                 snapshot pass saves its space"
-            );
-        }
+    if let Some(delta) = unsaved_delta
+        && let Err(error) =
+            agaric_engine::loro::delta::save_held_delta(pool, registry, space_id, &delta).await
+    {
+        tracing::warn!(
+            space_id = space_id.as_str(),
+            %error,
+            "loro_sync: an import's loro_doc_delta row was not saved; the full \
+             pass it owes saves its space"
+        );
     }
     projected
 }
@@ -2584,13 +2572,12 @@ pub(crate) async fn import_and_project(
 /// whose op-log DOES cover the frontier (the ordinary echo) is unaffected.
 async fn clear_trusted_noop_slots(
     pool: &SqlitePool,
-    space_id: &SpaceId,
+    (registry, _, space_id): (&LoroEngineRegistry, &str, &SpaceId),
     unsaved_delta: &mut Option<Vec<u8>>,
     clearable_ids: &[i64],
 ) -> Result<(), AppError> {
     if let Some(delta) = unsaved_delta.as_deref() {
-        let mut conn = pool.acquire().await?;
-        agaric_engine::loro::delta::insert_delta(&mut conn, space_id, delta).await?;
+        agaric_engine::loro::delta::save_held_delta(pool, registry, space_id, delta).await?;
     }
     *unsaved_delta = None;
     for id in clearable_ids {
@@ -2718,12 +2705,13 @@ async fn import_and_project_saving(
     // writer lock); the DELETE is a no-op if the row is already gone,
     // preserving the double-replay safety of the tx-coupled path below.
     let noop_diff = is_noop_diff(&changed_blocks, &purged_blocks, &def_keys, &tag_scope);
+    let engine = (registry, device_id, space_id);
     // `changed_blocks` is `mut` for the ancestor backfill below, which may
     // prepend engine ancestors SQL has no row for.
     let (mut changed_blocks, rank_only_blocks, tag_scope, def_keys) = if noop_diff {
         let trusted = noop_import_is_trusted(pool, space_id, inbox_ids, delivery).await?;
         if trusted {
-            clear_trusted_noop_slots(pool, space_id, unsaved_delta, &clearable_ids).await?;
+            clear_trusted_noop_slots(pool, engine, unsaved_delta, &clearable_ids).await?;
             return failed.map_or(Ok((changed_blocks, kept)), Err);
         }
         healing_fallback_delta(registry, device_id, space_id)?
@@ -2763,7 +2751,6 @@ async fn import_and_project_saving(
 
     project_pass_b(&mut tx, registry, &changed_blocks, &block_states).await?;
 
-    let engine = (registry, device_id, space_id);
     let swept_tombstones = project_pass_c(&mut tx, engine, &changed_blocks, &block_states).await?;
 
     restamp_kept_pages(&mut tx, &kept).await?;
@@ -2772,7 +2759,7 @@ async fn import_and_project_saving(
 
     let (healed, tagged) = project_pass_dropped(&mut tx, registry, new_rows).await?;
 
-    clear_inbox_slots(&mut tx, &clearable_ids, space_id, unsaved_delta.as_deref()).await?;
+    clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved_delta.as_deref()).await?;
 
     let changed_blocks = with_reprojected(changed_blocks, retyped, healed);
     commit_projection(tx, pool, space_id, &block_states, &changed_blocks).await?;
