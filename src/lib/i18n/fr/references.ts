@@ -61,6 +61,7 @@ export const references: Record<string, string> = {
   'embed.expand': 'Développer l’intégration',
   'embed.loading': 'Chargement du contenu intégré…',
   'embed.loadingLabel': 'Chargement du contenu intégré',
+  'embed.loadFailed': 'Impossible de charger le contenu intégré',
   'embed.sourceDeleted': 'Source supprimée',
   'embed.deletedLabel': 'Bloc intégré supprimé\u00A0: {{title}}',
   'embed.restore': 'Restaurer depuis la corbeille',

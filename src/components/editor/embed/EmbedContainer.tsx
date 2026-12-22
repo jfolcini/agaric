@@ -96,6 +96,7 @@ import { useEmbedRowEditor } from '@/components/editor/embed/embed-row-editor-co
 import { embedAncestors, selectEmbeddedRows } from '@/components/editor/embed/embed-rows'
 import { EmbeddedBlockTree } from '@/components/editor/embed/EmbeddedBlockTree'
 import { useEmbedTarget } from '@/components/editor/embed/use-embed-target'
+import { Button } from '@/components/ui/button'
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { EMBED_MOUNT_LIMIT, MAX_EMBED_DEPTH, parseEmbedToken } from '@/lib/embed-token'
@@ -306,6 +307,10 @@ function EmbedResolver(props: EmbedContainerProps): React.ReactElement {
     )
   }
 
+  if (target.status === 'failed') {
+    return <EmbedFailed onRetry={target.retry} />
+  }
+
   return (
     <PageBlockStoreProvider pageId={target.sourcePageId}>
       <EmbedBody
@@ -319,8 +324,28 @@ function EmbedResolver(props: EmbedContainerProps): React.ReactElement {
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}
         onOpenSource={openSource}
+        onRetry={target.retry}
       />
     </PageBlockStoreProvider>
+  )
+}
+
+function EmbedFailed({ onRetry }: { onRetry: () => void }): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <EmbedShell
+      label={t('embed.loadFailed')}
+      strip={t('embed.loadFailed')}
+      collapsed={false}
+      onToggleCollapse={null}
+      onOpenSource={null}
+      testId="embed-failed"
+      action={
+        <Button variant="ghost" size="xs" onClick={onRetry}>
+          {t('action.retry')}
+        </Button>
+      }
+    />
   )
 }
 
@@ -349,6 +374,7 @@ interface EmbedBodyProps extends EmbedContainerProps {
   collapsed: boolean
   onToggleCollapse: () => void
   onOpenSource: () => void
+  onRetry: () => void
 }
 
 function EmbedBody({
@@ -361,6 +387,7 @@ function EmbedBody({
   collapsed,
   onToggleCollapse,
   onOpenSource,
+  onRetry,
 }: EmbedBodyProps): React.ReactElement {
   const { t } = useTranslation()
   const store = usePageBlockStoreApi()
@@ -375,6 +402,8 @@ function EmbedBody({
   const blocks = usePageBlockStore((s) => s.blocks)
   const blocksById = usePageBlockStore((s) => s.blocksById)
   const loading = usePageBlockStore((s) => s.loading)
+  // No rows because the read failed, not because the page has none.
+  const loadFailed = usePageBlockStore((s) => !s.loading && s.completedLoads === 0)
 
   // Load only when this provider's store has nothing. Each embed mounts its
   // OWN store and issues its OWN `load()` here — adopting into an existing
@@ -545,6 +574,8 @@ function EmbedBody({
   }, [unlocked, focusedBlockId, rowIds, setFocused, firstEditableRowId, embedInstanceId])
 
   const pageLabel = sourcePageTitle || t('block.untitled')
+
+  if (loadFailed) return <EmbedFailed onRetry={onRetry} />
 
   return (
     <EmbedShell

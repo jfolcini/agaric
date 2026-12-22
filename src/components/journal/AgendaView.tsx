@@ -243,7 +243,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           <div className="max-w-reading mx-auto space-y-2">
             {/* In agenda mode JournalPage renders no heading of its own: the title
               lives here so it sits above the filter/sort bar in the outlet. */}
-            <FeaturePageHeader title={t('journal.agendaTab')} />
+            <FeaturePageHeader title={t('journal.agendaTab')} large />
             <AgendaFilterBuilder
               filters={agendaFilters}
               onFiltersChange={setAgendaFilters}
