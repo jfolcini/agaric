@@ -135,6 +135,46 @@ describe('PageModeEditor: text a save could not write', () => {
     expect(unsavedEdit(first)).toBeUndefined()
   })
 
+  it('leaves no draft once the person took the text back', async () => {
+    const { pageId, ids } = seedPage(['first', 'second'])
+    const [first = ''] = ids
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    backend('edit_block')
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(unsavedEdit(first)).toBeDefined()
+
+    act(() => {
+      editor.commands.deleteRange({ from: posIn(editor, 0, 5), to: posIn(editor, 0, 11) })
+    })
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(unsavedEdit(first)).toBeUndefined()
+    expect(await drafts()).toEqual([])
+    expect(backendText(first)).toBe('first')
+  })
+
+  it('stays unsaved on another page when this page saves', async () => {
+    const { ids: elsewhere } = seedPage(['elsewhere'], 'Another page')
+    const [other = ''] = elsewhere
+    await markUnsaved(other, 'elsewhere typed', 'elsewhere')
+    const { pageId } = seedPage(['first'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeAt(editor, 0, 5, ' typed')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(unsavedEdit(other)).toMatchObject({ content: 'elsewhere typed' })
+  })
+
   it('is in a draft when the page is left while the save still fails, and on the page when it is opened again', async () => {
     const { pageId, ids } = seedPage(['first'])
     const [first = ''] = ids

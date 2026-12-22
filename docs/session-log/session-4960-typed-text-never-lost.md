@@ -15,10 +15,18 @@ Limits, on purpose: a new block whose create failed has no `blocks` row, so no d
 ## Reds, before the fix
 
 - `e2e/unsaved-text-kept.spec.ts` on the bridge, against `origin/main`'s frontend in a worktree: all 11 red. Escape, Enter, arrow, Tab: `list_drafts` answers `[]`. Clicks: the row reads `beta`. View change, mode switch, both close rows, page mode left: no draft.
-- `src/stores/__tests__/page-blocks.unsaved-edit.test.ts`: 13 of the first 19 red against the old reducer; `PageModeEditor.unsaved.test.tsx`: all 6 red with the page-mode diff reversed.
+- `src/stores/__tests__/page-blocks.unsaved-edit.test.ts` and `PageModeEditor.unsaved.test.tsx`, as the reviewer ran them against `origin/main`'s source: 18 and 10 red, on the kept text, the draft and the toast.
 - `e2e/new-page-dialog.spec.ts` on the bridge: "Weekly review" arrived as "review"; `quick-capture-keys` "d eggs"; `chrome-shortcuts-sheet` "r".
 - `e2e/onboarding-first-run.spec.ts`: 5 of 6 red.
 
 ## What ran
 
 `npm run typecheck`, the vitest files of every touched module, `e2e/unsaved-text-kept.spec.ts` and the three shortcut specs on the bridge and on the mock, Stryker on `page-save`, the new `unsaved-edits` module, and the changed line ranges of the other files.
+
+## Independent review
+
+Three findings; the reds reproduced.
+
+- Page mode: an entry made by a failed save was cleared only by a later edit of that block landing, so text the person took back to what the backend held stayed as unsaved, with its draft, and the next leave or start-up wrote it back. Fixed: a page-mode save without an error marks every unsaved block of the page saved. Red first: "leaves no draft once the person took the text back"; "stays unsaved on another page when this page saves" pins the page filter.
+- Block mode: the debounced autosave writes the row of an unsaved block, and a discard then left typing since undone in it. Fixed: `dropDraft` on an unsaved block writes the row from the entry again. Red first: "holds the unsaved text again after a discard…".
+- A new block whose create is refused in page mode has no draft (the limit above). The brief says a draft exists whichever way the person leaves; left for the maintainer, with the toast and the docs saying so.

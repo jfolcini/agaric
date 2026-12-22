@@ -163,7 +163,13 @@ import { notify } from '@/lib/notify'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
-import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
+import {
+  copyMyTextAction,
+  markSaved,
+  markUnsaved,
+  unsavedBlockIds,
+  unsavedEdit,
+} from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -871,7 +877,10 @@ function PageModeDocument({
         if (result.refs.length > 0) {
           notifyUndoNewAction(pageId, result.refs, coalesce, { merge: !result.restored })
         }
-        if (result.error !== undefined) {
+        if (result.error === undefined) {
+          // Every text of the page is saved, also one taken back to what the backend held.
+          for (const id of unsavedBlockIds()) if (save.saved.has(id)) markSaved(id)
+        } else {
           logger.warn(
             'PageModeEditor',
             'Failed to save page mode changes',

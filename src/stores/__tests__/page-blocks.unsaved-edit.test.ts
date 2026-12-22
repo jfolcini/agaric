@@ -352,7 +352,7 @@ describe('a block whose save fails', () => {
 
       expect(warn).toHaveBeenCalledWith(
         'unsaved-edits',
-        'deleteDraft failed',
+        'discarding a draft failed',
         { blockId: BLOCK },
         expect.any(Error),
       )
@@ -360,6 +360,15 @@ describe('a block whose save fails', () => {
 
     it('is left by a discard of the block’s draft', async () => {
       await failToSave()
+
+      await dropDraft(BLOCK)
+
+      expect(await drafts()).toEqual([{ block_id: BLOCK, content: typed, base_text: loaded }])
+    })
+
+    it('holds the unsaved text again after a discard, when typing since undone had been written to it', async () => {
+      await failToSave()
+      await dispatch('save_draft', { blockId: BLOCK, content: `${typed} more`, baseText: loaded })
 
       await dropDraft(BLOCK)
 

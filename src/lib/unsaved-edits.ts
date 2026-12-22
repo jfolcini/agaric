@@ -97,15 +97,21 @@ export function markSaved(blockId: string): void {
 
 /**
  * Delete the draft row of `blockId`, unless the block holds unsaved text, whose
- * only other copy that row is. Decided when the delete's turn comes, so a save
- * that fails meanwhile keeps the row it then writes.
+ * only other copy that row is: it is then written from that text again, as the
+ * autosave may have put typing since undone in it. Decided when the delete's
+ * turn comes, so a save that fails meanwhile keeps the row it then writes.
  */
 export function dropDraft(blockId: string): Promise<void> {
   return queued(async () => {
-    if (unsaved.has(blockId)) return
-    await retryOnPoolBusy(() => commands.deleteDraft(blockId).then(unwrap))
+    const kept = unsaved.get(blockId)
+    await retryOnPoolBusy(() =>
+      (kept
+        ? commands.saveDraft(blockId, kept.content, kept.base)
+        : commands.deleteDraft(blockId)
+      ).then(unwrap),
+    )
   }).catch((err: unknown) => {
-    logger.warn('unsaved-edits', 'deleteDraft failed', { blockId }, err)
+    logger.warn('unsaved-edits', 'discarding a draft failed', { blockId }, err)
   })
 }
 
