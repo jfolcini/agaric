@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore, type StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, makePropertyRow, withOps } from '@/__tests__/fixtures'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { mockInvokeCommands, stubInvoke } from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { commands } from '@/lib/bindings'
@@ -218,6 +218,9 @@ describe('useCheckboxSyntax', () => {
     mockedGetProperty.mockResolvedValue({
       status: 'ok',
       data: makePropertyRow({ key: 'repeat', value_text: 'weekly' }),
+    })
+    stubInvoke(vi.mocked(invoke), {
+      get_block: () => makeBlockRow({ id: 'B1', todo_state: 'TODO' }),
     })
     const pageStore = createPageBlockStore('R1')
     pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: 'TODO' })] })

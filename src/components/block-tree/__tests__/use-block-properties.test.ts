@@ -109,6 +109,7 @@ describe('useBlockProperties cancelling a repeating task', () => {
     stubPropertiesInvoke({
       get_property: ({ key }) =>
         key === 'repeat' ? makePropertyRow({ key: 'repeat', value_text: 'weekly' }) : null,
+      get_block: () => makeBlockRow({ id: 'BLOCK_1', todo_state: 'DONE' }),
     })
     const onNewAction = vi.fn()
     useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })

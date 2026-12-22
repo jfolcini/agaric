@@ -35,9 +35,9 @@ export class TaskStateKept extends Error {}
 
 /**
  * `set_todo_state`, unwrapped. Cancelling a repeating task first asks what
- * becomes of its series, unless `ask` is off: typed Markdown ends it. A
- * repeating task that should have a next occurrence but has neither a due nor a
- * scheduled date makes none, and a toast says why.
+ * becomes of its series, unless it was cancelled already or `ask` is off: typed
+ * Markdown ends it. A repeating task that should have a next occurrence but has
+ * neither a due nor a scheduled date makes none, and a toast says why.
  */
 export async function setTodoState(
   blockId: string,
@@ -45,7 +45,10 @@ export async function setTodoState(
   { ask = true }: { ask?: boolean } = {},
 ): Promise<WithOps<TodoStateSet>> {
   const asks =
-    ask && state === 'CANCELLED' && unwrap(await commands.getProperty(blockId, 'repeat')) !== null
+    ask &&
+    state === 'CANCELLED' &&
+    unwrap(await commands.getProperty(blockId, 'repeat')) !== null &&
+    unwrap(await commands.getBlock(blockId)).todo_state !== 'CANCELLED'
   const answer = asks ? await askRepeatCancel() : null
   if (asks && answer === null) throw new TaskStateKept()
   const set = unwrap(await commands.setTodoState(blockId, state, answer === 'skip_occurrence'))

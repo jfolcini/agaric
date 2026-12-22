@@ -180,9 +180,14 @@ describe('setTodoState cancelling a task', () => {
     written.length = 0
     stubInvoke(vi.mocked(invoke), {
       get_property: ({ blockId, key }) =>
-        blockId === 'REPEATS' && key === 'repeat'
+        blockId !== 'PLAIN' && key === 'repeat'
           ? makePropertyRow({ key: 'repeat', value_text: 'weekly' })
           : null,
+      get_block: ({ blockId }) =>
+        makeBlockRow({
+          id: blockId as string,
+          todo_state: blockId === 'CANCELLED_ONE' ? 'CANCELLED' : 'TODO',
+        }),
       set_todo_state: ({ blockId, state, skipOccurrence }) => {
         written.push([blockId, state, skipOccurrence])
         return { ...makeBlockRow({ id: blockId as string }), op_refs: [] }
@@ -234,6 +239,7 @@ describe('setTodoState cancelling a task', () => {
   it.each([
     ['a task that does not repeat', 'PLAIN', 'CANCELLED', {}],
     ['a repeating task completed', 'REPEATS', 'DONE', {}],
+    ['a task already cancelled', 'CANCELLED_ONE', 'CANCELLED', {}],
     ['typed Markdown', 'REPEATS', 'CANCELLED', { ask: false }],
   ])('asks nothing for %s', async (_name, blockId, state, options) => {
     const { result } = renderHook(() => useRepeatCancelQuestion())

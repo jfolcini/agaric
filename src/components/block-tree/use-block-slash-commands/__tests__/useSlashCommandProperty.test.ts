@@ -121,6 +121,7 @@ describe('useSlashCommandProperty — TODO state', () => {
       stubPropertySlashInvoke({
         get_property: ({ key }) =>
           key === 'repeat' ? makePropertyRow({ key: 'repeat', value_text: 'weekly' }) : null,
+        get_block: () => makeBlockRow({ id: 'BLOCK_1', todo_state: 'TODO' }),
       })
       const onNewAction = vi.fn()
       useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })

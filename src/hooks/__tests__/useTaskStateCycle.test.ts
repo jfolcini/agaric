@@ -25,6 +25,7 @@ function stubBackend(fail = false): { get: () => string | null } {
   let state: string | null = 'TODO'
   stubInvoke(mockedInvoke, {
     get_property: () => makePropertyRow({ key: 'repeat', value_text: 'weekly' }),
+    get_block: () => makeBlockRow({ id: 'B1', todo_state: state }),
     set_todo_state: (args) => {
       if (fail) throw new Error('refused')
       state = (args['state'] as string | null) ?? null
