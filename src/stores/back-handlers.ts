@@ -7,6 +7,7 @@
  * a Settings section.
  */
 
+import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
@@ -38,7 +39,9 @@ const OPEN_OVERLAY_SELECTOR = [
  */
 export function overlayBackHandler(): boolean {
   if (typeof document === 'undefined') return false
-  if (document.querySelector(OPEN_OVERLAY_SELECTOR) === null) return false
+  if (document.querySelector(OPEN_OVERLAY_SELECTOR) === null && !isSuggestionPopupVisible()) {
+    return false
+  }
   const target = document.activeElement ?? document.body
   target.dispatchEvent(
     new KeyboardEvent('keydown', {

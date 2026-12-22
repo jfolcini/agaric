@@ -230,8 +230,6 @@ describe('PagesTreeSection', () => {
     expect(onNavigateToPage).toHaveBeenCalledWith('CHILD_2026', 'Notes/2026')
   })
 
-  // A `[[Notes/2027]]` created from this page's picker lands with a
-  // link edit that bumps the structure counter; the panel must pick it up.
   it('Create under opens the New page dialog on the row’s path', async () => {
     mockedListPagesWithMetadata.mockResolvedValue(
       onePage([makeRow('JAN', 'Notes/2026/January'), makeRow('Y2025', 'Notes/2025')]),
@@ -252,6 +250,8 @@ describe('PagesTreeSection', () => {
     }
   })
 
+  // A `[[Notes/2027]]` created from this page's picker lands with a
+  // link edit that bumps the structure counter; the panel must pick it up.
   it('shows a child page created while the parent is open', async () => {
     const rows: PageWithMetadataRow[] = []
     mockedListPagesWithMetadata.mockImplementation(async () => onePage([...rows]))

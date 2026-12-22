@@ -49,6 +49,8 @@ export type EmbedTargetState =
       sourcePageTitle: string
       /** True when the target IS the page (a `{{embed [[page]]}}`). */
       isPageTarget: boolean
+      /** Look the target up again, onto a fresh store. */
+      retry: () => void
     }
   | { status: 'deleted'; title: string }
   | { status: 'unresolved' }
@@ -81,8 +83,8 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
     const settle = (value: EmbedTargetState): void => {
       if (!cancelled) setResolved({ stamp, value })
     }
-    const settleFailed = (): void =>
-      settle({ status: 'failed', retry: () => setAttempt((n) => n + 1) })
+    const retry = (): void => setAttempt((n) => n + 1)
+    const settleFailed = (): void => settle({ status: 'failed', retry })
 
     // Fail closed during pre-bootstrap rather than resolving
     // against an unknown space. Nothing to settle: the stamp mismatch already
@@ -164,7 +166,7 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
         }
       }
 
-      settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget })
+      settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
     })()
 
     return () => {

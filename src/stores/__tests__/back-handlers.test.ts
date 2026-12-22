@@ -101,6 +101,18 @@ describe('overlayBackHandler', () => {
     },
   )
 
+  it.each([
+    ['consumes the press while the editor’s suggestion menu shows', 'visible', true],
+    ['ignores a suggestion menu that waits, hidden, for its first results', 'hidden', false],
+  ])('%s', (_case, visibility, consumed) => {
+    const popup = document.createElement('div')
+    popup.className = 'suggestion-popup'
+    popup.style.visibility = visibility
+    document.body.append(popup)
+
+    expect(overlayBackHandler()).toBe(consumed)
+  })
+
   it('ignores a listbox with no data-state, as the graph is one', () => {
     const graph = document.createElement('div')
     graph.setAttribute('role', 'listbox')

@@ -96,6 +96,9 @@ function subtreeOf(rootId: string) {
 /** What the coming calls of a command reject with, one each; then it is served again. */
 const failures = new Map<string, unknown[]>()
 
+/** What the coming reads of a page's rows wait for. */
+let rowsWait: Promise<void> | undefined
+
 function failOnce(command: string, failure: unknown): void {
   failures.set(command, [...(failures.get(command) ?? []), failure])
 }
@@ -127,7 +130,10 @@ function installBackend(): void {
         if (!b || b.deleted) throw new Error('block not found')
         return served('get_block', () => toRow(b))
       },
-      load_page_subtree: (args) => subtreeOf(args['rootBlockId'] as string),
+      load_page_subtree: async (args) => {
+        await rowsWait
+        return served('load_page_subtree', () => subtreeOf(args['rootBlockId'] as string))
+      },
       // The embed reads its rows' properties in one batch; these rows carry none.
       get_batch_properties: () => ({}),
       edit_block: (args) => {
@@ -143,6 +149,7 @@ function installBackend(): void {
 beforeEach(() => {
   vi.clearAllMocks()
   failures.clear()
+  rowsWait = undefined
   localStorage.clear()
   useSpaceStore.setState({ currentSpaceId: SPACE })
   useResolveStore.getState().clearAllForSpace(SPACE)
@@ -507,6 +514,34 @@ describe('a failed lookup', () => {
     await user.click(within(shell).getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Target block')).toBeInTheDocument()
     expect(screen.queryByTestId('embed-failed')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a block', '{{embed ((B1))}}'],
+    ['a page', '{{embed [[PAGE_S]]}}'],
+  ])('of the rows of %s says the load failed, and Retry renders them', async (_target, token) => {
+    seedDefaultGraph()
+    failOnce('load_page_subtree', { kind: 'database', message: 'locked' })
+    const user = userEvent.setup()
+    renderHostBlock(token)
+
+    const shell = await screen.findByTestId('embed-failed')
+    await user.click(within(shell).getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Target block')).toBeInTheDocument()
+    expect(screen.queryByTestId('embed-failed')).not.toBeInTheDocument()
+  })
+
+  it('is not what an empty page reads as, nor one still loading', async () => {
+    seed([{ id: 'PAGE_S', content: 'Page S', parent_id: null, position: 0, block_type: 'page' }])
+    let answer: () => void = () => {}
+    rowsWait = new Promise((resolve) => {
+      answer = resolve
+    })
+    renderHostBlock('{{embed [[PAGE_S]]}}')
+
+    expect(await screen.findByTestId('embed-container')).toHaveTextContent(t('embed.loading'))
+    await act(async () => answer())
+    expect(screen.getByTestId('embed-container')).not.toHaveTextContent(t('embed.loading'))
   })
 
   it('can be retried as often as it fails', async () => {

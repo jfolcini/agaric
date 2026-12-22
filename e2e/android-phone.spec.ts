@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { RELEASES_URL } from '../src/lib/config'
 import {
+  activeSuggestionPopup,
   emitMockEvent,
   expect,
   focusBlock,
@@ -276,4 +277,19 @@ test('Back closes the template picker, and only then leaves the page @mobile @ed
 
   await pressBack(page)
   await expect(pageTitle(page)).toHaveCount(0)
+})
+
+test('Back closes the slash menu and stays on the page @mobile @editor', async ({ page }) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await openPageMobile(page, 'Quick Notes')
+  const editor = await focusBlock(page)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' /')
+  await expect(activeSuggestionPopup(page)).toBeVisible()
+
+  await pressBack(page)
+  await expect(activeSuggestionPopup(page)).toHaveCount(0)
+  await expect(pageTitle(page)).toHaveText('Quick Notes')
+  await expect(editor).toBeFocused()
 })
