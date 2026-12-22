@@ -211,7 +211,7 @@ A filter the search syntax cannot express (NOT, a date range, a comparison) is s
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 Other words are searched as text, and a relative date (`due:this-week`) is read on the day the query runs.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
-`table:true` shows the results as a table.
+`table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag the space does not have) shows as an error.
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name or a relative date); otherwise it is edited as text in the block.

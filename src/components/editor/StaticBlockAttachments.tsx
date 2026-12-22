@@ -9,6 +9,10 @@
  * Only mounted when the block actually has attachments (StaticBlock gates on
  * `hasAttachments`), so `attachments` here is always a non-empty, settled
  * list.
+ *
+ * A picture the block's text draws is left out: it would show twice. It stays
+ * where the block has a width, an alignment or a caption, which only the
+ * attached copy shows and edits.
  */
 
 import type React from 'react'
@@ -38,11 +42,14 @@ export interface StaticBlockAttachmentsProps {
   blockId: string
   /** The block's attachments — always non-empty (StaticBlock gates on hasAttachments). */
   attachments: AttachmentRendererProps['attachments']
+  /** The attachments the block's text draws as pictures (`inlineImageIds`). */
+  inlineImages: readonly string[]
 }
 
 export function StaticBlockAttachments({
   blockId,
   attachments,
+  inlineImages,
 }: StaticBlockAttachmentsProps): React.ReactElement {
   // StaticBlock only mounts this component once attachments have settled
   // (`!attachmentsLoading && attachments.length > 0`), so an image test here
@@ -53,11 +60,15 @@ export function StaticBlockAttachments({
     imageWidth,
     imageAlignment,
     imageCaption,
+    hasImageProperties,
     setImageWidth,
     setImageAlignment,
     setImageCaption,
   } = useImageProperties(blockId, hasImageAttachments)
   const [imageHovered, setImageHovered] = useState(false)
+  const shown = hasImageProperties
+    ? attachments
+    : attachments.filter((a) => !inlineImages.includes(a.id))
 
   // PDF viewer dialog state
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false)
@@ -123,7 +134,7 @@ export function StaticBlockAttachments({
     <>
       <AttachmentRenderer
         blockId={blockId}
-        attachments={attachments}
+        attachments={shown}
         imageWidth={imageWidth}
         imageHovered={imageHovered}
         imageAlignment={imageAlignment}

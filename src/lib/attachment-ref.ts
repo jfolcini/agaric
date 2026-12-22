@@ -55,3 +55,18 @@ export function parseAttachmentRef(src: string): string | null {
   if (id.length === 0 || !ATTACHMENT_ID_PATTERN.test(id)) return null
   return id
 }
+
+/** A parsed block's node, of any type: only an image's `src` is read. */
+interface ContentNode {
+  readonly type: string
+  readonly attrs?: { readonly src?: unknown } | object | undefined
+  readonly content?: readonly ContentNode[] | undefined
+}
+
+/** The attachments a block's text draws as pictures. */
+export function inlineImageIds(node: ContentNode): string[] {
+  if (node.type !== 'image') return (node.content ?? []).flatMap(inlineImageIds)
+  const src = node.attrs !== undefined && 'src' in node.attrs ? node.attrs.src : undefined
+  const id = typeof src === 'string' ? parseAttachmentRef(src) : null
+  return id === null ? [] : [id]
+}
