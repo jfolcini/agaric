@@ -3,9 +3,9 @@
  * `useSearchPaletteStore`).
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
+import { paletteClosed, useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 function resetStore(): void {
   useCommandPaletteStore.setState({
@@ -140,5 +140,31 @@ describe('useCommandPaletteStore — per-mode persistent query (Phase 6)', () =>
     expect(state.queryByMode.search).toBe('')
     expect(state.queryByMode.commands).toBe('')
     expect(state.query).toBe('')
+  })
+})
+
+describe('paletteClosed', () => {
+  it('resolves at once with no palette open, else when it closes', async () => {
+    await paletteClosed()
+
+    useCommandPaletteStore.getState().open$()
+    const { subscribe } = useCommandPaletteStore
+    const stop = vi.fn()
+    vi.spyOn(useCommandPaletteStore, 'subscribe').mockImplementationOnce((listener) => {
+      const unsubscribe = subscribe(listener)
+      return stop.mockImplementation(unsubscribe)
+    })
+    let closed = false
+    const waiting = paletteClosed().then(() => {
+      closed = true
+    })
+    useCommandPaletteStore.getState().setQuery('a')
+    await Promise.resolve()
+    expect(closed).toBe(false)
+
+    useCommandPaletteStore.getState().close()
+    await waiting
+    expect(closed).toBe(true)
+    expect(stop).toHaveBeenCalledTimes(1)
   })
 })

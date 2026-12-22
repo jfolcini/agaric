@@ -357,6 +357,8 @@ export const common: Record<string, string> = {
   'data.importViewAction': 'Afficher',
   'data.importingMessage': 'Import en cours...',
   'data.importSpaceNotReady': 'Sélectionnez un espace avant d’importer.',
+  'data.importAlreadyRunning':
+    'Un autre import est encore en cours. Attendez qu’il se termine ou annulez-le d’abord.',
   'data.importingProgress': 'Import du fichier {{index}} sur {{total}}\u00A0: {{name}}',
   'data.importingProgressDetail': '{{blocks}} blocs · {{bytes}} traités',
   'data.importingBlocks': 'Bloc {{done}} sur {{total}}',

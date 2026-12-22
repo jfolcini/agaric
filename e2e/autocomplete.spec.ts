@@ -103,6 +103,16 @@ test.describe('Autocomplete @editor @search', () => {
     }
   })
 
+  test('accepting a tag inside a group keeps the paren that closes it', async ({ page }) => {
+    const input = page.getByPlaceholder('Search blocks...')
+    await input.click()
+    await input.fill('(tag:#work OR tag:#per)')
+    await input.press('ArrowLeft')
+
+    await page.getByTestId('autocomplete-item-personal').click()
+    await expect(input).toHaveValue('(tag:#work OR tag:#personal )')
+  })
+
   test('tag: anchor narrows to the typed prefix', async ({ page }) => {
     const input = page.getByPlaceholder('Search blocks...')
     await input.click()

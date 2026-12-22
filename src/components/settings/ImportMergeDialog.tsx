@@ -27,6 +27,7 @@ export function ImportMergeDialog({
       descriptionKey="data.importMergeDescription"
       confirmKey="data.importMergeConfirm"
       values={{ count: question?.pages.length ?? 0 }}
+      focusContent
       onConfirm={() => question?.answer(true)}
       contentTestId="import-merge-dialog"
       actionTestId="import-merge-confirm"
