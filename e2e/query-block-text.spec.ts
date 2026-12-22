@@ -6,6 +6,7 @@ import {
   focusBlock,
   openPage,
   reopenPage,
+  replaceEditorText,
   saveBlock,
   test,
   typeSlashCommand,
@@ -139,6 +140,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
 
   test('the builder saves an AND of filters as text, and reopens it', async ({ page }) => {
     await focusBlock(page)
+    await replaceEditorText(page, '')
     await typeSlashCommand(page, 'query')
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog')

@@ -31,6 +31,7 @@ import type { StoreApi } from 'zustand'
 
 import { pasteIntoBlock, type PastePayload } from '@/components/block-tree/paste-into-block'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
+import { useBlockFlush } from '@/components/block-tree/use-block-flush'
 import { setBlockPriority } from '@/components/block-tree/use-block-properties'
 import {
   applyContentEdit,
@@ -102,6 +103,9 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     rovingEditorRef.current = rovingEditor
   })
 
+  const { edit, splitBlock } = pageStore.getState()
+  const flush = useBlockFlush({ rovingEditorRef, edit, splitBlock, rootParentId, pageStore })
+
   // Every handler below acts on the block the bus resolved as
   // owned by THIS tree's page store: the focus-keyed `dispatchBlockCommand`
   // only routes a command to the single tree whose store contains the global
@@ -154,8 +158,10 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     const onOpenQueryBuilder: BlockCommandHandler = () => {
       handleOpenQueryBuilder()
       // From the toolbar, focus goes from its menu to the builder without leaving
-      // the editor, which would then show its text from before the save. Leave the
-      // block now, as `/query`'s blur does, so it renders the query it gets.
+      // the editor, which would then show its text from before the save. Save and
+      // leave the block now, as `/query`'s blur does: whether the query fills it is
+      // read from the store, and it renders the query it gets.
+      flush()
       useBlockStore.getState().setFocused(null)
     }
 
@@ -333,6 +339,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     setDatePickerMode,
     setDatePickerOpen,
     pageStore,
+    flush,
     t,
   ])
 }

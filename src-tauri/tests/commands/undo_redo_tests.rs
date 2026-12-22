@@ -11536,8 +11536,19 @@ async fn undo_page_group_needs_no_second_writer_6976() {
     .await
     .unwrap();
     settle(&mat).await;
+    // Apart from the creates, which a zero window would group with it when they
+    // share its millisecond.
+    set_op_log_mutation_bypass(&pool, true).await;
+    sqlx::query("UPDATE op_log SET created_at = created_at + 1 WHERE op_type = 'edit_block'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    set_op_log_mutation_bypass(&pool, false).await;
 
+    // Both connections are open from the start: the acquire timeout then bounds
+    // only a wait for the one held below.
     let writers = sqlx::sqlite::SqlitePoolOptions::new()
+        .min_connections(2)
         .max_connections(2)
         .acquire_timeout(std::time::Duration::from_millis(500))
         .connect_with(agaric_store::db::base_connect_options(

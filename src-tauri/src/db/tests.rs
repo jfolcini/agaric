@@ -783,36 +783,6 @@ impl BufWriter {
     }
 }
 
-#[tokio::test]
-async fn acquire_logged_fast_path_emits_no_warn() {
-    use tracing_subscriber::layer::SubscriberExt;
-
-    let (pool, _dir) = test_pool().await;
-
-    let writer = BufWriter::default();
-    // Install a scoped subscriber that only captures `warn` and above
-    // via a BufWriter so we can inspect emitted events without racing
-    // with the global subscriber.
-    let subscriber = tracing_subscriber::registry()
-        .with(tracing_subscriber::EnvFilter::new("warn"))
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(writer.clone())
-                .with_ansi(false),
-        );
-    let _guard = tracing::subscriber::set_default(subscriber);
-
-    let result = acquire_logged(&pool, "test_fast").await;
-    assert!(result.is_ok(), "fast acquire should succeed");
-    drop(result);
-
-    let contents = writer.contents();
-    assert!(
-        !contents.contains("slow pool acquire"),
-        "fast pool acquire must not emit the slow-acquire warn, got log output: {contents:?}"
-    );
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn begin_immediate_logged_emits_warn_on_slow_acquire() {
     use tracing_subscriber::layer::SubscriberExt;

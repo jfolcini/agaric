@@ -42,6 +42,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { cloneBlocksByIdWithout } from '@/stores/page-blocks-map'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 const isBlank = (text: string | null | undefined): boolean => (text ?? '').trim() === ''
 
@@ -226,21 +227,26 @@ export function useNewCard(
     const card = { id: newBlockId(), ...look }
     // Each write holds the cards' reads and moves `writeSeq`, so a read answered between the two
     // is dropped for a new one, as after any write (`useCanvasData`).
-    const created = await createCard(store, pageStore, pageId, card)
-    if (created === null) return
-    const refs =
-      source === null || gone.current
-        ? created
-        : [...created, ...((await connectTo(store, source, card.id)) ?? [])]
-    // The view went while a write was on its way: nobody is there to edit the card.
-    if (gone.current) {
-      void discard(card.id, pageId, refs)
-      return
+    const recorded = holdUndo(pageId)
+    try {
+      const created = await createCard(store, pageStore, pageId, card)
+      if (created === null) return
+      const refs =
+        source === null || gone.current
+          ? created
+          : [...created, ...((await connectTo(store, source, card.id)) ?? [])]
+      // The view went while a write was on its way: nobody is there to edit the card.
+      if (gone.current) {
+        void discard(card.id, pageId, refs)
+        return
+      }
+      // The key `edit` gives the card's typing, so that joins this entry however late it is saved.
+      useUndoStore.getState().onNewAction(pageId, refs, `edit:${card.id}`, { merge: false })
+      begin(card.id)
+      watch(card.id, pageId, refs)
+    } finally {
+      recorded()
     }
-    // The key `edit` gives the card's typing, so that joins this entry however late it is saved.
-    useUndoStore.getState().onNewAction(pageId, refs, `edit:${card.id}`, { merge: false })
-    begin(card.id)
-    watch(card.id, pageId, refs)
   }
 
   return {

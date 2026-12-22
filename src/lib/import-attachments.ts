@@ -13,14 +13,15 @@
  * frontend mirror of the Rust detector in `src-tauri/agaric-engine/src/import/fences_links.rs`
  * (`detect_attachment_refs`, `is_skippable_attachment_ref`, `links_a_file`,
  * `link_destination`, `percent_decode`, the `OBSIDIAN_EMBED_RE` /
- * `MARKDOWN_LINK_OPEN_RE` regexes,
- * the fenced-code-block `is_code` skipping in `parse_logseq_markdown`, and
- * `inline_code_spans`).
+ * `MARKDOWN_LINK_OPEN_RE` regexes, and
+ * the fenced-code-block `is_code` skipping in `parse_logseq_markdown`).
  *
  * The FE scanner decides which sibling bytes to ship; the BE detector decides
  * which refs to rewrite. If the FE detects a ref the BE does not, we ship bytes
  * the BE ignores (a harmless waste). If the FE MISSES a ref the BE matches, the
- * BE warns about a missing vault file and leaves the ref un-rewritten. Both
+ * BE cannot attach the file and leaves the ref un-rewritten. So a ref in inline
+ * code, which the BE skips, is detected here: the BE pairs backticks within one
+ * block, and this scan does not know where a block ends. Both
  * sides' tests read `conformance/attachment-refs.vectors.json`, so a change to
  * either detector shows there.
  */
@@ -152,29 +153,6 @@ function linksAFile(destination: string): boolean {
 }
 
 /**
- * Byte-range (`[start, end)`) pairs covering inline-code spans (`` `...` ``) in
- * `content`. Single-backtick pairing — the same minimal rule the backend's
- * `inline_code_spans` uses. Ranges are over UTF-16 code-unit indices (JS string
- * indices), which is what the regex `lastIndex` is also measured in, so the two
- * agree within this function even though the Rust side measures bytes.
- */
-function inlineCodeSpans(content: string): Array<[number, number]> {
-  const spans: Array<[number, number]> = []
-  let open: number | null = null
-  for (let i = 0; i < content.length; i++) {
-    if (content[i] === '`') {
-      if (open === null) {
-        open = i
-      } else {
-        spans.push([open, i + 1])
-        open = null
-      }
-    }
-  }
-  return spans
-}
-
-/**
  * Lines that fall inside (or open/close) a fenced code region.
  *
  * Mirrors the fence tracking in `parse_logseq_markdown`: a line whose text,
@@ -224,17 +202,13 @@ function blankFencedCodeLines(markdown: string): string {
  *   - absolute / protocol-relative URLs and `data:` URIs,
  *   - already-canonical `attachment:<id>` refs,
  *   - a link to a `#fragment`, to a URL with a scheme (`mailto:`) or to a note,
- *   - any ref inside a fenced code block (backticks or tildes),
- *   - any ref inside an inline-code span (`` `...` ``).
+ *   - any ref inside a fenced code block (backticks or tildes).
  *
  * @returns the distinct referenced paths/filenames, in first-seen order: what
  *   `AttachmentRef.original_ref` holds.
  */
 export function scanAttachmentRefs(markdown: string): string[] {
   const scanned = blankFencedCodeLines(markdown)
-  const spans = inlineCodeSpans(scanned)
-  const inCode = (pos: number): boolean => spans.some(([s, e]) => pos >= s && pos < e)
-
   const refs = new Set<string>()
   const isCandidate = (ref: string): boolean => ref.length > 0 && !isSkippableAttachmentRef(ref)
 
@@ -243,7 +217,7 @@ export function scanAttachmentRefs(markdown: string): string[] {
   OBSIDIAN_EMBED_RE.lastIndex = 0
   for (let m = OBSIDIAN_EMBED_RE.exec(scanned); m !== null; m = OBSIDIAN_EMBED_RE.exec(scanned)) {
     const name = (m[1] ?? '').trim()
-    if (!inCode(m.index) && isCandidate(name)) refs.add(name)
+    if (isCandidate(name)) refs.add(name)
   }
 
   // Standard markdown images and links.
@@ -254,7 +228,7 @@ export function scanAttachmentRefs(markdown: string): string[] {
     if (token === null) continue
     open.lastIndex = token.end
     const url = token.destination.trim()
-    if (inCode(m.index) || !isCandidate(url)) continue
+    if (!isCandidate(url)) continue
     const ref = percentDecode(url)
     if (m[1] !== undefined || linksAFile(ref)) refs.add(ref)
   }

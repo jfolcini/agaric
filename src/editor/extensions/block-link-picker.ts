@@ -24,14 +24,14 @@
  * An anchor that names no block links the page, and `[[#Heading]]` stays text.
  */
 
-import { type Content, type Editor, Extension, InputRule } from '@tiptap/core'
+import { type Content, type Editor, Extension, InputRule, type Range } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { type EditorState, PluginKey } from '@tiptap/pm/state'
+import { PluginKey } from '@tiptap/pm/state'
 
 import {
   createPickerPlugin,
-  createPickerTokenFromCommand,
   resolveAndInsertPickerToken,
+  resolveRangeToPickerToken,
 } from '@/editor/extensions/picker-plugin'
 import { storableLinkLabel } from '@/editor/markdown-common'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
@@ -225,22 +225,18 @@ function embedsAt(doc: PMNode, bang: number, to: number): boolean {
 }
 
 /**
- * Take a typed `[[…]]` (`text`, over `range`) out of the document, so the raw
- * text does not linger while its link resolves: whether it embeds, where its
- * token goes, captured before the delete so the async insert lands there even
- * if the caret moves, and the text that goes back when no token lands. A `!`
- * that makes no embed stays text before the link.
+ * A typed `[[…]]` (`text`, over `range`): whether it embeds, and the text its
+ * token replaces. A `!` that makes no embed stays text before the link.
  */
-function takeTyped(
-  state: EditorState,
-  range: { from: number; to: number },
+function typedLinkIn(
+  doc: PMNode,
+  range: Range,
   text: string,
-): { embed: boolean; insertPos: number; typed: string } {
+): { embed: boolean; range: Range; typed: string } {
   const bang = text.startsWith('!')
-  const embed = bang && embedsAt(state.doc, range.from, range.to)
-  const insertPos = bang && !embed ? range.from + 1 : range.from
-  state.tr.delete(insertPos, range.to)
-  return { embed, insertPos, typed: text.slice(insertPos - range.from) }
+  const embed = bang && embedsAt(doc, range.from, range.to)
+  const from = bang && !embed ? range.from + 1 : range.from
+  return { embed, range: { from, to: range.to }, typed: text.slice(from - range.from) }
 }
 
 /** The link body typed after the popup's `[[` trigger over `range`, or `null` when unreadable. */
@@ -285,30 +281,29 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
     return {
       resolveBlockLinkFromSelection:
         () =>
-        ({ editor }) => {
+        ({ editor, chain }) => {
           const { from, to } = editor.state.selection
           if (from === to) return false
 
           const selectedText = editor.state.doc.textBetween(from, to).trim()
           if (!selectedText) return false
 
-          // Capture position before deletion (same race-condition fix as the input rule)
-          const insertPos = from
-          editor.chain().focus().deleteRange({ from, to }).run()
-
           // The selection is prose, not link syntax: its whole text names the
           // page, so no `#` or `|` in it is read as an anchor or a label.
-          void resolveAndInsertPickerToken({
-            editor,
-            text: selectedText,
-            insertPos,
-            items: extensionOptions.items,
-            matchItem: matchBlockLinkItem,
-            tokenFor: (id) => blockLinkNode(id, undefined, undefined),
-            onCreate: extensionOptions.onCreate,
-            loggerComponent: 'BlockLinkPicker',
-            errorMessage: 'resolveBlockLinkFromSelection failed, falling back to plain text',
-          })
+          resolveRangeToPickerToken(
+            {
+              editor,
+              text: selectedText,
+              range: { from, to },
+              items: extensionOptions.items,
+              matchItem: matchBlockLinkItem,
+              tokenFor: (id) => blockLinkNode(id, undefined, undefined),
+              onCreate: extensionOptions.onCreate,
+              loggerComponent: 'BlockLinkPicker',
+              errorMessage: 'resolveBlockLinkFromSelection failed, falling back to plain text',
+            },
+            chain,
+          )
           return true
         },
     }
@@ -332,12 +327,11 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
             // `[[#anchor]]` names a block of this editor's page, else stays text.
             const anchor = ownPageAnchor(body)
             if (anchor === undefined || !findAnchor) return
-            const { embed, insertPos, typed } = takeTyped(state, range, match[0])
+            const { embed, ...taken } = typedLinkIn(state.doc, range, match[0])
             void resolveAndInsertPickerToken({
               editor,
               text: anchor,
-              typed,
-              insertPos,
+              ...taken,
               items: async () => {
                 const block = await findAnchor(undefined, anchor)
                 return block === undefined ? [] : [{ id: block, label: anchor }]
@@ -351,7 +345,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
             return
           }
 
-          const { embed, insertPos, typed } = takeTyped(state, range, match[0])
+          const { embed, ...taken } = typedLinkIn(state.doc, range, match[0])
 
           // The first of the body's readings that names a page wins, with that
           // reading's label and the block its anchor names; with none, the
@@ -362,8 +356,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
           void resolveAndInsertPickerToken({
             editor,
             text: link.base,
-            typed,
-            insertPos,
+            ...taken,
             items: async () => {
               for (const reading of linkBodyReadings(body)) {
                 const named = await findTypedName(extensionOptions, reading.name)
@@ -418,14 +411,11 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
           const anchor = body === null ? undefined : pickedLinkAnchor(item, body)
           const { findAnchor } = extensionOptions
           if (item.isCreate && extensionOptions.onCreate) {
-            // Shared create path: deletes the trigger range synchronously
-            // (closing the popup and the double-create window) and tracks
-            // the insertion offset across the async create IPC.
             const label = typed?.base ?? item.label
-            createPickerTokenFromCommand({
+            resolveRangeToPickerToken({
               editor,
               range: replaced,
-              label,
+              text: label,
               onCreate: extensionOptions.onCreate,
               tokenFor: (id) =>
                 embed ? pageEmbedContent(id) : blockLinkNode(id, typed?.label, label),
@@ -434,15 +424,12 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
             })
           } else if (anchor !== undefined && findAnchor) {
             // The block the anchor names on the picked page, else the page.
-            const typedText = editor.state.doc.textBetween(replaced.from, replaced.to)
             const label = pickedLinkLabel(item, body ?? '')
-            editor.chain().focus().deleteRange(replaced).run()
             let block: string | undefined
-            void resolveAndInsertPickerToken({
+            resolveRangeToPickerToken({
               editor,
               text: item.label,
-              typed: typedText,
-              insertPos: replaced.from,
+              range: replaced,
               items: async () => {
                 block = await findAnchor(item.id, anchor)
                 return [item]

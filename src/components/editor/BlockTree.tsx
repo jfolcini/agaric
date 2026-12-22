@@ -492,6 +492,20 @@ export function BlockTree({
   // the block's text, then a modal writes back). The cleanup effect consumes.
   const preserveEmptyBlockIds = useRef(new Set<string>())
 
+  const isFoldedHeading = useCallback(
+    (id: string) => collapsedIds.has(id) && headingLevel(blocksById.get(id)?.content) !== null,
+    [collapsedIds, blocksById],
+  )
+
+  // A block made below a folded heading is its section's first line, so it
+  // unfolds rather than hide it.
+  const unfoldHeading = useCallback(
+    (id: string) => {
+      if (isFoldedHeading(id)) expandBlock(id)
+    },
+    [isFoldedHeading, expandBlock],
+  )
+
   // ── Block-level dialog surfaces ────────────────────────────────────
   // State and handlers for the block-history sheet, property drawer, query
   // builder, emoji picker and voice-note recorder; the mounts render in
@@ -517,7 +531,13 @@ export function BlockTree({
     openMeetingDialog,
     handleEmojiSelect,
     handleQuerySave,
-  } = useBlockDialogs({ focusedBlockId, pageStore, load, preserveEmptyBlockIds })
+  } = useBlockDialogs({
+    focusedBlockId,
+    pageStore,
+    load,
+    preserveEmptyBlockIds,
+    unfoldHeading,
+  })
 
   // ── Extracted hooks ────────────────────────────────────────────────
   const resolve = useBlockResolve()
@@ -1006,11 +1026,6 @@ export function BlockTree({
       })
   }, [])
 
-  const isFoldedHeading = useCallback(
-    (id: string) => collapsedIds.has(id) && headingLevel(blocksById.get(id)?.content) !== null,
-    [collapsedIds, blocksById],
-  )
-
   // A move steps over a folded heading and its section, and a folded
   // heading's move carries its section, as their drags do (`foldedMove`).
   const moveOver = useCallback(
@@ -1175,12 +1190,10 @@ export function BlockTree({
     t,
   })
 
-  // Enter on a folded heading unfolds its section, so the block Enter makes is
-  // the section's first line, not hidden in it.
   const handleEnter = useCallback(() => {
-    if (focusedBlockId !== null && isFoldedHeading(focusedBlockId)) expandBlock(focusedBlockId)
+    if (focusedBlockId !== null) unfoldHeading(focusedBlockId)
     return handleEnterSave()
-  }, [focusedBlockId, isFoldedHeading, expandBlock, handleEnterSave])
+  }, [focusedBlockId, unfoldHeading, handleEnterSave])
 
   // ── Multi-selection handler (Ctrl+Click / Shift+Click) ──────────────
   const handleSelect = useCallback(

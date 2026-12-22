@@ -25,6 +25,7 @@ You are a builder subsession, orchestrated by session <your id> on behalf of the
 - Subscribe to each PR you open, and keep one `send_later` check-in armed while anything waits. Events and messages wake you.
 - Builders cannot see each other's plans. When several work near the same files, keep a file-ownership table on the tracking issue, and relay what one needs from another.
 - Tick an issue's checkboxes yourself, from the builders' reports.
+- Close out a builder once its PR has merged and it has nothing left to do: archive its subsession (`archive_session`), or remove its subagent worktree (`git worktree remove ../wt-x`, which refuses while uncommitted work is left). A finished session left open hides the ones still working, and a finished worktree keeps its build on disk.
 
 ## 1. Plan
 

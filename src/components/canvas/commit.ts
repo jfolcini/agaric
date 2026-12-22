@@ -22,6 +22,7 @@ import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface Gesture {
   /** The records the gesture may change, as they were when it began. */
@@ -143,8 +144,13 @@ export async function commitGesture(
   gesture: Gesture,
   failed: GestureFailed,
 ): Promise<boolean> {
-  const refs = await sendGesture(store, gesture, failed)
-  if (refs === null || refs.length === 0) return false
-  useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
-  return true
+  const recorded = holdUndo(pageId)
+  try {
+    const refs = await sendGesture(store, gesture, failed)
+    if (refs === null || refs.length === 0) return false
+    useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+    return true
+  } finally {
+    recorded()
+  }
 }

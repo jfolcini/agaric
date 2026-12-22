@@ -162,6 +162,19 @@ describe('math input rules — end-to-end behaviour (#1537)', () => {
     expect(editor.state.doc.textContent).toBe('$x$')
   })
 
+  it.each([
+    ['', ['math_block'], ''],
+    ['existing text', ['paragraph'], '$$ E $$existing text'],
+  ])('typing `$$ E $$` before %j', (after, blocks, text) => {
+    const editor = freshEditor()
+    editor.commands.insertContent(after)
+    editor.chain().focus('start').insertContent('$$ E $').run()
+    typeClosingDollar(editor)
+
+    expect(editor.state.doc.textContent).toBe(text)
+    expect(editor.getJSON().content.map((block) => block.type)).toEqual(blocks)
+  })
+
   it('typing `$$x$$` as the whole line inside a code block stays literal (no math_block)', () => {
     const editor = freshEditor()
     editor.commands.setContent({
