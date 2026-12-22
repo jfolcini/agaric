@@ -135,6 +135,7 @@ export function AddPropertyPopover({
       // The refusal names what is in the way, such as values already held
       // under the key that the type would contradict.
       reportIpcErrorWithReason('AddPropertyPopover', 'property.createDefFailed', err, t, { key })
+      return
     }
     setPopoverOpen(false)
     setDefSearch('')

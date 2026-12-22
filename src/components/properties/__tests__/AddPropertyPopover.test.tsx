@@ -622,7 +622,7 @@ describe('AddPropertyPopover', () => {
     )
   })
 
-  it('adds nothing and says why when the definition is refused', async () => {
+  it('adds nothing, says why and stays open when the definition is refused', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
     stubInvoke(vi.mocked(invoke), {
@@ -641,6 +641,9 @@ describe('AddPropertyPopover', () => {
       ),
     )
     expect(onAdd).not.toHaveBeenCalled()
+    // What was typed stays, so the name or the type can be put right.
+    expect(screen.getByLabelText('Search definitions')).toHaveValue('year')
+    expect(screen.getByRole('button', { name: /create definition/i })).toBeInTheDocument()
   })
 
   it('marks a definition that holds several values in the picker', async () => {
