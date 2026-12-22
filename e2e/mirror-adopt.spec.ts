@@ -93,6 +93,28 @@ async function adopt(page: Page, folder: string): Promise<void> {
     .toBe(true)
 }
 
+/** Hold every note's import until {@link releaseImports}, so a test can act mid-run. */
+async function holdImports(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
+    const w = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: Invoke }
+      __releaseImport?: () => void
+    }
+    const real = w.__TAURI_INTERNALS__.invoke
+    const held = new Promise<void>((resolve) => {
+      w.__releaseImport = resolve
+    })
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
+      if (cmd === 'import_markdown') await held
+      return real(cmd, args, options)
+    }
+  })
+}
+
+const releaseImports = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __releaseImport: () => void }).__releaseImport())
+
 test.describe('Markdown mirror, opening a folder of notes in place (#6540) @markdown @settings', () => {
   let folder = ''
 
@@ -219,33 +241,43 @@ test.describe('Markdown mirror, opening a folder of notes in place (#6540) @mark
     'Cancel while importing stops after the note in flight',
     { tag: '@real-only' },
     async ({ page }) => {
-      // The first note's import waits until the test lets it go, so Cancel lands mid-run.
-      await page.evaluate(() => {
-        type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
-        const w = window as unknown as {
-          __TAURI_INTERNALS__: { invoke: Invoke }
-          __releaseImport?: () => void
-        }
-        const real = w.__TAURI_INTERNALS__.invoke
-        const held = new Promise<void>((resolve) => {
-          w.__releaseImport = resolve
-        })
-        w.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
-          if (cmd === 'import_markdown') await held
-          return real(cmd, args, options)
-        }
-      })
+      await holdImports(page)
       await openFolderOfNotes(page, folder)
       await expect(page.getByText('Importing 1 of 2…')).toBeVisible()
       await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-      await page.evaluate(() =>
-        (window as unknown as { __releaseImport: () => void }).__releaseImport(),
-      )
+      await releaseImports(page)
 
       await expect(
         page.getByRole('button', { name: 'Open a folder of notes…', exact: true }),
       ).toBeEnabled()
       expect(await titlesInFolderSpace(page, folder)).toHaveLength(1)
+    },
+  )
+
+  test(
+    'asks once, wherever the user is, when the import ends after they left Settings',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      await holdImports(page)
+      await openFolderOfNotes(page, folder)
+      await expect(page.getByText('Importing 1 of 2…')).toBeVisible()
+      await navigateToView(page, 'Pages')
+      await releaseImports(page)
+
+      const dialog = page.getByTestId('mirror-adopt-dialog')
+      await expect(dialog).toHaveCount(1)
+      await expect(
+        page.locator('[data-sonner-toast]').filter({ hasText: 'blocks from 2 files' }),
+      ).toBeVisible()
+      await dialog.getByTestId('mirror-adopt-confirm').click()
+      await expect(dialog).toHaveCount(0)
+      await expect.poll(async () => (await status(page)).folder).toBe(folder)
+      expect(await titlesInFolderSpace(page, folder)).toEqual(['Inbox', 'Projects/Plan'])
+
+      await navigateToView(page, 'Settings')
+      await openSettingsTab(page, 'Data')
+      await expect(page.getByTestId('mirror-folder')).toHaveText(folder)
+      await expect(dialog).toHaveCount(0)
     },
   )
 })

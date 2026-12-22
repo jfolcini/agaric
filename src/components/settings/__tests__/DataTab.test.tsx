@@ -21,6 +21,7 @@ import { axe } from 'vitest-axe'
 
 import { type TypedInvokeHandlers, stubInvoke } from '@/__tests__/helpers/invoke'
 import { DataTab } from '@/components/settings/DataTab'
+import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import type { SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
@@ -77,8 +78,7 @@ vi.mock('@/lib/bindings', async () => {
 // without standing up the full multi-store navigation chain.
 const mockNavigateToPage = vi.fn()
 vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: typeof mockNavigateToPage }) => unknown) =>
-    selector({ navigateToPage: mockNavigateToPage }),
+  useTabsStore: { getState: () => ({ navigateToPage: mockNavigateToPage }) },
 }))
 
 // Assert the per-file failure is logged at ERROR with a
@@ -106,7 +106,80 @@ const DEFAULT_TEST_SPACE: SpaceRow = {
   accent_color: 'accent-blue',
 }
 
+/**
+ * Pick `files`, two notes and a file that does not parse, in the `testId` input;
+ * the second note fails. Checks what the user sees while it runs and after.
+ */
+async function importsInPart(opts: {
+  testId: string
+  files: File[]
+  logged: { parse: string; note: string }
+  failed: string[]
+}): Promise<void> {
+  let release: () => void = () => {}
+  mockImportMarkdown
+    .mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return {
+        page_title: 'Alpha',
+        blocks_created: 2,
+        properties_set: 0,
+        page_id: 'PAGE',
+        collapsed: [],
+        anchors: [],
+        deferred: [],
+        warnings: [],
+      }
+    })
+    .mockRejectedValueOnce({ kind: 'validation', message: 'bad note' })
+  render(<DataTab />)
+  const input = screen.getByTestId(opts.testId) as HTMLInputElement
+  Object.defineProperty(input, 'files', { value: opts.files })
+  const pick = () =>
+    act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  await pick()
+  await waitFor(() => expect(mockImportMarkdown).toHaveBeenCalledOnce())
+  expect(screen.getByTestId('import-progress')).toHaveTextContent('Importing file 1 of 2')
+
+  // One import at a time.
+  await pick()
+  expect(toast.error).toHaveBeenLastCalledWith(t('data.importAlreadyRunning'))
+  expect(mockImportMarkdown).toHaveBeenCalledOnce()
+
+  await act(async () => release())
+  await screen.findByTestId('import-result')
+  expect(screen.getByTestId('import-result')).toHaveTextContent(
+    t('data.importResultNotesTitle', { count: 1 }),
+  )
+  expect(screen.getAllByTestId('import-failure-item').map((item) => item.textContent)).toEqual(
+    opts.failed,
+  )
+  for (const message of Object.values(opts.logged)) {
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      'DataSettingsTab',
+      message,
+      { fileName: message.slice(message.indexOf(': ') + 2) },
+      expect.anything(),
+    )
+  }
+
+  // Retry opens the picker the notes came from.
+  const [message, options] = vi.mocked(toast.error).mock.lastCall as unknown as [
+    string,
+    { action: { onClick: () => void } },
+  ]
+  expect(message).toBe(t('data.importFailuresHeading', { count: 2 }))
+  const opened = vi.spyOn(input, 'click')
+  options.action.onClick()
+  expect(opened).toHaveBeenCalledOnce()
+}
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   // `clearAllMocks` wipes call history but NOT queued `mockImplementationOnce`
   // / `mockResolvedValueOnce` impls. A test that leaves an unconsumed `once`
@@ -297,6 +370,7 @@ describe('DataTab', () => {
 
     const hint = screen.getByTestId('import-space-not-ready-hint')
     expect(hint).toHaveTextContent('Select a space before importing.')
+    expect(screen.queryByTestId('import-target-space')).toBeNull()
     // Polite live-region so the announcement does not interrupt other
     // status messages (e.g. import progress in the same panel).
     expect(hint).toHaveAttribute('aria-live', 'polite')
@@ -2172,6 +2246,25 @@ describe('DataTab', () => {
       expect(mockImportMarkdown.mock.calls[0]?.[0]).toContain('[[Work/Plan|Plan]]')
     })
 
+    it('names what failed, and refuses a second import meanwhile', async () => {
+      await importsInPart({
+        testId: 'import-enex-input',
+        files: [
+          new File([twoNoteEnex()], 'export.enex'),
+          new File(['<en-export><note><title>oops</note>'], 'broken.enex'),
+        ],
+        logged: {
+          parse: 'enex parse failed: broken.enex',
+          note: 'enex note failed: export/Beta.md',
+        },
+        failed: [
+          expect.stringMatching(/^Failed to import broken\.enex: ./),
+          'Failed to import export/Beta.md: bad note',
+        ] as string[],
+      })
+      expect(screen.queryByTestId('import-warning-item')).toBeNull()
+    })
+
     it('has no a11y violations with the enex control present', async () => {
       const { container } = render(<DataTab />)
       await waitFor(async () => {
@@ -2354,6 +2447,33 @@ describe('DataTab', () => {
       expect(content0).toContain('See [report.pdf](report.pdf).')
       expect(vaultFiles0).toEqual([{ path: 'report.pdf', bytes: 'JVBERg==' }])
       expect(screen.queryByTestId('import-warnings-heading')).not.toBeInTheDocument()
+    })
+
+    it('names what failed and what it skipped, and refuses a second import meanwhile', async () => {
+      const item = (id: string, title: string, props: Record<string, string> = {}) => ({
+        name: `${id}.md`,
+        data: textEnc.encode(
+          joplinItem(`${title}\n\nbody`, { id, parent_id: '', type_: '1', ...props }),
+        ),
+      })
+      const notes = buildTar([
+        item('1'.repeat(32), 'Alpha'),
+        item('2'.repeat(32), 'Beta'),
+        item('3'.repeat(32), 'Secret', { encryption_applied: '1' }),
+      ])
+      const empty = buildTar([{ name: 'readme.txt', data: textEnc.encode('hi') }])
+      await importsInPart({
+        testId: 'import-jex-input',
+        files: [new File([notes as BlobPart], 'n.jex'), new File([empty as BlobPart], 'empty.jex')],
+        logged: { parse: 'jex parse failed: empty.jex', note: 'jex note import failed: Beta.md' },
+        failed: [
+          'Failed to import empty.jex: no importable notes found in archive',
+          'Failed to import Beta.md: bad note',
+        ],
+      })
+      expect(screen.getByTestId('import-warning-item')).toHaveTextContent(
+        t('data.importJexSkipped', { count: 1 }),
+      )
     })
 
     it('fires a single error toast (no double) when the archive has no notes', async () => {

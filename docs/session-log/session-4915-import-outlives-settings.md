@@ -1,0 +1,20 @@
+# Session 4915 — An import outlives Settings › Data
+
+Leaving Settings › Data during an import or *Open a folder of notes…* lost its progress, *Cancel*, its result and the folder's closing question, though the run went on. The state was `useState` in the card. The maintainer decided the import goes on, so the state moved above the view.
+
+**Where it lives.** `useImportRunner.ts` is now a module with one immutable state object read through `useSyncExternalStore`, as `read-aloud.ts` is; no Zustand store. `importAlone` claims it and frees it in a `finally`, so a run that throws cannot leave every import button disabled. `ImportQuestions`, mounted once in `App` from the first import of the session on, shows the three questions. `useAdoptFolder.ts` lost its hook and became `adopt-folder.ts`.
+
+**What changed for the user.**
+
+- An import and an adoption could run at once, each with its own state. One runs at a time now, and a second start says so.
+- Every run ends with a toast, an adoption included; before, only the card's importers had one and a cancelled adoption said nothing. No code asks whether the user is away.
+- *Retry* on the toast clicked an input that was gone. It is looked up by id on the click, and opens Settings › Data when the card is not there.
+- *View* opened the page in the current space. It switches to the run's space first.
+- *Cancel* no longer shows for a bibliography import, which is one call and ignored it.
+- A run cancelled while the pages it would update are read no longer asks about them.
+
+**Changing space during a run.** `import_markdown` takes the space on each call and the run holds the one it started in, so the pages were never misplaced. Only the card's *Importing into* line and *View* followed the current space. `goes on into its own space when the user changes space` pins it.
+
+**Two leads that no longer hold.** A stray backtick hiding a file's images, and one unreadable file cancelling a Logseq or Org import, were both fixed with tests by #7571 (session 4905). The code is unchanged.
+
+Traps: `import-export.spec.ts` runs on the bridge only, so the mock lane answers "No tests found". Renaming a source file orphans its key in `e2e/coverage-map.json`; the key was renamed by hand.

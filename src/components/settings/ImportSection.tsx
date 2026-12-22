@@ -5,11 +5,10 @@
  * Owns the hidden file inputs and their buttons for every import affordance
  * (`.md`/folder/Obsidian vault, Evernote `.enex`, Joplin `.jex`, and
  * bibliography), the shared progress + result region, and the format handlers.
- * The identical per-unit import bookkeeping lives in `useImportRunner`; each
- * handler here is thin wiring that builds its `ImportUnit[]` (via the pure
- * producers in `@/lib/vault-import`), drives the shared runner, then dispatches
- * its own format-specific summary toast. Bibliography (a single-IPC import that
- * shares the `importing` gate) lives in `./BibliographySection`.
+ * The import itself lives in `useImportRunner` and goes on when this card
+ * unmounts; each handler here is thin wiring that builds its `ImportUnit[]` (via
+ * the pure producers in `@/lib/vault-import`) and drives it. Bibliography (a
+ * single-IPC import) lives in `./BibliographySection`.
  */
 
 import { FileUp, FolderUp, Library, Upload, Vault } from 'lucide-react'
@@ -17,18 +16,23 @@ import type React from 'react'
 import { useCallback, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { diskEntry, folderName } from '@/components/settings/adopt-folder'
 import {
   BibliographyResultPanel,
   useBibliographyImport,
 } from '@/components/settings/BibliographySection'
 import { folderGroup } from '@/components/settings/folder-group'
-import { ImportMergeDialog } from '@/components/settings/ImportMergeDialog'
-import { ImportVaultDialog, type VaultQuestion } from '@/components/settings/ImportVaultDialog'
-import { diskEntry, folderName } from '@/components/settings/useAdoptFolder'
 import {
   type FailedFile,
   type RunGroup,
+  type ImportRunResult,
   type RunOutcome,
+  announceRun,
+  ask,
+  cancelImport,
+  goToImportedPage,
+  importAlone,
+  runImport,
   useImportRunner,
 } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
@@ -40,6 +44,7 @@ import { commands } from '@/lib/bindings'
 import { countEvernoteNoteLinks, parseEnex } from '@/lib/enex-import'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { formatBytes } from '@/lib/format'
+import { i18n } from '@/lib/i18n'
 import { NOTE_EXTENSIONS } from '@/lib/import-attachments'
 import { parseJex } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
@@ -54,6 +59,54 @@ import {
   vaultRestoreSpaces,
 } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
+
+const FILE_INPUT_ID = 'import-file-input'
+const ENEX_INPUT_ID = 'import-enex-input'
+const JEX_INPUT_ID = 'import-jex-input'
+
+/**
+ * Import each space of an all-spaces export into the live space of its name,
+ * created when there is none, once the user agrees to the list. Null when the
+ * user declines, which writes nothing.
+ */
+async function restoreVault(vault: VaultSpace[]): Promise<RunOutcome | null> {
+  // Two exported spaces of one name stay two: each takes a live space of
+  // that name no earlier one took.
+  const taken = new Set<string>()
+  const targets = vault.map(({ name }) => {
+    const live = useSpaceStore
+      .getState()
+      .availableSpaces.find((space) => space.name === name && !taken.has(space.id))
+    if (live !== undefined) taken.add(live.id)
+    return live?.id
+  })
+  const go = await ask('vaultQuestion', {
+    spaces: vault.map(({ name }, i) => ({ name, exists: targets[i] !== undefined })),
+  })
+  if (!go) return null
+  const groups: RunGroup[] = []
+  const failures: FailedFile[] = []
+  for (const [i, { name, files }] of vault.entries()) {
+    try {
+      const spaceId = targets[i] ?? unwrap(await commands.createSpace(name, null))
+      groups.push({ ...(await folderGroup(files, spaceId)), spaceName: name })
+    } catch (err) {
+      logger.error('DataSettingsTab', `space restore failed: ${name}`, { name }, err)
+      failures.push({
+        name,
+        reason: i18n.t('data.importSpaceCreateFailed', { reason: formatErrorForDisplay(err) }),
+      })
+    }
+  }
+  const outcome = await runImport({
+    groups,
+    notes: false,
+    loggerFailLabel: 'file import failed',
+    initialFailures: failures,
+  })
+  await useSpaceStore.getState().refreshAvailableSpaces()
+  return outcome
+}
 
 export function ImportSection(): React.ReactElement {
   const { t } = useTranslation()
@@ -86,12 +139,10 @@ export function ImportSection(): React.ReactElement {
   const importHintId = useId()
 
   const {
-    importing,
-    mergeQuestion,
-    setImporting,
+    source,
+    spaceId: runSpaceId,
     importResult,
-    detailsExpanded,
-    setDetailsExpanded,
+    bibResult,
     currentFileIndex,
     currentFileName,
     totalFiles,
@@ -99,78 +150,17 @@ export function ImportSection(): React.ReactElement {
     bytesProcessed,
     currentFileBlocksDone,
     currentFileBlocksTotal,
-    begin,
-    cancel,
-    run,
-    goToImportedPage,
   } = useImportRunner()
+  const importing = source !== null
+  // The result whose failure/warning list is expanded past the first N entries,
+  // so the next run's starts collapsed.
+  const [expandedResult, setExpandedResult] = useState<ImportRunResult | null>(null)
+  const detailsExpanded = expandedResult === importResult
 
-  // Bibliography import (single-IPC) shares the `importing` gate.
-  const { bibInputRef, bibResult, handleBibliographyImport } = useBibliographyImport(setImporting)
-
-  const [vaultQuestion, setVaultQuestion] = useState<VaultQuestion | null>(null)
-
-  // Each space of an all-spaces export imports into the live space of
-  // its name, created when there is none, once the user agrees to the list.
-  // Null when the user declines, which writes nothing.
-  const restoreVault = useCallback(
-    async (
-      vault: VaultSpace[],
-      e?: React.ChangeEvent<HTMLInputElement>,
-    ): Promise<RunOutcome | null> => {
-      // Two exported spaces of one name stay two: each takes a live space of
-      // that name no earlier one took.
-      const taken = new Set<string>()
-      const targets = vault.map(({ name }) => {
-        const live = useSpaceStore
-          .getState()
-          .availableSpaces.find((space) => space.name === name && !taken.has(space.id))
-        if (live !== undefined) taken.add(live.id)
-        return live?.id
-      })
-      const go = await new Promise<boolean>((resolve) => {
-        setVaultQuestion({
-          spaces: vault.map(({ name }, i) => ({ name, exists: targets[i] !== undefined })),
-          answer: (answer) => {
-            setVaultQuestion(null)
-            resolve(answer)
-          },
-        })
-      })
-      if (!go) {
-        setImporting(false)
-        if (e) e.target.value = ''
-        return null
-      }
-      const groups: RunGroup[] = []
-      const failures: FailedFile[] = []
-      for (const [i, { name, files }] of vault.entries()) {
-        try {
-          const spaceId = targets[i] ?? unwrap(await commands.createSpace(name, null))
-          groups.push({ ...(await folderGroup(files, spaceId)), spaceName: name })
-        } catch (err) {
-          logger.error('DataSettingsTab', `space restore failed: ${name}`, { name }, err)
-          failures.push({
-            name,
-            reason: t('data.importSpaceCreateFailed', { reason: formatErrorForDisplay(err) }),
-          })
-        }
-      }
-      const outcome = await run({
-        event: e,
-        groups,
-        notes: false,
-        loggerFailLabel: 'file import failed',
-        initialFailures: failures,
-      })
-      await useSpaceStore.getState().refreshAvailableSpaces()
-      return outcome
-    },
-    [t, run, setImporting],
-  )
+  const { bibInputRef, handleBibliographyImport } = useBibliographyImport()
 
   const importFiles = useCallback(
-    async (files: VaultEntry[], e?: React.ChangeEvent<HTMLInputElement>) => {
+    async (files: VaultEntry[]) => {
       if (files.length === 0) return
 
       // `import_markdown` now requires a space_id; the backend rejects empty /
@@ -179,79 +169,32 @@ export function ImportSection(): React.ReactElement {
       const activeSpaceId = useSpaceStore.getState().currentSpaceId
       if (activeSpaceId == null) {
         notify.error(t('data.importSpaceNotReady'))
-        if (e) e.target.value = ''
         return
       }
 
-      begin()
-      const vault = await vaultRestoreSpaces(files)
-      let outcome: RunOutcome
-      if (vault === null) {
+      const outcome = await importAlone('import', activeSpaceId, async () => {
+        const vault = await vaultRestoreSpaces(files)
+        if (vault !== null) return restoreVault(vault)
         const { spaceId, ...group } = await folderGroup(files, activeSpaceId)
-        outcome = await run({
-          event: e,
+        return runImport({
           activeSpaceId: spaceId,
           ...group,
           notes: false,
           loggerFailLabel: 'file import failed',
         })
-      } else {
-        const restored = await restoreVault(vault, e)
-        if (restored === null) return
-        outcome = restored
-      }
-      const {
-        totalBlocks,
-        pagesUpdated,
-        upToDate,
-        succeededFiles,
-        failedFiles,
-        cancelled,
-        navTitle,
-      } = outcome
-
-      const viewAction =
-        navTitle != null
-          ? {
-              label: t('data.importViewAction'),
-              onClick: () => {
-                void goToImportedPage(navTitle, activeSpaceId)
-              },
-            }
-          : undefined
-
-      if (cancelled) {
-        // User aborted mid-loop. Report how many imported before
-        // cancel rather than a generic success/error.
-        notify(t('data.importCancelled', { count: succeededFiles }))
-      } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
-        // Nothing imported — either every file failed or all files were
-        // empty. Never fire a success toast here; surface an error.
-        notify.error(
-          failedFiles.length > 0
-            ? t('data.importAllFailed', { count: failedFiles.length })
-            : t('data.importNoContent'),
-        )
-      } else if (failedFiles.length > 0) {
-        // Partial failure: some files imported, some did not. Report the
-        // failures with a retry affordance rather than a green success toast.
-        notify.retry(t('data.importFailuresHeading', { count: failedFiles.length }), () =>
-          fileInputRef.current?.click(),
-        )
-      } else {
-        notify.success(
-          upToDate
-            ? t('data.importUpToDate')
-            : t('data.importedMessage', { totalBlocks, count: succeededFiles }),
-          { action: viewAction },
-        )
-      }
+      })
+      announceRun(outcome, { spaceId: activeSpaceId, notes: false, inputId: FILE_INPUT_ID })
     },
-    [t, begin, run, goToImportedPage, restoreVault],
+    [t],
   )
 
   const handleFileImport = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => importFiles(Array.from(e.target.files ?? []), e),
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const input = e.target
+      await importFiles(Array.from(input.files ?? []))
+      // Emptied, so the same file can be picked again.
+      input.value = ''
+    },
     [importFiles],
   )
 
@@ -293,89 +236,48 @@ export function ImportSection(): React.ReactElement {
         return
       }
 
-      begin()
-
-      const fileArray = Array.from(files)
       const parseFailures: FailedFile[] = []
-      // Flatten every note across every picked file into a single unit list.
-      const units: ImportUnit[] = []
-      let noteLinks = 0
-      for (const file of fileArray) {
-        try {
-          const notes = parseEnex(await file.text(), file.name)
-          noteLinks += countEvernoteNoteLinks(notes)
-          units.push(...enexNotesToUnits(notes, file.name))
-        } catch (err) {
-          logger.error(
-            'DataSettingsTab',
-            `enex parse failed: ${file.name}`,
-            { fileName: file.name },
-            err,
-          )
-          notify.error(t('data.importEnexParseFailed', { name: file.name }))
-          parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
+      const outcome = await importAlone('import', activeSpaceId, async () => {
+        const fileArray = Array.from(files)
+        // Flatten every note across every picked file into a single unit list.
+        const units: ImportUnit[] = []
+        let noteLinks = 0
+        for (const file of fileArray) {
+          try {
+            const notes = parseEnex(await file.text(), file.name)
+            noteLinks += countEvernoteNoteLinks(notes)
+            units.push(...enexNotesToUnits(notes, file.name))
+          } catch (err) {
+            logger.error(
+              'DataSettingsTab',
+              `enex parse failed: ${file.name}`,
+              { fileName: file.name },
+              err,
+            )
+            notify.error(t('data.importEnexParseFailed', { name: file.name }))
+            parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
+          }
         }
-      }
 
-      const {
-        totalBlocks,
-        pagesUpdated,
-        upToDate,
-        succeededFiles,
-        failedFiles,
-        cancelled,
-        navTitle,
-      } = await run({
-        event: e,
-        activeSpaceId,
-        units,
-        notes: true,
-        loggerFailLabel: 'enex note failed',
-        initialWarnings: noteLinks > 0 ? [t('data.importEnexNoteLinks', { count: noteLinks })] : [],
-        initialFailures: parseFailures,
+        return runImport({
+          activeSpaceId,
+          units,
+          notes: true,
+          loggerFailLabel: 'enex note failed',
+          initialWarnings:
+            noteLinks > 0 ? [t('data.importEnexNoteLinks', { count: noteLinks })] : [],
+          initialFailures: parseFailures,
+        })
       })
-
-      const viewAction =
-        navTitle != null
-          ? {
-              label: t('data.importViewAction'),
-              onClick: () => {
-                void goToImportedPage(navTitle, activeSpaceId)
-              },
-            }
-          : undefined
-
-      if (cancelled) {
-        notify(t('data.importCancelled', { count: succeededFiles }))
-      } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
-        // Nothing imported. Each PARSE failure already fired its own
-        // per-file error toast above (`importEnexParseFailed`), so the summary
-        // fallback must only fire when there is MORE to say: a note that PARSED
-        // but failed to import (no per-file toast), or a genuinely empty
-        // selection. When every failure was a parse failure we stay silent
-        // here and let the per-file toasts stand.
-        const noteImportFailures = failedFiles.length - parseFailures.length
-        if (noteImportFailures > 0) {
-          notify.error(t('data.importAllFailed', { count: failedFiles.length }))
-        } else if (failedFiles.length === 0) {
-          notify.error(t('data.importNoContent'))
-        }
-      } else if (failedFiles.length > 0) {
-        notify.retry(t('data.importFailuresHeading', { count: failedFiles.length }), () =>
-          enexInputRef.current?.click(),
-        )
-      } else {
-        // Each unit is a NOTE (not a file), so label the aggregate
-        // toast "notes" rather than reusing the file-worded `.md` string.
-        notify.success(
-          upToDate
-            ? t('data.importUpToDate')
-            : t('data.importedNotesMessage', { totalBlocks, count: succeededFiles }),
-          { action: viewAction },
-        )
-      }
+      e.target.value = ''
+      announceRun(outcome, {
+        spaceId: activeSpaceId,
+        notes: true,
+        parseFailures: parseFailures.length,
+        inputId: ENEX_INPUT_ID,
+      })
     },
-    [t, begin, run, goToImportedPage],
+    [t],
   )
 
   // Joplin `.jex` import. Frontend-only: the picked `.jex` tar
@@ -396,103 +298,62 @@ export function ImportSection(): React.ReactElement {
         return
       }
 
-      begin()
-
-      const fileArray = Array.from(files)
       const parseFailures: FailedFile[] = []
-      // Soft warnings surfaced in the result panel (e.g. skipped encrypted items).
-      const preWarnings: string[] = []
-      // Flatten every note across every picked archive into a single unit list.
-      const units: ImportUnit[] = []
-      for (const file of fileArray) {
-        try {
-          const buf = await file.arrayBuffer()
-          const { notes, skipped } = parseJex(new Uint8Array(buf))
-          // An archive that yields no notes is treated as a parse failure so the
-          // user gets an explicit "not a valid Joplin export" toast rather than a
-          // silent no-op (mirrors the `.enex` malformed-file behaviour).
-          if (notes.length === 0) {
-            throw new Error('no importable notes found in archive')
-          }
-          if (skipped > 0) preWarnings.push(t('data.importJexSkipped', { count: skipped }))
-          units.push(...jexNotesToUnits(notes))
-        } catch (err) {
-          logger.error(
-            'DataSettingsTab',
-            `jex parse failed: ${file.name}`,
-            { fileName: file.name },
-            err,
-          )
-          notify.error(t('data.importJexParseFailed', { name: file.name }))
-          parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
-        }
-      }
-
-      const {
-        totalBlocks,
-        pagesUpdated,
-        upToDate,
-        succeededFiles,
-        failedFiles,
-        cancelled,
-        navTitle,
-      } = await run({
-        event: e,
-        activeSpaceId,
-        units,
-        notes: true,
-        loggerFailLabel: 'jex note import failed',
-        initialWarnings: preWarnings,
-        initialFailures: parseFailures,
-      })
-
-      const viewAction =
-        navTitle != null
-          ? {
-              label: t('data.importViewAction'),
-              onClick: () => {
-                void goToImportedPage(navTitle, activeSpaceId)
-              },
+      const outcome = await importAlone('import', activeSpaceId, async () => {
+        const fileArray = Array.from(files)
+        // Soft warnings surfaced in the result panel (e.g. skipped encrypted items).
+        const preWarnings: string[] = []
+        // Flatten every note across every picked archive into a single unit list.
+        const units: ImportUnit[] = []
+        for (const file of fileArray) {
+          try {
+            const buf = await file.arrayBuffer()
+            const { notes, skipped } = parseJex(new Uint8Array(buf))
+            // An archive that yields no notes is treated as a parse failure so the
+            // user gets an explicit "not a valid Joplin export" toast rather than a
+            // silent no-op (mirrors the `.enex` malformed-file behaviour).
+            if (notes.length === 0) {
+              throw new Error('no importable notes found in archive')
             }
-          : undefined
-
-      if (cancelled) {
-        notify(t('data.importCancelled', { count: succeededFiles }))
-      } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
-        // Nothing imported. Each PARSE failure already fired its own
-        // per-file toast, so the summary fallback only fires when there is MORE
-        // to say (a note that PARSED but failed to import, or an empty
-        // selection), mirroring the `.enex` path's no-double-toast gating.
-        const noteImportFailures = failedFiles.length - parseFailures.length
-        if (noteImportFailures > 0) {
-          notify.error(t('data.importAllFailed', { count: failedFiles.length }))
-        } else if (failedFiles.length === 0) {
-          notify.error(t('data.importNoContent'))
+            if (skipped > 0) preWarnings.push(t('data.importJexSkipped', { count: skipped }))
+            units.push(...jexNotesToUnits(notes))
+          } catch (err) {
+            logger.error(
+              'DataSettingsTab',
+              `jex parse failed: ${file.name}`,
+              { fileName: file.name },
+              err,
+            )
+            notify.error(t('data.importJexParseFailed', { name: file.name }))
+            parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
+          }
         }
-      } else if (failedFiles.length > 0) {
-        notify.retry(t('data.importFailuresHeading', { count: failedFiles.length }), () =>
-          jexInputRef.current?.click(),
-        )
-      } else {
-        // Each unit is a NOTE (one page per note), so label it "notes".
-        notify.success(
-          upToDate
-            ? t('data.importUpToDate')
-            : t('data.importedNotesMessage', { totalBlocks, count: succeededFiles }),
-          { action: viewAction },
-        )
-      }
+
+        return runImport({
+          activeSpaceId,
+          units,
+          notes: true,
+          loggerFailLabel: 'jex note import failed',
+          initialWarnings: preWarnings,
+          initialFailures: parseFailures,
+        })
+      })
+      e.target.value = ''
+      announceRun(outcome, {
+        spaceId: activeSpaceId,
+        notes: true,
+        parseFailures: parseFailures.length,
+        inputId: JEX_INPUT_ID,
+      })
     },
-    [t, begin, run, goToImportedPage],
+    [t],
   )
 
-  // Name of the space an import will land in, for the target
-  // label below the controls. `null` when no space is active (the
-  // not-ready hint covers that case instead).
-  const currentSpaceName =
-    currentSpaceId == null
-      ? null
-      : (availableSpaces.find((s) => s.id === currentSpaceId)?.name ?? null)
+  // Name of the space an import lands in, for the target label below the
+  // controls: a run's own space, else the active one (without one, the not-ready
+  // hint shows instead).
+  const targetSpaceId = importing ? runSpaceId : currentSpaceId
+  const targetSpaceName = availableSpaces.find((s) => s.id === targetSpaceId)?.name
 
   // Shared gating props for every import affordance. `import_markdown` requires
   // a live `space_id`, so each button is disabled until a space is active and,
@@ -516,6 +377,7 @@ export function ImportSection(): React.ReactElement {
               type="file"
               accept={NOTE_EXTENSIONS.join(',')}
               multiple
+              id={FILE_INPUT_ID}
               ref={fileInputRef}
               className="hidden"
               onChange={(e) => void handleFileImport(e)}
@@ -607,6 +469,7 @@ export function ImportSection(): React.ReactElement {
               type="file"
               accept=".enex"
               multiple
+              id={ENEX_INPUT_ID}
               ref={enexInputRef}
               className="hidden"
               onChange={(e) => void handleEnexImport(e)}
@@ -633,6 +496,7 @@ export function ImportSection(): React.ReactElement {
               type="file"
               accept=".jex"
               multiple
+              id={JEX_INPUT_ID}
               ref={jexInputRef}
               className="hidden"
               onChange={(e) => void handleJexImport(e)}
@@ -679,12 +543,12 @@ export function ImportSection(): React.ReactElement {
         </div>
         {/* #1927 — Cancel is only shown while a run is in flight. It
             sets the abort flag the file loop checks between files. */}
-        {importing && (
+        {source === 'import' && (
           <Button
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={cancel}
+            onClick={cancelImport}
             data-testid="import-cancel-button"
           >
             {t('data.importCancelButton')}
@@ -693,9 +557,9 @@ export function ImportSection(): React.ReactElement {
         {/* #1927 — surface the import target so the destination space is
             never silent. Only meaningful once a space is active (the
             not-ready hint covers the null case). */}
-        {currentSpaceId != null && currentSpaceName != null && (
+        {targetSpaceName !== undefined && (
           <p className="text-xs text-muted-foreground mt-2" data-testid="import-target-space">
-            {t('data.importTargetSpace', { name: currentSpaceName })}
+            {t('data.importTargetSpace', { name: targetSpaceName })}
           </p>
         )}
         {currentSpaceId == null && (
@@ -714,7 +578,7 @@ export function ImportSection(): React.ReactElement {
             {t('data.importSpaceNotReady')}
           </output>
         )}
-        {currentFileIndex !== null && (
+        {source === 'import' && currentFileIndex !== null && (
           <>
             <p
               className="text-xs text-muted-foreground mt-2"
@@ -783,7 +647,8 @@ export function ImportSection(): React.ReactElement {
             )}
           </>
         )}
-        {importResult &&
+        {!importing &&
+          importResult &&
           (() => {
             // Derive presentation flags. Cancellation takes precedence over
             // `allFailed`: a user-stopped run may also contain a hard failure,
@@ -853,13 +718,13 @@ export function ImportSection(): React.ReactElement {
                 {/* #1927 — post-import navigation: jump to what was
                     imported (single file → that page; multi-file → the
                     last imported page in the target space). */}
-                {navTitle != null && currentSpaceId != null && (
+                {navTitle != null && runSpaceId != null && (
                   <button
                     type="button"
                     className="underline text-status-done-foreground focus-ring-visible"
                     data-testid="import-view-button"
                     onClick={() => {
-                      void goToImportedPage(navTitle, currentSpaceId)
+                      void goToImportedPage(navTitle, runSpaceId)
                     }}
                   >
                     {t('data.importViewAction')}
@@ -918,7 +783,7 @@ export function ImportSection(): React.ReactElement {
                         type="button"
                         className="mt-1 underline text-muted-foreground focus-ring-visible"
                         data-testid="import-details-toggle"
-                        onClick={() => setDetailsExpanded((v) => !v)}
+                        onClick={() => setExpandedResult(detailsExpanded ? null : importResult)}
                       >
                         {detailsExpanded ? t('data.importShowLess') : t('data.importShowAll')}
                       </button>
@@ -930,8 +795,6 @@ export function ImportSection(): React.ReactElement {
           })()}
         {/* #1454 — bibliography import outcome (summary + warnings). */}
         {bibResult && <BibliographyResultPanel result={bibResult} />}
-        <ImportMergeDialog question={mergeQuestion} />
-        <ImportVaultDialog question={vaultQuestion} />
       </CardContent>
     </Card>
   )

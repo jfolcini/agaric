@@ -12,7 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { ImportQuestions } from '@/components/settings/ImportQuestions'
 import { ImportSection } from '@/components/settings/ImportSection'
+import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import { t } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space'
 
@@ -33,7 +35,16 @@ vi.mock('@/lib/logger', () => ({
 
 const listImportMerges = vi.fn()
 
+/** The card, and the questions `App` shows beside it. */
+const card = (
+  <>
+    <ImportSection />
+    <ImportQuestions />
+  </>
+)
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
   listImportMerges.mockReset()
@@ -72,7 +83,7 @@ describe('ImportSection merge question', () => {
   it('lists the existing page and imports once the user confirms', async () => {
     const user = userEvent.setup()
     listImportMerges.mockReturnValue([{ page_id: 'PLAN', title: 'Plan' }])
-    const { baseElement } = render(<ImportSection />)
+    const { baseElement } = render(card)
 
     await pick('Plan.md')
 
@@ -80,6 +91,7 @@ describe('ImportSection merge question', () => {
     expect(within(dialog).getByRole('listitem')).toHaveTextContent('Plan')
     expect(listImportMerges).toHaveBeenCalledWith({ spaceId: 'SPACE', filenames: ['Plan.md'] })
     expect(mockImportMarkdown).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('import-progress')).toBeNull()
     expect(await axe(baseElement)).toHaveNoViolations()
 
     await user.click(within(dialog).getByRole('button', { name: t('data.importMergeConfirm') }))
@@ -104,7 +116,7 @@ describe('ImportSection merge question', () => {
       deferred: [],
       merged: [],
     })
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md')
     const dialog = await screen.findByRole('alertdialog')
@@ -130,7 +142,7 @@ describe('ImportSection merge question', () => {
         merged: [],
       })
       .mockRejectedValueOnce({ kind: 'validation', message: 'line 2: refused' })
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md', 'Bad.md')
     const dialog = await screen.findByRole('alertdialog')
@@ -156,7 +168,7 @@ describe('ImportSection merge question', () => {
       deferred: [],
       merged: [],
     })
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md')
     const dialog = await screen.findByRole('alertdialog')
@@ -199,7 +211,7 @@ describe('ImportSection merge question', () => {
         deferred: [],
         merged: [],
       })
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md', 'Log.md')
     const dialog = await screen.findByRole('alertdialog')
@@ -213,7 +225,7 @@ describe('ImportSection merge question', () => {
   it('imports nothing when the user declines', async () => {
     const user = userEvent.setup()
     listImportMerges.mockReturnValue([{ page_id: 'PLAN', title: 'Plan' }])
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md')
     const dialog = await screen.findByRole('alertdialog')
@@ -227,7 +239,7 @@ describe('ImportSection merge question', () => {
 
   it('imports nothing and says why when the pages cannot be read', async () => {
     listImportMerges.mockRejectedValue({ kind: 'database', message: 'disk gone' })
-    render(<ImportSection />)
+    render(card)
 
     await pick('Plan.md')
 

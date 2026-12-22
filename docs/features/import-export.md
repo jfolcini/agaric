@@ -9,6 +9,8 @@ Imports land in the **active space**, which the card names under its buttons; to
 The one exception is restoring an all-spaces export, below.
 
 While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files.
+It goes on when you leave Settings, or switch to another space: the pages still go to the space it started in, coming back shows where it is, and its questions and a toast with the outcome appear wherever you are.
+One import runs at a time.
 Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, and an expandable list names each file that failed, with the reason, and each warning.
 A file that cannot be read is one of those: the rest of the folder still imports, except that a Logseq graph whose `logseq/config.edn` cannot be read imports nothing, since that file says how its journals are dated.
 A warning does not say which file it came from.
@@ -217,6 +219,7 @@ A folder whose marker names another device, as when two devices mirror one synce
 **Open a folder of notes.**
 *Open a folder of notes…* keeps an existing Obsidian vault or Markdown folder where it is.
 Its notes are imported into a new space named after it, a preview lists what Agaric would rewrite once a block changes, and on confirmation the folder becomes that space's mirror in place: no file is rewritten until its page changes, and attachments are not copied.
+The import goes on if you leave Settings, as any other does, and the preview then appears wherever you are.
 *Turn off* gives the folder back as it was.
 A Logseq graph is refused, with a pointer to the importer.
 

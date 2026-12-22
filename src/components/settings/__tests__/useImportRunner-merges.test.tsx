@@ -7,11 +7,16 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { useImportRunner } from '@/components/settings/useImportRunner'
+import {
+  __resetImportRunnerForTests,
+  importAlone,
+  runImport,
+  type RunOptions,
+  useImportRunner,
+} from '@/components/settings/useImportRunner'
 import type { ImportResult } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import type { ImportUnit } from '@/lib/vault-import'
@@ -33,11 +38,6 @@ vi.mock('@/lib/logger', () => ({
     warn: vi.fn(),
     error: (...a: unknown[]) => mockLoggerError(...a),
   },
-}))
-
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: () => void }) => unknown) =>
-    selector({ navigateToPage: vi.fn() }),
 }))
 
 /** A Markdown unit that may merge, as a single-file pick makes one. */
@@ -70,13 +70,13 @@ function imported(pageId: string, merged: ImportResult['merged']): ImportResult 
   }
 }
 
-function mkEvent(): React.ChangeEvent<HTMLInputElement> {
-  return { target: { value: 'seed' } } as unknown as React.ChangeEvent<HTMLInputElement>
-}
-
 const listImportMerges = vi.fn()
 
+/** Run `opts` as the app's one import, as every importer does. */
+const run = (opts: RunOptions) => importAlone('import', 'SPACE', () => runImport(opts))
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
   listImportMerges.mockReset()
@@ -102,9 +102,7 @@ describe('useImportRunner merges', () => {
 
     let running: Promise<unknown> | undefined
     act(() => {
-      result.current.begin()
-      running = result.current.run({
-        event: mkEvent(),
+      running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md'), unit('New.md'), unit('note.md', false)],
         notes: false,
@@ -138,9 +136,7 @@ describe('useImportRunner merges', () => {
 
     let running: Promise<unknown> | undefined
     act(() => {
-      result.current.begin()
-      running = result.current.run({
-        event: mkEvent(),
+      running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
         notes: false,
@@ -156,25 +152,21 @@ describe('useImportRunner merges', () => {
 
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(outcome).toMatchObject({ cancelled: true, succeededFiles: 0 })
-    expect(result.current.importing).toBe(false)
+    expect(result.current.source).toBeNull()
   })
 
   it('asks nothing when no page would be updated, or no unit merges', async () => {
     listImportMerges.mockReturnValue([])
     mockImportMarkdown.mockResolvedValue(imported('NEW', null))
-    const { result } = renderHook(() => useImportRunner())
 
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('New.md')],
         notes: false,
         loggerFailLabel: 'file import failed',
       })
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('folder.md', false)],
         notes: false,
@@ -186,15 +178,28 @@ describe('useImportRunner merges', () => {
     expect(mockImportMarkdown).toHaveBeenCalledTimes(2)
   })
 
+  it('asks by the title read from a file whose name is not its title', async () => {
+    listImportMerges.mockReturnValue([])
+    mockImportMarkdown.mockResolvedValue(imported('NEW', null))
+    await run({
+      activeSpaceId: 'SPACE',
+      units: [{ ...unit('a.org'), merges: async () => 'Weekly plan' }],
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(listImportMerges).toHaveBeenCalledExactlyOnceWith({
+      spaceId: 'SPACE',
+      filenames: ['Weekly plan'],
+    })
+  })
+
   it('runs nothing and says why when the pages cannot be read', async () => {
     listImportMerges.mockRejectedValue({ kind: 'database', message: 'disk gone' })
     const { result } = renderHook(() => useImportRunner())
 
     let outcome: unknown
     await act(async () => {
-      result.current.begin()
-      outcome = await result.current.run({
-        event: mkEvent(),
+      outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
         notes: false,

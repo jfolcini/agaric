@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { PageSourceChanges } from '@/components/pages/PageSourceChanges'
-import type { AdoptionQuestion, UseAdoptFolder } from '@/components/settings/useAdoptFolder'
+import { adoptFolder, type AdoptionQuestion } from '@/components/settings/adopt-folder'
+import { cancelImport, useImportRunner } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingRow } from '@/components/ui/setting-row'
@@ -33,13 +34,8 @@ function FileChanges({ change }: { change: AdoptChange }): React.ReactElement {
 
 export function AdoptFolderDialog({
   question,
-  onConfirm,
-  onDismiss,
 }: {
   question: AdoptionQuestion | null
-  onConfirm: () => void
-  /** The dialog closed: confirmed, *Not now* or Escape. */
-  onDismiss: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const changes = question?.preview.changes ?? []
@@ -47,15 +43,16 @@ export function AdoptFolderDialog({
   return (
     <ConfirmDialog
       open={question !== null}
+      // *Not now* or Escape declines, unless a confirm answered first.
       onOpenChange={(open) => {
-        if (!open) onDismiss()
+        if (!open) question?.answer(false)
       }}
       titleKey="data.mirrorAdoptTitle"
       descriptionKey="data.mirrorAdoptDescription"
       confirmKey="data.mirrorAdoptConfirm"
       cancelKey="data.mirrorAdoptDecline"
       values={{ name: question?.name ?? '' }}
-      onConfirm={onConfirm}
+      onConfirm={() => question?.answer(true)}
       contentTestId="mirror-adopt-dialog"
       actionTestId="mirror-adopt-confirm"
       cancelTestId="mirror-adopt-decline"
@@ -99,38 +96,30 @@ export function AdoptFolderDialog({
  * *Open a folder of notes*: one folder picked, imported and, once
  * the preview is confirmed, kept in place as its space's mirror folder.
  */
-export function AdoptFolderRow({
-  adopt,
-  disabled,
-}: {
-  adopt: UseAdoptFolder
-  disabled: boolean
-}): React.ReactElement {
+export function AdoptFolderRow({ disabled }: { disabled: boolean }): React.ReactElement {
   const { t } = useTranslation()
-  const { importing, currentFileIndex, totalFiles, cancel } = adopt.runner
+  const { source, currentFileIndex, totalFiles } = useImportRunner()
+  const adopting = source === 'adopt'
   return (
     <SettingRow label={t('data.mirrorAdoptLabel')} description={t('data.mirrorAdoptDesc')}>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
-          disabled={disabled || importing}
+          disabled={disabled || source !== null}
           onClick={() => {
-            void adopt.start()
+            void adoptFolder()
           }}
         >
-          {importing ? <Spinner /> : <FolderInput />}
+          {adopting ? <Spinner /> : <FolderInput />}
           {t('data.mirrorAdoptButton')}
         </Button>
-        {importing && (
+        {adopting && currentFileIndex !== null && (
           <>
             <output className="text-sm text-muted-foreground">
-              {t('data.mirrorAdoptImporting', {
-                current: currentFileIndex ?? 0,
-                total: totalFiles,
-              })}
+              {t('data.mirrorAdoptImporting', { current: currentFileIndex, total: totalFiles })}
             </output>
-            <Button variant="ghost" size="sm" onClick={cancel}>
+            <Button variant="ghost" size="sm" onClick={cancelImport}>
               {t('data.mirrorAdoptCancel')}
             </Button>
           </>

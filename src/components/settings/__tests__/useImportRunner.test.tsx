@@ -8,16 +8,28 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { useImportRunner } from '@/components/settings/useImportRunner'
+import {
+  __resetImportRunnerForTests,
+  announceRun,
+  goToImportedPage,
+  importAlone,
+  runImport,
+  type RunOptions,
+  type RunOutcome,
+  cancelImport,
+  updateImportRun,
+  useHasImported,
+  useImportRunner,
+} from '@/components/settings/useImportRunner'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { hasPreference, PREFERENCES, readPreference } from '@/lib/preferences'
 import type { ImportUnit } from '@/lib/vault-import'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const mockImportMarkdown = vi.fn()
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
@@ -28,13 +40,17 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
 // Post-import navigation resolves the title through `commands.resolvePageTitle`;
 // nothing matches here. A folder import ends with `commands.linkImportAnchors`.
 const mockLinkImportAnchors = vi.fn()
+const mockResolvePageTitle = vi.fn(async (title: string): Promise<unknown> => ({
+  status: 'ok',
+  data: { title, page_id: null },
+}))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
     ...actual,
     commands: {
       ...actual.commands,
-      resolvePageTitle: async (title: string) => ({ status: 'ok', data: { title, page_id: null } }),
+      resolvePageTitle: (title: string) => mockResolvePageTitle(title),
       linkImportAnchors: (...args: unknown[]) => mockLinkImportAnchors(...args),
     },
   }
@@ -56,12 +72,6 @@ vi.mock('@/hooks/derived-caches', async (importOriginal) => {
   return { invalidateDerivedCaches: vi.fn(actual.invalidateDerivedCaches) }
 })
 
-// The hook subscribes to the tabs store for post-import navigation.
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: () => void }) => unknown) =>
-    selector({ navigateToPage: vi.fn() }),
-}))
-
 /** A minimal unit whose content/path/bytes derive from its name. */
 function unit(name: string): ImportUnit {
   return {
@@ -77,12 +87,11 @@ function unit(name: string): ImportUnit {
   }
 }
 
-/** A fake change event carrying a resettable input value. */
-function mkEvent(): React.ChangeEvent<HTMLInputElement> {
-  return { target: { value: 'seed' } } as unknown as React.ChangeEvent<HTMLInputElement>
-}
+/** Run `opts` as the app's one import, as every importer does. */
+const run = (opts: RunOptions) => importAlone('import', 'SPACE', () => runImport(opts))
 
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
   mockLinkImportAnchors.mockReset()
@@ -115,13 +124,10 @@ describe('useImportRunner', () => {
       .mockRejectedValueOnce({ kind: 'validation', message: 'bad' })
 
     const { result } = renderHook(() => useImportRunner())
-    const event = mkEvent()
 
-    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined
+    let outcome: RunOutcome | null | undefined
     await act(async () => {
-      result.current.begin()
-      outcome = await result.current.run({
-        event,
+      outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('ok.md'), unit('bad.md')],
         notes: false,
@@ -165,7 +171,7 @@ describe('useImportRunner', () => {
     )
 
     // Summary state.
-    expect(result.current.importing).toBe(false)
+    expect(result.current.source).toBeNull()
     expect(result.current.currentFileIndex).toBeNull()
     expect(result.current.importResult).toMatchObject({
       pageTitle: null,
@@ -178,9 +184,6 @@ describe('useImportRunner', () => {
       failures: [{ name: 'bad.md', reason: 'bad' }],
       navTitle: 'ok',
     })
-
-    // The input is reset so a retry re-opens the picker cleanly.
-    expect(event.target.value).toBe('')
   })
 
   it('seeds initial warnings/failures and reports notes-based single-unit title', async () => {
@@ -196,11 +199,9 @@ describe('useImportRunner', () => {
     })
 
     const { result } = renderHook(() => useImportRunner())
-    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined
+    let outcome: RunOutcome | null | undefined
     await act(async () => {
-      result.current.begin()
-      outcome = await result.current.run({
-        event: mkEvent(),
+      outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('Note.md')],
         notes: true,
@@ -224,6 +225,72 @@ describe('useImportRunner', () => {
     })
   })
 
+  it("refills the resolve store with the space's tags and the imported page", async () => {
+    // Loaded before the import, so only a forced refill finds the new tag.
+    useResolveStore.setState({ _preloaded: true })
+    mockImportMarkdown.mockResolvedValueOnce({
+      page_title: 'P',
+      blocks_created: 1,
+      properties_set: 0,
+      page_id: 'PAGE',
+      collapsed: [],
+      anchors: [],
+      deferred: [],
+      warnings: [],
+    })
+    await run({
+      activeSpaceId: 'SPACE',
+      units: [unit('P.md')],
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    await waitFor(() =>
+      expect(useResolveStore.getState().resolveTitle('TAG_IMPORTED')).toBe('imported-tag'),
+    )
+  })
+
+  it('is read no more once its reader unmounts', async () => {
+    const select = vi.fn(() => null)
+    renderHook(() => useImportRunner(select)).unmount()
+    select.mockClear()
+    updateImportRun({ totalFiles: 1 })
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('has something to ask only once an import has begun', async () => {
+    const { result } = renderHook(() => useHasImported())
+    expect(result.current).toBe(false)
+    await act(async () => {
+      await importAlone('import', 'SPACE', async () => {})
+    })
+    expect(result.current).toBe(true)
+  })
+
+  it('says nothing of a run that never began', () => {
+    expect(() => announceRun(null, { spaceId: 'SPACE', notes: false })).not.toThrow()
+  })
+
+  it('opens no page when none holds the imported title any more, and logs a failed lookup', async () => {
+    const navigateToPage = vi.fn()
+    useTabsStore.setState({ navigateToPage })
+    await goToImportedPage('Renamed', 'SPACE')
+    expect(navigateToPage).not.toHaveBeenCalled()
+    expect(mockLoggerError).not.toHaveBeenCalled()
+
+    mockResolvePageTitle.mockResolvedValueOnce({
+      status: 'error',
+      error: { kind: 'database', message: 'locked' },
+    })
+    await goToImportedPage('Plan', 'SPACE')
+    expect(navigateToPage).not.toHaveBeenCalled()
+    expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
+      'DataSettingsTab',
+      'navigate to imported page failed: Plan',
+      undefined,
+      expect.anything(),
+    )
+  })
+
   // An imported page, journal day, `[[link]]` or
   // `key:: value` must show in a view already open.
   it.each([
@@ -245,11 +312,8 @@ describe('useImportRunner', () => {
       mockImportMarkdown.mockRejectedValueOnce({ kind: 'validation', message: 'bad' })
     }
 
-    const { result } = renderHook(() => useImportRunner())
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('2026-06-15.md')],
         notes: false,
@@ -275,11 +339,8 @@ describe('useImportRunner', () => {
       warnings: [],
     })
 
-    const { result } = renderHook(() => useImportRunner())
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('Tagged.md')],
         notes: false,
@@ -315,11 +376,8 @@ describe('useImportRunner', () => {
         warnings: [],
       })
 
-    const { result } = renderHook(() => useImportRunner())
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('Atlas.md'), unit('Plain.md')],
         notes: false,
@@ -339,7 +397,7 @@ describe('useImportRunner', () => {
     // First unit sets the abort flag while in flight, then resolves.
     mockImportMarkdown
       .mockImplementationOnce(async () => {
-        result.current.cancel()
+        cancelImport()
         return {
           page_title: 'a',
           blocks_created: 1,
@@ -355,11 +413,9 @@ describe('useImportRunner', () => {
         throw new Error('second unit should not start after cancel')
       })
 
-    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined
+    let outcome: RunOutcome | null | undefined
     await act(async () => {
-      result.current.begin()
-      outcome = await result.current.run({
-        event: mkEvent(),
+      outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('a.md'), unit('b.md')],
         notes: false,
@@ -375,7 +431,7 @@ describe('useImportRunner', () => {
     // Its references into notes that never import are linked or dropped, not
     // left as the placeholders the import wrote.
     expect(mockLinkImportAnchors).toHaveBeenCalledWith('SPACE', [anchor], ['BLOCK_A2'])
-    expect(result.current.importing).toBe(false)
+    expect(result.current.source).toBeNull()
     expect(result.current.importResult).toMatchObject({
       importedCount: 1,
       cancelled: true,
@@ -402,11 +458,9 @@ describe('useImportRunner', () => {
       mockLinkImportAnchors.mockResolvedValue({ status: 'ok', data: [] })
       const { result } = renderHook(() => useImportRunner())
 
-      let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined
+      let outcome: RunOutcome | null | undefined
       await act(async () => {
-        result.current.begin()
-        outcome = await result.current.run({
-          event: mkEvent(),
+        outcome = await run({
           groups: [
             { spaceId: 'S1', units: [unit('a.md')], finalWarnings: () => ['skipped-S1'] },
             {
@@ -440,17 +494,14 @@ describe('useImportRunner', () => {
     })
 
     it('cancels between spaces: no unit of a later space starts', async () => {
-      const { result } = renderHook(() => useImportRunner())
       mockImportMarkdown.mockImplementationOnce(async () => {
-        result.current.cancel()
+        cancelImport()
         return imported('S1', [])
       })
 
-      let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined
+      let outcome: RunOutcome | null | undefined
       await act(async () => {
-        result.current.begin()
-        outcome = await result.current.run({
-          event: mkEvent(),
+        outcome = await run({
           groups: [
             { spaceId: 'S1', units: [unit('a.md')] },
             { spaceId: 'S2', units: [unit('b.md')] },
@@ -493,9 +544,7 @@ describe('useImportRunner', () => {
 
     const { result } = renderHook(() => useImportRunner())
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('A.md'), unit('B.md')],
         notes: false,
@@ -523,9 +572,7 @@ describe('useImportRunner', () => {
     const { result } = renderHook(() => useImportRunner())
     const runOnce = async () => {
       await act(async () => {
-        result.current.begin()
-        await result.current.run({
-          event: mkEvent(),
+        await run({
           activeSpaceId: 'SPACE',
           units: [unit('A.md')],
           notes: false,
@@ -577,9 +624,7 @@ describe('useImportRunner', () => {
     const { result } = renderHook(() => useImportRunner())
     let runPromise: Promise<unknown> | undefined
     await act(async () => {
-      result.current.begin()
-      runPromise = result.current.run({
-        event: mkEvent(),
+      runPromise = run({
         activeSpaceId: 'SPACE',
         units: [unit('big.md')],
         notes: false,
@@ -594,7 +639,7 @@ describe('useImportRunner', () => {
     expect(result.current.currentFileIndex).toBe(1)
     expect(result.current.currentFileBlocksDone).toBe(2)
     expect(result.current.currentFileBlocksTotal).toBe(3)
-    expect(result.current.importing).toBe(true)
+    expect(result.current.source).toBe('import')
 
     await act(async () => {
       resolveImport({
@@ -612,7 +657,7 @@ describe('useImportRunner', () => {
 
     // After completion the progress UI clears.
     expect(result.current.currentFileIndex).toBeNull()
-    expect(result.current.importing).toBe(false)
+    expect(result.current.source).toBeNull()
     expect(result.current.importResult).toMatchObject({
       blocksCreated: 3,
       importedCount: 1,
