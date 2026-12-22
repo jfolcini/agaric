@@ -306,7 +306,7 @@ describe('JournalControls', () => {
   // resolves and a SR user still hears the unabbreviated date.
   it.each([
     ['daily', 'Jun 15', 'Sun, Jun 15, 2025'],
-    ['weekly', 'Jun 9 – 15', 'Jun 9 - Jun 15, 2025'],
+    ['weekly', 'Jun 9–15', 'Jun 9 - Jun 15, 2025'],
     ['monthly', 'Jun 2025', 'June 2025'],
   ] as const)('in %s mode the calendar trigger shows %s and is named %s', (mode, short, full) => {
     useJournalStore.setState({ mode, currentDate: new Date(2025, 5, 15) })

@@ -112,7 +112,10 @@ export function JournalControls(): React.ReactElement {
     if (mode === 'daily') return dateFormatter(SHORT_DAY).format(currentDate)
     if (mode === 'weekly') {
       const { start, end } = getWeekRange(currentDate)
-      return dateFormatter(SHORT_DAY).formatRange(start, end)
+      // A phone's top bar has no room for the spaces `Intl` sets around the dash.
+      return dateFormatter(SHORT_DAY)
+        .formatRange(start, end)
+        .replace(/\s*–\s*/, '–')
     }
     return dateFormatter({ month: 'short', year: 'numeric' }).format(currentDate)
   }

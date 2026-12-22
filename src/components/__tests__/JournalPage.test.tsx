@@ -485,7 +485,9 @@ describe('JournalPage', () => {
       const expectedRange = new Intl.DateTimeFormat('en', {
         month: 'short',
         day: 'numeric',
-      }).formatRange(weekStart, weekEnd)
+      })
+        .formatRange(weekStart, weekEnd)
+        .replaceAll(/\s*–\s*/g, '–')
 
       expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)
     })
@@ -1203,7 +1205,9 @@ describe('JournalPage', () => {
       const expectedRange = new Intl.DateTimeFormat('en', {
         month: 'short',
         day: 'numeric',
-      }).formatRange(weekStart, weekEnd)
+      })
+        .formatRange(weekStart, weekEnd)
+        .replaceAll(/\s*–\s*/g, '–')
 
       await waitFor(() => {
         expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)

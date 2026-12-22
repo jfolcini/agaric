@@ -27,6 +27,39 @@ async function boxOf(locator: Locator) {
   return box
 }
 
+for (const [device, hasTouch] of [
+  ['a desktop', false],
+  ['a touch tablet', true],
+] as const) {
+  test.describe(`the journal’s title on ${device} @journal`, () => {
+    test.use({ viewport: { width: 1100, height: 900 }, hasTouch })
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.install({ time: NOW })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await waitForBoot(page)
+    })
+
+    test('the title keeps its height in every mode, and none says Journal', async ({ page }) => {
+      const day = await boxOf(title(page))
+      for (const [tab, text] of [
+        ['Weekly view', 'November 23 – 29, 2026'],
+        ['Monthly view', 'November 2026'],
+        ['Agenda view', 'Agenda'],
+      ] as const) {
+        await openMode(page, tab)
+        await expect(title(page)).toHaveText(text)
+        const box = await boxOf(title(page))
+        expect([box.y, box.height], tab).toEqual([day.y, day.height])
+      }
+
+      await openMode(page, 'Continuous stream view')
+      await expect(title(page)).toHaveText('Stream')
+      expect((await boxOf(title(page))).height).toBeLessThanOrEqual(1)
+    })
+  })
+}
+
 test.describe('the journal’s titles @journal', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -59,24 +92,6 @@ test.describe('the journal’s titles @journal', () => {
     await expect(stepper(page)).toHaveText('Nov 8')
     await expect(dateLine(page)).toHaveText('November 8, 2026')
     expect((await boxOf(previous)).x).toBe(at.x)
-  })
-
-  test('the title keeps its height in every mode, and none says Journal', async ({ page }) => {
-    const day = await boxOf(title(page))
-    for (const [tab, text] of [
-      ['Weekly view', 'November 23 – 29, 2026'],
-      ['Monthly view', 'November 2026'],
-      ['Agenda view', 'Agenda'],
-    ] as const) {
-      await openMode(page, tab)
-      await expect(title(page)).toHaveText(text)
-      const box = await boxOf(title(page))
-      expect([box.y, box.height], tab).toEqual([day.y, day.height])
-    }
-
-    await openMode(page, 'Continuous stream view')
-    await expect(title(page)).toHaveText('Stream')
-    expect((await boxOf(title(page))).height).toBeLessThanOrEqual(1)
   })
 
   test('the title starts where the view under it does', async ({ page }) => {

@@ -110,7 +110,9 @@ const FeaturePageHeader = ({
     )}
   >
     {breadcrumb != null && <div data-slot="feature-page-header-breadcrumb">{breadcrumb}</div>}
-    <div className="flex items-center gap-2">
+    {/* A touch button is taller than a `large` title: every row takes that height,
+        so the title stands the same with buttons beside it and without. */}
+    <div className={cn('flex items-center gap-2', large && 'coarse:min-h-(--touch-target)')}>
       {/* Below `md` the header bar already names the view (the shell label,
           or the journal's date and mode), so the visible title would be the
           second one on the screen. It stays the view's one heading for
