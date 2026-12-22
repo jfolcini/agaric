@@ -18,3 +18,20 @@ Six defects in repeating tasks, found by reading the code. No issue; the evidenc
 - Of the two places in `commands/agenda.rs`, the second is the dated half of the MCP `get_agenda`, not a projection. It hides CANCELLED too.
 - The MCP `set_property` got no argument for skipping: `todo_state` shares its schema with every other key.
 - `src/lib/agenda-filters.ts` still counts a cancelled task as Overdue in its own predicate; not part of this item.
+
+## Reds
+
+Each fails when the named line is put back; `just falsify <file> <old> <new> -- <command>` does it.
+
+- Item 1: `e2e/task-repeat-cancel.spec.ts` on the bridge with `{ ask = false }` as `setTodoState`'s default: all three tests wait for a dialog that never opens. On the backend, `end_series_in_tx` returning `Ok(vec![])` fails `repeat_cancel_tests`.
+- Item 2: `projected_agenda_cache_excludes_cancelled_blocks` (`left: 91, right: 0`), `agenda_range_returns_dated_and_projected_rows_once_5393` and `projected_agenda_reconciles_and_reports_a_dropped_occurrence_3345` (each lists the cancelled block).
+- Item 3: `a_task_done_again_keeps_its_open_next_occurrence` and two siblings (`recurrence/compute.rs`) without the check (`left: Created, right: Skipped`).
+- Item 4: `the_next_occurrence_keeps_priority_tags_and_properties` without `copy_tags` or `copy_properties`.
+- Item 5: `projected_agenda_second_page_over_a_stale_cache_is_expanded_too` with `after.is_none()` back in the fallback.
+- Item 6: `PageBrowserBatchToolbar.test.tsx` (no toast) and, on the backend, `warn_if_batch_skips_recurrence` returning `Ok(vec![])`.
+
+## Suites
+
+- The pre-push verify over the branch: vitest and nextest `--workspace`, both whole and green; the sqlx check; the MCP smoke.
+- `e2e/task-repeat-cancel.spec.ts` on the bridge. The whole Playwright, bridge and WebdriverIO lanes are CI's.
+- One vitest failure on a loaded machine, in a canvas double-tap test this diff does not touch: it taps twice on the real clock against a 300 ms window. Reported to the orchestrator, not fixed here.
