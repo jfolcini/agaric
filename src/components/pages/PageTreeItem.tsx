@@ -59,7 +59,7 @@ export function PageTreeItem({
         <NewTabTarget pageId={leafId} title={node.fullPath}>
           <button
             type="button"
-            className="flex flex-1 items-center gap-3 border-none bg-transparent p-0 text-left text-sm cursor-pointer rounded-sm focus-ring-visible"
+            className="-my-1 flex flex-1 items-center self-stretch gap-3 border-none bg-transparent px-0 py-1 text-left text-sm cursor-pointer rounded-sm focus-ring-visible coarse:min-h-(--touch-target)"
             onClick={() => onNavigate(leafId, node.fullPath)}
           >
             <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -98,7 +98,7 @@ export function PageTreeItem({
             type="button"
             onClick={() => !forceExpand && setExpanded(!expanded)}
             aria-label={t('pageTree.toggleNamespace', { path: node.fullPath })}
-            className="flex-1 text-left px-2 py-1 text-sm text-muted-foreground hover:bg-accent/50 active:bg-accent/70 rounded-sm flex items-center gap-1 focus-ring-visible"
+            className="flex-1 text-left px-2 py-1 text-sm text-muted-foreground hover:bg-accent/50 active:bg-accent/70 rounded-sm flex items-center gap-1 focus-ring-visible coarse:min-h-(--touch-target)"
           >
             <ChevronToggle isExpanded={isExpanded} />
             <HighlightMatch text={node.name} filterText={filterText} />
@@ -144,14 +144,14 @@ export function PageTreeItem({
           type="button"
           onClick={() => !forceExpand && setExpanded(!expanded)}
           aria-label={t('pageTree.toggleHybrid', { path: node.fullPath })}
-          className="px-2 py-1 text-sm text-muted-foreground hover:bg-accent/50 active:bg-accent/70 rounded-sm flex items-center focus-ring-visible"
+          className="px-2 py-1 text-sm text-muted-foreground hover:bg-accent/50 active:bg-accent/70 rounded-sm flex items-center justify-center focus-ring-visible touch-target"
         >
           <ChevronToggle isExpanded={isExpanded} />
         </button>
         <NewTabTarget pageId={hybridId} title={node.fullPath}>
           <button
             type="button"
-            className="min-w-0 flex-1 text-left px-1 py-1 text-sm hover:bg-accent/50 active:bg-accent/70 rounded-sm focus-ring-visible"
+            className="min-w-0 flex-1 text-left px-1 py-1 text-sm hover:bg-accent/50 active:bg-accent/70 rounded-sm focus-ring-visible coarse:min-h-(--touch-target)"
             onClick={() => onNavigate(hybridId, node.fullPath)}
           >
             <TruncatedText text={node.name} className="block" data-page-title={node.fullPath}>
