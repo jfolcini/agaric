@@ -71,6 +71,8 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import {
   collectUncachedLinkIds,
@@ -95,7 +97,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading } from '@/editor/page-mode/page-collapse'
+import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -524,6 +526,9 @@ function PageModeDocument({
       setTodo: (ids: string[], state: string | null) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
+      /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
+      openMoveToPage: (ids: string[]) => void
+      moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
     }
@@ -549,6 +554,8 @@ function PageModeDocument({
     attachPicked: () => {},
     openHistory: () => {},
     turnInto: () => {},
+    openMoveToPage: () => {},
+    moveToPage: () => {},
     pasteOnBlockPath: () => {},
   })
   // A block made a task loses its list style through page mode's lists. Its callers
@@ -558,6 +565,8 @@ function PageModeDocument({
   const { handleToggleTodo, handleSetTodo, handleTogglePriority } = useBlockProperties(clearLists)
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
+  // The blocks *Move to page…* asks a page for, while its window is open.
+  const [movingIds, setMovingIds] = useState<string[] | null>(null)
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
   // Block mode's chip navigation: another page opens; a block of this page takes the cursor.
   const noRovingEditor = useRef<RovingEditorHandle | null>(null)
@@ -717,6 +726,16 @@ function PageModeDocument({
     saveQuery: (id, expression) => actions.current.saveQuery(id, expression),
     attach: (id, files) => actions.current.attachPicked(id, files),
     clearListStyle: (id) => actions.current.setListStyle(id, 'none'),
+    openMoveToPage: (id) => setMovingIds([id]),
+    moveToPage: movingIds && {
+      excludedIds: [pageId, ...movingIds],
+      searchPages: resolve.searchPages,
+      onPick: (pick, leaveLink) => {
+        setMovingIds(null)
+        actions.current.moveToPage(movingIds, pick, leaveLink)
+      },
+      onClose: () => setMovingIds(null),
+    },
   })
   // The session reads these as they are when it needs them, not as it was built with.
   const blocked = useEffectEvent((blocker: PageModeBlocker) => onBlocked(blocker))
@@ -732,6 +751,7 @@ function PageModeDocument({
     setDatePickerMode('date')
     setDatePickerOpen(true)
   })
+  const createPage = useEffectEvent((title: string) => resolve.onCreatePage(title))
   const runCommand = useEffectEvent((id: string, item: PickerItem) => slash.run(id, item))
 
   // Once per editor: the save state is built from the page as the document opened on it.
@@ -916,16 +936,18 @@ function PageModeDocument({
     flushRef.current = () =>
       flush(true).then(() => editor.isDestroyed || !unsaved(editor.state.doc, save))
     // After the save, so the blocks exist: an empty one is created for them (`keep`).
-    // `change` gets those of `ids` the save holds.
+    // `change` gets those of `ids` the save holds. `leaving`: the blocks go from this page, so what
+    // is typed in the caret's too becomes its task, properties and tags first.
     const afterSaveAll = (
       ids: readonly string[],
       change: (saved: string[]) => Promise<void>,
+      leaving = false,
     ): Promise<void> => {
       stopTimer()
       return enqueue(async () => {
         for (const id of ids) save.keep.add(id)
         try {
-          await runSave(false)
+          await runSave(leaving)
         } finally {
           for (const id of ids) save.keep.delete(id)
         }
@@ -1109,6 +1131,25 @@ function PageModeDocument({
         runAfterSave(id, item)
       },
       turnInto: runAfterSave,
+      openMoveToPage: setMovingIds,
+      // The store's change takes the blocks out of the document, as one made elsewhere does.
+      moveToPage: (ids, pick, leaveLink) =>
+        void afterSaveAll(
+          withSections(editor.state, ids),
+          async (carried) => {
+            // The blocks' places as just saved: a save leaves the store alone.
+            await read()
+            await moveToPickedPage({
+              pageStore,
+              ids,
+              carried,
+              pick,
+              leaveLink,
+              onCreatePage: createPage,
+            })
+          },
+          true,
+        ),
       pasteOnBlockPath: (paste) => {
         onBlockPath.add(paste)
         let ran = false

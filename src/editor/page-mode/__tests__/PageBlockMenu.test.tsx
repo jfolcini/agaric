@@ -16,12 +16,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
+import { saveCollapsedIds } from '@/components/block-tree/use-block-collapse'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import {
+  blockEl,
   editorIn,
+  getIn,
   renderPageMode,
   SCOPE,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
@@ -31,6 +35,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useNavigationStore } from '@/stores/navigation'
 import { addRecentCommand, getRecentCommands, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
+import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -1269,5 +1274,164 @@ describe('PageBlockMenu: other blocks', () => {
     await choose(opened, t('contextMenu.delete'))
 
     expect(backendTree(pageId)).toEqual([])
+  })
+})
+
+describe('PageBlockMenu: Move to page…', () => {
+  let targetId = ''
+  beforeEach(() => {
+    targetId = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Porto',
+      spaceId: SCOPE.space_id,
+    }) as string
+    useRecentPagesStore.getState().clear()
+    useRecentPagesStore.getState().recordVisit({ pageId: targetId, title: 'Porto' })
+  })
+
+  const texts = (pageId: string) => backendTree(pageId).map(([, depth, text]) => [depth, text])
+
+  /** Choose the row on `id`, then *Porto* in the window, with the link line if asked. */
+  async function moveToPorto(view: Opened, id: string, leaveLink = false): Promise<void> {
+    // The page itself is a recent one too, and no place to move to.
+    useRecentPagesStore.getState().recordVisit({ pageId: view.pageId, title: 'Block menu' })
+    await rightClick(view, id, getIn(blockEl(view.container, id), '.page-block-content > *'))
+    fireEvent.click(row(t('contextMenu.moveArrange')))
+    fireEvent.click(row(t('contextMenu.moveToPage')))
+    const porto = await screen.findByRole('option', { name: 'Porto' })
+    expect(screen.queryByRole('option', { name: 'Block menu' })).toBeNull()
+    if (leaveLink)
+      fireEvent.click(screen.getByRole('checkbox', { name: t('moveToPage.leaveLink') }))
+    fireEvent.click(porto)
+    await waitFor(() => expect(backendTree(targetId)).not.toEqual([]))
+    await settled(view)
+  }
+
+  const shownTexts = ({ editor }: Opened) => {
+    const out: string[] = []
+    editor.state.doc.forEach((node) => out.push(node.textContent))
+    return out
+  }
+
+  it('moves the block with the blocks under it as typed just now, and the page’s undo brings it back', async () => {
+    const view = await open([
+      [0, 'one'],
+      [0, 'two'],
+      [1, 'child'],
+      [0, 'three'],
+    ])
+    const { editor, pageId, ids } = view
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2 + 'two'.length)
+      editor.commands.insertContent(', edited')
+    })
+
+    await moveToPorto(view, ids[1] as string)
+
+    expect(backendTree(targetId)).toEqual([
+      [ids[1], 0, 'two, edited'],
+      [ids[2], 1, 'child'],
+    ])
+    expect(shownTexts(view)).toEqual(['one', 'three'])
+    await act(async () => {
+      await performPageUndo(pageId)
+    })
+    await settled(view)
+    expect(shownTexts(view)).toEqual(['one', 'two, edited', 'child', 'three'])
+    expect(backendTree(targetId)).toEqual([])
+  })
+
+  it('makes a marker still being typed in the block its task before it goes', async () => {
+    const view = await open([
+      [0, 'one'],
+      [0, 'buy milk'],
+    ])
+    const { editor, ids } = view
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 2)
+      editor.commands.insertContent('[ ] ')
+    })
+
+    await moveToPorto(view, ids[1] as string)
+
+    expect(backendBlock(ids[1] as string)).toMatchObject({
+      content: 'buy milk',
+      todo_state: 'TODO',
+    })
+  })
+
+  it('moves a selection as one, and leaves one link where a block just made above it puts it', async () => {
+    const view = await open([
+      [0, 'one'],
+      [0, 'two'],
+      [0, 'three'],
+      [0, 'four'],
+    ])
+    const { editor, pageId, ids } = view
+    act(() => {
+      editor.commands.setTextSelection(2)
+      editor.commands.insertContent('new')
+      editor.commands.setTextSelection(2 + 'new'.length)
+    })
+    act(() => {
+      editor.view.someProp('handleKeyDown', (f) =>
+        f(editor.view, new KeyboardEvent('keydown', { key: 'Enter' })),
+      )
+    })
+    selectBlocks(editor, 2, 3)
+
+    await moveToPorto(view, ids[2] as string, true)
+
+    expect(texts(targetId)).toEqual([
+      [0, 'two'],
+      [0, 'three'],
+    ])
+    expect(texts(pageId)).toEqual([
+      [0, 'new'],
+      [0, 'one'],
+      [0, `[[${targetId}]]`],
+      [0, 'four'],
+    ])
+    expect(vi.mocked(toast)).toHaveBeenCalledWith(
+      t('moveToPage.moved', { count: 2, title: 'Porto' }),
+      expect.anything(),
+    )
+    expect(editor.state.selection.empty).toBe(true)
+  })
+
+  it('takes a folded heading’s section along, and counts it as one block', async () => {
+    const seeded = seedTree([
+      [0, 'one'],
+      [0, '## two'],
+      [0, 'three'],
+    ])
+    saveCollapsedIds(seeded.pageId, new Set([seeded.ids[1] as string]), new Set(seeded.ids))
+    const rendered = renderPageMode(seeded.pageId)
+    const view = { ...seeded, ...rendered, editor: await editorIn(rendered.container) }
+
+    await moveToPorto(view, seeded.ids[1] as string)
+
+    expect(texts(targetId)).toEqual([
+      [0, '## two'],
+      [0, 'three'],
+    ])
+    expect(vi.mocked(toast)).toHaveBeenCalledWith(
+      t('moveToPage.moved', { count: 1, title: 'Porto' }),
+      expect.anything(),
+    )
+  })
+
+  it('leaves an empty block to type in when it takes the page’s only one', async () => {
+    const view = await open([[0, 'only']])
+
+    await moveToPorto(view, view.ids[0] as string)
+
+    expect(texts(targetId)).toEqual([[0, 'only']])
+    expect(shownTexts(view)).toEqual([''])
+    act(() => {
+      view.editor.commands.insertContentAt(2, 'next')
+    })
+    await settled(view)
+    expect(texts(view.pageId)).toEqual([[0, 'next']])
   })
 })

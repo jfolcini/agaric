@@ -42,7 +42,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMenu'
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
-import { moveToPage, type TargetPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
@@ -112,12 +112,7 @@ import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
-import {
-  computeSelectionRoots,
-  getDragDescendants,
-  planRunMove,
-  selectionRuns,
-} from '@/lib/tree-utils'
+import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils'
 import { dropDraft } from '@/lib/unsaved-edits'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
@@ -1090,25 +1085,11 @@ export function BlockTree({
   const { onCreatePage } = resolve
   const moveBlocksToPage = useCallback(
     async (ids: string[], pick: PagePick, leaveLink: boolean) => {
-      let target: TargetPage
-      try {
-        target =
-          'create' in pick ? { id: await onCreatePage(pick.create), title: pick.create } : pick
-      } catch {
-        // `onCreatePage` logged it.
-        notify.error(t('error.createPageFailed'))
-        return
-      }
-      // A folded heading takes the siblings its fold hides, as its own move does.
-      const rows = pageStore.getState().blocks
-      const roots = computeSelectionRoots(
-        rows,
-        ids.flatMap((id) => [id, ...foldedSiblings(id)]),
-      )
-      const count = computeSelectionRoots(rows, ids).length
-      if (await moveToPage({ pageStore, ids: roots, count, target, leaveLink })) clearSelected()
+      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
+      const move = { pageStore, ids, carried, pick, leaveLink, onCreatePage }
+      if (await moveToPickedPage(move)) clearSelected()
     },
-    [onCreatePage, pageStore, foldedSiblings, clearSelected, t],
+    [onCreatePage, pageStore, foldedSiblings, clearSelected],
   )
   const cycleSelectionPriority = useCallback(
     async (ids: string[]) => {

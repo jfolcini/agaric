@@ -9,6 +9,7 @@
 
 import type { StoreApi } from 'zustand'
 
+import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { retryOnPoolBusy, unwrap, validationCode } from '@/lib/app-error'
@@ -18,7 +19,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
-import type { FlatBlock } from '@/lib/tree-utils'
+import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
@@ -126,4 +127,42 @@ export async function moveToPage({
     }),
   })
   return true
+}
+
+export interface PickedMove {
+  pageStore: StoreApi<PageBlockState>
+  /** The blocks chosen. */
+  ids: readonly string[]
+  /** The same, each folded heading with the siblings its fold hides, as its own move takes them. */
+  carried: readonly string[]
+  pick: PagePick
+  leaveLink: boolean
+  onCreatePage: (title: string) => Promise<string>
+}
+
+/** Move the blocks to the page picked, made first if it is a new one; whether they moved. */
+export async function moveToPickedPage({
+  pageStore,
+  ids,
+  carried,
+  pick,
+  leaveLink,
+  onCreatePage,
+}: PickedMove): Promise<boolean> {
+  let target: TargetPage
+  try {
+    target = 'create' in pick ? { id: await onCreatePage(pick.create), title: pick.create } : pick
+  } catch {
+    // `onCreatePage` logged it.
+    notify.error(t('error.createPageFailed'))
+    return false
+  }
+  const { blocks } = pageStore.getState()
+  return moveToPage({
+    pageStore,
+    ids: computeSelectionRoots(blocks, [...carried]),
+    count: computeSelectionRoots(blocks, [...ids]).length,
+    target,
+    leaveLink,
+  })
 }
