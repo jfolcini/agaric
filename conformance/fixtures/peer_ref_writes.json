@@ -40,6 +40,12 @@
     {
       "code": null,
       "error": null,
+      "name": "address_a_peer_by_ipv6",
+      "returns": ["set_peer_address"]
+    },
+    {
+      "code": null,
+      "error": null,
       "name": "address_a_peer",
       "returns": ["set_peer_address"]
     },
@@ -131,6 +137,16 @@
       "command": "update_peer_name",
       "comment": "`peer-old` carries the override `Laptop`. A null name CLEARS it rather than storing an empty string. The op above is the other half: `peer-new` GAINS an override while its remote-supplied `Phone` survives untouched — the two columns are deliberately separate.",
       "name": "clear_a_peer_name",
+      "via": "command"
+    },
+    {
+      "args": {
+        "address": "[fe80::1]:4433",
+        "peerId": "peer-new"
+      },
+      "command": "set_peer_address",
+      "comment": "An IPv6 address goes in brackets.",
+      "name": "address_a_peer_by_ipv6",
       "via": "command"
     },
     {

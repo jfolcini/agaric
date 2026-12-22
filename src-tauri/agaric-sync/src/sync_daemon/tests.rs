@@ -2438,9 +2438,9 @@ async fn a_snapshot_that_forks_this_devices_own_history_is_coded_6523() {
     assert_eq!(failures, 1, "and booked like any failure");
 }
 
-/// A session whose peer goes away after one space was imported says what it
-/// imported: no `Complete` names it, and the next session finds nothing new
-/// to report.
+/// A session whose exchange ends, after one space was imported, any way but
+/// complete says what it imported: no `Complete` names it, and the next
+/// session finds nothing new to report.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_that_fails_after_importing_says_what_it_imported() {
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
@@ -2467,27 +2467,47 @@ async fn a_session_that_fails_after_importing_says_what_it_imported() {
         },
         is_last: false,
     };
-    // More spaces were to follow, and the peer closes or gives up instead.
     let gives_up = SyncMessage::Error {
         message: "gave up".into(),
     };
+    let falls_back_to_a_snapshot = SyncMessage::ResetRequired {
+        reason: "scripted".into(),
+    };
+    let offers_no_snapshot = SyncMessage::SyncComplete {
+        last_hash: String::new(),
+    };
+    let from_the_exchange = (PEER, &[PAGE.to_owned()][..], Some(1));
+    let from_an_empty_catch_up = (PEER, &[][..], Some(0));
+    // More spaces were to follow. The peer closes or gives up instead, or
+    // sends the rest as a snapshot catch-up, whose own report covers only
+    // what the catch-up merged.
+    let endings = [
+        (vec![], 1, vec![from_the_exchange]),
+        (vec![gives_up], 1, vec![from_the_exchange]),
+        (
+            vec![falls_back_to_a_snapshot.clone()],
+            1,
+            vec![from_the_exchange],
+        ),
+        (
+            vec![falls_back_to_a_snapshot, offers_no_snapshot],
+            0,
+            vec![from_the_exchange, from_an_empty_catch_up],
+        ),
+    ];
     let harness = ServiceHarness::new().await;
-    for rest in [vec![], vec![gives_up]] {
+    for (rest, failed, said) in endings {
         let (pool, _dir) = test_pool().await;
         let materializer = Materializer::new(pool.clone());
         let mut frames = vec![first_space_of_several.clone()];
-        frames.extend(rest);
+        frames.extend(rest.clone());
         let responder = spawn_unprompted_responder(&harness, frames);
         let (events, failures) =
             dial_responder_from(&harness, responder, make_peer_ref(PEER), pool, materializer).await;
 
-        assert_eq!(failures, 1, "the session failed, got {events:?}");
+        assert_eq!(failures, failed, "after {rest:?}, got {events:?}");
         let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
-        assert_eq!(
-            imported,
-            vec![(PEER, &[PAGE.to_owned()][..], Some(1))],
-            "got {events:?}"
-        );
+        assert_eq!(imported, said, "after {rest:?}, got {events:?}");
     }
 }
 

@@ -2133,9 +2133,9 @@ impl SyncOrchestrator {
         None
     }
 
-    /// Say what a session that will not complete imported: it is in, and
+    /// Say what an exchange that did not complete imported: it is in, and
     /// no [`SyncEvent::Complete`](crate::sync_events::SyncEvent::Complete)
-    /// follows to name it.
+    /// names it.
     pub fn report_imported_before_failing(&mut self) {
         if self.session.changed_blocks == 0 {
             return;

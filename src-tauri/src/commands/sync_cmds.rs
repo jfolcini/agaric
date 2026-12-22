@@ -95,7 +95,8 @@ fn validate_peer_address(address: &str) -> Result<(), AppError> {
     match build_fallback_peer("", address, None) {
         Some(peer) if peer.port != 0 => Ok(()),
         _ => Err(AppError::validation(format!(
-            "invalid address: {address}. Expected an IP address and port, as in              192.168.1.100:5000 or [fe80::1]:5000; a device name is not looked up"
+            "invalid address: {address}. Expected an IP address and port, as in \
+             192.168.1.100:5000 or [fe80::1]:5000; a device name is not looked up"
         ))),
     }
 }
@@ -797,9 +798,13 @@ mod peer_address_tests {
             let Err(AppError::Validation { message, .. }) = validate_peer_address(addr) else {
                 panic!("expected `{addr}` to be refused as invalid");
             };
-            assert!(
-                message.contains("IP address and port"),
-                "the refusal of `{addr}` says what is accepted, got: {message}"
+            assert_eq!(
+                message,
+                format!(
+                    "invalid address: {addr}. Expected an IP address and port, as in \
+                     192.168.1.100:5000 or [fe80::1]:5000; a device name is not looked up"
+                ),
+                "the refusal says what is accepted"
             );
         }
     }

@@ -21,7 +21,7 @@ Known limit, a consequence of the decision: if a first pairing session completes
 
 ## A sync that imported and then failed told no one
 
-`SyncEvent::Complete` was the only event the placement sink, the mirror and the frontend acted on. A session that merged a space and then lost its peer reported nothing, and the next session found nothing new. The driver and the snapshot catch-up now emit `SyncEvent::ImportedBeforeFailing` with the pages they merged; `SyncEvent::imported()` is what the two backend listeners match on. It is not forwarded to the frontend: the placement sink's `blocks:changed` already refreshes open views, and the failure still arrives as `sync:error`.
+`SyncEvent::Complete` was the only event the placement sink, the mirror and the frontend acted on. A session that merged a space and then lost its peer reported nothing, and the next session found nothing new. The driver now emits `SyncEvent::ImportedBeforeFailing` with the pages the exchange merged whenever the exchange does not complete: it failed, or it fell back to a snapshot catch-up, whose own report names only what the catch-up merges. The catch-up emits the same event when it fails after merging. `SyncEvent::imported()` is what the two backend listeners match on. The event is not forwarded to the frontend: the placement sink's `blocks:changed` already refreshes open views, and the failure still arrives as `sync:error`.
 
 ## A hostname as a manual address
 
@@ -31,6 +31,35 @@ Known limit, a consequence of the decision: if a first pairing session completes
 
 `PairingDialog` counted a pairing only when a peer id appeared or gained a key. A device that had unpaired this one is still listed with its key; what changes is that its unpaired-by-peer mark clears. That now counts. A listed device with no such mark cannot be told from a healthy pair syncing in the background, so its re-pair is still not announced.
 
+## Reds
+
+Each ran with `just test-be -E 'test(<name>)'` or `npx vitest run <file>` before the code changed.
+
+- `pairing_admission::a_removed_device_that_still_lists_this_one_is_not_paired_again`: "the removed device stays removed", left `Some(Some(key))`, right `None`.
+- `pairing_admission::pairing_again_with_a_device_that_still_lists_this_one_completes`: "the answerer's window closed".
+- `pairing_admission::binding_a_listed_devices_key_leaves_another_devices_window_open`: "the window is still the other device's".
+- `pairing_admission::only_the_first_frame_of_a_reply_says_how_the_caller_was_admitted`: left `None`, right `Some(false)`.
+- `a_session_that_fails_after_importing_says_what_it_imported`: imported events, left `[]`, right the peer, its page and `Some(1)`. The snapshot-fallback endings were added after review and went red the same way.
+- `a_catchup_that_fails_after_merging_says_what_it_merged`, `a_session_that_failed_after_importing_signals_its_pages` (placement) and the mirror's `a_sync_rewrites_the_pages_it_names_and_one_naming_none_rescans`: nothing signalled.
+- `set_peer_address_refuses_a_hostname`: got `Ok(())`; `peer_address_tests::rejects_a_hostname_and_a_malformed_address` likewise.
+- `PairingDialog.test.tsx`, "host: pairing again with a listed device that had unpaired this one reports success": the success toast was never called.
+- `PeerListItem.test.tsx`, "shows format error and disables Save for a hostname": no alert.
+
+`a_peer_that_predates_the_word_pairs_as_before` and the wire test `the_first_reply_says_how_the_caller_was_admitted` pin behaviour that was already true or is new surface; both were shown red by mutation.
+
+## Review
+
+The independent review of the first push had six findings.
+
+- The refusal message for a manual address had lost its line continuation and carried a run of spaces. Fixed, and the unit test now compares the whole message.
+- `docs/architecture/sync-and-network.md` still said `host:port` in two places. Fixed.
+- A comment in `PairingDialog` claimed nothing clears the marker for a revived peer; with both devices updated the backend does. Reworded.
+- This log named no reds. Added above.
+- An exchange that imported one space and then fell back to a snapshot catch-up reported nothing if the catch-up failed before merging, and "0 changed" if it had nothing to offer. Red first with a scripted responder, then fixed in the driver: any exchange that does not complete reports what it imported.
+- The late-failure limit under the first heading and the edited `drive_pairing_claim_4230` fixture belong in the PR body. Done there.
+
 ## Checks
 
-Targeted nextest and vitest runs per finding, `just check-be`, `just check-fe`, `just ipc-check`, the related e2e specs, and a mutation pass over the changed Rust; counts are in the PR body.
+Targeted nextest and vitest runs per finding, `just check-be`, `just ipc-check`, the pre-push hooks, the full vitest suite, the related nextest selection (5255 tests) and doc-tests. The e2e selector picked all three lanes whole, which leaves them to CI; `e2e/sync-pairing-flows.spec.ts` ran on the mock. The changed Rust went through `cargo mutants --in-diff` in a throwaway worktree and the changed frontend through hand-made mutants; counts are in the PR body.
+
+One vitest red was not this branch's: `page-mode.property.test.ts` found a counterexample in `page-save.ts`, which another session is fixing.

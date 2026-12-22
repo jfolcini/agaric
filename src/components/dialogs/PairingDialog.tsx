@@ -569,8 +569,10 @@ export function PairingDialog({
     // The pairing COMPLETED. A fresh pin consumed this device's pending-pairing
     // marker, so disarm the ref before `onOpenChange(false)` below, or the
     // close/unmount cleanup would fire a `cancel_pairing` that owns nothing,
-    // racing whatever arms the marker next. A revived peer was pinned already,
-    // so no bind cleared the marker and the close still has to.
+    // racing whatever arms the marker next. A revived peer's key was held
+    // already, so no bind cleared the marker; the backend clears it only when
+    // both devices are recent enough to say how they admitted each other, so
+    // the close still does.
     if (evidence === 'pinned') backendArmedRef.current = false
     setPeers(polledPeers)
     useSyncStore.getState().setPeers(polledPeers.map(mapPeerRefToInfo))

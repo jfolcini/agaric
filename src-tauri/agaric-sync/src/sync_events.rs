@@ -216,8 +216,9 @@ pub enum SyncEvent {
     /// device that the purging device had never received (#6561). They are in
     /// the Trash instead, under one page per title here.
     LocalTextKept { page_titles: Vec<String> },
-    /// A session that imported and then failed: what it changed is in, and no
-    /// [`Self::Complete`] follows to say so. For the backend's listeners
+    /// A session whose exchange imported and then did not complete (it failed,
+    /// or fell back to a snapshot catch-up): what it changed is in, and no
+    /// [`Self::Complete`] names it. For the backend's listeners
     /// ([`Self::imported`]); open views hear through `blocks:changed`.
     ImportedBeforeFailing {
         remote_device_id: String,

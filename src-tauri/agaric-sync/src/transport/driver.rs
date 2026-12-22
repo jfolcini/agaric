@@ -306,11 +306,10 @@ pub async fn run_session(
     limits: SessionLimits,
 ) -> Result<SessionEnd, AppError> {
     let end = drive_to_terminal(role, orch, send, recv, cancel, limits).await;
-    let failed = match &end {
-        Ok(end) => matches!(end.state, SyncState::Failed(_)),
-        Err(_) => true,
-    };
-    if failed {
+    // Only a completed exchange names what it imported. One that failed, or
+    // that fell back to a snapshot catch-up (whose own report covers what the
+    // catch-up merges), has to say so here.
+    if !orch.is_succeeded() {
         orch.report_imported_before_failing();
     }
     end
