@@ -47,11 +47,11 @@ Prefer the global `invoke` mock, which catches every call. `vi.mock('@/lib/ipc-h
 
 ## Undo / redo store
 
-Per-page state is a `Map<string, PageUndoState>` (`undoDepth`, `redoStack`, `redoGroupSizes`); reset with `useUndoStore.setState({ pages: new Map() })`.
+Per-page state is a `Map<string, PageUndoState>` (`undoStack`, `redoStack`, `redoGroupSizes`); reset with `useUndoStore.setState({ pages: new Map() })`.
 
-- **Two revert paths.** Entries with op refs from `onNewAction` revert by ref (`undoOp`, or one atomic `undoOps` per group); ref-less and pre-tracking entries fall back to the positional `undoPageGroup` anchored on `undoDepth`. Test both.
+- **Two revert paths.** Entries with op refs from `onNewAction` revert by ref (`undoOp`, or one atomic `undoOps` per group); ref-less and pre-tracking entries fall back to the positional `undoPageGroup` at depth 0, which passes over ops already undone. Test both.
 - **Batch grouping.** Same-device ops within `UNDO_GROUP_WINDOW_MS` (import from `src/lib/constants.ts`) form one undo unit. Use `makeHistoryEntry()` with explicit timestamps; assert inside window → grouped, past it → separate, device change → separate.
-- **Optimistic update + rollback.** `undo()` bumps `undoDepth` immediately; on a rejected `undoPageGroup` assert it rolled back.
+- **A failed revert changes no stack.** On a rejected `undoPageGroup` assert the entry is still there and `redoStack` is as it was.
 - **Page-blocks integration.** Every mutation (`createBelow`, `edit`, `remove`) calls `onNewAction(pageId, opRefs?)` on success (clearing the redo stack), never on backend error.
 
 `undo.test.ts` mocks `commands.*` from `@/lib/bindings` (`undoPageGroup`, `undoOp`, `undoOps`, `redoPageOp`, `listPageHistory`, each resolving the `{ status: 'ok', data }` envelope), `@/lib/logger`, and `@/lib/announcer` (a singleton DOM node — keep store tests DOM-free). `makeUndoResult()` is local there; `makeHistoryEntry()` is a shared fixture.

@@ -1508,6 +1508,26 @@ describe('DuePanel', () => {
       expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
     })
 
+    it('is not shown on a coming day when every open task is on a day before it', async () => {
+      const page = (items: ReturnType<typeof makeBlock>[]) => ({
+        items,
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      const open = (id: string, due: string) =>
+        page([makeBlock({ id, content: id, todo_state: 'TODO', due_date: due })])
+      mockedListBlocks.mockResolvedValue(page([]))
+      mockedQueryByProperty.mockResolvedValue(open('THAT_DAY', '2026-11-27'))
+      const { container, rerender } = render(<DuePanel date="2026-11-27" />)
+      await findRows(1)
+
+      mockedQueryByProperty.mockResolvedValue(open('BETWEEN', '2026-11-26'))
+      rerender(<DuePanel key="again" date="2026-11-27" />)
+      await waitFor(() => expect(mockedQueryByProperty).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(container).toBeEmptyDOMElement())
+    })
+
     it('on a coming day’s page, lists a projected occurrence of an open task under that day', async () => {
       // LATE repeats: its next occurrence falls on the 26th, while the task
       // itself stays under Overdue.

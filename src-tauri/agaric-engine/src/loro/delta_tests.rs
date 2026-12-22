@@ -28,9 +28,8 @@ async fn delta_rows(pool: &SqlitePool, space_id: &str) -> i64 {
         .expect("count the space's deltas")
 }
 
-/// Create `block` in `space_id`'s engine the way the swept-tombstone fan-out
-/// writes after its commit: under the write lock, with its delta. Returns
-/// whether the delta was saved.
+/// Create `block` in `space_id`'s engine under the write lock, with its
+/// delta. Returns whether the delta was saved.
 async fn create_saved(
     pool: &SqlitePool,
     state: &LoroState,
@@ -228,24 +227,6 @@ async fn a_transaction_whose_delta_cannot_be_saved_rolls_back_and_rewinds_6521()
         Vec::<String>::new(),
         "the engine still equals its saved rows"
     );
-}
-
-/// A post-commit engine write is the engine half of work SQL already holds, so
-/// it stands when its delta cannot be saved, and says so.
-#[tokio::test]
-async fn a_post_commit_write_whose_delta_cannot_be_saved_stays_and_reports_it_6521() {
-    let (pool, _dir) = agaric_store::test_support::test_pool().await;
-    let state = LoroState::new();
-    refuse_deltas(&pool).await;
-
-    let saved = create_saved(&pool, &state, SPACE_A, "CASCADE").await;
-
-    assert!(saved.is_err(), "the caller learns no row holds the write");
-    assert!(
-        holds(&state, SPACE_A, "CASCADE"),
-        "the write stays in the engine"
-    );
-    assert_eq!(delta_rows(&pool, SPACE_A).await, 0);
 }
 
 #[tokio::test]

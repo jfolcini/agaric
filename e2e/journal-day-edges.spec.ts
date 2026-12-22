@@ -156,3 +156,22 @@ test('the tabs are one row that nothing scrolls, a count 8 px after its label @j
   expect(Math.round((await textEnds(count)).left - (await textEnds(all)).right)).toBe(8)
   await expect(count).toHaveCSS('font-weight', '400')
 })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true })
+
+  test('the references’ chevrons keep the edge at a finger’s size @journal', async ({ page }) => {
+    await waitForBoot(page)
+    await seedDay(page)
+
+    const linked = page.locator('.linked-references-header')
+    const group = page.locator('.linked-references-group-header')
+    const note = page.getByTestId('block-static').filter({ hasText: 'Plain note text' })
+    const noteTask = page.getByTestId('block-static').filter({ hasText: 'Task in the notes' })
+    expectOn((await textEnds(note)).left, {
+      'section chevron': (await ends(chevron(linked))).left,
+      'page chevron': (await ends(chevron(group))).left,
+    })
+    expectOn((await textEnds(noteTask)).left, { page: (await textEnds(group)).left })
+  })
+})

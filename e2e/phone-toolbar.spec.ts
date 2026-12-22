@@ -288,6 +288,9 @@ test.describe('the Date menu on a phone @editor @mobile', () => {
 
     const chip = row(page, id).getByRole('button', { name: 'Due Mar 20', exact: true })
     await expect(chip).toBeVisible()
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeFocused()
     await reopen(page, 'Phone date menu')
     await expect(chip).toBeVisible()
   })

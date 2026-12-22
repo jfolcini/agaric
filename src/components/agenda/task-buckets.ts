@@ -1,7 +1,7 @@
 /**
  * The time buckets of a journal day's task panel: every open task under at most
  * one tab, *Overdue* if it is late today, else the tab of its first date from
- * that day on, sorted by date, then priority.
+ * that day on, sorted by the date that put it there, then priority.
  */
 
 import type { BlockRow } from '@/lib/bindings'
@@ -17,11 +17,10 @@ export function taskDate(block: BlockRow): string | null {
   return due ?? scheduled ?? null
 }
 
-/** By date, then priority; a row dated by a property alone sorts as `fallbackDate`. */
-export function byDateThenPriority(fallbackDate: string) {
+/** By `dateOf` a row, then priority. */
+export function byDateThenPriority(dateOf: (row: BlockRow) => string) {
   return (a: BlockRow, b: BlockRow): number =>
-    (taskDate(a) ?? fallbackDate).localeCompare(taskDate(b) ?? fallbackDate) ||
-    priorityRank(a.priority) - priorityRank(b.priority)
+    dateOf(a).localeCompare(dateOf(b)) || priorityRank(a.priority) - priorityRank(b.priority)
 }
 
 interface BucketDates {
@@ -33,21 +32,29 @@ interface BucketDates {
   weekEnd: string
 }
 
-/** The bucket a task belongs in; `null` for one dated between today and `day`, which is on its own day's page. */
-function bucketOf(task: BlockRow, { day, today, weekEnd }: BucketDates): TaskBucket | null {
+/**
+ * The bucket a task belongs in and the date that puts it there; `null` for one
+ * dated between today and `day`, which is on its own day's page.
+ */
+function placeOf(
+  task: BlockRow,
+  { day, today, weekEnd }: BucketDates,
+): { bucket: TaskBucket; date: string } | null {
   const { due_date: due, scheduled_date: scheduled } = task
   const deadline = due ?? scheduled
-  if (deadline == null) return 'noDate'
-  if (deadline < today) return 'overdue'
+  if (deadline == null) return { bucket: 'noDate', date: '' }
+  if (deadline < today) return { bucket: 'overdue', date: deadline }
   // Planned for a day that has passed and due later: still to do, so it is today's.
-  if (day === today && scheduled != null && scheduled < today) return 'today'
+  if (day === today && scheduled != null && scheduled < today) {
+    return { bucket: 'today', date: scheduled }
+  }
   const [date] = [due, scheduled]
     .filter((d) => d != null)
     .filter((d) => d >= day)
     .toSorted((a, b) => a.localeCompare(b))
   if (date === undefined) return null
-  if (date === day) return 'today'
-  return date <= weekEnd ? 'thisWeek' : 'later'
+  if (date === day) return { bucket: 'today', date }
+  return { bucket: date <= weekEnd ? 'thisWeek' : 'later', date }
 }
 
 /**
@@ -67,15 +74,15 @@ export function bucketTasks(
     later: [],
     noDate: [],
   }
-  const placed = new Set<string>()
+  const placed = new Map<string, string>()
   for (const task of openTasks) {
-    const bucket = bucketOf(task, dates)
-    if (bucket === null) continue
-    buckets[bucket].push(task)
-    placed.add(task.id)
+    const place = placeOf(task, dates)
+    if (place === null) continue
+    buckets[place.bucket].push(task)
+    placed.set(task.id, place.date)
   }
   for (const row of dayRows) if (!placed.has(row.id)) buckets.today.push(row)
-  const order = byDateThenPriority(dates.day)
+  const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)
   for (const bucket of TASK_BUCKETS) buckets[bucket].sort(order)
   return buckets
 }

@@ -326,15 +326,25 @@ async fn tag_page_of(
     })
 }
 
+/// Whether two blocks' texts are a tag's name and the title of its page, `None`
+/// when either is unknown.
+fn names_one_tag(own_is_tag: bool, own: Option<String>, partner: Option<String>) -> Option<bool> {
+    let (tag, page) = if own_is_tag {
+        (own?, partner?)
+    } else {
+        (partner?, own?)
+    };
+    Some(tag_of_page_title(&page).map(name_key) == Some(name_key(&tag)))
+}
+
 /// `ops` with the other half of each tag and page rename among them:
 /// the two `EditBlock`s one rename appends, adjacent on one device, one of a
-/// tag and one of the page of its space titled with its path. A revert takes
-/// both or neither, whichever half the History view or a page's undo names.
-/// Also answers each half of such a pair with the block it renamed.
+/// tag and one of the page of its space titled with its path before and after.
+/// A revert takes both or neither, whichever half the History view or a page's undo names.
 pub(crate) async fn with_tag_path_partners(
     conn: &mut sqlx::SqliteConnection,
     mut ops: Vec<OpRef>,
-) -> Result<(Vec<OpRef>, Vec<(OpRef, BlockId)>), AppError> {
+) -> Result<Vec<OpRef>, AppError> {
     let refs = serde_json::to_string(
         &ops.iter()
             .map(|r| (r.device_id.as_str(), r.seq))
@@ -342,11 +352,22 @@ pub(crate) async fn with_tag_path_partners(
     )?;
     let neighbours = sqlx::query!(
         r#"SELECT o.device_id AS "own_device!: String", o.seq AS "own_seq!: i64",
-                  ob.id AS "own_block!: String", pb.id AS "partner_block!: String",
                   p.device_id AS "device_id!: String", p.seq AS "seq!: i64",
                   ob.block_type AS "own_type!: String",
                   json_extract(o.payload, '$.to_text') AS "own_text?: String",
-                  json_extract(p.payload, '$.to_text') AS "partner_text?: String"
+                  json_extract(p.payload, '$.to_text') AS "partner_text?: String",
+                  COALESCE(json_extract(o.payload, '$.prior_text'),
+                      (SELECT COALESCE(json_extract(q.payload, '$.to_text'),
+                                       json_extract(q.payload, '$.content'))
+                       FROM op_log q
+                       WHERE q.device_id = json_extract(o.payload, '$.prev_edit[0]')
+                         AND q.seq = json_extract(o.payload, '$.prev_edit[1]'))) AS "own_prior?: String",
+                  COALESCE(json_extract(p.payload, '$.prior_text'),
+                      (SELECT COALESCE(json_extract(q.payload, '$.to_text'),
+                                       json_extract(q.payload, '$.content'))
+                       FROM op_log q
+                       WHERE q.device_id = json_extract(p.payload, '$.prev_edit[0]')
+                         AND q.seq = json_extract(p.payload, '$.prev_edit[1]'))) AS "partner_prior?: String"
            FROM json_each(?1) je
            JOIN op_log o ON o.device_id = json_extract(je.value, '$[0]')
                         AND o.seq = json_extract(je.value, '$[1]')
@@ -362,46 +383,23 @@ pub(crate) async fn with_tag_path_partners(
     )
     .fetch_all(&mut *conn)
     .await?;
-    let mut halves = Vec::new();
     for n in neighbours {
-        let (own, partner) = (
-            n.own_text.unwrap_or_default(),
-            n.partner_text.unwrap_or_default(),
-        );
-        let (tag, page) = if n.own_type == "tag" {
-            (own, partner)
-        } else {
-            (partner, own)
-        };
-        if tag_of_page_title(&page).map(name_key) != Some(name_key(&tag)) {
+        let own_is_tag = n.own_type == "tag";
+        let renamed = names_one_tag(own_is_tag, n.own_text, n.partner_text).unwrap_or(false);
+        // A rename pairs two names that matched before it too: a page respelled
+        // alone also ends on its tag's name, next to the rename before it. An
+        // edit whose overwritten text no op holds is taken at its new name.
+        let was_paired = names_one_tag(own_is_tag, n.own_prior, n.partner_prior).unwrap_or(true);
+        if !(renamed && was_paired) {
             continue;
         }
-        let own = OpRef {
-            device_id: n.own_device,
-            seq: n.own_seq,
-        };
         let partner = OpRef {
             device_id: n.device_id,
             seq: n.seq,
         };
         if !ops.contains(&partner) {
-            ops.push(partner.clone());
+            ops.push(partner);
         }
-        halves.push((own, BlockId::from_trusted(&n.own_block)));
-        halves.push((partner, BlockId::from_trusted(&n.partner_block)));
     }
-    Ok((ops, halves))
-}
-
-/// The tag or page `op` renamed when it is one half of a tag and page rename
-/// ([`with_tag_path_partners`]).
-pub(crate) async fn paired_rename_of(
-    conn: &mut sqlx::SqliteConnection,
-    op: &OpRef,
-) -> Result<Option<BlockId>, AppError> {
-    let (_, halves) = with_tag_path_partners(conn, vec![op.clone()]).await?;
-    Ok(halves
-        .into_iter()
-        .find(|(half, _)| half == op)
-        .map(|(_, block)| block))
+    Ok(ops)
 }
