@@ -18,7 +18,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
-type RescheduleField = 'due_date' | 'scheduled_date'
+export type RescheduleField = 'due_date' | 'scheduled_date'
 
 export interface UseBlockRescheduleReturn {
   /** Set or clear (date=null) the due_date property for a block. Throws on failure (callers should handle). */
@@ -26,15 +26,14 @@ export interface UseBlockRescheduleReturn {
   /** Set or clear (date=null) the scheduled_date property for a block. Throws on failure. */
   setScheduledDate: (blockId: string, date: string | null) => Promise<void>
   /**
-   * Move a block to `date`. `from` is the day it stood under: the dates that
-   * equal it move, both when both do, or the block would stay on that day.
-   * Without one, or with no date on it, the scheduled date moves when it is
-   * the only one, else the due date; also when `getBlock` fails.
+   * Move a block's `fields` to `date`. Without them the scheduled date moves
+   * when it is the block's only one, else the due date; the due date too when
+   * `getBlock` fails.
    *
    * Each written field is patched into every mounted page store that owns the
    * block. Throws if a setter fails, leaving that field in those stores alone.
    */
-  reschedule: (blockId: string, date: string, from?: string) => Promise<void>
+  reschedule: (blockId: string, date: string, fields?: readonly RescheduleField[]) => Promise<void>
 }
 
 // Date chips read the native date column from the page store, and no
@@ -59,6 +58,21 @@ function holdPageLoads(): () => void {
   }
 }
 
+async function defaultField(blockId: string): Promise<RescheduleField> {
+  try {
+    const block = unwrap(await commands.getBlock(blockId))
+    return block.scheduled_date && !block.due_date ? 'scheduled_date' : 'due_date'
+  } catch (err) {
+    logger.warn(
+      'useBlockReschedule',
+      'reschedule getBlock lookup failed; falling back to setDueDate',
+      { blockId },
+      err,
+    )
+    return 'due_date'
+  }
+}
+
 export function useBlockReschedule(): UseBlockRescheduleReturn {
   const setDue = useCallback(async (blockId: string, date: string | null) => {
     try {
@@ -79,24 +93,8 @@ export function useBlockReschedule(): UseBlockRescheduleReturn {
   }, [])
 
   const reschedule = useCallback(
-    async (blockId: string, date: string, from?: string): Promise<void> => {
-      let fields: RescheduleField[] = ['due_date']
-      try {
-        const block = unwrap(await commands.getBlock(blockId))
-        const onFrom = (['due_date', 'scheduled_date'] as const).filter(
-          (field) => from !== undefined && block[field] === from,
-        )
-        if (onFrom.length > 0) fields = onFrom
-        else if (block.scheduled_date && !block.due_date) fields = ['scheduled_date']
-      } catch (err) {
-        logger.warn(
-          'useBlockReschedule',
-          'reschedule getBlock lookup failed; falling back to setDueDate',
-          { blockId },
-          err,
-        )
-      }
-      for (const field of fields) {
+    async (blockId: string, date: string, fields?: readonly RescheduleField[]): Promise<void> => {
+      for (const field of fields ?? [await defaultField(blockId)]) {
         await (field === 'due_date' ? setDue : setScheduled)(blockId, date)
         patchOwningPageStores(blockId, field, date)
       }
