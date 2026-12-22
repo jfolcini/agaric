@@ -160,6 +160,22 @@ describe('what a save writes', () => {
     expect(backend.live()).toEqual([[A, 0, 'foo!']])
   })
 
+  it('writes a block named for a retry though it reads as saved, once', async () => {
+    const { backend, state, save } = open([
+      [A, 0, 'typed'],
+      [B, 0, 'plain'],
+    ])
+    state.retry.add(A)
+
+    await save()
+
+    // The text it is rebased from is the caller's to send (`commandsApi.edit`).
+    expect(backend.calls).toEqual([`edit ${A}`])
+    backend.reset()
+    await save()
+    expect(backend.calls).toEqual([])
+  })
+
   it('counts its writes, names the blocks whose text it wrote, and says whether one changed the page’s shape', async () => {
     const { ed, backend, state } = open([[A, 0, 'foo']])
     caret(ed, 0, 3)

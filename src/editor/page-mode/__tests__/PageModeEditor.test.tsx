@@ -491,6 +491,7 @@ describe('PageModeEditor', () => {
 
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('pageMode.saveFailed'), {
       id: `page-mode-save-${pageId}`,
+      action: expect.objectContaining({ label: t('error.copyMyText') }),
     })
     expect(backendText(ids[0] as string)).toBe('first')
     // What a mode switch reads to stay in page mode.
@@ -589,6 +590,7 @@ describe('PageModeEditor', () => {
     ])
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('pageMode.saveFailed'), {
       id: `page-mode-save-${pageId}`,
+      action: expect.objectContaining({ label: t('error.copyMyText') }),
     })
   })
 
@@ -717,6 +719,7 @@ describe('PageModeEditor', () => {
     expect(backendText(ids[0] as string)).toBe('firstA')
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('pageMode.saveFailed'), {
       id: `page-mode-save-${pageId}`,
+      action: expect.objectContaining({ label: t('error.copyMyText') }),
     })
     expect(useUndoStore.getState().pages.get(pageId)?.undoStack).toHaveLength(1)
   })

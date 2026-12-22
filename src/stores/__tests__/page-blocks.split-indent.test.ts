@@ -268,26 +268,26 @@ describe('PageBlockStore', () => {
           create_block: echoCreateBlock,
           edit_block: () => Promise.reject(new Error('edit failed')),
           delete_block: (args) => deleteResp(args['blockId'] as string),
+          save_draft: () => null,
         })
 
         await expect(store.getState().splitBlock('A', 'line1\n\nline2')).resolves.toBe(false)
       })
 
-      it('resolves false when a createBelow fails mid-split', async () => {
+      it('resolves false when a createBelow fails mid-split, the whole text saved in the original', async () => {
         const block = makeBlock({ id: 'A', position: 0, content: 'original' })
         store.setState({ blocks: [block] })
-        // The create runs BEFORE the original is shortened, so a
-        // failed create leaves nothing to compensate: no `edit_block` at all
-        // (#2913's compensating edit is gone with the truncation it undid),
-        // and no `load()` fallback either.
+        // The create runs BEFORE the original is shortened, so a failed create
+        // leaves no half to put back: the text typed goes into the original
+        // whole, with no `load()`.
         stubInvoke(mockedInvoke, {
           create_block: () => Promise.reject(new Error('create failed')),
+          edit_block: echoEditBlock,
         })
 
         await expect(store.getState().splitBlock('A', 'line1\n\nline2')).resolves.toBe(false)
-        expect(mockedInvoke.mock.calls.some(([cmd]) => cmd === 'edit_block')).toBe(false)
         expect(mockedInvoke.mock.calls.some(([cmd]) => cmd === 'load_page_subtree')).toBe(false)
-        expect(store.getState().blocks.map((b) => b.content)).toEqual(['original'])
+        expect(store.getState().blocks.map((b) => b.content)).toEqual(['line1\n\nline2'])
       })
 
       it('resolves false when the edit-only plan save fails', async () => {
@@ -295,7 +295,10 @@ describe('PageBlockStore', () => {
         store.setState({ blocks: [block] })
         // 'hello\n' parses to a single paragraph whose serialization ('hello')
         // differs from the input → plan.kind === 'edit-only'.
-        stubInvoke(mockedInvoke, { edit_block: () => Promise.reject(new Error('edit failed')) })
+        stubInvoke(mockedInvoke, {
+          edit_block: () => Promise.reject(new Error('edit failed')),
+          save_draft: () => null,
+        })
 
         await expect(store.getState().splitBlock('A', 'hello\n')).resolves.toBe(false)
       })
@@ -317,32 +320,38 @@ describe('PageBlockStore', () => {
       })
     })
 
-    // A failed first create must leave store AND backend on the
-    // pre-split content. #5272 moved the create ahead of the first-line edit,
-    // so the backend never held the truncated `plan.first` and the compensating
-    // edit (and its `load()` fallback) that re-converged it are gone: the pin is
-    // now that NO write reaches the original at all.
-    it('#2913 — a failed first createBelow never touches the original (no edit, no reload)', async () => {
+    // A failed first create never shortens the original: #5272 moved the
+    // create ahead of the first-line edit, so the backend never holds the
+    // truncated `plan.first`. The one write the original takes is the text
+    // typed, whole.
+    it('#2913 — a failed first createBelow writes the original once, with the whole text', async () => {
       const block = makeBlock({ id: 'A', position: 0, content: 'original' })
       store.setState({ blocks: [block] })
 
       stubInvoke(mockedInvoke, {
         create_block: () => Promise.reject(new Error('create failed')),
+        edit_block: echoEditBlock,
       })
 
       await store.getState().splitBlock('A', 'line1\n\nline2')
 
-      // The failed create is the ONLY IPC: edit-first would have issued
-      // `edit_block('A', 'line1')` before it.
-      expect(mockedInvoke).toHaveBeenCalledTimes(1)
-      expect(mockedInvoke).toHaveBeenCalledWith('create_block', expect.anything())
-      expect(store.getState().blocks.map((b) => b.content)).toEqual(['original'])
+      // Edit-first would have issued `edit_block('A', 'line1')` before the create.
+      expect(
+        mockedInvoke.mock.calls.map(([cmd, args]) => [
+          cmd,
+          (args as { toText?: string } | undefined)?.toText,
+        ]),
+      ).toEqual([
+        ['create_block', undefined],
+        ['edit_block', 'line1\n\nline2'],
+      ])
+      expect(store.getState().blocks.map((b) => b.content)).toEqual(['line1\n\nline2'])
     })
 
     // A mid-chain create failure (block 3 of a 3-part split) deletes
-    // the block(s) already created, since the original — not yet shortened —
-    // still holds their text. The old order left the partial split standing;
-    // here that would duplicate `line2` below the full original.
+    // the block(s) already created, since the original takes the whole text.
+    // The old order left the partial split standing; here that would
+    // duplicate `line2` below the full original.
     it('#5272 — a mid-chain createBelow failure deletes the blocks created before it', async () => {
       const block = makeBlock({ id: 'A', position: 0, content: 'original' })
       store.setState({ blocks: [block] })
@@ -352,15 +361,15 @@ describe('PageBlockStore', () => {
         create_block: (args) =>
           createCall++ === 0 ? echoCreateBlock(args) : Promise.reject(new Error('create failed')),
         delete_block: (args) => deleteResp(args['blockId'] as string),
+        edit_block: echoEditBlock,
       })
 
       await expect(store.getState().splitBlock('A', 'line1\n\nline2\n\nline3')).resolves.toBe(false)
 
       // CID_1 (line2) landed, CID_2 (line3) failed → CID_1 is deleted again and
-      // the original was never edited.
+      // the original holds all three lines.
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'CID_1' })
-      expect(mockedInvoke.mock.calls.some(([cmd]) => cmd === 'edit_block')).toBe(false)
-      expect(store.getState().blocks.map((b) => b.content)).toEqual(['original'])
+      expect(store.getState().blocks.map((b) => b.content)).toEqual(['line1\n\nline2\n\nline3'])
     })
 
     // The `splitInProgress` re-entrancy guard is cleared in a
@@ -374,9 +383,9 @@ describe('PageBlockStore', () => {
       const block = makeBlock({ id: 'A', position: 0, content: 'original' })
       store.setState({ blocks: [block] })
 
-      // First split: createBelow('A','line2') rejects before the original is
-      // touched, so nothing needs compensating. The SECOND split's
-      // create must succeed, so `create_block` fails only on its first call.
+      // First split: createBelow('A','line2') rejects, and the original takes
+      // the whole text. The SECOND split's create must succeed, so
+      // `create_block` fails only on its first call.
       let createCall = 0
       stubInvoke(mockedInvoke, {
         edit_block: echoEditBlock,
@@ -385,16 +394,16 @@ describe('PageBlockStore', () => {
       })
 
       await store.getState().splitBlock('A', 'line1\n\nline2')
-      // The failed create is the only IPC.
-      expect(mockedInvoke).toHaveBeenCalledTimes(1)
+      // The failed create, and the whole text's save.
+      expect(mockedInvoke).toHaveBeenCalledTimes(2)
 
       // Second split on the SAME block must run — if the guard were still set,
       // splitBlock would early-return and issue zero further IPCs.
       await store.getState().splitBlock('A', 'x\n\ny')
 
       // Two more IPCs (create + edit) fired → the guard was cleared on the error
-      // path. 1 + 2 = 3.
-      expect(mockedInvoke).toHaveBeenCalledTimes(3)
+      // path. 2 + 2 = 4.
+      expect(mockedInvoke).toHaveBeenCalledTimes(4)
       const blocks = store.getState().blocks
       expect(blocks.map((b) => b.content)).toEqual(['x', 'y'])
     })
@@ -439,9 +448,9 @@ describe('PageBlockStore', () => {
 
     it('#730 — leaves no duplicate of the pasted lines when the first-line edit fails', async () => {
       // Pasting multi-line content: when the first-line edit() fails, the
-      // original keeps its full text (edit() rolls back), so every plan.rest
-      // block below it duplicates that text. #5272 creates them BEFORE the
-      // edit, so the fix is to delete them again on edit()'s false.
+      // original keeps the whole text as not saved, so every plan.rest block
+      // below it duplicates that text. #5272 creates them BEFORE the edit, so
+      // the fix is to delete them again on edit()'s false.
       const block = makeBlock({ id: 'A', position: 0, content: 'original' })
       store.setState({ blocks: [block] })
 
@@ -449,17 +458,18 @@ describe('PageBlockStore', () => {
         create_block: echoCreateBlock,
         edit_block: () => Promise.reject(new Error('edit failed')),
         delete_block: (args) => deleteResp(args['blockId'] as string),
+        save_draft: () => null,
       })
 
       await store.getState().splitBlock('A', 'line1\n\nline2\n\nline3')
 
-      // Both created blocks are deleted again — not left below the restored
-      // original.
+      // Both created blocks are deleted again — not left below the original,
+      // which holds their text.
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'CID_1' })
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'CID_2' })
       const blocks = store.getState().blocks
       expect(blocks).toHaveLength(1)
-      expect(blocks[0]?.content).toBe('original')
+      expect(blocks[0]?.content).toBe('line1\n\nline2\n\nline3')
     })
 
     // The backend accepts a `[[link]]` to a block in another space
@@ -518,24 +528,24 @@ describe('PageBlockStore', () => {
         expect(mockBlocks.get(second?.id ?? '')?.['deleted_at']).toBeNull()
       })
 
-      it("deletes every created block when the original's save fails, leaving the page as it was", async () => {
+      it("deletes every created block when the original's save fails, which keeps the text typed", async () => {
         const pageStore = await loadPage()
         const idsBefore = pageStore.getState().blocks.map((b) => b.id)
+        const typed = `intro\n\n${LINK}\n\noutro`
         dispatchExcept(['edit_block'])
 
-        await expect(
-          pageStore.getState().splitBlock(BLOCK_GS_1, `intro\n\n${LINK}\n\noutro`),
-        ).resolves.toBe(false)
+        await expect(pageStore.getState().splitBlock(BLOCK_GS_1, typed)).resolves.toBe(false)
 
         // Backend: both after-parts are soft-deleted, the original untouched.
         expect(mockBlocks.get('CID_1')?.['deleted_at']).not.toBeNull()
         expect(mockBlocks.get('CID_2')?.['deleted_at']).not.toBeNull()
         expect(mockBlocks.get(BLOCK_GS_1)?.['content']).toBe(PRE_SPLIT)
-        // Store: the optimistic rows are gone and a re-query agrees.
+        // Store: the optimistic rows are gone and a re-query agrees; the
+        // original shows the whole text, not saved.
         expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(idsBefore)
         await pageStore.getState().load()
         expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(idsBefore)
-        expect(pageStore.getState().blocksById.get(BLOCK_GS_1)?.content).toBe(PRE_SPLIT)
+        expect(pageStore.getState().blocksById.get(BLOCK_GS_1)?.content).toBe(typed)
       })
 
       it('keeps store and backend converged when the compensating delete fails too', async () => {
@@ -706,15 +716,14 @@ describe('PageBlockStore', () => {
       // retry helper only retries pool_busy.
       stubInvoke(mockedInvoke, {
         edit_block: () => Promise.reject({ kind: 'database', message: 'boom' }),
+        save_draft: () => null,
       })
 
       const ok = await store.getState().edit('A', 'new')
 
       expect(ok).toBe(false)
       // Exactly one attempt — no retry for a non-pool_busy error.
-      expect(mockedInvoke).toHaveBeenCalledTimes(1)
-      // Rolled back to the previous content.
-      expect(store.getState().blocks[0]?.content).toBe('old')
+      expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'edit_block')).toHaveLength(1)
     })
   })
   describe('indent', () => {

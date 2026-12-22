@@ -19,6 +19,7 @@ import { setCustomShortcut } from '@/lib/keyboard-config/storage'
 import {
   CLOSE_ALL_OVERLAYS_EVENT,
   openNewPageDialog,
+  openQuickCapture,
   SHOW_SHORTCUTS_EVENT,
 } from '@/lib/overlay-events'
 
@@ -238,6 +239,35 @@ describe('useAppDialogs — openNewPageDialog (#5637)', () => {
 // ---------------------------------------------------------------------------
 // 4b. Global `showShortcuts` keydown listener
 // ---------------------------------------------------------------------------
+
+// Not in `act`, which would render before it returns either way: the state is
+// read before React's next task, as the key pressed after the opening one is.
+describe('useAppDialogs — an overlay a person types into is open when its event returns', () => {
+  it('the New page dialog', () => {
+    const { result } = renderHook(() => useAppDialogs())
+
+    openNewPageDialog('Weekly review')
+
+    expect(result.current.newPageTitle).toBe('Weekly review')
+  })
+
+  it('Quick capture', () => {
+    const { result } = renderHook(() => useAppDialogs())
+
+    openQuickCapture('Milk')
+
+    expect(result.current.quickCaptureOpen).toBe(true)
+    expect(result.current.quickCapturePrefill).toEqual({ text: 'Milk' })
+  })
+
+  it('the shortcuts sheet, on "?"', () => {
+    const { result } = renderHook(() => useAppDialogs())
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }))
+
+    expect(result.current.shortcutsOpen).toBe(true)
+  })
+})
 
 describe('useAppDialogs — showShortcuts keydown listener (#754)', () => {
   it('pressing "?" opens the shortcuts sheet', () => {
