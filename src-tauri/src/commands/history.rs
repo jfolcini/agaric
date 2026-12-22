@@ -72,13 +72,9 @@ async fn is_live_block(
 async fn reverse_preflight(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     payload: &OpPayload,
-    app_data_dir: Option<&std::path::Path>,
 ) -> Result<(), AppError> {
     let applies = match payload {
         OpPayload::MoveBlock(p) => return reverse_move_preflight(tx, p).await,
-        OpPayload::AddAttachment(p) => {
-            return require_reverse_attachment_bytes(app_data_dir, p).await;
-        }
         OpPayload::EditBlock(p) => is_live_block(tx, &p.block_id).await? == Some(true),
         OpPayload::AddTag(p) => is_live_block(tx, &p.tag_id).await?.is_some(),
         OpPayload::SetProperty(p) => match &p.value_ref {
@@ -534,16 +530,12 @@ fn reverse_add_attachment_fs_path(
 /// (`revert_ops`, `undo_ops`/`undo_op`, `undo_page_group` (since #4247 made
 /// the positional path able to select a `delete_attachment` at all),
 /// `redo_page_op`),
-/// where aborting the transaction is the whole behaviour and the pre-append
-/// preflight in [`revert_ops_in_tx`] and the in-arm check in
-/// [`apply_reverse_in_tx`] are indistinguishable. The preflight is kept
-/// anyway so that the day `delete_attachment` leaves the static list, a
-/// restore skips this op instead of failing whole — but that is future-proofing,
-/// not a behaviour anything exercises now.
+/// where aborting the transaction is the whole behaviour, so it runs once, in
+/// [`apply_reverse_in_tx`].
 ///
-/// That future-proofing is also why not every refusal below is
-/// `NonReversible`: a skippable class is a licence to DROP the op, so only
-/// the ONE refusal that is an ordinary, expected statement about today's
+/// The class still matters to the caller: the page undo drops an entry refused
+/// as `NonReversible` and keeps one that failed otherwise, to press again. So
+/// only the ONE refusal that is an ordinary, expected statement about today's
 /// vault gets it — the bytes are gone, which is what the orphan GC does as a
 /// matter of course. A stat that merely FAILED gets [`AppError::Io`] instead,
 /// and so does a stat that SUCCEEDS on a non-regular file: a
@@ -627,15 +619,6 @@ fn reverse_add_attachment_fs_path(
 /// `EIO`/`ENOTCONN` from a network vault that briefly unmounted are all
 /// TRANSIENT — the bytes may well be sitting right there, and the same stat a
 /// second later succeeds.
-///
-/// That distinction is invisible today (every reaching caller has
-/// `skip_non_reversible = false`, so both classes abort the same
-/// transaction), but the preflight in [`revert_ops_in_tx`] exists precisely
-/// as future-proofing for the day `delete_attachment` leaves
-/// `STATIC_NON_REVERSIBLE_OP_TYPES` — and on that day a skippable
-/// classification means a one-off `EIO` makes a point-in-time restore
-/// SKIP-AND-COUNT the op and silently drop it from the restore. A dropped op
-/// is unrecoverable; a failed restore is retryable.
 ///
 /// So only `io::ErrorKind::NotFound` — the kind the GC actually produces —
 /// keeps the skippable [`AppError::NonReversible`] classification. Every
@@ -1565,10 +1548,6 @@ async fn apply_reverse_delete_property(
 /// to re-request from. Checked BEFORE the write so the failure rolls the
 /// whole reverse back.
 ///
-/// `revert_ops_in_tx` runs the same check as a pre-append preflight; this one
-/// covers the path that does not go through it — `redo_page_op_inner`
-/// redoing an undone `add_attachment` after a sweep.
-///
 /// The row is written by the forward `apply_add_attachment_via_loro`,
 /// which clears the engine tombstone and runs the filename
 /// sanitising and #3370 `fs_path` coercion a reverse payload needs: it may be
@@ -2043,13 +2022,7 @@ async fn apply_reverses_in_order(
         // point-in-time restore path SKIPS the op; the interactive
         // paths (`skip_non_reversible = false`) abort the whole batch with the
         // same classified error — the tx rolls back, nothing is applied.
-        //
-        // Bytes the orphan GC reclaimed refuse the undo of a
-        // `delete_attachment` here too (`require_reverse_attachment_bytes`). A
-        // restore never sweeps a `delete_attachment` in
-        // (`reverse::is_statically_non_reversible`), so only the interactive
-        // paths reach that arm.
-        if let Err(e) = reverse_preflight(tx, reverse_payload, app_data_dir).await {
+        if let Err(e) = reverse_preflight(tx, reverse_payload).await {
             if skip_non_reversible && reverse::is_skippable_non_reversible(&e) {
                 non_reversible_skipped += 1;
                 continue;
@@ -2109,10 +2082,6 @@ async fn apply_reverses_in_order(
             // the same inherited-tag recompute for the moved subtree.
             agaric_store::tag_inheritance::apply_op_tag_inheritance(tx, reverse_payload).await?;
         } else {
-            // The byte-existence guard already ran as this loop's
-            // preflight, so the `AddAttachment` arm's own check is a no-op
-            // here; the argument is threaded rather than passed `None` so the
-            // two can never disagree if the preflight is ever narrowed.
             // Fold this op's cascade lists into the batch's fan-out —
             // one repair over the union after the commit, not one per op.
             cohort_fanout.merge(
@@ -2516,10 +2485,6 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
-    // Redoing an undone `add_attachment` is the one production path
-    // into the row-restoring reverse arm that does NOT go through
-    // `revert_ops_in_tx`'s preflight, so the guard inside
-    // `apply_reverse_in_tx` is what covers it.
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),

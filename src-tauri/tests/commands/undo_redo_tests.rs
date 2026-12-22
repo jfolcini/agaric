@@ -11651,6 +11651,46 @@ async fn undoing_a_move_ranks_both_groups_as_the_engine_does() {
     mat.shutdown();
 }
 
+/// With no engine to rank by, the live blocks of both groups rank among
+/// themselves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_the_engine_lacks_ranks_the_live_blocks_of_both_groups() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    let (from, abc) = parent_with_trash_first(&pool, &mat, &page, &["A", "B", "C"]).await;
+    let (to, de) = parent_with_trash_first(&pool, &mat, &page, &["D", "E"]).await;
+    move_block_inner(&pool, DEV, &mat, abc[1].clone(), Some(to.clone()), 0)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    mat.shutdown();
+
+    let without_engine = Materializer::new(pool.clone());
+    let moved = newest_op_ref(&pool, "move_block", abc[1].as_str()).await;
+    undo_op_inner(&pool, DEV, &without_engine, moved)
+        .await
+        .unwrap();
+
+    for (parent, blocks) in [(&from, &abc), (&to, &de)] {
+        let ranks: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT id, position FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
+             ORDER BY position, id",
+        )
+        .bind(parent.as_str())
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let dense: Vec<(String, i64)> = blocks
+            .iter()
+            .map(|b| b.as_str().to_owned())
+            .zip(1..)
+            .collect();
+        assert_eq!(ranks, dense);
+    }
+    without_engine.shutdown();
+}
+
 /// Two moves that swap a block each between two parents, recorded before moves
 /// kept their prior placement, undone as one group: the block still waiting for
 /// its own reverse shifts no slot, in SQL or in the engine.
