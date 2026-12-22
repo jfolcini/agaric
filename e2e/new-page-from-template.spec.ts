@@ -3,6 +3,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
+  activeSheet,
   blurEditors,
   chooseSelectOption,
   expect,
@@ -110,6 +111,14 @@ async function createFromTrip(page: Page, title: string): Promise<void> {
 const rowTexts = (page: Page): Locator =>
   page.getByTestId('sortable-block').getByTestId('block-static')
 
+/** The page just made from `Trip` as *Lisbon*: the caret is in its first line. */
+async function expectNewLisbon(page: Page): Promise<void> {
+  const editor = page.getByTestId('block-editor').locator('[contenteditable="true"]')
+  await expect(editor).toBeFocused()
+  await expect(editor).toHaveText('## Plan for Lisbon')
+  await expect(rowTexts(page)).toHaveText([TASK, 'Window seat'])
+}
+
 test.describe('New page from a template @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -125,7 +134,7 @@ test.describe('New page from a template @pages @editor', () => {
     await createFromTrip(page, 'Lisbon')
 
     await expect(pageTitle(page)).toHaveText('Lisbon')
-    await expect(rowTexts(page)).toHaveText(['Plan for Lisbon', TASK, 'Window seat'])
+    await expectNewLisbon(page)
     const lisbon = await pageIdOf(page, 'Lisbon')
     expect(await linesOf(page, lisbon)).toEqual(templateLines('Lisbon'))
 
@@ -145,7 +154,7 @@ test.describe('New page from a template @pages @editor', () => {
     await seedTemplate(page, 'Trip')
     await page.keyboard.press('Control+n')
     await createFromTrip(page, 'Lisbon')
-    await expect(rowTexts(page)).toHaveText(['Plan for Lisbon', TASK, 'Window seat'])
+    await expectNewLisbon(page)
     const lisbon = await pageIdOf(page, 'Lisbon')
 
     await blurEditors(page)
@@ -209,8 +218,17 @@ test.describe('New page from a template (phone) @pages @editor @mobile', () => {
     await expect(page.getByRole('option', { name: longName })).toBeInViewport({ ratio: 1 })
     await page.keyboard.press('Escape')
 
+    // What a taken title adds to the sheet scrolls; the button stays in sight.
+    await titleInput(page).fill('Meetings')
+    const sheet = activeSheet(page)
+    await expect(sheet.getByRole('status')).toBeInViewport({ ratio: 1 })
+    await expect(sheet.getByRole('button', { name: 'Open it', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    await titleInput(page).fill('')
+
     await createFromTrip(page, 'Lisbon')
-    await expect(rowTexts(page)).toHaveText(['Plan for Lisbon', TASK, 'Window seat'])
+    await expectNewLisbon(page)
     expect(await linesOf(page, await pageIdOf(page, 'Lisbon'))).toEqual(templateLines('Lisbon'))
   })
 })

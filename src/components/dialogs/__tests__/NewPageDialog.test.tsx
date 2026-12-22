@@ -20,7 +20,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { unwrap } from '@/lib/app-error'
-import { type BlockRow, commands } from '@/lib/bindings'
+import { type BlockRow, type PageResponse, commands } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -530,8 +530,12 @@ describe('NewPageDialog, started from a template', () => {
       ['Window seat', null, null, 1],
     ]
     expect(await linesWhenOpened).toEqual(lines)
-    // No `{{cursor}}` in the template: the page opens without a block to go to.
-    expect(onOpenPage.mock.calls).toEqual([[await pageTitled('Lisbon'), 'Lisbon', undefined]])
+    // No `{{cursor}}` in the template: the caret goes to the first line, as on every new page.
+    const lisbon = await pageTitled('Lisbon')
+    const { blocks } = unwrap(await commands.loadPageSubtree(lisbon, inSpace))
+    const first = blocks.find((block) => block.content === '# Lisbon')
+    expect(first).toBeDefined()
+    expect(onOpenPage.mock.calls).toEqual([[lisbon, 'Lisbon', first?.id]])
     expect(await linesOf(template)).toEqual(templateLines)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -689,6 +693,66 @@ describe('NewPageDialog, started from a template', () => {
     expect(onOpenPage).toHaveBeenCalledTimes(1)
     expect(await spacePageTitles()).toHaveLength(before.length + 1)
     expect(await linesOf(await pageTitled('Lisbon'))).toHaveLength(3)
+  })
+
+  type Templates = PageResponse<BlockRow>
+
+  /** Has `answer` stand between the templates of `spaceId` and the window. */
+  function answerTemplatesOf(
+    spaceId: string,
+    answer: (real: () => Templates) => Promise<Templates>,
+  ): void {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          query_by_property: (args) => {
+            const real = () => dispatch('query_by_property', args) as Templates
+            return JSON.stringify(args).includes(spaceId) ? answer(real) : real()
+          },
+        },
+        { fallback: async (cmd, args) => dispatch(cmd, args) },
+      ),
+    )
+  }
+
+  it('drops the templates of the space before when those of the new one cannot be read', async () => {
+    answerTemplatesOf(SEED_IDS.SPACE_WORK, () => Promise.reject(new Error('db locked')))
+    await openDialog()
+    await settleSearch()
+    expect(startFrom()).toBeInTheDocument()
+
+    await act(async () => {
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
+    })
+    await settleSearch()
+    expect(startFrom()).toBeNull()
+  })
+
+  it('ignores the templates of the space before when they come late', async () => {
+    let answerLate = (): void => {}
+    let late: Templates | undefined
+    answerTemplatesOf(
+      SPACE,
+      (real) =>
+        new Promise((resolve) => {
+          answerLate = () => {
+            late = real()
+            resolve(late)
+          }
+        }),
+    )
+    await openDialog()
+    await act(async () => {
+      useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK })
+    })
+    await settleSearch()
+
+    await act(async () => {
+      answerLate()
+    })
+    await settleSearch()
+    expect(late?.items).toHaveLength(1)
+    expect(startFrom()).toBeNull()
   })
 
   it('offers the templates of the space the page is made in, after a change of space', async () => {

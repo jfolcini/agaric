@@ -25,9 +25,9 @@ import { useTranslation } from 'react-i18next'
 import { matchPages, type PageMatches, type PageRow } from '@/components/block-tree/page-matcher'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Button } from '@/components/ui/button'
+import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { SheetBody } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
@@ -124,7 +125,8 @@ export function NewPageDialog({
   onOpenPage,
 }: NewPageDialogProps): React.ReactElement {
   const { t } = useTranslation()
-  const { Root, Content, Header, Title, Description, Footer } = useDialogOrSheet('dialog')
+  const { isMobile, Root, Content, Header, Title, Description, Footer } = useDialogOrSheet('dialog')
+  const Body = isMobile ? SheetBody : DialogBody
   const formId = useId()
   const headingId = useId()
   const [title, setTitle] = useState(initialTitle)
@@ -138,14 +140,21 @@ export function NewPageDialog({
   const [templates, setTemplates] = useState<BlockRow[]>([])
   const [templateId, setTemplateId] = useState(EMPTY_PAGE)
   useEffect(() => {
+    let live = true
     loadTemplatePages(spaceId).then(
-      (pages) =>
+      (pages) => {
+        if (!live) return
         setTemplates(
           pages.toSorted((a, b) => untitledOr(a.content).localeCompare(untitledOr(b.content))),
-        ),
+        )
+      },
       (err: unknown) =>
         logger.warn('NewPageDialog', 'could not list the templates', undefined, err),
     )
+    return () => {
+      live = false
+      setTemplates([])
+    }
   }, [spaceId])
   const template = templates.find((page) => page.id === templateId)
   // Radix returns focus only to a `DialogTrigger`, and this dialog is opened
@@ -220,13 +229,14 @@ export function NewPageDialog({
     if (fresh === null || fresh.existing) return
     const page = await createPage(name)
     if (!page) return
-    let caretBlockId: string | undefined
+    let cursorBlockId: string | undefined
+    let firstBlockId: string | undefined
     if (page.isNew && template) {
       try {
-        await insertTemplateBlocks(template.id, page.id, spaceId, {
+        ;[firstBlockId] = await insertTemplateBlocks(template.id, page.id, spaceId, {
           pageTitle: page.title,
           onCursorBlock: (blockId) => {
-            caretBlockId = blockId
+            cursorBlockId = blockId
           },
           onOpRefs: (refs) => useUndoStore.getState().onNewAction(page.id, refs),
         })
@@ -234,7 +244,7 @@ export function NewPageDialog({
         reportIpcError('NewPageDialog', 'slash.templateInsertFailed', err, t)
       }
     }
-    openPage(page.id, page.title, caretBlockId)
+    openPage(page.id, page.title, cursorBlockId ?? firstBlockId)
   }
 
   async function handleSubmit() {
@@ -263,87 +273,87 @@ export function NewPageDialog({
           <Title>{t('newPageDialog.title')}</Title>
           <Description>{t('newPageDialog.description')}</Description>
         </Header>
-        <form
-          id={formId}
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void handleSubmit()
-          }}
-        >
-          <Label htmlFor="new-page-name" className="sr-only">
-            {t('newPageDialog.inputLabel')}
-          </Label>
-          <Input
-            id="new-page-name"
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              clearCreateError()
-              search.schedule(e.target.value)
+        <Body>
+          <form
+            id={formId}
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleSubmit()
             }}
-            placeholder={t('newPageDialog.placeholder')}
-            aria-invalid={createError ? true : undefined}
-            autoComplete="off"
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists to take a title; typing starts at once, as it did when the chord created a page directly
-            autoFocus
-          />
-          {parentPath !== '' && (
-            <p className="text-xs text-muted-foreground" data-testid="new-page-parent-path">
-              {t('newPageDialog.parentPath', { path: parentPath })}
-            </p>
-          )}
-          {templates.length > 0 && (
-            <div className="flex items-center gap-3">
-              <Label htmlFor="new-page-template" className="shrink-0">
-                {t('newPageDialog.startFrom')}
-              </Label>
-              <Select
-                value={template?.id ?? EMPTY_PAGE}
-                onValueChange={setTemplateId}
-                disabled={existing !== undefined}
-              >
-                <SelectTrigger id="new-page-template" className="min-w-0 flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={EMPTY_PAGE}>{t('newPageDialog.emptyPage')}</SelectItem>
-                  {templates.map((page) => (
-                    <SelectItem key={page.id} value={page.id}>
-                      {untitledOr(page.content)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          {existing && (
-            <output className="block rounded-md border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground">
-              {existing.alias
-                ? t('newPageDialog.aliasExists', {
-                    alias: existing.alias,
-                    title: untitledOr(existing.title),
-                  })
-                : t('newPageDialog.exists', { title: untitledOr(existing.title) })}
-            </output>
-          )}
-          {createError && (
-            <p role="alert" className="text-sm text-destructive">
-              {createError}
-            </p>
-          )}
-        </form>
-        {/* Nothing to compare while the title is blank, and nothing to add
+          >
+            <Label htmlFor="new-page-name" className="sr-only">
+              {t('newPageDialog.inputLabel')}
+            </Label>
+            <Input
+              id="new-page-name"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                clearCreateError()
+                search.schedule(e.target.value)
+              }}
+              placeholder={t('newPageDialog.placeholder')}
+              aria-invalid={createError ? true : undefined}
+              autoComplete="off"
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists to take a title; typing starts at once, as it did when the chord created a page directly
+              autoFocus
+            />
+            {parentPath !== '' && (
+              <p className="text-xs text-muted-foreground" data-testid="new-page-parent-path">
+                {t('newPageDialog.parentPath', { path: parentPath })}
+              </p>
+            )}
+            {existing && (
+              <output className="block rounded-md border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground">
+                {existing.alias
+                  ? t('newPageDialog.aliasExists', {
+                      alias: existing.alias,
+                      title: untitledOr(existing.title),
+                    })
+                  : t('newPageDialog.exists', { title: untitledOr(existing.title) })}
+              </output>
+            )}
+            {templates.length > 0 && (
+              <div className="flex items-center gap-3">
+                <Label htmlFor="new-page-template" className="shrink-0">
+                  {t('newPageDialog.startFrom')}
+                </Label>
+                <Select
+                  value={template?.id ?? EMPTY_PAGE}
+                  onValueChange={setTemplateId}
+                  disabled={existing !== undefined}
+                >
+                  <SelectTrigger id="new-page-template" className="min-w-0 flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={EMPTY_PAGE}>{t('newPageDialog.emptyPage')}</SelectItem>
+                    {templates.map((page) => (
+                      <SelectItem key={page.id} value={page.id}>
+                        {untitledOr(page.content)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {createError && (
+              <p role="alert" className="text-sm text-destructive">
+                {createError}
+              </p>
+            )}
+          </form>
+          {/* Nothing to compare while the title is blank, and nothing to add
             under "already exists" when no other page is similar. */}
-        {name !== '' && (existing === undefined || result.similar.length > 0) && (
-          <section aria-labelledby={headingId} className="flex min-h-0 flex-col gap-2">
-            <h3 id={headingId} className="text-sm font-medium">
-              {t('newPageDialog.similarHeading')}
-            </h3>
-            {result.similar.length === 0 ? (
-              <EmptyState compact headingLevel="p" message={t('newPageDialog.noSimilar')} />
-            ) : (
-              <ScrollArea viewportClassName="max-h-60">
+          {name !== '' && (existing === undefined || result.similar.length > 0) && (
+            <section aria-labelledby={headingId} className="space-y-2">
+              <h3 id={headingId} className="text-sm font-medium">
+                {t('newPageDialog.similarHeading')}
+              </h3>
+              {result.similar.length === 0 ? (
+                <EmptyState compact headingLevel="p" message={t('newPageDialog.noSimilar')} />
+              ) : (
                 <ul className="space-y-1" data-testid="similar-pages">
                   {result.similar.map((page) => (
                     <li
@@ -370,10 +380,10 @@ export function NewPageDialog({
                     </li>
                   ))}
                 </ul>
-              </ScrollArea>
-            )}
-          </section>
-        )}
+              )}
+            </section>
+          )}
+        </Body>
         <Footer>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('newPageDialog.cancel')}
