@@ -95,6 +95,23 @@ afterEach(() => {
 })
 
 describe('usePageBrowserData', () => {
+  it('reports the list as all loaded only once its last page is in', async () => {
+    mockedList
+      .mockResolvedValueOnce(resp([page('A')], { cursor: 'CUR', hasMore: true, total: 2 }))
+      .mockResolvedValueOnce(resp([page('B')], { hasMore: false }))
+
+    const { result } = renderHook(() => usePageBrowserData(BASE))
+    expect(result.current.allLoaded).toBe(false)
+    await waitFor(() => expect(result.current.pages).toHaveLength(1))
+    expect(result.current.allLoaded).toBe(false)
+
+    await act(async () => {
+      result.current.loadMore()
+    })
+    await waitFor(() => expect(result.current.pages).toHaveLength(2))
+    expect(result.current.allLoaded).toBe(true)
+  })
+
   it('retries the IPC without a cursor on a RequiresRefresh-coded validation error', async () => {
     // First page resolves; the cursor page rejects with RequiresRefresh,
     // then the cursorless retry resolves.

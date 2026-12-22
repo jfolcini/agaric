@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { SearchSheet } from '@/components/mobile/SearchSheet'
+import { t } from '@/lib/i18n'
 import { getPinnedSearchScope, setPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -388,6 +389,32 @@ describe('SearchSheet', () => {
     }
   })
 
+  it('carries a query typed back to the one the segment was seeded with', async () => {
+    const user = userEvent.setup()
+    const host = makeHost()
+    useSearchSheetStore.getState().open$('in-page')
+    try {
+      render(<SearchSheet />)
+      await user.type(
+        await screen.findByRole('textbox', { name: t('findInPage.inputLabel') }),
+        'alpha',
+      )
+      await user.click(screen.getByTestId('search-sheet-segment-all-pages'))
+      const paletteInput = await screen.findByTestId('command-palette-input')
+      expect(paletteInput).toHaveValue('alpha')
+
+      await user.type(paletteInput, 's{Backspace}')
+      expect(paletteInput).toHaveValue('alpha')
+      await user.click(screen.getByTestId('search-sheet-segment-in-page'))
+
+      expect(await screen.findByRole('textbox', { name: t('findInPage.inputLabel') })).toHaveValue(
+        'alpha',
+      )
+    } finally {
+      host.remove()
+    }
+  })
+
   it('preserves a pre-existing desktop palette session (open + query) across segment churn', async () => {
     // Simulate: user was using desktop Cmd+K with a query, then opens
     // the mobile sheet in all-pages mode. The bridge must NOT clobber
@@ -395,6 +422,7 @@ describe('SearchSheet', () => {
     // close the store.
     useCommandPaletteStore.setState({ open: true, query: 'pre-existing-palette' })
     useSearchSheetStore.getState().open$('all-pages')
+    useSearchSheetStore.getState().setQuery('from the sheet')
     render(<SearchSheet />)
     // Wait for any effect dust to settle.
     await waitFor(() => {
@@ -402,6 +430,20 @@ describe('SearchSheet', () => {
     })
     expect(useCommandPaletteStore.getState().open).toBe(true)
     expect(useCommandPaletteStore.getState().query).toBe('pre-existing-palette')
+  })
+
+  it('opens with the last find query when the sheet itself has none', async () => {
+    const host = makeHost()
+    useInPageFindStore.setState({ query: '', lastQuery: 'alpha' })
+    useSearchSheetStore.getState().open$('in-page')
+    try {
+      render(<SearchSheet />)
+      expect(await screen.findByRole('textbox', { name: t('findInPage.inputLabel') })).toHaveValue(
+        'alpha',
+      )
+    } finally {
+      host.remove()
+    }
   })
 
   it('reopens the find store when the page container repopulates while the sheet is in-page', async () => {

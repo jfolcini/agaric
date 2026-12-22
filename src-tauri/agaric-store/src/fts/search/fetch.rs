@@ -165,16 +165,10 @@ pub(super) fn build_fts_fetch(
     // The cursor tiebreak uses a RELATIVE epsilon.
     // Two ranks are treated as "equal" (and disambiguated by the
     // unique `b.id` tiebreaker) when they fall within
-    // `1e-9 * MAX(1, ABS(?3))` of each other, i.e. the band half-width
-    // scales with the magnitude of the cursor's rank rather than being a
-    // fixed absolute `1e-9`. This decouples pagination correctness from
-    // bm25's numeric scale: the band only ever absorbs float-precision
-    // drift between the cursor's serialized rank and SQLite's recomputation
-    // (which is itself proportional to the value's magnitude), never two
-    // legitimately-different ranks — including a future ranking function
-    // whose scores are scaled far above or below bm25's typical O(1)–O(10).
-    // The `MAX(1, ...)` floor keeps the band from collapsing to zero (which
-    // would re-expose raw float-equality drift) when ranks are sub-unit.
+    // `1e-9 * ABS(?3)` of each other. Float-precision drift between the
+    // cursor's serialized rank and SQLite's recomputation is proportional to
+    // the rank, and so is the band. It has no floor: a word most blocks hold
+    // ranks near -1e-6, where different ranks sit closer than 1e-9.
     //
     // The strict-greater arm must clear the epsilon band, i.e.
     // `fts.rank > ?3 + eps`, NOT `fts.rank > ?3`. The boundary row's
@@ -226,8 +220,8 @@ pub(super) fn build_fts_fetch(
            AND b.deleted_at IS NULL
            AND {NOT_SAVED_VIEW}
            AND (?2 IS NULL
-                OR fts.rank > ?3 + (1e-9 * MAX(1.0, ABS(?3)))
-                OR (ABS(fts.rank - ?3) <= (1e-9 * MAX(1.0, ABS(?3))) AND b.id > ?4))",
+                OR fts.rank > ?3 + (1e-9 * ABS(?3))
+                OR (ABS(fts.rank - ?3) <= (1e-9 * ABS(?3)) AND b.id > ?4))",
         )
     };
 

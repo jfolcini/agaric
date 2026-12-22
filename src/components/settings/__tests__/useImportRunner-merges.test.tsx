@@ -7,11 +7,19 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type React from 'react'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { useImportRunner } from '@/components/settings/useImportRunner'
+import {
+  __resetImportRunnerForTests,
+  announceRun,
+  importAlone,
+  runImport,
+  type RunOptions,
+  type RunOutcome,
+  useImportRunner,
+} from '@/components/settings/useImportRunner'
 import type { ImportResult } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import type { ImportUnit } from '@/lib/vault-import'
@@ -33,11 +41,6 @@ vi.mock('@/lib/logger', () => ({
     warn: vi.fn(),
     error: (...a: unknown[]) => mockLoggerError(...a),
   },
-}))
-
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: () => void }) => unknown) =>
-    selector({ navigateToPage: vi.fn() }),
 }))
 
 /** A Markdown unit that may merge, as a single-file pick makes one. */
@@ -70,13 +73,13 @@ function imported(pageId: string, merged: ImportResult['merged']): ImportResult 
   }
 }
 
-function mkEvent(): React.ChangeEvent<HTMLInputElement> {
-  return { target: { value: 'seed' } } as unknown as React.ChangeEvent<HTMLInputElement>
-}
-
 const listImportMerges = vi.fn()
 
+/** Run `opts` as the app's one import, as every importer does. */
+const run = (opts: RunOptions) => importAlone('import', 'SPACE', () => runImport(opts))
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()
   listImportMerges.mockReset()
@@ -102,9 +105,7 @@ describe('useImportRunner merges', () => {
 
     let running: Promise<unknown> | undefined
     act(() => {
-      result.current.begin()
-      running = result.current.run({
-        event: mkEvent(),
+      running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md'), unit('New.md'), unit('note.md', false)],
         notes: false,
@@ -138,9 +139,7 @@ describe('useImportRunner merges', () => {
 
     let running: Promise<unknown> | undefined
     act(() => {
-      result.current.begin()
-      running = result.current.run({
-        event: mkEvent(),
+      running = run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
         notes: false,
@@ -156,25 +155,21 @@ describe('useImportRunner merges', () => {
 
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(outcome).toMatchObject({ cancelled: true, succeededFiles: 0 })
-    expect(result.current.importing).toBe(false)
+    expect(result.current.source).toBeNull()
   })
 
   it('asks nothing when no page would be updated, or no unit merges', async () => {
     listImportMerges.mockReturnValue([])
     mockImportMarkdown.mockResolvedValue(imported('NEW', null))
-    const { result } = renderHook(() => useImportRunner())
 
     await act(async () => {
-      result.current.begin()
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('New.md')],
         notes: false,
         loggerFailLabel: 'file import failed',
       })
-      await result.current.run({
-        event: mkEvent(),
+      await run({
         activeSpaceId: 'SPACE',
         units: [unit('folder.md', false)],
         notes: false,
@@ -186,15 +181,103 @@ describe('useImportRunner merges', () => {
     expect(mockImportMarkdown).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    {
+      name: 'new blocks beside a page already up to date',
+      results: [{ ...imported('NEW', null), blocks_created: 2 }, imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: false,
+      said: ['success', t('data.importedMessage', { totalBlocks: 2, count: 2 })],
+    },
+    {
+      name: 'an update beside a page already up to date',
+      results: [imported('PLAN', [{ device_id: 'D', seq: 7 }]), imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: false,
+      said: ['success', t('data.importedMessage', { totalBlocks: 0, count: 2 })],
+    },
+    {
+      name: 'nothing but a page already up to date',
+      results: [imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: true,
+      said: ['success', t('data.importUpToDate')],
+    },
+    {
+      name: 'an empty file',
+      results: [imported('EMPTY', null)],
+      navTitle: null,
+      upToDate: false,
+      said: ['error', t('data.importNoContent')],
+    },
+  ])('says how a run ended: $name', async ({ results, navTitle, upToDate, said }) => {
+    listImportMerges.mockReturnValue([])
+    for (const result of results) mockImportMarkdown.mockResolvedValueOnce(result)
+    const outcome = await run({
+      activeSpaceId: 'SPACE',
+      units: results.map((_, i) => unit(`${i}.md`)),
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(outcome).toMatchObject({ navTitle, upToDate })
+    announceRun(outcome, { spaceId: 'SPACE', notes: false })
+    const toasts = (['success', 'error'] as const).flatMap((kind) =>
+      vi.mocked(toast[kind]).mock.calls.map(([message]) => [kind, message]),
+    )
+    expect(toasts).toEqual([said])
+  })
+
+  it('warns by the files its notes attached, of which a note without any adds none', async () => {
+    listImportMerges.mockReturnValue([])
+    mockImportMarkdown.mockResolvedValue(imported('NEW', null))
+    const finalWarnings = vi.fn(() => ['unlinked: b.png'])
+    const plain = unit('plain.md')
+    const outcome = await run({
+      groups: [
+        {
+          spaceId: 'SPACE',
+          units: [
+            plain,
+            {
+              ...plain,
+              load: async () => ({
+                ...(await plain.load()),
+                vaultFiles: [{ path: 'a.png', bytes: '' }],
+              }),
+            },
+          ],
+          finalWarnings,
+        },
+      ],
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(outcome).not.toBeNull()
+    expect(finalWarnings).toHaveBeenCalledExactlyOnceWith(new Set(['a.png']))
+  })
+
+  it('asks by the title read from a file whose name is not its title', async () => {
+    listImportMerges.mockReturnValue([])
+    mockImportMarkdown.mockResolvedValue(imported('NEW', null))
+    await run({
+      activeSpaceId: 'SPACE',
+      units: [{ ...unit('a.org'), merges: async () => 'Weekly plan' }],
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(listImportMerges).toHaveBeenCalledExactlyOnceWith({
+      spaceId: 'SPACE',
+      filenames: ['Weekly plan'],
+    })
+  })
+
   it('runs nothing and says why when the pages cannot be read', async () => {
     listImportMerges.mockRejectedValue({ kind: 'database', message: 'disk gone' })
     const { result } = renderHook(() => useImportRunner())
 
-    let outcome: unknown
+    let outcome: RunOutcome | null = null
     await act(async () => {
-      result.current.begin()
-      outcome = await result.current.run({
-        event: mkEvent(),
+      outcome = await run({
         activeSpaceId: 'SPACE',
         units: [unit('Plan.md')],
         notes: false,
@@ -204,9 +287,11 @@ describe('useImportRunner merges', () => {
 
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(outcome).toMatchObject({ cancelled: true, succeededFiles: 0 })
-    expect(result.current.importResult?.warnings).toEqual([
-      t('data.importMergeCheckFailed', { reason: 'disk gone' }),
-    ])
+    const said = t('data.importMergeCheckFailed', { reason: 'disk gone' })
+    expect(result.current.importResult).toMatchObject({ stopped: said, warnings: [] })
+    announceRun(outcome, { spaceId: 'SPACE', notes: false })
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(said)
+    expect(toast).not.toHaveBeenCalled()
     expect(mockLoggerError).toHaveBeenCalledWith(
       'DataSettingsTab',
       'reading the pages the import updates failed',

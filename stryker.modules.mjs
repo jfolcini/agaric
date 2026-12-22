@@ -181,6 +181,28 @@ export const MODULES = {
     src: 'src/lib/vault-import.ts',
     tests: ['src/lib/__tests__/vault-import.test.ts'],
   },
+  // The app's one import, which outlives the card that starts it. A survivor here
+  // is a run the user cannot see, stop or get the outcome of.
+  'import-runner': {
+    setup: true,
+    src: 'src/components/settings/useImportRunner.ts',
+    tests: [
+      'src/components/settings/__tests__/import-away.test.tsx',
+      'src/components/settings/__tests__/useImportRunner.test.tsx',
+      'src/components/settings/__tests__/useImportRunner-merges.test.tsx',
+      'src/components/settings/__tests__/ImportSection.test.tsx',
+      'src/components/settings/__tests__/ImportSection-merges.test.tsx',
+      'src/components/settings/__tests__/DataTab.test.tsx',
+    ],
+  },
+  'adopt-folder': {
+    setup: true,
+    src: 'src/components/settings/adopt-folder.ts',
+    tests: [
+      'src/components/settings/__tests__/import-away.test.tsx',
+      'src/components/settings/__tests__/AdoptFolder.test.tsx',
+    ],
+  },
   // Exporter: the inverse. A survivor here is a lossy backup.
   'export-graph': {
     setup: true,
