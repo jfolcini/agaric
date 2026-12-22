@@ -524,34 +524,11 @@ pub async fn list_projected_agenda_inner_with_today(
     )
     .await?;
 
-    // Fall back to on-the-fly only on a fresh first page (no cursor).
-    // Once any cursor has been issued, the materializer must be honoured —
-    // an empty cache result with a cursor means the caller paged past the
-    // last entry, NOT that the cache is unpopulated.
-    //
-    // …and only when the cache is NOT known to be complete for this
-    // range. This probe answers "is the cache unpopulated?", and it answers
-    // it by proxy: *this window* came back empty. That proxy is wrong for
-    // the very common case of a populated cache whose window genuinely holds
-    // no occurrences — a repeating task due next month projects nothing into
-    // this week — and the price of being wrong is the whole point of the
-    // cache: an O(repeating blocks × horizon) recurrence expansion over the
-    // entire vault, run to produce an empty page. At the 100K tier that
-    // measured 217 ms against a 200 ms SLO, and it was the *only*
-    // thing the SLO probe was measuring.
-    //
-    // A direct signal makes the proxy unnecessary: `cache_is_fresh` means today's rebuild wrote the span this
-    // range lies inside. An empty result over a complete range is a true
-    // empty, and the projector — which is exhaustive over the same range —
-    // would return exactly the same empty page, just slowly.
-    //
-    // The cold-cache case the probe was written for is untouched: a device
-    // that has never rebuilt has no horizon row, so `cache_covers_range` is
-    // false and the guard above already routed it to the projector. Nothing
-    // empties the cache outside a rebuild, and a rebuild writes the horizon
-    // row in the same transaction as the rows it advertises (#2601's
-    // atomicity invariant, which this branch now depends on for correctness
-    // and not merely for speed).
+    // An empty window over a cache an earlier day rebuilt proves nothing:
+    // `.+` occurrences have moved since, so the projector answers. That holds
+    // for a page past the first too, whose cursor the projector may have made.
+    // Over today's rebuild an empty window is a true empty, and expanding the
+    // whole vault to say so again is what the cache exists to avoid.
     //
     // Freshness: a repeating block created since the last rebuild is not in
     // the cache, so it is not in this page. That is the same staleness every
@@ -560,7 +537,7 @@ pub async fn list_projected_agenda_inner_with_today(
     // not actually avoid it — it surfaced such a block only when no OTHER
     // block projected into the window, which is inconsistent rather than
     // fresh.
-    if cached.is_empty() && after.is_none() && !cache_is_fresh {
+    if cached.is_empty() && !cache_is_fresh {
         return list_projected_agenda_on_the_fly(
             pool,
             range_start,
@@ -587,7 +564,7 @@ async fn fetch_repeating_blocks(
     // every entry within the date range, regardless of page size). The
     // outer 10_000-step safety per (block × source) still bounds runaway
     // recurrence rules, and the date range itself caps the total work.
-    // Find repeating blocks: non-DONE, non-deleted, has repeat property,
+    // Find repeating blocks: not finished, not deleted, has repeat property,
     // has at least one date column.
     // LEFT JOINs fetch repeat-until / repeat-count / repeat-seq in the same
     // round-trip, eliminating per-block N+1 queries.
@@ -667,7 +644,7 @@ async fn fetch_repeating_blocks(
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
          WHERE b.deleted_at IS NULL
-           AND (b.todo_state IS NULL OR b.todo_state != 'DONE')
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
            AND (b.due_date IS NOT NULL OR b.scheduled_date IS NOT NULL)
            AND NOT EXISTS (
@@ -1149,7 +1126,7 @@ async fn fetch_dated_agenda(
          ) d
          JOIN blocks b ON b.id = d.id
          WHERE b.deleted_at IS NULL
-           AND (b.todo_state IS NULL OR b.todo_state != 'DONE')
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND NOT EXISTS (
                SELECT 1 FROM block_properties tp
                WHERE tp.block_id = b.page_id AND tp.key = 'template'

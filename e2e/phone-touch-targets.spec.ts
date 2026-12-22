@@ -91,6 +91,28 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     await expect44(page.getByTestId('palette-mode-chip'), 'palette mode chip')
   })
 
+  test('page rows in Pages, top-level and nested', async ({ page }) => {
+    await waitForBoot(page)
+    for (const title of ['Area', 'Area/One', 'Area/Two', 'Folder/Leaf']) {
+      await ipc(page, 'create_page_in_space', {
+        parentId: null,
+        content: title,
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+    }
+    await navigateToView(page, 'Pages')
+    const grid = page.getByRole('grid')
+    for (const title of ['Meetings', 'Area', 'Area/One', 'Area/Two', 'Folder/Leaf']) {
+      const row = grid.getByRole('button').filter({
+        has: page.locator(`[data-page-title="${title}"]`),
+      })
+      await expect44(row, title)
+    }
+    for (const name of ['Toggle Area (hybrid namespace)', 'Toggle Folder namespace']) {
+      await expect44(grid.getByRole('button', { name, exact: true }), name)
+    }
+  })
+
   // An input is a button's 36 px and cannot carry a hit area, so it trades 8 px
   // of tap height to line up with the button beside it.
   test('the Tags and Templates name inputs are as tall as their buttons', async ({ page }) => {

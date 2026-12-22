@@ -136,6 +136,7 @@ describe('useBlockFlush — checkbox markdown', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
         blockId: 'BLK',
         state: 'TODO',
+        skipOccurrence: false,
       })
     })
     // The marker is stripped: edit() persists the cleaned content.

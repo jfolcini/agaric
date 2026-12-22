@@ -521,9 +521,15 @@ describe('PageBrowserBatchToolbar', () => {
     expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.moved', { count: 3 }))
   })
 
-  it('Set property: choosing todo_state=DONE fires setPropertyBatch, clears + refreshes + notifies', async () => {
+  it('Set property: choosing todo_state=DONE sets the state, clears + refreshes + notifies, and says which repeats it skipped', async () => {
     const user = userEvent.setup()
-    mockedSetPropertyBatch.mockResolvedValueOnce(3)
+    const setTo: unknown[] = []
+    stubInvoke({
+      set_todo_state_batch: ({ blockIds, state }) => {
+        setTo.push([blockIds, state])
+        return { updated: 3, repeats_skipped: 2, op_refs: [] }
+      },
+    })
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-set-property-btn'))
@@ -541,8 +547,11 @@ describe('PageBrowserBatchToolbar', () => {
     await user.click(screen.getByTestId('page-batch-property-confirm'))
 
     await waitFor(() => {
-      expect(mockedSetPropertyBatch).toHaveBeenCalledWith(SELECTED, 'todo_state', 'DONE')
+      expect(setTo).toEqual([[SELECTED, 'DONE']])
     })
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledExactlyOnceWith(
+      t('repeat.batchSkipped', { count: 2 }),
+    )
     expect(onClearSelection).toHaveBeenCalledTimes(1)
     expect(onMutated).toHaveBeenCalledTimes(1)
     expect(mockedToastSuccess).toHaveBeenCalledWith(
@@ -598,7 +607,11 @@ describe('PageBrowserBatchToolbar', () => {
 
   it('Set property: surfaces an error toast and does NOT clear on failure', async () => {
     const user = userEvent.setup()
-    mockedSetPropertyBatch.mockRejectedValueOnce(new Error('backend boom'))
+    stubInvoke({
+      set_todo_state_batch: () => {
+        throw new Error('backend boom')
+      },
+    })
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-set-property-btn'))

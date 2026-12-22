@@ -25,6 +25,9 @@
 #                     unknown, said in the line). Main moving is fine; main
 #                     changing a PR file is not: merge main first
 #                     (.github/AGENTS.md § The gate). Overlaps name the PRs.
+#                     Markdown and the root `mutation-accepted.tsv` are left out,
+#                     and named: they are not what CI tests, and a full run each
+#                     costs more than the rare doc check that goes red on main
 #   main is green     the newest completed `ci.yml` push run on main concluded
 #                     success. In-progress runs are ignored; a cancelled run
 #                     (a pending run replaced by a newer push) says nothing
@@ -201,19 +204,30 @@ else
     fail "main moved: no base to compare $BASE_REF against could be found"
   elif ! raw=$(api "repos/$REPO/compare/$since...$BASE_REF?per_page=100") || ! main_files=$(jq -s '[.[].files[]? | {filename, previous_filename}]' <<<"$raw" 2>/dev/null); then
     fail "main moved: the files changed on $BASE_REF since $(short "$since") could not be read"
-  # A rename counts under both names. The lists go in on stdin, not as arguments: a compare
-  # with large patches overflowed the argument limit, jq failed, and an empty overlap passed.
-  # The compare API lists at most 300 files, so a list that long may be cut short.
+  # A rename counts under both names, so a Markdown name that either side renames from or to
+  # a code file is not left out: the merge carries the other side's edit into code. The lists
+  # go in on stdin, not as arguments: a compare with large patches overflowed the argument
+  # limit, jq failed, and an empty overlap passed. The compare API lists at most 300 files,
+  # so a list that long may be cut short.
   elif [ "$(jq 'length' <<<"$main_files")" -ge 300 ]; then
     fail "main moved: $BASE_REF changed 300 or more files since $(short "$since"), the most the compare API lists; the overlap cannot be checked, so merge $BASE_REF into the branch"
   elif ! overlap=$(printf '%s\n%s\n' "$files" "$main_files" | jq -sr '
       def names: map(.filename, .previous_filename) | map(select(. != null)) | unique;
-      (.[0] | names) as $a | (.[1] | names) as $b | $a - ($a - $b) | .[]'); then
+      def untested: endswith(".md") or . == "mutation-accepted.tsv";
+      (.[0] | names) as $a | (.[1] | names) as $b
+      | (add | map(select([.] | names | all(untested) | not)) | names) as $code
+      | ($a - ($a - $b)) as $both
+      | ($both - $code | join(", ")), ($both - ($both - $code) | .[])'); then
     fail "main moved: comparing the PR's files with $BASE_REF's failed"
   else
     moved=$(jq 'length' <<<"$main_files")
+    # The first line is the overlap left out, the rest the overlap that counts.
+    {
+      IFS= read -r left_out
+      overlap=$(cat)
+    } <<<"$overlap"
     if [ -z "$overlap" ]; then
-      pass "main moved: none of the $moved file(s) changed on $BASE_REF since $BASE_LABEL is a PR file; no re-merge needed"
+      pass "main moved: none of the $moved file(s) changed on $BASE_REF since $BASE_LABEL is a PR file${left_out:+ that CI tests (left out: $left_out)}; no re-merge needed"
     else
       fail "main moved: $(wc -l <<<"$overlap" | tr -d ' ') PR file(s) changed on $BASE_REF since $BASE_LABEL; merge $BASE_REF into the branch, let CI re-run, then run this again:"
       while IFS= read -r f; do

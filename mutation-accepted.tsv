@@ -58,6 +58,19 @@ frontend	src/editor/page-mode/page-lists.ts	ArrowFunction	13	1	addStorage: () =>
 frontend	src/editor/page-mode/page-lists.ts	ObjectLiteral	20	1	addStorage: () => ({ depth: 0 }),
 # page-lists: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-lists.ts	StringLiteral	7	1	name: 'pageListKeys',
+# tauri-mock recurrence: a made-up tag id names no block, and a made-up block id has no `repeat`, so the filter or endSeries drops it
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	42	1	const tags = [...(blockTags.get(from) ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	1	const cancelled: string[] = []
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	29	2	const cancelled: string[] = []
+# tauri-mock recurrence: `has` has just answered for the same id, a repeating task holds its rule, and a task holds its `created_at`; each `?.` is for the type
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	41	1	.filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	19	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	ArrayDeclaration	53	1	const rows = [...(properties.get(from)?.values() ?? [])]
+frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	52	1	if (newState === 'DONE' && fromState !== 'DONE' && properties.get(id)?.has('repeat')) {
+# repeat-cancel: a listener left on after its component unmounts only calls a React store callback that does nothing
+# RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
+frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
+frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
 # page-tasks: a state cleared reaches `showState`'s null arm only after a state was shown, which made the checkbox; the `?.` is for the type
 frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.destroy()
 # page-tasks: the `''` id a view gives TipTap's empty document's block names nothing any source holds, nor does any other text in its place
@@ -121,6 +134,8 @@ frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(e
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
 # jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
 frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null
+# block-text: every text node the walker yields under `root` has a parent, so `parent === null` is never true; the type needs the check
+frontend	src/lib/in-page-find/block-text.ts	ConditionalExpression	5	1	if (parent === null || root.contains(parent.closest(NOT_CONTENT))) continue
 # matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {

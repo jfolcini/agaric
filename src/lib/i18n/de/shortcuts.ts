@@ -239,7 +239,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.paletteOpenInNewTab': 'Ergebnis in neuem Tab öffnen',
   'keyboard.paletteRunNthRow': 'N-tes Ergebnis ausführen',
   'keyboard.condition.inPalette': 'In der Befehlspalette',
-  'keyboard.condition.paletteEmptyQuery': 'In der Befehlspalette, vor der Eingabe',
+  'keyboard.condition.paletteEmptyQuery': 'In den Befehlen der Palette, vor der Eingabe',
   'keyboard.category.suggestionPopup': 'Vorschlags-Popup',
   'keyboard.suggestionClose': 'Popup schließen',
   'keyboard.suggestionPassSpace': 'Leerzeichen in den Suchbegriff einfügen',

@@ -1997,7 +1997,7 @@ describe('useEditorBlur', () => {
       })
       await flushMicrotasks()
 
-      expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('B1', 'TODO')
+      expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('B1', 'TODO', false)
       // The marker is stripped: edit() persists the cleaned content, NOT the
       // raw `- [ ] task` string a plain (unfolded) blur would have saved.
       expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', 'task')

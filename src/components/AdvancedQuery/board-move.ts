@@ -15,7 +15,7 @@ import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
-import { setTodoState } from '@/lib/repeat-utils'
+import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { latestUndoEntry, type UndoStackEntry, useUndoStore } from '@/stores/undo'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
@@ -102,6 +102,7 @@ export async function writeBlockValue(
   try {
     refs = await writeValue(block.id, target)
   } catch (err) {
+    if (err instanceof TaskStateKept) return
     logger.warn('board-move', 'writing a block value failed', { blockId: block.id, target }, err)
     notify.error(toasts.failed)
     return

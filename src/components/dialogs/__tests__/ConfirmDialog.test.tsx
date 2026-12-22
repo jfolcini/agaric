@@ -64,6 +64,23 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: /Confirm/ })).toBeInTheDocument()
   })
 
+  it('hears the alternate answer, then asks to close', async () => {
+    const heard: unknown[] = []
+    render(
+      <ConfirmDialog
+        {...defaultProps}
+        contentTestId="dialog"
+        onOpenChange={(open) => heard.push(open)}
+        alternate={{ labelKey: 'action.delete', onSelect: () => heard.push('alternate') }}
+      />,
+    )
+    expect(screen.getByTestId('dialog')).not.toHaveAttribute('data-editor-portal')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(heard).toEqual(['alternate', false])
+  })
+
   it('fires onConfirm when action button is clicked', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
