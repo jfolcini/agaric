@@ -8,7 +8,7 @@ Keeping the text did not fight the reducer or sync for typed text. It did fight 
 
 Limits, on purpose: a new block whose create failed has no `blocks` row, so no draft (the foreign key); page mode then says to copy the text when the page is left. *Edit as Markdown* keeps its own buffer draft and is untouched.
 
-**Typing straight after a shortcut.** `NewPageDialog`, `QuickCaptureDialog` and `KeyboardShortcuts` were plain `lazy`, so the first keys after `Ctrl+N` landed before the chunk did. They are `lazyWithPreload` and join the idle preload. The meeting dialog was probed and is not affected.
+**Typing straight after a shortcut.** `NewPageDialog`, `QuickCaptureDialog` and `KeyboardShortcuts` were plain `lazy`, so the first keys after `Ctrl+N` landed before the chunk did. They are `lazyWithPreload` and join the idle preload. The meeting dialog was probed and is not affected. The three also open inside the event that asks for them (`openForTyping`, a `flushSync`, in `useAppDialogs`): React otherwise renders them a task later, about 25 ms here, and a key sent straight after the chord beat that in the e2e on some runs and not others.
 
 **The welcome dialog.** It took the focus from the block that had the caret and gave it to nothing on close. It now notes that block and focuses it again in `onCloseAutoFocus`, unless no page on screen holds it (sample pages or Settings opened instead).
 
