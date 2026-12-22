@@ -231,14 +231,11 @@ async fn rebuild_page_ids_impl(pool: &SqlitePool) -> Result<u64, AppError> {
 
 /// Read/write split variant of [`rebuild_page_ids`].
 ///
-/// Computes the desired mapping + diff on `read_pool` (a snapshot-isolated
-/// connection), then applies only the changed rows on `write_pool` so the
-/// writer lock is held for the final write transaction only.
-///
-/// Stale-while-revalidate: between reading on `read_pool` and beginning the
-/// write tx another writer may mutate `blocks`. The next rebuild reconciles
-/// any churn — cache rebuilds are background, eventually consistent
-/// (AGENTS.md "Performance Conventions / Split read/write pool pattern").
+/// Asks on `read_pool` whether any row is stale, so an up-to-date vault takes
+/// no writer lock. A move can commit after that read, and its rows written
+/// from the read would go back to the page they left; so when there is
+/// something to write, [`rebuild_page_ids`] computes it again under the
+/// writer lock.
 ///
 /// Invariant #9: the read-side CTE bounds `depth < 100`.
 pub async fn rebuild_page_ids_split(
@@ -255,24 +252,14 @@ async fn rebuild_page_ids_split_impl(
     write_pool: &SqlitePool,
     read_pool: &SqlitePool,
 ) -> Result<u64, AppError> {
-    // Read phase — desired mapping + current column + diff, all on a single
-    // `read_pool` connection (consistent snapshot).
     let mut read_conn = read_pool.acquire().await?;
     let diff = compute_page_id_diff(&mut read_conn).await?;
     drop(read_conn);
-    warn_if_extended(diff.extended);
-
     if diff.to_set.is_empty() && diff.to_null.is_empty() {
-        // Nothing changed — skip the writer lock entirely.
+        warn_if_extended(diff.extended);
         return Ok(0);
     }
-
-    // Write phase — single tx applying only the changed rows.
-    let mut tx =
-        crate::db::begin_immediate_logged(write_pool, "cache_page_id_rebuild_write").await?;
-    let written = apply_page_id_diff(&mut tx, &diff).await?;
-    tx.commit().await?;
-    Ok(written)
+    rebuild_page_ids_impl(write_pool).await
 }
 
 /// Outcome of one [`set_block_page_id_from_parent_in_tx`] write.
@@ -1228,6 +1215,61 @@ mod tests {
             written, 0,
             "split rebuild over a correct column must write zero rows (#2668)"
         );
+    }
+
+    /// A move re-derives its subtree's `page_id` in its own transaction and
+    /// enqueues no rebuild, so a split rebuild that read before the move
+    /// committed must not write what it read over it.
+    #[tokio::test]
+    async fn rebuild_page_ids_split_keeps_a_move_that_commits_after_its_read() {
+        let (pool, _dir) = test_pool().await;
+        // BLK0001 has no `page_id` yet: the drift this rebuild sets out to repair.
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) VALUES \
+             ('OLDPG01', 'page',    'p', NULL,      1, 'OLDPG01'), \
+             ('NEWPG01', 'page',    'q', NULL,      2, 'NEWPG01'), \
+             ('BLK0001', 'content', 'a', 'OLDPG01', 1, NULL)",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed tree");
+        // Lazy and one connection wide: it is open and idle exactly when the
+        // rebuild's read is over.
+        let read_pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_lazy_with((*pool.connect_options()).clone());
+
+        // The writer's turn is the test's until the move commits, so the
+        // rebuild can read and nothing more.
+        let mut tx = crate::db::begin_immediate_logged(&pool, "test_move")
+            .await
+            .unwrap();
+        let rebuild = tokio::spawn({
+            let (write_pool, read_pool) = (pool.clone(), read_pool.clone());
+            async move { super::rebuild_page_ids_split(&write_pool, &read_pool).await }
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while !(read_pool.size() == 1 && read_pool.num_idle() == 1) {
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("the rebuild reads");
+        sqlx::query(
+            "UPDATE blocks SET parent_id = 'NEWPG01', page_id = 'NEWPG01' WHERE id = 'BLK0001'",
+        )
+        .execute(&mut **tx)
+        .await
+        .expect("move");
+        tx.commit().await.unwrap();
+        rebuild.await.unwrap().expect("split rebuild");
+
+        let page_id: Option<String> =
+            sqlx::query_scalar("SELECT page_id FROM blocks WHERE id = 'BLK0001'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(page_id.as_deref(), Some("NEWPG01"));
     }
 
     /// `rebuild_space_ids` writes zero rows when every `space_id` is

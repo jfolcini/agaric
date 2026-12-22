@@ -27,6 +27,7 @@ pub use handlers::{
     collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants,
     dispatch_restore_ancestors, dispatch_restore_descendants, reindex_purge_referrers_fts,
     reindex_restored_cohort_fts, reindex_restored_cohort_links, remove_deleted_cohort_fts,
+    seed_restored_cohort_repairs_tx,
 };
 // The apply-projection entry point the LOCAL command sites call
 // (`advance_cursor = false`).
