@@ -19,3 +19,5 @@ Red first: `an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order` sh
 `purge_commands_leave_sibling_ranks_dense` and `a_purge_ranks_the_siblings_it_leaves_densely` went red with each path's ranking removed in turn. The purge, rank, trash and parity nextest filters and clippy pass; the local pre-push verify was skipped at the maintainer's request.
 
 The same PR turns `main`'s lint job green: knip 6.56 imports `stryker.vitest.config.mjs`, which threw without `STRYKER_MODULE`. It now names no tests instead.
+
+CI then showed the Tauri mock and seven conformance fixtures still pinning the gap. The mock's purge ranks the same groups again, and the fixtures were re-authored by the backend; each change closes a gap.
