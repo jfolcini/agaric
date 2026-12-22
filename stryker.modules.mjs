@@ -331,6 +331,7 @@ export const MODULES = {
     tests: [
       'src/editor/page-mode/__tests__/page-tasks.test.tsx',
       'src/editor/page-mode/__tests__/page-tasks.gate.test.tsx',
+      'src/editor/page-mode/__tests__/page-attachments.test.tsx',
       'src/editor/page-mode/__tests__/page-gutter.test.tsx',
     ],
   },

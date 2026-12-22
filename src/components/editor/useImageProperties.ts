@@ -26,6 +26,8 @@ export interface ImageProperties {
   imageWidth: string
   imageAlignment: ImageAlignment
   imageCaption: string
+  /** Someone set a width, an alignment or a caption on the block. */
+  hasImageProperties: boolean
   setImageWidth: (width: string) => void
   setImageAlignment: (alignment: ImageAlignment) => void
   setImageCaption: (caption: string) => void
@@ -38,6 +40,7 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
   const [imageWidth, setImageWidth] = useState('100')
   const [imageAlignment, setImageAlignment] = useState<ImageAlignment>(DEFAULT_IMAGE_ALIGNMENT)
   const [imageCaption, setImageCaption] = useState('')
+  const [hasImageProperties, setHasImageProperties] = useState(false)
 
   // image_width / image_alignment / image_caption come from the
   // page-wide `BatchPropertiesProvider` mounted at the BlockTree level
@@ -68,6 +71,7 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
       }
       const caption = byKey.get('image_caption')?.value_text
       if (caption != null) setImageCaption(caption)
+      setHasImageProperties(Boolean(width || align || caption))
     }
 
     // Provider path: read from the shared page-wide batch. Skip while the
@@ -104,6 +108,7 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
     imageWidth,
     imageAlignment,
     imageCaption,
+    hasImageProperties,
     setImageWidth,
     setImageAlignment,
     setImageCaption,

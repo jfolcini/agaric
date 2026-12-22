@@ -68,7 +68,7 @@ export function renderBulletListBlock(
     items.push(<li key={itemKey}>{liChildren}</li>)
   }
   return (
-    <ul key={key} className="list-disc list-inside">
+    <ul key={key} className="list-disc list-outside ps-5">
       {items}
     </ul>
   )

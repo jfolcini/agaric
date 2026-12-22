@@ -77,6 +77,10 @@ frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	30	1	this.id = blockIdOf(node) ?? ''
 # page-tasks: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	7	1	name: 'pageTaskKeys',
+# page-tasks: `true`, `>=` and the array: a block with no attachments has none for the ids to leave out, so the test only saves reading its text; the `false` and `<=` arms share these keys and are killed by 'a picture in the text has no copy under it, until the text no longer draws it'
+frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+frontend	src/editor/page-mode/page-tasks.ts	EqualityOperator	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	82	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
 frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
 # #5962 page-save: `start <= shorter` steps past `shorter` only when both texts end there, equal, and losesText is false either way; the `>=` variant shares this key and is killed
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
