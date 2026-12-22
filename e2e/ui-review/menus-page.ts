@@ -106,10 +106,18 @@ export async function pageMenus({ page, layout, shot }: Scene): Promise<void> {
     around: 60,
   })
   await dismiss(page, layout)
-  await shot('move-to-page', () => command('move', /^MOVE/), dialog)
+  await shot(
+    'move-to-page',
+    async () => {
+      // Recent pages to list.
+      for (const title of ['Projects', 'Meetings', ROADMAP]) await goToPage(page, layout, title)
+      await command('move', /^MOVE/)
+    },
+    dialog,
+  )
   const findPage = async (text: string, row: RegExp) => {
     await enterText(page, layout, text)
-    await expect(activeDialog(page).getByRole('option', { name: row })).toBeVisible()
+    await expect(page.getByRole('option', { name: row })).toBeVisible()
   }
   await shot('move-to-page-results', () => findPage('pro', /“pro”/), dialog)
   await shot('move-to-page-none', () => findPage('ject notes 2027', /2027”/), dialog)

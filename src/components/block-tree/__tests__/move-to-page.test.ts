@@ -4,7 +4,6 @@
  * with no reload of the test's own, and one undo entry holds the move and its link.
  */
 
-import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { render, waitFor } from '@testing-library/react'
 import { createElement, Fragment } from 'react'
@@ -12,6 +11,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { moveToPage } from '@/components/block-tree/move-to-page'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
@@ -78,12 +78,11 @@ function movedToast(): ToastOptions {
   return calls[0]?.[1] as ToastOptions
 }
 
-/** Answer `command` with `error`, and every other command from the mock. */
-const refuse = (command: string, error: unknown) =>
-  mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
-    if (cmd === command) throw error
-    return dispatch(cmd, args)
-  })
+/** Answer every command from the mock, but those `handlers` names. */
+const answer = (handlers: Parameters<typeof mockInvokeCommands>[0] = {}) =>
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands(handlers, { fallback: async (cmd, args) => dispatch(cmd, args) }),
+  )
 
 describe('moveToPage', () => {
   beforeEach(async () => {
@@ -91,7 +90,7 @@ describe('moveToPage', () => {
     vi.clearAllMocks()
     useUndoStore.setState({ pages: new Map() })
     useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
-    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    answer()
     for (const pageId of [SOURCE, OTHER]) {
       const rows = dispatch('list_blocks', {
         request: { parentId: pageId, limit: 100 },
@@ -210,7 +209,7 @@ describe('moveToPage', () => {
   })
 
   it('keeps the move and says the link is missing when only the link fails', async () => {
-    refuse('create_block', { kind: 'database', message: 'disk I/O error' })
+    answer({ create_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }) })
     expect(await move(['two'], true)).toBe(true)
     expect(shown(source)).toEqual(['one', 'three', 'four'])
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('moveToPage.linkFailed'))
@@ -222,7 +221,9 @@ describe('moveToPage', () => {
     ['MoveUnderItself', 'errorCode.moveUnderItself'],
     ['MoveTooDeep', 'errorCode.moveTooDeep'],
   ])('says why a move refused as %s moved nothing', async (code, key) => {
-    refuse('move_blocks_batch', { kind: 'validation', code, message: 'refused' })
+    answer({
+      move_blocks_batch: () => Promise.reject({ kind: 'validation', code, message: 'refused' }),
+    })
     expect(await move(['two'], true)).toBe(false)
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t(key))
     expect(toast).not.toHaveBeenCalled()
@@ -232,7 +233,9 @@ describe('moveToPage', () => {
   })
 
   it('shows its own words for a failure with no code', async () => {
-    refuse('move_blocks_batch', { kind: 'database', message: 'disk I/O error' })
+    answer({
+      move_blocks_batch: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }),
+    })
     expect(await move(['two'], true)).toBe(false)
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('error.moveBlockFailed'))
   })
