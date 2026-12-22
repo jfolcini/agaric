@@ -12,4 +12,6 @@ How to keep the PR's files from loading as configuration was tested with the pin
 
 `id-token: write` went: the action only asks for an OIDC token when it is given no `github_token`. Pull requests into a branch other than `main` no longer get a review, since the action takes AGENTS.md from the base branch.
 
+`docs/BUILD.md` and an error text in `release.yml` now name the `release` environment as the place for the Android signing secrets.
+
 What only GitHub can show was not tested: the environments, the policy and a review on the new trigger. The maintainer's step after the merge is a `re-review` on an open pull request, before the old secrets are deleted.

@@ -503,11 +503,11 @@ One-time setup:
 
 ## Android release signing
 
-The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and App Bundle and signs both with a keystore stored in GitHub Secrets. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
+The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and App Bundle and signs both with a keystore stored as a secret of the `release` environment. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
 
 ### Generate the keystore (one-time)
 
-The signing keystore is **not** stored in the repo — it lives only in GitHub Secrets (base64-encoded) and in the maintainer's offline backup. Generate it once with `keytool`:
+The signing keystore is **not** stored in the repo — it lives only in the `release` environment's secrets (base64-encoded) and in the maintainer's offline backup. Generate it once with `keytool`:
 
 ```bash
 keytool -genkeypair -v -storetype PKCS12 \
@@ -519,7 +519,7 @@ keytool -genkeypair -v -storetype PKCS12 \
 
 ### Required CI secrets
 
-Four secrets must be set under repo Settings → Secrets and variables → Actions. The `Sign Android APK and App Bundle` step reads all four:
+Four secrets must be set in the `release` environment (repo Settings → Environments → release, or `gh secret set <name> --env release`), not as repository secrets. The `Sign Android APK and App Bundle` step reads all four:
 
 | Secret | Holds |
 | --- | --- |
