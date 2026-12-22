@@ -144,7 +144,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'due',
     label: 'DUE — Set due date on block',
-    aliases: ['deadline', 'reminder'],
+    aliases: ['duedate', 'deadline', 'reminder'],
     category: 'slashCommand.categories.dates',
     icon: DATE_ICONS.due,
   },
@@ -233,7 +233,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'code',
     label: 'CODE — Insert code block',
-    aliases: ['mermaid', 'diagram'],
+    aliases: ['codeblock', 'mermaid', 'diagram'],
     category: 'slashCommand.categories.structure',
     icon: Code,
   },
@@ -740,6 +740,9 @@ export function commandName(command: PickerItem): string {
   return command.label.split(NAME_DASH)[0] ?? command.label
 }
 
+/** A name as it can be typed: a space closes the menu. */
+const typedName = (command: PickerItem) => commandName(command).replaceAll(' ', '')
+
 /** The parents that do nothing but open the menu on their own rows (`openFamily`). */
 const OPENS_FAMILY = new Set(['turn', 'effort', 'repeat'])
 
@@ -773,7 +776,11 @@ export function searchSlashCommands(
   const hits = matchSorter(searched, q, {
     threshold,
     baseSort,
-    keys: [commandName, { key: 'aliases', maxRanking: threshold }, 'label'],
+    keys: [
+      (c) => [commandName(c), typedName(c)],
+      { key: 'aliases', maxRanking: threshold },
+      'label',
+    ],
   })
   if (hits.length === 0) {
     // An abbreviation of a command's first word (`hl`, `tmpl`). The rest of the
@@ -784,7 +791,7 @@ export function searchSlashCommands(
   return hits.filter(
     ({ id }) =>
       !OPENS_FAMILY.has(id) ||
-      !hits.some((c) => c.id.startsWith(`${id}-`) && commandName(c).toLowerCase().startsWith(q)),
+      !hits.some((c) => c.id.startsWith(`${id}-`) && typedName(c).toLowerCase().startsWith(q)),
   )
 }
 

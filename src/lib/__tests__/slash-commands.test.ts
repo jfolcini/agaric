@@ -17,6 +17,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 }))
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { PickerItem } from '@/editor/SuggestionList'
 import { i18n } from '@/lib/i18n'
 import { _resetPropertyKeysCacheForTest } from '@/lib/property-keys-cache'
 import {
@@ -25,6 +26,7 @@ import {
   SLASH_COMMANDS,
   TURN_INTO_COMMANDS,
   TURN_INTO_OPTIONS,
+  commandName,
   searchPropertyKeys,
   searchSlashCommands,
 } from '@/lib/slash-commands'
@@ -201,7 +203,13 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['duplicate', 'duplicate'],
     ['copy', 'duplicate'],
     ['turn', 'turn-paragraph'],
-    ['turn into quote', 'turn-quote'],
+    ['turninto', 'turn-paragraph'],
+    ['turnintoquote', 'turn-quote'],
+    ['heading2', 'h2'],
+    ['priority1', 'priority-high'],
+    ['repeatdaily', 'repeat-daily'],
+    ['codeblock', 'code'],
+    ['duedate', 'due'],
     ['bullet', 'bullet-list'],
     ['ul', 'bullet-list'],
     ['number', 'numbered-list'],
@@ -229,11 +237,14 @@ describe('searchSlashCommands runs the command a word means', () => {
     expect(searchSlashCommands(query, [])[0]?.id).toBe(first)
   })
 
-  it("the first letters of a command's name offer a command that starts with them", () => {
-    const missed = ALL_SLASH_COMMANDS.flatMap(({ label }) =>
-      [2, 3, 4].map((length) => label.slice(0, length).toLowerCase()),
-    ).filter((typed) => !searchSlashCommands(typed, [])[0]?.label.toLowerCase().startsWith(typed))
-    expect(missed).toEqual([])
+  // A space closes the menu, so a name is typed without its own: `/heading2`.
+  it("a command's name offers a command that starts with it, from the second letter to the last", () => {
+    const typedName = (c?: PickerItem) => c && commandName(c).replaceAll(' ', '').toLowerCase()
+    const missed = ALL_SLASH_COMMANDS.flatMap((command) => {
+      const name = typedName(command) ?? ''
+      return Array.from({ length: name.length - 1 }, (_, i) => name.slice(0, i + 2))
+    }).filter((typed) => !typedName(searchSlashCommands(typed, [])[0])?.startsWith(typed))
+    expect([...new Set(missed)]).toEqual([])
   })
 
   it('ranks the name over an alias, and an alias over the description', () => {

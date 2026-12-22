@@ -33,6 +33,7 @@ The popup sits near the trigger and flips to stay on screen.
 
 Typing `/` opens the slash menu.
 What you type must start a word of the command's name, of what it does, or of another everyday word for it, so `/task` finds TODO, `/image` ATTACH and `/today` DATE.
+A space closes the menu, so type a longer name without its spaces: `/heading2`.
 The best match is highlighted: the name counts before the other words.
 When nothing starts that way, the letters are looked for in order in the name's first word (`/hl` finds HIGHLIGHT); a word for something the menu cannot do finds nothing.
 Before you type, the commands you used recently come first, in a *Recent* group.
