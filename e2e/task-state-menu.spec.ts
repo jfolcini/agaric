@@ -8,6 +8,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { blockRow, stateMenu } from './domain'
 import {
+  centerOf,
   expect,
   focusBlockById,
   ipc,
@@ -19,6 +20,7 @@ import {
   test,
   touchLongPress,
   waitForBoot,
+  withTouch,
 } from './helpers'
 import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
@@ -124,6 +126,25 @@ test('a right-click on a list row’s checkbox opens the state menu alone @journ
   expect(await stateOf(page, id)).toBe('DOING')
 })
 
+test('keeping a repeating task gives the focus back to its checkbox @editor', async ({ page }) => {
+  await waitForBoot(page)
+  const [task] = (await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', props: { repeat: '+1d' } },
+  ])) as [string]
+  await openPage(page, 'Projects')
+  const marker = blockRow(page, task).getByTestId('task-marker')
+  await marker.focus()
+  await page.keyboard.press('Shift+F10')
+  await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).press('Enter')
+  const question = page.getByTestId('repeat-cancel-dialog')
+  await expect(question).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await expect(question).toHaveCount(0)
+  await expect(marker).toBeFocused()
+  expect(await stateOf(page, task)).toBe('TODO')
+})
+
 test.describe('by touch @editor @mobile', () => {
   test.use({
     viewport: iPhone13.viewport,
@@ -159,5 +180,49 @@ test.describe('by touch @editor @mobile', () => {
     await marker.tap()
     await expect(marker.getByTestId('task-checkbox-done')).toBeVisible()
     expect(await stateOf(page, id)).toBe('DONE')
+  })
+
+  /** A task below a block it can be indented under, and its parent as the back end holds it. */
+  async function openIndentable(page: Page) {
+    await waitForBoot(page)
+    const [above, task] = (await seedSearchBlocks(page, [
+      { content: 'Above it' },
+      { content: TASK, todo: 'TODO' },
+    ])) as [string, string]
+    await openPageMobile(page, 'Projects')
+    const marker = await centerOf(blockRow(page, task).getByTestId('task-marker'), 'checkbox')
+    const parent = async () =>
+      (await ipc<{ parent_id: string }>(page, 'get_block', { blockId: task })).parent_id
+    return { above, task, marker, parent }
+  }
+
+  test('a slide from the checkbox indents its block', async ({ page }) => {
+    const { above, task, marker, parent } = await openIndentable(page)
+
+    await withTouch(page, async (touch) => {
+      await touch.start(marker.x, marker.y)
+      for (const dx of [20, 50, 90]) await touch.move(marker.x + dx, marker.y)
+      await touch.end()
+    })
+
+    await expect.poll(parent).toBe(above)
+    expect(await stateOf(page, task)).toBe('TODO')
+  })
+
+  test('a finger that drifts once the hold opened the menu indents nothing', async ({ page }) => {
+    const { above, task, marker, parent } = await openIndentable(page)
+
+    await withTouch(page, async (touch) => {
+      await touch.start(marker.x, marker.y)
+      await expect(stateMenu(page)).toBeVisible()
+      for (const dx of [20, 50, 90]) await touch.move(marker.x + dx, marker.y)
+      await touch.end()
+    })
+
+    await expect(stateMenu(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(stateMenu(page)).toHaveCount(0)
+    expect(await parent()).not.toBe(above)
+    expect(await stateOf(page, task)).toBe('TODO')
   })
 })

@@ -85,7 +85,7 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
-- **Task checkbox**: each row carries the block's own checkbox, which steps its state (TODO → DOING → DONE → CANCELLED → no state).
+- **Task checkbox**: each row carries the block's own checkbox: a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states.
 
 Grouping and sorting are kept per device.
 

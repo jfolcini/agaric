@@ -131,7 +131,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 - **A failed load** says *Couldn't load the embedded content*, with **Retry**; *Source unavailable* means the block is gone or in another space.
 - **Indentation starts over inside the container**: the embedded block sits at its left edge and its descendants indent from there, whatever their depth on the source page.
 - **Rows draw what the block's own row draws**: a task's checkbox, a list marker, and the priority, date and property chips.
-  The checkbox works without unlocking: it steps the task on the page that owns it.
+  The checkbox works without unlocking: it ticks the task on the page that owns it.
 - **Live**: editing the source updates every embed of it, including on a page open in another tab.
 - **Backlinks**: an embed counts as an incoming link (a block embed under *Block refs*, a page embed under *Page links*), with nothing marking it as an embed.
 - **Degraded targets**: the container never silently disappears.

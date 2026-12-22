@@ -108,13 +108,16 @@ function TaskStateMenu({
   const phoneLayout = usePhoneLayout()
   // The editor, when the menu opened over the block being edited.
   const [focusedBefore] = useState(() => document.activeElement)
+  const giveFocusBack = () => {
+    const back = focusedBefore === document.body ? buttonRef.current : focusedBefore
+    if (back instanceof HTMLElement) back.focus()
+  }
   const label = t('block.taskStateMenu')
   const content = {
     'data-editor-portal': '',
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault()
-      const back = focusedBefore === document.body ? buttonRef.current : focusedBefore
-      if (back instanceof HTMLElement) back.focus()
+      giveFocusBack()
     },
   }
   const onOpenChange = (open: boolean) => {
@@ -128,7 +131,10 @@ function TaskStateMenu({
             active={state === todoState}
             aria-current={state === todoState ? 'true' : undefined}
             onClick={() => {
-              if (state !== todoState) onPick(state)
+              if (state === todoState) return
+              // The question a repeating task asks gives the focus back to what has it now.
+              giveFocusBack()
+              onPick(state)
             }}
           >
             <TaskCheckbox state={state} />
@@ -170,7 +176,10 @@ function menuEvents(onClose: () => void) {
     },
     onKeyDown: stop,
     onContextMenu: stop,
+    // A prevented press starts no hold in a list row (`NewTabTarget`).
+    onPointerDown: (e: React.PointerEvent) => e.preventDefault(),
     onTouchStart: stop,
+    onTouchMove: stop,
   }
 }
 
@@ -224,11 +233,13 @@ export function TaskMarkerButton({
               e.preventDefault()
               longPress.onPointerDown(e)
             }}
-            // A block's row starts its hold, drag and swipe here.
-            onTouchStart={(e) => e.stopPropagation()}
+            // A slide from the checkbox swipes a block's row; once the hold opened the menu it does not.
+            onTouchMove={(e) => {
+              if (menuOpen) e.stopPropagation()
+            }}
             // The release of the hold that opened the menu is no tap.
             onTouchEnd={(e) => {
-              if (menuOpen) e.preventDefault()
+              if (menuOpen && e.cancelable) e.preventDefault()
             }}
             onContextMenu={(e) => {
               e.preventDefault()

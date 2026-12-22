@@ -21,6 +21,7 @@ const row = {
   onClick: vi.fn(),
   onKeyDown: vi.fn(),
   onTouchStart: vi.fn(),
+  onTouchMove: vi.fn(),
   onContextMenu: vi.fn((e: React.MouseEvent) => e.defaultPrevented),
 }
 const onSetTodo = vi.fn()
@@ -62,11 +63,14 @@ describe('a click on the checkbox', () => {
     expect(row.onKeyDown).not.toHaveBeenCalled()
   })
 
-  it('is what its name and its tooltip say', async () => {
-    const marker = renderMarker('DONE')
-    expect(marker).toHaveAccessibleName('Task: DONE. Click to open again.')
+  it.each([
+    ['TODO', 'Click to complete'],
+    ['DONE', 'Click to open again'],
+  ])('of a %s task is what its name and its tooltip say', async (todoState, says) => {
+    const marker = renderMarker(todoState)
+    expect(marker).toHaveAccessibleName(`Task: ${todoState}. ${says}.`)
     await userEvent.setup().hover(marker)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('DONE. Click to open again')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(`${todoState}. ${says}`)
   })
 })
 
@@ -77,24 +81,32 @@ describe('the state menu', () => {
     expect(rows.map((r) => r.textContent)).toEqual(['TODO', 'DOING', 'DONE', 'CANCELLED'])
     expect(rows.map((r) => r.getAttribute('aria-current'))).toEqual([null, 'true', null, null])
     expect(row.onContextMenu).toHaveReturnedWith(true)
+    expect(screen.getByTestId('task-marker')).toHaveAttribute('aria-expanded', 'true')
     expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
   })
 
   it('sets the picked state and closes, and the row does not hear the click', async () => {
     fireEvent.contextMenu(renderMarker())
     await menu()
+    // A repeating task asks from here, and the answer gives the focus back to what has it.
+    onSetTodo.mockImplementation(() => expect(screen.getByTestId('task-marker')).toHaveFocus())
     await userEvent.setup().click(state('CANCELLED'))
     expect(onSetTodo).toHaveBeenCalledExactlyOnceWith('B1', 'CANCELLED')
+    expect(onSetTodo).toHaveReturned()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(row.onClick).not.toHaveBeenCalled()
   })
 
-  it('keeps a press and a right-click in it from the row, which would drag or open its own menu', async () => {
+  it('keeps a press, a slide and a right-click in it from the row, which would swipe, lift or open its own menu', async () => {
     fireEvent.contextMenu(renderMarker())
     await menu()
     row.onContextMenu.mockClear()
+    // A list row's hold menu (Radix) starts on a press nobody prevented.
+    expect(fireEvent.pointerDown(state('DONE'), { pointerType: 'touch' })).toBe(false)
     fireEvent.touchStart(state('DONE'), { touches: [{ clientX: 0, clientY: 0 }] })
+    fireEvent.touchMove(state('DONE'), { touches: [{ clientX: 90, clientY: 0 }] })
     fireEvent.contextMenu(state('DONE'))
+    expect(row.onTouchMove).not.toHaveBeenCalled()
     expect(row.onTouchStart).not.toHaveBeenCalled()
     expect(row.onContextMenu).not.toHaveBeenCalled()
   })
@@ -124,6 +136,13 @@ describe('the state menu', () => {
       expect(onSetTodo).not.toHaveBeenCalled()
     },
   )
+
+  it('leaves every other key to the app', async () => {
+    renderMarker().focus()
+    await userEvent.setup().keyboard('{F10}{Shift>}a{/Shift}')
+    expect(row.onKeyDown.mock.calls.map(([e]) => e.key)).toEqual(['F10', 'Shift', 'a'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 
   it('gives the focus back to the field that had it, as the editor over which it opened', async () => {
     const marker = renderMarker()
@@ -161,6 +180,7 @@ describe('a hold on the checkbox', () => {
     expect(pressed).toBe(false)
     fireEvent.touchStart(marker, { touches: [{ clientX: 0, clientY: 0 }] })
     act(() => void vi.advanceTimersByTime(ms))
+    fireEvent.touchMove(marker, { touches: [{ clientX: 20, clientY: 0 }] })
     fireEvent.pointerUp(marker, { pointerType: 'touch' })
     return fireEvent.touchEnd(marker)
   }
@@ -170,14 +190,16 @@ describe('a hold on the checkbox', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(clicks).toBe(false)
     expect(onSetTodo).not.toHaveBeenCalled()
-    // The block's row starts its own hold, drag and swipe from this event.
-    expect(row.onTouchStart).not.toHaveBeenCalled()
+    // The finger that drifts after it swipes no row.
+    expect(row.onTouchMove).not.toHaveBeenCalled()
   })
 
   it('let go sooner is a tap', () => {
     const clicks = hold(renderMarker(), LONG_PRESS_DELAY - 1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(clicks).toBe(true)
+    // A slide that starts on the checkbox swipes the row.
+    expect(row.onTouchMove).toHaveBeenCalledOnce()
   })
 
   it('with a mouse opens nothing', () => {

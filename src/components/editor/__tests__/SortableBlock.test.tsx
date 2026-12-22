@@ -4620,6 +4620,25 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     }
   })
 
+  it('a hold on the checkbox neither opens the row’s menu nor lifts it', () => {
+    vi.useFakeTimers()
+    const onTouchStart = vi.fn()
+    mockUseSortable.mockReturnValue({ ...makeSortable(), listeners: { onTouchStart } })
+    try {
+      renderTouchRow({ todoState: 'TODO' })
+      const marker = screen.getByTestId('task-marker')
+      fireEvent.touchStart(marker, { touches: [{ clientX: 10, clientY: 10 }] })
+      act(() => {
+        vi.advanceTimersByTime(400)
+      })
+      fireEvent.touchEnd(marker)
+      expect(onTouchStart).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('block-context-menu')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("a parent's collapse chevron comes before the text column; a leaf has none", () => {
     const { unmount } = renderTouchRow({ hasChildren: true })
     const chevron = screen.getByTestId('collapse-toggle')
