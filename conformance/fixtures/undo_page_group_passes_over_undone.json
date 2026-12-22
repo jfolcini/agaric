@@ -1,0 +1,202 @@
+{
+  "description": "`undo_page_group` at depth 0 takes the newest group still standing: an op already undone is not in it, and an op undone and redone is there once, as its redo.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Undone already",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "takes a property",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "undone first",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 6,
+      "ops": [
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "key": "status",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "key": "status",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_create",
+      "returns": [
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_new_action_alone",
+      "returns": [
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "redo_the_property",
+      "returns": [
+        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_redo_once",
+      "returns": [
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+      ]
+    }
+  ],
+  "name": "undo_page_group_passes_over_undone",
+  "ops": [
+    {
+      "args": {
+        "blockType": "content",
+        "content": "undone first",
+        "index": 1,
+        "parentId": "S1",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "create_block",
+      "comment": "O1."
+    },
+    {
+      "args": {
+        "depth": 0,
+        "pageId": "S1",
+        "windowMs": 60000
+      },
+      "command": "undo_page_group",
+      "comment": "O2 — takes O1 back.",
+      "name": "undo_the_create",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "status",
+        "value": {
+          "value_bool": null,
+          "value_date": null,
+          "value_number": null,
+          "value_ref": null,
+          "value_text": "draft"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3 — a new action after the undo, well inside the window of O1."
+    },
+    {
+      "args": {
+        "depth": 0,
+        "pageId": "S1",
+        "windowMs": 60000
+      },
+      "command": "undo_page_group",
+      "comment": "O4 — O1 is undone already, so the group is O3 alone though the window holds both.",
+      "name": "undo_the_new_action_alone",
+      "via": "command"
+    },
+    {
+      "args": {
+        "undoOp": "O4"
+      },
+      "command": "redo_page_op",
+      "comment": "O5 — puts O3's effect back.",
+      "name": "redo_the_property",
+      "via": "command"
+    },
+    {
+      "args": {
+        "depth": 0,
+        "pageId": "S1",
+        "windowMs": 60000
+      },
+      "command": "undo_page_group",
+      "comment": "O6 — the redo is taken back, and O3, which it stands in for, is not taken back with it.",
+      "name": "undo_the_redo_once",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Undone already",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "takes a property",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

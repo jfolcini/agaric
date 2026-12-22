@@ -132,6 +132,7 @@ Opened from Settings › Data › *Open edit history*.
 - **Reset to this point**: an entry's reset button (*Reset* on touch) undoes every operation after it, after a confirmation.
 - **Purged blocks** keep their history: a purge is listed in the space its block was in, and in the history of the page it was purged from, with the earlier operations of that block and of the blocks purged with it.
   A purged block's operations cannot be reverted: reverting one is refused, and *Reset to this point* skips them.
+  The reset also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was purged.
 - **Keys**: `j` / `k` for next / previous; `Home` / `End` for first / last; `PageDown` / `PageUp` to page.
 - **Remove old history**: operations older than 90 days are removed in a daily pass while the app is idle.
   The collapsed card at the top of the whole log shows how many are eligible, and *Compact* removes them now.

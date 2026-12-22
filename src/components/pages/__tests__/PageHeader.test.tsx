@@ -2102,7 +2102,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
 // ── Error path tests ──────────────────────────────────────────────────────
 
 describe('PageHeader error paths', () => {
-  it('undo_page_group rejection is handled gracefully (no crash, depth rolled back)', async () => {
+  it('undo_page_group rejection is handled gracefully (no crash, nothing to redo)', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -2126,8 +2126,8 @@ describe('PageHeader error paths', () => {
       })
     })
 
-    // Store catches the error and rolls back — undo depth should be 0
-    expect(useUndoStore.getState().pages.get('PAGE_1')?.undoDepth ?? 0).toBe(0)
+    // Nothing was undone, so there is nothing to redo.
+    expect(useUndoStore.getState().canRedo('PAGE_1')).toBe(false)
   })
 
   it('redo_page_op rejection is handled gracefully (redo stack restored)', async () => {
@@ -2141,7 +2141,6 @@ describe('PageHeader error paths', () => {
           {
             undoStack: [],
             redoStack: [{ device_id: 'dev1', seq: 1 }],
-            undoDepth: 1,
             redoGroupSizes: [1],
           },
         ],
@@ -2172,7 +2171,6 @@ describe('PageHeader error paths', () => {
     // Store catches error and rolls back — redo stack should be restored
     const pageState = useUndoStore.getState().pages.get('PAGE_1')
     expect(pageState?.redoStack).toHaveLength(1)
-    expect(pageState?.undoDepth).toBe(1)
   })
 
   it('toggle template on rejection shows error toast', async () => {

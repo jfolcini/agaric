@@ -19,15 +19,10 @@ interface TaskFields {
   props?: Record<string, string>
 }
 
-/**
- * The vault the tour shows: eight months of one person's notes, written through
- * the app's own commands with the clock moved to when each was written, so
- * Pages, History and Trash show real ages. It replaces the mock's own pages but
- * today's, since their fixed ids date them to 1970.
- *
- * Write in time order: ids carry the time, and lists break ties by id.
- */
-export async function seedShowcase(page: Page): Promise<void> {
+type PropertyValue = Record<string, string | number | boolean | string[]>
+
+/** The app's own write commands, over the Personal space, with a clock to date them. */
+export function writer(page: Page) {
   const at = (when: string) => page.clock.setFixedTime(new Date(when))
   const create = async (blockType: string, content: string, parentId: string | null) => {
     const args = { blockType, content, parentId, index: null, scope: SCOPE, blockId: null }
@@ -43,11 +38,16 @@ export async function seedShowcase(page: Page): Promise<void> {
     await blocks(id, ...lines)
     return id
   }
-  const prop = (blockId: string, key: string, value: string | number) =>
+  const prop = (blockId: string, key: string, value: string | number | PropertyValue) =>
     ipc(page, 'set_property', {
       blockId,
       key,
-      value: typeof value === 'number' ? { value_num: value } : { value_text: value },
+      value:
+        typeof value === 'number'
+          ? { value_num: value }
+          : typeof value === 'string'
+            ? { value_text: value }
+            : value,
     })
   const tag = async (name: string, color?: string) => {
     const id = await create('tag', name, null)
@@ -71,7 +71,19 @@ export async function seedShowcase(page: Page): Promise<void> {
   }
   const edit = (blockId: string, toText: string) => ipc(page, 'edit_block', { blockId, toText })
   const trash = (blockId: string) => ipc(page, 'delete_block', { blockId })
+  return { at, tag, block, blocks, pageOf, prop, task, edit, trash }
+}
 
+/**
+ * The vault the tour shows: eight months of one person's notes, written through
+ * the app's own commands with the clock moved to when each was written, so
+ * Pages, History and Trash show real ages. It replaces the mock's own pages but
+ * today's, since their fixed ids date them to 1970.
+ *
+ * Write in time order: ids carry the time, and lists break ties by id.
+ */
+export async function seedShowcase(page: Page): Promise<void> {
+  const { at, tag, block, blocks, pageOf, prop, task, edit, trash } = writer(page)
   const { TAG_WORK, TAG_IDEA } = SEED_IDS
 
   await at('2026-03-23T08:10:00Z')
@@ -376,8 +388,12 @@ export async function seedShowcase(page: Page): Promise<void> {
   await at('2026-11-25T09:10:00Z')
   await edit(SEED_IDS.BLOCK_DAILY_2, 'Slow start, then two clear hours before lunch.')
 
+  await seeded(page)
+}
+
+/** Ends a seed: back to now, and the app rereads what it holds, as after an agent's writes. */
+export async function seeded(page: Page): Promise<void> {
   await page.clock.setFixedTime(NOW)
   await settleBackend(page)
-  // As after an agent's writes: the app rereads the names, colours and counts it holds.
   await emitMockEvent(page, 'blocks:changed', {})
 }

@@ -3,6 +3,8 @@
 @import 'highlight.js/styles/github.css';
 /* The docs quote class strings; scanned, they ship as rules nothing uses. */
 @source not '../docs';
+/* Only the mock build has the gallery, so a size only a board needs is an inline style. */
+@source not './gallery';
 
 @custom-variant dark (&:is(.dark *));
 /* Touch layout as the platform decides it (`detectTouch`, `src/lib/touch.ts`,
