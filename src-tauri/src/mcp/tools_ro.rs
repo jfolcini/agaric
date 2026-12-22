@@ -1074,7 +1074,7 @@ fn tool_desc_get_agenda() -> ToolDescription {
         name: TOOL_GET_AGENDA.to_string(),
         description:
             "Agenda for an inclusive date range: every block whose due or scheduled date falls \
-             in the range (done tasks excluded), plus each later occurrence of a repeating \
+             in the range (done and cancelled tasks excluded), plus each later occurrence of a repeating \
              task in the range. One row per (date, block, source): `source` names the date \
              field (`due_date` or `scheduled_date`); `projected` is false for the block's own \
              date and true for a later occurrence of a repeating task."

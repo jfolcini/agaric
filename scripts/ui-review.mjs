@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────
 // ui-review.mjs — shoot every view and state of the app on a phone and a
-// desktop, light and dark, and report what changed against another ref (#7040).
+// desktop, in light and dark where dark can differ, and report what changed
+// against another ref (#7040).
 //
 //   node scripts/ui-review.mjs                      # shoot this checkout (against the last base)
 //   node scripts/ui-review.mjs --base origin/main   # shoot both, report the change
@@ -13,11 +14,15 @@
 // `vite preview` on a free port and toured by `e2e/ui-review/ui-review.tour.ts`
 // — this checkout's tour for both, so a screen the base lacks shows as new.
 // The base is built in a temporary `git worktree` that borrows this checkout's
-// node_modules. Arguments after `--` go to `playwright test`.
+// node_modules. Arguments after `--` go to `playwright test`; a run with any
+// reshoots only the scenes they pick and keeps the other shots, the base's as
+// long as it is the commit they were taken of. It exits 1 when a shot of this
+// checkout, or a whole scene of the base, failed.
 //
 // Output, in `ui-review-out/` (gitignored; `--out` moves it):
 //   shots/before|after/<profile>-<theme>/<scene>/<shot>.png   the raw shots
-//   report/index.html   every shot, side by side where it changed, with a diff
+//   report/index.html   one row per shot, its profiles and themes side by side,
+//                       with a before, after and diff where it changed
 //
 // Under each changed pair the report says in one line what changed: the first
 // pattern in the `--notes` JSON file (`{ "<set>/<scene>/<shot>": "<line>" }`,
@@ -33,6 +38,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -110,6 +116,16 @@ function build(tree, dist) {
   })
 }
 
+/** The commit `ref` names. */
+function refCommit(ref) {
+  const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  if (status !== 0) throw new Error(`ui-review: --base ${ref} names no commit`)
+  return stdout.trim()
+}
+
 /** Check `ref` out into a temporary worktree, build it into `dist`, remove the worktree. */
 function buildRef(ref, dist) {
   const tree = mkdtempSync(join(tmpdir(), 'agaric-ui-review-'))
@@ -124,12 +140,18 @@ function buildRef(ref, dist) {
 
 /** Serve `dist`, tour it into `shots`; returns Playwright's exit status. */
 async function tour(dist, shots, playwrightArgs) {
-  rmSync(shots, { recursive: true, force: true })
+  // Arguments pick some scenes; each clears its own folder, and the rest stay.
+  if (playwrightArgs.length === 0) rmSync(shots, { recursive: true, force: true })
   const port = await freePort()
   const server = spawn(
     'npx',
     ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'],
-    { cwd: ROOT, env: { ...process.env, VITE_E2E: '1' }, stdio: 'ignore', detached: true },
+    {
+      cwd: ROOT,
+      env: { ...process.env, VITE_E2E: '1' },
+      stdio: ['ignore', 'ignore', 'inherit'],
+      detached: true,
+    },
   )
   try {
     const url = `http://localhost:${port}`
@@ -152,7 +174,7 @@ function stop(child) {
   }
 }
 
-/** `<profile>-<theme>/<scene>/<shot>` → { png?, failed? } for one run's shots. */
+/** `<profile>-<theme>/<scene>/<shot>` → { png?, failed?, time } for one run's shots. */
 function readShots(dir) {
   const shots = new Map()
   if (!existsSync(dir)) return shots
@@ -164,7 +186,8 @@ function readShots(dir) {
         if (!failed && (!file.endsWith('.png') || file.endsWith('.failed.png'))) continue
         const name = file.replace(/\.failed\.txt$|\.png$/, '')
         const key = `${set}/${scene}/${name}`
-        const entry = shots.get(key) ?? { set, scene, name }
+        const time = statSync(join(dir, set, scene, file)).mtimeMs
+        const entry = shots.get(key) ?? { set, scene, name, time }
         if (failed) entry.failed = readFileSync(join(dir, set, scene, file), 'utf8').trim()
         else entry.png = join(dir, set, scene, file)
         shots.set(key, entry)
@@ -175,32 +198,39 @@ function readShots(dir) {
 }
 
 /**
- * Runs in the page: decode the two PNGs, count the pixels that differ by more
- * than anti-aliasing does, and return WebP copies plus a diff (the after shot
- * faded, changed pixels red).
+ * Runs in the page: decode the two PNGs, count the pixels that differ, and
+ * return WebP copies plus a diff (the after shot faded, changed pixels red). Two
+ * shots of one build differ by a level or two; the app's surfaces sit as little
+ * as 2 apart, so a higher bar would call a changed design token the same.
+ * Shots of different sizes, such as a menu that gained a row, are compared
+ * aligned top left, and what only one of them covers counts as changed.
  *
  * @param {{ before: string | null, after: string | null }} shots
  */
 async function compareInPage({ before, after }) {
   /** @param {string | null} b64 */
-  const load = async (b64) => {
+  const decode = async (b64) => {
     if (!b64) return null
     const img = new Image()
     img.src = `data:image/png;base64,${b64}`
     await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth
-    canvas.height = img.naturalHeight
+    return img
+  }
+  /** @param {HTMLImageElement} img @param {number} width @param {number} height */
+  const draw = (img, width, height) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
     const ctx = /** @type {CanvasRenderingContext2D} */ (
       canvas.getContext('2d', { willReadFrequently: true })
     )
     ctx.drawImage(img, 0, 0)
     return { canvas, ctx }
   }
+  /** @param {HTMLImageElement} img */
+  const copy = (img) => webp(draw(img, img.naturalWidth, img.naturalHeight).canvas)
   /** @param {HTMLCanvasElement} canvas */
   const webp = (canvas) => canvas.toDataURL('image/webp', 0.82).split(',')[1]
-  const a = await load(before)
-  const b = await load(after)
+  const imgA = await decode(before)
+  const imgB = await decode(after)
   /**
    * @type {{
    *   ratio: number | null,
@@ -213,22 +243,23 @@ async function compareInPage({ before, after }) {
    */
   const result = {
     ratio: null,
-    before: a && webp(a.canvas),
-    after: b && webp(b.canvas),
+    before: imgA && copy(imgA),
+    after: imgB && copy(imgB),
     diff: null,
     box: null,
     sizes: null,
   }
-  if (!a || !b) return result
-  if (a.canvas.width !== b.canvas.width || a.canvas.height !== b.canvas.height) {
-    result.ratio = 1
+  if (!imgA || !imgB) return result
+  if (imgA.naturalWidth !== imgB.naturalWidth || imgA.naturalHeight !== imgB.naturalHeight) {
     result.sizes = [
-      [a.canvas.width, a.canvas.height],
-      [b.canvas.width, b.canvas.height],
+      [imgA.naturalWidth, imgA.naturalHeight],
+      [imgB.naturalWidth, imgB.naturalHeight],
     ]
-    return result
   }
-  const { width, height } = b.canvas
+  const width = Math.max(imgA.naturalWidth, imgB.naturalWidth)
+  const height = Math.max(imgA.naturalHeight, imgB.naturalHeight)
+  const a = draw(imgA, width, height)
+  const b = draw(imgB, width, height)
   const pa = a.ctx.getImageData(0, 0, width, height).data
   const pb = b.ctx.getImageData(0, 0, width, height).data
   const out = b.ctx.createImageData(width, height)
@@ -241,8 +272,9 @@ async function compareInPage({ before, after }) {
       Math.abs(at(pa, i) - at(pb, i)),
       Math.abs(at(pa, i + 1) - at(pb, i + 1)),
       Math.abs(at(pa, i + 2) - at(pb, i + 2)),
+      Math.abs(at(pa, i + 3) - at(pb, i + 3)),
     )
-    if (delta > 24) {
+    if (delta > 3) {
       changed++
       const x = (i / 4) % width
       const y = Math.floor(i / 4 / width)
@@ -257,6 +289,8 @@ async function compareInPage({ before, after }) {
       out.data.set([faded, faded, faded, 255], i)
     }
   }
+  // The edges of text and of the logo differ by a few pixels between two runs of one build.
+  if (changed < 20) changed = 0
   result.ratio = changed / (width * height)
   if (changed > 0) {
     b.ctx.putImageData(out, 0, 0)
@@ -310,6 +344,13 @@ async function launchBrowser() {
   }
 }
 
+/** What a shot that did not fail is, against the base. */
+function statusOf(before, after, ratio) {
+  if (!before?.png) return 'new'
+  if (!after?.png) return 'gone'
+  return ratio > 0 ? 'changed' : 'same'
+}
+
 async function writeReport(out, hasBase, notes) {
   const before = hasBase ? readShots(join(out, 'shots', 'before')) : new Map()
   const after = readShots(join(out, 'shots', 'after'))
@@ -319,21 +360,22 @@ async function writeReport(out, hasBase, notes) {
   const browser = await launchBrowser()
   const page = await browser.newPage()
   const entries = []
-  const keys = [...new Set([...before.keys(), ...after.keys()])].toSorted((x, y) =>
-    x < y ? -1 : x > y ? 1 : 0,
+  // By when each was shot, which is the tour's order within a set's scene.
+  const time = (key) => (after.get(key) ?? before.get(key)).time
+  const keys = [...new Set([...before.keys(), ...after.keys()])].toSorted(
+    (x, y) => time(x) - time(y),
   )
   for (const key of keys) {
     const b = before.get(key)
     const a = after.get(key)
     const { set, scene, name } = a ?? b
+    // A scene never shot here, by a filtered run, is not gone.
+    if (!a && !existsSync(join(out, 'shots', 'after', set, scene))) continue
     const read = (shot) => (shot?.png ? readFileSync(shot.png).toString('base64') : null)
     const cmp = await page.evaluate(compareInPage, { before: read(b), after: read(a) })
-    let status
-    if (a?.failed) status = 'failed'
-    else if (!hasBase) status = 'shot'
-    else if (!b?.png) status = 'new'
-    else if (!a?.png) status = 'gone'
-    else status = (cmp.ratio ?? 0) > 0 ? 'changed' : 'same'
+    // A failure only the base has is its scene's: its shots are missing, not new here.
+    const failed = a?.failed ?? (!a && b.failed ? `On the base: ${b.failed}` : null)
+    const status = failed ? 'failed' : hasBase ? statusOf(b, a, cmp.ratio) : 'shot'
     const stem = `${set}--${scene}--${name}`
     const img = {}
     for (const kind of ['before', 'after', 'diff']) {
@@ -348,7 +390,7 @@ async function writeReport(out, hasBase, notes) {
       status,
       ratio: cmp.ratio,
       img,
-      failed: a?.failed ?? null,
+      failed,
       baseFailed: b?.failed ?? null,
       note:
         status === 'changed' || status === 'new'
@@ -360,8 +402,20 @@ async function writeReport(out, hasBase, notes) {
   await browser.close()
   const template = readFileSync(join(ROOT, 'e2e/ui-review/report.html'), 'utf8')
   const data = JSON.stringify({ hasBase, entries }).replace(/</g, '\\u003c')
-  writeFileSync(join(reportDir, 'index.html'), template.replace('__UI_REVIEW_DATA__', data))
+  writeFileSync(
+    join(reportDir, 'index.html'),
+    template.replace('__UI_REVIEW_DATA__', () => data),
+  )
   return entries
+}
+
+function readIfThere(file) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (err) {
+    if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') return null
+    throw err
+  }
 }
 
 async function main() {
@@ -371,10 +425,18 @@ async function main() {
   if (!opts.reportOnly) {
     mkdirSync(out, { recursive: true })
     if (opts.base !== null) {
-      rmSync(join(out, 'shots', 'before'), { recursive: true, force: true })
+      const shots = join(out, 'shots', 'before')
+      const stamp = join(out, 'shots', 'before-ref.txt')
+      const commit = refCommit(opts.base)
+      // A filtered run keeps this checkout's other shots, which need a base of the
+      // same commit too: the one already shot, or else a whole new one.
+      const kept = readIfThere(stamp) === commit
+      const whole = !kept && existsSync(join(out, 'shots', 'after'))
+      rmSync(stamp, { force: true })
       console.log(`ui-review: building ${String(opts.base)}`)
       buildRef(opts.base, join(out, 'build', 'before'))
-      await tour(join(out, 'build', 'before'), join(out, 'shots', 'before'), opts.playwright)
+      await tour(join(out, 'build', 'before'), shots, whole ? [] : opts.playwright)
+      writeFileSync(stamp, commit)
     }
     console.log('ui-review: building this checkout')
     build(ROOT, join(out, 'build', 'after'))
@@ -388,11 +450,14 @@ async function main() {
     `ui-review: ${entries.length} shots — ${count('changed')} changed, ${count('new')} new, ` +
       `${count('gone')} gone, ${count('failed')} failed, ${count('same')} same`,
   )
+  for (const e of entries.filter((x) => x.status === 'gone')) {
+    console.log(`  gone: ${e.set}/${e.scene}/${e.name}`)
+  }
   for (const e of entries.filter((x) => x.status === 'failed')) {
     console.log(`  failed: ${e.set}/${e.scene}/${e.name}: ${e.failed.split('\n')[0]}`)
   }
   console.log(`ui-review: report at ${join(out, 'report', 'index.html')}`)
-  process.exitCode = status
+  process.exitCode = status || (count('failed') > 0 ? 1 : 0)
 }
 
 await main()

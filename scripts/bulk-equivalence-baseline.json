@@ -356,13 +356,19 @@
     "fn": "src-tauri/src/commands/properties.rs::set_todo_state_batch",
     "kind": "mutating",
     "status": "wrapper",
-    "reason": "IPC shim over set_todo_state_batch_inner"
+    "reason": "IPC shim over set_todo_state_batch_reporting_inner"
   },
   {
     "fn": "src-tauri/src/commands/properties.rs::set_todo_state_batch_inner",
     "kind": "mutating",
+    "status": "wrapper",
+    "reason": "Shim over set_todo_state_batch_reporting_inner that drops its count of repeating tasks"
+  },
+  {
+    "fn": "src-tauri/src/commands/properties.rs::set_todo_state_batch_reporting_inner",
+    "kind": "mutating",
     "status": "exception",
-    "reason": "DELIBERATELY NOT EQUIVALENT to set_todo_state_inner: the batch path skips the recurrence advance, so a `repeat` carrier marked DONE in bulk never rolls forward and warn_if_batch_skips_recurrence says so. That remains the product decision, and equality is still the wrong invariant to encode. The created_at/completed_at transitions are NO LONGER part of the divergence: since #5074 the loop runs write_todo_timestamp_transitions_in_tx per block, on the prev todo_state the one membership query already carries, because DonePanel selects on completed_at and the agenda excludes DONE in SQL \u2014 a batch that skipped the stamp dropped the blocks out of both surfaces at once"
+    "reason": "DELIBERATELY NOT EQUIVALENT to set_todo_state_inner: the batch path skips the recurrence advance, so a `repeat` carrier marked DONE in bulk never rolls forward and warn_if_batch_skips_recurrence says so. That remains the product decision, and equality is still the wrong invariant to encode. The created_at/completed_at transitions are NO LONGER part of the divergence: since #5074 the loop runs write_todo_timestamp_transitions_in_tx per block, on the prev todo_state the one membership query already carries, because DonePanel selects on completed_at and the agenda excludes DONE in SQL \u2014 a batch that skipped the stamp dropped the blocks out of both surfaces at once. Cancelling is equivalent: both end the series through end_series_in_tx (repeat_cancel_tests.rs drives each path)"
   },
   {
     "fn": "src-tauri/src/commands/properties.rs::validate_set_property_batch_input",

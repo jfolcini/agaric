@@ -101,7 +101,8 @@ export function readFlushSeq(blockId: string): number | undefined {
  * fit its definition, or whose write fails, stays literal so nothing typed is
  * lost, and all such lines share one toast. A run superseded during its IPCs
  * (`mySeq`) skips `edit()`; the written properties stand. The `set_property`
- * refs seed the undo stack under `rootParentId` (`null` skips that).
+ * refs seed the undo stack under `rootParentId` (`null` skips that). A task state
+ * typed on a repeating task reloads `pageStore`, as its checkbox does.
  */
 export async function commitInlineProperties(opts: {
   blockId: string
@@ -109,9 +110,11 @@ export async function commitInlineProperties(opts: {
   inlineProps: InlinePropertyLine[]
   mySeq: number
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
+  pageStore?: PageBlockStoreLike | undefined
   rootParentId: string | null
 }): Promise<boolean> {
-  const { blockId, content, inlineProps, mySeq, edit, rootParentId } = opts
+  const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId } = opts
+  let typedState: string | null = null
   const strippedLines = new Set<number>()
   const opRefs: OpRef[] = []
   const keptAsText: string[] = []
@@ -136,7 +139,7 @@ export async function commitInlineProperties(opts: {
       // A task state goes through `setTodoState`, which says when a repeat needs a date.
       const resp =
         key === 'todo_state'
-          ? await setTodoState(blockId, prop.value)
+          ? await setTodoState(blockId, prop.value, { ask: false })
           : unwrap(
               await commands.setProperty(params.blockId, params.key, {
                 value_text: params.valueText ?? null,
@@ -148,6 +151,7 @@ export async function commitInlineProperties(opts: {
               }),
             )
       if (resp?.op_refs) opRefs.push(...resp.op_refs)
+      if (key === 'todo_state') typedState = prop.value
       strippedLines.add(prop.lineIndex)
     } catch (err: unknown) {
       keptAsText.push(`${prop.key}:: ${prop.value}`)
@@ -178,6 +182,7 @@ export async function commitInlineProperties(opts: {
     logger.warn('BlockTree', 'content edit rejected after inline property commit', { blockId }, err)
     return false as const
   })
+  if (pageStore) await reloadIfRepeating(blockId, typedState, pageStore)
   return ok !== false
 }
 
@@ -211,7 +216,7 @@ export async function commitCheckboxState(opts: {
   const { blockId, content, cleanContent, todoState, mySeq, edit, pageStore, rootParentId } = opts
   const wasTask = (pageStore?.getState().blocksById?.get(blockId)?.todo_state ?? null) !== null
   try {
-    const echo = await setTodoState(blockId, todoState)
+    const echo = await setTodoState(blockId, todoState, { ask: false })
     const cleared = wasTask ? [] : await clearListStyles([blockId])
     if (readFlushSeq(blockId) !== mySeq) return true
     const settledState = typeof echo.todo_state === 'string' ? echo.todo_state : todoState
@@ -232,7 +237,7 @@ export async function commitCheckboxState(opts: {
       )
       return false as const
     })
-    if (todoState === 'DONE' && pageStore) await reloadIfRepeating(blockId, pageStore)
+    if (pageStore) await reloadIfRepeating(blockId, todoState, pageStore)
     return ok !== false
   } catch (err: unknown) {
     if (readFlushSeq(blockId) !== mySeq) {

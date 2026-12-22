@@ -91,6 +91,16 @@ export const block: Record<string, string> = {
   'repeat.everyYears_other': 'cada {{count}} años',
   'repeat.needsDate':
     'No hay siguiente repetición: la repetición necesita una fecha de vencimiento o programada.',
+  'repeat.batchSkipped_one':
+    '{{count}} tarea que se repite se ha completado sin crear la siguiente. Solo se crea al completar una tarea por separado.',
+  'repeat.batchSkipped_other':
+    '{{count}} tareas que se repiten se han completado sin crear la siguiente. Solo se crea al completar una tarea por separado.',
+  'repeat.cancelTitle': 'Cancelar una tarea que se repite',
+  'repeat.cancelDescription':
+    '¿Terminar la serie, u omitir solo esta vez y crear la siguiente? Si la siguiente ya existe, terminar la serie la mueve a la papelera.',
+  'repeat.cancelKeep': 'Mantener la tarea',
+  'repeat.cancelEndSeries': 'Terminar la serie',
+  'repeat.cancelSkip': 'Omitir esta vez',
   'callout.info': 'Información',
   'callout.warning': 'Advertencia',
   'callout.tip': 'Consejo',
