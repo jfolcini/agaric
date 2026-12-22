@@ -126,24 +126,32 @@ test('a right-click on a list row’s checkbox opens the state menu alone @journ
   expect(await stateOf(page, id)).toBe('DOING')
 })
 
-test('keeping a repeating task gives the focus back to its checkbox @editor', async ({ page }) => {
-  await waitForBoot(page)
-  const [task] = (await seedSearchBlocks(page, [
-    { content: TASK, todo: 'TODO', props: { repeat: '+1d' } },
-  ])) as [string]
-  await openPage(page, 'Projects')
-  const marker = blockRow(page, task).getByTestId('task-marker')
-  await marker.focus()
-  await page.keyboard.press('Shift+F10')
-  await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).press('Enter')
-  const question = page.getByTestId('repeat-cancel-dialog')
-  await expect(question).toBeVisible()
-  await page.keyboard.press('Escape')
+for (const [form, width] of [
+  ['popover', 1280],
+  ['sheet', 700],
+] as const) {
+  test(`keeping a repeating task gives the focus back to its checkbox, from the ${form} @editor`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const [task] = (await seedSearchBlocks(page, [
+      { content: TASK, todo: 'TODO', props: { repeat: '+1d' } },
+    ])) as [string]
+    await openPage(page, 'Projects')
+    await page.setViewportSize({ width, height: 800 })
+    const marker = blockRow(page, task).getByTestId('task-marker')
+    await marker.focus()
+    await page.keyboard.press('Shift+F10')
+    await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).press('Enter')
+    const question = page.getByTestId('repeat-cancel-dialog')
+    await expect(question).toBeVisible()
+    await page.keyboard.press('Escape')
 
-  await expect(question).toHaveCount(0)
-  await expect(marker).toBeFocused()
-  expect(await stateOf(page, task)).toBe('TODO')
-})
+    await expect(question).toHaveCount(0)
+    await expect(marker).toBeFocused()
+    expect(await stateOf(page, task)).toBe('TODO')
+  })
+}
 
 test.describe('by touch @editor @mobile', () => {
   test.use({

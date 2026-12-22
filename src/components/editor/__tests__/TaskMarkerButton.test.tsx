@@ -91,8 +91,8 @@ describe('the state menu', () => {
     // A repeating task asks from here, and the answer gives the focus back to what has it.
     onSetTodo.mockImplementation(() => expect(screen.getByTestId('task-marker')).toHaveFocus())
     await userEvent.setup().click(state('CANCELLED'))
+    await vi.waitFor(() => expect(onSetTodo).toHaveReturned())
     expect(onSetTodo).toHaveBeenCalledExactlyOnceWith('B1', 'CANCELLED')
-    expect(onSetTodo).toHaveReturned()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(row.onClick).not.toHaveBeenCalled()
   })
@@ -116,6 +116,7 @@ describe('the state menu', () => {
     await menu()
     await userEvent.setup().click(state('TODO'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByTestId('task-marker')).toHaveFocus())
     expect(onSetTodo).not.toHaveBeenCalled()
   })
 

@@ -9,7 +9,7 @@
 - The menu renders inside its row in the React tree, so its clicks, keys and touches would reach the row: a list row would open its page. One wrapper stops them for the popover and the sheet. On touch Radix closes a sheet from a click at the document, which the wrapper also stops, so the wrapper closes the menu on any click.
 - The hold prevents the `pointerdown`: that is what a list row's hold menu checks before it starts. It does not stop its propagation, as Radix's outside-press check needs the event at the document.
 - The first version kept the checkbox's `touchstart` from the row, whose swipe then measured a slide from where an earlier touch on it began: a hold that drifted 20 px deleted the block (the reviewer found it). The row now leaves only its hold and drag to the checkbox, as it does for a `((ref))` chip on a phone, so a slide from the checkbox still indents.
-- Focus goes back to what had it, which is the editor when the menu opened over the block being edited.
+- Focus goes back to what had it, which is the editor when the menu opened over the block being edited. The picked state is written only after that: a repeating task's question gives the focus back to what has it as the question opens, and a sheet does not let the focus go before it closes.
 
 **Red first:** `just falsify <file> <old> <new> -- npx vitest run <test>`, one break at a time.
 
@@ -21,7 +21,7 @@
 | the menu closed on any click; its clicks kept from the row | sets the picked state and closes…; is a bottom sheet on a phone… |
 | its keys kept from the row | opens on Shift+F10 and on the Menu key… |
 | its presses, slides and right-clicks kept from the row | keeps a press, a slide and a right-click in it from the row… |
-| the focus given back before the pick | sets the picked state and closes…; keeping a repeating task gives the focus back… in `task-state-menu.spec.ts` |
+| the pick written at the click, not once the menu gave the focus back | sets the picked state and closes…; keeping a repeating task gives the focus back… in `task-state-menu.spec.ts`, from the popover and the sheet |
 | the focus given back | the two key tests; gives the focus back to the field that had it… |
 | the pick of the current state skipped | writes nothing when the current state is picked |
 | the row's hold or lift left on the checkbox | a hold on the checkbox neither opens the row's menu… in `SortableBlock.test.tsx` |

@@ -108,16 +108,16 @@ function TaskStateMenu({
   const phoneLayout = usePhoneLayout()
   // The editor, when the menu opened over the block being edited.
   const [focusedBefore] = useState(() => document.activeElement)
-  const giveFocusBack = () => {
-    const back = focusedBefore === document.body ? buttonRef.current : focusedBefore
-    if (back instanceof HTMLElement) back.focus()
-  }
+  const picked = useRef<TodoState | null>(null)
   const label = t('block.taskStateMenu')
   const content = {
     'data-editor-portal': '',
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault()
-      giveFocusBack()
+      const back = focusedBefore === document.body ? buttonRef.current : focusedBefore
+      if (back instanceof HTMLElement) back.focus()
+      // Only now: the question a repeating task asks gives the focus back to what has it as it opens.
+      if (picked.current !== null) onPick(picked.current)
     },
   }
   const onOpenChange = (open: boolean) => {
@@ -131,10 +131,7 @@ function TaskStateMenu({
             active={state === todoState}
             aria-current={state === todoState ? 'true' : undefined}
             onClick={() => {
-              if (state === todoState) return
-              // The question a repeating task asks gives the focus back to what has it now.
-              giveFocusBack()
-              onPick(state)
+              if (state !== todoState) picked.current = state
             }}
           >
             <TaskCheckbox state={state} />
