@@ -169,7 +169,7 @@ export function persistUnmount(
       // re-save (`useDraftAutosave` discardDraftFor) — so boot-time
       // `flush_all_drafts` recovers the full typed text. Best-effort with the
       // standard pool_busy retry.
-      void retryOnPoolBusy(() => commands.saveDraft(prevId, changed, base).then(unwrap)).catch(
+      void retryOnPoolBusy(() => commands.saveDraft(prevId, changed, null).then(unwrap)).catch(
         (err: unknown) => {
           logger.warn(
             'EditableBlock',
@@ -306,7 +306,7 @@ function EditableBlockInner({
   // `persistUnmount`'s checkbox branch needs the store API itself (not just a
   // `.getState()` snapshot) for its optimistic `todo_state` write.
   const pageStoreApi = usePageBlockStoreApi()
-  const { edit, splitBlock: split, rootParentId } = pageStoreApi.getState()
+  const { edit, editInFlight, splitBlock: split, rootParentId } = pageStoreApi.getState()
   const splitBlock = oneBlock ? edit : split
   const prioritySelector = useCallback(
     (s: PageBlockState) => s.blocksById.get(blockId)?.priority ?? null,
@@ -350,6 +350,7 @@ function EditableBlockInner({
   const { discardDraft, onContentChange } = useDraftAutosave(
     isFocused ? blockId : null,
     rovingEditorRef,
+    editInFlight,
   )
 
   // Commit content to the op log on a short idle debounce (in addition

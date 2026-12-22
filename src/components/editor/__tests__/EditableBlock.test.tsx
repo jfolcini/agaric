@@ -179,9 +179,11 @@ vi.mock('@/stores/blocks', () => ({
 }))
 
 // Mock per-page block store — capture calls to edit, splitBlock
+const mockEditInFlight = vi.fn((_blockId: string) => false)
 const _mockPageStore = {
   edit: mockEdit,
   splitBlock: mockSplitBlock,
+  editInFlight: mockEditInFlight,
   blocks: [] as Array<{ id: string; priority?: string | null; todo_state?: string | null }>,
   // G — `EditableBlock`'s priority selector reads from `blocksById`.
   // Provide an empty Map so `selector(s).priority` is `undefined`, matching
@@ -1067,7 +1069,7 @@ describe('EditableBlock', () => {
       })
       // Failed save → the row is re-seeded with the full live markdown, not
       // deleted.
-      expect(mockSaveDraft).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', 'existing content')
+      expect(mockSaveDraft).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', null)
       expect(mockDeleteDraft).not.toHaveBeenCalled()
     })
 
@@ -1808,6 +1810,30 @@ describe('EditableBlock', () => {
 
       // saveDraft should have been called with the edited content
       expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content', 'existing content')
+    })
+
+    it('saves the draft with no base while the page store has an edit of the block unanswered', async () => {
+      let onUpdate: (() => void) | null = null
+      const roving = makeRovingEditor({
+        activeBlockId: 'B1',
+        getMarkdown: vi.fn(() => 'typed content'),
+        setOnUpdate: vi.fn((cb: (() => void) | null) => {
+          onUpdate = cb
+        }),
+      })
+      mockEditInFlight.mockImplementationOnce((id) => id === 'B1')
+      render(
+        <EditableBlock blockId="B1" content="original" isFocused rovingEditor={roving as never} />,
+      )
+
+      await act(async () => {
+        onUpdate?.()
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(2000)
+      })
+
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content', null)
     })
 
     it('calls deleteDraft on blur after successful save', () => {

@@ -167,6 +167,7 @@ export function createReducers({
   | 'createBelow'
   | 'edit'
   | 'whenEditsSettle'
+  | 'editInFlight'
   | 'remove'
   | 'removeMany'
   | 'splitBlock'
@@ -376,6 +377,8 @@ export function createReducers({
         if (!editsInFlight.has(blockId)) settled()
         else editsSettled.set(blockId, [...(editsSettled.get(blockId) ?? []), settled])
       }),
+
+    editInFlight: (blockId: string) => editsInFlight.has(blockId),
 
     remove: async (blockId: string, options?: DeleteBlockOptions) => {
       // Before the splice too: the create's reconcile would find the row gone

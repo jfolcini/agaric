@@ -99,10 +99,15 @@ function makeEditor(
 }
 
 /** Render the hook against a mock editor ref; `blockId` is reroutable via rerender. */
-function renderAutosave(ref: RefObject<RovingEditorHandle>, blockId: string | null = 'BLOCK_1') {
-  return renderHook((props: { blockId: string | null }) => useDraftAutosave(props.blockId, ref), {
-    initialProps: { blockId },
-  })
+function renderAutosave(
+  ref: RefObject<RovingEditorHandle>,
+  blockId: string | null = 'BLOCK_1',
+  editInFlight: (blockId: string) => boolean = () => false,
+) {
+  return renderHook(
+    (props: { blockId: string | null }) => useDraftAutosave(props.blockId, ref, editInFlight),
+    { initialProps: { blockId } },
+  )
 }
 
 /**
@@ -805,16 +810,15 @@ describe('useDraftAutosave', () => {
       mockedSaveDraft.mockClear()
 
       act(() => {
-        result.current.discardDraft(Promise.resolve(false), 'typed paragraph', 'typed')
+        result.current.discardDraft(Promise.resolve(false), 'typed paragraph')
       })
       await flushMicrotasks()
 
       // Failed save: the draft row is the last surviving copy — it must NOT be
-      // deleted, and the exact failed content is re-saved with the base the
-      // save was sent with.
+      // deleted, and the exact failed content is re-saved, with no base.
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', 'typed')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', null)
     })
 
     it('treats a rejected save outcome as failure (keeps the row)', async () => {
@@ -919,6 +923,41 @@ describe('useDraftAutosave', () => {
 
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
       expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world', '')
+    })
+
+    // The stored text is still `a` while the commit of `a b` is unanswered:
+    // replayed from `a` over the committed `a b`, `a b c` becomes `a b b c`.
+    it('saves no base while an edit of the block is unanswered', async () => {
+      const inFlight = new Set(['BLOCK_1'])
+      const { ref, state } = makeEditor({ markdown: 'a b', storedMarkdown: 'a' })
+      const { result, unmount } = renderAutosave(ref, 'BLOCK_1', (id) => inFlight.has(id))
+      state.markdown = 'a b c'
+
+      act(() => {
+        result.current.onContentChange()
+        vi.advanceTimersByTime(2000)
+      })
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a b c', null)
+
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'))
+      })
+      expect(mockedSaveDraft).toHaveBeenCalledTimes(2)
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a b c', null)
+
+      unmount()
+      await flushMicrotasks()
+      expect(mockedSaveDraft).toHaveBeenCalledTimes(3)
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a b c', null)
+
+      // Answered: the stored text is the base again.
+      inFlight.clear()
+      renderAutosave(ref, 'BLOCK_1', (id) => inFlight.has(id))
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'))
+      })
+      expect(mockedSaveDraft).toHaveBeenCalledTimes(4)
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a b c', 'a')
     })
 
     it('does not save empty content on hidden', () => {

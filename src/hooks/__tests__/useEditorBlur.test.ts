@@ -1587,7 +1587,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'updated text', 'existing content')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'updated text')
     })
 
     it('forwards the Step 3 early-persist outcome on the #1062 skip path', () => {
@@ -1621,7 +1621,7 @@ describe('useEditorBlur', () => {
       })
 
       expect(mockEdit).toHaveBeenCalledTimes(1)
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'typed text', '')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'typed text')
     })
 
     it('forwards the splitBlock outcome on the split path', () => {
@@ -1652,11 +1652,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(
-        splitOutcome,
-        'line1\nline2',
-        'existing content',
-      )
+      expect(mockDiscardDraft).toHaveBeenCalledWith(splitOutcome, 'line1\nline2')
     })
 
     it('passes no outcome when content is unchanged (stale-draft cleanup stays eager)', () => {
@@ -1682,7 +1678,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined, undefined, 'existing content')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined, undefined)
     })
 
     /**
@@ -1701,9 +1697,11 @@ describe('useEditorBlur', () => {
       })
 
       const { result } = renderHook(() => {
-        const { discardDraft } = useDraftAutosave('B1', {
-          current: roving,
-        } as unknown as Parameters<typeof useDraftAutosave>[1])
+        const { discardDraft } = useDraftAutosave(
+          'B1',
+          { current: roving } as unknown as Parameters<typeof useDraftAutosave>[1],
+          () => false,
+        )
         return useEditorBlur({
           rovingEditor: roving,
           blockId: 'B1',
@@ -1723,7 +1721,7 @@ describe('useEditorBlur', () => {
       // survive the failed save, and the failed content is re-saved so the
       // row exists even when no 2s debounce tick ever landed.
       expect(mockDeleteDraft).not.toHaveBeenCalled()
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph', 'existing content')
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph', null)
     })
 
     it('edit resolving true deletes the draft row (integration)', async () => {
@@ -1735,9 +1733,11 @@ describe('useEditorBlur', () => {
       })
 
       const { result } = renderHook(() => {
-        const { discardDraft } = useDraftAutosave('B1', {
-          current: roving,
-        } as unknown as Parameters<typeof useDraftAutosave>[1])
+        const { discardDraft } = useDraftAutosave(
+          'B1',
+          { current: roving } as unknown as Parameters<typeof useDraftAutosave>[1],
+          () => false,
+        )
         return useEditorBlur({
           rovingEditor: roving,
           blockId: 'B1',
