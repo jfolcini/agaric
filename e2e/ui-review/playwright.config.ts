@@ -5,8 +5,8 @@ import { chromium, defineConfig } from '@playwright/test'
 
 /**
  * The UI review tour (`ui-review.tour.ts`): every view and state, shot on a
- * phone and a desktop in light and dark. `scripts/ui-review.mjs` (`just
- * ui-review`) builds and serves the app, points `UI_REVIEW_URL` at it and names
+ * phone and a desktop, in light and dark where dark can differ.
+ * `scripts/ui-review.mjs` (`just ui-review`) builds and serves the app, points `UI_REVIEW_URL` at it and names
  * the shot folder in `UI_REVIEW_OUT`. It asserts nothing, and the e2e suite and
  * CI do not run it: its `*.tour.ts` name matches no `testMatch` of theirs.
  */
