@@ -145,8 +145,8 @@ export interface PageSlashCommandsOptions {
     UseBlockDatePickerReturn,
     'datePickerCursorPos' | 'openDatePickerFor' | 'setDatePickerOpen'
   >
-  /** Open block mode's property drawer on a block. */
-  openPropertyDrawer: (id: string) => void
+  /** Open block mode's property drawer on a block, with `key`'s field ready when one is named. */
+  openPropertyDrawer: (id: string, key?: string) => void
   /** Write the query block mode's builder saved for a block; resolves whether it did. */
   saveQuery: (id: string, expression: string) => Promise<boolean>
   /** Attach files to a block once a save has created it, as block mode's `/attach` does. */

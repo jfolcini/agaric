@@ -152,7 +152,7 @@ Tabs, recent pages, active view, journal date, journal mode, journal template, s
 
 ### What's not per-space
 
-Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-partitioned by design), keyboard customisations, theme, sidebar width, link preview cache.
+Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-partitioned by design), keyboard customisations, theme, sidebar width and whether it is collapsed, link preview cache.
 
 ### Preferences registry (device scope, not synced)
 

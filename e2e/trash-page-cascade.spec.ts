@@ -94,6 +94,7 @@ test.describe('Trash: a deleted page’s tree, restored or purged (#5737) @pages
     await expect(trashRow(page, 'Cascade page').getByTestId('trash-descendant-badge')).toHaveText(
       '+3 blocks',
     )
+    await expect(page.getByText('Trash deletes items for good after 90 days.')).toBeVisible()
 
     await trashRow(page, 'Cascade page').getByTestId('trash-restore-btn').click()
     await expect(trashRow(page, 'Cascade page')).toHaveCount(0)

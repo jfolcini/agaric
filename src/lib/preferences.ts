@@ -903,6 +903,19 @@ const SIDEBAR_WIDTH_PREFERENCE: PreferenceDefinition<number> = {
 }
 
 /**
+ * `agaric:sidebarOpen` — whether the desktop sidebar is expanded rather than
+ * folded to its icon rail (`src/components/ui/sidebar/use-sidebar-state.ts`).
+ */
+const SIDEBAR_OPEN_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'agaric:sidebarOpen',
+  scope: 'device',
+  version: 1,
+  defaultValue: true,
+  parse: (raw) => raw !== 'false',
+  serialize: jsonSerialize<boolean>,
+}
+
+/**
  * Animation-speed choices for the global motion knob
  * (`src/hooks/useMotionPreference.ts`, surfaced in AppearanceTab).
  *
@@ -1620,6 +1633,7 @@ export const PREFERENCES = {
   savedQueryViews: SAVED_QUERY_VIEWS_PREFERENCE,
   quickCaptureShortcut: QUICK_CAPTURE_SHORTCUT_PREFERENCE,
   sidebarWidth: SIDEBAR_WIDTH_PREFERENCE,
+  sidebarOpen: SIDEBAR_OPEN_PREFERENCE,
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,

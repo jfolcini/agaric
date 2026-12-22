@@ -17,12 +17,22 @@ export interface BlockPropertyDrawerSheetProps {
   open: boolean
   /** Called when the sheet requests to open or close. */
   onOpenChange: (open: boolean) => void
+  /** The property whose field to open on. */
+  focusKey?: string | undefined
 }
 
 export function BlockPropertyDrawerSheet({
   blockId,
   open,
   onOpenChange,
+  focusKey,
 }: BlockPropertyDrawerSheetProps): React.ReactElement {
-  return <BlockPropertyDrawer blockId={blockId} open={open} onOpenChange={onOpenChange} />
+  return (
+    <BlockPropertyDrawer
+      blockId={blockId}
+      open={open}
+      onOpenChange={onOpenChange}
+      focusKey={focusKey}
+    />
+  )
 }

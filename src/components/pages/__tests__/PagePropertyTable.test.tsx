@@ -30,6 +30,7 @@ import {
   recordBlockPropertyChange,
 } from '@/lib/block-property-events'
 import { getTodayString } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { opLog, properties, spacePropertyDefs, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -322,6 +323,24 @@ describe('PagePropertyTable property display', () => {
       expect(input.type).toBe('text')
       expect(input.value).toBe('Alice')
     })
+  })
+
+  it('leaves out the keys the app keeps for itself', async () => {
+    stubInvoke({
+      get_properties: () => [
+        makeProp('bookmark', { value_num: 1 }),
+        makeProp('rating', { value_num: 5 }),
+      ],
+      list_property_defs: () => defsPage([]),
+    })
+    render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
+
+    expect(
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'rating' })),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'bookmark' })),
+    ).not.toBeInTheDocument()
   })
 
   it('number property renders as number input', async () => {
@@ -970,11 +989,18 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
       expect(screen.getByText('Weight')).toBeInTheDocument()
     })
 
+    const logged = vi.spyOn(logger, 'error')
     await user.click(screen.getByText('Weight'))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.addFailed'))
     })
+    expect(logged).toHaveBeenCalledWith(
+      'PagePropertyTable',
+      expect.any(String),
+      { pageId: 'PAGE_1', key: 'weight' },
+      expect.any(Error),
+    )
   })
 
   it('get_properties rejection during handleAddFromDef shows addFailed toast', async () => {
@@ -1870,6 +1896,28 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     // `assertValidSetPropertyValue` rejects (mirroring the backend).
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
     expect(mockedToastError).not.toHaveBeenCalled()
+  })
+
+  it('keeps the value of a key the page holds when its name is created again', async () => {
+    const user = userEvent.setup()
+    await dispatch('create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'mileage',
+      valueType: 'number',
+      options: null,
+      multiple: null,
+      description: null,
+    })
+    await dispatch('set_property', { blockId: PAGE_ID, key: 'mileage', value: { value_num: 42 } })
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+
+    await createTextDef(user, 'mileage')
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText(t('pageProperty.searchLabel'))).not.toBeInTheDocument(),
+    )
+    expect(properties.get(PAGE_ID)?.get('mileage')?.['value_num']).toBe(42)
   })
 
   it('persists a non-empty draft save after create-def, persisting both the def and the value', async () => {

@@ -20,6 +20,7 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GatedImage } from '@/components/rendering/GatedImage'
+import { OpenImageButton } from '@/components/rendering/OpenImageButton'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { imageCollapseKey, PREFERENCES, usePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -49,9 +50,7 @@ export interface CollapsibleImageProps {
   alt: string
   /** Display width in px; forwarded to `GatedImage`. */
   width?: number | null
-  /** Extra classes for the real `<img>`; forwarded to `GatedImage`. */
-  imgClassName?: string
-  /** Forwarded to `GatedImage`, so it is gone while the image is collapsed. */
+  /** Drawn on the picture's corner, so it is gone while the image is collapsed. */
   resizeHandle?: React.ReactNode
 }
 
@@ -59,7 +58,6 @@ export function CollapsibleImage({
   src,
   alt,
   width = null,
-  imgClassName,
   resizeHandle,
 }: CollapsibleImageProps): React.ReactElement {
   const { t } = useTranslation()
@@ -140,8 +138,14 @@ export function CollapsibleImage({
           src={src}
           alt={alt}
           width={width}
-          resizeHandle={resizeHandle}
-          {...(imgClassName === undefined ? {} : { imgClassName })}
+          // `block` drops the inline baseline gap, so the overlay sits on the corners.
+          imgClassName="image-rendered block max-w-full"
+          renderOverlay={(imgSrc) => (
+            <>
+              <OpenImageButton src={imgSrc} label={label} />
+              {resizeHandle}
+            </>
+          )}
         />
       )}
     </span>

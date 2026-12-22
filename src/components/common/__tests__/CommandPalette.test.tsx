@@ -30,7 +30,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
 import type React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
@@ -42,7 +42,8 @@ import { setActiveEditor } from '@/editor/active-editor'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
@@ -1482,7 +1483,7 @@ describe('CommandPalette — commands mode', () => {
     })
   })
 
-  it('renders all 17 commands with navigate / action group containers (#2942)', async () => {
+  it('renders the commands with navigate / action group containers (#2942)', async () => {
     render(<CommandPalette />)
     openPalette()
     fireEvent.click(screen.getByTestId('palette-mode-chip'))
@@ -1492,8 +1493,10 @@ describe('CommandPalette — commands mode', () => {
     expect(screen.getByTestId('palette-commands-action')).toBeInTheDocument()
     for (const id of [
       // navigate — one per NAV_ITEMS destination except `search` (see
-      // `search-everywhere` below), plus `go-status` (a Settings tab).
+      // `search-everywhere` below), plus `go-agenda` (a Journal mode) and
+      // `go-status` (a Settings tab).
       'go-journal',
+      'go-agenda',
       'go-pages',
       'go-tags',
       'go-graph',
@@ -2296,6 +2299,10 @@ describe('CommandPalette —  regressions', () => {
     // `go-settings` is the only command whose label contains "set"
     // (case-insensitive). It must render.
     expect(screen.getByTestId('palette-cmd-go-settings')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'tra' } })
+    expect(screen.getByTestId('palette-cmd-go-trash')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-cmd-go-settings')).toBeNull()
   })
 
   it('Backspace on empty input in commands mode returns to search mode', async () => {
@@ -2557,6 +2564,51 @@ describe('CommandPalette — Create page when nothing matches', () => {
     expect(opened).toEqual(['Roadmap 2027'])
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
+
+  const commandIds = () =>
+    screen.queryAllByTestId(/^palette-cmd-(?!shortcut-)/).map((row) => row.dataset['testid'])
+
+  it.each([
+    ['trash', ['go-trash']],
+    ['open TRASH', ['go-trash']],
+    ['agen', ['go-agenda']],
+  ])('lists the views %j names above Create page', async (query, ids) => {
+    await typeQuery(query)
+    expect(commandIds()).toEqual(ids.map((id) => `palette-cmd-${id}`))
+    const rows = screen.getAllByRole('option')
+    expect(rows[0]).toHaveAttribute('data-testid', `palette-cmd-${ids[0]}`)
+    expect(rows[1]).toHaveAttribute('data-testid', 'palette-create-page')
+    await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+    expect(await axe(screen.getByTestId('command-palette'))).toHaveNoViolations()
+  })
+
+  it.each([
+    ['fr', 'historique', 'go-history'],
+    ['fr', "l'agenda", 'go-agenda'],
+    ['de', 'zustand', 'go-status'],
+  ] as const)(
+    'finds, in %s, the word %j after an apostrophe or a hyphen',
+    async (language, query, id) => {
+      await loadLocale(language)
+      await i18n.changeLanguage(language)
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en')
+      })
+      await typeQuery(query)
+      expect(commandIds()).toEqual([`palette-cmd-${id}`])
+    },
+  )
+
+  // "pen" is inside "Open", "back" is "Go back", "theme" an action: Enter must not run one.
+  it.each(['Roadmap', 'pen', 'back', 'theme'])(
+    'offers only Create page for %j, which names no view',
+    async (query) => {
+      await typeQuery(query)
+      expect(commandIds()).toEqual([])
+      expect(screen.queryByTestId('palette-commands-empty')).toBeNull()
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-testid', 'palette-create-page')
+    },
+  )
 
   it('offers no Create page while the query matches something', async () => {
     mockedSearchBlocksPartitioned.mockResolvedValue(

@@ -497,6 +497,7 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navegar',
   'palette.cmdGroupAction': 'Ações',
   'palette.cmdGoJournal': 'Abrir a visualização do diário',
+  'palette.cmdGoAgenda': 'Abrir a agenda',
   'palette.cmdGoPages': 'Abrir a visualização de páginas',
   'palette.cmdGoTags': 'Abrir a visualização de etiquetas',
   'palette.cmdGoGraph': 'Abrir a visualização do grafo',

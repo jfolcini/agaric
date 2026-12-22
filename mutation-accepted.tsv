@@ -77,6 +77,10 @@ frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	30	1	this.id = blockIdOf(node) ?? ''
 # page-tasks: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	7	1	name: 'pageTaskKeys',
+# page-tasks: `true`, `>=` and the array: a block with no attachments has none for the ids to leave out, so the test only saves reading its text; the `false` and `<=` arms share these keys and are killed by 'a picture in the text has no copy under it, until the text no longer draws it'
+frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+frontend	src/editor/page-mode/page-tasks.ts	EqualityOperator	15	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+frontend	src/editor/page-mode/page-tasks.ts	ArrayDeclaration	82	1	inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
 frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',
 # #5962 page-save: `start <= shorter` steps past `shorter` only when both texts end there, equal, and losesText is false either way; the `>=` variant shares this key and is killed
 # agenda-filters unionRanges: at a tie between two equal dates, the extra assignment writes the value the bound already holds
@@ -182,6 +186,13 @@ frontend	src/components/block-tree/paste-into-block.ts	ConditionalExpression	5	1
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	2	if (agendaSignal?.aborted) return
+# BlockPropertyDrawer: the effect that starts the load sets the flag to true again as the drawer opens
+frontend	src/components/editor/BlockPropertyDrawer.tsx	BooleanLiteral	60	1	const [propertiesLoading, setPropertiesLoading] = useState(true)
+# SuggestedPropertyRows: a lone key no row has leaves no row after it to focus, as the empty list does
+frontend	src/components/properties/SuggestedPropertyRows.tsx	ArrayDeclaration	34	1	const leaving = useRef<string[]>([])
+frontend	src/components/properties/SuggestedPropertyRows.tsx	ArrayDeclaration	19	1	leaving.current = []
+# derived-caches: the cache's writer and its invalidation both read this constant, so any text no other query starts with will do
+frontend	src/hooks/derived-caches.ts	StringLiteral	48	1	export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
 # useSpaceMove: the asks only need a number each of their own, whichever way the counter runs
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	52	1	ask({ request, losses, changed: ack !== null, ask: ++asks })
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	57	1	setConfirmation({ request, losses, changed: false, ask: ++asks })

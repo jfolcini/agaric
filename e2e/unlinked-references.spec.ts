@@ -110,6 +110,61 @@ test.describe('Unlinked references — link this occurrence @pages', () => {
 })
 
 /**
+ * E2E — "Link it" keeps the words of the mention, in a table too.
+ *
+ * The rewrite is the frontend's and the row's text the backend's, so what is
+ * asserted is the content the backend stores.
+ */
+test.describe('Unlinked references — the words linked are kept @pages', () => {
+  for (const { where, before, after } of [
+    {
+      where: 'a sentence',
+      before: 'Notes on getting started with the garden.',
+      after: 'Notes on [[ID|getting started]] with the garden.',
+    },
+    {
+      where: 'a table cell',
+      before: '| Topic | Owner |\n| --- | --- |\n| getting started | Bo |',
+      after: '| Topic | Owner |\n| --- | --- |\n| [[ID\\|getting started]] | Bo |',
+    },
+  ]) {
+    test(`in ${where}`, async ({ page }) => {
+      await waitForBoot(page)
+      const { id } = await ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content: before,
+        parentId: SEED_IDS.PAGE_MEETINGS,
+        index: null,
+        scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        blockId: null,
+      })
+      await settleBackend(page)
+
+      await openPage(page, 'Getting Started')
+      const unlinked = page.getByTestId('unlinked-references')
+      await unlinked.locator('.unlinked-references-header').click()
+      const row = unlinked
+        .locator('.unlinked-reference-item')
+        .filter({ hasText: 'getting started' })
+      await row.locator('.link-it-button').click()
+      await expect(row).toHaveCount(0)
+      await expect
+        .poll(
+          async () => (await ipc<{ content: string }>(page, 'get_block', { blockId: id })).content,
+        )
+        .toBe(after.replace('ID', SEED_IDS.PAGE_GETTING_STARTED))
+
+      await openPage(page, 'Meetings')
+      const source = page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+      await expect(source.getByTestId('block-link-chip')).toHaveText('getting started')
+      if (where === 'a table cell') {
+        await expect(source.getByRole('cell')).toHaveText(['getting started', 'Bo'])
+      }
+    })
+  }
+})
+
+/**
  * E2E — the page-scoped reset survives the React Compiler.
  *
  * `UnlinkedReferences` closes its panel when `pageId` changes. That reset

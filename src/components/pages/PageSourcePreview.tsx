@@ -174,7 +174,7 @@ export function PageSourcePreview({ lines }: { lines: SourceLines }): React.Reac
                 <TaskCheckbox state={block.taskState} />
               </span>
             )}
-            <div className="block-static min-w-0 flex-1">
+            <div dir="auto" className="block-static min-w-0 flex-1 [--block-inset:0px]">
               <ListMarker style={listStyle} ordinal={ordinal} content={block.text} />
               {renderRichContent(withNameIds(block.text, idOf, newNames), options)}
             </div>
