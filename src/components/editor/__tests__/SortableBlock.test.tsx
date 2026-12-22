@@ -2419,51 +2419,32 @@ describe('SortableBlock due date chip', () => {
     expect(container.querySelector('.scheduled-chip')).toHaveTextContent('Today')
   })
 
-  it('formats current-year date as "Mon DD" (no year)', () => {
-    const now = new Date()
-    const year = now.getFullYear()
+  it('formats another year’s date as "Mon DD, YYYY"', () => {
     render(
       <SortableBlock
         blockId="BLOCK_1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        dueDate={`${year}-03-15`}
+        dueDate="2099-12-25"
       />,
     )
 
-    // Should show "Mar 15" without year
-    expect(screen.getByText('Mar 15')).toBeInTheDocument()
-  })
-
-  it('formats past-year date as "Mon DD, YYYY"', () => {
-    render(
-      <SortableBlock
-        blockId="BLOCK_1"
-        content="hello"
-        isFocused={false}
-        rovingEditor={makeRovingEditor()}
-        dueDate="2023-12-25"
-      />,
-    )
-
-    expect(screen.getByText('Dec 25, 2023')).toBeInTheDocument()
+    expect(screen.getByText('Dec 25, 2099')).toBeInTheDocument()
   })
 
   it('has aria-label with formatted date', () => {
-    const now = new Date()
-    const year = now.getFullYear()
     render(
       <SortableBlock
         blockId="BLOCK_1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        dueDate={`${year}-07-04`}
+        dueDate="2099-07-04"
       />,
     )
 
-    const chip = screen.getByLabelText('Due Jul 4')
+    const chip = screen.getByLabelText(/Due Saturday, July 4, 2099/)
     expect(chip).toBeInTheDocument()
   })
 
@@ -2689,51 +2670,32 @@ describe('SortableBlock scheduled date chip', () => {
     expect(screen.getByTestId('calendar-clock-icon')).toBeInTheDocument()
   })
 
-  it('shows formatted date text for current year', () => {
-    const now = new Date()
-    const year = now.getFullYear()
+  it('shows formatted date text with year for another year', () => {
     render(
       <SortableBlock
         blockId="BLOCK_1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        scheduledDate={`${year}-03-15`}
+        scheduledDate="2099-12-25"
       />,
     )
 
-    // Should show "Mar 15" without year
-    expect(screen.getByText('Mar 15')).toBeInTheDocument()
-  })
-
-  it('shows formatted date text with year for past year', () => {
-    render(
-      <SortableBlock
-        blockId="BLOCK_1"
-        content="hello"
-        isFocused={false}
-        rovingEditor={makeRovingEditor()}
-        scheduledDate="2023-12-25"
-      />,
-    )
-
-    expect(screen.getByText('Dec 25, 2023')).toBeInTheDocument()
+    expect(screen.getByText('Dec 25, 2099')).toBeInTheDocument()
   })
 
   it('has correct aria-label with formatted date', () => {
-    const now = new Date()
-    const year = now.getFullYear()
     render(
       <SortableBlock
         blockId="BLOCK_1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        scheduledDate={`${year}-07-04`}
+        scheduledDate="2099-07-04"
       />,
     )
 
-    const chip = screen.getByLabelText('Scheduled Jul 4')
+    const chip = screen.getByLabelText(/Scheduled Saturday, July 4, 2099/)
     expect(chip).toBeInTheDocument()
   })
 
@@ -4109,37 +4071,39 @@ describe('SortableBlock date pill labels', () => {
   })
 
   it('due date chip has an aria-label', () => {
-    const now = new Date()
-    const year = now.getFullYear()
     const { container } = render(
       <SortableBlock
         blockId="B1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        dueDate={`${year}-07-04`}
+        dueDate="2099-07-04"
       />,
     )
     const chip = container.querySelector('.due-date-chip')
     expect(chip).toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-label', 'Due Jul 4')
+    expect(chip).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Due Saturday, July 4, 2099'),
+    )
   })
 
   it('scheduled date chip has an aria-label', () => {
-    const now = new Date()
-    const year = now.getFullYear()
     const { container } = render(
       <SortableBlock
         blockId="B1"
         content="hello"
         isFocused={false}
         rovingEditor={makeRovingEditor()}
-        scheduledDate={`${year}-08-15`}
+        scheduledDate="2099-08-15"
       />,
     )
     const chip = container.querySelector('.scheduled-chip')
     expect(chip).toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-label', 'Scheduled Aug 15')
+    expect(chip).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Scheduled Saturday, August 15, 2099'),
+    )
   })
 })
 

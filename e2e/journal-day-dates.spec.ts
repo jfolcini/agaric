@@ -1,0 +1,83 @@
+/**
+ * Dates on today's journal page (#7590): a task due today does not say so while
+ * it rests, its chip is there while the block has focus, and a date changed from
+ * that chip is on the task after leaving the view and coming back.
+ */
+
+import type { Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activePopover,
+  expect,
+  focusBlockById,
+  navigateToView,
+  seedSearchBlocks,
+  test,
+  waitForBoot,
+} from './helpers'
+
+async function openDayWithTask(page: Page): Promise<string> {
+  await waitForBoot(page)
+  const [id] = await seedSearchBlocks(page, [
+    { content: 'Water the ferns', todo: 'TODO', due: 0, parentId: SEED_IDS.PAGE_DAILY },
+  ])
+  if (id === undefined) throw new Error('no task seeded')
+  await leaveAndReturn(page)
+  return id
+}
+
+async function leaveAndReturn(page: Page): Promise<void> {
+  await navigateToView(page, 'Pages')
+  await expect(page.getByTestId('header-label')).toContainText('Pages')
+  await navigateToView(page, 'Journal')
+}
+
+test('a task due today shows its date only while it has focus, and a change made there stays @journal @editor', async ({
+  page,
+}) => {
+  const id = await openDayWithTask(page)
+  const task = page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+  const chip = task.locator('.due-date-chip')
+  await expect(task).toContainText('Water the ferns')
+  await expect(chip).toHaveCount(0)
+
+  await focusBlockById(page, id)
+  await expect(chip).toHaveText('Today')
+
+  await chip.click()
+  const picker = page.getByTestId('date-picker-popup')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('textbox').fill('tomorrow')
+  await page.keyboard.press('Enter')
+  await expect(picker).toBeHidden()
+  await expect(chip).toHaveText('Tomorrow')
+
+  await leaveAndReturn(page)
+  await expect(chip).toHaveText('Tomorrow')
+})
+
+test('a task under Today has no chip for today, and its calendar button changes that date @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [{ content: 'Post the parcel', todo: 'TODO', due: 0 }])
+  await leaveAndReturn(page)
+  const row = page
+    .getByTestId('due-panel')
+    .getByTestId('due-panel-item')
+    .filter({ hasText: 'Post the parcel' })
+  await expect(row).toBeVisible()
+  await expect(row.locator('.due-date-chip')).toHaveCount(0)
+
+  await row.hover()
+  await row.getByRole('button', { name: /reschedule/i }).click()
+  const field = activePopover(page).getByRole('textbox', { name: 'Type a date' })
+  await field.fill('tomorrow')
+  await expect(activePopover(page).locator('strong')).toHaveText(/^\d{4}-\d\d-\d\d$/)
+  await page.keyboard.press('Enter')
+  await expect(row.locator('.due-date-chip')).toHaveText('Tomorrow')
+
+  await leaveAndReturn(page)
+  await expect(row.locator('.due-date-chip')).toHaveText('Tomorrow')
+})

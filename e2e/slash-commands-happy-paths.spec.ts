@@ -50,7 +50,7 @@ test('/schedule: the picked day becomes a scheduled chip that persists @editor @
   await runSlashCommand(page, 'schedule', 'SCHEDULED — Set scheduled date on block')
   await pickDate(page, '2026-03-20')
 
-  const chip = blockRow(page, GS1).getByRole('button', { name: 'Scheduled Mar 20', exact: true })
+  const chip = blockRow(page, GS1).getByRole('button', { name: /Scheduled .*March 20/ })
   await expect(chip).toBeVisible()
   await expectPersisted(page, PAGE, chip)
 })
@@ -94,7 +94,9 @@ for (const { closes, press, due } of [
       page.locator(`[data-testid="block-static"][data-block-id="${GS1}"]`),
       'Call the old plumber',
     )
-    await expect(blockRow(page, GS1).getByRole('button', { name: 'Due Mar 12' })).toHaveCount(due)
+    await expect(blockRow(page, GS1).getByRole('button', { name: /Due .*March 12/ })).toHaveCount(
+      due,
+    )
   })
 }
 

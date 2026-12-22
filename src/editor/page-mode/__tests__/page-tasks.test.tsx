@@ -56,7 +56,7 @@ import { RENDERED } from '@/editor/page-mode/page-rendered'
 import { createSaveState } from '@/editor/page-mode/page-save'
 import { commitPageTask, leadingTask } from '@/editor/page-mode/page-tasks'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -296,8 +296,8 @@ describe('the metadata row', () => {
     const block = blockEl(container, A)
     const badge = await findIn(block, BADGE)
     expect(badge.getAttribute('aria-label')).toBe(t('block.priorityCycle', { level: 'P1' }))
-    expect((await findIn(block, '.due-date-chip')).getAttribute('aria-label')).toBe(
-      t('block.dueDate', { date: formatCompactDate('2026-10-20') }),
+    expect((await findIn(block, '.due-date-chip')).getAttribute('aria-label')).toContain(
+      t('block.dueDate', { date: formatFullDate(new Date('2026-10-20T00:00')) }),
     )
     expect(await findIn(block, '.scheduled-chip')).toBeInstanceOf(HTMLElement)
     expect(

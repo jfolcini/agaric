@@ -99,8 +99,6 @@ type PanelGroup =
   | { kind: 'bucket'; key: string; bucket: TaskBucket; rows: BlockRow[] }
   | { kind: 'page'; key: string; pageId: string | null; nested: boolean; rows: BlockRow[] }
 
-const DAY_MS = 1000 * 60 * 60 * 24
-
 export function DuePanel({
   date,
   onNavigateToPage,

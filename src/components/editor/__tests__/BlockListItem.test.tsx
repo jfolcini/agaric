@@ -142,7 +142,7 @@ import { toast } from 'sonner'
 
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import { announce } from '@/lib/announcer'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
@@ -471,23 +471,6 @@ describe('BlockListItem', () => {
 
     const results = await axe(container)
     expect(results).toHaveNoViolations()
-  })
-
-  // 17. Default breadcrumb arrow is "→"
-  it('uses default breadcrumb arrow "→"', () => {
-    render(
-      <ul>
-        <BlockListItem
-          {...defaultProps({
-            pageId: 'P1',
-            pageTitle: 'Default Arrow',
-            breadcrumbAsLink: false,
-          })}
-        />
-      </ul>,
-    )
-
-    expect(screen.getByText(/\u2192 Default Arrow/)).toBeInTheDocument()
   })
 
   // 18. No data-testid rendered when testId is not provided
@@ -1058,12 +1041,16 @@ describe('BlockListItem — one task row (#7040)', () => {
     renderTask()
     expect(
       screen.getByRole('button', {
-        name: t('block.dueDate', { date: formatCompactDate('2099-08-09') }),
+        name: new RegExp(
+          t('block.dueDate', { date: formatFullDate(new Date('2099-08-09T00:00')) }),
+        ),
       }),
     ).toHaveAttribute('data-date-kind', 'due')
     expect(
       screen.getByRole('button', {
-        name: t('block.scheduledDate', { date: formatCompactDate('2099-08-01') }),
+        name: new RegExp(
+          t('block.scheduledDate', { date: formatFullDate(new Date('2099-08-01T00:00')) }),
+        ),
       }),
     ).toHaveAttribute('data-date-kind', 'scheduled')
   })

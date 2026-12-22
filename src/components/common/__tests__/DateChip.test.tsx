@@ -8,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { DateChip } from '@/components/common/DateChip'
-import { formatCompactDate, formatDate, getTodayString } from '@/lib/date-utils'
+import { formatCompactDate, formatDate, formatFullDate, getTodayString } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 
 function dayFromToday(offset: number): string {
   const d = new Date(`${getTodayString()}T00:00:00`)
@@ -38,12 +39,16 @@ describe('DateChip — the words near today (#7590)', () => {
   const DAYS = ['11-16', '11-23', '11-24', '11-25', '11-26', '11-27', '12-01', '12-02'] as const
 
   it.each([
-    ['en', ['9d ago', '2d ago', 'Yesterday', 'Today', 'Tomorrow', 'Friday', 'Tuesday', 'Dec 2']],
     [
-      'de',
-      ['Vor 9 Tagen', 'Vor 2 Tagen', 'Gestern', 'Heute', 'Morgen', 'Freitag', 'Dienstag', 'Dez 2'],
+      'en' as const,
+      ['9d ago', '2d ago', 'Yesterday', 'Today', 'Tomorrow', 'Friday', 'Tuesday', 'Dec 2'],
+    ],
+    [
+      'de' as const,
+      ['Vor 9 Tagen', 'Vor 2 Tagen', 'Gestern', 'Heute', 'Morgen', 'Freitag', 'Dienstag', 'Dez. 2'],
     ],
   ])('says each day at the boundaries (%s)', async (lng, expected) => {
+    await loadLocale(lng)
     await i18n.changeLanguage(lng)
     for (const kind of ['due', 'scheduled'] as const) {
       const words = DAYS.map((day) => {
@@ -67,7 +72,7 @@ describe('DateChip — the words near today (#7590)', () => {
     vi.setSystemTime(new Date('2026-11-25T23:59:30'))
     const { container } = render(<DateChip kind="due" date="2026-11-25" />)
     expect(container.querySelector('time')).toHaveTextContent('Today')
-    act(() => vi.advanceTimersByTime(60_000))
+    act(() => void vi.advanceTimersByTime(60_000))
     expect(container.querySelector('time')).toHaveTextContent('Yesterday')
     expect(chipOf(container)).toHaveClass('bg-alert-error')
   })
@@ -116,9 +121,11 @@ describe('DateChip', () => {
     )
     const [due, scheduled] = [...container.querySelectorAll<HTMLElement>('[data-date-kind]')]
     expect(due).toHaveTextContent(formatCompactDate('2099-06-15'))
-    expect(due).toHaveTextContent(t('block.dueDate', { date: formatCompactDate('2099-06-15') }))
+    expect(due).toHaveTextContent(
+      t('block.dueDate', { date: formatFullDate(new Date('2099-06-15T00:00')) }),
+    )
     expect(scheduled).toHaveTextContent(
-      t('block.scheduledDate', { date: formatCompactDate('2099-06-16') }),
+      t('block.scheduledDate', { date: formatFullDate(new Date('2099-06-16T00:00')) }),
     )
   })
 
@@ -173,7 +180,7 @@ describe('DateChip', () => {
 
     rerender(<DateChip kind="due" date="2099-06-15" onClick={onClick} />)
     const button = screen.getByRole('button', {
-      name: t('block.dueDate', { date: formatCompactDate('2099-06-15') }),
+      name: new RegExp(t('block.dueDate', { date: formatFullDate(new Date('2099-06-15T00:00')) })),
     })
     // The 44 px target is the invisible hit area, never the painted chip.
     expect(button).toHaveClass('touch-hit-area')

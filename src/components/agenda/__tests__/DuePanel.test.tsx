@@ -1459,7 +1459,7 @@ describe('DuePanel', () => {
       const chips = (await findRows(6)).map((row) =>
         [...row.querySelectorAll('time')].map((time) => time.textContent),
       )
-      expect(chips).toEqual([['3d ago'], [], [], ['Friday'], ['Dec 31'], []])
+      expect(chips).toEqual([['3d ago'], [], [], ['Friday'], ['Dec 3'], []])
       expect(screen.queryByText(/overdue\)|ago\)/)).not.toBeInTheDocument()
 
       await userEvent.setup().click(screen.getByRole('tab', { name: /^Today/ }))

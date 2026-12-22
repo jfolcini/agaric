@@ -12,7 +12,7 @@
  * state does not rest on colour alone. A closed task's date is neutral.
  */
 
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { differenceInCalendarDays, isValid, parseISO } from 'date-fns'
 import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -56,6 +56,7 @@ function chipWords(
   t: TFunction,
 ): { text: string; label: string; name: string; daysLate: number } {
   const day = parseISO(date)
+  if (!isValid(day)) return { text: date, label: date, name: date, daysLate: 0 }
   const daysLate = closed ? 0 : differenceInCalendarDays(parseISO(today), day)
   const text =
     daysLate > 1 ? capitalized(t('block.daysAgo', { count: daysLate })) : formatNearDay(date, today)
