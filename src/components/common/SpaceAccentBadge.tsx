@@ -15,15 +15,15 @@
  *  - 44px touch target on `coarse:` per AGENTS.md.
  *  - `focus-ring-visible` matches the Button / Input focus pattern.
  *
- * The accent background is sourced from the per-space `--accent-…`
- * CSS variable (e.g. `var(--accent-emerald)`), with a fallback to
- * `var(--accent-current)` so an unset / unknown token still renders.
+ * The background is the per-space `--accent-…` CSS variable (e.g.
+ * `var(--accent-emerald)`) darkened under the white letter, with a fallback
+ * to `var(--accent-current)` so an unset / unknown token still renders.
  */
 
 import { useTranslation } from 'react-i18next'
 
 import type { SpaceRow } from '@/lib/bindings'
-import { accentVar } from '@/lib/space-accent'
+import { accentInitialFill } from '@/lib/space-accent'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
@@ -90,7 +90,7 @@ export function SpaceAccentBadge({
       aria-label={t('space.accentBadge', { name: space.name })}
       data-testid="space-accent-badge"
       data-space-id={space.id}
-      style={{ backgroundColor: accentVar(space.accent_color) }}
+      style={{ backgroundColor: accentInitialFill(space.accent_color) }}
       className={cn(
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
         'text-sm font-semibold text-white shadow-(--shadow-resting)',

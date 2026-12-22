@@ -34,7 +34,7 @@ function rosePaint(page: Page): Promise<Paint> {
   return page.evaluate(() => {
     const probe = document.createElement('span')
     probe.style.setProperty('--tag-color', 'var(--accent-rose)')
-    probe.style.color = 'color-mix(in oklab, var(--tag-color) 50%, var(--foreground))'
+    probe.style.color = 'color-mix(in oklab, var(--tag-color) 50%, var(--tag-ink))'
     probe.style.backgroundColor = 'color-mix(in oklab, var(--tag-color) 15%, transparent)'
     document.body.append(probe)
     const { color, backgroundColor } = getComputedStyle(probe)
