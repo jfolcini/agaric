@@ -1,6 +1,6 @@
 /**
  * One task, one checkbox: the Due panel, the Agenda and a query row
- * draw a task's state with the block's own checkbox, and the Agenda's toggles
+ * draw a task's state with the block's own checkbox, and the Agenda's ticks
  * it as a block's does.
  */
 
@@ -55,9 +55,7 @@ test('a TODO task shows the block checkbox in a block, the Due panel, the Agenda
   await expect(queryRow.locator('[data-testid="task-checkbox-todo"]')).toHaveCount(1)
 })
 
-test('the Agenda checkbox cycles the task as a block does, to DONE @journal @editor', async ({
-  page,
-}) => {
+test('the Agenda checkbox ticks the task like a block @journal @editor', async ({ page }) => {
   const [id] = await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])
   await navigateToView(page, 'Pages')
   await navigateToView(page, 'Journal')
@@ -68,8 +66,6 @@ test('the Agenda checkbox cycles the task as a block does, to DONE @journal @edi
     .getByTestId('task-marker')
 
   await marker.click()
-  await expect(marker.getByTestId('task-checkbox-doing')).toHaveCount(1)
-  await marker.click()
 
   await expect
     .poll(
@@ -77,7 +73,7 @@ test('the Agenda checkbox cycles the task as a block does, to DONE @journal @edi
         (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId: id })).todo_state,
     )
     .toBe('DONE')
-  // The click toggled in place: the journal is still showing the Agenda.
+  // The click ticked in place: the journal is still showing the Agenda.
   await expect(page.getByTestId('agenda-view')).toBeVisible()
 })
 

@@ -8,7 +8,7 @@
  *   - State / Priority / Property — Select-based builder forms with an
  * Include/exclude toggle, producing
  *     `state`/`notState`, `priority`/`notPriority`, `prop`/`notProp`.
- *   - Due / Scheduled — bucket-or-comparison date builder (no not-
+ *   - Due / Scheduled / Last edited — bucket-or-comparison date builder (no not-
  *     variant). The forms live under `./filter-forms/` and hand a fully
  *     built `FilterToken` (`span: [0, 0]`) back via `onAddFilter`.
  *
@@ -70,6 +70,7 @@ type Mode =
   | 'priority'
   | 'due'
   | 'scheduled'
+  | 'edited'
   | 'prop'
 
 const TAG_LISTBOX_ID = 'filter-helper-tag-listbox'
@@ -84,7 +85,7 @@ export interface FilterHelperPopoverProps {
   onAddPathExclude: (glob: string) => void
   /**
    * Add a fully-built structural filter token
-   * (state / priority / due / scheduled / prop and their not- variants).
+   * (state / priority / due / scheduled / edited / prop and their not- variants).
    * The builder forms construct the token with `span: [0, 0]` and the
    * popover closes after calling this.
    */
@@ -305,6 +306,10 @@ export function FilterHelperPopover({
               <span className="font-medium">{t('search.filterCategory.scheduled')}</span>
               <span className="text-xs text-muted-foreground">scheduled:next-week</span>
             </PopoverMenuItem>
+            <PopoverMenuItem onClick={() => setMode('edited')}>
+              <span className="font-medium">{t('search.filterCategory.lastEdited')}</span>
+              <span className="text-xs text-muted-foreground">edited:7d</span>
+            </PopoverMenuItem>
             <PopoverMenuItem onClick={() => setMode('prop')}>
               <span className="font-medium">{t('search.filterCategory.prop')}</span>
               <span className="text-xs text-muted-foreground">prop:key=value</span>
@@ -432,7 +437,7 @@ export function FilterHelperPopover({
         {mode === 'priority' && (
           <SearchPriorityFilterForm onAddFilter={handleStructuralAdd} onBack={backToMenu} />
         )}
-        {(mode === 'due' || mode === 'scheduled') && (
+        {(mode === 'due' || mode === 'scheduled' || mode === 'edited') && (
           <SearchDateFilterForm kind={mode} onAddFilter={handleStructuralAdd} onBack={backToMenu} />
         )}
         {mode === 'prop' && (

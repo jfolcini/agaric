@@ -823,15 +823,17 @@ describe('SortableBlock task marker', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Task: DOING. Click to cycle.' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Task: DOING. Click to complete.' }),
+    ).toBeInTheDocument()
   })
 
-  it('calls onToggleTodo with blockId when task marker is clicked', async () => {
+  it('sets DONE when task marker is clicked', async () => {
     const user = userEvent.setup()
-    const onToggleTodo = vi.fn()
+    const onSetTodo = vi.fn()
 
     render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: onToggleTodo }}>
+      <TestBlockActionsOverride actions={{ onSetTodo }}>
         <SortableBlock
           blockId="BLOCK_42"
           content="hello"
@@ -845,11 +847,11 @@ describe('SortableBlock task marker', () => {
     const marker = screen.getByRole('button', { name: /task: todo/i })
     await user.click(marker)
 
-    expect(onToggleTodo).toHaveBeenCalledOnce()
-    expect(onToggleTodo).toHaveBeenCalledWith('BLOCK_42')
+    expect(onSetTodo).toHaveBeenCalledOnce()
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_42', 'DONE')
   })
 
-  it('does not crash when onToggleTodo is not provided', async () => {
+  it('does not crash when onSetTodo is not provided', async () => {
     const user = userEvent.setup()
 
     render(
@@ -1722,7 +1724,7 @@ describe('SortableBlock inline controls', () => {
 
   it('alignment handled by items-center instead of per-element mt-1', () => {
     const { container } = render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: vi.fn(), onTogglePriority: vi.fn() }}>
+      <TestBlockActionsOverride actions={{ onSetTodo: vi.fn(), onTogglePriority: vi.fn() }}>
         <SortableBlock
           blockId="BLOCK_1"
           content="hello"
@@ -4300,10 +4302,10 @@ describe('SortableBlock error paths', () => {
   // continue to render normally.
   it('todo, priority and due-date all render when no batch attachment provider wraps the block', async () => {
     const user = userEvent.setup()
-    const onToggleTodo = vi.fn()
+    const onSetTodo = vi.fn()
 
     const { container } = render(
-      <TestBlockActionsOverride actions={{ onToggleTodo: onToggleTodo }}>
+      <TestBlockActionsOverride actions={{ onSetTodo }}>
         <SortableBlock
           blockId="BLOCK_ERR_4"
           content="still works"
@@ -4319,7 +4321,7 @@ describe('SortableBlock error paths', () => {
     // Task marker still works
     const marker = screen.getByRole('button', { name: /task: todo/i })
     await user.click(marker)
-    expect(onToggleTodo).toHaveBeenCalledWith('BLOCK_ERR_4')
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_ERR_4', 'DONE')
 
     // Priority badge still renders
     expect(screen.getByRole('button', { name: /priority P1/i })).toBeInTheDocument()
@@ -4615,6 +4617,25 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     } finally {
       vi.useRealTimers()
       narrow.mockRestore()
+    }
+  })
+
+  it('a hold on the checkbox neither opens the row’s menu nor lifts it', () => {
+    vi.useFakeTimers()
+    const onTouchStart = vi.fn()
+    mockUseSortable.mockReturnValue({ ...makeSortable(), listeners: { onTouchStart } })
+    try {
+      renderTouchRow({ todoState: 'TODO' })
+      const marker = screen.getByTestId('task-marker')
+      fireEvent.touchStart(marker, { touches: [{ clientX: 10, clientY: 10 }] })
+      act(() => {
+        vi.advanceTimersByTime(400)
+      })
+      fireEvent.touchEnd(marker)
+      expect(onTouchStart).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('block-context-menu')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
     }
   })
 

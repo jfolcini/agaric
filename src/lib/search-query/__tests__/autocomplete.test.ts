@@ -156,6 +156,11 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toMatchObject({ active: 'scheduled', query: '>=' })
   })
 
+  it('opens on edited:', () => {
+    const a = detectAutocompleteAnchor('tag:#x edited:th', 16)
+    expect(a).toEqual({ active: 'edited', query: 'th', anchor: 14 })
+  })
+
   it('opens on prop: key portion', () => {
     const a = detectAutocompleteAnchor('prop:sta', 8)
     expect(a).toMatchObject({ active: 'propKey', query: 'sta' })

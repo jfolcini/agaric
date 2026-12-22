@@ -251,6 +251,24 @@ describe('PageBlockMenu: opening', () => {
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
   })
 
+  it('leaves the checkbox its own menu, by a right-click and by Shift+F10', async () => {
+    const { pageId, ids } = seedTree([[0, 'water the plants']])
+    dispatch('set_todo_state', { blockId: ids[0], state: 'TODO' })
+    await editorIn(renderPageMode(pageId).container)
+    const checkbox = await screen.findByTestId('task-marker')
+
+    for (const press of [
+      () => fireEvent.contextMenu(checkbox),
+      () => fireEvent.keyDown(checkbox, { key: 'F10', shiftKey: true }),
+    ]) {
+      press()
+      const states = await screen.findByRole('dialog', { name: t('block.taskStateMenu') })
+      expect(screen.queryByRole('menu')).toBeNull()
+      fireEvent.keyDown(states, { key: 'Escape' })
+      await waitFor(() => expect(states).not.toBeInTheDocument())
+    }
+  })
+
   it('opens from a click on the grip, on the block under the pointer, not the caret’s, and gives the editor the focus back', async () => {
     const user = userEvent.setup()
     const view = await open([
