@@ -11,6 +11,19 @@
  * writes `<html data-touch>`), so CSS and `useIsTouch` agree. Not
  * `@media (pointer: coarse)`, which WebKitGTK reports for a mouse (#1236). */
 @custom-variant coarse (&:where([data-touch], [data-touch] *));
+/* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
+@custom-variant tasks-beside (&:where([data-tasks-beside] *));
+
+/* A task row takes two lines: on a narrow window, and in the column beside the notes. */
+@custom-variant two-line {
+  @media (width < 40rem) {
+    @slot;
+  }
+  &:where([data-tasks-beside] *) {
+    @slot;
+  }
+}
+
 /* A touch device no hardware keyboard has shown itself on (`useHasHardwareKeyboard`
  * writes `<html data-keyboard>`): no keys to move focus with, so no focus ring. */
 @custom-variant bare-touch (&:where([data-touch]:not([data-keyboard]) *));
@@ -1098,7 +1111,18 @@
   }
 }
 
-/* Settings' panel takes the reading column on the journal's axis, and its tab
+/* The room at the pane's right that the journal day's tasks stand in: a 48 px gap
+ * and a 360 px column. The header outlet, the formatting toolbar and the view
+ * each keep it as padding and centre the reading column in what is left, so the
+ * three stay on one axis. */
+:root {
+  --side-room: 0px;
+}
+[data-slot='sidebar-inset']:has([data-tasks-beside]) {
+  --side-room: 25.5rem;
+}
+
+/* Settings' panel takes the reading column on the page editor's axis, and its tab
  * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
  * centring leaves; a pane too narrow for that pushes the column right. */
 @utility settings-column {
