@@ -236,7 +236,9 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
     // to an interrupted install is the worst case, so we'd rather the
     // user retry than ship a partial save. The rejection bubbles to
     // the outer catch and routes through the same toast-cleanup path
-    // as a download failure.
+    // as a download failure. The press that got here took focus from the
+    // editor, which saved: a row an editor still dirty behind this flush saved
+    // again would be replayed on the text the flush wrote, its change twice.
     unwrap(await commands.flushAllDrafts())
     await update.downloadAndInstall()
     await relaunch()

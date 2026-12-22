@@ -269,6 +269,31 @@ describe('SuggestionList', () => {
     expect(screen.getByText('Epsilon')).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('selects the first of as many new results, and Enter picks it', () => {
+    const ref = createRef<SuggestionListRef>()
+    const command = vi.fn()
+    const { rerender } = render(
+      <SuggestionList ref={ref} items={sampleItems} query="a" command={command} />,
+    )
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('End') })
+    })
+
+    // While the next results load, the renderer sends the new query with the old items.
+    rerender(<SuggestionList ref={ref} items={sampleItems} query="al" command={command} />)
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('End') })
+    })
+    const next: PickerItem[] = ['Alder', 'Alloy', 'Almond'].map((label) => ({ id: label, label }))
+    rerender(<SuggestionList ref={ref} items={next} query="al" command={command} />)
+
+    expect(screen.getByText('Alder')).toHaveAttribute('aria-selected', 'true')
+    act(() => {
+      ref.current?.onKeyDown({ event: makeKeyEvent('Enter') })
+    })
+    expect(command).toHaveBeenCalledExactlyOnceWith(next[0])
+  })
+
   it('unrecognised key returns false from onKeyDown', () => {
     const ref = createRef<SuggestionListRef>()
     const command = vi.fn()

@@ -148,6 +148,9 @@ export const SuggestionList = ({
     handleKeyDown,
   } = useListKeyboardNavigation({
     itemCount: items.length,
+    // The results, not the query: while the next ones load, the query is already new and the old
+    // ones are still listed.
+    resetKey: items,
     wrap: true,
     homeEnd: true,
     pageUpDown: true,

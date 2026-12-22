@@ -154,6 +154,40 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     vi.unstubAllGlobals()
   })
 
+  it('takes hold of and lets go of both nodes of a two-finger drag', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 2 })
+    const { ctx } = makeCtx()
+    const svg = ctx.node.nodes()[0]?.ownerSVGElement as SVGSVGElement
+    document.body.append(svg)
+    // jsdom's SVG points have no `matrixTransform`; without them d3 reads the client position.
+    Object.defineProperty(svg, 'createSVGPoint', { value: undefined })
+    runWorkerSimulation({ ...ctx, onWorkerFailed: () => {} })
+    const worker = lastWorker as unknown as FakeWorker
+    const touch = (type: string, finger: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      const at = { identifier: finger, clientX: 10 * finger, clientY: 10 }
+      Object.assign(event, { touches: [at], changedTouches: [at], view: window })
+      ctx.node.nodes()[finger]?.dispatchEvent(event)
+    }
+
+    for (const type of ['touchstart', 'touchmove', 'touchend']) {
+      touch(type, 0)
+      touch(type, 1)
+    }
+
+    const drags = worker.posted.filter((m) => m.type === 'drag')
+    expect(drags.map((m) => `${String(m['nodeId'])} ${String(m['phase'])}`)).toEqual([
+      'a start',
+      // Before it moves: a finger held still keeps the simulation running for its node.
+      'b start',
+      'a drag',
+      'b drag',
+      'a end',
+      'b end',
+    ])
+    svg.remove()
+  })
+
   it('coalesces multiple ticks within a frame into a single applyPositions', () => {
     const { ctx, applyPositions } = makeCtx()
     const handle = runWorkerSimulation({ ...ctx, onWorkerFailed: () => {} })

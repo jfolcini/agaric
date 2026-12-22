@@ -153,8 +153,8 @@ export function SelectionBubbleMenu({
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
   const [colorPopoverOpen, setColorPopoverOpen] = useState(false)
   const [savedSelection, setSavedSelection] = useState<{ from: number; to: number } | null>(null)
-  // Snapshot of the existing link captured when the popover opens via Ctrl+K
-  // on a link. `state.link` (from useEditorState) can lag or read false at
+  // Snapshot of the existing link taken by `openLinkPopover`, null on plain
+  // text. `state.link` (from useEditorState) can lag or read false at
   // popover-render time when the cursor sits at a link-mark boundary or when
   // Radix's focus management transiently disturbs the editor selection. The
   // snapshot is the source of truth for edit-mode rendering until the
@@ -231,6 +231,26 @@ export function SelectionBubbleMenu({
     },
   })
 
+  // Replaces what an earlier open left: a click outside closes the popover and clears nothing.
+  const openLinkPopover = useCallback(
+    (
+      link: { from: number; to: number } | undefined,
+      selection: { from: number; to: number } | null,
+    ) => {
+      setEditingLinkSnapshot(
+        link
+          ? {
+              url: (editor.getAttributes('link')['href'] as string) ?? '',
+              label: editor.state.doc.textBetween(link.from, link.to),
+            }
+          : null,
+      )
+      setSavedSelection(link ?? (selection?.from === selection?.to ? null : selection))
+      setLinkPopoverOpen(true)
+    },
+    [editor],
+  )
+
   // Listen for Ctrl+K custom event dispatched by the ExternalLink extension.
   // The bubble menu owns this handler now (moved from FormattingToolbar in
   // Layer A) — Ctrl+K still opens the popover even when the bubble
@@ -245,36 +265,16 @@ export function SelectionBubbleMenu({
     if (!dom) return
 
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ from: number; to: number }>).detail
-
       // Probe for a link mark via getMarkRange — works even when the cursor
       // is at a mark boundary (where editor.isActive('link') can be false).
-      const range = getLinkMarkRange(editor)
-      if (range) {
-        const url = (editor.getAttributes('link')['href'] as string) ?? ''
-        let label = ''
-        try {
-          label = editor.state.doc.textBetween(range.from, range.to)
-        } catch {
-          // Stale range
-        }
-        setEditingLinkSnapshot({ url, label })
-        setSavedSelection(range)
-        setLinkPopoverOpen(true)
-        return
-      }
-
-      setEditingLinkSnapshot(null)
-      if (detail && detail.from !== detail.to) {
-        setSavedSelection(detail)
-      } else {
-        setSavedSelection(null)
-      }
-      setLinkPopoverOpen(true)
+      openLinkPopover(
+        getLinkMarkRange(editor),
+        (e as CustomEvent<{ from: number; to: number } | null>).detail,
+      )
     }
     dom.addEventListener('open-link-popover', handler)
     return () => dom.removeEventListener('open-link-popover', handler)
-  }, [editor])
+  }, [editor, openLinkPopover])
 
   // Edit-mode rendering uses state.link (reactive, picks up live changes) OR
   // the snapshot captured when the popover was opened on an existing link.
@@ -445,18 +445,12 @@ export function SelectionBubbleMenu({
           aria-pressed={state.link}
           className={cn(state.link && toolbarActiveClass)}
           {...toolbarPressHandlers(() => {
-            if (!linkPopoverOpen) {
-              if (state.link) {
-                const range = getLinkMarkRange(editor)
-                if (range) setSavedSelection(range)
-              } else if (!editor.state.selection.empty) {
-                setSavedSelection({
-                  from: editor.state.selection.from,
-                  to: editor.state.selection.to,
-                })
-              }
+            if (linkPopoverOpen) {
+              setLinkPopoverOpen(false)
+              return
             }
-            setLinkPopoverOpen((prev) => !prev)
+            const { from, to } = editor.state.selection
+            openLinkPopover(state.link ? getLinkMarkRange(editor) : undefined, { from, to })
           })}
         >
           <Link2 />
