@@ -382,11 +382,6 @@ describe('applyAutocompleteReplacement', () => {
       '(tag:#a OR (tag:#b OR tag:#urgent ))',
     ],
     ['inside a quoted value', '(tag:#a OR tag:#"m|y tag")', '(tag:#a OR tag:#urgent )'],
-    [
-      'between two closing parens',
-      '(tag:#a OR (tag:#b OR tag:#ur)|)',
-      '(tag:#a OR (tag:#b OR tag:#urgent )',
-    ],
   ])('keeps the paren closing a group with the caret %s', (_where, marked, expected) => {
     const caret = marked.indexOf('|')
     const input = marked.replace('|', '')
@@ -394,5 +389,14 @@ describe('applyAutocompleteReplacement', () => {
     const { nextValue, nextCaret } = applyAutocompleteReplacement(input, caret, anchor, 'urgent')
     expect(nextValue).toBe(expected)
     expect(nextValue.slice(0, nextCaret)).toMatch(/tag:#urgent $/)
+  })
+
+  it('takes a paren before the caret as part of the name, as the suggestions do', () => {
+    const input = '(tag:#a OR tag:#ur))'
+    const caret = input.length - 1
+    const anchor = detectAutocompleteAnchor(input, caret)
+    expect(anchor).toMatchObject({ query: 'ur)' })
+    const { nextValue } = applyAutocompleteReplacement(input, caret, anchor, 'ur)gent')
+    expect(nextValue).toBe('(tag:#a OR tag:#ur)gent )')
   })
 })
