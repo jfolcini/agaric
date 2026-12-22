@@ -188,6 +188,7 @@ The title and attachments are not in it.
   A save that deleted blocks, created pages or tags (listed, so a typo in a `[[Name]]` shows), or saved something differently than written keeps its report until you dismiss it.
 - **If the page changed elsewhere** (another device, an agent, another tab) since you opened the buffer, Save lists what changed there instead of saving.
   *Merge* folds those changes into yours and saves; where both sides changed a block, both versions are kept, and each such case shows a warning.
+  A property both sides changed takes your value, and one that a side deleted and the other changed stays as the page has it; the warning gives the value lost.
   *Reload* swaps your text for the page as it is now, *Keep editing* leaves your text so you can copy it out, and *Overwrite* saves your text over those changes, reverting edits made there and deleting blocks added there.
 - **Unsaved text is kept** on this device as a draft and restored the next time you open *Edit as Markdown* on that page, until you save or discard it.
   A draft from an older app version is shown read-only above the buffer with *Copy earlier edits*.
