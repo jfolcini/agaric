@@ -14,7 +14,7 @@
  *    hold (see `describe('mobile path …')` block).
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -872,6 +872,31 @@ describe('ConfirmDialog', () => {
 
       expect(onCancel).toHaveBeenCalledTimes(1)
       expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+  })
+
+  describe('Escape honors the isPending guard', () => {
+    it.each([
+      ['alert dialog', false],
+      ['phone sheet', true],
+    ])('keeps the %s open while its action runs, and closes it after', async (_name, isMobile) => {
+      mockedUseIsMobile.mockReturnValue(isMobile)
+      const user = userEvent.setup()
+      const onOpenChange = vi.fn()
+      let rejectAction: (reason: Error) => void = () => {}
+      const onConfirm = () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectAction = reject
+        })
+      render(<ConfirmDialog {...defaultProps} onConfirm={onConfirm} onOpenChange={onOpenChange} />)
+
+      await user.click(screen.getByRole('button', { name: /Confirm/ }))
+      await user.keyboard('{Escape}')
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      await act(async () => rejectAction(new Error('action failed')))
+      await user.keyboard('{Escape}')
+      expect(onOpenChange.mock.calls).toEqual([[false]])
     })
   })
 

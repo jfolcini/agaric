@@ -18,6 +18,8 @@ import { axe } from 'vitest-axe'
 
 import type { PageWithMetadataRow } from '@/lib/bindings'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
+import { t } from '@/lib/i18n'
+import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { LIST_PAGES_WITH_METADATA_MAX } from '@/lib/safe-limit'
 
 // `PagesTreeSection` calls `commands` from `@/lib/bindings`
@@ -230,6 +232,26 @@ describe('PagesTreeSection', () => {
 
   // A `[[Notes/2027]]` created from this page's picker lands with a
   // link edit that bumps the structure counter; the panel must pick it up.
+  it('Create under opens the New page dialog on the row’s path', async () => {
+    mockedListPagesWithMetadata.mockResolvedValue(
+      onePage([makeRow('JAN', 'Notes/2026/January'), makeRow('Y2025', 'Notes/2025')]),
+    )
+    const opened: string[] = []
+    const onOpen = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, onOpen)
+    try {
+      render(<PagesTreeSection pageId="PARENT" pageTitle="Notes" onNavigateToPage={vi.fn()} />)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: /pages tree/i }))
+      await user.click(
+        screen.getByRole('button', { name: t('pageTree.createUnder', { path: 'Notes/2026' }) }),
+      )
+      expect(opened).toEqual(['Notes/2026/'])
+    } finally {
+      window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, onOpen)
+    }
+  })
+
   it('shows a child page created while the parent is open', async () => {
     const rows: PageWithMetadataRow[] = []
     mockedListPagesWithMetadata.mockImplementation(async () => onePage([...rows]))

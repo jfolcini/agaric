@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TemplatePicker } from '@/components/block-tree/TemplatePicker'
+import { overlayBackHandler } from '@/stores/back-handlers'
 
 const templatePages = [
   { id: 'T1', content: 'Meeting Notes', preview: 'Agenda, notes, action items' },
@@ -85,6 +86,13 @@ describe('TemplatePicker', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
 
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes on Android’s Back', () => {
+    render(<TemplatePicker templatePages={templatePages} onSelect={onSelect} onClose={onClose} />)
+
+    expect(overlayBackHandler()).toBe(true)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 

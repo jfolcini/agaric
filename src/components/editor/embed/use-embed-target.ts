@@ -2,7 +2,7 @@
  * `useEmbedTarget` — resolve what an `{{embed ((ULID))}}` token points at
  *.
  *
- * Four outcomes, all of which must RENDER something: the host block's content
+ * Five outcomes, all of which must RENDER something: the host block's content
  * still holds the token, so a silent disappearance leaves an empty,
  * unexplained row on the host page.
  *
@@ -12,6 +12,7 @@
  * | `ready`      | live target in the active space                        |
  * | `deleted`    | target soft-deleted (`deleted_at IS NOT NULL`)         |
  * | `unresolved` | purged / never existed / **in another space**          |
+ * | `failed`     | the lookup itself failed; `retry` runs it again        |
  *
  * Cross-space collapses into `unresolved` deliberately. `commands.getBlock`
  * delegates to `get_active_block_inner`, whose SQL carries a soft-delete
@@ -29,7 +30,9 @@
 
 import { useEffect, useState } from 'react'
 
+import { isNotFound, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -49,6 +52,7 @@ export type EmbedTargetState =
     }
   | { status: 'deleted'; title: string }
   | { status: 'unresolved' }
+  | { status: 'failed'; retry: () => void }
 
 /**
  * Resolve `targetId` to the page store an embed must mount, plus the page
@@ -64,7 +68,9 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
   // show the PREVIOUS target's subtree for one commit — briefly rendering one
   // block's content under another block's token, and, across a space switch,
   // rendering the outgoing space's content in the incoming one.
-  const stamp = `${spaceId ?? ''}\u0000${targetId}`
+  // `attempt` is part of it so a retry reads as `loading` too.
+  const [attempt, setAttempt] = useState(0)
+  const stamp = `${spaceId}\u0000${targetId}\u0000${attempt}`
   const [resolved, setResolved] = useState<{ stamp: string; value: EmbedTargetState }>({
     stamp: '',
     value: { status: 'loading' },
@@ -75,6 +81,8 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
     const settle = (value: EmbedTargetState): void => {
       if (!cancelled) setResolved({ stamp, value })
     }
+    const settleFailed = (): void =>
+      settle({ status: 'failed', retry: () => setAttempt((n) => n + 1) })
 
     // Fail closed during pre-bootstrap rather than resolving
     // against an unknown space. Nothing to settle: the stamp mismatch already
@@ -89,19 +97,15 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       const scope = requireActiveScope(spaceId)
       // The space-scoped half. This is the authority on "does this target
       // exist, in THIS space, and is it alive" — `getBlock` is not.
-      let resolvedRows: Awaited<ReturnType<typeof commands.batchResolve>> | null = null
+      let resolvedRows: ResolvedBlock[]
       try {
-        resolvedRows = await commands.batchResolve([targetId], scope)
+        resolvedRows = unwrap(await commands.batchResolve([targetId], scope))
       } catch (err) {
         logger.warn('EmbedContainer', 'embed target resolve failed', { targetId }, err)
-        settle({ status: 'unresolved' })
+        settleFailed()
         return
       }
-      if (resolvedRows.status !== 'ok') {
-        settle({ status: 'unresolved' })
-        return
-      }
-      const row = resolvedRows.data.find((r) => r.id === targetId)
+      const row = resolvedRows.find((r) => r.id === targetId)
       // Absent → purged, never existed, or in another space. Same render.
       if (!row) {
         settle({ status: 'unresolved' })
@@ -117,24 +121,25 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       // the breadcrumb both read it) and find the owning page.
       useResolveStore.getState().set(targetId, title, false)
 
-      let block: Awaited<ReturnType<typeof commands.getBlock>> | null = null
+      let block: BlockRow
       try {
-        block = await commands.getBlock(targetId)
+        block = unwrap(await commands.getBlock(targetId))
       } catch (err) {
+        // Purged since the first read.
+        if (isNotFound(err)) {
+          settle({ status: 'unresolved' })
+          return
+        }
         logger.warn('EmbedContainer', 'embed target fetch failed', { targetId }, err)
-        settle({ status: 'unresolved' })
-        return
-      }
-      if (block.status !== 'ok') {
-        settle({ status: 'unresolved' })
+        settleFailed()
         return
       }
 
-      const isPageTarget = block.data.block_type === 'page'
+      const isPageTarget = block.block_type === 'page'
       // A page IS a block here, so a page target is its own store root.
       // `page_id` is the materializer-maintained owning-page column; fall
       // back to `parent_id` for a top-level block on a page that predates it.
-      const sourcePageId = isPageTarget ? targetId : (block.data.page_id ?? block.data.parent_id)
+      const sourcePageId = isPageTarget ? targetId : (block.page_id ?? block.parent_id)
       if (sourcePageId == null) {
         settle({ status: 'unresolved' })
         return

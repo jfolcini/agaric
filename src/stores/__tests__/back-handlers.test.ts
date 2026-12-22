@@ -90,6 +90,25 @@ describe('overlayBackHandler', () => {
     },
   )
 
+  it.each(['dialog', 'menu'] as const)(
+    'consumes the press for a hand-rolled %s, which carries no data-state',
+    (role) => {
+      const overlay = document.createElement('div')
+      overlay.setAttribute('role', role)
+      document.body.append(overlay)
+
+      expect(overlayBackHandler()).toBe(true)
+    },
+  )
+
+  it('ignores a listbox with no data-state, as the graph is one', () => {
+    const graph = document.createElement('div')
+    graph.setAttribute('role', 'listbox')
+    document.body.append(graph)
+
+    expect(overlayBackHandler()).toBe(false)
+  })
+
   it('dispatches the Escape on the focused element, not document.body', () => {
     // React ≥17 delegates keydown at root/portal containers; an event
     // dispatched on `document.body` never passes through them, so React

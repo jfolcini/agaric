@@ -96,6 +96,7 @@ import { useEmbedRowEditor } from '@/components/editor/embed/embed-row-editor-co
 import { embedAncestors, selectEmbeddedRows } from '@/components/editor/embed/embed-rows'
 import { EmbeddedBlockTree } from '@/components/editor/embed/EmbeddedBlockTree'
 import { useEmbedTarget } from '@/components/editor/embed/use-embed-target'
+import { Button } from '@/components/ui/button'
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { EMBED_MOUNT_LIMIT, MAX_EMBED_DEPTH, parseEmbedToken } from '@/lib/embed-token'
@@ -303,6 +304,24 @@ function EmbedResolver(props: EmbedContainerProps): React.ReactElement {
           </span>
         </p>
       </EmbedShell>
+    )
+  }
+
+  if (target.status === 'failed') {
+    return (
+      <EmbedShell
+        label={t('embed.loadFailed')}
+        strip={t('embed.loadFailed')}
+        collapsed={false}
+        onToggleCollapse={null}
+        onOpenSource={null}
+        testId="embed-failed"
+        action={
+          <Button variant="ghost" size="xs" onClick={target.retry}>
+            {t('action.retry')}
+          </Button>
+        }
+      />
     )
   }
 

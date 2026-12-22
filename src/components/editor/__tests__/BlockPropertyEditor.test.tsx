@@ -166,6 +166,7 @@ import {
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
+import { overlayBackHandler } from '@/stores/back-handlers'
 import { useSpaceStore } from '@/stores/space'
 
 // Make rAF synchronous so the deferred outside-click registration runs
@@ -298,6 +299,19 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingProp).toHaveBeenCalledWith(null)
     })
     expect(mockSetProperty).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['value', 'setEditingProp', { editingProp: { key: 'effort', value: '2h' } }],
+    ['key', 'setEditingKey', { editingKey: { oldKey: 'effort', value: '2h' } }],
+  ] as const)('closes the %s popup on Android’s Back', (_popup, setter, editing) => {
+    const close = vi.fn()
+    render(<BlockPropertyEditor {...makeProps({ ...editing, [setter]: close })} />)
+
+    act(() => {
+      expect(overlayBackHandler()).toBe(true)
+    })
+    expect(close).toHaveBeenCalledWith(null)
   })
 
   it('closes on Escape key', () => {

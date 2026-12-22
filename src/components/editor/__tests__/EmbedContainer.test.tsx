@@ -30,6 +30,7 @@ import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
 import { StaticBlock } from '@/components/editor/StaticBlock'
+import { t } from '@/lib/i18n'
 import { PREFERENCES, effectiveKey } from '@/lib/preferences'
 import {
   getPageStore,
@@ -92,25 +93,39 @@ function subtreeOf(rootId: string) {
   return { blocks: out.map(toRow), truncated: false, total: out.length }
 }
 
+/** What the coming calls of a command reject with, one each; then it is served again. */
+const failures = new Map<string, unknown[]>()
+
+function failOnce(command: string, failure: unknown): void {
+  failures.set(command, [...(failures.get(command) ?? []), failure])
+}
+
+function served<T>(command: string, answer: () => T): T | Promise<never> {
+  const failure = failures.get(command)?.shift()
+  return failure === undefined ? answer() : Promise.reject(failure)
+}
+
 function installBackend(): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
       batch_resolve: (args) => {
         const ids = (args['ids'] as string[]) ?? []
-        return ids
-          .map((id) => graph.get(id))
-          .filter((b): b is FakeBlock => b != null)
-          .map((b) => ({
-            id: b.id,
-            title: b.content,
-            block_type: b.block_type ?? 'content',
-            deleted: b.deleted === true,
-          }))
+        return served('batch_resolve', () =>
+          ids
+            .map((id) => graph.get(id))
+            .filter((b): b is FakeBlock => b != null)
+            .map((b) => ({
+              id: b.id,
+              title: b.content,
+              block_type: b.block_type ?? 'content',
+              deleted: b.deleted === true,
+            })),
+        )
       },
       get_block: (args) => {
         const b = graph.get(args['blockId'] as string)
         if (!b || b.deleted) throw new Error('block not found')
-        return toRow(b)
+        return served('get_block', () => toRow(b))
       },
       load_page_subtree: (args) => subtreeOf(args['rootBlockId'] as string),
       // The embed reads its rows' properties in one batch; these rows carry none.
@@ -127,6 +142,7 @@ function installBackend(): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  failures.clear()
   localStorage.clear()
   useSpaceStore.setState({ currentSpaceId: SPACE })
   useResolveStore.getState().clearAllForSpace(SPACE)
@@ -465,6 +481,53 @@ describe('degraded targets', () => {
     // Non-navigating by construction — no control anywhere in the container.
     expect(within(shell).queryAllByRole('button')).toHaveLength(0)
     expect(within(shell).queryAllByRole('link')).toHaveLength(0)
+  })
+})
+
+describe('a failed lookup', () => {
+  it.each([
+    ['batch_resolve', { kind: 'database', message: 'locked' }],
+    ['batch_resolve', new Error('ipc channel closed')],
+    ['get_block', { kind: 'database', message: 'locked' }],
+    ['get_block', new Error('ipc channel closed')],
+  ])('of %s says the load failed, and Retry renders the target (%o)', async (command, failure) => {
+    seedDefaultGraph()
+    failOnce(command, failure)
+    const user = userEvent.setup()
+    const { container } = renderHostBlock('{{embed ((B1))}}')
+
+    const shell = await screen.findByTestId('embed-failed')
+    expect(shell).toHaveAccessibleName(t('embed.loadFailed'))
+    expect(within(shell).getByText(t('embed.loadFailed'))).toBeInTheDocument()
+    expect(shell).not.toHaveClass('embed-collapsed')
+    // The target is there: nothing may call it gone.
+    expect(screen.queryByTestId('embed-unresolved')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(within(shell).getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Target block')).toBeInTheDocument()
+    expect(screen.queryByTestId('embed-failed')).not.toBeInTheDocument()
+  })
+
+  it('can be retried as often as it fails', async () => {
+    seedDefaultGraph()
+    failOnce('batch_resolve', new Error('first'))
+    failOnce('batch_resolve', new Error('second'))
+    const user = userEvent.setup()
+    renderHostBlock('{{embed ((B1))}}')
+
+    await user.click(await screen.findByRole('button', { name: 'Retry' }))
+    await screen.findByTestId('embed-failed')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Target block')).toBeInTheDocument()
+  })
+
+  it('that finds the target purged between its two reads still reads as unavailable', async () => {
+    seedDefaultGraph()
+    failOnce('get_block', { kind: 'not_found', message: 'block not found' })
+    renderHostBlock('{{embed ((B1))}}')
+
+    expect(await screen.findByTestId('embed-unresolved')).toBeInTheDocument()
   })
 })
 

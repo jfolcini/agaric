@@ -13,12 +13,16 @@ import { exitViewForTab, useTabsStore } from '@/stores/tabs'
 
 /**
  * Open overlays that swallow a back press. Interactive roles only:
- * `data-state="open"` alone also matches collapsibles and tooltips.
+ * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
+ * menu counts unless it says it is closing, because the hand-rolled ones (the
+ * template picker, the property popup, the block menu) are mounted only while
+ * open and carry no `data-state`. A listbox must say it is open: the graph and
+ * the search results are listboxes and no overlay.
  */
 const OPEN_OVERLAY_SELECTOR = [
-  '[role="dialog"][data-state="open"]',
-  '[role="alertdialog"][data-state="open"]',
-  '[role="menu"][data-state="open"]',
+  '[role="dialog"]:not([data-state="closed"])',
+  '[role="alertdialog"]:not([data-state="closed"])',
+  '[role="menu"]:not([data-state="closed"])',
   '[role="listbox"][data-state="open"]',
 ].join(', ')
 
