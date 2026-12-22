@@ -102,7 +102,7 @@ Five properties drive recurrence on a task:
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
 The next occurrence carries the task's priority, tags and properties, but not its sub-blocks, nor the values the app sets itself, such as `completed_at`.
-A task completed, reopened and completed again makes no second occurrence while the first is still open on that date.
+A task completed, reopened and completed again makes no second occurrence while the first is still open on that date. With a `.+` rule, completing it again on a later day still makes one, as its date is another.
 A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but makes no next occurrence, and a toast says the repeat needs a date.
 Marking several tasks DONE at once makes no next occurrences, and a toast says how many repeating tasks that left without one.
 
