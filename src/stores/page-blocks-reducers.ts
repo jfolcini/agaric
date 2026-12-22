@@ -259,10 +259,12 @@ export function createReducers({
     const earlier = [...unsent]
     const turn = Promise.all(waits).then(async (results) => {
       await Promise.all(earlier)
-      unsent.delete(turn)
       return results
     })
     unsent.add(turn)
+    // Here, not above: it then runs right before the caller sends its command,
+    // with no tick between for a new change to go out first.
+    void turn.then(() => unsent.delete(turn))
     return turn
   }
 
@@ -443,10 +445,12 @@ export function createReducers({
     sendText: async (blockId, content) => {
       // Its base is only for the save after it, should this one fail.
       const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
+      const held = heldBlocks.get(blockId)
       const release = holdLoads()
       set((state) => withFields(state, blockId, { content }))
       let { before: saved } = save.startFrom(save.earlier && (await save.earlier))
       try {
+        if (held) await held
         const resp = await commands.editBlock(blockId, content, null).then(unwrap)
         saved = { text: content, shown: resp.content }
         return resp

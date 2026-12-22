@@ -95,6 +95,9 @@ export async function applyContentEdit(
     notify.error(ctx.t(failKey))
     // Typing on top of the command's text while it was on its way is kept, the command with it.
     const editing = ctx.rovingEditor.activeBlockId === ctx.blockId
+    // Leaving the block has saved that typing already.
+    const inStore = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
+    if (!editing && inStore !== newContent) return false
     const live = editing ? readCurrentContent(ctx) : newContent
     const kept = live === newContent ? shown : live
     if (stored !== undefined) setStoredContent(ctx, stored)

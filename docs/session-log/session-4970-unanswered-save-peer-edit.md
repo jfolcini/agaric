@@ -29,7 +29,7 @@ The page store sends the saves of one block one at a time. A save made while ano
 
 - `e2e/unanswered-save-peer-edit.spec.ts`, on the bridge: leaving the block, one more key and then leaving, Enter in the block, and the next block merged into it, each with the first save stored and failed; one more key and then leaving the page; and a peer's edit between the two saves. All ten were red with the reducer of `main`, on the peer's text missing. An eleventh, a slash command after two saves, covers a fault of this branch's first version (below). With the fix: 33 of 33 over three rounds.
 - `src/stores/__tests__/page-blocks.save-queue.test.ts`: the same pairs in the store, three edits in a row, failures and what they put back, commands, the order of creates and moves against waiting splits, merges and deletes, and the reload after a failed split or merge.
-- Mutants on the changed lines of `page-blocks-reducers.ts` and `page-blocks-optimistic.ts`: 4 of 103 are left, after tests were added and idle guards removed. Two need a command on a block the store does not hold; two only add a tick before a move of several blocks.
+- Mutants on the changed lines of `page-blocks-reducers.ts` and `page-blocks-optimistic.ts`: 4 of 103 were left before the last three fixes, after tests were added and idle guards removed. Two need a command on a block the store does not hold; two only add a tick before a move of several blocks.
 
 **Review**
 
@@ -37,3 +37,11 @@ The independent review found two faults in the first version, both fixed here:
 
 - A slash command wrote past the queue. With two saves before it, the second went out after it and was replayed on top: `# … two  two /heading` was stored. The bridge case was red on that version in 5 of 6 runs; the store test is red every time.
 - A delete waited for the saves of every block on the page, so a create further down overtook it and was stored in the wrong place. The review's narrower wait left a delete of the block being saved, and a split, open; `inTurn` covers those and the merge, which was wrong on `main` too. Eleven of the sixteen order tests were red on the first version.
+
+Its second pass, over those fixes, found three smaller gaps, each fixed with a store or component test that was red first:
+
+- A slash command in a block Enter had just made did not wait for the block's create.
+- A create started in one of a few ticks after a save answered still went out before the delete that had waited for that save.
+- Already on `main`: typing on after a slash command and leaving the block, then having the command's write fail, put the text from before the command over the typing.
+
+3,600 random interleavings of the store's actions, run by the reviewer, never hung.

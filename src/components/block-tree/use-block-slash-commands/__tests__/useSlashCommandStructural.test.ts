@@ -496,6 +496,39 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## hello!')
   })
 
+  it('typing saved by leaving the block is kept when the command’s write is refused after', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx()
+    // The editor holds text no commit has written yet: this file's serializer reads `serialized`.
+    ctx.rovingEditor.editor = { getJSON: () => ({ type: 'doc' }) } as unknown as NonNullable<
+      typeof ctx.rovingEditor.editor
+    >
+    let refuse: () => void = () => undefined
+    const written: string[] = []
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== 'edit_block') return undefined
+      const { toText } = args as { toText: string }
+      written.push(toText)
+      if (toText === '## serialized') {
+        await new Promise<void>((_resolve, reject) => {
+          refuse = () => reject(new Error('refused'))
+        })
+      }
+      return { id: 'BLOCK_1', content: toText, op_refs: [{ device_id: 'dev1', seq: 3 }] }
+    })
+
+    const running = result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
+    await vi.waitFor(() => expect(written).toEqual(['## serialized']))
+    ctx.rovingEditor.activeBlockId = null
+    const left = pageStore.getState().edit('BLOCK_1', '## serialized!')
+    refuse()
+    await Promise.all([running, left])
+    await pageStore.getState().whenEditsSettle('BLOCK_1')
+
+    expect(written).toEqual(['## serialized', '## serialized!'])
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## serialized!')
+  })
+
   it('divider replaces content with `---`', async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()

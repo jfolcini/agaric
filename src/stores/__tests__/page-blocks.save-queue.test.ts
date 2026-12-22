@@ -382,4 +382,34 @@ describe('a save sent under an unanswered one (#7625)', () => {
     expect(await merge).toBe(true)
     expect(stored(BLOCK)).toBe(`${text}new`)
   })
+
+  it('a command’s text waits for the block’s create', async () => {
+    heldCommands = ['create_block']
+    void page.getState().createBelow(BLOCK, '', NEW_ID)
+    const written = page.getState().sendText(NEW_ID, '# new')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(commandsSent).toEqual(['create_block'])
+    await answer(0, 'stored')
+
+    expect((await written).content).toBe('# new')
+  })
+
+  it('a create started in any tick after a save answers goes out after the delete it held', async () => {
+    heldCommands = []
+    for (let ticks = 0; ticks < 20; ticks++) {
+      const block = await page.getState().createBelow(LOWER, 'gone')
+      if (block === null) throw new Error('the block was not created')
+      heldCommands = ['edit_block']
+      sent = []
+      void page.getState().edit(block, 'typed', { baseText: 'gone' })
+      const gone = page.getState().remove(block)
+      commandsSent = []
+      await answer(0, 'stored')
+      for (let tick = 0; tick < ticks; tick++) await Promise.resolve()
+      const created = page.getState().createBelow(LOWER, 'new')
+      await Promise.all([gone, created])
+
+      expect(commandsSent, `after ${ticks} ticks`).toEqual(['delete_block', 'create_block'])
+    }
+  })
 })
