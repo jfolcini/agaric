@@ -1,4 +1,4 @@
-# Session 4912 — Inbound sync: an import racing a local write, stale tags and pickers, quarantined changes
+# Session 4916 — Inbound sync: an import racing a local write, stale tags and pickers, quarantined changes
 
 Seven findings on the inbound sync path, all from reading the code, none reproduced before this session. Each started as a test that failed on the predicted assertion. Five are fixed here; one is left for its own PR; one belongs to another session.
 
