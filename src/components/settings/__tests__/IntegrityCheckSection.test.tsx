@@ -509,6 +509,7 @@ describe('IntegrityCheckSection records no rebuild writes', () => {
     expect(
       records.getByRole('heading', { name: t('integrity.groupRecordsTitle') }),
     ).toBeInTheDocument()
+    expect(records.getByText(t('integrity.groupRecordsDetail'))).toBeInTheDocument()
     expect(records.getByText(t('integrity.groupRecordsAction'))).toBeInTheDocument()
     expect(records.getByText('Attachment files: counts out of date')).toBeInTheDocument()
     expect(records.getByText('Spaces list: rows missing or left behind')).toBeInTheDocument()

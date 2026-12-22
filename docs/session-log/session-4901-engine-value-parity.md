@@ -75,6 +75,8 @@ cargo-mutants over the branch's Rust diff (`--in-diff`), in a throwaway worktree
 
 The app and store runs were on the head before the last merge of `main`; of this diff's Rust, that merge changed only `recurrence/compute.rs`, mutated again after it. A run of the whole app crate does not fit a two-hour background task here (about five minutes a mutant), so it went by file and by `--shard`.
 
+Frontend, where Stryker has no module for the file: eight hand mutants of the integrity report's records group (`scripts/falsify.mjs` against its two test files). Seven caught; the eighth, the group's detail text swapped for the engine group's, survived until `IntegrityCheckSection.test.tsx` asserted the text.
+
 ## Suites run
 
 On the merge with `main` (adb06b8): `cargo nextest run --workspace` (8711 run, 8710 passed, the one failure the conformance test before #7578's two fixtures were re-authored, green after), `cargo test --doc --workspace`, `just clippy`, `just gen-sqlx`, `npm run typecheck`, `npx oxlint`, `npx vitest run` (29,282 passed, 1 expected fail, 68 skipped), `prek run` over the branch's files. On the bridge, on the merge: `task-repeat-cancel`, `search-filters` and `due-date-agenda` (35 passed); before it, `rename-invalidation` and `property-ref-boolean-chips`. Not run: the whole Playwright, bridge and WebdriverIO lanes, which `just e2e-related` picks whole for this diff, so the PR's CI run is their check.
