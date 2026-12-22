@@ -623,16 +623,16 @@ export function createReducers({
     },
 
     reorder: (blockId: string, newIndex: number) =>
-      optimisticWrite<MoveAnswer, void>(blockId, ({ blocks, rootParentId }) => {
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, rootParentId }) => {
         const block = blocks.find((b) => b.id === blockId)
-        if (!block) return { skip: undefined }
+        if (!block) return { skip: false }
         const parentId = block.parent_id
 
         // `newIndex` is a slot among the block's other siblings, `siblingSlot`
         // counts self; at the block's own slot the two agree, so equality means
         // a no-op.
         const currentSlot = siblingSlot(blocks, block)
-        if (newIndex === currentSlot) return { skip: undefined }
+        if (newIndex === currentSlot) return { skip: true }
 
         return {
           // A same-parent reorder splices locally before the IPC, without a
@@ -684,16 +684,18 @@ export function createReducers({
             if ((resp.new_parent_id ?? null) !== (parentId ?? null)) await get().load()
             else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
           },
           failed: (err) => {
             logger.error('page-blocks', 'Failed to reorder block', { blockId }, err)
             notify.error(i18n.t('error.reorderBlockFailed'))
+            return false
           },
         }
       }),
 
     moveToParent: (blockId: string, newParentId: string | null, newIndex: number) =>
-      optimisticWrite<MoveAnswer, void>(blockId, ({ rootParentId, blocks }) => {
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ rootParentId, blocks }) => {
         // Splice optimistically only when the block is loaded and the target is
         // root or a loaded block outside the moved subtree; a caller can
         // still ask for its own subtree. Otherwise move, then reload.
@@ -713,6 +715,7 @@ export function createReducers({
         const failed = (err: unknown) => {
           logger.error('page-blocks', 'Failed to move block to new parent', { blockId }, err)
           notify.error(i18n.t('error.moveBlockFailed'))
+          return false
         }
         if (!canSplice) {
           return {
@@ -720,6 +723,7 @@ export function createReducers({
             commit: async (resp: MoveAnswer) => {
               await get().load()
               notifyUndoNewAction(rootParentId, resp.op_refs)
+              return true
             },
             failed,
           }
@@ -788,6 +792,7 @@ export function createReducers({
             if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) await get().load()
             else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
           },
           failed,
         }
