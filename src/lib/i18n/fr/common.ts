@@ -84,6 +84,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Supprimer l’espace '{{name}}'\u00A0?",
   'space.deleteConfirmDescription':
     'Cet espace doit déjà être vide. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} élément de la Corbeille de cet espace ne pourra plus être restauré. Cette action est irréversible.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} éléments de la Corbeille de cet espace ne pourront plus être restaurés. Cette action est irréversible.',
   'space.deleteFailed': 'Échec de la suppression de l’espace',
   'space.renameFailed': 'Échec du renommage de l’espace',
   'space.accentFailed': 'Échec de la mise à jour de la couleur d’accentuation',
