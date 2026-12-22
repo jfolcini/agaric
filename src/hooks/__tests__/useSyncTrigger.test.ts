@@ -1430,10 +1430,14 @@ describe('useSyncTrigger', () => {
 
     // A flush writes the draft row to the block while its editor still holds the
     // older baseline: the next commit is replayed on that text, and written twice.
-    it('on hidden: flushes no draft behind the editor', async () => {
+    it('on hidden: flushes no draft behind the editor, and starts no sync', async () => {
       mockListPeerRefs.mockResolvedValue(peers)
 
       renderHook(() => useSyncTrigger())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_100)
+      })
+      expect(mockStartSync).toHaveBeenCalledTimes(1)
 
       await act(async () => {
         setVisibility('hidden')
@@ -1441,6 +1445,7 @@ describe('useSyncTrigger', () => {
       })
 
       expect(mockFlushAllDrafts).not.toHaveBeenCalled()
+      expect(mockStartSync).toHaveBeenCalledTimes(1)
     })
 
     it('removes the visibilitychange listener on unmount', async () => {

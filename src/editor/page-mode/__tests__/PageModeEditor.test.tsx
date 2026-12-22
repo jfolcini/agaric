@@ -827,6 +827,12 @@ describe('PageModeEditor', () => {
       editor.commands.undo()
     })
     vi.mocked(toast.error).mockClear()
+    // Each answer in a task of its own, as the real IPC's: the editor is gone before the save ends.
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      await new Promise((resolve) => setTimeout(resolve))
+      return dispatch(cmd, args)
+    })
+    const fits = callsTo('get_batch_properties')
     closing.unmount()
 
     // The next session waits for that save before it reads the page.
@@ -834,6 +840,8 @@ describe('PageModeEditor', () => {
 
     expect(docTexts(reopened)).toEqual(['first', 'second', 'third'])
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+    // The save of an editor gone brought nothing in: the one read to show is the reopening's.
+    expect(callsTo('get_batch_properties')).toBe(fits + 1)
   })
 
   it('a block deleted elsewhere and then edited here keeps the text as a new block, with a notice', async () => {
@@ -970,6 +978,13 @@ describe('PageModeEditor', () => {
       expect(docTexts(editor)[2]).toBe('third, from a peer')
     })
     expect(backendText(ids[0] as string)).toBe('first!')
+
+    // A save that wrote nothing reads nothing.
+    const reads = callsTo('load_page_subtree')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(callsTo('load_page_subtree')).toBe(reads)
   })
 
   it('reads the store again when its reload overlapped a save, and reverts nothing typed', async () => {

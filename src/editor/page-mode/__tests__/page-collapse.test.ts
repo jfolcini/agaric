@@ -10,7 +10,13 @@
 
 import type { Editor } from '@tiptap/core'
 import type { NodeType } from '@tiptap/pm/model'
-import { EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import {
+  EditorState,
+  NodeSelection,
+  Plugin,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadCollapsedIds } from '@/components/block-tree/use-block-collapse'
@@ -759,8 +765,9 @@ describe('a change from elsewhere with the caret in a collapsed block', () => {
     [D, 0, 'd'],
   ]
 
-  async function movedElsewhere(parentId: string, index: number) {
+  async function movedElsewhere(parentId: string, index: number, before?: Plugin) {
     const ed = build(ROWS)
+    if (before !== undefined) ed.registerPlugin(before, (plugin, plugins) => [plugin, ...plugins])
     const backend = new FakeBackend(ROWS)
     const save = createSaveState(PAGE, treeRows(ROWS), ed.state.doc)
     caret(ed, 0, 1)
@@ -782,6 +789,22 @@ describe('a change from elsewhere with the caret in a collapsed block', () => {
       [D, 0, 'd'],
     ])
     expect(backend.calls).toEqual([])
+  })
+
+  it('leaves it there too when a rule before this one adds to the change, as the id rules can', async () => {
+    const adds = new Plugin({
+      appendTransaction: (transactions, _before, after) =>
+        transactions.some((tr) => tr.docChanged) ? after.tr.setMeta('added', true) : null,
+    })
+
+    const { ed } = await movedElsewhere(C, 0, adds)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+      [B, 1, 'b'],
+      [D, 0, 'd'],
+    ])
   })
 
   it('leaves a block it hid where a peer moved it, before the collapsed block', async () => {
