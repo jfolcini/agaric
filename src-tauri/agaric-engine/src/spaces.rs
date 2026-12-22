@@ -24,7 +24,7 @@ use sqlx::SqlitePool;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::now_ms;
-use agaric_store::op::{CreateBlockPayload, OpPayload, SetPropertyPayload};
+use agaric_store::op::{CreateBlockPayload, OpPayload, RestoreBlockPayload, SetPropertyPayload};
 use agaric_store::op_log::{self, OpRecord};
 
 use crate::block_ops::{held_property_value, set_property_in_tx};
@@ -49,42 +49,36 @@ pub const SPACE_PERSONAL_DEFAULT_ACCENT: &str = "accent-emerald";
 /// Default accent color token for the seeded "Work" space.
 pub const SPACE_WORK_DEFAULT_ACCENT: &str = "accent-blue";
 
-/// Fast-path idempotency check. Returns `true` when both seeded space
-/// blocks exist AND both already carry `is_space = "true"`. Any other
-/// state — missing block, missing property, partial bootstrap — returns
-/// `false` so the transactional path runs and resumes.
-pub async fn is_bootstrap_complete(pool: &SqlitePool) -> Result<bool, AppError> {
-    let row = sqlx::query!(
-        r#"SELECT COUNT(*) as "n!: i64" FROM blocks b
-           WHERE b.id IN (?, ?)
-             AND b.deleted_at IS NULL
-             AND EXISTS (
-                 SELECT 1 FROM block_properties p
-                 WHERE p.block_id = b.id
-                   AND p.key = 'is_space'
-                   AND p.value_text = 'true'
-             )"#,
-        SPACE_PERSONAL_ULID,
-        SPACE_WORK_ULID,
+/// Whether the vault holds a space, live or deleted: a `spaces` row. Launch
+/// gives Personal and Work to a vault that holds none, which is a new one (or
+/// one that lost every space to a purge). Any other vault keeps the spaces it
+/// has, so a seeded space its user deleted stays deleted, purged or not.
+pub async fn has_a_space(pool: &SqlitePool) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM spaces) AS "any!: bool""#)
+            .fetch_one(pool)
+            .await?,
     )
-    .fetch_one(pool)
-    .await?;
-    Ok(row.n == 2)
 }
 
-/// Ensure the block row for a seeded space exists **and is live**. Appends
-/// a `CreateBlock` op and upserts the row, clearing `deleted_at` so a
-/// soft-deleted seed space is restored. Returns `true` when a fresh op was
-/// appended, `false` when the block already existed (live) and the step was
-/// skipped.
-///
-/// The existence check filters `deleted_at IS NULL` to match
-/// [`is_bootstrap_complete`]. A seeded Personal/Work space is undeletable
-/// state — if it has been soft-deleted, bootstrap must restore it rather
-/// than (a) treat bootstrap as incomplete forever (slow transactional path
-/// every boot) while (b) never re-creating the block. Restoring also lets
-/// the downstream `ensure_is_space_property` / `set_property_in_tx` steps
-/// satisfy their "block exists and is not deleted" TOCTOU checks.
+/// The space a block that has none is given: the first live space by id. That
+/// is Personal, then Work (their reserved ids sort before every minted ULID),
+/// then the oldest space the user made. `None` when no space is live.
+pub async fn default_space(conn: &mut sqlx::SqliteConnection) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT s.id AS "id!: String" FROM spaces s
+           JOIN blocks b ON b.id = s.id
+           WHERE b.deleted_at IS NULL
+           ORDER BY s.id
+           LIMIT 1"#,
+    )
+    .fetch_optional(conn)
+    .await?)
+}
+
+/// Create the block row of a seeded space that has none: a `CreateBlock` op
+/// and its row. Returns `false`, having written nothing, when the row exists,
+/// deleted or not.
 pub async fn ensure_space_block(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     device_id: &str,
@@ -92,13 +86,10 @@ pub async fn ensure_space_block(
     name: &str,
     records: &mut Vec<OpRecord>,
 ) -> Result<bool, AppError> {
-    let exists = sqlx::query_scalar!(
-        r#"SELECT 1 as "v: i32" FROM blocks WHERE id = ? AND deleted_at IS NULL"#,
-        block_id
-    )
-    .fetch_optional(&mut **tx)
-    .await?
-    .is_some();
+    let exists = sqlx::query_scalar!(r#"SELECT 1 as "v: i32" FROM blocks WHERE id = ?"#, block_id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .is_some();
     if exists {
         return Ok(false);
     }
@@ -122,22 +113,14 @@ pub async fn ensure_space_block(
     let record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
     records.push(record);
 
-    // Materialize the block row immediately so downstream steps in this
-    // same transaction (ensure_is_space_property, set_property_in_tx for
-    // migration) can satisfy their "block exists and is not deleted"
-    // TOCTOU checks. Mirrors the materializer's `apply_op_tx` CreateBlock
-    // arm but as an UPSERT: When the seed block already exists but
-    // was soft-deleted, clear `deleted_at` to RESTORE it (a plain
-    // `INSERT OR IGNORE` would silently no-op on the existing tombstoned
-    // row, leaving bootstrap stuck). The conflict target is the primary
-    // key, so a fresh insert and a restore both converge to a live row.
-    // `page_id` is set to self to match the command path's behaviour for
-    // page blocks.
+    // The row is written here, as the materializer's `CreateBlock` arm would,
+    // so the steps that follow in this transaction (`ensure_is_space_property`,
+    // the page backfill) find a live block. `page_id` is the block itself, as
+    // for every page.
     sqlx::query!(
         "INSERT INTO blocks \
              (id, block_type, content, parent_id, position, page_id) \
-         VALUES (?, 'page', ?, NULL, 1, ?) \
-         ON CONFLICT(id) DO UPDATE SET deleted_at = NULL",
+         VALUES (?, 'page', ?, NULL, 1, ?)",
         block_id,
         name,
         block_id,
@@ -237,27 +220,32 @@ pub async fn ensure_accent_color_property(
     Ok(true)
 }
 
-/// Assign `space = SPACE_PERSONAL_ULID` to every page in `page_ids`: one
+/// Assign the [`default_space`] to every page in `page_ids`: one
 /// `SetProperty(space)` op per page, applied in this transaction through the
 /// shared projection like any other op. For the `space` key that stamps
 /// `blocks.space_id` on the page group and hydrates the page's subtree into
-/// Personal's engine. The apply has to happen here: once a snapshot
+/// the space's engine. The apply has to happen here: once a snapshot
 /// pass moves the apply cursor past these ops, boot no longer replays
 /// them, and a page missing from the engine never syncs and is lost to a
 /// reprojection from the engine.
 ///
 /// [`pages_without_space`] selects pages with no `space_id`, so the apply has
 /// no old space to prune and the op no `prior` to record.
-pub async fn migrate_pages_to_personal_space(
+///
+/// Returns how many pages it placed: none when no space is live.
+pub async fn migrate_pages_to_default_space(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
     device_id: &str,
     page_ids: &[String],
     records: &mut Vec<OpRecord>,
-) -> Result<(), AppError> {
+) -> Result<usize, AppError> {
     if page_ids.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
+    let Some(space) = default_space(tx).await? else {
+        return Ok(0);
+    };
 
     for page_id in page_ids {
         let payload = OpPayload::SetProperty(SetPropertyPayload {
@@ -266,7 +254,7 @@ pub async fn migrate_pages_to_personal_space(
             value_text: None,
             value_num: None,
             value_date: None,
-            value_ref: Some(BlockId::from(SPACE_PERSONAL_ULID)),
+            value_ref: Some(BlockId::from(space.as_str())),
             value_bool: None,
             prior: None,
             value_list: None,
@@ -276,13 +264,12 @@ pub async fn migrate_pages_to_personal_space(
         records.push(record);
     }
 
-    Ok(())
+    Ok(page_ids.len())
 }
 
 /// Return every live, non-conflict page that does not yet carry a
-/// `space` property AND is not itself a space block. Used to migrate
-/// existing-install pages into the Personal space on the first boot
-/// after this feature ships.
+/// `space` property AND is not itself a space block: the pages launch and
+/// every inbound sync give the [`default_space`].
 pub async fn pages_without_space(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
 ) -> Result<Vec<String>, AppError> {
@@ -388,7 +375,7 @@ async fn majority_space_by_content_refs(
 ///
 /// Every tag block without a `space` property is assigned to the space
 /// that most frequently references it. Tags with zero references fall back
-/// to Personal. The migration emits one `SetProperty` op per orphan tag via
+/// to the [`default_space`]. The migration emits one `SetProperty` op per orphan tag via
 /// the normal op-log pipeline, preserving the append-only invariant.
 ///
 /// # Why the reference count scans content rather than `block_tag_refs`
@@ -453,9 +440,8 @@ pub async fn migrate_orphan_tags_to_space(
     // of how many orphan tags there are.
     //
     // Tags with zero references are absent from the result; the loop below
-    // falls back to Personal for those (same policy as before). What changed
-    // is where a "reference" is read from — see the deadlock note on this
-    // function's doc comment.
+    // falls back to the default space for those. Where a "reference" is read
+    // from: see the deadlock note on this function's doc comment.
     let tag_ids_json = serde_json::to_string(
         &orphan_tags
             .iter()
@@ -466,16 +452,19 @@ pub async fn migrate_orphan_tags_to_space(
         majority_space_by_content_refs(tx, &tag_ids_json).await?;
 
     // Build a tag_id → majority_space_id lookup.  Tags absent from the
-    // result had zero references and will fall back to Personal below.
+    // result had zero references and fall back to the default space below.
     let majority_space: HashMap<String, String> = majority_rows.into_iter().collect();
+
+    let fallback = default_space(tx).await?;
 
     let mut migrated = 0;
     for row in &orphan_tags {
         let tag_id = &row.id;
 
-        let target_space = majority_space
-            .get(tag_id.as_str())
-            .map_or(SPACE_PERSONAL_ULID, String::as_str);
+        // A tag nothing references stays without a space while none is live.
+        let Some(target_space) = majority_space.get(tag_id.as_str()).or(fallback.as_ref()) else {
+            continue;
+        };
 
         // Step 3 — emit a SetProperty op assigning this tag to the
         // chosen space. The op flows through the normal pipeline so
@@ -486,7 +475,7 @@ pub async fn migrate_orphan_tags_to_space(
             value_text: None,
             value_num: None,
             value_date: None,
-            value_ref: Some(BlockId::from(target_space)),
+            value_ref: Some(BlockId::from(target_space.as_str())),
             value_bool: None,
             // An orphan holds no space, so the set overwrites nothing.
             prior: None,
@@ -751,13 +740,60 @@ pub async fn repair_misfiled_tag_spaces(
     Ok(repaired)
 }
 
+/// Restore, in its own doc, a seeded space that is live in SQL and deleted in
+/// the doc. Launch used to bring a deleted Personal or Work back in SQL only;
+/// its user sees it live and may have put pages in it, so the doc follows SQL,
+/// through a `RestoreBlock` op like any other restore. A space that needs none
+/// costs one row read and one engine read, so this runs at every launch.
+pub async fn restore_seeded_spaces_deleted_in_their_doc_only(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &LoroState,
+    device_id: &str,
+    records: &mut Vec<OpRecord>,
+) -> Result<(), AppError> {
+    for id in [SPACE_PERSONAL_ULID, SPACE_WORK_ULID] {
+        let live = sqlx::query_scalar!(
+            r#"SELECT 1 AS "v!: i32" FROM blocks WHERE id = ? AND deleted_at IS NULL"#,
+            id,
+        )
+        .fetch_optional(&mut **tx)
+        .await?
+        .is_some();
+        if !live {
+            continue;
+        }
+        let space = agaric_store::space::SpaceId::from_trusted(id);
+        let deleted_in_doc = state
+            .registry
+            .with_engine(&space, device_id, |engine| engine.read_deleted_at(id))??;
+        let Some(deleted_at) = deleted_in_doc else {
+            continue;
+        };
+        let payload = OpPayload::RestoreBlock(RestoreBlockPayload {
+            block_id: BlockId::from_trusted(id),
+            // The guard picks the SQL rows a restore un-deletes, and this row
+            // is live already.
+            deleted_at_ref: deleted_at.parse().unwrap_or_default(),
+        });
+        let record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
+        crate::apply::kernel::apply_op_projected(tx, &record, state, false).await?;
+        tracing::warn!(
+            space_id = id,
+            "spaces bootstrap: restored a seeded space in its doc"
+        );
+        records.push(record);
+    }
+    Ok(())
+}
+
 /// #7457: give Personal and Work their block in their own doc, from the
 /// genesis every device imports
 /// ([`crate::loro::engine::SEEDED_GENESES`]), so their name and colour sync
 /// and a recovery from the docs restores them. A device that renamed or
 /// recoloured one before it had a doc writes that on top, as its own ops.
 /// Idempotent: a doc holding the block (imported here before, or from a peer)
-/// is left alone.
+/// is left alone. So is a space deleted before it had a doc: the genesis block
+/// is live, and would say the space is too.
 pub async fn give_seeded_spaces_their_doc(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
@@ -770,7 +806,7 @@ pub async fn give_seeded_spaces_their_doc(
                  FROM blocks b
                  LEFT JOIN block_properties accent
                    ON accent.block_id = b.id AND accent.key = 'accent_color'
-                WHERE b.id = ?"#,
+                WHERE b.id = ? AND b.deleted_at IS NULL"#,
             id,
         )
         .fetch_optional(&mut **tx)

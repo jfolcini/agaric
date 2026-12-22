@@ -6,8 +6,8 @@
 //! the space block it belongs to.
 //!
 //! This module owns the boot-time bootstrap that seeds the two default
-//! spaces (Personal + Work) with deterministic reserved ULIDs and migrates
-//! any pre-existing pages into the Personal space.
+//! spaces (Personal + Work) with deterministic reserved ULIDs in a vault that
+//! holds no space, and places any page without a space in the default one.
 //!
 //! The seeded ULIDs are hard-coded Crockford-base32 strings so every device
 //! converges on the same space block via the materializer's

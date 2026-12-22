@@ -5,7 +5,7 @@
  *  - Renders the input with the canonical name pre-filled.
  *  - Blur commits the trimmed value via `editBlock`.
  *  - Enter commits and blurs (single keystroke == blur path).
- *  - Escape reverts the draft to the canonical name and blurs without IPC.
+ *  - Escape discards a typed name: no IPC, the canonical name back, blurred.
  *  - Empty trim is a no-op (no IPC).
  *  - Unchanged trim is a no-op (no IPC).
  *  - IPC failure → toast.error + revert to canonical name.
@@ -16,7 +16,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -81,21 +81,40 @@ describe('SpaceNameEditor', () => {
     })
   })
 
-  it('Escape resets the draft to the canonical name', async () => {
+  it('Escape discards a typed name, and the next edit still commits', async () => {
     const user = userEvent.setup()
-    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
+    const onRefresh = vi.fn()
+    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={onRefresh} />)
 
     const input = screen.getByDisplayValue('Personal') as HTMLInputElement
-    // Trigger Escape on an empty draft so the blur-after-Escape commit
-    // path falls into the empty/unchanged short-circuit. The
-    // observable contract is that the input shows the canonical name
-    // again after Escape.
-    await user.click(input)
-    await user.keyboard('{Escape}')
+    await user.clear(input)
+    await user.type(input, 'Home{Escape}')
 
-    expect(input.value).toBe('Personal')
-    await new Promise((r) => setTimeout(r, 0))
+    await waitFor(() => {
+      expect(input.value).toBe('Personal')
+    })
+    expect(input).not.toHaveFocus()
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
+    expect(onRefresh).not.toHaveBeenCalled()
+
+    await user.clear(input)
+    await user.type(input, 'Office{Enter}')
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'edit_block',
+        expect.objectContaining({ blockId: 'SPACE_1', toText: 'Office' }),
+      )
+    })
+  })
+
+  it('consumes Enter and Escape, which the shortcuts behind the field then skip', () => {
+    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
+    const input = screen.getByDisplayValue('Personal')
+
+    // `fireEvent` answers false for an event whose default was prevented.
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false)
+    expect(fireEvent.keyDown(input, { key: 'a' })).toBe(true)
   })
 
   it('empty trim is a no-op (no IPC)', async () => {
