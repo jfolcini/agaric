@@ -18,12 +18,10 @@
 
 import { useSyncExternalStore } from 'react'
 
-import type { AdoptionQuestion } from '@/components/settings/adopt-folder'
-import type { BibliographyImportOutcome } from '@/components/settings/BibliographySection'
 import type { VaultQuestion } from '@/components/settings/ImportVaultDialog'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
-import { type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
+import { type AdoptionPreview, type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { importMarkdown } from '@/lib/ipc-helpers'
@@ -156,6 +154,30 @@ export interface MergeQuestion {
   /** The space the pages are in, when the run imports into several. */
   spaceName?: string | undefined
   answer: (go: boolean) => void
+}
+
+/** A folder imported and waiting on the user's word to be adopted. */
+export interface AdoptionQuestion {
+  folder: string
+  /** The folder's own name, which the new space takes. */
+  name: string
+  spaceId: string
+  files: { path: string; page_id: string }[]
+  preview: AdoptionPreview
+  answer: (go: boolean) => void
+}
+
+/**
+ * Outcome of a bibliography import, rendered by its own result
+ * panel. camelCase mirror of the backend `ImportBibliographyResult` wire
+ * shape (see `commands.importBibliography`); a bibliography
+ * import is a single-IPC run with page/entry counts, not the markdown
+ * importer's per-file block loop.
+ */
+export interface BibliographyImportOutcome {
+  pagesCreated: number
+  entriesSkipped: number
+  warnings: string[]
 }
 
 /** Which importer runs; each shows its own progress. */
@@ -428,7 +450,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   let succeededFiles = 0
   const imported: { unit: ImportUnit; pageId: string }[] = []
   let fileIndex = 0
-  let lastTitle = ''
+  let lastTitle: string | null = null
   // True once the user hits Cancel mid-loop, or declines the merges.
   let cancelled: boolean
   try {

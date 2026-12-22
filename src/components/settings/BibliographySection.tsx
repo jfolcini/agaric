@@ -17,7 +17,11 @@ import type React from 'react'
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { importAlone, updateImportRun } from '@/components/settings/useImportRunner'
+import {
+  type BibliographyImportOutcome,
+  importAlone,
+  updateImportRun,
+} from '@/components/settings/useImportRunner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -26,19 +30,6 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { inferBibliographyFormat } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
-
-/**
- * Outcome of a bibliography import, rendered by its own result
- * panel. camelCase mirror of the backend `ImportBibliographyResult` wire
- * shape (see `commands.importBibliography`); a bibliography
- * import is a single-IPC run with page/entry counts, not the markdown
- * importer's per-file block loop.
- */
-export interface BibliographyImportOutcome {
-  pagesCreated: number
-  entriesSkipped: number
-  warnings: string[]
-}
 
 export interface UseBibliographyImport {
   bibInputRef: React.RefObject<HTMLInputElement | null>

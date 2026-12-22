@@ -7,11 +7,13 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import {
   __resetImportRunnerForTests,
+  announceRun,
   importAlone,
   runImport,
   type RunOptions,
@@ -176,6 +178,81 @@ describe('useImportRunner merges', () => {
 
     expect(listImportMerges).toHaveBeenCalledOnce()
     expect(mockImportMarkdown).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    {
+      name: 'new blocks beside a page already up to date',
+      results: [{ ...imported('NEW', null), blocks_created: 2 }, imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: false,
+      said: ['success', t('data.importedMessage', { totalBlocks: 2, count: 2 })],
+    },
+    {
+      name: 'an update beside a page already up to date',
+      results: [imported('PLAN', [{ device_id: 'D', seq: 7 }]), imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: false,
+      said: ['success', t('data.importedMessage', { totalBlocks: 0, count: 2 })],
+    },
+    {
+      name: 'nothing but a page already up to date',
+      results: [imported('SAME', [])],
+      navTitle: 'SAME',
+      upToDate: true,
+      said: ['success', t('data.importUpToDate')],
+    },
+    {
+      name: 'an empty file',
+      results: [imported('EMPTY', null)],
+      navTitle: null,
+      upToDate: false,
+      said: ['error', t('data.importNoContent')],
+    },
+  ])('says how a run ended: $name', async ({ results, navTitle, upToDate, said }) => {
+    listImportMerges.mockReturnValue([])
+    for (const result of results) mockImportMarkdown.mockResolvedValueOnce(result)
+    const outcome = await run({
+      activeSpaceId: 'SPACE',
+      units: results.map((_, i) => unit(`${i}.md`)),
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(outcome).toMatchObject({ navTitle, upToDate })
+    announceRun(outcome, { spaceId: 'SPACE', notes: false })
+    const toasts = (['success', 'error'] as const).flatMap((kind) =>
+      vi.mocked(toast[kind]).mock.calls.map(([message]) => [kind, message]),
+    )
+    expect(toasts).toEqual([said])
+  })
+
+  it('warns by the files its notes attached, of which a note without any adds none', async () => {
+    listImportMerges.mockReturnValue([])
+    mockImportMarkdown.mockResolvedValue(imported('NEW', null))
+    const finalWarnings = vi.fn(() => ['unlinked: b.png'])
+    const plain = unit('plain.md')
+    const outcome = await run({
+      groups: [
+        {
+          spaceId: 'SPACE',
+          units: [
+            plain,
+            {
+              ...plain,
+              load: async () => ({
+                ...(await plain.load()),
+                vaultFiles: [{ path: 'a.png', bytes: '' }],
+              }),
+            },
+          ],
+          finalWarnings,
+        },
+      ],
+      notes: false,
+      loggerFailLabel: 'file import failed',
+    })
+    expect(outcome).not.toBeNull()
+    expect(finalWarnings).toHaveBeenCalledExactlyOnceWith(new Set(['a.png']))
   })
 
   it('asks by the title read from a file whose name is not its title', async () => {

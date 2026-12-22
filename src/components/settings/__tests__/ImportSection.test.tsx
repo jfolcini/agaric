@@ -20,7 +20,7 @@ import { ImportQuestions } from '@/components/settings/ImportQuestions'
 import { ImportSection } from '@/components/settings/ImportSection'
 import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
@@ -248,6 +248,49 @@ describe.each([
       expect(pickMirrorFolder).not.toHaveBeenCalled()
     })
   })
+})
+
+it.each(['import-file-input', 'import-enex-input', 'import-jex-input', 'import-bib-input'])(
+  '%s speaks the language the user changed to while the card was open',
+  async (testId) => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    i18n.addResource('qqx', 'translation', 'data.importSpaceNotReady', 'Pick a space, in qqx')
+    render(card)
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('qqx')
+      })
+      const input = screen.getByTestId(testId) as HTMLInputElement
+      Object.defineProperty(input, 'files', { value: [file('x', 'refs.bib')] })
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(notified.error).toHaveBeenCalledExactlyOnceWith('Pick a space, in qqx')
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+      i18n.removeResourceBundle('qqx', 'translation')
+    }
+  },
+)
+
+it.each([
+  ['import-file-input', []],
+  ['import-file-input', null],
+  ['import-enex-input', []],
+  ['import-enex-input', null],
+  ['import-jex-input', []],
+  ['import-jex-input', null],
+])('%s starts nothing on a pick of %j', async (testId, files) => {
+  render(card)
+  const input = screen.getByTestId(testId) as HTMLInputElement
+  Object.defineProperty(input, 'files', { value: files })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(notified.error).not.toHaveBeenCalled()
+  expect(screen.queryByTestId('import-result')).toBeNull()
 })
 
 describe('ImportSection vault restore', () => {

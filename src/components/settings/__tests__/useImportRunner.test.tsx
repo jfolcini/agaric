@@ -25,6 +25,7 @@ import {
   useImportRunner,
 } from '@/components/settings/useImportRunner'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
+import type { TagCacheRow } from '@/lib/bindings'
 import { hasPreference, PREFERENCES, readPreference } from '@/lib/preferences'
 import type { ImportUnit } from '@/lib/vault-import'
 import { useResolveStore } from '@/stores/resolve'
@@ -225,9 +226,24 @@ describe('useImportRunner', () => {
     })
   })
 
-  it("refills the resolve store with the space's tags and the imported page", async () => {
-    // Loaded before the import, so only a forced refill finds the new tag.
-    useResolveStore.setState({ _preloaded: true })
+  it("reads the space's tags again when a scan begun before the import is still under way", async () => {
+    let scanned: (tags: TagCacheRow[]) => void = () => {}
+    const imported: TagCacheRow[] = [
+      { tag_id: 'TAG_IMPORTED', name: 'imported-tag', usage_count: 1, updated_at: '2025-01-01' },
+    ]
+    const listTags = vi.fn((): TagCacheRow[] | Promise<TagCacheRow[]> => imported)
+    listTags.mockReturnValueOnce(
+      new Promise((resolve) => {
+        scanned = resolve
+      }),
+    )
+    stubInvoke(vi.mocked(invoke), {
+      list_all_pages_in_space: () => [],
+      list_all_tags_in_space: () => listTags(),
+      batch_resolve: () => [],
+      get_batch_properties: () => ({}),
+    })
+    void useResolveStore.getState().preload('SPACE')
     mockImportMarkdown.mockResolvedValueOnce({
       page_title: 'P',
       blocks_created: 1,
@@ -244,6 +260,7 @@ describe('useImportRunner', () => {
       notes: false,
       loggerFailLabel: 'file import failed',
     })
+    scanned([])
     await waitFor(() =>
       expect(useResolveStore.getState().resolveTitle('TAG_IMPORTED')).toBe('imported-tag'),
     )
@@ -605,16 +622,16 @@ describe('useImportRunner', () => {
 
   it('reflects streamed per-block progress while a unit is in flight', async () => {
     let resolveImport: (r: unknown) => void = () => {}
+    let report: (update: Record<string, unknown>) => void = () => {}
     mockImportMarkdown.mockImplementationOnce(
       (
         _content: string,
         _path: string,
         _spaceId: string,
         _dialect: string,
-        onProgress?: (u: { kind: string; blocks_total?: number; blocks_done?: number }) => void,
+        onProgress?: (update: Record<string, unknown>) => void,
       ) => {
-        onProgress?.({ kind: 'started', blocks_total: 3 })
-        onProgress?.({ kind: 'progress', blocks_done: 2, blocks_total: 3 })
+        report = (update) => onProgress?.(update)
         return new Promise((resolve) => {
           resolveImport = resolve
         })
@@ -630,16 +647,20 @@ describe('useImportRunner', () => {
         notes: false,
         loggerFailLabel: 'file import failed',
       })
-      // Let the unit's async load resolve and importMarkdown fire its
-      // synchronous progress events, then park on the pending promise.
+      // Let the unit's async load resolve, then park on the pending promise.
       await new Promise((r) => setTimeout(r, 0))
     })
 
     // Mid-flight: the streamed progress drives the block counters.
     expect(result.current.currentFileIndex).toBe(1)
-    expect(result.current.currentFileBlocksDone).toBe(2)
-    expect(result.current.currentFileBlocksTotal).toBe(3)
     expect(result.current.source).toBe('import')
+    const blocks = (update: Record<string, unknown>) => {
+      act(() => report(update))
+      return [result.current.currentFileBlocksDone, result.current.currentFileBlocksTotal]
+    }
+    expect(blocks({ kind: 'started', blocks_total: 3 })).toEqual([0, 3])
+    expect(blocks({ kind: 'progress', blocks_done: 2, blocks_total: 3 })).toEqual([2, 3])
+    expect(blocks({ kind: 'complete', blocks_created: 3 })).toEqual([3, 3])
 
     await act(async () => {
       resolveImport({

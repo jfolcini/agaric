@@ -18,3 +18,7 @@ Leaving Settings › Data during an import or *Open a folder of notes…* lost i
 **Two leads that no longer hold.** A stray backtick hiding a file's images, and one unreadable file cancelling a Logseq or Org import, were both fixed with tests by #7571 (session 4905). The code is unchanged.
 
 Traps: `import-export.spec.ts` runs on the bridge only, so the mock lane answers "No tests found". Renaming a source file orphans its key in `e2e/coverage-map.json`; the key was renamed by hand.
+
+A type-only import closes a cycle for `import-cycles`, which runs at the manual stage only, so the commit hooks pass. The question and result types live in `useImportRunner.ts` for that reason.
+
+**Reds.** Before the change, `npx vitest run src/components/settings/__tests__/import-away.test.tsx` failed on the missing `import-progress`, `import-cancel-button` and `import-result`. The new e2e tests on `origin/main`, `just e2e-bridge e2e/import-export.spec.ts e2e/mirror-adopt.spec.ts -g "left running|ends in another space|asks once"`: `import-progress` not found; the imported page not open after *View* from another space; no `mirror-adopt-dialog` where one was expected.

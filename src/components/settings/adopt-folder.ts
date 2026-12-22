@@ -17,7 +17,7 @@ import {
   updateImportRun,
 } from '@/components/settings/useImportRunner'
 import { unwrap } from '@/lib/app-error'
-import { type AdoptionPreview, type FolderFile, commands } from '@/lib/bindings'
+import { type FolderFile, commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -25,17 +25,6 @@ import { isLogseqGraph } from '@/lib/logseq-import'
 import { notify } from '@/lib/notify'
 import type { VaultEntry } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
-
-/** A folder imported and waiting on the user's word to be adopted. */
-export interface AdoptionQuestion {
-  folder: string
-  /** The folder's own name, which the new space takes. */
-  name: string
-  spaceId: string
-  files: { path: string; page_id: string }[]
-  preview: AdoptionPreview
-  answer: (go: boolean) => void
-}
 
 /** The folder's last segment, by either separator. */
 export function folderName(folder: string): string {

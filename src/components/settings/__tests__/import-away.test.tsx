@@ -440,7 +440,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     })
     copyFilesSet = new Promise(() => {})
     const user = userEvent.setup()
-    const progress = () => screen.queryByText(/^Importing \S+ of/)
+    const progress = () => screen.queryByText(/^Importing(?! file).* of/)
     render(
       <>
         <ImportSection />

@@ -13,8 +13,12 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { PageSourceChanges } from '@/components/pages/PageSourceChanges'
-import { adoptFolder, type AdoptionQuestion } from '@/components/settings/adopt-folder'
-import { cancelImport, useImportRunner } from '@/components/settings/useImportRunner'
+import { adoptFolder } from '@/components/settings/adopt-folder'
+import {
+  type AdoptionQuestion,
+  cancelImport,
+  useImportRunner,
+} from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingRow } from '@/components/ui/setting-row'
