@@ -3288,9 +3288,10 @@ async fn only_the_last_inbound_sync_to_end_sweeps_5712() {
 
     assert_eq!(
         ids(
-            sweep_deferred_purges_if_last(&pool, &registry_b, Some(first))
+            sweep_deferred_purges_if_last(&pool, &registry_b, "DEV-B", Some(first))
                 .await
                 .expect("first ends")
+                .purged
         ),
         Vec::<String>::new(),
         "two others are still importing"
@@ -3317,9 +3318,10 @@ async fn only_the_last_inbound_sync_to_end_sweeps_5712() {
     drop(second);
     assert_eq!(
         ids(
-            sweep_deferred_purges_if_last(&pool, &registry_b, Some(third))
+            sweep_deferred_purges_if_last(&pool, &registry_b, "DEV-B", Some(third))
                 .await
                 .expect("last ends")
+                .purged
         ),
         sorted_ids(&[P_5712, C_5712, T_5712]),
         "the last session to end sweeps what all of them deferred, one that failed included"
@@ -3352,7 +3354,7 @@ async fn a_session_starting_while_a_sweep_waits_for_the_lock_is_not_swept_5712()
         .expect("hold the writer lock");
     let sweep = tokio::spawn({
         let (pool, registry) = (pool.clone(), std::sync::Arc::clone(&registry));
-        async move { sweep_deferred_purges_if_last(&pool, &registry, Some(ending)).await }
+        async move { sweep_deferred_purges_if_last(&pool, &registry, "DEV-B", Some(ending)).await }
     });
     // Once it uses a connection it has left, as the last session; the lock held
     // here keeps it from its second look.
@@ -3379,7 +3381,7 @@ async fn a_session_starting_while_a_sweep_waits_for_the_lock_is_not_swept_5712()
     writer.commit().await.expect("release the lock");
 
     assert!(
-        sweep.await.expect("join").expect("sweep").is_empty(),
+        sweep.await.expect("join").expect("sweep").purged.is_empty(),
         "the newcomer is in flight, so the session that ended is not the last"
     );
     assert_eq!(
@@ -3430,7 +3432,7 @@ async fn a_deferral_recorded_while_another_session_ends_is_swept_5712() {
 
     let mut a_ends = tokio::spawn({
         let registry = std::sync::Arc::clone(&registry);
-        async move { sweep_deferred_purges_if_last(&pool_a, &registry, Some(a)).await }
+        async move { sweep_deferred_purges_if_last(&pool_a, &registry, "DEV-B", Some(a)).await }
     });
     let mut a_swept = None;
     tokio::select! {
@@ -3452,7 +3454,7 @@ async fn a_deferral_recorded_while_another_session_ends_is_swept_5712() {
         .await
         .expect("B defers it");
     pass_d.commit().await.expect("B commits");
-    let b_swept = sweep_deferred_purges_if_last(&pool, &registry, Some(b))
+    let b_swept = sweep_deferred_purges_if_last(&pool, &registry, "DEV-B", Some(b))
         .await
         .expect("B ends");
     go_tx.send(()).ok();
@@ -3462,8 +3464,9 @@ async fn a_deferral_recorded_while_another_session_ends_is_swept_5712() {
     };
 
     let swept: Vec<String> = a_swept
+        .purged
         .iter()
-        .chain(&b_swept)
+        .chain(&b_swept.purged)
         .map(|id| id.as_str().to_owned())
         .collect();
     assert_eq!(

@@ -100,8 +100,8 @@ hooks = [
 # WHY: committed credentials are an unrevocable leak — third-party scanner, maintained upstream
 [[repos]]
 repo = "https://github.com/gitleaks/gitleaks"
-rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e"       # v8.30.1
-hooks = [{ id = "gitleaks", stages = ["pre-commit"] }]
+rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e"                                                # v8.30.1
+hooks = [{ id = "gitleaks", entry = "bash scripts/gitleaks-hook.sh", stages = ["pre-commit"] }]
 
 # Conventional Commits enforcement on commit-msg stage.
 # WHY: non-conventional subjects break changelog and scope tooling — third-party, maintained upstream

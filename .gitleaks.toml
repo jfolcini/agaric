@@ -2,3 +2,9 @@
 # Real secrets must be rotated, not allowlisted.
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "PEM marker strings in a parser and its tests, with no key between them"
+condition = "AND"
+commits = ["5134ef27371f4c3ba1c53cacd5c99d69f74d8351"]
+paths = ['''^src-tauri/src/sync_cert\.rs$''']

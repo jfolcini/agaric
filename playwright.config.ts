@@ -245,6 +245,7 @@ const REAL_BACKEND_SPECS = [
   'typed-metadata-one-leave.spec.ts',
   'typed-tag-suggestions.spec.ts',
   'typing-popups-stay-still.spec.ts',
+  'unanswered-save-peer-edit.spec.ts',
   'undo-redo-blocks.spec.ts',
   'unlinked-references.spec.ts',
   'unsaved-text-kept.spec.ts',
