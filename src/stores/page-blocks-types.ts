@@ -165,7 +165,9 @@ export interface PageBlockState {
    * `merge: false` it starts that entry. `baseText` is the text an editor
    * started from: when the block holds another text by then (a peer's edit the
    * editor never showed), the backend replays the editor's change on it, and
-   * the store takes the text it wrote.
+   * the store takes the text it wrote. An edit sent while a save of the block is
+   * unanswered goes out after the answer, replayed from that save's text if it
+   * was stored.
    */
   edit: (
     blockId: string,
@@ -173,12 +175,12 @@ export interface PageBlockState {
     options?: { merge?: boolean; undoGroup?: string; baseText?: string },
   ) => Promise<boolean>
   /**
-   * Resolves once no `edit` of `blockId` whose text is in the store is still
-   * unanswered, a resend after `pool_busy` included: its undo entry is pushed
-   * by then.
+   * Resolves once no save of `blockId`'s text (`edit`, `splitOff`, or
+   * `mergeInto` into it) is unanswered, a resend after `pool_busy` included: an
+   * `edit`'s undo entry is pushed by then.
    */
   whenEditsSettle: (blockId: string) => Promise<void>
-  /** Whether an `edit` of `blockId` is still unanswered, so sent with no `baseText`. */
+  /** Whether a save of `blockId`'s text is still unanswered. */
   editInFlight: (blockId: string) => boolean
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>

@@ -86,9 +86,9 @@ export function useDraftAutosave(
   )
   // The `baseText` a save of `id` would send now, which boot and the flush
   // replay the draft's change from, so a peer's edit of the block survives.
-  // None while an edit of the block is unanswered, as the store's `edit`
-  // decides: the stored text has not moved to that edit's yet, and a replay
-  // from it would write that edit's change twice.
+  // None while a save of the block is unanswered: the row cannot wait for the
+  // answer as the store's `edit` does, and a replay from the stored text would
+  // write that save's change twice.
   const baseOf = useCallback(
     (id: string): string | null => (editInFlight(id) ? null : (readBaseline() ?? null)),
     [editInFlight, readBaseline],
