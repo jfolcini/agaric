@@ -12,7 +12,7 @@ On Android nothing shows and there is no way back: an older APK does not install
 
 The pre-update backup:
 
-- It is written as the daily snapshot is: skipped when the disk has less free space than the vault, written to `notes.db.pre-migration.partial`, flushed, then renamed. The two share `has_room_for_a_copy` and `write_whole_or_nothing` in `db/pool.rs`.
+- It is written as the daily snapshot is: skipped when the disk has less free space than the vault, written to `notes.db.pre-migration.partial`, flushed, then renamed. The two share `has_room_for_a_copy` and `write_whole_or_nothing` in `db/pool.rs`. A half copy a killed launch left is removed before the disk is measured: it is the size of the vault, and on a disk with room for one copy it was the reason the next launch took none. The daily snapshot measures first, as on `main`; there the cost is one day's snapshot, not an update with no backup.
 - Nothing is pruned after a backup that was not taken. Before, a failed backup still deleted the oldest good one.
 - Its name carries the schema the update leads to, `notes.db.pre-migration-<time>-to-<schema>`, and pruning keeps the first backup of that update and the newest two others. Before, three failed starts after an update pushed out the one backup the version before could open.
 
@@ -26,7 +26,7 @@ No accepted vault runs 0089 any more, so nothing can show its column copy wrong.
 
 Red first, on the unchanged code: a vault at 0047 booted; a backup that could not be written pruned three good ones; boot over a two-device log aborted with #412.
 
-Falsified with `just falsify`, ten mutations, each red on its predicted assertion: the 0133 swap, the bound at 0085, the refusal after the backup, pruning after a skipped backup, each of the three partial-file removals, `set_ignore_missing`, the newest backup of the update kept in place of the first, and the flag set on this device's own ops. Two survived their first run. `a_disk_with_less_room_than_the_vault_takes_no_backup_and_prunes_none` called `take_backup` and never reached the prune, so `backup_given_free_space` now takes the free space as the daily snapshot's seam does. `a_partial_backup_left_by_a_killed_launch_is_replaced` passed with the leftover in place, because `VACUUM INTO` refused it and the raw-copy fallback wrote over it; it now asserts the backup holds a table that is only in the `-wal`.
+Falsified with `just falsify`, eleven mutations, each red on its predicted assertion: the 0133 swap, the bound at 0085, the refusal after the backup, pruning after a skipped backup, each of the three partial-file removals, the leftover half copy kept until after the disk is measured, `set_ignore_missing`, the newest backup of the update kept in place of the first, and the flag set on this device's own ops. Two survived their first run. `a_disk_with_less_room_than_the_vault_takes_no_backup_and_prunes_none` called `take_backup` and never reached the prune, so `backup_given_free_space` now takes the reading of the free space, as the daily snapshot's seam takes the figure. `a_partial_backup_left_by_a_killed_launch_is_replaced` passed with the leftover in place, because `VACUUM INTO` refused it and the raw-copy fallback wrote over it; it now asserts the backup holds a table that is only in the `-wal`.
 
 Not falsified: the failed-migration test pins sqlx's one transaction per migration, which no line of ours decides. The flush before the rename has no test.
 

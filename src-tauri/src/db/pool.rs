@@ -218,11 +218,15 @@ fn backup_partial_file(db_path: &Path) -> std::path::PathBuf {
 /// pruned then, so a failed backup cannot push out a good one. A vault whose
 /// migration state cannot be read counts as pending.
 async fn backup_db_before_migration(db_path: &Path) {
-    backup_given_free_space(db_path, free_bytes_beside(db_path)).await;
+    backup_given_free_space(db_path, || free_bytes_beside(db_path)).await;
 }
 
-/// [`backup_db_before_migration`] on a disk with `free_bytes` free.
-async fn backup_given_free_space(db_path: &Path, free_bytes: u64) {
+/// [`backup_db_before_migration`] on a disk whose free space `free_bytes`
+/// reads.
+async fn backup_given_free_space(db_path: &Path, free_bytes: impl FnOnce() -> u64) {
+    // What a launch killed during its backup left. It is the size of the
+    // vault, so it goes before the disk is measured.
+    let _ = std::fs::remove_file(backup_partial_file(db_path));
     let Ok(meta) = std::fs::metadata(db_path) else {
         return;
     };
@@ -234,7 +238,7 @@ async fn backup_given_free_space(db_path: &Path, free_bytes: u64) {
         let taken_secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        match take_backup(db_path, taken_secs, target, free_bytes).await {
+        match take_backup(db_path, taken_secs, target, free_bytes()).await {
             Ok(true) => {}
             Ok(false) => return,
             Err(e) => {
@@ -246,9 +250,6 @@ async fn backup_given_free_space(db_path: &Path, free_bytes: u64) {
                 return;
             }
         }
-    } else {
-        // What a launch killed during its backup left.
-        let _ = std::fs::remove_file(backup_partial_file(db_path));
     }
     prune_old_backups(db_path, target);
 }
@@ -385,7 +386,9 @@ async fn has_pending_migration(db_path: &Path) -> bool {
 /// A launch whose migration fails part way leaves the vault where only this
 /// build can open it, and every launch after it backs that state up again.
 /// The first backup of the update is the one the build before it can still
-/// open, so it is kept while newer ones rotate past it.
+/// open, so it is kept while newer ones rotate past it. The update is known
+/// by its target alone: a newer build's update to a later target rotates an
+/// unfinished update's first backup out like any other.
 ///
 /// A backup is `<db>.pre-migration-<unix secs>-to-<target>`; one taken before
 /// the name carried a target is `<db>.pre-migration-<unix secs>`, and belongs
@@ -985,7 +988,7 @@ mod tests {
             std::fs::write(dir.path().join(name), b"backup").unwrap();
         }
 
-        backup_given_free_space(&db_path, vault_bytes - 1).await;
+        backup_given_free_space(&db_path, || vault_bytes - 1).await;
 
         assert_eq!(
             backup_names(dir.path()),
@@ -1053,6 +1056,28 @@ mod tests {
             "the backup is the snapshot, with what is only in the -wal"
         );
         assert!(!partial.exists(), "the half copy is gone");
+    }
+
+    /// The half copy is the size of the vault, so on a disk with room for one
+    /// copy it is what would leave no room for the backup.
+    #[tokio::test]
+    async fn a_partial_backup_left_by_a_killed_launch_does_not_cost_the_next_backup_its_room() {
+        let dir = TempDir::new().unwrap();
+        let db_path = pending_vault(dir.path()).await;
+        let vault_bytes = std::fs::metadata(&db_path).unwrap().len();
+        let partial = dir.path().join("notes.db.pre-migration.partial");
+        std::fs::write(&partial, b"half a database").unwrap();
+
+        backup_given_free_space(&db_path, || {
+            if partial.exists() {
+                vault_bytes - 1
+            } else {
+                vault_bytes
+            }
+        })
+        .await;
+
+        single_pre_migration_backup(dir.path(), "notes.db");
     }
 
     /// With nothing to migrate no backup is written, and the half copy still
