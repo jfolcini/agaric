@@ -21,6 +21,8 @@ interface DayMenuProps {
   displayDate: string
   /** The day is on its way to the Trash. */
   deleting: boolean
+  /** For the ⋮. */
+  className?: string
   /** The host confirms. */
   onDeleteRequest: () => void
 }
@@ -29,6 +31,7 @@ export function DayMenu({
   pageId,
   displayDate,
   deleting,
+  className,
   onDeleteRequest,
 }: DayMenuProps): React.ReactElement {
   const { t } = useTranslation()
@@ -51,7 +54,7 @@ export function DayMenu({
     <Button
       variant="ghost"
       size="icon-sm"
-      className="shrink-0 text-muted-foreground"
+      className={className}
       aria-label={label}
       disabled={deleting}
     >

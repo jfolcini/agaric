@@ -438,7 +438,7 @@ describe('DaySection', () => {
     // The empty-day sentence stays for screen readers only.
     expect(screen.getByText(/No blocks for Sun, Jun 15, 2025/)).toHaveClass('sr-only')
     const addBtn = screen.getByRole('button', { name: 'Add block' })
-    expect(addBtn.parentElement).toBe(screen.getByRole('heading').parentElement)
+    expect(addBtn.parentElement).toBe(screen.getByRole('heading').parentElement?.parentElement)
   })
 
   // 10. Calls onAddBlock when empty-state CTA clicked
@@ -576,7 +576,7 @@ describe('DaySection', () => {
   })
 
   // 15. Agenda count badges shown in weekly/monthly mode
-  it('renders agenda count badges in weekly mode', () => {
+  it('renders agenda count badges in stream mode', () => {
     const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
     const agendaCountsBySource = {
       '2025-06-15': { 'column:due_date': 3, 'column:scheduled_date': 2 },
@@ -585,7 +585,7 @@ describe('DaySection', () => {
     render(
       <DaySection
         entry={entry}
-        mode="weekly"
+        mode="stream"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
@@ -614,7 +614,7 @@ describe('DaySection', () => {
     render(
       <DaySection
         entry={entry}
-        mode="weekly"
+        mode="stream"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
@@ -632,6 +632,57 @@ describe('DaySection', () => {
     expect(property).toHaveTextContent('4 Deadline')
   })
 
+  it('counts no due or scheduled tasks in the week, which lists them (#7591)', () => {
+    const entry = makeDayEntry({ dateStr: '2025-06-15' })
+    render(
+      <DaySection
+        entry={entry}
+        mode="weekly"
+        agendaCountsBySource={{
+          '2025-06-15': {
+            'column:due_date': 3,
+            'column:scheduled_date': 2,
+            'property:deadline': 4,
+          },
+        }}
+        onAddBlock={noop}
+      />,
+    )
+    expect(screen.queryByLabelText('3 Due items, click to view')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('2 Scheduled items, click to view')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('4 Deadline items, click to view')).toBeInTheDocument()
+  })
+
+  it('puts the tasks from other pages under the notes, with a caption between them only where it has both (#7591)', () => {
+    const tasks = <div data-testid="other-tasks" />
+    const { rerender } = render(
+      <DaySection
+        entry={makeDayEntry({ pageId: 'PAGE_1' })}
+        mode="weekly"
+        compact
+        otherTasks={tasks}
+        onAddBlock={noop}
+      />,
+    )
+    const caption = screen.getByText(t('journal.fromOtherPages'))
+    const follows = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(screen.getByTestId('add-block-button'), caption)).toBe(true)
+    expect(follows(caption, screen.getByTestId('other-tasks'))).toBe(true)
+
+    rerender(
+      <DaySection
+        entry={makeDayEntry({ pageId: null })}
+        mode="weekly"
+        compact
+        otherTasks={tasks}
+        onAddBlock={noop}
+      />,
+    )
+    expect(screen.getByTestId('other-tasks')).toBeInTheDocument()
+    expect(screen.queryByText(t('journal.fromOtherPages'))).not.toBeInTheDocument()
+  })
+
   // `journal.agendaCountBadge` interpolated {{count}} with no
   // _one/_other plural forms, so a count of 1 showed "1 Due items, click to
   // view".
@@ -642,7 +693,7 @@ describe('DaySection', () => {
     render(
       <DaySection
         entry={entry}
-        mode="weekly"
+        mode="stream"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
@@ -705,7 +756,7 @@ describe('DaySection', () => {
     render(
       <DaySection
         entry={entry}
-        mode="weekly"
+        mode="stream"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
@@ -750,7 +801,7 @@ describe('DaySection', () => {
     render(
       <DaySection
         entry={entry}
-        mode="weekly"
+        mode="stream"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
@@ -881,23 +932,45 @@ describe('DaySection', () => {
     })
   })
 
-  // ── Part A — page-quick-actions (star + delete) ───────────
-  describe('PageQuickActions integration', () => {
+  // ── The day's bookmark and delete ───────────
+  describe('the bookmark and the delete', () => {
     // The shared `Button` mock at the top of this file flattens
     // `IconButton` to a bare `<button>` (it passes through children +
     // props). The Tooltip wrapper inside IconButton renders unchanged
     // — we query by aria-label, not tooltip text.
 
-    it('renders star + delete in the weekly/monthly header when entry.pageId is set', () => {
-      const entry = makeDayEntry({ pageId: 'PAGE_1', displayDate: 'Sun, Jun 15, 2025' })
-
-      render(
-        <DaySection entry={entry} mode="weekly" onAddBlock={noop} onNavigateToPage={() => {}} />,
+    /** Opens the ⋮ of a day in the week or the stream. */
+    async function openDayMenu(user: ReturnType<typeof userEvent.setup>, displayDate: string) {
+      await user.click(
+        screen.getByRole('button', { name: t('journal.dayActions', { date: displayDate }) }),
       )
+    }
 
-      expect(screen.getByRole('button', { name: /bookmark this page/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /delete page/i })).toBeInTheDocument()
-    })
+    it.each(['weekly', 'stream'] as const)(
+      'a saved day in the %s view has one ⋮ with both, and nothing else on its heading',
+      async (mode) => {
+        const user = userEvent.setup()
+        const entry = makeDayEntry({ pageId: 'PAGE_1', displayDate: 'Sun, Jun 15, 2025' })
+        render(<DaySection entry={entry} mode={mode} onAddBlock={noop} />)
+
+        const row = screen.getByRole('heading').parentElement?.parentElement
+        if (!row) throw new Error('no heading row')
+        expect(
+          within(row)
+            .getAllByRole('button')
+            .map((b) => b.getAttribute('aria-label')),
+        ).toEqual([
+          t('journal.goToDailyView', { date: entry.displayDate }),
+          t('journal.dayActions', { date: entry.displayDate }),
+        ])
+
+        await openDayMenu(user, entry.displayDate)
+        expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+          t('journal.dayBookmark'),
+          t('journal.dayMoveToTrash'),
+        ])
+      },
+    )
 
     // The daily title row carries the bookmark; the delete is in its menu.
     it('puts the daily-mode bookmark on the title row and the delete in its Page actions menu', async () => {
@@ -927,19 +1000,21 @@ describe('DaySection', () => {
       expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
     })
 
-    it('does NOT render star/delete when entry.pageId is null (auto-create placeholder)', () => {
+    it('has no ⋮ on a day with no page', () => {
       const entry = makeDayEntry({ pageId: null, displayDate: 'Sun, Jun 15, 2025' })
 
       render(
         <DaySection entry={entry} mode="weekly" onAddBlock={noop} onNavigateToPage={() => {}} />,
       )
 
-      // No star, no delete — only the empty-state CTA is visible.
-      expect(screen.queryByRole('button', { name: /bookmark this page/i })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /delete page/i })).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', {
+          name: t('journal.dayActions', { date: entry.displayDate }),
+        }),
+      ).not.toBeInTheDocument()
     })
 
-    it('clicking delete opens the confirm dialog with the journal-specific copy', async () => {
+    it('Move to Trash asks with the journal-specific copy', async () => {
       const user = userEvent.setup()
       const entry = makeDayEntry({ pageId: 'PAGE_1', displayDate: 'Sun, Jun 15, 2025' })
 
@@ -947,7 +1022,8 @@ describe('DaySection', () => {
         <DaySection entry={entry} mode="weekly" onAddBlock={noop} onNavigateToPage={() => {}} />,
       )
 
-      await user.click(screen.getByRole('button', { name: /delete page/i }))
+      await openDayMenu(user, entry.displayDate)
+      await user.click(await screen.findByRole('menuitem', { name: t('journal.dayMoveToTrash') }))
 
       // Journal-specific title interpolates the displayDate.
       expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
@@ -980,7 +1056,8 @@ describe('DaySection', () => {
         <DaySection entry={entry} mode="weekly" onAddBlock={noop} onNavigateToPage={() => {}} />,
       )
 
-      await user.click(screen.getByRole('button', { name: /delete page/i }))
+      await openDayMenu(user, entry.displayDate)
+      await user.click(await screen.findByRole('menuitem', { name: t('journal.dayMoveToTrash') }))
       expect(await screen.findByText('Delete the note for Sun, Jun 15, 2025?')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /^Delete page$/i }))
 

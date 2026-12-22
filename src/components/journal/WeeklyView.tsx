@@ -20,7 +20,6 @@ import { RescheduleDragSourceProvider } from '@/hooks/useRescheduleDragSource'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
-import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 interface WeeklyViewProps {
@@ -50,7 +49,7 @@ function FoldedTasks({
       <CollapsiblePanelHeader
         isCollapsed={!open}
         onToggle={() => setOpen((prev) => !prev)}
-        className={cn('-mx-3 w-[calc(100%+1.5rem)]', className)}
+        {...(className !== undefined && { className })}
       >
         <SectionCount label={heading} count={tasks.length} />
       </CollapsiblePanelHeader>

@@ -1,0 +1,142 @@
+/** Tests for DayTaskList: its rows, its one tab stop, its steps, and a drag from it onto a day. */
+
+import { invoke } from '@tauri-apps/api/core'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { PlacedTask } from '@/components/agenda/task-buckets'
+import { DayTaskList } from '@/components/journal/DayTaskList'
+import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
+import type { RescheduleField } from '@/hooks/useBlockReschedule'
+
+const mockedInvoke = vi.mocked(invoke)
+const TITLES = new Map([['PAGE_1', 'Projects']])
+
+function placed(
+  id: string,
+  dates: { due?: string; scheduled?: string } = {},
+  fields: RescheduleField[] = [],
+): PlacedTask {
+  return {
+    task: makeBlock({
+      id,
+      content: `Task ${id}`,
+      todo_state: 'TODO',
+      page_id: 'PAGE_1',
+      due_date: dates.due ?? null,
+      scheduled_date: dates.scheduled ?? null,
+    }),
+    fields,
+  }
+}
+
+/** A drag's data, kept as a browser keeps it. */
+function dataTransfer() {
+  const data = new Map<string, string>()
+  return {
+    get types() {
+      return [...data.keys()]
+    },
+    setData: (type: string, value: string) => void data.set(type, value),
+    getData: (type: string) => data.get(type) ?? '',
+    effectAllowed: '',
+    dropEffect: '',
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands({
+      get_block: () => makeBlockRow({ id: 'T', due_date: null, scheduled_date: null }),
+      set_due_date: () => makeBlockRow({ id: 'T' }),
+      set_scheduled_date: () => makeBlockRow({ id: 'T' }),
+    }),
+  )
+})
+
+describe('DayTaskList', () => {
+  it('lists each task with its page, leaving out the heading’s own date', async () => {
+    const { container } = render(
+      <DayTaskList
+        label="Tasks for Friday"
+        headingDate="2099-01-02"
+        titles={TITLES}
+        tasks={[placed('A', { due: '2099-01-02', scheduled: '2099-01-01' })]}
+      />,
+    )
+    const row = within(screen.getByRole('list', { name: 'Tasks for Friday' })).getByRole('listitem')
+    expect(row).toHaveTextContent('Task A')
+    expect(row).toHaveTextContent('Projects')
+    expect(row.querySelector('[data-date-kind="due"]')).toBeNull()
+    expect(row.querySelector('[data-date-kind="scheduled"]')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('is one tab stop; arrows move in it and Enter opens the task in its page', async () => {
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    render(
+      <DayTaskList
+        label="No date"
+        titles={TITLES}
+        tasks={[placed('A'), placed('B')]}
+        onNavigateToPage={onNavigateToPage}
+      />,
+    )
+    const rows = screen.getAllByTestId('day-task')
+    expect(rows.map((row) => row.tabIndex)).toEqual([0, -1])
+    rows[0]?.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(rows[1]).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onNavigateToPage).toHaveBeenCalledExactlyOnceWith('PAGE_1', 'Projects', 'B')
+  })
+
+  it('draws 50 tasks, then 50 more on demand', async () => {
+    const user = userEvent.setup()
+    const tasks = Array.from({ length: 70 }, (_, i) => placed(`T${i}`))
+    render(<DayTaskList label="No date" titles={TITLES} tasks={tasks} />)
+    expect(screen.getAllByTestId('day-task')).toHaveLength(50)
+    await user.click(screen.getByRole('button', { name: /load more/i }))
+    expect(screen.getAllByTestId('day-task')).toHaveLength(70)
+    expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+  })
+
+  const DATES = { due: '2099-01-05', scheduled: '2099-01-02' }
+  it.each([
+    ['its scheduled day', DATES, ['scheduled_date'], ['set_scheduled_date']],
+    ['its due day', DATES, ['due_date'], ['set_due_date']],
+    [
+      'a list both dates put it in',
+      DATES,
+      ['due_date', 'scheduled_date'],
+      ['set_due_date', 'set_scheduled_date'],
+    ],
+    ['the undated', {}, [], ['set_due_date']],
+  ] as const)(
+    'dragged from %s to a day, moves the dates that put it there',
+    async (_name, dates, fields, writes) => {
+      render(
+        <>
+          <DayTaskList label="From" titles={TITLES} tasks={[placed('T', dates, [...fields])]} />
+          <RescheduleDropZone dateStr="2099-01-03">Saturday</RescheduleDropZone>
+        </>,
+      )
+      const drag = { dataTransfer: dataTransfer() }
+      fireEvent.dragStart(screen.getByTestId('day-task'), drag)
+      fireEvent.drop(screen.getByTestId('reschedule-drop-zone-2099-01-03'), drag)
+      const setters = () =>
+        mockedInvoke.mock.calls.filter(([command]) => command.startsWith('set_'))
+      await waitFor(() =>
+        expect(setters()).toEqual(
+          writes.map((command) => [command, { blockId: 'T', date: '2099-01-03' }]),
+        ),
+      )
+    },
+  )
+})

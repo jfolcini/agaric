@@ -113,6 +113,9 @@ interface DaySectionProps {
 /** A panel of the day; one that lists nothing (yet) takes no gap. */
 const PANEL_CLASS = cn('not-has-[>section]:hidden', COLUMN_FILL_CLASS)
 
+/** A day's ⋮ or "+": its icon, not its box, ends at the column's right edge. */
+const DAY_BUTTON_CLASS = 'shrink-0 -mr-2 coarse:-mr-3'
+
 /** Placeholder min-height while a lazy day waits to enter the viewport. */
 const LAZY_PLACEHOLDER_MIN_HEIGHT = 200
 
@@ -439,6 +442,7 @@ function DaySectionInner({
               pageId={dayPageId}
               displayDate={entry.displayDate}
               deleting={isDeletingThisDay}
+              className={DAY_BUTTON_CLASS}
               onDeleteRequest={() => handleRequestDayDelete(dayPageId)}
             />
           )}
@@ -450,6 +454,7 @@ function DaySectionInner({
                 size="icon-sm"
                 ariaLabel={t('agenda.day.addBlock')}
                 tooltip={t('agenda.day.addBlock')}
+                className={DAY_BUTTON_CLASS}
                 onClick={handleAddFirstBlock}
               >
                 <Plus />

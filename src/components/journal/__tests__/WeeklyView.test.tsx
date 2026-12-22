@@ -12,13 +12,14 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlock } from '@/__tests__/fixtures'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import type { DayEntry } from '@/lib/date-utils'
 import { useJournalStore } from '@/stores/journal'
@@ -32,6 +33,17 @@ const mockBatchCounts = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useBatchCounts', () => ({
   useBatchCounts: () => mockBatchCounts,
+}))
+
+// ── Mock useOpenTasks ───────────────────────────────────────────────
+const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[] }))
+vi.mock('@/hooks/useOpenTasks', () => ({
+  useOpenTasks: () => ({
+    tasks: openTasks.tasks,
+    titles: new Map([['OTHER', 'Projects']]),
+    loading: false,
+    failed: false,
+  }),
 }))
 
 // ── Mock DaySection ─────────────────────────────────────────────────
@@ -58,6 +70,7 @@ vi.mock('@/components/journal/DaySection', () => ({
         aria-label={`Journal for ${entry.displayDate}`}
       >
         <span>{entry.displayDate}</span>
+        {props['otherTasks'] as React.ReactNode}
         <button
           type="button"
           data-testid={`add-block-${entry.dateStr}`}
@@ -115,6 +128,7 @@ function makeDayEntry(d: Date): DayEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  openTasks.tasks = []
   mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
@@ -289,5 +303,85 @@ describe('WeeklyView', () => {
     for (const section of sections) {
       expect(section).toHaveAttribute('data-reschedule-drag-enabled', 'true')
     }
+  })
+})
+
+describe('WeeklyView — the week’s open tasks (#7591)', () => {
+  // The week is Jan 13 to 19, 2025, and today its Wednesday.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: FIXED_DATE })
+    return () => vi.useRealTimers()
+  })
+
+  const task = (id: string, due: string | null, page = 'OTHER') =>
+    makeBlock({
+      id,
+      content: id,
+      todo_state: 'TODO',
+      due_date: due,
+      scheduled_date: null,
+      page_id: page,
+    })
+  const renderWeek = () =>
+    render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={async () => true} />)
+  const rowsIn = (el: HTMLElement) => within(el).queryAllByTestId('day-task')
+
+  it('lists a task under its day, but not one written in that day’s notes', () => {
+    openTasks.tasks = [
+      task('From elsewhere', '2025-01-16'),
+      task('In its own notes', '2025-01-16', 'page-2025-01-16'),
+      task('In Tuesday’s notes', '2025-01-16', 'page-2025-01-14'),
+    ]
+    renderWeek()
+    expect(rowsIn(screen.getByTestId('day-section-2025-01-16'))).toHaveLength(2)
+    expect(screen.getByText('From elsewhere')).toBeInTheDocument()
+    expect(screen.getByText('In Tuesday’s notes')).toBeInTheDocument()
+    expect(screen.queryByText('In its own notes')).not.toBeInTheDocument()
+  })
+
+  it('says a date only on a day gone by, where it is late', () => {
+    openTasks.tasks = [
+      task('Late', '2025-01-14'),
+      task('Now', '2025-01-15'),
+      task('Coming', '2025-01-16'),
+    ]
+    renderWeek()
+    const chips = ['2025-01-14', '2025-01-15', '2025-01-16'].map(
+      (day) =>
+        screen.getByTestId(`day-section-${day}`).querySelector('[data-date-kind]')?.textContent,
+    )
+    expect(chips).toEqual(['Yesterday', undefined, undefined])
+  })
+
+  it('folds what is overdue and what has no date under the week, with their counts', async () => {
+    const user = userEvent.setup()
+    openTasks.tasks = [
+      task('Old', '2025-01-02'),
+      task('Undated one', null),
+      task('Undated two', null),
+      task('Undated in the notes', null, 'page-2025-01-14'),
+    ]
+    const { container } = renderWeek()
+    const overdue = screen.getByRole('region', { name: 'Overdue' })
+    const noDate = screen.getByRole('region', { name: 'No date' })
+    expect(within(overdue).getByRole('button')).toHaveTextContent('Overdue 1')
+    expect(within(noDate).getByRole('button')).toHaveTextContent('No date 2')
+    expect(screen.queryAllByTestId('day-task')).toHaveLength(0)
+
+    await user.click(within(noDate).getByRole('button'))
+    expect(rowsIn(noDate)).toHaveLength(2)
+    await user.click(within(overdue).getByRole('button'))
+    expect(rowsIn(overdue)).toHaveLength(1)
+    expect(overdue.querySelector('[data-date-kind="due"]')).toHaveTextContent('13d ago')
+    // A source to drag from, not a day to drop on.
+    expect(overdue.closest('[data-testid^="reschedule-drop-zone"]')).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('leaves out an empty Overdue and No date', () => {
+    openTasks.tasks = [task('This week', '2025-01-16')]
+    renderWeek()
+    expect(screen.queryByRole('region', { name: 'Overdue' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'No date' })).not.toBeInTheDocument()
   })
 })
