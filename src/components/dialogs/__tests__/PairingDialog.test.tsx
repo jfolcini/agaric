@@ -2087,42 +2087,51 @@ describe('PairingDialog', () => {
     // nothing — racing whatever arms the marker next. Fixing only one arm
     // of a symmetric pair is what created this bug; both are asserted.
     // -------------------------------------------------------------------
-    it('joiner: a completed pair disarms the marker, so closing afterwards fires no cancel_pairing (#3615)', async () => {
-      const onOpenChange = vi.fn()
-      let peerRows: (typeof newPeer)[] = []
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') return peerRows
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await enterWaitingStateFake()
-
-        // The pair completes: the peer this device was waiting for is
-        // pinned and shows up in `list_peer_refs`.
-        peerRows = [newPeer]
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
+    // The row a joiner waits on is either new or one it already lists without
+    // a key (an interrupted pair): both are a pin.
+    it.each([
+      ['a new device', []],
+      ['a listed device with no key', [{ ...newPeer, endpoint_id: null }]],
+    ])(
+      'joiner: a completed pair with %s disarms the marker, so closing afterwards fires no cancel_pairing (#3615)',
+      async (_which, listedBefore) => {
+        const onOpenChange = vi.fn()
+        let peerRows: (typeof newPeer)[] = listedBefore
+        const pinned = { ...newPeer, endpoint_id: 'the-key-it-answered-with' }
+        mockedInvoke.mockImplementation(async (cmd: string) => {
+          if (cmd === 'start_pairing') return mockPairingInfo
+          if (cmd === 'list_peer_refs') return peerRows
+          return undefined
         })
-        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
 
-        // One cancel so far: the host session torn down by the role switch.
-        const cancelsAfterPair = countInvokes('cancel_pairing')
-        expect(cancelsAfterPair).toBe(1)
+        vi.useFakeTimers()
+        try {
+          const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
+          await enterWaitingStateFake()
 
-        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
+          // The pair completes: the peer this device was waiting for is
+          // pinned and shows up in `list_peer_refs`.
+          peerRows = [pinned]
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2000)
+          })
+          expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
 
-        // The marker did its job and is no longer this device's to tear
-        // down — the close must not fire a cancel that owns nothing.
-        expect(countInvokes('cancel_pairing')).toBe(cancelsAfterPair)
-      } finally {
-        vi.useRealTimers()
-      }
-    })
+          // One cancel so far: the host session torn down by the role switch.
+          const cancelsAfterPair = countInvokes('cancel_pairing')
+          expect(cancelsAfterPair).toBe(1)
+
+          rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
+          await flushMicrotasks()
+
+          // The marker did its job and is no longer this device's to tear
+          // down — the close must not fire a cancel that owns nothing.
+          expect(countInvokes('cancel_pairing')).toBe(cancelsAfterPair)
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
 
     it('host: a completed pair disarms the marker, so closing afterwards fires no cancel_pairing (#3615)', async () => {
       const onOpenChange = vi.fn()
@@ -2155,6 +2164,68 @@ describe('PairingDialog', () => {
         await flushMicrotasks()
 
         expect(countInvokes('cancel_pairing')).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // A device still listed here whose own side dropped the pairing: the list
+    // marks it, the user pairs again, and the session that revives the pair
+    // clears the mark. The row's id and pin never change.
+    const listedPeer = { ...newPeer, peer_id: 'peer-listed-1', endpoint_id: 'key-1' }
+
+    it('host: pairing again with a listed device that had unpaired this one reports success', async () => {
+      const onOpenChange = vi.fn()
+      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: 1_700_000_000_000 as number | null }]
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return peerRows
+        return undefined
+      })
+
+      vi.useFakeTimers()
+      try {
+        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+        expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
+
+        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null }]
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+        expect(onOpenChange).toHaveBeenCalledWith(false)
+
+        // The peer was pinned already, so no bind consumed this device's
+        // window: the close still tears it down.
+        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+        expect(countInvokes('cancel_pairing')).toBe(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('host: a listed device syncing in the background is not a pairing', async () => {
+      const onOpenChange = vi.fn()
+      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 1 }]
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return peerRows
+        return undefined
+      })
+
+      vi.useFakeTimers()
+      try {
+        render(<PairingDialog open onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+
+        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 2 }]
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        expect(toast.success).not.toHaveBeenCalled()
+        expect(onOpenChange).not.toHaveBeenCalled()
       } finally {
         vi.useRealTimers()
       }

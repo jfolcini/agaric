@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE op_log SET is_replicated = 1 WHERE is_replicated = 0 AND device_id <> ? AND (SELECT COUNT(DISTINCT device_id) FROM op_log WHERE is_replicated = 0) > 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "56df407c02fba80e8c735c0084a0c02c010e961fc5ecde890ec7d27af3c21e70"
+}

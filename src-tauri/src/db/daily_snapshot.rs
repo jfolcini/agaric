@@ -7,8 +7,8 @@
 //! on a read-only connection: a consistent image of every committed
 //! transaction, the ones still in the `-wal` included, taken under a read
 //! transaction, so it never holds the write lock. The pre-migration backups
-//! beside it (`<db>.pre-migration-<ts>`) are a different set, pruned on their
-//! own. [`super::snapshot_restore`] puts one back.
+//! beside it (`<db>.pre-migration-<ts>-to-<schema>`) are a different set,
+//! written by the same steps and pruned on their own. [`super::snapshot_restore`] puts one back.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use agaric_core::error::AppError;
 use chrono::{Datelike, NaiveDate};
 
-use super::pool::snapshot_vault;
+use super::pool::{free_bytes_beside, has_room_for_a_copy, snapshot_vault, write_whole_or_nothing};
 
 /// Daily snapshots kept beside the vault; fewer on a phone's storage. The
 /// Android value runs in no test: the suite does not build for Android.
@@ -74,10 +74,7 @@ fn daily_snapshots(db_path: &Path) -> std::io::Result<Vec<(NaiveDate, PathBuf)>>
 /// The snapshot could not be written, and then no file is left for it and
 /// nothing is pruned; or the snapshots could not be listed for pruning.
 pub async fn take_daily_snapshot(db_path: &Path, day: NaiveDate) -> Result<bool, AppError> {
-    let folder = db_path.parent().unwrap_or(Path::new(""));
-    // A free-space figure that cannot be read does not cost the day its snapshot.
-    let free_bytes = fs4::available_space(folder).unwrap_or(u64::MAX);
-    snapshot_given_free_space(db_path, day, free_bytes).await
+    snapshot_given_free_space(db_path, day, free_bytes_beside(db_path)).await
 }
 
 async fn snapshot_given_free_space(
@@ -86,42 +83,15 @@ async fn snapshot_given_free_space(
     free_bytes: u64,
 ) -> Result<bool, AppError> {
     let snapshot = snapshot_file(db_path, day);
-    if snapshot.try_exists()? {
+    if snapshot.try_exists()? || !has_room_for_a_copy(db_path, free_bytes)? {
         return Ok(false);
     }
-    // The copy is at most the vault's size, and `VACUUM INTO` writes most of
-    // it before it fails for lack of room.
-    let vault_bytes = std::fs::metadata(db_path)?.len();
-    if free_bytes < vault_bytes {
-        tracing::warn!(
-            free_bytes,
-            vault_bytes,
-            "daily vault snapshot skipped: the disk has less free space than the vault"
-        );
-        return Ok(false);
-    }
-    // `VACUUM INTO` refuses an existing file, and a crash part way must not
-    // leave half a database under the day's name: write beside it, flush,
-    // then rename.
-    let partial = snapshot.with_added_extension("partial");
-    // One left by a crash; if it cannot go, the snapshot below fails on it.
-    let _ = std::fs::remove_file(&partial);
-    let written = async {
-        snapshot_vault(db_path, &partial).await?;
-        // Windows flushes only through a handle opened for writing.
-        std::fs::File::options()
-            .write(true)
-            .open(&partial)?
-            .sync_all()?;
-        std::fs::rename(&partial, &snapshot)?;
-        Ok::<_, AppError>(())
-    }
-    .await;
-    if let Err(e) = written {
-        // Half a copy only takes room on a disk that may be full.
-        let _ = std::fs::remove_file(&partial);
-        return Err(e);
-    }
+    write_whole_or_nothing(
+        &snapshot.with_added_extension("partial"),
+        &snapshot,
+        async |partial| Ok(snapshot_vault(db_path, partial).await?),
+    )
+    .await?;
 
     let snapshots = daily_snapshots(db_path)?;
     let excess = snapshots.len().saturating_sub(MAX_KEPT_DAILY_SNAPSHOTS);

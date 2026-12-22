@@ -466,12 +466,12 @@ export const sync: Record<string, string> = {
 
   // Translators: Popover from the pencil button beside a device's address: title, its screen-reader
   // label, the address box's screen-reader label, a hint, error messages, and the buttons. Keep
-  // "host:port" and the example address as written.
+  // "IP:port" and the example address as written.
   'device.editAddressTitle': 'Peer address',
   'device.editAddressPopoverLabel': 'Edit peer address',
-  'device.addressInputLabel': 'Address (host:port)',
-  'device.addressHint': 'Format: host:port (e.g., 192.168.1.100:5000)',
-  'device.addressFormatInvalid': 'Format must be host:port (e.g., 192.168.1.100:5000)',
+  'device.addressInputLabel': 'Address (IP:port)',
+  'device.addressHint': 'Format: IP:port (e.g., 192.168.1.100:5000)',
+  'device.addressFormatInvalid': 'Format must be IP:port (e.g., 192.168.1.100:5000)',
   'device.addressPortInvalid': 'Port must be between 1 and 65535',
   'device.saveAddressButton': 'Save',
   'device.cancelAddressButton': 'Cancel',
