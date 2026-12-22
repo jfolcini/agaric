@@ -16,6 +16,9 @@ describe('compareValues', () => {
   it('sorts null last in ascending', () => {
     expect(compareValues(null, 'a', 'asc')).toBeGreaterThan(0)
     expect(compareValues('a', null, 'asc')).toBeLessThan(0)
+    // Also beside a value that comes after the word "null".
+    expect(compareValues(null, 'zeta', 'asc')).toBeGreaterThan(0)
+    expect(compareValues('zeta', null, 'asc')).toBeLessThan(0)
   })
 
   it('sorts null first in descending', () => {
@@ -27,6 +30,11 @@ describe('compareValues', () => {
     expect(compareValues('alpha', 'beta', 'asc')).toBeLessThan(0)
     expect(compareValues('beta', 'alpha', 'asc')).toBeGreaterThan(0)
     expect(compareValues('same', 'same', 'asc')).toBe(0)
+  })
+
+  it('compares a number with a text as text', () => {
+    expect(compareValues(2, 'ten', 'asc')).toBeLessThan(0)
+    expect(compareValues('ten', 2, 'asc')).toBeGreaterThan(0)
   })
 
   it('compares strings descending', () => {
