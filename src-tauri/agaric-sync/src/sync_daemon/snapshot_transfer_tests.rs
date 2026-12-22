@@ -56,6 +56,7 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
 
     let result = try_receive_snapshot_catchup(
         &mut client.recv,
+        None,
         &init_pool,
         &materializer,
         &event_sink,
@@ -122,6 +123,7 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
         ),
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &materializer,
             &init_sink,
@@ -211,6 +213,7 @@ async fn an_empty_catchup_leaves_what_its_session_deferred_5712() {
         send_sync_message(&mut server.send, &nothing_to_offer),
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &materializer,
             &init_sink,
@@ -262,6 +265,7 @@ async fn a_catchup_for_an_unpaired_peer_leaves_it_unpaired() {
         send_sync_message(&mut server.send, &nothing_to_offer),
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &materializer,
             &init_sink,
@@ -313,6 +317,7 @@ async fn try_receive_snapshot_catchup_surfaces_peer_error() {
 
     let result = try_receive_snapshot_catchup(
         &mut client.recv,
+        None,
         &init_pool,
         &materializer,
         &event_sink,
@@ -386,6 +391,7 @@ async fn run_catchup_with_ids(
     let (result, offer_res) = tokio::join!(
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &materializer,
             &event_sink,
@@ -818,6 +824,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
         ),
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &init_mat,
             &init_sink,
@@ -979,6 +986,7 @@ async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
 
         let result = try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &pool,
             &materializer,
             &sink,
@@ -1071,6 +1079,7 @@ async fn catchup_that_drops_a_block(
         ),
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &init_mat,
             &init_sink,
@@ -1316,6 +1325,7 @@ async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() 
         responder,
         try_receive_snapshot_catchup(
             &mut client.recv,
+            None,
             &init_pool,
             &init_mat,
             &init_sink,

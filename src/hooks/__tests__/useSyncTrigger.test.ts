@@ -355,7 +355,7 @@ describe('useSyncTrigger', () => {
   // ran: with the peer switched off it still resolves. The answer to a press of
   // Sync is the session's terminal update on the channel it opened.
   describe('a pressed Sync answers with the session it started (#6551)', () => {
-    const terminal = (state: 'complete' | 'error'): SyncProgressUpdate => ({
+    const terminal = (state: 'complete' | 'error' | 'in_progress'): SyncProgressUpdate => ({
       kind: 'sync',
       state,
       remote_device_id: 'PEER_PRESS_123',
@@ -489,6 +489,27 @@ describe('useSyncTrigger', () => {
       })
       expect(toast.success).toHaveBeenCalledTimes(1)
       expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    // The other device's session took the peer after `start_sync` answered
+    // `queued`, so the daemon skipped this press's dial and says so on its channel.
+    it('answers a queued press whose dial found the peer already syncing, and not as a failure', async () => {
+      const { result, run, send } = await pressSync()
+      await act(async () => {
+        send(terminal('in_progress'))
+        await run
+      })
+
+      expect(toast.info).toHaveBeenCalledWith(
+        'Already syncing with Pixel 8',
+        expect.objectContaining({ id: 'sync-peer-busy:PEER_PRESS_123' }),
+      )
+      expect(toast.error).not.toHaveBeenCalled()
+      // The running session has not finished, so nothing says it has.
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(useSyncStore.getState().state).toBe('idle')
+      expect(result.current.syncing).toBe(false)
+      expect([...pressedSyncPeers]).toEqual([])
     })
 
     it('leaves a failure `sync:error` already reported, and a cancel, to that event', async () => {

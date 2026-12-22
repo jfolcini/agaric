@@ -83,9 +83,10 @@ export function computeNextSyncDelay(current: number, hadFailure: boolean): numb
 /**
  * How a session started by `start_sync` ended, read off its channel's terminal
  * update. `reported` is a failure `sync:error` already answered, or the user's
- * own cancel: `useSyncEvents` set the store to `error` / `idle` first.
+ * own cancel: `useSyncEvents` set the store to `error` / `idle` first. `busy` is
+ * no session: the daemon found the peer already syncing and skipped the dial.
  */
-type SessionEnd = 'complete' | 'failed' | 'reported'
+type SessionEnd = 'complete' | 'failed' | 'reported' | 'busy'
 
 /** `busy`: a session with the peer was already running, so none was queued. */
 type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
@@ -108,7 +109,8 @@ type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
  * from, so the press reports that dial. The tick leaves the backoff alone.
  *
  * A peer the daemon is already syncing with is answered `in_progress`
- * and gets no channel, so a press is answered at once and is no failure.
+ * and gets no channel, so a press is answered at once and is no failure. A
+ * session the peer starts after that answer is told the same on the channel.
  *
  * Per-peer failures are transient (network, peer-offline, timeout)
  * so the failure toast carries a Retry action that re-runs `startSync`
@@ -135,10 +137,14 @@ async function syncOnePeerWithToast(
     const sessionEnd = new Promise<SessionEnd>((resolve) => {
       endSession = resolve
     })
-    const run = async (): Promise<SessionEnd | 'busy'> => {
+    const run = async (): Promise<SessionEnd> => {
       const onProgress = (update: SyncProgressUpdate) => {
         store.recordPeerProgress(peerId, update)
         if (update.kind === 'sync') {
+          if (update.state === 'in_progress') {
+            endSession('busy')
+            return
+          }
           const unanswered = useSyncStore.getState().state === 'syncing'
           // The terminal `error` follows the `sync:error` event of the same outcome
           // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel:
