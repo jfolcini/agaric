@@ -52,12 +52,11 @@ test('the week view counts a task made due today, without leaving the view @jour
     today.getByRole('button', { name: `${before + 1} Due items, click to view`, exact: true }),
   ).toBeVisible()
 
-  // Finished, it is no longer due: TODO, DOING, then DONE.
+  // Finished, it is no longer due.
   const marker = today
     .locator('[data-testid="sortable-block"]', { hasText: TASK })
     .getByTestId('task-marker')
   await expect(marker).toBeVisible()
-  await marker.click()
   await marker.click()
   await expect(marker).toHaveAccessibleName(/^Task: DONE\./)
   await expect(count).toHaveAccessibleName(new RegExp(`^${before} Due items?, click to view$`))
