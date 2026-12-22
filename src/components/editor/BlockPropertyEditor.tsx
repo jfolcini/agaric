@@ -11,7 +11,7 @@
 
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
 import type React from 'react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -70,6 +70,15 @@ export interface BlockPropertyEditorProps {
 const HIDDEN_LEFT = '-9999px'
 const HIDDEN_TOP = '-9999px'
 
+/**
+ * Saves the text typed in `popup`'s field through the field's own blur. Closing the popup would
+ * remove the field before the browser blurs it, and React hears no blur from a removed element.
+ */
+function blurFieldIn(popup: HTMLElement): void {
+  const field = document.activeElement
+  if (field instanceof HTMLElement && popup.contains(field)) field.blur()
+}
+
 export function BlockPropertyEditor({
   blockId,
   editingProp,
@@ -86,6 +95,21 @@ export function BlockPropertyEditor({
   const { t } = useTranslation()
   // The block is in the active space, whose definitions apply.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
+
+  // Page mode reads the chips again when the editor closes, so a close follows each save, unless the
+  // user has opened another chip meanwhile: that one's close comes later.
+  const openRef = useRef({ editingProp, editingKey })
+  useLayoutEffect(() => {
+    openRef.current = { editingProp, editingKey }
+  }, [editingProp, editingKey])
+  const closeSavedProp = (): void => {
+    const open = openRef.current.editingProp
+    if (open === null || open === editingProp) setEditingProp(null)
+  }
+  const closeSavedKey = (): void => {
+    const open = openRef.current.editingKey
+    if (open === null || open === editingKey) setEditingKey(null)
+  }
 
   const propAnchorRef = useRef<HTMLSpanElement | null>(null)
   const propPopupRef = useRef<HTMLDivElement | null>(null)
@@ -262,6 +286,7 @@ export function BlockPropertyEditor({
       if (!target) return
       if (popup.contains(target)) return
       if (anchor?.contains(target)) return
+      blurFieldIn(popup)
       setEditingProp(null)
     }
 
@@ -348,6 +373,7 @@ export function BlockPropertyEditor({
       if (!target) return
       if (popup.contains(target)) return
       if (anchor?.contains(target)) return
+      blurFieldIn(popup)
       setEditingKey(null)
     }
 
@@ -527,7 +553,7 @@ export function BlockPropertyEditor({
                       key: editingProp.key,
                     })
                   }
-                  setEditingProp(null)
+                  closeSavedProp()
                   return
                 }
                 // The definition for THIS key may not have resolved
@@ -568,7 +594,7 @@ export function BlockPropertyEditor({
                       blockId,
                       key: editingProp.key,
                     })
-                    setEditingProp(null)
+                    closeSavedProp()
                     return
                   }
                 }
@@ -584,7 +610,7 @@ export function BlockPropertyEditor({
                 // verbatim, destroying nothing) is deliberately left alone.
                 if (resolvedValueType === 'boolean' && !['', 'true', 'false'].includes(newValue)) {
                   notify.error(t('property.invalidBoolean'))
-                  setEditingProp(null)
+                  closeSavedProp()
                   return
                 }
                 // Route through the SAME `buildPropertyParams` the
@@ -628,7 +654,7 @@ export function BlockPropertyEditor({
                   }
                 }
               }
-              setEditingProp(null)
+              closeSavedProp()
             })()
           }
           onKeyDown={(e) => {
@@ -798,7 +824,7 @@ export function BlockPropertyEditor({
                 })
               }
             }
-            setEditingKey(null)
+            closeSavedKey()
           })()
         }
         onKeyDown={(e) => {

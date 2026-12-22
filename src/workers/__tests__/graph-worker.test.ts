@@ -503,6 +503,23 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
     expect(node?.fy).toBeNull()
   })
 
+  it('`drag` end of one of two held nodes keeps the simulation running for the other', () => {
+    const sim = startTwoNodes()
+    send({ type: 'drag', nodeId: 'a', x: 10, y: 20, phase: 'start' })
+    send({ type: 'drag', nodeId: 'b', x: 30, y: 40, phase: 'drag' })
+
+    send({ type: 'drag', nodeId: 'a', x: 10, y: 20, phase: 'end' })
+    expect(sim.alphaTargetValue).toBe(0.3)
+    expect(sim.nodeList.map((n) => [n.fx, n.fy])).toEqual([
+      [null, null],
+      [30, 40],
+    ])
+
+    send({ type: 'drag', nodeId: 'b', x: 30, y: 40, phase: 'end' })
+    expect(sim.alphaTargetValue).toBe(0)
+    expect(sim.nodeList.map((n) => n.fx)).toEqual([null, null])
+  })
+
   it('`drag` for an unknown nodeId is a no-op (no reheat, no error)', () => {
     const sim = startTwoNodes()
     const restartsBefore = sim.restarted

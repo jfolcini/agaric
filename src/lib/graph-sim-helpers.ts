@@ -1029,15 +1029,14 @@ function createWorkerDrag(worker: Worker): ReturnType<typeof drag<SVGGElement, G
       d.fy = event.y
     })
     .on('end', (event, d) => {
-      if (!event.active) {
-        worker.postMessage({
-          type: 'drag',
-          nodeId: d.id,
-          x: event.x,
-          y: event.y,
-          phase: 'end' as const,
-        })
-      }
+      // Also while another finger still drags: the worker holds this node until told.
+      worker.postMessage({
+        type: 'drag',
+        nodeId: d.id,
+        x: event.x,
+        y: event.y,
+        phase: 'end' as const,
+      })
       d.fx = null
       d.fy = null
     })

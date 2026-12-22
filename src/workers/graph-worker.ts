@@ -284,9 +284,11 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
             break
           }
           case 'end': {
-            simulation.alphaTarget(0)
             node.fx = null
             node.fy = null
+            // Another finger still drags a node, which only a running simulation moves.
+            if (simNodes.some((n) => n.fx != null)) break
+            simulation.alphaTarget(0)
             if (reducedMotion && dragMoved) settle(simulation.alpha(RESIZE_ALPHA))
             break
           }

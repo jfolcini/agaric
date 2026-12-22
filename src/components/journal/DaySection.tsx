@@ -61,7 +61,7 @@ interface DaySectionProps {
   agendaCountsBySource?: Record<string, Record<string, number>> | undefined
   backlinkCounts?: Record<string, number> | undefined
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
-  onAddBlock: (dateStr: string) => void | Promise<void>
+  onAddBlock: (dateStr: string) => Promise<boolean>
   onPageDeleted?: ((dateStr: string) => void) | undefined
   /**
    * When `true`, defer mounting the heavy `BlockTree` (and its

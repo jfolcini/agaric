@@ -6,6 +6,7 @@ import {
   expect,
   focusBlock,
   focusBlockById,
+  ipc,
   openPage,
   saveBlock,
   test,
@@ -154,6 +155,29 @@ test.describe('Background tabs @pages @mobile @search', () => {
     await (await queryTablePageName(page)).click({ button: 'right' })
 
     await expectOnlyOpenInNewTabMenu(page)
+  })
+})
+
+test.describe('A page title being edited @pages @editor', () => {
+  test('Ctrl+Tab to another page saves it, to the page it was typed for', async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await inlineLink(page).click({ button: 'middle' })
+    await expect(tabs(page)).toHaveCount(2)
+    const title = page.getByRole('textbox', { name: 'Page title' })
+    await title.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Renamed page')
+
+    await page.keyboard.press('Control+Tab')
+
+    await expect(title).toHaveText('Quick Notes')
+    await page.keyboard.press('Control+Tab')
+    await expect(title).toHaveText('Renamed page')
+    const titles = [SEED_IDS.PAGE_GETTING_STARTED, SEED_IDS.PAGE_QUICK_NOTES].map(
+      async (blockId) => (await ipc<{ content: string }>(page, 'get_block', { blockId })).content,
+    )
+    expect(await Promise.all(titles)).toEqual(['Renamed page', 'Quick Notes'])
   })
 })
 
