@@ -406,8 +406,8 @@ pub async fn backfill_block_links(pool: &SqlitePool) -> Result<bool, AppError> {
     // rebuild would leave the pass recorded as done and nothing to retry it.
     Ok(true)
 }
-/// Re-derive `block_links` for every block whose content can carry a link,
-/// and record [`Derivation::LinkTokens`](crate::derivations::Derivation): the
+/// Re-derive `block_links` for every block whose content can carry a link
+/// or that holds an edge, and record [`Derivation::LinkTokens`](crate::derivations::Derivation): the
 /// pass boot runs when the link rule's version moved, and the one the
 /// integrity check's Rebuild runs. The rollups that read `block_links` are the
 /// caller's to rebuild, as for [`backfill_block_links`].
@@ -422,15 +422,19 @@ pub async fn rederive_block_links(pool: &SqlitePool) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Reindex every live block whose content can carry a link token. Returns how
-/// many it scanned.
+/// Reindex every live block whose content can carry a link token, and every
+/// live block that holds an edge: one whose last token went has only its rows
+/// to say it needs the pass. Returns how many it scanned.
 async fn reindex_every_linking_block(conn: &mut sqlx::SqliteConnection) -> Result<usize, AppError> {
     // The `LIKE` pair is a cheap prefilter, not the tokenizer: it only has to
     // be a SUPERSET of what `ULID_LINK_RE` matches, and every token it can
     // match opens with `[[` or `((`. `reindex_block_links_conn` decides what
     // is actually a link.
     let candidates: Vec<String> = sqlx::query_scalar!(
-        "SELECT id FROM blocks          WHERE deleted_at IS NULL            AND (content LIKE '%[[%' OR content LIKE '%((%')",
+        "SELECT id FROM blocks \
+         WHERE deleted_at IS NULL \
+           AND (content LIKE '%[[%' OR content LIKE '%((%' \
+                OR id IN (SELECT source_id FROM block_links))",
     )
     .fetch_all(&mut *conn)
     .await?;

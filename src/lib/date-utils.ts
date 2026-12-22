@@ -2,7 +2,14 @@
  * Shared date utility helpers for the journal views.
  */
 
-import { addMonths, eachDayOfInterval, endOfWeek, format, startOfWeek } from 'date-fns'
+import {
+  addMonths,
+  differenceInCalendarDays,
+  eachDayOfInterval,
+  endOfWeek,
+  format,
+  startOfWeek,
+} from 'date-fns'
 
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
@@ -185,6 +192,19 @@ export function formatCompactDate(dateStr: string): string {
   const now = new Date()
   if (y === now.getFullYear()) return `${month} ${day}`
   return `${month} ${day}, ${y}`
+}
+
+/**
+ * A YYYY-MM-DD date in the word a reader near it would use, seen from `today`:
+ * "Yesterday", "Today", "Tomorrow", then the weekday for the next five days,
+ * then the compact date.
+ */
+export function formatNearDay(dateStr: string, today: string): string {
+  const date = new Date(`${dateStr}T00:00`)
+  const offset = differenceInCalendarDays(date, new Date(`${today}T00:00`))
+  if (offset < -1 || offset > 6) return formatCompactDate(dateStr)
+  if (offset > 1) return capitalized(dateFormatter({ weekday: 'long' }).format(date))
+  return formatRelativeDay(offset)
 }
 
 /** Compute a { start, end } date range for common filter presets. Returns null for 'overdue'. */

@@ -1484,6 +1484,51 @@ mod tests {
         );
     }
 
+    /// An MCP client keeps the bridge's stdin open for the whole session, so
+    /// the app closing the socket is the only sign that the session is over.
+    #[cfg(all(unix, feature = "ci-smoke"))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stub_binary_exits_when_the_app_closes_the_socket() {
+        use tokio::io::AsyncBufReadExt as _;
+
+        let dir = TempDir::new().unwrap();
+        let socket_path = dir.path().join("closed.sock");
+        let listener = tokio::net::UnixListener::bind(&socket_path).unwrap();
+        let closed = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut token_line = String::new();
+            tokio::io::BufReader::new(stream)
+                .read_line(&mut token_line)
+                .await
+                .unwrap();
+        });
+        let mut child = std::process::Command::new(bridge_binary())
+            .arg("--socket")
+            .arg(&socket_path)
+            .args(["--token", "agt_any"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn agaric-mcp");
+        closed.await.unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut exit = child.try_wait().unwrap();
+        while exit.is_none() && std::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            exit = child.try_wait().unwrap();
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+
+        assert_eq!(
+            exit.and_then(|status| status.code()),
+            Some(0),
+            "the bridge exits while its stdin is still open",
+        );
+    }
+
     /// Serves one connection on `socket_path` as the production server does,
     /// and runs `agaric-mcp --token <token> call <tool> <arguments>` against it
     /// with its stdout on `stdout`.

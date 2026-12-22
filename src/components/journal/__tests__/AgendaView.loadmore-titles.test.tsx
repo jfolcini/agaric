@@ -141,7 +141,7 @@ const appendedBlock = makeBlock({
 function groupHeaderLabels(): string[] {
   return screen
     .getAllByTestId('agenda-group-header')
-    .map((h) => h.childNodes[0]?.textContent?.trim() ?? '')
+    .map((h) => h.textContent?.replace(/ \d+$/, '') ?? '')
 }
 
 /** The breadcrumb text of the row whose content is `content`. */

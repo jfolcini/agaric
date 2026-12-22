@@ -62,8 +62,20 @@ const SOCKET_ENV: &str = "AGARIC_MCP_SOCKET";
 const MISSING_TOKEN: &str = "--token is required: add an agent for this client in \
      Settings → Agent access and copy its config";
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("the tokio runtime starts");
+    let code = runtime.block_on(run_cli());
+    // Dropping the runtime waits for tokio's stdin read, a blocking thread
+    // that nothing can cancel: the bridge would outlive the socket until its
+    // client wrote or closed.
+    runtime.shutdown_background();
+    code
+}
+
+async fn run_cli() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     match parse_args(&args) {
         ParsedArgs::Version => {
