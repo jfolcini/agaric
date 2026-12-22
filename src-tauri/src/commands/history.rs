@@ -797,7 +797,7 @@ impl ReverseCohortFanout {
     /// Run the repair. POST-COMMIT and infallible / log-only, the same
     /// contract as the command sites' fan-outs: the reverse has committed. A
     /// restored block left wrong has the retry rows
-    /// [`apply_reverse_restore_block`] seeded; a deleted one left in the index
+    /// `apply_reverse_restore_block` seeded; a deleted one left in the index
     /// is stale derived state, which the next rebuild reconciles.
     pub async fn apply(&self, pool: &sqlx::SqlitePool) {
         // Links first, as `handlers::apply` orders the same pair.
