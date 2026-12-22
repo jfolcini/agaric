@@ -89,6 +89,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Bereich '{{name}}' löschen?",
   'space.deleteConfirmDescription':
     'Dieser Bereich muss bereits leer sein. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} Element im Papierkorb dieses Bereichs lässt sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} Elemente im Papierkorb dieses Bereichs lassen sich danach nicht wiederherstellen. Das kann nicht rückgängig gemacht werden.',
   'space.deleteFailed': 'Bereich konnte nicht gelöscht werden',
   'space.renameFailed': 'Bereich konnte nicht umbenannt werden',
   'space.accentFailed': 'Akzentfarbe konnte nicht aktualisiert werden',

@@ -1462,9 +1462,8 @@ fn bootstrap_spaces_and_sweep(
     materializer: &materializer::Materializer,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let started = std::time::Instant::now();
-    // Seed the two default spaces (Personal + Work) and
-    // migrate every pre-existing page into Personal. Idempotent across
-    // boots via an internal fast-path check. Failure is boot-fatal:
+    // Seed the two default spaces (Personal + Work) in a vault that holds no
+    // space, and place every page that has none. Failure is boot-fatal:
     // the app's "every page belongs to a space" invariant cannot be
     // honoured without this step completing.
     if let Err(e) = tauri::async_runtime::block_on(spaces::bootstrap_spaces(

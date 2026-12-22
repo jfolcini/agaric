@@ -117,9 +117,9 @@ Page membership lives in the native, indexed `blocks.space_id` column — the so
 
 ### Data model
 
-- **Seeded spaces** — Personal and Work are seeded on first boot. Both use deterministic ULIDs (`SPACE_PERSONAL_ULID` / `SPACE_WORK_ULID` constants) so peer devices converge without a name match.
+- **Seeded spaces** — Personal and Work are seeded at the launch of a vault that holds no space (`has_a_space`), which is a new one. Both use deterministic ULIDs (`SPACE_PERSONAL_ULID` / `SPACE_WORK_ULID` constants) so peer devices converge without a name match. They are deleted like any other space, and a later launch does not bring one back, in the Trash state or purged.
 - **Legacy migration** — pre-spaces pages are routed to Personal or Work by a time-gated boot migration (one-shot, idempotent).
-- **Bootstrap re-runs every boot** — `pages_without_space` backfill is defensive: any page lacking a `space_id` gets Personal through a `SetProperty(space)` op applied in the bootstrap transaction, which also hydrates the page into Personal's engine (`bootstrap.rs`, handles peer-synced or future-bypass cases).
+- **Bootstrap re-runs every boot** — `pages_without_space` backfill is defensive: any page lacking a `space_id` gets the default space (`default_space`: the first live space by id, so Personal, then Work, then the oldest other one) through a `SetProperty(space)` op applied in the bootstrap transaction, which also hydrates the page into that space's engine (`bootstrap.rs`, handles peer-synced or future-bypass cases). With no live space it places nothing. The same launch restores, in its doc, a Personal or Work that an older build's launch brought back in SQL only.
 
 ### Scoping rules
 

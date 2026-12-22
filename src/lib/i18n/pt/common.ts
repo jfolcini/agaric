@@ -87,6 +87,10 @@ export const common: Record<string, string> = {
   'space.deleteConfirmTitle': "Excluir o espaço '{{name}}'?",
   'space.deleteConfirmDescription':
     'Este espaço já precisa estar vazio. Isso não pode ser desfeito.',
+  'space.deleteConfirmTrashDescription_one':
+    '{{count}} item na Lixeira deste espaço não poderá mais ser restaurado. Isso não pode ser desfeito.',
+  'space.deleteConfirmTrashDescription_other':
+    '{{count}} itens na Lixeira deste espaço não poderão mais ser restaurados. Isso não pode ser desfeito.',
   'space.deleteFailed': 'Não foi possível excluir o espaço',
   'space.renameFailed': 'Não foi possível renomear o espaço',
   'space.accentFailed': 'Não foi possível atualizar a cor de destaque',
