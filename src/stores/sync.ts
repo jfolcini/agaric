@@ -41,7 +41,9 @@ export type PeerSyncProgress =
  */
 function toPeerProgress(update: SyncProgressUpdate): PeerSyncProgress | null {
   if (update.kind === 'sync') {
-    if (['complete', 'error', 'in_progress'].includes(update.state)) return null
+    if (update.state === 'complete' || update.state === 'error' || update.state === 'in_progress') {
+      return null
+    }
     return { phase: 'ops', opsSent: update.ops_sent, opsReceived: update.ops_received }
   }
   if (update.phase !== 'sending' && update.phase !== 'receiving') return null

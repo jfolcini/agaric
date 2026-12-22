@@ -495,8 +495,23 @@ describe('useSyncTrigger', () => {
     // `queued`, so the daemon skipped this press's dial and says so on its channel.
     it('answers a queued press whose dial found the peer already syncing, and not as a failure', async () => {
       const { result, run, send } = await pressSync()
-      await act(async () => {
+      act(() => {
+        send({
+          kind: 'sync',
+          state: 'streaming_ops',
+          remote_device_id: 'PEER_PRESS_123',
+          ops_received: 5,
+          ops_sent: 2,
+        })
         send(terminal('in_progress'))
+      })
+      // The answer ends this press and says nothing about the sync that is running.
+      expect(useSyncStore.getState()).toMatchObject({
+        state: 'syncing',
+        opsReceived: 5,
+        opsSent: 2,
+      })
+      await act(async () => {
         await vi.advanceTimersByTimeAsync(0)
       })
 
