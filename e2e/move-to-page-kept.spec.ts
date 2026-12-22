@@ -144,7 +144,9 @@ test.describe('What a block moved to another page keeps @editor @pages @journal'
     await expectAgendaPage(page, TARGET)
   })
 
-  test('one Ctrl+Z brings it back whole and takes the link away', async ({ page }) => {
+  test('one Ctrl+Z brings it back whole and takes the link away, and Ctrl+Y moves it again', async ({
+    page,
+  }) => {
     const { targetId, sourceId, taskId, childId } = await seed(page)
     await reopenTitled(page, SOURCE)
     await moveWithLink(page, taskId)
@@ -155,6 +157,12 @@ test.describe('What a block moved to another page keeps @editor @pages @journal'
     await expect(texts(page)).toHaveText(['one', TASK, 'window seat', 'three'])
     expect(await stored(page, sourceId)).toEqual(['one', TASK, 'three'])
     expect(await stored(page, targetId)).toEqual(['already there'])
+
+    await page.keyboard.press('Control+y')
+    await expect(texts(page)).toHaveText(['one', TARGET, 'three'])
+    expect(await stored(page, targetId)).toEqual(['already there', TASK])
+    await page.keyboard.press('Control+z')
+    await expect(texts(page)).toHaveText(['one', TASK, 'window seat', 'three'])
 
     await expectAgendaPage(page, SOURCE)
     await reopenTitled(page, SOURCE)
