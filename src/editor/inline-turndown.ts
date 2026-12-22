@@ -40,6 +40,14 @@ export function createInlineTurndown(): {
   // Strip executable / presentational elements entirely (untrusted HTML).
   service.remove(['script', 'style', 'noscript'])
 
+  // Google Docs wraps what it copies in a `<b>` whose own style makes it plain.
+  service.addRule('plainBold', {
+    filter: (node) =>
+      (node.nodeName === 'B' || node.nodeName === 'STRONG') &&
+      ['normal', '400'].includes((node as HTMLElement).style.fontWeight),
+    replacement: (content) => content,
+  })
+
   // Clamp link hrefs to http(s). Turndown's default anchor rule emits
   // `[text](href)` for any href; here a non-http(s) scheme (`javascript:`,
   // `data:`, `vbscript:`, …) or an empty href is de-linked to its inner text so

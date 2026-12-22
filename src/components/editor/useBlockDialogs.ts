@@ -63,6 +63,8 @@ interface UseBlockDialogsParams {
    * taking focus.
    */
   preserveEmptyBlockIds: RefObject<Set<string>>
+  /** Unfold a folded heading, whose section a query put below it lands in. */
+  unfoldHeading: (blockId: string) => void
 }
 
 export interface UseBlockDialogsResult {
@@ -90,19 +92,22 @@ export interface UseBlockDialogsResult {
 
 /**
  * Write the query the builder made for `blockId`: into a new block below one
- * holding text, else in place of what the block holds, nothing or a query.
- * `false` when the write failed, which the store has told.
+ * holding text, a folded heading unfolded to show it, else in place of what the
+ * block holds, nothing or a query. `false` when the write failed, which the
+ * store has told.
  */
 export async function writeBuiltQuery(
   pageStore: StoreApi<PageBlockState>,
   blockId: string,
   expression: string,
+  unfoldHeading: (blockId: string) => void,
 ): Promise<boolean> {
   const { blocksById, createBelow, edit } = pageStore.getState()
   const query = `{{query ${expression}}}`
-  return takesBuiltQuery(blocksById.get(blockId)?.content ?? '')
-    ? edit(blockId, query)
-    : (await createBelow(blockId, query)) !== null
+  if (takesBuiltQuery(blocksById.get(blockId)?.content ?? '')) return edit(blockId, query)
+  if ((await createBelow(blockId, query)) === null) return false
+  unfoldHeading(blockId)
+  return true
 }
 
 export function useBlockDialogs({
@@ -110,6 +115,7 @@ export function useBlockDialogs({
   pageStore,
   load,
   preserveEmptyBlockIds,
+  unfoldHeading,
 }: UseBlockDialogsParams): UseBlockDialogsResult {
   // ── History sheet state ────────────────────────────────────────────
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
@@ -228,7 +234,7 @@ export function useBlockDialogs({
     if (!blockId) return
     // A failed write keeps the dialog open so the user doesn't lose the query
     // they built; only close + reload once it actually landed.
-    if (!(await writeBuiltQuery(pageStore, blockId, expression))) return
+    if (!(await writeBuiltQuery(pageStore, blockId, expression, unfoldHeading))) return
     // Re-validate after the await: if the dialog closed or moved to a
     // different block mid-flight, don't clobber the now-current state.
     if (queryBuilderBlockId !== blockId) return

@@ -2045,6 +2045,44 @@ describe('BlockTree query builder save (#1016)', () => {
     expect(capturedQueryOpen).toBe(false)
   })
 
+  it.each([
+    ['unfolds a folded heading to show', '## Tasks', []],
+    ['keeps a folded block folded above', 'my notes', ['BLOCK_A']],
+  ])('%s the query it puts below', async (_what, content, stillFolded) => {
+    useMockEditor = true
+    localStorage.setItem('collapsed_ids:PAGE_1', JSON.stringify(['BLOCK_A']))
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'BLOCK_A', content, parent_id: 'PAGE_1' }),
+        makeBlock({ id: 'CHILD', content: 'child', parent_id: 'BLOCK_A', depth: 1 }),
+      ],
+      loading: false,
+    })
+    stubBlockTree({
+      create_block: (args) =>
+        withOps(
+          makeBlockRow({ id: args['blockId'] as string, content: args['content'] as string }),
+        ),
+      load_page_subtree: () => {
+        const { blocks } = pageStore.getState()
+        return { blocks, truncated: false, total: blocks.length }
+      },
+    })
+    renderBlockTree({ autoCreateFirstBlock: false })
+    await waitFor(() => expect(capturedOnSlashCommand).toBeDefined())
+    expect(screen.queryByTestId('sortable-block-CHILD')).not.toBeInTheDocument()
+    await openQueryBuilderFor('BLOCK_A')
+
+    await act(async () => {
+      await (capturedQuerySave as unknown as (e: string) => Promise<void>)?.('tag:new')
+    })
+
+    const query = pageStore.getState().blocks[2]
+    expect(query?.content).toBe('{{query tag:new}}')
+    expect(await screen.findByTestId(`sortable-block-${query?.id}`)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('collapsed_ids:PAGE_1') as string)).toEqual(stillFolded)
+  })
+
   it('stays open when the new block cannot be created', async () => {
     useMockEditor = true
     pageStore.setState({

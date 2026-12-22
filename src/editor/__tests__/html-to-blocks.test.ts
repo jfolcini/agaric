@@ -184,6 +184,10 @@ describe('htmlBodyToOutline — inline content outside a paragraph', () => {
     ['<span><i>x</i> y<div>a</div></span>', ['_x_ y', 'a']],
     ['<header><h2>a</h2>b</header>', ['## a', 'b']],
     ['a<b><p>b</p></b>c', ['a', 'b', 'c']],
+    // A phrase, then a word of it in bold, as Google Docs copies them.
+    ['<b style="font-weight:normal;" id="docs-internal-guid-1"><span>plain</span></b>', ['plain']],
+    ['<strong style="font-weight:400">a <b>b</b></strong>', ['a **b**']],
+    ['<em style="font-weight:400">a</em>', ['_a_']],
     ['<span><b><ul><li>a</li><li>b</li></ul></b></span>', ['a', 'b']],
   ])('finds the blocks a wrapper holds: %s', (html, contents) => {
     expect(convert(html).map((block) => block.content)).toEqual(contents)

@@ -95,6 +95,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
+import { unfoldHeading } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -973,7 +974,9 @@ function PageModeDocument({
           // The text just saved, and its place among the blocks: a save leaves the store alone.
           await read()
           ran = true
-          saved = await writeBuiltQuery(pageStore, id, expression)
+          saved = await writeBuiltQuery(pageStore, id, expression, () =>
+            unfoldHeading(editor.view, id),
+          )
         }).then(() => {
           // The block was gone, or its save failed: say so, as the store's refused write does.
           if (!ran) notify.error(t('error.saveFailed'))

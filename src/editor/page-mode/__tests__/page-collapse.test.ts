@@ -47,6 +47,7 @@ import {
   isHiddenAt,
   pageCollapseKey,
   toggleFold,
+  unfoldHeading,
 } from '@/editor/page-mode/page-collapse'
 import { PAGE_BLOCK, startOf } from '@/editor/page-mode/page-document'
 import { indentBlocks, indentIds, outdentIds } from '@/editor/page-mode/page-keys'
@@ -117,6 +118,24 @@ describe('collapse', () => {
     expect(toggle(ed, E)).toBe(false)
     // With no page, the layout stays in memory.
     expect(localStorage.length).toBe(0)
+  })
+
+  it('unfolds a heading, and leaves another block or one that is gone as it is', () => {
+    const ed = build([
+      [A, 0, '# a'],
+      [B, 0, 'b'],
+      [C, 1, 'c'],
+    ])
+    caret(ed, 0, 0)
+    toggle(ed, B)
+    toggle(ed, A)
+
+    unfoldHeading(ed.view, 'GONE')
+    expect(hidden(ed)).toEqual([B, C])
+    unfoldHeading(ed.view, A)
+    expect(hidden(ed)).toEqual([C])
+    unfoldHeading(ed.view, B)
+    expect(hidden(ed)).toEqual([C])
   })
 
   it('opens with block mode’s saved layout for the page, and saves a toggle there, pruned to the page’s blocks', () => {

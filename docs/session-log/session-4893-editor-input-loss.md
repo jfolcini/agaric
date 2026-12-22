@@ -11,13 +11,21 @@ Mutation runs over the changed lines (temporary Stryker modules) found two gaps 
 
 The picker unit tests asserted chain calls on a mock editor; they now read the document of a real one (`picker-editor.ts`).
 
+The independent review's findings, all fixed here:
+
+- Pasting a phrase copied from Google Docs, which wraps it in `<b style="font-weight:normal">`, came out bold now that the element itself is converted. A `<b>` or `<strong>` whose own style makes it plain is no mark.
+- `/query` from a folded heading put the query in the section the fold hides. The heading now unfolds, by the callback Enter uses in block mode (`unfoldHeading`) and its twin in page mode; a folded block that is not a heading stays folded.
+- `docs/UX.md` and `docs/UI-MAP.md` still taught the delete-then-insert picker.
+
 Checked: vitest over what the branch affects, the picker, paste, math, toolbar and query specs on the mock, and the bridge specs that type a link, a tag or a query, page mode's included. Both e2e lanes are picked whole for this change, so CI runs the rest.
 
 Reds, each with the code it covers put back to the old behaviour:
 
-- `npx vitest run src/editor/__tests__/picker-pending-text.test.ts`: `expected null to be 'see [[Name]]'`
+- `npx vitest run src/editor/__tests__/picker-pending-text.test.ts`: `` expected null to be 'see \[\[Name\]\]' ``
 - `npx vitest run src/editor/__tests__/html-to-blocks.test.ts`: `text` for `[text](https://example.com)`, `line1line2`, `somelink`
 - `npx vitest run src/editor/__tests__/math-input-rule.test.ts`: `expected '' to be '$$ E $$existing text'`
 - `npx vitest run src/components/editor/__tests__/BlockTree.test.tsx -t "query builder"`: `my notes` replaced by the query; the page-mode table in `PageModeEditor.test.tsx` the same
 - `npx vitest run src/components/pages/__tests__/PageSourceToolbar.test.tsx`: the query's line carries the block's id
+- the same file, `-t "query it puts below"`, and `PageModeEditor.test.tsx -t "builder"`: the query stays hidden, `expected 3 to be +0`
+- the same `html-to-blocks` file, Google Docs' wrapper: `expected [ '**plain**' ] to deeply equal [ 'plain' ]`
 - the new tests in `html-paste-1439`, `page-link-create`, `query-blocks` and `toolbar-controls` on their lanes

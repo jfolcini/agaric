@@ -26,6 +26,7 @@ import {
   SCOPE,
   seedPage,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
 import { PageModeEditor, type PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
 import { blockIdOf } from '@/editor/token-ids'
@@ -5200,6 +5201,35 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     await waitFor(() => {
       expect(resultsIn(container, query)).toHaveLength(2)
     })
+  })
+
+  it.each([
+    ['a folded heading, which unfolds to show it', '## Tasks', 'Tasks', 0],
+    ['a folded block’s child, which stays folded', 'my notes', 'my notes', 1],
+  ])('the builder’s Save puts the query below %s', async (_what, text, shown, stillHidden) => {
+    const { pageId, ids } = seedPage([text, 'last'])
+    const first = ids[0] as string
+    dispatch('create_block', {
+      blockType: 'content',
+      content: 'child',
+      parentId: first,
+      scope: SCOPE,
+    })
+    localStorage.setItem(`collapsed_ids:${pageId}`, JSON.stringify([first]))
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    expect(hiddenBlocks(editor.state).size).toBeGreaterThan(0)
+
+    typeIn(editor, 0, shown.length, ' {{')
+    await pick(/Insert query/)
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'save query' }))
+    })
+
+    await waitFor(() => {
+      expect(docTexts(editor)).toEqual([`${text} `, 'child', '{{query tag:personal}}', 'last'])
+    })
+    expect(hiddenBlocks(editor.state).size).toBe(stillHidden)
   })
 
   it('/attach opens the file dialog inside the pick, and the file chosen is attached once the block is saved', async () => {
