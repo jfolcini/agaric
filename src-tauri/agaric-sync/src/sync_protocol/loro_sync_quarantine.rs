@@ -53,6 +53,9 @@ use specta::Type;
 use sqlx::SqlitePool;
 
 use agaric_core::error::AppError;
+use agaric_engine::loro::engine::LoroEngine;
+use agaric_engine::loro::registry::LoroEngineRegistry;
+use agaric_store::space::SpaceId;
 use loro::{Counter, PeerID};
 
 /// How many boot replays may observe a slot unresolved before it is
@@ -149,6 +152,51 @@ fn encode_declared_end_vv(end_vv: &[(PeerID, Counter)]) -> String {
     // A `Vec<(String, i64)>` cannot fail to serialize; fall back to `[]` rather
     // than propagating an impossible error onto the crash-recovery path.
     serde_json::to_string(&pairs).unwrap_or_else(|_| "[]".to_string())
+}
+
+/// Whether `engine` holds every op a quarantined blob declared, read from its
+/// `declared_end_vv` column.
+///
+/// A blob that declared nothing or would not decode is never held: an empty
+/// frontier leaves `oplog_shortfall` nothing to miss, and such a blob put
+/// nothing in the engine.
+pub(super) fn engine_holds(engine: &LoroEngine, declared_end_vv: &str) -> bool {
+    let pairs: Vec<(String, Counter)> = serde_json::from_str(declared_end_vv).unwrap_or_default();
+    let end_vv: Option<Vec<(PeerID, Counter)>> = pairs
+        .into_iter()
+        .map(|(peer, counter)| Some((peer.parse().ok()?, counter)))
+        .collect();
+    end_vv.is_some_and(|end| !end.is_empty() && engine.oplog_shortfall(&end).is_none())
+}
+
+/// Move every quarantined blob the engine already holds back into the inbox,
+/// for the boot replay that follows to project and clear.
+///
+/// The engine came to hold it either because the ops arrived again with what
+/// they were waiting for, or because its own import landed and only the
+/// projection failed. Nothing tells the two apart, and in the second SQL is
+/// behind, so the row is replayed rather than deleted: replay reprojects the
+/// space when the engine has nothing left to import. A projection that fails
+/// again puts the blob straight back here (see [`readmit_quarantined_slot`]).
+pub async fn readmit_slots_the_engine_holds(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+) -> Result<(), AppError> {
+    let rows = sqlx::query!(
+        r#"SELECT id as "id!: i64", space_id, declared_end_vv FROM loro_sync_quarantine"#
+    )
+    .fetch_all(pool)
+    .await?;
+    for row in rows {
+        let space = SpaceId::from_trusted(&row.space_id);
+        if registry.with_engine(&space, device_id, |engine| {
+            engine_holds(engine, &row.declared_end_vv)
+        })? {
+            readmit_quarantined_slot(pool, row.id).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Record that a boot replay observed `inbox_id` still unresolved, and move it
@@ -309,43 +357,14 @@ pub async fn read_quarantined_bytes(
 /// Move a quarantined blob back into `loro_sync_inbox` so the next boot replays
 /// it. Returns the new `loro_sync_inbox.id`, or `None` if the id is unknown.
 ///
-/// # Re-admission is MANUAL ONLY — the decision, and why
+/// # Who re-admits
 ///
-/// A quarantined blob is **never** re-admitted automatically. Nothing in the
-/// boot path, the live apply path, or any background task reads
-/// `loro_sync_quarantine` back into the inbox. The only route back is an
-/// explicit call to this function.
-///
-/// The alternative the issue raises — re-admit when the missing dependency
-/// finally arrives — was rejected for three reasons:
-///
-/// * **The cheap trigger is the loop we are ending.** The only trigger available
-///   without new machinery is "try again at boot", which is exactly the
-///   once-per-boot retry that quarantine exists to terminate. Automatic
-///   re-admission on a schedule reintroduces the problem under a new name; it
-///   just makes the error message rarer.
-/// * **The precise trigger is not cheap.** Detecting "the dep finally arrived"
-///   means testing every quarantined blob's declared frontier against
-///   `oplog_vv()` after every import — per-import work proportional to the size
-///   of the quarantine, on the hot inbound path, on behalf of blobs that have by
-///   construction already failed [`QUARANTINE_AFTER_BOOTS`] consecutive boots.
-///   The population that would benefit is the one we have the most evidence
-///   against.
-/// * **Sync already has a repair path, and it is better than this one.** A blob
-///   sits in quarantine because its content reached neither our op-log nor our
-///   SQL. In the recoverable case the peer that sent it still holds those ops,
-///   and the protocol's own machinery fetches them: `from_vv` reachability
-///   failure routes into snapshot catch-up, which reconciles the
-///   whole space rather than one stale blob. Replaying our copy is the strictly
-///   worse of the two recoveries and is not on the critical path for any of
-///   them.
-///
-/// So quarantine's job is the half — never destroy the local durable
-/// record while its lineage is still live — and NOT to be a second delivery
-/// mechanism. This function exists so that "manual" means something concrete:
-/// the bytes are byte-identical to what was admitted, so re-admission remains
-/// possible at any time, by a human or a diagnostic tool, without a schema
-/// migration or a rebuild.
+/// A person, from Settings › Sync & devices, and the boot replay, for a blob
+/// the engine already holds ([`readmit_slots_the_engine_holds`]). Nothing
+/// retries a blob the engine does not hold: "try again at boot" is the loop
+/// quarantine ends, and the peer that sent it still has those ops, which the
+/// protocol fetches by itself (a `from_vv` reachability failure routes into
+/// the snapshot catch-up, which reconciles the whole space).
 ///
 /// # A snapshot catch-up does not touch this table
 ///
@@ -416,9 +435,9 @@ pub async fn readmit_quarantined_slot(
         quarantine_id,
         inbox_id,
         space_id = %row.space_id,
-        "#3226: manually re-admitted a quarantined sync blob into the write-ahead \
-         inbox; the next boot replay retries it once and quarantines it again if \
-         it still does not apply"
+        "#3226: re-admitted a quarantined sync blob into the write-ahead inbox; \
+         boot replay retries it once and quarantines it again if it still does \
+         not apply"
     );
     Ok(Some(inbox_id))
 }

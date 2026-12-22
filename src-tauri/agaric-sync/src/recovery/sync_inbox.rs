@@ -101,6 +101,11 @@ pub async fn replay_sync_inbox(
     device_id: &str,
     materializer: &Materializer,
 ) -> Result<u64, AppError> {
+    crate::sync_protocol::loro_sync_quarantine::readmit_slots_the_engine_holds(
+        pool, registry, device_id,
+    )
+    .await?;
+
     let mut tally = InboxReplayTally::default();
     // FIFO by the AUTOINCREMENT id (authoritative insert order). Start below
     // the smallest possible id (1) so the first chunk includes every row.
@@ -639,6 +644,119 @@ mod tests {
             Vec::<String>::new(),
             "with the slots gone, the saved deltas alone rebuild the engine"
         );
+    }
+
+    async fn quarantine_rows(pool: &SqlitePool) -> Vec<(i64, String)> {
+        sqlx::query_as("SELECT id, last_reason FROM loro_sync_quarantine ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .expect("read the quarantine")
+    }
+
+    async fn inbox_len(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_inbox")
+            .fetch_one(pool)
+            .await
+            .expect("count the inbox")
+    }
+
+    /// A quarantined change whose every op the engine holds is one a start
+    /// can finish: it is projected and its row removed. Its projection had
+    /// failed while the import stayed in the engine, so the row was the only
+    /// record that SQL is behind.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_quarantined_change_the_engine_holds_is_projected_and_removed_at_the_next_start() {
+        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
+
+        let (pool, _dir) = test_pool().await;
+        let block = block_id_for(1);
+        seed_inbox(
+            &pool,
+            SPACE_A,
+            &snapshot_with_block(&block, "device-A"),
+            None,
+        )
+        .await;
+        sqlx::query(
+            "CREATE TRIGGER adversarial_block_insert_abort BEFORE INSERT ON blocks \
+             BEGIN SELECT RAISE(ABORT, 'adversarial: projection tx must fail'); END",
+        )
+        .execute(&pool)
+        .await
+        .expect("install abort trigger");
+        let registry = LoroEngineRegistry::new();
+        let mat = Materializer::new(pool.clone());
+        for _start in 0..QUARANTINE_AFTER_BOOTS {
+            replay_sync_inbox(&pool, &registry, "device-B", &mat)
+                .await
+                .expect("a failing projection must not fail the boot walk");
+        }
+        assert_eq!(
+            (quarantine_rows(&pool).await.len(), inbox_len(&pool).await),
+            (1, 0),
+            "precondition: the change is quarantined"
+        );
+        sqlx::query("DROP TRIGGER adversarial_block_insert_abort")
+            .execute(&pool)
+            .await
+            .expect("drop abort trigger");
+
+        replay_sync_inbox(&pool, &registry, "device-B", &mat)
+            .await
+            .expect("replay");
+
+        let projected: Vec<String> = sqlx::query_scalar("SELECT id FROM blocks")
+            .fetch_all(&pool)
+            .await
+            .expect("read blocks");
+        assert_eq!(projected, [block], "the change reached SQL");
+        assert_eq!(
+            (quarantine_rows(&pool).await.len(), inbox_len(&pool).await),
+            (0, 0),
+            "and its row is gone"
+        );
+    }
+
+    /// A quarantined change the engine holds nothing of stays for the manual
+    /// retry: an unreadable one, and a readable one that declared ops the
+    /// engine has yet to receive.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_quarantined_change_the_engine_does_not_hold_stays_quarantined() {
+        use crate::sync_protocol::loro_sync_quarantine::{
+            QUARANTINE_AFTER_BOOTS, note_unresolved_slot,
+        };
+
+        let (pool, _dir) = test_pool().await;
+        let space = SpaceId::from_trusted(SPACE_A);
+        let registry = LoroEngineRegistry::new();
+        let peer = registry
+            .with_engine(&space, "device-B", |engine| {
+                engine
+                    .apply_create_block(&block_id_for(1), "content", "local", None, 0)
+                    .expect("create");
+                engine.peer_id()
+            })
+            .expect("engine");
+        seed_inbox(&pool, SPACE_A, b"not a loro blob", None).await;
+        seed_inbox(&pool, SPACE_A, b"declares more than the engine has", None).await;
+        for _start in 0..QUARANTINE_AFTER_BOOTS {
+            note_unresolved_slot(&pool, 1, &[], "unreadable")
+                .await
+                .expect("charge the unreadable slot");
+            note_unresolved_slot(&pool, 2, &[(peer, loro::Counter::MAX)], "ops short")
+                .await
+                .expect("charge the slot the engine is short of");
+        }
+        let quarantined = quarantine_rows(&pool).await;
+        assert_eq!(quarantined.len(), 2, "precondition: both are quarantined");
+
+        let mat = Materializer::new(pool.clone());
+        replay_sync_inbox(&pool, &registry, "device-B", &mat)
+            .await
+            .expect("replay");
+
+        assert_eq!(quarantine_rows(&pool).await, quarantined);
+        assert_eq!(inbox_len(&pool).await, 0);
     }
 
     /// Happy path — every row of a space replays in ONE batch: all

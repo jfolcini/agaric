@@ -3990,17 +3990,30 @@ async fn sql_insert_pending_inbound(pool: &SqlitePool, space: &SpaceId) {
         .expect("insert inbox row");
 }
 
-/// A quarantined inbound change for `space`: one boot replay gave up on.
-async fn sql_insert_quarantined_inbound(pool: &SqlitePool, space: &SpaceId) {
+/// A quarantined inbound change for `space`, one boot replay gave up on,
+/// that declared `declared_end_vv`.
+async fn sql_insert_quarantined_inbound(pool: &SqlitePool, space: &SpaceId, declared_end_vv: &str) {
     sqlx::query(
         "INSERT INTO loro_sync_quarantine (inbox_id, space_id, bytes, declared_end_vv, \
          last_reason, unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
-         VALUES (1, ?, x'00', '[]', 'projection failed', 5, 0, 0)",
+         VALUES (1, ?, x'00', ?, 'projection failed', 5, 0, 0)",
     )
     .bind(space.as_str())
+    .bind(declared_end_vv)
     .execute(pool)
     .await
     .expect("insert quarantine row");
+}
+
+/// `space`'s engine frontier as a `declared_end_vv` column holds one, each
+/// counter raised by `beyond`.
+fn engine_end_vv_json(registry: &LoroEngineRegistry, space: &SpaceId, beyond: i32) -> String {
+    let vv = loro::VersionVector::decode(&engine_vv(registry, space)).expect("decode the vv");
+    let pairs: Vec<(String, i32)> = vv
+        .iter()
+        .map(|(peer, counter)| (peer.to_string(), *counter + beyond))
+        .collect();
+    serde_json::to_string(&pairs).expect("encode the frontier")
 }
 
 /// `id`'s `deleted_at` in the snapshot saved for `space`.
@@ -4195,9 +4208,11 @@ async fn the_export_repair_leaves_a_block_restored_since_the_round_began() {
 /// While an inbound change for the space is unprojected, the engine
 /// may hold a peer's restore that SQL has yet to see: SQL, not the engine, is
 /// the stale side. That is so while the change waits in the write-ahead
-/// inbox, and stays so once boot replay has given up on it and quarantined
-/// it. The repair stands down, writes nothing, and the export is refused. A
-/// change for another space does not hold this one back.
+/// inbox, and while a quarantined change the engine already holds waits for
+/// the next start to project it. The repair stands down, writes nothing, and
+/// the export is refused. A quarantined change the engine holds nothing of,
+/// unreadable or beyond what the engine has, cannot have put a restore there
+/// and does not hold the repair back; nor does a change for another space.
 #[tokio::test]
 async fn the_export_repair_stands_down_while_an_inbound_change_is_unprojected() {
     let (pool, _dir) = fresh_pool().await;
@@ -4224,22 +4239,29 @@ async fn the_export_repair_stands_down_while_an_inbound_change_is_unprojected() 
         .execute(&pool)
         .await
         .expect("boot replay gives up on the change");
-    sql_insert_quarantined_inbound(&pool, &space).await;
+    sql_insert_quarantined_inbound(&pool, &space, &engine_end_vv_json(&registry, &space, 0)).await;
     assert!(
         refused_with_nothing_written().await,
-        "a quarantined change holds the repair off"
+        "a quarantined change the engine holds keeps the repair off"
     );
 
-    sqlx::query("UPDATE loro_sync_quarantine SET space_id = ?")
-        .bind(other_space.as_str())
+    sqlx::query("UPDATE loro_sync_quarantine SET declared_end_vv = ?")
+        .bind(engine_end_vv_json(&registry, &space, 1))
         .execute(&pool)
         .await
-        .expect("the quarantined change is another space's");
+        .expect("the quarantined change is one the engine does not hold");
+    sql_insert_quarantined_inbound(&pool, &space, "[]").await;
+    sql_insert_quarantined_inbound(
+        &pool,
+        &other_space,
+        &engine_end_vv_json(&registry, &space, 0),
+    )
+    .await;
     sql_insert_pending_inbound(&pool, &other_space).await;
     prepare_outgoing_for_pool(&pool, &registry, &space, "device-A", None)
         .await
         .expect("prepare_outgoing must not error")
-        .expect("another space's unprojected changes do not hold this one back");
+        .expect("none of these holds a restore the engine has and SQL lacks");
     assert_eq!(
         engine_deleted_at(&registry, &space, BLOCK_A),
         Some(TOMBSTONE_MS.to_string())
@@ -7804,14 +7826,9 @@ async fn swept_tombstones_are_saved_with_their_engine_write_6521() {
     let space = SpaceId::from_trusted(SPACE_A);
     let registry = sender_with_block_a(&space);
 
-    fan_out_swept_tombstones(
-        &pool,
-        &registry,
-        "device-A",
-        &space,
-        &[(BLOCK_A.to_owned(), TOMBSTONE_MS)],
-    )
-    .await;
+    sql_insert_block(&pool, BLOCK_A, None, Some(TOMBSTONE_MS)).await;
+
+    fan_out_swept_tombstones(&pool, &registry, "device-A", &space, &[BLOCK_A.to_owned()]).await;
 
     assert_eq!(
         engine_deleted_at(&registry, &space, BLOCK_A),
@@ -8050,4 +8067,453 @@ async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
             .await
             .expect("sql order");
     assert_eq!(sql_order, engine_order);
+}
+
+// ---------------------------------------------------------------------------
+// An import and a local write that meet at the write lock
+// ---------------------------------------------------------------------------
+
+use futures_util::FutureExt as _;
+
+const RACE_PARENT: &str = "01HZ0000000000000000RACEP0";
+const RACE_KID: &str = "01HZ0000000000000000RACEK1";
+const RACE_NEW: &str = "01HZ0000000000000000RACEN2";
+
+/// Device A's engine holding `RACE_PARENT` with the child `RACE_KID`, and
+/// device B's, which has applied A's snapshot to `pool`.
+async fn race_pair(pool: &SqlitePool, space: &SpaceId) -> (LoroEngineRegistry, LoroEngineRegistry) {
+    let registry_a = LoroEngineRegistry::new();
+    {
+        let mut g = registry_a.for_space(space, "device-A").expect("for_space");
+        let e = g.engine_mut();
+        e.apply_create_block_at(RACE_PARENT, "content", "parent", None, 0)
+            .expect("create parent");
+        e.apply_create_block_at(RACE_KID, "content", "kid", Some(RACE_PARENT), 0)
+            .expect("create kid");
+    }
+    let registry_b = LoroEngineRegistry::new();
+    ship_to_b(pool, &registry_a, &registry_b, space).await;
+    (registry_a, registry_b)
+}
+
+/// Apply to B, through `apply_remote`, what A holds that B lacks.
+async fn ship_to_b(
+    pool: &SqlitePool,
+    registry_a: &LoroEngineRegistry,
+    registry_b: &LoroEngineRegistry,
+    space: &SpaceId,
+) {
+    let vv = registry_b.loro_vv(space);
+    let msg = prepare_outgoing_for_pool(pool, registry_a, space, "device-A", vv.as_deref())
+        .await
+        .expect("prepare");
+    apply_remote(
+        pool,
+        registry_b,
+        "device-B",
+        msg.expect("a consistent space exports"),
+    )
+    .await
+    .expect("B applies it");
+}
+
+/// What A holds that B lacks, as the bytes of an inbox slot B has yet to import.
+async fn pending_update(
+    pool: &SqlitePool,
+    registry_a: &LoroEngineRegistry,
+    registry_b: &LoroEngineRegistry,
+    space: &SpaceId,
+) -> (Vec<u8>, i64) {
+    let vv = registry_b.loro_vv(space).expect("B has the space");
+    let bytes = payload(
+        prepare_outgoing_for_pool(pool, registry_a, space, "device-A", Some(&vv))
+            .await
+            .expect("prepare"),
+    );
+    let slot = seed_slot(pool, space.as_str(), &bytes).await;
+    (bytes, slot)
+}
+
+/// Import `bytes` on B as a live delivery of `slot`.
+async fn import_on_b(
+    pool: &SqlitePool,
+    registry_b: &LoroEngineRegistry,
+    space: &SpaceId,
+    bytes: &[u8],
+    slot: i64,
+) {
+    import_and_project(
+        pool,
+        registry_b,
+        "device-B",
+        space,
+        agaric_engine::loro::engine::ImportPayload::Single(bytes),
+        &[slot],
+        &[],
+        &[],
+        InboundDeliveryKind::Live,
+    )
+    .await
+    .expect("the import projects");
+}
+
+/// `(content, deleted_at)` of `id`'s `blocks` row.
+async fn sql_content_and_tombstone(pool: &SqlitePool, id: &str) -> (String, Option<i64>) {
+    sqlx::query_as("SELECT content, deleted_at FROM blocks WHERE id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("the block has a row")
+}
+
+/// The same pair as the engine holds it.
+fn engine_content_and_tombstone(
+    registry: &LoroEngineRegistry,
+    space: &SpaceId,
+    id: &str,
+) -> (String, Option<i64>) {
+    registry
+        .with_engine(space, "device-B", |engine| {
+            let content = engine
+                .read_block_content(id)
+                .expect("read content")
+                .expect("the engine holds the block");
+            let deleted_at = engine
+                .read_deleted_at(id)
+                .expect("read deleted_at")
+                .map(|ts| ts.parse().expect("an epoch-ms tombstone"));
+            (content, deleted_at)
+        })
+        .expect("with_engine")
+}
+
+/// A peer's sibling insert re-ranks `RACE_KID`, so the import projects that
+/// row whole. A local edit of it that commits while the import waits for the
+/// write lock is the newer state, and the import must project that.
+#[tokio::test]
+async fn an_import_projects_the_edit_a_local_command_committed_while_it_waited_for_the_lock() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (registry_a, registry_b) = race_pair(&pool, &space).await;
+    registry_a
+        .for_space(&space, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_create_block_at(RACE_NEW, "content", "new", Some(RACE_PARENT), 0)
+        .expect("A inserts a sibling before the kid");
+    let (bytes, slot) = pending_update(&pool, &registry_a, &registry_b, &space).await;
+
+    let mut local = agaric_store::db::begin_immediate_logged(&pool, "test_local_edit")
+        .await
+        .expect("a local command takes the write lock");
+    let import = import_on_b(&pool, &registry_b, &space, &bytes, slot);
+    tokio::pin!(import);
+    assert!(
+        (&mut import).now_or_never().is_none(),
+        "polled once, the import runs until it waits for the write lock"
+    );
+    registry_b
+        .for_space(&space, "device-B")
+        .expect("for_space")
+        .engine_mut()
+        .apply_edit_via_diff_splice(RACE_KID, "edited here")
+        .expect("the local command edits the engine");
+    sqlx::query("UPDATE blocks SET content = 'edited here' WHERE id = ?")
+        .bind(RACE_KID)
+        .execute(&mut **local)
+        .await
+        .expect("and SQL");
+    local.commit().await.expect("commit the local edit");
+    import.await;
+
+    assert_eq!(
+        sql_content_and_tombstone(&pool, RACE_KID).await,
+        engine_content_and_tombstone(&registry_b, &space, RACE_KID),
+        "SQL shows what the engine holds"
+    );
+    assert_eq!(
+        sql_content_and_tombstone(&pool, RACE_KID).await.0,
+        "edited here",
+        "which is the local edit"
+    );
+}
+
+/// The peer edits a block both devices hold in the Trash. A local restore of
+/// it that commits while the import waits for the write lock stands: the
+/// import must not stamp the tombstone it read before the restore, nor fan it
+/// out to the engine, from where it would reach every device.
+#[tokio::test]
+async fn an_import_keeps_the_restore_a_local_command_committed_while_it_waited_for_the_lock() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (registry_a, registry_b) = race_pair(&pool, &space).await;
+    {
+        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        g.engine_mut()
+            .apply_delete_block(RACE_KID, &TOMBSTONE_MS.to_string())
+            .expect("A trashes the kid");
+    }
+    ship_to_b(&pool, &registry_a, &registry_b, &space).await;
+    assert_eq!(
+        sql_content_and_tombstone(&pool, RACE_KID).await.1,
+        Some(TOMBSTONE_MS),
+        "precondition: B holds the kid in the Trash"
+    );
+    registry_a
+        .for_space(&space, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_edit_via_diff_splice(RACE_KID, "edited on A")
+        .expect("A edits the trashed kid");
+    let (bytes, slot) = pending_update(&pool, &registry_a, &registry_b, &space).await;
+
+    let mut local = agaric_store::db::begin_immediate_logged(&pool, "test_local_restore")
+        .await
+        .expect("a local command takes the write lock");
+    let import = import_on_b(&pool, &registry_b, &space, &bytes, slot);
+    tokio::pin!(import);
+    assert!(
+        (&mut import).now_or_never().is_none(),
+        "polled once, the import runs until it waits for the write lock"
+    );
+    registry_b
+        .for_space(&space, "device-B")
+        .expect("for_space")
+        .engine_mut()
+        .apply_restore_block(RACE_KID)
+        .expect("the local command restores the kid in the engine");
+    sqlx::query("UPDATE blocks SET deleted_at = NULL WHERE id = ?")
+        .bind(RACE_KID)
+        .execute(&mut **local)
+        .await
+        .expect("and in SQL");
+    local.commit().await.expect("commit the local restore");
+    import.await;
+
+    assert_eq!(
+        sql_content_and_tombstone(&pool, RACE_KID).await,
+        ("edited on A".to_owned(), None),
+        "SQL shows the peer's text on the restored block"
+    );
+    assert_eq!(
+        engine_content_and_tombstone(&registry_b, &space, RACE_KID).1,
+        None,
+        "and the engine still holds it live"
+    );
+}
+
+/// The peer trashes the parent, and the projection cascades the tombstone
+/// over the kid in SQL. The engine learns of the kid's only from the fan-out
+/// that follows the commit. A local restore that commits between the two
+/// stands: the fan-out writes no tombstone for a block SQL holds live.
+#[tokio::test]
+async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_committed() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (registry_a, registry_b) = race_pair(&pool, &space).await;
+    registry_a
+        .for_space(&space, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_delete_block(RACE_PARENT, &TOMBSTONE_MS.to_string())
+        .expect("A trashes the parent");
+    let (bytes, slot) = pending_update(&pool, &registry_a, &registry_b, &space).await;
+
+    // Polled first, the import takes the write lock for its projection. The
+    // restore then queues behind it and is handed the lock at the commit,
+    // ahead of the fan-out the import asks for next.
+    let import = import_on_b(&pool, &registry_b, &space, &bytes, slot);
+    let restore = async {
+        let mut local = agaric_store::db::begin_immediate_logged(&pool, "test_local_restore")
+            .await
+            .expect("a local command takes the write lock");
+        assert_eq!(
+            (
+                sql_content_and_tombstone(&pool, RACE_KID).await.1,
+                engine_deleted_at_on_b(&registry_b, &space, RACE_KID),
+            ),
+            (Some(TOMBSTONE_MS), None),
+            "precondition: the projection has committed and the fan-out has not run"
+        );
+        registry_b
+            .for_space(&space, "device-B")
+            .expect("for_space")
+            .engine_mut()
+            .apply_restore_block(RACE_PARENT)
+            .expect("the local command restores the parent in the engine");
+        sqlx::query("UPDATE blocks SET deleted_at = NULL")
+            .execute(&mut **local)
+            .await
+            .expect("and its cohort in SQL");
+        local.commit().await.expect("commit the local restore");
+    };
+    tokio::join!(import, restore);
+
+    assert_eq!(
+        deleted_at_of(&pool, &[RACE_PARENT, RACE_KID]).await,
+        vec![None, None],
+        "SQL holds the restored cohort live"
+    );
+    assert_eq!(
+        [RACE_PARENT, RACE_KID].map(|id| engine_deleted_at_on_b(&registry_b, &space, id)),
+        [None, None],
+        "and the fan-out wrote no tombstone over the restore"
+    );
+}
+
+fn engine_deleted_at_on_b(
+    registry: &LoroEngineRegistry,
+    space: &SpaceId,
+    id: &str,
+) -> Option<String> {
+    registry
+        .with_engine(space, "device-B", |engine| engine.read_deleted_at(id))
+        .expect("with_engine")
+        .expect("read_deleted_at")
+}
+
+const RACE_TAG: &str = "01HZ0000000000000000RACET3";
+
+/// `(block_id, tag_id, inherited_from)` of every `block_tag_inherited` row.
+async fn inherited_tags(pool: &SqlitePool) -> Vec<(String, String, String)> {
+    sqlx::query_as("SELECT block_id, tag_id, inherited_from FROM block_tag_inherited")
+        .fetch_all(pool)
+        .await
+        .expect("read block_tag_inherited")
+}
+
+/// How many inherited-tag rebuilds the retry queue holds.
+async fn tag_rebuilds_owed(pool: &SqlitePool) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM materializer_retry_queue \
+         WHERE task_kind = 'RebuildTagInheritanceCache'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("read the retry queue")
+}
+
+/// [`race_pair`], after which A tags the parent, so the kid inherits the tag,
+/// and B's import of that is killed after its projection commits and before
+/// it refreshes the inherited tags.
+async fn pair_killed_before_the_tag_refresh(
+    pool: &SqlitePool,
+    space: &SpaceId,
+) -> (LoroEngineRegistry, LoroEngineRegistry) {
+    let (registry_a, registry_b) = race_pair(pool, space).await;
+    {
+        let mut g = registry_a.for_space(space, "device-A").expect("for_space");
+        let e = g.engine_mut();
+        e.apply_create_block_at(RACE_TAG, "tag", "a-tag", None, 1)
+            .expect("create the tag");
+        e.apply_add_tag(RACE_PARENT, RACE_TAG)
+            .expect("tag the parent");
+    }
+    let (bytes, slot) = pending_update(pool, &registry_a, &registry_b, space).await;
+
+    // Polled first, the import takes the write lock for its projection. The
+    // second lock request queues behind it and is granted at the commit, where
+    // it holds off the refresh, which needs the lock too.
+    let mut import = Box::pin(import_on_b(pool, &registry_b, space, &bytes, slot));
+    assert!((&mut import).now_or_never().is_none());
+    let mut lock = Box::pin(agaric_store::db::begin_immediate_logged(
+        pool,
+        "test_kill_point",
+    ));
+    assert!((&mut lock).now_or_never().is_none());
+    let held = tokio::select! {
+        biased;
+        () = &mut import => panic!("the import cannot finish while the lock is held"),
+        held = &mut lock => held.expect("the lock"),
+    };
+    drop(import);
+    held.rollback().await.expect("release the lock");
+    let tagged: Vec<(String, String)> = sqlx::query_as("SELECT block_id, tag_id FROM block_tags")
+        .fetch_all(pool)
+        .await
+        .expect("read block_tags");
+    assert_eq!(
+        (tagged, inherited_tags(pool).await),
+        (vec![(RACE_PARENT.to_owned(), RACE_TAG.to_owned())], vec![]),
+        "precondition: the kill fell between the projection and the refresh"
+    );
+    (registry_a, registry_b)
+}
+
+fn the_kid_inherits_the_tag() -> Vec<(String, String, String)> {
+    vec![(
+        RACE_KID.to_owned(),
+        RACE_TAG.to_owned(),
+        RACE_PARENT.to_owned(),
+    )]
+}
+
+/// A kill between an import's projection and its refresh of the inherited
+/// tags leaves the refresh owed: the projection seeded it, and the next
+/// boot's sweep runs it.
+#[tokio::test]
+async fn the_tag_refresh_a_pull_owes_survives_a_kill_before_it_runs() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    pair_killed_before_the_tag_refresh(&pool, &space).await;
+
+    // The next boot: a new materializer, whose sweeper drains the queue.
+    let mat = agaric_engine::materializer::Materializer::new(pool.clone());
+    agaric_engine::materializer::retry_queue::sweep_once(&pool, &pool, &mat)
+        .await
+        .expect("boot sweep");
+    mat.flush_background().await.expect("drain the swept tasks");
+
+    assert_eq!(inherited_tags(&pool).await, the_kid_inherits_the_tag());
+    mat.shutdown();
+}
+
+/// The next pull can come before that sweep. Its own refresh covers only what
+/// it changed, and it clears the row once done, so it does the refresh the
+/// killed pull owed as well.
+#[tokio::test]
+async fn a_pull_that_finds_a_tag_refresh_owed_refreshes_what_the_earlier_pull_left() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (registry_a, registry_b) = pair_killed_before_the_tag_refresh(&pool, &space).await;
+    assert_eq!(tag_rebuilds_owed(&pool).await, 1, "precondition");
+    registry_a
+        .for_space(&space, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_create_block_at(RACE_NEW, "content", "elsewhere", None, 2)
+        .expect("A creates a block outside the tagged subtree");
+
+    ship_to_b(&pool, &registry_a, &registry_b, &space).await;
+
+    assert_eq!(inherited_tags(&pool).await, the_kid_inherits_the_tag());
+    assert_eq!(
+        tag_rebuilds_owed(&pool).await,
+        0,
+        "and nothing is left owed"
+    );
+}
+
+/// A pull that changes no tag and no tree position refreshes nothing, so the
+/// refresh the killed pull owed stays owed.
+#[tokio::test]
+async fn a_pull_that_owes_no_tag_refresh_leaves_an_owed_one_owed() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (registry_a, registry_b) = pair_killed_before_the_tag_refresh(&pool, &space).await;
+    registry_a
+        .for_space(&space, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_edit_via_diff_splice(RACE_KID, "edited on A")
+        .expect("A edits text only");
+
+    ship_to_b(&pool, &registry_a, &registry_b, &space).await;
+
+    assert_eq!(
+        sql_content_and_tombstone(&pool, RACE_KID).await.0,
+        "edited on A",
+        "precondition: the pull projected"
+    );
+    assert_eq!(tag_rebuilds_owed(&pool).await, 1);
 }

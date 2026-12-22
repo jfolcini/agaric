@@ -902,6 +902,7 @@ impl SyncOrchestrator {
         &mut self,
         changed_blocks: &[agaric_core::ulid::BlockId],
         changed_page_ids: Vec<String>,
+        changed_property_defs: usize,
     ) {
         // Accumulate the resolved page ids (deduped) across this session's inbound
         // LoroSync messages so the terminal `SyncEvent::Complete` carries the full
@@ -921,11 +922,13 @@ impl SyncOrchestrator {
         // moved. `ops_received` is incremented once per inbound message even when that
         // message's delta was empty, which is the steady state of a converged pair, so it
         // can never answer "did anything change". The blocks the session purges are
-        // counted when it sweeps them (`complete_pull_session`).
+        // counted when it sweeps them (`complete_pull_session`). A property definition
+        // counts too: the frontend caches them, and reloads nothing on a count of zero.
         self.session.changed_blocks = self
             .session
             .changed_blocks
-            .saturating_add(changed_blocks.len());
+            .saturating_add(changed_blocks.len())
+            .saturating_add(changed_property_defs);
         // #4: `apply_remote` wrote the per-block SQL projection (core columns, properties
         // incl. reserved hot-path columns, direct tag edges) and refreshed
         // `block_tag_inherited` (scoped), but NOT the read-path derived
@@ -1033,12 +1036,13 @@ impl SyncOrchestrator {
                 changed_blocks,
                 changed_page_ids,
                 kept,
+                changed_property_defs,
                 ..
             } => {
                 if let Some(report) = loro_sync::local_text_kept_report(&kept) {
                     self.emit(report);
                 }
-                self.absorb_imported_loro(&changed_blocks, changed_page_ids)
+                self.absorb_imported_loro(&changed_blocks, changed_page_ids, changed_property_defs)
                     .await;
             }
             ApplyOutcome::SnapshotFallbackRequested { space_id, reason } => {
@@ -2440,6 +2444,57 @@ mod tests {
             Some(1),
             "…while the honest counter tracks the one block that actually arrived"
         );
+    }
+
+    /// A pull that brings a property definition and no block still changed
+    /// something the frontend caches, so it does not report the `Some(0)`
+    /// that keeps the frontend silent.
+    #[tokio::test]
+    async fn a_pull_that_brings_only_a_property_definition_reports_a_change() {
+        use agaric_engine::loro::shared::LoroState;
+
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        let local_state = Arc::new(LoroState::new());
+        let peer_state = LoroState::new();
+        seed_spaces(&local_state, "DEV_LOCAL");
+        seed_spaces(&peer_state, "DEV_PEER");
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'A', ?1)",
+            "INSERT INTO spaces (id) VALUES (?1)",
+        ] {
+            sqlx::query(sql)
+                .bind(TWO_SPACES[0])
+                .execute(&pool)
+                .await
+                .expect("register the space");
+        }
+        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        peer_state
+            .registry
+            .for_space(&space, "DEV_PEER")
+            .expect("peer engine")
+            .engine_mut()
+            .apply_set_property_def(
+                "stage",
+                Some(&agaric_store::op::PropertyDefState {
+                    value_type: "select".to_owned(),
+                    options: Some(r#"["a","b"]"#.to_owned()),
+                    multiple: false,
+                    description: None,
+                }),
+            )
+            .expect("the peer defines a property");
+
+        let (_, changed_blocks) = pull_from(&pool, &local_state, &peer_state).await;
+
+        let defined: Vec<String> =
+            sqlx::query_scalar("SELECT key FROM property_definitions WHERE space_id = ?")
+                .bind(TWO_SPACES[0])
+                .fetch_all(&pool)
+                .await
+                .expect("read property_definitions");
+        assert_eq!(defined, ["stage"], "the pull projected the definition");
+        assert_eq!(changed_blocks, Some(1), "and reports it as a change");
     }
 
     /// A pull that brings a purge records it at the import and purges
