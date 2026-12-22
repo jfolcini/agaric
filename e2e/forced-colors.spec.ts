@@ -155,7 +155,7 @@ test('the current choice of a menu stands out @journal', async ({ page }) => {
 test('the highlighted row of the slash menu stands out @editor', async ({ page }) => {
   await openPage(page, 'Getting Started')
   await focusBlock(page)
-  const list = await typeSlashCommand(page, 'todo')
+  const list = await typeSlashCommand(page, '')
   const options = list.getByRole('option')
   await expectApart(options.nth(0), options.nth(1))
 })
