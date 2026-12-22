@@ -114,7 +114,10 @@ pub async fn repair_orphans(
             // its moves — see `UnreachablePage::finish`.
             let mut pages: Vec<UnreachablePage> = Vec::new();
             for orphan in &orphans {
-                let space = destination_space(tx, orphan.space_id.as_deref()).await?;
+                // Left for a later launch while no space is live.
+                let Some(space) = destination_space(tx, orphan.space_id.as_deref()).await? else {
+                    continue;
+                };
                 let idx = match pages.iter().position(|p| p.space_id == space) {
                     Some(i) => i,
                     None => {
@@ -257,6 +260,48 @@ mod tests {
             block(&pool, &personal).await.parent_id.as_deref(),
             Some(personal_page.as_str())
         );
+    }
+
+    async fn delete_space(pool: &SqlitePool, space: &str) {
+        sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+            .bind(space)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_orphan_with_no_space_goes_to_the_first_live_space_when_personal_is_deleted() {
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        delete_space(&pool, SPACE_PERSONAL_ULID).await;
+        let orphan = insert_orphan(&pool, "stray note", None).await;
+
+        let report = run(&pool, &state).await;
+
+        assert_eq!(report.rehomed, 1);
+        let page = &unreachable_pages(&pool, SPACE_WORK_ULID).await[0];
+        assert_eq!(block(&pool, &orphan).await.parent_id.as_ref(), Some(page));
+        assert_eq!(
+            unreachable_pages(&pool, SPACE_PERSONAL_ULID).await,
+            Vec::<String>::new()
+        );
+    }
+
+    #[tokio::test]
+    async fn an_orphan_is_left_alone_when_no_space_is_live() {
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        delete_space(&pool, SPACE_PERSONAL_ULID).await;
+        delete_space(&pool, SPACE_WORK_ULID).await;
+        let orphan = insert_orphan(&pool, "stray note", None).await;
+        let ops = op_count(&pool).await;
+
+        let report = run(&pool, &state).await;
+
+        assert_eq!(report.rehomed, 0);
+        assert_eq!(block(&pool, &orphan).await.parent_id, None);
+        assert_eq!(op_count(&pool).await, ops);
     }
 
     #[tokio::test]

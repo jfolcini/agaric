@@ -98,9 +98,9 @@ pub async fn list_spaces(pool: State<'_, ReadPool>) -> Result<Vec<SpaceRow>, App
 }
 
 /// A space row returned by [`list_spaces_registry_inner`] — the MCP
-/// `list_spaces` tool's wire shape. `is_default` marks the
-/// seeded "Personal" space ([`crate::spaces::SPACE_PERSONAL_ULID`]),
-/// which is the space the boot backfill assigns orphaned pages to —
+/// `list_spaces` tool's wire shape. `is_default` marks the space the boot
+/// backfill assigns orphaned pages to
+/// ([`agaric_engine::spaces::default_space`]: Personal while it is live) —
 /// the natural pick for an agent that has no out-of-band space
 /// configuration.
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -134,10 +134,11 @@ pub async fn list_spaces_registry_inner(pool: &SqlitePool) -> Result<Vec<McpSpac
     )
     .fetch_all(pool)
     .await?;
+    let default = agaric_engine::spaces::default_space(&mut *pool.acquire().await?).await?;
     Ok(rows
         .into_iter()
         .map(|r| McpSpaceRow {
-            is_default: r.id == crate::spaces::SPACE_PERSONAL_ULID,
+            is_default: default.as_ref() == Some(&r.id),
             id: r.id,
             name: r.name,
         })
