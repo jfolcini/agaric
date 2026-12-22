@@ -1462,6 +1462,128 @@ async fn a_lost_blocks_table_comes_back_from_delta_rows_alone() {
     assert_eq!(block_ids(&pool).await, ["PAGEROWS"]);
 }
 
+/// A sync import reaches the engine before its projection commits. A kill
+/// there leaves the blob in `loro_sync_inbox`, and a local write made on top
+/// of the import leaves a `loro_doc_delta` row that depends on it. After a
+/// `blocks` table lost in that state is rebuilt, the boot that follows brings
+/// back what the rebuild could not read: the peer's block and the local one
+/// both have their text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() {
+    use crate::commands::tests::common::{DEV, settle};
+    use crate::materializer::Materializer;
+    use agaric_engine::loro::delta::set_boots_from_saved_rows;
+
+    const FROM_PEER: &str = "01HZ00000000000000007581PR";
+
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("vault.db");
+    let pool = init_pool(&db_path).await.unwrap();
+    let mat = Materializer::new(pool.clone());
+    crate::spaces::bootstrap::bootstrap_spaces(&pool, DEV, &mat)
+        .await
+        .unwrap();
+    let page = crate::commands::create_page_in_space_inner(
+        &pool,
+        DEV,
+        &mat,
+        None,
+        "a page".into(),
+        crate::spaces::SPACE_PERSONAL_ULID.into(),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    let registry = &mat.loro_state().registry;
+    agaric_engine::loro::snapshot::save_all_engines(&pool, registry).await;
+    // As boot recovery leaves a vault whose every op is applied.
+    set_boots_from_saved_rows(&pool, true).await.unwrap();
+
+    let personal = agaric_store::space::SpaceId::from_trusted(crate::spaces::SPACE_PERSONAL_ULID);
+    let (snapshot, before_the_peer) = registry
+        .with_engine(&personal, DEV, |engine| {
+            (engine.export_snapshot().unwrap(), engine.version_vector())
+        })
+        .unwrap();
+    let mut peer = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-peer").unwrap();
+    peer.import(&snapshot).unwrap();
+    peer.apply_create_block(
+        FROM_PEER,
+        "content",
+        "a peer's text",
+        Some(page.as_str()),
+        0,
+    )
+    .unwrap();
+    let blob = peer.export_update_since(&before_the_peer).unwrap();
+    // The import's write-ahead row, then the import, and a kill before its
+    // projection commits.
+    sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
+        .bind(personal.as_str())
+        .bind(&blob)
+        .execute(&pool)
+        .await
+        .unwrap();
+    registry
+        .with_engine(&personal, DEV, |engine| engine.import(&blob))
+        .unwrap()
+        .unwrap();
+    let local = crate::commands::create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "written after the import".into(),
+        Some(page.clone()),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+    mat.settle_background().await.unwrap();
+
+    sqlx::query("DROP TABLE blocks")
+        .execute(&pool)
+        .await
+        .unwrap();
+    mat.shutdown();
+    pool.close().await;
+
+    let pool = init_pool(&db_path).await.unwrap();
+    let mat = Materializer::new(pool.clone());
+    let registry = &mat.loro_state().registry;
+    agaric_engine::loro::snapshot::rehydrate_registry(&pool, registry, DEV)
+        .await
+        .unwrap();
+    agaric_sync::recovery::reset_recovery_guard();
+    let report = agaric_sync::recovery::recover_at_boot(&pool, DEV, &mat, registry)
+        .await
+        .unwrap();
+    assert_eq!(report.replay_errors, Vec::<String>::new());
+    settle(&mat).await;
+
+    let mut children: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL")
+            .bind(page.as_str())
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    children.sort();
+    let mut expected = vec![
+        (FROM_PEER.to_owned(), "a peer's text".to_owned()),
+        (
+            local.as_str().to_owned(),
+            "written after the import".to_owned(),
+        ),
+    ];
+    expected.sort();
+    assert_eq!(
+        children, expected,
+        "the peer's block and the local one, each with its text"
+    );
+    mat.shutdown();
+}
+
 /// A Personal doc saved before Personal's block joined it still comes back
 /// with the space: the reprojection gives it the block from its genesis.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -19,6 +19,7 @@ Five findings from a code read, none reproduced beforehand. Each was first shown
 - Two devices: a soft delete of Personal reaches a fresh device and survives its next launch (`a_deleted_seeded_space_stays_deleted_on_a_fresh_device_that_syncs_with_it`). A *purged* Personal comes back, live and empty, when a device that never synced joins: the purge drops the doc, and the new device seeds its own. They converge; deleting it again sticks. `docs/features/spaces.md` says so.
 - With no live space at all (both deleted on two devices at once, say) launch places nothing and creates nothing until the tombstones are purged.
 - A cargo test build of the app crate takes about five minutes on a 4-core cloud box, so each Rust red or mutant costs that.
+- A new `mockRejectedValue` on the invoke mock fails `src/__tests__/hand-stub-ratchet.test.ts`, which a run of the changed test files alone does not include. It cost this PR its first CI run; `just test-fe-related` would have caught it.
 
 ## Reds
 
@@ -28,6 +29,7 @@ Five findings from a code read, none reproduced beforehand. Each was first shown
 - `cargo nextest run --workspace -E 'test(seeded_space) | test(first_live_space) | test(no_live_space) | test(an_orphan_)'`: the launch brought Personal back (`the launch must not bring the deleted space back`), re-created the purged one, sent the stray page to Personal, left the doc's tombstone (`left: Some(Some("…")) right: Some(None)`), and the orphan repair failed with `space_id '…PER' does not refer to a live, registered space block`.
 - `just falsify src-tauri/src/db/recovery/blocks_table.rs '|| (snapshots == 0 && delta_rows == 0)' '|| snapshots == 0' -- cargo nextest run -p agaric -E 'test(/db::recovery/)'`: the two delta-rows-only tests red on the `1.0.10` refusal. One of them is the 7457 command-written vault without its `save_all_engines`.
 - `just falsify … -- env PW_PORT=5391 just e2e-bridge e2e/spaces-management.spec.ts`, three times: no refresh after a recolour (`Expected pattern: /accent-rose/` on the stripe), the Escape flag off (`Expected: "Personal" Received: "Never saved"`), the Trash wording off (the dialog lacks `1 item in this space’s Trash can no longer be restored`).
+- With #7573 merged in, `just falsify src-tauri/agaric-sync/src/recovery/boot.rs 'match super::sync_inbox::replay_sync_inbox(pool, registry, device_id, materializer).await {' 'match Ok::<u64, agaric_core::error::AppError>(0) {' -- cargo nextest run -p agaric --lib -E 'test(a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text)'`: red on `settle`'s saved-rows check (`an engine write saved no loro_doc_delta row`), and with `settle_background` in its place on `left: [the local block] right: [the peer's block, the local block]`.
 
 ## Mutants
 
@@ -39,8 +41,8 @@ Five findings from a code read, none reproduced beforehand. Each was first shown
 
 `review-branch` in its own session found four things, none blocking. Stale boot comments in `lib.rs`, `spaces/mod.rs` and a `bootstrap.rs` test doc: fixed. A `try`/`catch` around the picker's `onRefresh`, whose only caller cannot reject: deleted with its test. The purged-space exception and the "no `spaces` row" seeding rule: the orchestrator relayed the maintainer's approval of both.
 
-Not done here, by the orchestrator's instruction: the refusal's "open it once with Agaric 1.0.10" text, and `agaric-engine/src/loro/delta.rs`. `snapshot.rs` got only the `load_saved_rows` extraction. `claude/replay-boot-divergence` makes boot try the sync inbox before it gives up on pending rows, where this recovery falls back to the snapshots; whichever of the two PRs merges second adds a case for a lost `blocks` table with pending rows and the missing blob in the inbox.
+Not done here, by the orchestrator's instruction: the refusal's "open it once with Agaric 1.0.10" text, and `agaric-engine/src/loro/delta.rs`. `snapshot.rs` got only the `load_saved_rows` extraction. #7573 makes boot try the sync inbox before it gives up on pending rows, where this recovery falls back to the snapshots. It merged first, so this PR added the case the two share: `a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text`, a lost `blocks` table whose rows were written on a blob only the inbox holds. The text survives whether or not the recovery clears the saved-rows marker (keeping it was tried and stayed green), so the test asserts the text and not the marker.
 
 ## Suites
 
-`cargo nextest run --workspace` (8,591 run; the two reds were tests of the old behaviour, since edited), `just clippy`, `npm run typecheck`, `npm run lint`, the SpacesTab and i18n vitest files, `prek run --files`, and `e2e/spaces-management.spec.ts` on the bridge (15 passed). After merging `main`: the spaces, recovery, repair and boot tests, and clippy.
+`cargo nextest run --workspace` (8,591 run; the two reds were tests of the old behaviour, since edited), `just clippy`, `npm run typecheck`, `npm run lint`, the SpacesTab and i18n vitest files, `prek run --files`, and `e2e/spaces-management.spec.ts` on the bridge (15 passed). After each merge of `main`, the last with #7573, #7578 and #7607 in: the spaces, recovery, repair, boot, snapshot, delta, upgrade and `tools_ro` tests, and clippy.
