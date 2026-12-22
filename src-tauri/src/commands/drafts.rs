@@ -8,46 +8,31 @@ use crate::db::{CommandTx, ReadPool, WriteCtx, WritePool};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::draft;
+use agaric_engine::draft::{self, DraftWrite};
 
 use super::*;
 
-/// Reject a draft whose stored content exceeds `MAX_CONTENT_LENGTH`.
-///
-/// Split out of [`flush_draft_inner`], and private to it: this is the
-/// SINGLE-draft contract, where an oversized draft is a caller-visible
-/// [`AppError::Validation`] and the tx rolls back with the row intact.
-/// [`flush_all_drafts_inner`] deliberately does the opposite — it `warn!`s and
-/// skips the offender so the rest of the batch still flushes — so it
-/// must not route through this guard.
-fn ensure_draft_within_max_content_length(content: &str) -> Result<(), AppError> {
-    if content.len() > super::MAX_CONTENT_LENGTH {
-        return Err(AppError::validation(format!(
-            "draft content {} exceeds maximum {}",
-            content.len(),
-            super::MAX_CONTENT_LENGTH,
-        )));
-    }
-    Ok(())
+/// The refusal of a draft whose text is over `MAX_CONTENT_LENGTH`.
+fn oversized(len: usize) -> AppError {
+    AppError::validation(format!(
+        "draft content {len} exceeds maximum {}",
+        super::MAX_CONTENT_LENGTH
+    ))
 }
 
-/// Flush a draft: look up the stored draft content, validate it, compute
-/// `prev_edit`, write an `edit_block` op, and delete the draft row — all
-/// inside a single `BEGIN IMMEDIATE` transaction.
+/// Flush a draft: write its stored text back as an `edit_block` op and delete
+/// the draft row, inside a single `BEGIN IMMEDIATE` transaction.
 ///
 /// Behavior:
 /// - **No draft for `block_id`** — no-op, returns `Ok(())`.
 /// - **Target block missing or soft-deleted** — drops the orphan
 ///   draft (same tx), logs a `warn`, returns `Ok(())`. Avoids leaking
 ///   orphan `edit_block` ops into the append-only log.
-/// - **Oversized content** (`stored.content.len() > MAX_CONTENT_LENGTH`)
-///   — returns [`AppError::Validation`]; the draft row is **kept** (the tx
-///   rolls back on early-return) so the user can edit it down. Never silently
-///   truncated. Checked after the missing-or-deleted target check and
-///   supersession, as in [`flush_all_drafts_inner`], so an oversized draft that is also orphaned
-///   or superseded is reaped rather than erroring on every flush.
-/// - **Happy path** — appends one `edit_block` op and deletes the draft row
-///   atomically.
+/// - **Superseded, oversized or written** — [`draft::write_draft_in_tx`]
+///   decides. An oversized text is an [`AppError::Validation`] and the draft
+///   row is **kept** (the tx rolls back), never silently truncated; it comes
+///   after the two checks above, so a draft that is also orphaned or
+///   superseded is reaped rather than erroring on every flush.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn flush_draft_inner(
     pool: &SqlitePool,
@@ -63,25 +48,14 @@ pub async fn flush_draft_inner(
     // (mirrors `edit_block_inner`).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    // 1. Look up the stored draft (content + monotonic supersession anchor)
-    //    inside the tx. No row → no-op.
-    let stored = sqlx::query!(
-        "SELECT content, draft_anchor_seq, draft_anchor_device \
-         FROM block_drafts WHERE block_id = ?",
-        block_id_str,
-    )
-    .fetch_optional(&mut **tx)
-    .await?;
-    let Some(draft_row) = stored else {
+    // 1. Look up the stored draft inside the tx. No row → no-op.
+    let Some(stored) = draft::get_draft(&mut **tx, block_id_str).await? else {
         // Nothing to flush. Nothing was written, but commit cleanly so the
         // BEGIN IMMEDIATE write-lock is released promptly rather than
         // dropped/rolled back. No record enqueued → no dispatch.
         tx.commit_without_dispatch().await?;
         return Ok(());
     };
-    let content = draft_row.content;
-    let draft_anchor_seq = draft_row.draft_anchor_seq;
-    let draft_anchor_device = draft_row.draft_anchor_device;
 
     // 2. Verify the target block exists and is not soft-deleted.
     //    If absent, drop the orphan draft inside the same tx and bail.
@@ -104,81 +78,23 @@ pub async fn flush_draft_inner(
         );
         return Ok(());
     };
-    let block_type = target.block_type;
 
-    // 2b. SUPERSESSION GUARD (mirrors
-    //    `recovery::draft_recovery::recover_single_draft`). Unlike boot
-    //    draft-recovery, the flush path has its own reason to check: without
-    //    it a stale stored draft flushed AFTER a newer `edit_block`/`create_block`
-    //    would land as the newest edit head and REGRESS the block's content on
-    //    the next boot replay. The draft carries a MONOTONIC anchor
-    //    `(draft_anchor_device, draft_anchor_seq)` — the local device's op-log
-    //    high-water at save time (migration 0092). The draft is SUPERSEDED iff a
-    //    block-scoped op exists with `device_id = <anchor device>` and
-    //    `seq > draft_anchor_seq` (an op the draft's view had not yet seen —
-    //    a pure per-device integer compare, clock-independent). A NULL anchor
-    //    device (legacy/backfill) falls back to the recovering `device_id`, and
-    //    the backfill anchor seq `0` means any existing op supersedes — the safe
-    //    bias that defers to existing ops. When superseded we drop the stale
-    //    draft row and append/apply NOTHING.
-    let anchor_device = draft_anchor_device.as_deref().unwrap_or(device_id);
-    let bid_upper = block_id_str.to_ascii_uppercase();
-    let superseding: i64 = sqlx::query_scalar!(
-        "SELECT COUNT(*) FROM op_log \
-         WHERE block_id = ?1 \
-         AND op_type IN ('edit_block', 'create_block') \
-         AND device_id = ?2 \
-         AND seq > ?3",
-        bid_upper,
-        anchor_device,
-        draft_anchor_seq
-    )
-    .fetch_one(&mut **tx)
-    .await?;
-    if superseding > 0 {
-        draft::delete_draft_in_tx(&mut tx, block_id_str).await?;
-        tx.commit_without_dispatch().await?;
-        tracing::info!(
-            block_id = %block_id,
-            "flush_draft: draft superseded by a newer edit; dropped stale draft"
-        );
-        return Ok(());
-    }
-
-    // 3. Enforce MAX_CONTENT_LENGTH. Returning Err here drops `tx`
-    //    without commit, so the row stays — the user can edit it down.
-    //    Last of the three guards, matching `flush_all_drafts_inner`: an
-    //    oversized draft whose block is gone or superseded is reaped above
-    //    rather than erroring forever on a row nothing can flush.
-    ensure_draft_within_max_content_length(&content)?;
-
-    // 4. What the edit overwrites (same logic as edit_block_inner) inside the
-    //    tx. Delegates to the shared helper in
-    //    `commands::blocks::crud` so both call sites stay in lockstep.
+    // 3. Write the draft back, or drop it as superseded.
     let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id_str).await?;
-
-    // 5. Append the edit_block op + delete the draft row, on the outer tx.
-    //    `flush_draft_in_tx` returns the `OpRecord`. #2651: mirror
-    //    `edit_block_inner` — route the just-appended record through the SINGLE
-    //    collapsed apply-projection entry point (`apply_op_projected`) IN this
-    //    same tx so `blocks.content` is written and the per-space Loro engine
-    //    is updated ATOMICALLY with the op append. `advance_cursor = false`:
-    //    the snapshot pass, not the command, moves the apply cursor past LOCAL
-    //    ops (see `apply_op_projected`). Without this the op sat
-    //    unmaterialized until the next boot replay — SQL/engine stayed stale
-    //    after an unmount flush (typing appeared reverted on navigate-back;
-    //    FTS/link reindex indexed the pre-flush text). The returned
-    //    `ApplyEffects` is empty for Edit, so it is discarded.
-    let record =
-        draft::flush_draft_in_tx(&mut tx, device_id, block_id_str, &content, overwrites).await?;
-    crate::materializer::apply_op_projected(&mut tx, &record, materializer.loro_state(), false)
-        .await?;
-    // Block-type-aware dispatch (matches `edit_block_inner`): the background
-    // `ReindexBlockLinks` task is the sole writer of the `page_link_cache`
-    // rollup that the in-tx `apply_op_projected` does NOT maintain.
-    tx.enqueue_edit_background(record, block_type);
-
-    tx.commit_and_dispatch(materializer).await?;
+    let state = materializer.loro_state();
+    match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
+        DraftWrite::Superseded => tx.commit_without_dispatch().await?,
+        // Dropping `tx` without commit keeps the row: the user can edit it down.
+        DraftWrite::Oversized(len) => return Err(oversized(len)),
+        DraftWrite::Written { record, .. } => {
+            // `edit_block_inner`'s projection: `blocks.content` and the engine
+            // change with the op, and the background task rebuilds the
+            // `page_link_cache` rollup the in-tx apply does not maintain.
+            crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+            tx.enqueue_edit_background(record, target.block_type);
+            tx.commit_and_dispatch(materializer).await?;
+        }
+    }
     Ok(())
 }
 
@@ -213,50 +129,6 @@ async fn resolve_or_drop_orphan_draft_in_tx(
         return Ok(None);
     };
     Ok(Some(target.block_type))
-}
-
-/// #2651 supersession guard for one [`flush_all_drafts_inner`] iteration: if a
-/// newer block-scoped op exists past this draft's monotonic anchor seq, delete
-/// the stale `block_drafts` row on the caller's tx and report it dropped.
-///
-/// Returns `true` when the row was deleted — the caller counts it as consumed
-/// and moves to the next draft. Writes only through the passed-in transaction;
-/// the caller still owns the single commit.
-///
-/// Split out of the loop body and private to it. The single-draft
-/// [`flush_draft_inner`] runs the same probe against its own tx but then
-/// commits and returns, and logs under its own `flush_draft:` prefix, so the
-/// two stay separate rather than sharing one parameterised guard.
-async fn drop_superseded_draft_in_tx(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    device_id: &str,
-    block_id: &str,
-    draft_anchor_device: Option<&str>,
-    draft_anchor_seq: i64,
-) -> Result<bool, AppError> {
-    let anchor_device = draft_anchor_device.unwrap_or(device_id);
-    let bid_upper = block_id.to_ascii_uppercase();
-    let superseding: i64 = sqlx::query_scalar!(
-        "SELECT COUNT(*) FROM op_log \
-             WHERE block_id = ?1 \
-             AND op_type IN ('edit_block', 'create_block') \
-             AND device_id = ?2 \
-             AND seq > ?3",
-        bid_upper,
-        anchor_device,
-        draft_anchor_seq
-    )
-    .fetch_one(&mut **tx)
-    .await?;
-    if superseding > 0 {
-        draft::delete_draft_in_tx(&mut *tx, block_id).await?;
-        tracing::info!(
-            block_id = %block_id,
-            "flush_all_drafts: draft superseded by a newer edit; dropped stale draft"
-        );
-        return Ok(true);
-    }
-    Ok(false)
 }
 
 /// Result of [`flush_all_drafts_inner`]: how many drafts were processed
@@ -347,9 +219,9 @@ pub async fn flush_all_drafts_inner(
     // (both flagged by clippy's `cast_possible_*` lints).
     const FLUSH_ALL_DRAFTS_CAP: i64 = 1000;
     const FLUSH_ALL_DRAFTS_CAP_USIZE: usize = 1000;
-    let drafts = sqlx::query!(
-        "SELECT block_id, content, draft_anchor_seq, draft_anchor_device \
-         FROM block_drafts ORDER BY updated_at ASC LIMIT ?",
+    let drafts = sqlx::query_as!(
+        draft::Draft,
+        r#"SELECT block_id AS "block_id: BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device, base_text FROM block_drafts ORDER BY updated_at ASC LIMIT ?"#,
         FLUSH_ALL_DRAFTS_CAP,
     )
     .fetch_all(&mut **tx)
@@ -364,72 +236,43 @@ pub async fn flush_all_drafts_inner(
 
     let mut flushed: i64 = 0;
 
-    for row in drafts {
-        let block_id = row.block_id;
-        let content = row.content;
-        let draft_anchor_seq = row.draft_anchor_seq;
-        let draft_anchor_device = row.draft_anchor_device;
+    let state = materializer.loro_state();
+    for stored in drafts {
+        let block_id = stored.block_id.as_str();
 
         // Verify the target block exists and is not soft-deleted.
         // If absent, drop the orphan draft inside the same tx and skip
         // the op append — same shape as `flush_draft_inner` modulo the
         // shared tx. Also read `block_type` for the block-type-aware
         // post-commit dispatch below.
-        let Some(block_type) = resolve_or_drop_orphan_draft_in_tx(&mut tx, &block_id).await? else {
+        let Some(block_type) = resolve_or_drop_orphan_draft_in_tx(&mut tx, block_id).await? else {
             flushed += 1;
             continue;
         };
 
-        // SUPERSESSION GUARD (mirrors `flush_draft_inner` step 3b /
-        // `recovery::draft_recovery::recover_single_draft`). If a newer
-        // block-scoped op exists past this draft's monotonic anchor seq, the
-        // stored draft is stale — drop the row and append/apply nothing so it
-        // can't regress content on the next boot replay.
-        if drop_superseded_draft_in_tx(
-            &mut tx,
-            device_id,
-            &block_id,
-            draft_anchor_device.as_deref(),
-            draft_anchor_seq,
-        )
-        .await?
-        {
-            flushed += 1;
-            continue;
+        let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
+        match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
+            DraftWrite::Superseded => {}
+            // Skip the offender so the rest of the batch still flushes. The
+            // row is KEPT, unlike the orphan drop above — not to preserve the
+            // text, which nothing reads back, but so a row we failed to
+            // process is never silently dropped. The next keystroke
+            // overwrites it.
+            DraftWrite::Oversized(content_len) => {
+                tracing::warn!(
+                    block_id,
+                    content_len,
+                    max = super::MAX_CONTENT_LENGTH,
+                    "flush_all_drafts: draft content exceeds the maximum; skipped, row kept"
+                );
+                continue;
+            }
+            // Projected as `flush_draft_inner` projects it.
+            DraftWrite::Written { record, .. } => {
+                crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+                tx.enqueue_edit_background(record, block_type);
+            }
         }
-
-        // Enforce MAX_CONTENT_LENGTH. Skip the offender so the rest
-        // of the batch still flushes. The row is KEPT, unlike the
-        // orphan drop above — not to preserve the text, which nothing reads
-        // back, but so a row we failed to process is never silently dropped.
-        // The next keystroke overwrites it.
-        if content.len() > super::MAX_CONTENT_LENGTH {
-            tracing::warn!(
-                block_id = %block_id,
-                content_len = content.len(),
-                max = super::MAX_CONTENT_LENGTH,
-                "flush_all_drafts: draft content exceeds the maximum; skipped, row kept"
-            );
-            continue;
-        }
-
-        // What the edit overwrites (same logic as `flush_draft_inner` step 4)
-        // on the outer tx. `find_prev_edit_in_tx` takes `&mut SqliteConnection`,
-        // so deref through the `CommandTx` (`*tx`) and the inner
-        // `Transaction` (`**tx`).
-        let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, &block_id).await?;
-
-        // Append the edit_block op + delete the draft row, on the outer tx.
-        // Mirror `edit_block_inner` — materialize `blocks.content` +
-        // the per-space Loro engine IN this same tx via `apply_op_projected`
-        // (`advance_cursor = false` on the LOCAL path), instead of leaving the
-        // op unmaterialized until boot replay. Block-type-aware dispatch so the
-        // `page_link_cache` rollup (not maintained in-tx) still gets rebuilt.
-        let record =
-            draft::flush_draft_in_tx(&mut tx, device_id, &block_id, &content, overwrites).await?;
-        crate::materializer::apply_op_projected(&mut tx, &record, materializer.loro_state(), false)
-            .await?;
-        tx.enqueue_edit_background(record, block_type);
         flushed += 1;
     }
 
@@ -440,19 +283,27 @@ pub async fn flush_all_drafts_inner(
     Ok(FlushAllDraftsResult { flushed })
 }
 
-/// Tauri command: save a draft for a block. Delegates to [`draft::save_draft`].
+/// Tauri command: save a draft for a block, with the text its editor started
+/// from. Delegates to [`draft::save_draft`].
 #[tauri::command]
 #[specta::specta]
 pub async fn save_draft(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     content: String,
+    base_text: Option<String>,
 ) -> Result<(), AppError> {
     // Pass `device_id` so `save_draft` can capture the local op-log
     // high-water as the draft's monotonic supersession anchor (migration 0092).
-    draft::save_draft(ctx.pool(), ctx.device_id(), block_id.as_str(), &content)
-        .await
-        .map_err(sanitize_internal_error)
+    draft::save_draft(
+        ctx.pool(),
+        ctx.device_id(),
+        block_id.as_str(),
+        &content,
+        base_text.as_deref(),
+    )
+    .await
+    .map_err(sanitize_internal_error)
 }
 
 /// Tauri command: flush a draft (write edit_block op + delete draft row).
@@ -586,7 +437,7 @@ mod draft_recovery_check_tests {
         let mat = crate::materializer::Materializer::new(pool.clone());
         insert_soft_deleted_block(&pool, DEAD_BLOCK).await;
 
-        draft::save_draft(&pool, DEVICE, DEAD_BLOCK, "stale content")
+        draft::save_draft(&pool, DEVICE, DEAD_BLOCK, "stale content", None)
             .await
             .unwrap();
         assert!(draft_exists(&pool, DEAD_BLOCK).await);
@@ -708,7 +559,7 @@ mod draft_recovery_check_tests {
     async fn hard_delete_block_cascades_to_block_drafts() {
         let (pool, _dir) = test_pool().await;
         insert_live_block(&pool, LIVE_BLOCK).await;
-        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body")
+        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body", None)
             .await
             .unwrap();
         assert!(draft_exists(&pool, LIVE_BLOCK).await, "draft seeded");
@@ -769,7 +620,7 @@ mod draft_recovery_check_tests {
         let mat = crate::materializer::Materializer::new(pool.clone());
         insert_live_block(&pool, LIVE_BLOCK).await;
 
-        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "final content")
+        draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "final content", None)
             .await
             .unwrap();
 
@@ -898,7 +749,7 @@ mod draft_recovery_check_tests {
         // a `continue` that skipped the rest of the loop would show up as an
         // unflushed third draft.
         for (i, id) in [FIRST, DEAD_BLOCK, SECOND].iter().enumerate() {
-            draft::save_draft(&pool, DEVICE, id, "typed but never flushed")
+            draft::save_draft(&pool, DEVICE, id, "typed but never flushed", None)
                 .await
                 .unwrap();
             let ts: i64 = 1_735_689_600_000 + i64::try_from(i).unwrap();
@@ -950,7 +801,7 @@ mod draft_recovery_check_tests {
 
         // Anchors are captured at save time, so both drafts anchor at seq 0.
         for (i, id) in [STALE, FRESH].iter().enumerate() {
-            draft::save_draft(&pool, DEVICE, id, "stale keystrokes")
+            draft::save_draft(&pool, DEVICE, id, "stale keystrokes", None)
                 .await
                 .unwrap();
             let ts: i64 = 1_735_689_600_000 + i64::try_from(i).unwrap();

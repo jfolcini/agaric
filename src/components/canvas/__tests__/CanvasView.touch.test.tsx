@@ -170,6 +170,17 @@ function tap(el: Element, at: object = START): void {
   touchUp(el)
 }
 
+/** Two taps on `el` at one time, however long the first takes to render. */
+function doubleTap(el: Element): void {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  try {
+    tap(el)
+    tap(el)
+  } finally {
+    now.mockRestore()
+  }
+}
+
 /** Put the finger down on `el` and keep it still until the hold lands. */
 function hold(el: Element, at: object = START): void {
   vi.useFakeTimers()
@@ -549,8 +560,7 @@ describe('CanvasView on a tablet: a hold', () => {
 
   it('on another card while one is edited opens no menu: there is no toolbar while editing', async () => {
     await openBoard()
-    tap(card('Alpha'))
-    tap(card('Alpha'))
+    doubleTap(card('Alpha'))
     await waitFor(() => expect(editing()).toEqual(['Alpha']))
 
     hold(card('Beta'))
@@ -709,8 +719,7 @@ describe('CanvasView on a touch phone', () => {
     expect(screen.getByTestId('canvas-marquee').hidden).toBe(true)
     expect(selected()).toEqual(['Alpha'])
 
-    tap(card('Beta'))
-    tap(card('Beta'))
+    doubleTap(card('Beta'))
     await landed()
     expect(selected()).toEqual(['Beta'])
     expect(cardEls().filter((el) => el.hasAttribute('data-editing'))).toEqual([])

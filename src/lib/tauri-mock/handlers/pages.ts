@@ -521,10 +521,17 @@ interface FrontMatterWrites {
   tagsRemoved: string[]
 }
 
+/** `front`'s properties that hold a value, by key. */
+function valued(front: FrontMatter): Map<string, string> {
+  return new Map([...front.properties].filter(([, value]) => value !== ''))
+}
+
 /**
  * What `to` changed from `from`, the front matter the edit started from, less
  * what the page (`now`) already holds: a merge keeps what the page changed
- * since. Each value set is checked as `set_property` checks it first, a
+ * since. Of a property changed on both sides `to`'s value is written, of one a
+ * side deleted and the other changed the page's stays, and `warnings` names the
+ * value lost. Each value set is checked as `set_property` checks it first, a
  * refusal naming its line, so nothing is written.
  */
 function frontMatterWrites(
@@ -533,15 +540,28 @@ function frontMatterWrites(
   to: FrontMatter,
   now: FrontMatter,
   lines: ReadonlyMap<string, number>,
+  warnings: string[],
 ): FrontMatterWrites {
   const lists = new Set<string>()
+  const [loadedValues, values, heldValues] = [valued(from), valued(to), valued(now)]
   // `PropertyLines::read` of a YAML list: a list under an undeclared key, but
   // one the app keeps, and its items joined under a key of one value.
-  const set = [...to.properties]
-    .filter(
-      ([key, value]) =>
-        value !== '' && from.properties.get(key) !== value && now.properties.get(key) !== value,
-    )
+  const set = [...values]
+    .filter(([key, value]) => {
+      const loaded = loadedValues.get(key)
+      const held = heldValues.get(key)
+      if (loaded === value || held === value) return false
+      if (loaded !== undefined && held === undefined) {
+        warnings.push(`property '${key}' was deleted on the page; your '${value}' was not saved`)
+        return false
+      }
+      if (held !== loaded) {
+        warnings.push(
+          `property '${key}' was changed here and on the page; your '${value}' kept, not the page's '${held}'`,
+        )
+      }
+      return true
+    })
     .map(([key, value]): [string, string] => {
       const def = propertyDefinition(spaceId, key)
       if (!to.lists.has(key) || def?.['multiple'] === true) return [key, value]
@@ -571,9 +591,15 @@ function frontMatterWrites(
   return {
     set,
     lists,
-    deleted: [...from.properties.keys()].filter(
-      (key) => !(to.properties.get(key) ?? '') && now.properties.has(key),
-    ),
+    deleted: [...loadedValues].flatMap(([key, loaded]) => {
+      const held = heldValues.get(key)
+      if (values.has(key) || held === undefined) return []
+      if (held === loaded) return [key]
+      warnings.push(
+        `property '${key}' changed on the page to '${held}'; your delete was not applied`,
+      )
+      return []
+    }),
     aliases: aliases.join('\n') === now.aliases.join('\n') ? null : aliases,
     tagsAdded: to.tags.filter((name) => !tag(from.tags, name) && !tag(now.tags, name)),
     tagsRemoved: from.tags.filter((name) => !tag(to.tags, name) && tag(now.tags, name)),
@@ -1325,18 +1351,19 @@ function readSourceEdit(
   const before = new Map(t0.map((b) => [b.anchor, b.content]))
   const edited = readFrontMatter(source)
   const from = stale ? readFrontMatter(baseSource) : now
+  const warnings: string[] = []
   const front = frontMatterWrites(
     definitionSpaceOf(pageId),
     from.front,
     edited.front,
     now.front,
     edited.lines,
+    warnings,
   )
   // An id of the source the edit started from is the page's too, so the merge
   // reads a block the page deleted since as that block.
   const loaded = stale ? readOwnText(from.body) : t0
   const loadedIds = new Set(loaded.flatMap(({ anchor }) => (anchor === null ? [] : [anchor])))
-  const warnings: string[] = []
   const known = new Set([...loadedIds, ...current.ids])
   const typed = readByLine(edited.body, flags.lineIds, known, warnings)
   const t1 = stale ? mergeSourceBuffer(loaded, t0, typed, warnings) : typed

@@ -320,12 +320,17 @@ export class FakeBackend implements PageSaveApi {
 
   tree = (): Promise<TreeRow[]> => {
     this.calls.push('tree')
-    return Promise.resolve(
-      this.live().map(([id, , content]) => {
-        const { parentId } = this.blocks.get(id) as FakeBlock
-        return { id, parent_id: parentId, content }
-      }),
-    )
+    return Promise.resolve(this.rows())
+  }
+
+  /** Assignable, for a read that fails. */
+  liveRows = (): Promise<TreeRow[]> => Promise.resolve(this.rows())
+
+  private rows(): TreeRow[] {
+    return this.live().map(([id, , content]) => {
+      const { parentId } = this.blocks.get(id) as FakeBlock
+      return { id, parent_id: parentId, content }
+    })
   }
 
   /** The live page, parents first and siblings in order, as rows. */

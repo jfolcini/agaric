@@ -9,7 +9,7 @@
  * The roving editor still holds the pre-paste document, and the tree's reload
  * unmounts the focused block, which saves what the editor holds as a draft and
  * flushes it over the block. So the editor is remounted on the anchor's new
- * text as soon as the paste returns, before the reload (`onSpliced`). For the
+ * text as soon as the paste returns, before the reload (`onPasted`). For the
  * same reason a pending debounced commit is flushed first (`flushActiveDraft`,
  * as the slash commands do), and the toast's actions leave the pasted blocks
  * before they undo. After the reload the caret goes where a text editor leaves
@@ -34,7 +34,7 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
-import { latestUndoEntry } from '@/stores/undo'
+import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
 import { trackPendingSave } from '@/stores/unmount-flush'
 
 export interface PasteIntoBlockTarget {
@@ -106,7 +106,7 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
 async function takeBack(
   target: PasteIntoBlockTarget,
   pageId: string,
-  entry: unknown,
+  entry: UndoStackEntry,
   pasted: readonly string[],
   asText?: string,
 ): Promise<void> {
@@ -132,15 +132,26 @@ export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePaylo
 
 async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
   const { input, splice, asText } = payload
+  const pageId = target.rootParentId
   await flushActiveDraft()
+  let pushed: UndoStackEntry | undefined
   const ids = await target.pageStore
     .getState()
-    .pasteBlocks(target.blockId, input, splice, (content) => remount(target, content))
+    .pasteBlocks(target.blockId, input, splice, (content) => {
+      if (content !== null) remount(target, content)
+      // Not after the reload, which waits for other writes: their entries land on the paste's.
+      if (pageId !== null) pushed = latestUndoEntry(pageId)
+    })
   if (splice) caretAtJoin(target, ids, splice.after)
-  const pageId = target.rootParentId
   if (ids.length < 2 || pageId == null) return
-  const entry = latestUndoEntry(pageId)
-  notify(t('block.pastedBlocks', { count: ids.length }), {
+  const entry = pushed
+  const message = t('block.pastedBlocks', { count: ids.length })
+  // Another write is about to push its entry on the paste's, so neither could take the paste back.
+  if (entry === undefined) {
+    notify(message)
+    return
+  }
+  notify(message, {
     action: { label: t('action.undo'), onClick: () => void takeBack(target, pageId, entry, ids) },
     ...(asText !== undefined && {
       cancel: {

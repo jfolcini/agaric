@@ -54,6 +54,11 @@ describe('scanAttachmentRefs', () => {
     expect(scanAttachmentRefs(md.join('\n'))).toEqual(['keep.png'])
   })
 
+  it('reads every ref between two stray backticks, which the backend pairs within one block', () => {
+    const md = ['- a stray ` here', '- ![[pic.png]] [doc](paper.pdf)', '- another ` there']
+    expect(scanAttachmentRefs(md.join('\n'))).toEqual(['pic.png', 'paper.pdf'])
+  })
+
   it('returns nothing for empty / ref-free markdown', () => {
     expect(scanAttachmentRefs('')).toEqual([])
     expect(scanAttachmentRefs('# Just a heading\n\n- a bullet')).toEqual([])

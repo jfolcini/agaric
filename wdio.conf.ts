@@ -857,6 +857,23 @@ function rescueAppLogs(label: string): string {
   return `rescued ${String(names.length)} app log file(s) into ${destination}`
 }
 
+/**
+ * Wait until `tauri-driver` answers through the native WebKitWebDriver it proxies to. It
+ * listens before that one does, and fails a session request that lands in between.
+ */
+async function driversReady(): Promise<void> {
+  const deadline = Date.now() + 30_000
+  for (;;) {
+    const answered = await fetch('http://127.0.0.1:4444/status').then(
+      (response) => response.ok,
+      () => false,
+    )
+    if (answered) return
+    if (Date.now() > deadline) throw new Error('WebKitWebDriver never answered tauri-driver')
+    await sleep(100)
+  }
+}
+
 /** Remove this run's sandbox. `WDIO_KEEP_VAULT=1` keeps it for post-mortems. */
 function removeSandbox(): void {
   if (process.env['WDIO_KEEP_VAULT']) {
@@ -1129,7 +1146,7 @@ export const config: WebdriverIO.Config = {
     }
   },
 
-  beforeSession: (_config, _capabilities, specs) => {
+  beforeSession: async (_config, _capabilities, specs) => {
     // #3334 — the app inherits its environment from `tauri-driver` (which
     // hands the binary to WebKitWebDriver, which spawns it), so this spawn is
     // the ONE place the sandbox can be injected. Passed explicitly as `env`
@@ -1159,6 +1176,7 @@ export const config: WebdriverIO.Config = {
         process.exit(1)
       }
     })
+    await driversReady()
   },
 
   // -------------------------------------------------------------------------

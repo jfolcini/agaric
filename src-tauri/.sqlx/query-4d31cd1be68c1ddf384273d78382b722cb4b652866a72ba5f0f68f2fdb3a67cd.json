@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, fs_path FROM attachments WHERE content_hash IS NULL",
+  "query": "SELECT id, fs_path, size_bytes as \"size_bytes!\"\n           FROM attachments WHERE content_hash IS NULL",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "fs_path"
           }
         }
+      },
+      {
+        "name": "size_bytes!",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "attachments",
+            "name": "size_bytes"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "1eb2635bf0e15b3aff3f5896b1e4f4425197f18a164711294642fe44048b16f2"
+  "hash": "4d31cd1be68c1ddf384273d78382b722cb4b652866a72ba5f0f68f2fdb3a67cd"
 }

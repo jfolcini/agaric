@@ -69,6 +69,38 @@ test('a batch move lists the properties it drops and their blocks, and drops the
   await expect(chips(page)).toHaveCount(0)
 })
 
+test('a move that asks again lists the values as they are now @spaces @pages @editor', async ({
+  page,
+}) => {
+  await openPage(page, 'Meetings')
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Move to space', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Work', exact: true }).click()
+  const dialog = activeAlertDialog(page)
+  const losses = dialog.getByRole('list', { name: 'Properties the move removes' })
+  const project = losses.getByRole('button', { name: /^project/ })
+  await project.click()
+  const values = page
+    .locator(`[id="${await project.getAttribute('aria-controls')}"]`)
+    .getByRole('listitem')
+  await expect(values).toHaveText([/alpha$/, /beta$/])
+
+  // Another device changes one value and adds one while the dialog is open.
+  for (const [blockId, value] of [
+    [SEED_IDS.BLOCK_MTG_1, 'gamma'],
+    [PAGE_MEETINGS, 'beta'],
+  ]) {
+    await ipc(page, 'set_property', { blockId, key: 'project', value: { value_text: value } })
+  }
+  await dialog.getByRole('button', { name: 'Move and remove', exact: true }).click()
+
+  await expect(project).toHaveText('project3 values')
+  if ((await project.getAttribute('aria-expanded')) !== 'true') await project.click()
+  await expect(values).toHaveCount(3)
+  await expect(values.filter({ hasText: /gamma$/ })).toHaveCount(1)
+  await expect(values.filter({ hasText: /alpha$/ })).toHaveCount(0)
+})
+
 test('Cancel from the batch toolbar, worked by Enter, moves nothing and gives focus back to Move @spaces @pages', async ({
   page,
 }) => {

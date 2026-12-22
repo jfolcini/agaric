@@ -64,6 +64,8 @@ export const DRAFT_MAX_LATENCY_MS = 5000
 export function useDraftAutosave(
   blockId: string | null,
   rovingEditorRef: RefObject<RovingEditorHandle>,
+  /** The page store's `editInFlight`. */
+  editInFlight: (blockId: string) => boolean,
 ) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockIdRef = useRef(blockId)
@@ -81,6 +83,15 @@ export function useDraftAutosave(
   const readBaseline = useCallback(
     (): string | undefined => rovingEditorRef.current?.storedMarkdown,
     [rovingEditorRef],
+  )
+  // The `baseText` a save of `id` would send now, which boot and the flush
+  // replay the draft's change from, so a peer's edit of the block survives.
+  // None while an edit of the block is unanswered, as the store's `edit`
+  // decides: the stored text has not moved to that edit's yet, and a replay
+  // from it would write that edit's change twice.
+  const baseOf = useCallback(
+    (id: string): string | null => (editInFlight(id) ? null : (readBaseline() ?? null)),
+    [editInFlight, readBaseline],
   )
   const readActiveBlockId = useCallback(
     (): string | null | undefined => rovingEditorRef.current?.activeBlockId,
@@ -109,9 +120,9 @@ export function useDraftAutosave(
   // none is left: a row holding text since reverted to the committed text would
   // be replayed over it at boot.
   const draftRowIdsRef = useRef<Set<string>>(new Set())
-  const saveDraftRow = (id: string, md: string) => {
+  const saveDraftRow = (id: string, md: string, base: string | null) => {
     draftRowIdsRef.current.add(id)
-    return retryOnPoolBusy(() => commands.saveDraft(id, md).then(unwrap))
+    return retryOnPoolBusy(() => commands.saveDraft(id, md, base).then(unwrap))
   }
   const deleteDraftRow = (id: string) => {
     draftRowIdsRef.current.delete(id)
@@ -134,7 +145,8 @@ export function useDraftAutosave(
    * of the typed text (store rollback + hard row DELETE, nothing left for
    * boot-time `flush_all_drafts`). On failure the row is kept and the exact
    * failed content is re-saved so recovery works even when no debounce tick
-   * ever wrote a row.
+   * ever wrote a row, with no base: an edit sent before the failed one may
+   * have landed since.
    */
   const discardDraftFor = (
     id: string,
@@ -175,7 +187,7 @@ export function useDraftAutosave(
             blockId: id,
           })
           if (failedContent) {
-            saveDraftRow(id, failedContent).catch((err: unknown) => {
+            saveDraftRow(id, failedContent, null).catch((err: unknown) => {
               logger.warn(
                 'useDraftAutosave',
                 'draft re-save after failed save failed',
@@ -260,7 +272,7 @@ export function useDraftAutosave(
         discardedRef.current.delete(id)
         if (md === readBaseline() && !draftRowIdsRef.current.has(id)) return
         draftRowIdsRef.current.add(id)
-        retryOnPoolBusy(() => commands.saveDraft(id, md).then(unwrap), {
+        retryOnPoolBusy(() => commands.saveDraft(id, md, baseOf(id)).then(unwrap), {
           onRetry: (attempt) => {
             logger.debug('useDraftAutosave', 'retrying saveDraft (pool_busy)', {
               blockId: id,
@@ -279,7 +291,7 @@ export function useDraftAutosave(
       },
       overdue ? 0 : DRAFT_DEBOUNCE_MS,
     )
-  }, [isEditorEmpty, readBaseline, readLive, rovingEditorRef])
+  }, [baseOf, isEditorEmpty, readBaseline, readLive, rovingEditorRef])
 
   // Per-block reset. A block change (or unmount) starts a fresh typing run for
   // the max-latency cap and clear-detection, and cancels any pending debounce so
@@ -360,7 +372,7 @@ export function useDraftAutosave(
         return
       }
       const ensureSaved = latest
-        ? saveDraftRow(blockId, latest).catch((err: unknown) => {
+        ? saveDraftRow(blockId, latest, baseOf(blockId)).catch((err: unknown) => {
             logger.warn('useDraftAutosave', 'final saveDraft before flush failed', { blockId }, err)
           })
         : Promise.resolve()
@@ -392,7 +404,9 @@ export function useDraftAutosave(
       if (!re || re.activeBlockId !== blockId) return
       const latest = readLive()
       if (!latest) return
-      saveDraftRow(blockId, latest).catch((err: unknown) => {
+      // As the debounce tick: stored text needs no row, unless one is left to write over.
+      if (latest === readBaseline() && !draftRowIdsRef.current.has(blockId)) return
+      saveDraftRow(blockId, latest, baseOf(blockId)).catch((err: unknown) => {
         logger.warn('useDraftAutosave', 'background flush saveDraft failed', { blockId }, err)
       })
     }
@@ -405,7 +419,7 @@ export function useDraftAutosave(
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pagehide', persistLatest)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on `blockId` ALONE; `rovingEditorRef` (stable ref) and `readLive` (memoized on it) are read on demand inside `persistLatest` and are referentially stable, so listing them would not change re-run behavior.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on `blockId` ALONE; `rovingEditorRef` (stable ref) and `readLive` / `readBaseline` (memoized on it) are read on demand inside `persistLatest` and are referentially stable, so listing them would not change re-run behavior.
   }, [blockId])
 
   /**

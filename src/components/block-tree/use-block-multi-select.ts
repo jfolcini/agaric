@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UseBlockMultiSelectParams {
   /**
@@ -74,6 +75,22 @@ export async function setTodoStateOnBlocks(
   t: TFunction,
   clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[] = clearListStyles,
 ): Promise<boolean> {
+  const recorded = holdUndo(rootParentId)
+  try {
+    return await writeTodoStates(pageStore, rootParentId, ids, state, t, clearLists)
+  } finally {
+    recorded()
+  }
+}
+
+async function writeTodoStates(
+  pageStore: StoreApi<PageBlockState>,
+  rootParentId: string | null,
+  ids: string[],
+  state: string | null,
+  t: TFunction,
+  clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[],
+): Promise<boolean> {
   const idSet = new Set(ids)
   const { blocksById } = pageStore.getState()
   const madeTasks = new Set(
@@ -82,6 +99,7 @@ export async function setTodoStateOnBlocks(
   // Optimistic FE update — flip the badge instantly while the
   // batch round-trips. On failure the toast below says so;
   // the next page load will re-read the truthful state from the backend.
+  const release = pageStore.getState().holdLoads()
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) => (idSet.has(b.id) ? { ...b, todo_state: state } : b)),
   }))
@@ -101,6 +119,8 @@ export async function setTodoStateOnBlocks(
     }
   } catch {
     // Counted below: every id of the refused chunk and of the chunks after it.
+  } finally {
+    release()
   }
   // An id the backend silently skipped (missing / already-deleted) counts as
   // a fail too, so the user sees an honest summary.

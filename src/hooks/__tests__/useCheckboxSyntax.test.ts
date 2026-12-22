@@ -84,7 +84,7 @@ describe('useCheckboxSyntax', () => {
 
     const pageStore = {
       // G — `useCheckboxSyntax` reads via `blocksById.get(...)`.
-      getState: () => ({ blocks: [], blocksById: new Map() }),
+      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
       setState: vi.fn(),
     } as unknown as StoreApi<PageBlockState>
 
@@ -123,7 +123,7 @@ describe('useCheckboxSyntax', () => {
     mockedSetTodoState.mockResolvedValue({ status: 'error', error: appError })
 
     const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map() }),
+      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
       setState: vi.fn(),
     } as unknown as StoreApi<PageBlockState>
 
@@ -175,6 +175,7 @@ describe('useCheckboxSyntax', () => {
       createBelow: vi.fn(),
       edit: vi.fn(),
       whenEditsSettle: vi.fn(),
+      editInFlight: vi.fn(),
       remove: vi.fn(),
       removeMany: vi.fn(),
       splitBlock: vi.fn(),
@@ -218,7 +219,7 @@ describe('useCheckboxSyntax', () => {
     mockedSetTodoState.mockReturnValue(new Promise(() => {}))
 
     const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map() }),
+      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
       setState: vi.fn(),
     } as unknown as StoreApi<PageBlockState>
 
@@ -251,7 +252,7 @@ describe('useCheckboxSyntax', () => {
     mockedGetProperty.mockResolvedValue({ status: 'ok', data: null })
 
     const pageStore = {
-      getState: () => ({ blocks: [], blocksById: new Map() }),
+      getState: () => ({ blocks: [], blocksById: new Map(), holdLoads: () => vi.fn() }),
       setState: vi.fn(),
     } as unknown as StoreApi<PageBlockState>
 

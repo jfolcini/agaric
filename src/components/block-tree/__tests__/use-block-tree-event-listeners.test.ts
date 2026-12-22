@@ -54,7 +54,7 @@ function makePageStore(
   const blocksById = new Map(blocks.map((b) => [b.id, b]))
   return {
     setState: vi.fn(),
-    getState: () => ({ blocksById, blocks }),
+    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn() }),
     getInitialState: vi.fn(),
     subscribe: vi.fn(),
   } as unknown as UseBlockTreeEventListenersOptions['pageStore']
@@ -130,6 +130,31 @@ afterEach(() => {
 })
 
 describe('useBlockTreeEventListeners', () => {
+  describe('OPEN_QUERY_BUILDER', () => {
+    it('opens the builder and leaves the block, what was typed in it saved', () => {
+      const pageStore = createPageBlockStore('PAGE_1')
+      pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', content: '' })], loading: false })
+      const opts = makeOptions({
+        pageStore,
+        rovingEditor: {
+          editor: null,
+          activeBlockId: 'BLOCK_1',
+          originalMarkdown: '',
+          storedMarkdown: '',
+          mount: vi.fn(),
+          unmount: vi.fn(() => 'my notes'),
+        } as unknown as RovingEditorHandle,
+      })
+      renderHook(() => useBlockTreeEventListeners(opts))
+
+      dispatchBlockCommand('OPEN_QUERY_BUILDER')
+
+      expect(opts.handleOpenQueryBuilder).toHaveBeenCalledOnce()
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+      expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('my notes')
+    })
+  })
+
   describe('CYCLE_PRIORITY', () => {
     it('calls handleTogglePriority when event is dispatched', () => {
       const opts = makeOptions()
@@ -342,7 +367,11 @@ describe('useBlockTreeEventListeners', () => {
         rovingEditor: { editor: null, mount, unmount: vi.fn() } as unknown as RovingEditorHandle,
         pageStore: {
           setState: vi.fn(),
-          getState: () => ({ blocksById, blocks: [{ id: 'BLOCK_1', content }] }),
+          getState: () => ({
+            blocksById,
+            blocks: [{ id: 'BLOCK_1', content }],
+            holdLoads: () => vi.fn(),
+          }),
           getInitialState: vi.fn(),
           subscribe: vi.fn(),
         } as unknown as UseBlockTreeEventListenersOptions['pageStore'],

@@ -20,7 +20,9 @@
 //! its marker is missing, or the vault is older than the folder
 //! ([`MirrorState::is_behind`]), the mirror writes nothing and creates nothing.
 //! After a restore from a daily snapshot it is paused until the folder is
-//! chosen again ([`store::RESTORED_KEY`]).
+//! chosen again ([`store::RESTORED_KEY`]). Choosing an adopted folder again
+//! ends neither pause: only its states say which page each file is, so the way
+//! back is to turn the mirror off and adopt the folder afresh.
 //!
 //! Reading back, it acts on few files at a time unasked: more files of one
 //! space changed or deleted outside Agaric at once than
@@ -75,10 +77,21 @@ const RESTORED_PAUSE: &str = "a daily snapshot was restored, and files in the fo
      than the notes; sync with your paired devices, then choose the folder again to resume. \
      Reading changes back was turned off";
 
+/// [`RESTORED_PAUSE`] of an adopted folder.
+const RESTORED_PAUSE_ADOPTED: &str = "a daily snapshot was restored, and files in the folder may \
+     be newer than the notes; sync with your paired devices, then turn the mirror off, which \
+     leaves every file as it is, and open the folder of notes again, which imports it into a new \
+     space";
+
 /// Why the mirror writes nothing while [`Mirror::behind`].
 const BEHIND: &str = "the vault is older than the folder, as after a restore from a backup or a \
                       new start; choose the folder again to write this vault's pages there, which \
                       removes no file and writes over none, or choose another folder";
+
+/// [`BEHIND`] of an adopted folder.
+const BEHIND_ADOPTED: &str = "the vault is older than the folder, as after a restore from a backup \
+     or a new start; turn the mirror off, which leaves every file as it is, and open the folder of \
+     notes again, which imports it into a new space";
 
 /// The event a tick emits when the space folders that hold reading back
 /// change ([`MirrorState::hold_mass_change`]): the folders, an adopted one by
@@ -921,10 +934,12 @@ impl Mirror {
             return None;
         }
         is_emptied(root).then(|| {
-            format!(
-                "the folder {} is empty; choose it again to write every page there",
-                root.display()
-            )
+            let resume = if self.adoption.is_some() {
+                "put its files back, or turn the mirror off"
+            } else {
+                "choose it again to write every page there"
+            };
+            format!("the folder {} is empty; {resume}", root.display())
         })
     }
 
@@ -1179,7 +1194,12 @@ impl Mirror {
             return Ok(());
         };
         if settings.restored {
-            self.state.set_paused(Some(RESTORED_PAUSE.to_owned()));
+            let why = if self.adoption.is_some() {
+                RESTORED_PAUSE_ADOPTED
+            } else {
+                RESTORED_PAUSE
+            };
+            self.state.set_paused(Some(why.to_owned()));
             self.full_due = true;
             return Ok(());
         }
@@ -1187,7 +1207,12 @@ impl Mirror {
         let root = PathBuf::from(folder);
         let mut paused = pause_reason(&root, &self.device_id).or_else(|| self.emptied(&root));
         if paused.is_none() && self.behind().await? {
-            paused = Some(BEHIND.to_owned());
+            let why = if self.adoption.is_some() {
+                BEHIND_ADOPTED
+            } else {
+                BEHIND
+            };
+            paused = Some(why.to_owned());
             self.state.found_behind();
         }
         let resumed = paused.is_none();

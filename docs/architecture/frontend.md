@@ -18,6 +18,7 @@ State lives in Zustand stores under `src/stores/`, one store per concern. The co
 - `sync.ts` — sync state (`idle` / `syncing` / `error` / `offline` / `pending` / `disabled`) + per-peer progress.
 - `resolve.ts` — ULID → title cache, keyed by `${spaceId}::${ulid}` (with `__global__` sentinel for cross-space resolution).
 - `undo.ts` — page-level undo/redo stacks (`MAX_REDO_STACK`; the grouping window `UNDO_GROUP_WINDOW_MS` is in `src/lib/constants.ts`).
+- `undo-holds.ts` — not a store: the writes an undo waits for, which the page-block stores register and `undo.ts` reads.
 
 **Selector discipline.** Always select individual slices: `useStore(s => s.slice)`. Destructuring (`const { a, b } = useStore()`) re-renders on every state change.
 
