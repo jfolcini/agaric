@@ -44,6 +44,8 @@ export interface EmojiPickerDialogProps {
   onSelect: (char: string) => void
   /** Dismiss the dialog/sheet after a selection (default true). */
   closeOnSelect?: boolean
+  /** Runs once the picker is gone; the focus it takes is kept from the opener. */
+  onClosed?: () => void
 }
 
 export function EmojiPickerDialog({
@@ -51,10 +53,15 @@ export function EmojiPickerDialog({
   onOpenChange,
   onSelect,
   closeOnSelect = true,
+  onClosed,
 }: EmojiPickerDialogProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
   const returnFocus = useReturnFocus(open)
+  const handleCloseAutoFocus = () => {
+    onClosed?.()
+    returnFocus()
+  }
 
   const handleSelect = useCallback(
     (char: string) => {
@@ -67,7 +74,7 @@ export function EmojiPickerDialog({
   if (phoneLayout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" data-editor-portal="" onCloseAutoFocus={returnFocus}>
+        <SheetContent side="bottom" data-editor-portal="" onCloseAutoFocus={handleCloseAutoFocus}>
           <SheetHeader>
             <SheetTitle>{t('emojiPicker.title')}</SheetTitle>
             <SheetDescription className="sr-only">
@@ -87,7 +94,7 @@ export function EmojiPickerDialog({
       <DialogContent
         className="sm:max-w-sm coarse:sm:max-w-md"
         data-editor-portal=""
-        onCloseAutoFocus={returnFocus}
+        onCloseAutoFocus={handleCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>{t('emojiPicker.title')}</DialogTitle>

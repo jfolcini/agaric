@@ -1,6 +1,15 @@
 import { type CDPSession, devices, type Page } from '@playwright/test'
 
-import { expect, focusBlock, test, waitForBoot } from './helpers'
+import {
+  expect,
+  focusBlock,
+  focusBlockById,
+  ipc,
+  openPageMobile,
+  test,
+  waitForBoot,
+} from './helpers'
+import { seedPage } from './page-mode'
 
 /**
  * On Android the on-screen keyboard shrinks the layout viewport: the
@@ -108,5 +117,44 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor @journal
     expect(header?.y, 'header top').toBe(0)
     expect(top).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
     await expect(editor).toHaveText(`line ${LINES}${WRAPPING}`)
+  })
+})
+
+/** How far the chips of the block being edited reach under the toolbar pinned on the keyboard. */
+function chipsUnderToolbar(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const at = window.getSelection()?.focusNode?.parentElement
+    const block = at?.closest('li[data-block-id], [data-page-block-id]')
+    const chips = block?.querySelector('.block-metadata-row')?.getBoundingClientRect().bottom
+    const bar = document.querySelector('[data-testid="formatting-toolbar"][data-pinned]')
+    if (chips === undefined || bar === null) throw new Error('no chips or no pinned toolbar')
+    return Math.max(0, chips - bar.getBoundingClientRect().top)
+  })
+}
+
+test.describe('the chips of the task being edited, with the keyboard up @mobile @editor @properties', () => {
+  test.use(pixel7)
+
+  const { width, height } = pixel7.viewport
+  const keyboardUp = () => ({ width, height: height - KEYBOARD })
+  const DUE = '2026-12-25'
+  const lines = Array.from({ length: LINES }, (_line, i): [number, string] => [0, `line ${i + 1}`])
+
+  test('stay above the toolbar in block mode', async ({ page }) => {
+    await waitForBoot(page)
+    const { ids } = await seedPage(page, 'Long list', lines)
+    const last = ids.at(-1) as string
+    await ipc(page, 'set_due_date', { blockId: last, date: DUE })
+    await openPageMobile(page, 'Long list')
+    await page.locator(`[data-block-id="${last}"]`).first().scrollIntoViewIfNeeded()
+    await focusBlockById(page, last)
+
+    await page.setViewportSize(keyboardUp())
+    await settled(page)
+    expect(await chipsUnderToolbar(page), 'the keyboard has opened').toBe(0)
+    await page.keyboard.press('End')
+    await page.keyboard.type(WRAPPING)
+    await settled(page)
+    expect(await chipsUnderToolbar(page), 'a longer line').toBe(0)
   })
 })

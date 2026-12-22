@@ -158,6 +158,7 @@ export function PageHeader({
   // while the title is focused so the emoji picker can splice at the caret
   // even after focus moves to the dialog. Falls back to end-of-text.
   const titleCaretRef = useRef<number | null>(null)
+  const emojiPickedRef = useRef(false)
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
   const { push: pushEmojiRecent } = useEmojiRecents()
@@ -360,10 +361,12 @@ export function PageHeader({
     navigation.setView('history')
   }, [pageId, editableTitle, title])
 
-  const handleKebabInsertEmoji = useCallback(() => {
+  const handleKebabInsertEmoji = () => {
+    // A dismissed picker hands focus back to what held it; the menu row is gone by then.
+    kebab.current?.focus()
     setEmojiPickerOpen(true)
     setKebabOpen(false)
-  }, [])
+  }
 
   // The outline sheet has no trigger of its own to return focus to.
   const focusKebabOnOutlineClose = (e: Event) => {
@@ -583,10 +586,20 @@ export function PageHeader({
       typeTitle(value)
       titleCaretRef.current = nextCaret
       if (titleRef.current) titleRef.current.textContent = value
+      emojiPickedRef.current = true
       void saveTitle()
     },
     [editableTitle, typeTitle, saveTitle, pushEmojiRecent],
   )
+
+  // Typing goes on behind the picked emoji.
+  const focusTitleAfterPick = () => {
+    const el = titleRef.current
+    if (!emojiPickedRef.current || !el) return
+    emojiPickedRef.current = false
+    el.focus()
+    window.getSelection()?.collapse(el.firstChild, titleCaretRef.current ?? 0)
+  }
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
@@ -790,6 +803,7 @@ export function PageHeader({
         open={emojiPickerOpen}
         onOpenChange={setEmojiPickerOpen}
         onSelect={handleTitleEmojiSelect}
+        onClosed={focusTitleAfterPick}
       />
     </>
   )

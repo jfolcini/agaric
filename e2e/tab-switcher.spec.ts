@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { expect, openPage, test, waitForBoot } from './helpers'
+import { expect, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
 
 /**
  * One caret left of the tab strip opens a switcher over every open tab, with
@@ -18,10 +18,8 @@ const pageTitle = (page: Page) => page.locator('[aria-label="Page title"]')
 
 async function openThreeTabs(page: Page) {
   await openPage(page, 'Getting Started')
-  await page.keyboard.press('Control+t')
-  await openPage(page, 'Quick Notes')
-  await page.keyboard.press('Control+t')
-  await openPage(page, 'Projects')
+  await openPageInNewTab(page, 'Quick Notes')
+  await openPageInNewTab(page, 'Projects')
   await expect(tabs(page)).toHaveText(['Getting Started', 'Quick Notes', 'Projects'])
 }
 

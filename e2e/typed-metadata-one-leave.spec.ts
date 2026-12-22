@@ -143,3 +143,20 @@ test('a reword left with a property line survives reopening the block before the
   await reopenPage(page, PAGE)
   await expect(row.getByTestId('block-static')).toHaveText('reworded text X')
 })
+
+test('a due date typed as a property shows its chip the moment the block is left @editor @properties', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, PAGE)
+  await focusBlockById(page, SEED_IDS.BLOCK_GS_2)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('due-date:: 2027-03-15', { delay: 30 })
+  await page.keyboard.press('Escape')
+
+  const row = page.locator(`[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_2}"]`)
+  await expect(row.locator('.due-date-chip')).toContainText('Mar 15')
+  await reopenPage(page, PAGE)
+  await expect(row.locator('.due-date-chip')).toContainText('Mar 15')
+})

@@ -1,4 +1,12 @@
-import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  focusBlock,
+  openPage,
+  openPageInNewTab,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E coverage for keyboard-driven TAB MANAGEMENT and BLOCK DRAWERS.
@@ -12,8 +20,8 @@ import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
  *
  * Harness conventions reused verbatim from keyboard-shortcuts.spec.ts:
  *   - waitForBoot(page) in beforeEach (loads /, waits for the Journal button).
- *   - openPage(page, title) to enter a page editor (seeds the active tab's
- *     pageStack — required for Ctrl+T `openInNewTab`).
+ *   - openPage(page, title) to enter a page editor, openPageInNewTab(page,
+ *     title) to open a second tab through Ctrl+T.
  *   - focusBlock(page, n) to mount the TipTap editor on a block (required for
  *     the drawer/date-picker chords, which gate on a focused, store-owned
  *     block).
@@ -31,8 +39,7 @@ import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
 //
 // The TabBar autohides while a single tab is open (TabBar.tsx: `if
 // (tabs.length <= 1) return null`), so the bar only renders once a second tab
-// exists. `openInNewTab` (Ctrl+T) duplicates the active tab's top page, which
-// is exactly what surfaces the bar from a fresh single-tab boot.
+// exists.
 // ===========================================================================
 
 test.describe('Tab management shortcuts @editor @pages @settings', () => {
@@ -40,36 +47,66 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await waitForBoot(page)
   })
 
-  test('Ctrl+T opens a new tab — it appears and becomes active', async ({ page }) => {
-    // Enter a page editor so the active tab has a non-empty pageStack
-    // (Ctrl+T no-ops + toasts when the active tab has no top page).
+  test('Ctrl+T opens the page picked in the page search in a new tab, in front', async ({
+    page,
+  }) => {
     await openPage(page, 'Getting Started')
-
-    // Single tab → TabBar is autohidden (no role="tablist" rendered).
     await expect(page.getByRole('tablist')).toHaveCount(0)
 
-    // Press Ctrl+T → openInNewTab duplicates the current page into a new tab.
-    await page.keyboard.down('Control')
-    await page.keyboard.press('t')
-    await page.keyboard.up('Control')
+    await page.keyboard.press('Control+t')
+    const input = page.getByTestId('command-palette-input')
+    await expect(input).toBeFocused()
+    await expect(page.getByTestId('palette-footer-hint')).toHaveText(
+      /^Enteropen in a new tabEscclose$/,
+    )
 
-    // The TabBar now renders with exactly two tabs.
-    const tabs = page.getByRole('tab')
-    await expect(tabs).toHaveCount(2)
+    // Escape changes nothing, and the next Ctrl+K opens in place again.
+    await page.keyboard.press('Escape')
+    await expect(input).toHaveCount(0)
+    await expect(page.getByRole('tablist')).toHaveCount(0)
+    await expect(pageTitle(page)).toHaveText('Getting Started')
 
-    // The newly opened tab is the active one (openInNewTab switches to it),
-    // i.e. the LAST tab carries aria-selected="true".
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
-    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'false')
+    await page.keyboard.press('Control+t')
+    await input.fill('Quick Notes')
+    await expect(
+      page.locator('[cmdk-item][aria-selected="true"]').filter({ hasText: 'Quick Notes' }),
+    ).toBeVisible()
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('tab')).toHaveText(['Getting Started', 'Quick Notes'])
+    await expect(page.getByRole('tab', { name: 'Quick Notes' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
+  })
+
+  test('Ctrl+T makes a page in a new tab when no page has the name', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+
+    await page.keyboard.press('Control+t')
+    await page.getByTestId('command-palette-input').fill('Harbour walk')
+    await page.getByTestId('palette-create-page').click()
+    await page.keyboard.press('Enter')
+
+    await expect(pageTitle(page)).toHaveText('Harbour walk')
+    await expect(page.getByRole('tab')).toHaveText(['Getting Started', 'Harbour walk'])
+  })
+
+  test('Ctrl+T with no page open opens the picked page in the one tab there is', async ({
+    page,
+  }) => {
+    await openPageInNewTab(page, 'Quick Notes')
+
+    // One tab, so no tab bar: the tab that held no page is not left beside it.
+    await expect(page.getByRole('tablist')).toHaveCount(0)
   })
 
   test('Ctrl+W closes the active tab — count drops and focus moves', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
     // Open a second tab so the bar is visible and there is something to close.
-    await page.keyboard.down('Control')
-    await page.keyboard.press('t')
-    await page.keyboard.up('Control')
+    await openPageInNewTab(page, 'Quick Notes')
 
     const tabs = page.getByRole('tab')
     await expect(tabs).toHaveCount(2)
@@ -87,18 +124,15 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(page.getByRole('tab')).toHaveCount(0)
     await expect(page.getByRole('tablist')).toHaveCount(0)
 
-    // The remaining page is still the editor we opened (focus moved to the
-    // surviving tab, not a blank view).
-    await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+    // The page of the tab that is left shows, not a blank view.
+    await expect(pageTitle(page)).toHaveText('Getting Started')
   })
 
   test('Ctrl+Tab advances the active tab to the next one', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
     // Open a second tab. After openInNewTab the new (index 1) tab is active.
-    await page.keyboard.down('Control')
-    await page.keyboard.press('t')
-    await page.keyboard.up('Control')
+    await openPageInNewTab(page, 'Quick Notes')
 
     const tabs = page.getByRole('tab')
     await expect(tabs).toHaveCount(2)
@@ -125,9 +159,7 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await openPage(page, 'Getting Started')
 
     // Open a second tab (index 1 active).
-    await page.keyboard.down('Control')
-    await page.keyboard.press('t')
-    await page.keyboard.up('Control')
+    await openPageInNewTab(page, 'Quick Notes')
 
     const tabs = page.getByRole('tab')
     await expect(tabs).toHaveCount(2)
@@ -230,7 +262,7 @@ test.describe('Tab strip keys @pages', () => {
 
   test('Ctrl+1 and Ctrl+3 … Ctrl+8 switch to that tab', async ({ page }) => {
     await openPage(page, 'Getting Started')
-    for (let i = 0; i < 7; i++) await page.keyboard.press('Control+t')
+    for (let i = 0; i < 7; i++) await openPageInNewTab(page, 'Quick Notes')
     const tabs = page.getByRole('tab')
     await expect(tabs).toHaveCount(8)
     await expect(tabs.nth(7)).toHaveAttribute('aria-selected', 'true')
@@ -249,16 +281,14 @@ test.describe('Tab strip keys @pages', () => {
     const titles = ['Getting Started', 'Quick Notes', 'Projects']
     await openPage(page, titles[0] as string)
     for (const title of titles.slice(1)) {
-      await page.keyboard.press('Control+t')
-      await openPage(page, title)
+      await openPageInNewTab(page, title)
     }
     const tabs = page.getByRole('tab')
     await expect(tabs).toHaveText(titles)
-    const pageTitle = page.locator('[aria-label="Page title"]')
     const expectActive = async (i: number) => {
       await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true')
       await expect(tabs.nth(i)).toBeFocused()
-      await expect(pageTitle).toHaveText(titles[i] as string)
+      await expect(pageTitle(page)).toHaveText(titles[i] as string)
     }
 
     await tabs.nth(0).click()
@@ -278,6 +308,6 @@ test.describe('Tab strip keys @pages', () => {
     await page.keyboard.press('Backspace')
     // One tab left, so the strip hides; its page is the one showing.
     await expect(tabs).toHaveCount(0)
-    await expect(pageTitle).toHaveText('Quick Notes')
+    await expect(pageTitle(page)).toHaveText('Quick Notes')
   })
 })

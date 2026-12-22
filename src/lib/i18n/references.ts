@@ -971,8 +971,10 @@ export const references: Record<string, string> = {
   // the chord + label inside one string would put the kbd icon in
   // user-facing translation, which is fragile.
   // Translators: Command palette footer: each hint follows a key chip (↵, Ctrl+Enter, esc). Very
-  // short lowercase verbs.
+  // short lowercase verbs. footerHintOpenNewTab replaces footerHintOpen when the palette was opened
+  // to fill a new tab.
   'palette.footerHintOpen': 'open',
+  'palette.footerHintOpenNewTab': 'open in a new tab',
   'palette.footerHintNewTab': 'new tab',
   'palette.footerHintClose': 'close',
 

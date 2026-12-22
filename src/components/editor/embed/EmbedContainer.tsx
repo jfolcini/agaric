@@ -114,7 +114,7 @@ import {
   usePageBlockStoreApi,
   usePageBlockStoreOptional,
 } from '@/stores/page-blocks'
-import { useResolveStore } from '@/stores/resolve'
+import { shownTitle, useResolveStore } from '@/stores/resolve'
 
 /**
  * Props live in `embed-renderer.ts` — see that module for why the type does
@@ -434,7 +434,7 @@ function EmbedBody({
   const targetTitle = useMemo(() => {
     if (isPageTarget) return sourcePageTitle
     const row = blocksById.get(targetId)
-    return row ? normalizeBlockRefTitle(row.content ?? '') : ''
+    return row ? shownTitle(normalizeBlockRefTitle(row.content ?? '')) : ''
   }, [blocksById, targetId, isPageTarget, sourcePageTitle])
 
   const parentChain = useEmbedChain()
@@ -451,7 +451,7 @@ function EmbedBody({
   const crumbs = useMemo(
     () => [
       sourcePageTitle || t('block.untitled'),
-      ...ancestors.map((a) => normalizeBlockRefTitle(a.content ?? '') || t('block.untitled')),
+      ...ancestors.map((a) => shownTitle(normalizeBlockRefTitle(a.content ?? ''))),
     ],
     [sourcePageTitle, ancestors, t],
   )

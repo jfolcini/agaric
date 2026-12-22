@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   blockFirstLineOr,
+  fillTitleRefs,
   normalizeBlockRefTitle,
   unresolvedBlockLabel,
   unresolvedBlockRefLabel,
@@ -122,6 +123,15 @@ describe('normalizeBlockRefTitle — the resolve-store seed normalisation', () =
     expect(result).not.toContain('�')
   })
 
+  it.each(['\u{10000}', '\u{10FC00}'])(
+    'nor when it lands mid-%j, the first and last there are',
+    (c) => {
+      expect(normalizeBlockRefTitle(`${'a'.repeat(56)}${c}${'b'.repeat(20)}`)).toBe(
+        `${'a'.repeat(56)}...`,
+      )
+    },
+  )
+
   it('keeps a whole emoji that fits entirely inside the cap', () => {
     // 55 ASCII + emoji => code units 55 and 56, both inside `slice(0, 57)`.
     const result = normalizeBlockRefTitle(`${'a'.repeat(55)}😀${'b'.repeat(20)}`)
@@ -137,6 +147,47 @@ describe('normalizeBlockRefTitle — the resolve-store seed normalisation', () =
     const firstLine = 'a'.repeat(65)
     const content = `${firstLine}\n${'b'.repeat(200)}`
     expect(normalizeBlockRefTitle(content)).toBe(`${'a'.repeat(57)}...`)
+  })
+})
+
+describe('normalizeBlockRefTitle — the line as the block shows it', () => {
+  const PAGE = '01KP36KDG2ABCDEFGHJKMNPQRS'
+  const OTHER = '01KP36KDG2ABCDEFGHJKMNPQRT'
+  const ref = (id: string) => `\uE000${id}\uE001`
+
+  it.each([
+    ['Some **bold**, *it* and `code`', 'Some bold, it and code'],
+    ['## A heading', 'A heading'],
+    ['snake_case and 2 * 3', 'snake_case and 2 * 3'],
+    [`See [[${PAGE}|the plan]]`, 'See the plan'],
+    [
+      `See [[${PAGE}]], ((${OTHER})) and #[${PAGE}]`,
+      `See ${ref(PAGE)}, ${ref(OTHER)} and ${ref(PAGE)}`,
+    ],
+    ['```js\nconst a = 1\n```', '```js'],
+  ])('%j is titled %j', (content, title) => {
+    expect(normalizeBlockRefTitle(content)).toBe(title)
+  })
+
+  it('counts a reference as one of the 60 and never cuts one', () => {
+    expect(normalizeBlockRefTitle(`${'a'.repeat(59)}[[${PAGE}]]`)).toBe(
+      `${'a'.repeat(59)}${ref(PAGE)}`,
+    )
+    expect(normalizeBlockRefTitle(`${'a'.repeat(56)}[[${PAGE}]]${'b'.repeat(9)}`)).toBe(
+      `${'a'.repeat(56)}${ref(PAGE)}...`,
+    )
+  })
+
+  it('fillTitleRefs names a reference, one level deep, and shows … for one it cannot name', () => {
+    const titles = new Map([
+      [PAGE, 'Plan'],
+      [OTHER, `Sub of ${ref(PAGE)}`],
+    ])
+    const titleOf = (id: string) => titles.get(id)
+    expect(fillTitleRefs(`See ${ref(PAGE)} and ${ref(OTHER)}`, titleOf)).toBe(
+      'See Plan and Sub of …',
+    )
+    expect(fillTitleRefs(`See ${ref('01KP36KDG2ABCDEFGHJKMNPQRV')}`, titleOf)).toBe('See …')
   })
 })
 

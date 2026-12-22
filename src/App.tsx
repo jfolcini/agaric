@@ -436,6 +436,7 @@ function App() {
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openInNewTab = useTabsStore((s) => s.openInNewTab)
   const pageStack = useTabsStore(selectPageStack)
   const headerLabel = useHeaderLabel()
   const { isDark } = useTheme()
@@ -480,8 +481,8 @@ function App() {
     setShowNoPeersDialog,
     shortcutsOpen,
     setShortcutsOpen,
-    newPageTitle,
-    setNewPageTitle,
+    newPage,
+    setNewPage,
     newMeetingOpen,
     setNewMeetingOpen,
   } = useAppDialogs()
@@ -1011,17 +1012,17 @@ function App() {
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}
-      {newPageTitle !== null && (
+      {newPage !== null && (
         <FeatureErrorBoundary name="New page" nameKey="errorBoundary.section.newPage">
           <Suspense fallback={null}>
             <NewPageDialog
-              key={newPageTitle}
+              key={newPage.title}
               open
               onOpenChange={(open) => {
-                if (!open) setNewPageTitle(null)
+                if (!open) setNewPage(null)
               }}
-              initialTitle={newPageTitle}
-              onOpenPage={handlePageSelect}
+              initialTitle={newPage.title}
+              onOpenPage={newPage.newTab ? openInNewTab : handlePageSelect}
             />
           </Suspense>
         </FeatureErrorBoundary>

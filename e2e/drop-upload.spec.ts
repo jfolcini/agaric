@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs'
+
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -76,6 +78,25 @@ test.describe('Dropping a file onto a block @attachments @editor', () => {
     const list = page.getByRole('list', { name: 'Attachments' })
     await expect(list.getByText('big.txt', { exact: true })).toBeVisible()
     await expect(list.getByText('1.0 MB', { exact: true })).toBeVisible()
+  })
+
+  // A drag the browser handles itself, so an untaken drop has its own effect:
+  // the file opens, in a new tab here and in place of the app in a webview.
+  test('a file dropped where nothing takes it is not opened', async ({ page }, testInfo) => {
+    const path = testInfo.outputPath('stray.txt')
+    writeFileSync(path, 'stray')
+    const header = await page.locator('header').first().boundingBox()
+    if (header === null) throw new Error('the header has no layout box')
+    const cdp = await page.context().newCDPSession(page)
+    const at = { x: header.x + header.width / 2, y: header.y + header.height / 2 }
+    const data = { items: [], files: [path], dragOperationsMask: 1 }
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+      await cdp.send('Input.dispatchDragEvent', { type, ...at, data })
+    }
+
+    // The tab of a dropped file is there before one asked for after it.
+    const asked = await page.context().newPage()
+    expect(page.context().pages()).toEqual([page, asked])
   })
 
   // Only the toast is asserted: the mock refuses this type as well, so the

@@ -489,6 +489,7 @@ export const references: Record<string, string> = {
   'palette.noResults':
     'No hay coincidencias para “{{query}}”. Prueba la búsqueda ampliada de abajo.',
   'palette.footerHintOpen': 'abrir',
+  'palette.footerHintOpenNewTab': 'abrir en una pestaña nueva',
   'palette.footerHintNewTab': 'nueva pestaña',
   'palette.footerHintClose': 'cerrar',
   'palette.searching': 'Buscando…',
