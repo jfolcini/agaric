@@ -14,11 +14,11 @@
  *   scheduled or an until date, the property drawer, the query builder, the
  *   voice recorder, the window that asks which page a block moves to) runs
  *   once a save has created the block, as the checkbox and the chips do; page
- *   mode then reads the page again, so the chips show what it wrote. A command runs as it is picked (`runsAtOnce`) when it
- *   changes nothing but the document (a mark toggled at the caret, which a
- *   save's change would clear, and what inserts at the caret), and `/attach`,
- *   whose file dialog WebKit opens only inside the key or click that picked
- *   it; the file chosen is attached once the block is saved, and, as block
+ *   mode then reads the page again, so the chips show what it wrote. A
+ *   command runs as it is picked (`runsAtOnce`) when it changes nothing but
+ *   the document (a mark toggled at the caret, which a save's change would
+ *   clear, and what inserts at the caret), and `/attach`, whose file dialog
+ *   WebKit opens only inside the key or click that picked it; the file chosen is attached once the block is saved, and, as block
  *   mode's `/attach`, an image is not put in the text.
  *
  * `/duplicate` and `/template` are not offered: they write blocks through the

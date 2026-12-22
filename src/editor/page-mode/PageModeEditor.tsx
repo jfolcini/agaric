@@ -853,7 +853,8 @@ function PageModeDocument({
       return refs
     }
 
-    const runSave = async (closing: boolean): Promise<void> => {
+    /** Save the page; whether all of it was. */
+    const runSave = async (closing: boolean): Promise<boolean> => {
       const start = performance.now()
       const result = await savePage(editor.state.doc, save, api)
       try {
@@ -921,6 +922,7 @@ function PageModeDocument({
           })
         }
       }
+      return result.error === undefined
     }
     const enqueue = (step: () => Promise<void>): Promise<void> => {
       chain = chain.then(step).catch((err: unknown) => {
@@ -930,14 +932,17 @@ function PageModeDocument({
     }
     const flush = (closing = false): Promise<void> => {
       stopTimer()
-      return enqueue(() => runSave(closing))
+      return enqueue(async () => {
+        await runSave(closing)
+      })
     }
     // Its callers close page mode: the mode switch, source mode, a blocker, a link away.
     flushRef.current = () =>
       flush(true).then(() => editor.isDestroyed || !unsaved(editor.state.doc, save))
     // After the save, so the blocks exist: an empty one is created for them (`keep`).
     // `change` gets those of `ids` the save holds. `leaving`: the blocks go from this page, so what
-    // is typed in the caret's too becomes its task, properties and tags first.
+    // is typed in the caret's too becomes its task, properties and tags first, and they stay while
+    // the save fails, or they would go without their text.
     const afterSaveAll = (
       ids: readonly string[],
       change: (saved: string[]) => Promise<void>,
@@ -946,11 +951,13 @@ function PageModeDocument({
       stopTimer()
       return enqueue(async () => {
         for (const id of ids) save.keep.add(id)
+        let allSaved: boolean
         try {
-          await runSave(leaving)
+          allSaved = await runSave(leaving)
         } finally {
           for (const id of ids) save.keep.delete(id)
         }
+        if (leaving && !allSaved) return
         const saved = ids.filter((id) => save.saved.has(id))
         if (editor.isDestroyed || saved.length === 0) return
         // A block created here since the store last loaded: the change reads its row there.

@@ -1292,7 +1292,7 @@ describe('PageBlockMenu: Move to page…', () => {
   const texts = (pageId: string) => backendTree(pageId).map(([, depth, text]) => [depth, text])
 
   /** Choose the row on `id`, then *Porto* in the window, with the link line if asked. */
-  async function moveToPorto(view: Opened, id: string, leaveLink = false): Promise<void> {
+  async function pickPorto(view: Opened, id: string, leaveLink = false): Promise<void> {
     // The page itself is a recent one too, and no place to move to.
     useRecentPagesStore.getState().recordVisit({ pageId: view.pageId, title: 'Block menu' })
     await rightClick(view, id, getIn(blockEl(view.container, id), '.page-block-content > *'))
@@ -1303,6 +1303,11 @@ describe('PageBlockMenu: Move to page…', () => {
     if (leaveLink)
       fireEvent.click(screen.getByRole('checkbox', { name: t('moveToPage.leaveLink') }))
     fireEvent.click(porto)
+    await settled(view)
+  }
+
+  async function moveToPorto(view: Opened, id: string, leaveLink = false): Promise<void> {
+    await pickPorto(view, id, leaveLink)
     await waitFor(() => expect(backendTree(targetId)).not.toEqual([]))
     await settled(view)
   }
@@ -1339,6 +1344,34 @@ describe('PageBlockMenu: Move to page…', () => {
     await settled(view)
     expect(shownTexts(view)).toEqual(['one', 'two, edited', 'child', 'three'])
     expect(backendTree(targetId)).toEqual([])
+  })
+
+  it('moves nothing while the text typed in the block cannot be saved', async () => {
+    const view = await open([
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    const { editor, pageId, ids } = view
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'edit_block') throw new Error('disk full')
+      return structuredClone(dispatch(cmd, args))
+    })
+    act(() => {
+      editor.commands.insertContentAt(editor.state.doc.content.size - 2, ', edited')
+    })
+
+    await pickPorto(view, ids[1] as string)
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t('pageMode.saveFailed'), expect.anything()),
+    )
+    await settled(view)
+    expect(backendTree(targetId)).toEqual([])
+    expect(backendTree(pageId)).toEqual([
+      [ids[0], 0, 'one'],
+      [ids[1], 0, 'two'],
+    ])
+    expect(shownTexts(view)).toEqual(['one', 'two, edited'])
   })
 
   it('makes a marker still being typed in the block its task before it goes', async () => {
