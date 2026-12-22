@@ -34,6 +34,7 @@ import type { View } from '@/types/view'
 import {
   activeMenu,
   answerUpdateCheck,
+  chooseSelectOption,
   emitMockEvent,
   focusBlockById,
   navigateToView,
@@ -451,6 +452,24 @@ async function overlays({ page, profile, shot }: Scene): Promise<void> {
   })
 }
 
+/** Search's filter suggestions, chips and *Add filter* menu and form. */
+async function searchFilter({ page, profile, shot }: Scene): Promise<void> {
+  const search = page.getByRole('combobox', { name: 'Search blocks' })
+  await shot('edited-suggestions', async () => {
+    await navigateToView(page, 'Search')
+    await search.click()
+    await enterText(page, profile, 'edited:')
+    await expect(page.getByRole('option', { name: 'this-week' })).toBeVisible()
+  })
+  await shot('edited-chips', () => search.fill('review edited:7d edited:soon'))
+  await shot('add-filter', () => page.getByTestId('add-filter-button').click())
+  await shot('edited-form', async () => {
+    await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
+    await chooseSelectOption(page, 'Date filter shape', 'Last days')
+    await page.getByRole('spinbutton', { name: 'Number of days' }).fill('0')
+  })
+}
+
 /** Every other menu, popover and dialog, by itself on a desktop. */
 async function menus({ page, profile, shot }: Scene): Promise<void> {
   await seedShowcase(page)
@@ -748,6 +767,7 @@ const SCENES: Record<string, SceneDef> = {
   content: { run: content, sets: EVERY_SET, tall: true },
   settings: { run: settings, sets: LIGHT_SETS, tall: true },
   overlays: { run: overlays, sets: EVERY_SET },
+  'search-filter': { run: searchFilter, sets: EVERY_SET },
   menus: { run: menus, sets: LIGHT_SETS },
   editing: { run: editing, sets: EVERY_SET },
   states: { run: states, sets: LIGHT_SETS },

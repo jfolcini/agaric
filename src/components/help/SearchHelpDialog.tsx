@@ -89,6 +89,10 @@ function FilterSyntaxBody() {
             <td>{t('search.help.filter.cell.scheduled')}</td>
           </tr>
           <tr>
+            <td className="pr-3">edited:RANGE</td>
+            <td>{t('search.help.filter.cell.edited')}</td>
+          </tr>
+          <tr>
             <td className="pr-3">prop:KEY=VALUE</td>
             <td>{t('search.help.filter.cell.prop')}</td>
           </tr>

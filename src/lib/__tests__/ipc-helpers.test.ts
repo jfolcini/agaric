@@ -846,6 +846,16 @@ describe('searchBlocks', () => {
     })
   })
 
+  it('sends lastEdited only when the search has an edited: filter', async () => {
+    mockedInvoke.mockImplementation(mockInvokeCommands({ search_blocks: () => emptyPage }))
+    const lastEdited = { type: 'Rolling', days: 7 } as const
+    await searchBlocks({ query: 'q', lastEdited, spaceId: 'SPACE_42' })
+    await searchBlocks({ query: 'q', spaceId: 'SPACE_42' })
+    const filters = mockedInvoke.mock.calls.map(([, args]) => (args as { filter: object }).filter)
+    expect(filters[0]).toMatchObject({ lastEdited })
+    expect(filters[1]).not.toHaveProperty('lastEdited')
+  })
+
   it('sends tagAnyOf only when the search has a group (#6760)', async () => {
     mockedInvoke.mockImplementation(mockInvokeCommands({ search_blocks: () => emptyPage }))
     await searchBlocks({ query: 'q', tagAnyOf: [['TAG1', 'TAG2']], spaceId: 'SPACE_42' })

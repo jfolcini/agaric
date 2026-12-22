@@ -305,6 +305,7 @@ export const references: Record<string, string> = {
   'search.filterCategory.priority': 'Priorität',
   'search.filterCategory.due': 'Fälligkeitsdatum',
   'search.filterCategory.scheduled': 'Geplantes Datum',
+  'search.filterCategory.lastEdited': 'Zuletzt bearbeitet',
   'search.filterCategory.prop': 'Eigenschaft',
   'search.filterCategoryTip':
     'Tippe `tag:` oder `path:` direkt ein, um dieses Menü zu überspringen',
@@ -320,6 +321,8 @@ export const references: Record<string, string> = {
   'searchQuery.dateExpectedAfterOperator':
     "nach '{{op}}' wurde YYYY-MM-DD erwartet, erhalten: '{{rest}}'",
   'searchQuery.unknownDate': "unbekanntes Datum '{{value}}'",
+  'searchQuery.unknownEdited':
+    "unbekannter Wert '{{value}}': möglich sind today, this-week, this-month, older, eine Anzahl Tage (7d) oder ein Datum (2026-01-31, >=2026-01-01)",
   'searchQuery.propKeyValueRequired': '{{prefix}}: key=value erforderlich',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: 'key=value' erwartet",
   'searchQuery.propKeyEmpty': '{{prefix}}: Der Schlüssel darf nicht leer sein',
@@ -349,11 +352,14 @@ export const references: Record<string, string> = {
   'search.filterHelper.priorityValueLabel': 'Prioritätswert',
   'search.filterHelper.dateShapeLabel': 'Art des Datumsfilters',
   'search.filterHelper.dateShapeBucket': 'Benannter Zeitraum',
+  'search.filterHelper.dateShapeDays': 'Letzte Tage',
   'search.filterHelper.dateShapeOp': 'Vergleich',
   'search.filterHelper.dateBucketLabel': 'Benannter Datumszeitraum',
   'search.filterHelper.dateOpLabel': 'Vergleichsoperator',
   'search.filterHelper.dateValueLabel': 'Datum',
   'search.filterHelper.dateInvalid': 'Gib ein gültiges Datum ein (YYYY-MM-DD)',
+  'search.filterHelper.daysValueLabel': 'Anzahl der Tage',
+  'search.filterHelper.daysInvalid': 'Gib eine ganze Zahl von Tagen ein, mindestens 1',
   'search.filterHelper.propKeyLabel': 'Eigenschaftsschlüssel',
   'search.filterHelper.propKeyPlaceholder': 'thema',
   'search.filterHelper.propValueLabel': 'Eigenschaftswert',
@@ -565,6 +571,8 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.due':
     'Zeitraum (today, this-week, overdue, …), ISO-Datum oder Vergleichsform (>=2026-01-01).',
   'search.help.filter.cell.scheduled': 'Gleiche Form wie due:, aber auf scheduled_date.',
+  'search.help.filter.cell.edited':
+    'Letzte Änderung am Block selbst: today, this-week, this-month (die letzten 24 Stunden, 7 und 30 Tage, nicht die Kalenderwoche oder der Kalendermonat), older (davor), 7d, ISO-Datum oder Vergleichsform (>=2026-01-01).',
   'search.help.filter.cell.prop':
     'Block hat die Eigenschaft KEY mit dem Wert VALUE. Leerer Wert = nur Vorhandensein des Schlüssels.',
   'search.help.filter.cell.notProp': 'Block hat diese Eigenschaft bzw. diesen Wert NICHT.',

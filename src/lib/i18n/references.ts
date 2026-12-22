@@ -609,6 +609,7 @@ export const references: Record<string, string> = {
   'search.filterCategory.priority': 'Priority',
   'search.filterCategory.due': 'Due date',
   'search.filterCategory.scheduled': 'Scheduled date',
+  'search.filterCategory.lastEdited': 'Last edited',
   'search.filterCategory.prop': 'Property',
   'search.filterCategoryTip': 'Type `tag:` or `path:` directly to skip this menu',
 
@@ -648,6 +649,8 @@ export const references: Record<string, string> = {
   'searchQuery.unknownPriority': "unknown priority '{{value}}'",
   'searchQuery.dateExpectedAfterOperator': "expected YYYY-MM-DD after '{{op}}', got '{{rest}}'",
   'searchQuery.unknownDate': "unknown date '{{value}}'",
+  'searchQuery.unknownEdited':
+    "unknown value '{{value}}': use today, this-week, this-month, older, a number of days (7d) or a date (2026-01-31, >=2026-01-01)",
   'searchQuery.propKeyValueRequired': '{{prefix}}: key=value required',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: expected 'key=value'",
   'searchQuery.propKeyEmpty': '{{prefix}}: key cannot be empty',
@@ -694,11 +697,14 @@ export const references: Record<string, string> = {
   'search.filterHelper.priorityValueLabel': 'Priority value',
   'search.filterHelper.dateShapeLabel': 'Date filter shape',
   'search.filterHelper.dateShapeBucket': 'Named range',
+  'search.filterHelper.dateShapeDays': 'Last days',
   'search.filterHelper.dateShapeOp': 'Comparison',
   'search.filterHelper.dateBucketLabel': 'Named date range',
   'search.filterHelper.dateOpLabel': 'Comparison operator',
   'search.filterHelper.dateValueLabel': 'Date',
   'search.filterHelper.dateInvalid': 'Enter a valid date (YYYY-MM-DD)',
+  'search.filterHelper.daysValueLabel': 'Number of days',
+  'search.filterHelper.daysInvalid': 'Enter a whole number of days, from 1',
   'search.filterHelper.propKeyLabel': 'Property key',
   // Translators: Example property key in an empty input; may be localized.
   'search.filterHelper.propKeyPlaceholder': 'area',
@@ -1136,6 +1142,8 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.due':
     'Bucket (today, this-week, overdue, …), ISO date, or comparison form (>=2026-01-01).',
   'search.help.filter.cell.scheduled': 'Same shape as due: but on scheduled_date.',
+  'search.help.filter.cell.edited':
+    'The block itself last changed: today, this-week, this-month (the last 24 hours, 7 and 30 days, not the calendar week or month), older (before that), 7d, ISO date, or comparison form (>=2026-01-01).',
   'search.help.filter.cell.prop':
     'Block has property KEY with value VALUE. Empty value = key-presence-only.',
   'search.help.filter.cell.notProp': 'Block does NOT have that property/value.',

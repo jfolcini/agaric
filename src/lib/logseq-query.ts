@@ -195,6 +195,7 @@ function negate(node: Node): Node {
               return { ...token, kind: 'notProp' }
             }
             case 'due':
+            case 'edited':
             case 'invalid':
             case 'notPriority':
             case 'notProp':

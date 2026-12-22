@@ -73,6 +73,7 @@ const REAL_BACKEND_SPECS = [
   'delete-page-tabs.spec.ts',
   'draft-autosave.spec.ts',
   'due-date-agenda.spec.ts',
+  'edited-filter.spec.ts',
   'editor-lifecycle.spec.ts',
   'embed-edit-in-place.spec.ts',
   'embed-render-states.spec.ts',
