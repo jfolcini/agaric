@@ -37,6 +37,65 @@ function resolvedColor(page: Page, value: string): Promise<string> {
   }, value)
 }
 
+const THEME_CLASSES = [
+  '',
+  'dark',
+  'theme-solarized-light',
+  'dark theme-solarized-dark',
+  'dark theme-dracula',
+  'dark theme-one-dark-pro',
+]
+
+/** The contrast of an element's border, over its own fill, with each surface it could sit on. */
+function borderContrast(el: Locator): Promise<Record<string, number>> {
+  return el.evaluate((node) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) throw new Error('no 2d context')
+    const luminance = (layers: string[]) => {
+      for (const layer of layers) {
+        ctx.fillStyle = layer
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      const [r = 0, g = 0, b = 0] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (v) => {
+        const c = v / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const style = getComputedStyle(node)
+    const probe = document.createElement('div')
+    document.body.append(probe)
+    const ratios = ['background', 'card', 'popover', 'muted', 'accent'].map((name) => {
+      probe.style.backgroundColor = `var(--${name})`
+      const surface = getComputedStyle(probe).backgroundColor
+      const ground = luminance([surface])
+      const edge = luminance([surface, style.backgroundColor, style.borderTopColor])
+      return [name, (Math.max(ground, edge) + 0.05) / (Math.min(ground, edge) + 0.05)] as const
+    })
+    probe.remove()
+    return Object.fromEntries(ratios)
+  })
+}
+
+test('a switch that is off is outlined at 3:1 in every theme @settings', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await waitForBoot(page)
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Tasks & reminders')
+  const sw = page.getByRole('switch', { name: 'Remind me about due tasks' })
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  for (const classes of THEME_CLASSES) {
+    await page.evaluate((value) => {
+      document.documentElement.className = value
+    }, classes)
+    for (const [surface, ratio] of Object.entries(await borderContrast(sw))) {
+      expect(ratio, `${classes || 'light'} on ${surface}`).toBeGreaterThanOrEqual(3)
+    }
+  }
+})
+
 for (const profile of PROFILES) {
   test.describe(`control heights on ${profile.name} @settings @search @mobile @pages`, () => {
     test.use(profile.use)
@@ -140,7 +199,6 @@ for (const profile of PROFILES) {
       expect(Math.abs(box.y + box.height / 2 - (rowBox.y + rowBox.height / 2))).toBeLessThan(1)
 
       const track = () => sw.evaluate((el) => getComputedStyle(el).backgroundColor)
-      const outline = () => sw.evaluate((el) => getComputedStyle(el).borderTopColor)
       // The muted grey at 40 % in light, 12 % in the dark themes, where 40 % of
       // their lighter grey left the coral under 3:1 against it.
       const thumb = () =>
@@ -153,13 +211,6 @@ for (const profile of PROFILES) {
         const theme = dark ? 'dark' : 'light'
         await expect(sw).toHaveAttribute('aria-checked', 'false')
         const offGrey = `color-mix(in oklab, var(--muted-foreground) ${dark ? 10 : 40}%, transparent)`
-        // Its fill alone is under 2:1 on every surface; this outline is over 3:1.
-        expect(await outline(), `${theme} off outline`).toBe(
-          await resolvedColor(
-            page,
-            'color-mix(in oklab, var(--muted-foreground) 80%, transparent)',
-          ),
-        )
         expect(await track(), `${theme} off track`).toBe(await resolvedColor(page, offGrey))
         expect(await thumb(), `${theme} thumb on the off track`).toBe(white)
         await sw.click()
