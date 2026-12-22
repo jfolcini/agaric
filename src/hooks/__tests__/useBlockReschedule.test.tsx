@@ -219,39 +219,31 @@ describe('useBlockReschedule.reschedule', () => {
   })
 
   it.each([
-    ['its scheduled day', '2026-04-10', ['set_scheduled_date']],
-    ['its due day', '2026-04-09', ['set_due_date']],
-    ['a day it has no date on', '2026-04-01', ['set_due_date']],
-  ])('moved off %s, writes only that date', async (_name, from, setters) => {
-    stubInvoke({
-      get_block: () =>
-        makeBlockRow({ id: 'BLOCK_1', due_date: '2026-04-09', scheduled_date: '2026-04-10' }),
-      set_due_date: () => block1,
-      set_scheduled_date: () => block1,
-    })
+    [['scheduled_date'], ['set_scheduled_date']],
+    [['due_date'], ['set_due_date']],
+  ] as const)(
+    'writes only %j when told to, whatever dates the block has',
+    async (fields, setters) => {
+      stubInvoke({ set_due_date: () => block1, set_scheduled_date: () => block1 })
+
+      const { result } = renderHook(() => useBlockReschedule())
+      await act(async () => {
+        await result.current.reschedule('BLOCK_1', '2026-04-15', fields)
+      })
+
+      expect(mockedInvoke.mock.calls).toEqual(
+        setters.map((setter) => [setter, { blockId: 'BLOCK_1', date: '2026-04-15' }]),
+      )
+    },
+  )
+
+  it('writes both dates when told to, into the page store too', async () => {
+    const { owner } = mountPageStores({ due_date: '2026-04-10', scheduled_date: '2026-04-10' })
+    stubInvoke({ set_due_date: () => block1, set_scheduled_date: () => block1 })
 
     const { result } = renderHook(() => useBlockReschedule())
     await act(async () => {
-      await result.current.reschedule('BLOCK_1', '2026-04-15', from)
-    })
-
-    expect(mockedInvoke.mock.calls.slice(1)).toEqual(
-      setters.map((setter) => [setter, { blockId: 'BLOCK_1', date: '2026-04-15' }]),
-    )
-  })
-
-  it('moved off the day it is both due and scheduled on, writes both dates', async () => {
-    const both = { due_date: '2026-04-10', scheduled_date: '2026-04-10' }
-    const { owner } = mountPageStores(both)
-    stubInvoke({
-      get_block: () => makeBlockRow({ id: 'BLOCK_1', ...both }),
-      set_due_date: () => block1,
-      set_scheduled_date: () => block1,
-    })
-
-    const { result } = renderHook(() => useBlockReschedule())
-    await act(async () => {
-      await result.current.reschedule('BLOCK_1', '2026-04-15', '2026-04-10')
+      await result.current.reschedule('BLOCK_1', '2026-04-15', ['due_date', 'scheduled_date'])
     })
 
     expect(owner.getState().blocksById.get('BLOCK_1')).toMatchObject({

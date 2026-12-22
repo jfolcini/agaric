@@ -30,7 +30,7 @@ import { Badge } from '@/components/ui/badge'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { StatusIcon } from '@/components/ui/status-icon'
-import { useBlockReschedule } from '@/hooks/useBlockReschedule'
+import { type RescheduleField, useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
@@ -375,17 +375,17 @@ export interface BlockListItemProps {
   dataIndex?: number
 }
 
-/**
- * Which of the row's dates its calendar replaces: the heading's, which has no
- * chip here, before the due and the scheduled one.
- */
-function calendarDateOf(
+/** The dates of a row its heading says: they have no chip, so its calendar moves them. */
+function fieldsInHeading(
   dueDate: string | null | undefined,
   scheduledDate: string | null | undefined,
   headingDate: string | undefined,
-): string | null | undefined {
-  if (headingDate && [dueDate, scheduledDate].includes(headingDate)) return headingDate
-  return dueDate || scheduledDate
+): RescheduleField[] | undefined {
+  if (headingDate === undefined) return undefined
+  const fields: RescheduleField[] = []
+  if (dueDate === headingDate) fields.push('due_date')
+  if (scheduledDate === headingDate) fields.push('scheduled_date')
+  return fields.length > 0 ? fields : undefined
 }
 
 function BlockListItemInner({
@@ -465,7 +465,8 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  const calendarDate = calendarDateOf(dueDate, scheduledDate, headingDate)
+  const headingFields = fieldsInHeading(dueDate, scheduledDate, headingDate)
+  const calendarDate = headingFields ? headingDate : dueDate || scheduledDate
   const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
@@ -477,7 +478,7 @@ function BlockListItemInner({
       return
     }
     try {
-      await reschedule(id, dateStr, headingDate)
+      await reschedule(id, dateStr, headingFields)
       notify.success(t('journal.rescheduled', { date: dateStr }))
       onDateChanged?.()
     } catch (err) {
