@@ -26,6 +26,8 @@ export function RepeatCancelDialog(): React.ReactElement {
       confirmKey="repeat.cancelSkip"
       onConfirm={() => answer('skip_occurrence')}
       keepsEditor
+      // A typed `[-] ` asks mid-sentence, where the next space would press a focused button.
+      focusContent
       contentTestId="repeat-cancel-dialog"
     />
   )

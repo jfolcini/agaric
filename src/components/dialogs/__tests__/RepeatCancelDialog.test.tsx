@@ -56,6 +56,19 @@ describe.each([
     expect(await answer).toBeNull()
   })
 
+  it('takes no answer from the keys of someone still typing', async () => {
+    const answered = vi.fn()
+    const [answer] = await ask()
+    void answer?.then(answered)
+
+    await userEvent.keyboard(' {Enter}')
+
+    expect(screen.getByTestId('repeat-cancel-dialog')).toBeInTheDocument()
+    expect(answered).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(await answer).toBeNull()
+  })
+
   it('does not end the edit of the block it asks about', async () => {
     const [answer] = await ask()
     expect(screen.getByTestId('repeat-cancel-dialog')).toHaveAttribute('data-editor-portal', '')

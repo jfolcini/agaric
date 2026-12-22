@@ -35,6 +35,7 @@ Each fails when the named line is put back; `just falsify <file> <old> <new> -- 
 - The same test's completed half, ignoring a completed next occurrence (`iter().any(|n| n.open)`): a second TODO on the DONE one's date. Its first version could not fail, because the moved case before it left an open task on that date; it needs its own vault.
 - `batch_tag_ops_answer_the_block_and_the_tag` with `tag_result` returning `Ok(Value::default())`, the one app mutant that survived.
 - `asks nothing for a task already cancelled` (`repeat-utils.test.ts`) without the `get_block` read.
+- `takes no answer from the keys of someone still typing` (`RepeatCancelDialog.test.tsx`) without `focusContent` (#7580): the space presses *Skip this occurrence*, on desktop and phone.
 
 ## Suites
 
