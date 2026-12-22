@@ -514,9 +514,9 @@ export function TrashView(): React.ReactElement {
           })}
       />
 
-      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {t('trash.editHistoryHint')}
-        <Button variant="ghost" size="sm" onClick={() => setView('history')}>
+        <Button variant="outline" size="sm" onClick={() => setView('history')}>
           <History />
           {t('trash.editHistoryButton')}
         </Button>

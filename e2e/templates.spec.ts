@@ -6,6 +6,7 @@ import {
   expect,
   expectViewLoaded,
   focusBlock,
+  focusBlockById,
   ipc,
   navigateToView,
   openPage,
@@ -83,15 +84,18 @@ test('the template picker leads to Templates, and what was typed stays @editor @
 }) => {
   await waitForBoot(page)
   await openPage(page, 'Getting Started')
-  await focusBlock(page)
+  await focusBlockById(page, SEED_IDS.BLOCK_GS_1)
   await page.keyboard.press('End')
   await page.keyboard.type(' kept words ')
   const dialog = await openTemplatePicker(page)
   await dialog.getByRole('button', { name: 'Manage templates…', exact: true }).click()
   await expectViewLoaded(page, 'Templates')
 
+  // Read back by id: a block still open in the editor is not a static one.
+  const stored = () => ipc<{ content: string }>(page, 'get_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+  await expect.poll(async () => (await stored()).content).toContain('kept words')
   await openPage(page, 'Getting Started')
-  await expect(page.getByTestId('block-static').first()).toContainText('kept words')
+  await expect(page.locator('#main-content')).toContainText('kept words')
 })
 
 // ===========================================================================
