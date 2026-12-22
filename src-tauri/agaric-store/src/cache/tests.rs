@@ -6135,6 +6135,34 @@ async fn backfill_block_links_signals_a_rebuild_on_a_net_zero_pass() {
     assert_eq!(count_rows(&pool, "block_links").await, 1);
 }
 
+/// A block whose content no longer holds any link token is still a block the
+/// vault-wide pass has to visit: its edge is stale, and no other pass drops it.
+#[tokio::test]
+async fn rederive_block_links_drops_the_edge_of_a_block_with_no_token_left() {
+    let (pool, _dir) = test_pool().await;
+
+    insert_block(&pool, "01HZ00000000000000000000AB", "page", "Target A").await;
+    insert_block(
+        &pool,
+        "01HZ0000000000000000000SRC",
+        "content",
+        "No link left",
+    )
+    .await;
+    sqlx::query!(
+        "INSERT INTO block_links (source_id, target_id) VALUES (?, ?)",
+        "01HZ0000000000000000000SRC",
+        "01HZ00000000000000000000AB",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    rederive_block_links(&pool).await.unwrap();
+
+    assert_eq!(count_rows(&pool, "block_links").await, 0);
+}
+
 /// A token whose target does not exist is an obligation, not a link: it
 /// belongs in `block_links_unresolved` so the referrer is re-linked if the
 /// target ever arrives. The backfill must record those too, or the vault is

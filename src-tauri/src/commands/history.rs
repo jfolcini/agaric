@@ -1295,6 +1295,7 @@ async fn apply_reverse_restore_block(
     // The rebuild swept a trashed page's `pages_cache` row, and the
     // Pages list reads its rows from there.
     agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
+    crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
     Ok(restored)
 }
 
@@ -5466,6 +5467,39 @@ mod tests {
             "#4733: undoing the delete must re-index the DESCENDANT too — the \
              reverse op's own background task reaches the seed alone"
         );
+        mat.shutdown();
+    }
+
+    /// With no index to write, the repair that follows the commit fails, which
+    /// leaves what a kill before it leaves: the undo's own transaction must
+    /// have recorded the repair of every block it un-deleted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn undoing_a_delete_owes_the_search_repair_it_could_not_run() {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        seed_fts_cohort_4733(&pool).await;
+        crate::commands::delete_block_inner(&pool, DEV, &mat, BlockId::from_trusted(FTS_UNDO_P))
+            .await
+            .expect("delete must succeed");
+        mat.flush().await.unwrap();
+        let delete_op = newest_op_ref_4733(&pool).await;
+        sqlx::query("DROP TABLE fts_blocks")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        revert_ops_inner(&pool, DEV, &mat, vec![delete_op])
+            .await
+            .expect("undo must succeed");
+
+        let owed: Vec<String> = sqlx::query_scalar(
+            "SELECT block_id FROM materializer_retry_queue \
+             WHERE task_kind = 'UpdateFtsBlock' ORDER BY block_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(owed, both_4733());
         mat.shutdown();
     }
 

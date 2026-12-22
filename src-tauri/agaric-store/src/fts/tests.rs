@@ -3655,6 +3655,50 @@ async fn rebuild_fts_index_populates_empty_table() {
 // rebuild_fts_index_split tests
 // ======================================================================
 
+/// A cohort repair runs on the foreground queue and in commands, beside the
+/// background queue's full rebuild. One that commits between the rebuild's
+/// clear and its refill must leave the block one row, not two.
+#[tokio::test]
+async fn rebuild_fts_index_split_keeps_one_row_for_a_block_repaired_meanwhile() {
+    let (pool, _dir) = test_pool().await;
+    insert_block(&pool, BLOCK_A, "content", "alpha content", None, Some(0)).await;
+    update_fts_for_block(&pool, BLOCK_A).await.unwrap();
+
+    // The rebuild reads through this pool's one connection, so holding it
+    // stops the rebuild between its clear and its first read.
+    let read_pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    let held = read_pool.acquire().await.unwrap();
+    let rebuild = tokio::spawn({
+        let (write_pool, read_pool) = (pool.clone(), read_pool.clone());
+        async move { rebuild_fts_index_split(&write_pool, &read_pool).await }
+    });
+    let fts_rows = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM fts_blocks")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while fts_rows().await != 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("the rebuild clears the index");
+
+    reindex_fts_for_ids(&pool, &[BLOCK_A.to_owned()])
+        .await
+        .unwrap();
+    drop(held);
+    rebuild.await.unwrap().unwrap();
+
+    assert_eq!(fts_rows().await, 1);
+}
+
 #[tokio::test]
 async fn rebuild_fts_index_split_indexes_all_active_blocks() {
     let (pool, _dir) = test_pool().await;

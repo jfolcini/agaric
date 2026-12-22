@@ -18,7 +18,8 @@
 //!   delete and restore cohort fan-outs.
 //! - [`remove_fts_for_blocks`] — one batched DELETE, for a deleted cohort.
 //! - [`rebuild_fts_index_split_impl`] — full `DELETE FROM fts_blocks` up
-//!   front ([`clear_fts_index`]), then chunked INSERTs.
+//!   front ([`clear_fts_index`]), then per chunk a DELETE of its ids and a
+//!   multi-row INSERT.
 //!
 //! A future writer that `INSERT`s without first `DELETE`ing the existing
 //! row(s) would **silently** produce duplicate rows for a `block_id`, which
@@ -626,8 +627,13 @@ async fn rebuild_fts_index_split_impl(
                 strip_for_fts_with_maps(&row.id, content, &tag_names, &page_titles, &block_titles);
             to_insert.push((row.id.clone(), stripped));
         }
+        let ids_json =
+            serde_json::to_string(&chunk.iter().map(|row| row.id.as_str()).collect::<Vec<_>>())?;
         let mut tx =
             crate::db::begin_immediate_logged(write_pool, "fts_rebuild_index_chunk_write").await?;
+        // A cohort repair (`reindex_fts_for_ids`) runs beside this rebuild and
+        // may have given a block its row since the clear.
+        delete_fts_rows_query(&ids_json).execute(&mut **tx).await?;
         insert_fts_rows_tx(&mut tx, &to_insert).await?;
         tx.commit().await?;
         total += chunk.len() as u64;

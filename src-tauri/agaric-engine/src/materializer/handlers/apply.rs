@@ -310,6 +310,41 @@ async fn dispatch_restore_effects(
     .await;
 }
 
+/// Persist the link and search repair a restore owes every block it
+/// un-deleted, in the restore's transaction.
+///
+/// The repair runs after the commit ([`reindex_restored_cohort_links`],
+/// [`reindex_restored_cohort_fts`]) and clears these rows once it has
+/// succeeded. Killed before that, or failed, the rows are what the sweeper
+/// runs: boot fans out again for the seed alone.
+///
+/// # Errors
+/// Returns [`AppError`] if the insert fails.
+pub async fn seed_restored_cohort_repairs_tx(
+    conn: &mut sqlx::SqliteConnection,
+    cohort: &[String],
+    ancestors: &[String],
+) -> Result<(), AppError> {
+    use crate::materializer::retry_queue::RetryKind;
+    let rows: Vec<(RetryKind, String)> = cohort
+        .iter()
+        .chain(ancestors)
+        .flat_map(|id| {
+            [
+                (RetryKind::ReindexBlockLinks, id.clone()),
+                (RetryKind::UpdateFtsBlock, id.clone()),
+            ]
+        })
+        .collect();
+    crate::materializer::retry_queue::seed_obligations_tx(
+        conn,
+        &rows,
+        crate::materializer::retry_queue::SEED_RESTORED_COHORT_LAST_ERROR,
+    )
+    .await?;
+    Ok(())
+}
+
 /// Re-derive the LINK edges of every block a restore un-deleted, not
 /// just the seed.
 ///
@@ -365,9 +400,10 @@ async fn dispatch_restore_effects(
 /// on the remote path: that task, and `apply_op` calling this.
 ///
 /// Infallible / log-only, mirroring the engine fan-outs' call shape: the SQL
-/// restore has already committed and a failed repair must not fail the op. A
-/// member whose repair errors keeps its `block_links_unresolved` row, so the
-/// retry-queue sweeper remains the recovery path.
+/// restore has already committed and a failed repair must not fail the op.
+/// When any member's repair errors, every member keeps the row the restore
+/// seeded ([`seed_restored_cohort_repairs_tx`]), so the retry-queue sweeper
+/// repeats them.
 ///
 /// No `QueueMetrics` handle is threaded in: two of the four call sites
 /// (`apply_op`, the `BatchApplyOps` arm) do not hold one, and the only thing
@@ -395,14 +431,25 @@ pub async fn reindex_restored_cohort_links(
         .map(String::as_str)
         .filter(|id| seen.insert(id))
         .collect();
-    if let Err(e) =
-        super::task_handlers::run_reindex_block_links_batch(pool, None, &members, None).await
-    {
+    let repaired =
+        super::task_handlers::run_reindex_block_links_batch(pool, None, &members, None).await;
+    let cleared = match repaired {
+        Ok(()) => {
+            crate::materializer::retry_queue::clear_obligations(
+                pool,
+                &crate::materializer::retry_queue::RetryKind::ReindexBlockLinks,
+                &members,
+            )
+            .await
+        }
+        Err(e) => Err(e),
+    };
+    if let Err(e) = cleared {
         tracing::warn!(
             members = members.len(),
             error = %e,
             "#4285: link reindex for a restored cohort failed for at least one member \
-             (each is logged); its unresolved rows stay for the retry sweeper"
+             (each is logged), or its retry rows could not be cleared; the sweeper runs them"
         );
     }
 }
@@ -474,7 +521,8 @@ async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec
 /// un-sweep share a call. The blocks that mention a page or tag in the
 /// cohort join the pass, so a restored target's name comes back to
 /// them. One pass, so the tag/page reference maps are loaded once rather than
-/// per member. Infallible / log-only, like its link counterpart.
+/// per member. Infallible / log-only, like its link counterpart, and like it
+/// clears the rows a restore seeded for `cohort` once the pass has succeeded.
 pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) {
     let referrers = cohort_referrers(pool, cohort).await;
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -484,12 +532,23 @@ pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohor
         .chain(referrers)
         .filter(|id| seen.insert(id.clone()))
         .collect();
-    if let Err(e) = agaric_store::fts::reindex_fts_for_ids(pool, &ids).await {
+    let cleared = match agaric_store::fts::reindex_fts_for_ids(pool, &ids).await {
+        Ok(()) => {
+            crate::materializer::retry_queue::clear_obligations(
+                pool,
+                &crate::materializer::retry_queue::RetryKind::UpdateFtsBlock,
+                cohort,
+            )
+            .await
+        }
+        Err(e) => Err(e),
+    };
+    if let Err(e) = cleared {
         tracing::warn!(
             cohort_len = ids.len(),
             error = %e,
-            "#4733: FTS reindex for a restored cohort failed; the members stay unsearchable \
-             until the next rebuild"
+            "#4733: FTS reindex for a cohort failed, or its retry rows could not be cleared; \
+             the sweeper runs a restore's rows, and a move's members wait for the next rebuild"
         );
     }
 }

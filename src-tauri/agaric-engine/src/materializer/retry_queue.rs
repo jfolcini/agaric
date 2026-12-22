@@ -118,6 +118,12 @@ pub const SEED_UNRESOLVED_LINK_LAST_ERROR: &str =
 pub(crate) const SEED_INBOUND_SYNC_LAST_ERROR: &str =
     "seed: rebuild owed by an inbound sync (not yet attempted)";
 
+/// `last_error` marker for the rows a restore seeds for the search and link
+/// repair of the blocks it un-deleted
+/// (`handlers::apply::seed_restored_cohort_repairs_tx`).
+pub(crate) const SEED_RESTORED_COHORT_LAST_ERROR: &str =
+    "seed: search and link repair owed by a restore (not yet attempted)";
+
 /// Task kinds that may be persisted to the retry queue.
 ///
 /// Three families:
@@ -1023,6 +1029,28 @@ pub(crate) async fn clear_obligation(
     if let Some(m) = metrics {
         m.note_retry_rows_deleted(result.rows_affected());
     }
+    Ok(())
+}
+
+/// [`clear_obligation`] for many keys of one kind, in one statement. The
+/// callers hold no [`QueueMetrics`](super::metrics::QueueMetrics), as for the
+/// seed these rows came from, so the gauge waits for the sweeper's recount.
+pub(crate) async fn clear_obligations<S: AsRef<str>>(
+    pool: &SqlitePool,
+    kind: &RetryKind,
+    keys: &[S],
+) -> Result<(), AppError> {
+    let kind_string = kind.task_kind_str();
+    let kind_str: &str = kind_string.as_ref();
+    let keys_json = serde_json::to_string(&keys.iter().map(AsRef::as_ref).collect::<Vec<_>>())?;
+    sqlx::query!(
+        "DELETE FROM materializer_retry_queue \
+         WHERE task_kind = ?1 AND block_id IN (SELECT value FROM json_each(?2))",
+        kind_str,
+        keys_json,
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
