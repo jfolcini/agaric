@@ -95,10 +95,11 @@ test.describe('the journal’s titles @journal', () => {
   })
 
   test('the title starts where the view under it does', async ({ page }) => {
-    const day = await boxOf(title(page))
+    // The day's own, beside its tasks and over them, is in `journal-day-beside.spec.ts`.
     await openMode(page, 'Weekly view')
-    expect((await boxOf(title(page))).x).toBe(day.x)
-    expect((await boxOf(page.getByText('Mon, Nov 23, 2026', { exact: true }))).x).toBe(day.x)
+    expect((await boxOf(title(page))).x).toBe(
+      (await boxOf(page.getByText('Mon, Nov 23, 2026', { exact: true }))).x,
+    )
     await openMode(page, 'Monthly view')
     expect((await boxOf(title(page))).x).toBe((await boxOf(page.getByRole('grid'))).x)
   })
