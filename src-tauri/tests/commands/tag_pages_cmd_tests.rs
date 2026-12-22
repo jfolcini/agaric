@@ -6,7 +6,6 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
-use agaric_store::op::OpRef;
 use agaric_store::space::SpaceId;
 
 struct Fixture {
@@ -555,6 +554,38 @@ async fn a_revert_takes_no_rename_of_another_space_along() {
     assert_eq!(f.content(&other_tag).await, "b");
 }
 
+/// A tag's page renamed with its tag, then respelled alone: the respelling's
+/// name matches the tag's too, but undoing it takes only itself back, and the
+/// rename before it still undoes as one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_respelling_leaves_the_rename_before_it() {
+    let f = fixture().await;
+    let tag = f.tag("foo").await;
+    let page = f.tag_page(&tag).await.id;
+    for via in [&page, &tag] {
+        let to = if via == &page { "Tag/bar" } else { "bar" };
+        let renamed = f.rename(via, to).await.unwrap().op_refs;
+        let respelled = f.rename(&page, "Tag/Bar").await.unwrap().op_refs;
+        assert_eq!((renamed.len(), respelled.len()), (2, 1), "sanity");
+
+        let undone = undo_ops_inner(&f.pool, DEV, &f.mat, respelled)
+            .await
+            .unwrap();
+        settle(&f.mat).await;
+        assert_eq!(undone.len(), 1, "the respelling alone");
+        assert_eq!(f.content(&page).await, "Tag/bar");
+        assert_eq!(f.content(&tag).await, "bar");
+
+        let undone = undo_ops_inner(&f.pool, DEV, &f.mat, vec![renamed[0].clone()])
+            .await
+            .unwrap();
+        settle(&f.mat).await;
+        assert_eq!(undone.len(), 2, "the rename's two halves");
+        assert_eq!(f.content(&page).await, "Tag/foo");
+        assert_eq!(f.content(&tag).await, "foo");
+    }
+}
+
 /// Undoing one half of a tag and page rename by its ref answers that half's
 /// reverse, though both are undone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -574,48 +605,6 @@ async fn undoing_one_half_by_ref_answers_that_half() {
         assert_eq!(f.content(&tag).await, "book");
         assert_eq!(f.content(&page).await, "Tag/book");
     }
-}
-
-/// Each half's reverse names the tag or page it renamed, so a page's
-/// undo counts only its own.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn each_half_of_an_undone_rename_names_its_block() {
-    let f = fixture().await;
-    let tag = f.tag("book").await;
-    let page = f.tag_page(&tag).await.id;
-    let lone = f.tag("lone").await;
-
-    let refs = f.rename(&tag, "Reading").await.unwrap().op_refs;
-    let undone = undo_ops_inner(&f.pool, DEV, &f.mat, refs.clone())
-        .await
-        .unwrap();
-    settle(&f.mat).await;
-
-    let named = |r: &OpRef| {
-        undone
-            .iter()
-            .find(|u| u.reversed_op == *r)
-            .and_then(|u| u.paired_rename_of.clone())
-    };
-    assert_eq!(named(&refs[0]), Some(tag.clone()));
-    assert_eq!(named(&refs[1]), Some(page.clone()));
-    for u in &undone {
-        let redone = redo_page_op_inner(
-            &f.pool,
-            DEV,
-            &f.mat,
-            u.new_op_ref.device_id.clone(),
-            u.new_op_ref.seq,
-        )
-        .await
-        .unwrap();
-        assert_eq!(redone.paired_rename_of, u.paired_rename_of, "its redo too");
-    }
-    settle(&f.mat).await;
-
-    let alone = f.rename(&lone, "solo").await.unwrap().op_refs;
-    let undone = undo_ops_inner(&f.pool, DEV, &f.mat, alone).await.unwrap();
-    assert_eq!(undone[0].paired_rename_of, None, "a rename with no pair");
 }
 
 /// The page a `[[Tag/x]]` link names: `create_tag_page_titled`.

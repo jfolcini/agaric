@@ -91,7 +91,7 @@ export function codedSyncErrorMessage(payload: SyncError): string | null {
  * fall back rather than risk a missed update.
  *
  * `reanchorUndo: false` keeps each page's undo and redo, for a write that
- * shifts no page's op-log positions: a sync session's (a peer's replicated
+ * gives no page an op of its own to undo: a sync session's (a peer's replicated
  * ops), or a local write whose op belongs to no page (a space's option
  * rename).
  */
@@ -110,9 +110,9 @@ export function reloadChangedPageStores(
     // In targeted mode, skip stores whose page wasn't touched; in fallback
     // mode (`targeted == null`) reload every store.
     if (targeted && !targeted.has(pageId)) return
-    // Re-anchor this page's positional undo state BEFORE the reload: the
-    // out-of-band ops shifted the op-log indexing that `undoDepth` addresses,
-    // so without this the next Ctrl+Z would reverse the wrong op. Fired once
+    // Drop this page's undo and redo entries BEFORE the reload: the
+    // out-of-band ops are newer than all of them, so without this the next
+    // Ctrl+Z would reverse an older op than the newest. Fired once
     // per page however many provider stores it has.
     if (reanchorUndo) reanchor(pageId)
     // The store's `load` logs its own failure; never rejects.
@@ -206,7 +206,7 @@ export function useSyncEvents(): void {
         // full-reload case.
         //
         // A session appends only the peer's ops, replicated rows the
-        // positional undo does not number, so each page keeps its undo and
+        // positional undo never takes, so each page keeps its undo and
         // redo. A placement or repair after it says so on `blocks:changed`.
         reloadChangedPageStores(changed_page_ids, { reanchorUndo: false })
       } catch (err: unknown) {

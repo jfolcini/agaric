@@ -157,3 +157,61 @@ async fn a_deduplicated_add_names_the_stored_path_in_its_op_and_entry_5608() {
             .unwrap();
     assert_eq!(hash, second.content_hash, "the row keeps its content hash");
 }
+
+/// Undoing an attachment's add, rename and delete, and redoing the add, writes
+/// the engine entry with the row, so a sync carries the undo.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_an_attachment_op_writes_the_engine_entry_with_the_row() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = page(&pool, &mat).await;
+    let row = add(&pool, &mat, dir.path(), &page, b"png!").await;
+    // The file's name in the engine and in SQL, `None` where it is gone.
+    let names = async || {
+        let in_engine = engine_entries(&mat, &page)
+            .into_iter()
+            .find(|e| e.deleted_at.is_none())
+            .map(|e| e.fields.filename);
+        let in_sql: Option<String> =
+            sqlx::query_scalar("SELECT filename FROM attachments WHERE id = ?")
+                .bind(row.id.as_str())
+                .fetch_optional(&pool)
+                .await
+                .unwrap();
+        (in_engine, in_sql)
+    };
+    let undo = async |op_type: &str| {
+        let undone = undo_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            newest_op_ref(&pool, op_type, row.id.as_str()).await,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+        undone.new_op_ref
+    };
+    let both = |name: &str| (Some(name.to_owned()), Some(name.to_owned()));
+
+    rename_attachment_inner(&pool, DEV, &mat, row.id.clone(), "renamed.png".into())
+        .await
+        .unwrap();
+    undo("rename_attachment").await;
+    assert_eq!(names().await, both("photo.png"), "after undoing the rename");
+
+    delete_attachment_inner(&pool, DEV, &mat, dir.path(), row.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(names().await, (None, None), "sanity: deleted");
+    undo("delete_attachment").await;
+    assert_eq!(names().await, both("photo.png"), "after undoing the delete");
+
+    let add_undone = undo("add_attachment").await;
+    assert_eq!(names().await, (None, None), "after undoing the add");
+    redo_page_op_inner(&pool, DEV, &mat, add_undone.device_id, add_undone.seq)
+        .await
+        .unwrap();
+    settle(&mat).await;
+    assert_eq!(names().await, both("photo.png"), "after redoing the add");
+}
