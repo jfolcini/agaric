@@ -2,7 +2,7 @@
  * `Add filter` helper popover.
  *
  * Categorised picker for the structural filter types:
- *   - Tag — opens an inline tag-name list (server-side filtered).
+ *   - Tag — opens the shared `TagSearchList`.
  *   - Page path (include) — opens an inline text-entry form.
  *   - Page path (exclude) — same but produces a `not-path:` token.
  *   - State / Priority / Property — Select-based builder forms with an
@@ -15,21 +15,13 @@
  * Single-popover-at-a-time pattern: clicking a category row swaps the
  * popover *content* in place rather than opening a nested popover.
  * Avoids Radix focus-trap issues.
- *
- * The tag picker is an ARIA combobox/listbox: the input owns `role="combobox"` +
- * `aria-activedescendant`, and the `<ul>` is a `role="listbox"` of
- * `role="option"` rows with ArrowUp/Down/Enter/Escape navigation.
- *
- * The tag fetch is debounced *and* sequence-guarded: each
- * request bumps a ref counter and a stale (superseded) response is
- * dropped, so out-of-order IPC replies can never paint old suggestions.
  */
 
 import { Filter } from 'lucide-react'
-import type React from 'react'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { SearchDateFilterForm } from '@/components/search/filter-forms/SearchDateFilterForm'
 import { SearchPriorityFilterForm } from '@/components/search/filter-forms/SearchPriorityFilterForm'
 import { SearchPropertyFilterForm } from '@/components/search/filter-forms/SearchPropertyFilterForm'
@@ -38,17 +30,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
 import type { TagCacheRow } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
-import { paginationLimit } from '@/lib/safe-limit'
 import type { FilterToken } from '@/lib/search-query'
-import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
-import { useSpaceStore } from '@/stores/space'
 
 /**
  * A path glob cannot contain a literal `"` (mirrors
@@ -72,9 +56,6 @@ type Mode =
   | 'scheduled'
   | 'edited'
   | 'prop'
-
-const TAG_LISTBOX_ID = 'filter-helper-tag-listbox'
-const tagOptionId = (tagId: string): string => `filter-helper-tag-option-${tagId}`
 
 export interface FilterHelperPopoverProps {
   /** Add a tag filter to the AST (token form `tag:#name`). */
@@ -102,17 +83,6 @@ export function FilterHelperPopover({
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('menu')
 
-  // Tag mode state.
-  const [tagQuery, setTagQuery] = useState('')
-  const [tagSuggestions, setTagSuggestions] = useState<TagCacheRow[]>([])
-  const [tagLoading, setTagLoading] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(-1)
-
-  // Latest-wins sequence guard: every fetch bumps the counter and
-  // only the most-recently-issued request is allowed to commit its result,
-  // so an out-of-order/superseded IPC reply is dropped.
-  const requestSeq = useRef(0)
-
   // Path mode state.
   const [pathInput, setPathInput] = useState('')
   const pathErrorId = useId()
@@ -124,9 +94,6 @@ export function FilterHelperPopover({
 
   function reset() {
     setMode('menu')
-    setTagQuery('')
-    setTagSuggestions([])
-    setActiveIndex(-1)
     setPathInput('')
   }
 
@@ -135,93 +102,9 @@ export function FilterHelperPopover({
     if (!next) reset()
   }
 
-  const runFetch = useCallback(
-    async (q: string) => {
-      const seq = ++requestSeq.current
-      setTagLoading(true)
-      try {
-        const spaceId = useSpaceStore.getState().currentSpaceId
-        const tags =
-          spaceId == null
-            ? []
-            : unwrap(
-                await commands.listTagsByPrefix(
-                  q,
-                  paginationLimit(20),
-                  requireActiveScope(spaceId),
-                ),
-              )
-        // Drop superseded responses.
-        if (seq !== requestSeq.current) return
-        setTagSuggestions(tags)
-        setActiveIndex(-1)
-      } catch (err) {
-        if (seq !== requestSeq.current) return
-        logger.warn('FilterHelperPopover', 'failed to search tags', { prefix: q }, err)
-        setTagSuggestions([])
-        setActiveIndex(-1)
-      } finally {
-        if (seq === requestSeq.current) setTagLoading(false)
-      }
-    },
-    [], // only stable refs (setters, module-level fns) are read.
-  )
-
-  const debouncedFetch = useDebouncedCallback((q: string) => {
-    void runFetch(q)
-  }, 150)
-
-  // Opening the tag category needs an immediate (un-debounced) prefill so the
-  // list is populated the moment the panel appears.
-  const openTagMode = useCallback(() => {
-    setMode('tag')
-    debouncedFetch.cancel()
-    void runFetch('')
-  }, [debouncedFetch, runFetch])
-
-  function handleTagQueryChange(v: string) {
-    setTagQuery(v)
-    setActiveIndex(-1)
-    // The listed tags, and any answer still on its way, are for the older text.
-    requestSeq.current++
-    setTagSuggestions([])
-    setTagLoading(true)
-    debouncedFetch.schedule(v)
-  }
-
   function handleTagSelect(tag: TagCacheRow) {
     onAddTag(tag.name)
     handleOpenChange(false)
-  }
-
-  function handleTagKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    switch (e.key) {
-      case 'ArrowDown': {
-        if (tagSuggestions.length === 0) return
-        e.preventDefault()
-        setActiveIndex((prev) => Math.min(prev + 1, tagSuggestions.length - 1))
-        break
-      }
-      case 'ArrowUp': {
-        if (tagSuggestions.length === 0) return
-        e.preventDefault()
-        setActiveIndex((prev) => Math.max(prev - 1, 0))
-        break
-      }
-      case 'Enter': {
-        const item = tagSuggestions[activeIndex]
-        if (activeIndex >= 0 && item) {
-          e.preventDefault()
-          handleTagSelect(item)
-        }
-        break
-      }
-      case 'Escape': {
-        e.preventDefault()
-        handleOpenChange(false)
-        break
-      }
-    }
   }
 
   function submitPathFilter() {
@@ -245,11 +128,6 @@ export function FilterHelperPopover({
     handleOpenChange(false)
   }
   const backToMenu = () => setMode('menu')
-
-  const activeDescendant =
-    activeIndex >= 0 && tagSuggestions[activeIndex]
-      ? tagOptionId(tagSuggestions[activeIndex].tag_id)
-      : undefined
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange} sheetTitle={t('search.addFilter')}>
@@ -278,7 +156,7 @@ export function FilterHelperPopover({
           <div data-testid="filter-helper-menu">
             {/* Plain buttons in the popover's dialog, not role="menu": a menu
                 promises arrow-key navigation (same model as AddFilterPopover). */}
-            <PopoverMenuItem onClick={openTagMode}>
+            <PopoverMenuItem onClick={() => setMode('tag')}>
               <span className="font-medium">{t('search.filterCategory.tag')}</span>
               <span className="text-xs text-muted-foreground">tag:#name</span>
             </PopoverMenuItem>
@@ -321,69 +199,7 @@ export function FilterHelperPopover({
         )}
         {mode === 'tag' && (
           <div data-testid="filter-helper-tag">
-            <Input
-              type="text"
-              value={tagQuery}
-              onChange={(e) => handleTagQueryChange(e.target.value)}
-              onKeyDown={handleTagKeyDown}
-              className="h-8"
-              placeholder={t('search.searchTags')}
-              aria-label={t('search.searchTags')}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the native comboboxes (<select>, <input list>) cannot drive this async, filtered listbox of tags
-              role="combobox"
-              // The input is the actual text-entry field, so it must stay in
-              // the tab order (`tabIndex={0}`); `interactive-supports-focus`
-              // can't infer focusability from the native <input> once an
-              // explicit `role` is present.
-              tabIndex={0}
-              aria-autocomplete="list"
-              // The `<ul role="listbox">` is always mounted in tag mode (it
-              // renders a loading row / "No tags found" row), so the combobox
-              // must report expanded even while suggestions are loading/empty.
-              aria-expanded
-              aria-controls={TAG_LISTBOX_ID}
-              {...(activeDescendant ? { 'aria-activedescendant': activeDescendant } : {})}
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- this combobox renders only after the user switches into tag mode inside the open filter popover; focusing it lets them type the tag query immediately (the listbox below is driven by this input via aria-activedescendant)
-              autoFocus
-            />
-            <ScrollArea className="mt-2 max-h-60" viewportClassName="[&>div]:!block">
-              <ul
-                id={TAG_LISTBOX_ID}
-                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role, jsx-a11y/prefer-tag-over-role -- `<ul role="listbox">` is the canonical WAI-ARIA listbox container for the combobox popup (mirrors VirtualizedResultListbox / SearchHistoryDropdown); keyboard activation flows through aria-activedescendant on the input, and <datalist>/<select> can't host the per-option <button> rows this widget uses.
-                role="listbox"
-                className="list-none m-0 p-0"
-                aria-label={t('search.filterHelper.tagResultsLabel')}
-              >
-                {tagLoading && (
-                  <li role="presentation" className="px-2 py-1 text-xs text-muted-foreground">
-                    …
-                  </li>
-                )}
-                {!tagLoading && tagSuggestions.length === 0 && (
-                  <li role="presentation" className="px-2 py-1 text-xs text-muted-foreground">
-                    {t('search.noTagsFound')}
-                  </li>
-                )}
-                {!tagLoading &&
-                  tagSuggestions.map((tag, idx) => (
-                    <li key={tag.tag_id} role="presentation">
-                      <button
-                        type="button"
-                        id={tagOptionId(tag.tag_id)}
-                        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- role="option" on the <button> row of the custom combobox listbox; the native <option> tag can't carry a clickable button with hover/focus styling
-                        role="option"
-                        aria-selected={idx === activeIndex}
-                        tabIndex={-1}
-                        onClick={() => handleTagSelect(tag)}
-                        className="w-full text-left px-2 py-1.5 rounded-sm hover:bg-accent focus-ring-visible text-sm coarse:min-h-(--touch-target) data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-                        data-active={idx === activeIndex}
-                      >
-                        #{tag.name}
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            </ScrollArea>
+            <TagSearchList onSelect={handleTagSelect} />
             <div className="mt-2 flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={() => setMode('menu')}>
                 {t('search.filterHelper.back')}

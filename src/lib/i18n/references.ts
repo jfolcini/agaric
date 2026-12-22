@@ -683,7 +683,6 @@ export const references: Record<string, string> = {
   // (keep it exactly as written: it matches the path: examples in the search help).
   'search.filterHelper.back': 'Back',
   'search.filterHelper.add': 'Add',
-  'search.filterHelper.tagResultsLabel': 'Tag suggestions',
   'search.filterHelper.pathPlaceholder': '2026-01-*',
 
   // Structural filter builder form strings.

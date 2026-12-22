@@ -344,7 +344,6 @@ export const references: Record<string, string> = {
   'search.noTagsFound': 'No se han encontrado etiquetas',
   'search.filterHelper.back': 'Atrás',
   'search.filterHelper.add': 'Añadir',
-  'search.filterHelper.tagResultsLabel': 'Sugerencias de etiquetas',
   'search.filterHelper.pathPlaceholder': '2026-01-*',
   'search.filterHelper.matchMode': 'Modo de coincidencia',
   'search.filterHelper.include': 'Incluir',

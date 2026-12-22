@@ -101,9 +101,8 @@ export function AddPropertyPopover({
   // suggestion at the same time.
   const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, defSearch))
 
-  const searchMatchesExistingDef = definitions.some(
-    (d) => foldForSearch(d.key) === foldForSearch(defSearch.trim()),
-  )
+  const typedKey = foldForSearch(defSearch.trim())
+  const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
@@ -161,6 +160,14 @@ export function AddPropertyPopover({
         onChange={(e) => {
           setDefSearch(e.target.value)
           setCreatingDef(false)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || typedKey === '') return
+          const match =
+            filteredDefs.find((d) => foldForSearch(d.key) === typedKey) ?? filteredDefs[0]
+          if (!match) return
+          e.preventDefault()
+          void handleAddFromDef(match)
         }}
         aria-label={t('pageProperty.searchLabel')}
         className="h-8"

@@ -157,7 +157,7 @@ test.describe('FilterHelperPopover +Filter (#1171 surface 3) @search', () => {
     // The tag listbox is an ARIA combobox/listbox; seed tags come from
     // list_tags_by_prefix. Applying #work routes through onAddTag and closes
     // the popover (FilterHelperPopover.tsx lines 173-176).
-    await tagForm.getByRole('option', { name: '#work' }).click()
+    await tagForm.getByRole('option', { name: 'work', exact: true }).click()
     await expect(page.getByTestId('filter-helper-tag')).toHaveCount(0)
 
     // The applied filter surfaces as a chip and is reflected in the query.

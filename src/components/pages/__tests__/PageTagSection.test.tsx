@@ -346,6 +346,52 @@ describe('PageTagSection interaction', () => {
     expect(onCreateTag).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['the first match', 'ork', 'T_HOME'],
+    ['the tag of exactly that name', 'Work', 'T_WORK'],
+  ])('Enter adds %s', async (_what, tagQuery, expected) => {
+    const onAddTag = vi.fn()
+    const onCreateTag = vi.fn()
+    const user = userEvent.setup()
+    const tags = [
+      { id: 'T_HOME', name: 'homework' },
+      { id: 'T_WORK', name: 'work' },
+    ]
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery={tagQuery}
+        availableTags={tags}
+        allTags={tags}
+        onAddTag={onAddTag}
+        onCreateTag={onCreateTag}
+      />,
+    )
+
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+
+    expect(onAddTag.mock.calls).toEqual([[expected]])
+    expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
+  it('Enter with nothing typed adds no tag', async () => {
+    const onAddTag = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery=""
+        availableTags={[TAG_1]}
+        allTags={[TAG_1]}
+        onAddTag={onAddTag}
+      />,
+    )
+    await user.type(screen.getByLabelText('Search tags'), '{Enter}')
+    expect(onAddTag).not.toHaveBeenCalled()
+  })
+
   it('calls onTagPickerChange when add tag button is clicked', async () => {
     const onTagPickerChange = vi.fn()
     const user = userEvent.setup()

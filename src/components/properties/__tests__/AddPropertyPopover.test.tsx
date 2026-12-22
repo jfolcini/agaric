@@ -63,6 +63,26 @@ beforeEach(() => {
 })
 
 describe('AddPropertyPopover', () => {
+  it.each([
+    ['the first match', 'ate', 'rate'],
+    ['the property of exactly that name', 'Date', 'date'],
+    ['nothing while nothing is typed', '', null],
+    ['nothing when nothing matches', 'zzz', null],
+  ])('Enter adds %s', async (_what, typed, expected) => {
+    const onAdd = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <AddPropertyPopover
+        definitions={[makeDef('rate'), makeDef('date')]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    await user.type(screen.getByLabelText(t('pageProperty.searchLabel')), `${typed}{Enter}`)
+    expect(onAdd.mock.calls.map(([def]) => def.key)).toEqual(expected === null ? [] : [expected])
+  })
+
   it('inherits the shared viewport cap in the phone sheet', () => {
     mockUsePhoneLayout.mockReturnValue(true)
     render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
