@@ -95,6 +95,25 @@ test.describe('Enter key with suggestion popup @editor', () => {
     ).toBeVisible()
   })
 
+  test('[[ picker: a longer query moves the highlight back to its best match', async ({ page }) => {
+    await focusBlock(page)
+    await openPagePicker(page)
+    const items = activeSuggestionList(page).getByTestId('suggestion-item')
+
+    await page.keyboard.type('Me', { delay: 30 })
+    await expect(items.filter({ hasText: 'Meeting Notes Template' })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(items.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.type('et', { delay: 30 })
+    await expect(items.first()).toHaveAttribute('aria-selected', 'true')
+    const best = (await items.first().textContent()) ?? ''
+    await page.keyboard.press('Enter')
+
+    await expect(
+      page.locator('[data-testid="block-editor"] [data-testid="block-link-chip"]').last(),
+    ).toHaveText(best)
+  })
+
   test('@ picker: Enter selects highlighted tag', async ({ page }) => {
     await focusBlock(page)
     await openTagPicker(page)

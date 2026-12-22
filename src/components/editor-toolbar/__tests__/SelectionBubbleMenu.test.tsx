@@ -726,6 +726,99 @@ describe('SelectionBubbleMenu', () => {
       expect(popoverAfter).toHaveAttribute('data-open', 'false')
     })
 
+    it('opens empty on plain text after it was dismissed on a link', () => {
+      const selection = { from: 3, to: 7 }
+      const editor = Object.assign(makeEditor() as object, {
+        state: { doc: { resolve: mockResolve, textBetween: mockTextBetween }, selection },
+      }) as never
+      mockTextBetween.mockImplementation(((from: number) =>
+        from === 3 ? 'plain' : 'the link') as never)
+      mockGetAttributes.mockReturnValue({ href: 'https://previous.example' })
+      mockGetMarkRange.mockReturnValue({ from: 20, to: 28 })
+      render(<SelectionBubbleMenu editor={editor} />)
+      act(() => {
+        mockEditorDom.dispatchEvent(new CustomEvent('open-link-popover'))
+      })
+      const popover = screen.getByTestId('link-edit-popover-mock')
+      expect(popover).toHaveAttribute('data-initial-url', 'https://previous.example')
+
+      // Pressed while open, the button closes the popover; the next press opens it here.
+      const button = screen.getByRole('button', { name: t('toolbar.link') })
+      fireEvent.pointerDown(button)
+      expect(popover.closest('[data-popover]')).toHaveAttribute('data-open', 'false')
+      mockGetMarkRange.mockReturnValue(undefined)
+      fireEvent.pointerDown(button)
+
+      expect(popover.closest('[data-popover]')).toHaveAttribute('data-open', 'true')
+      expect(popover).toHaveAttribute('data-is-editing', 'false')
+      expect(popover).toHaveAttribute('data-initial-url', '')
+      expect(popover).toHaveAttribute('data-initial-label', 'plain')
+      expect(popover).toHaveAttribute('data-saved-selection', JSON.stringify(selection))
+    })
+
+    it('opens from its button on a link with the link, all of it selected', () => {
+      mockEditorState.link = true
+      mockTextBetween.mockReturnValue('the link')
+      mockGetAttributes.mockReturnValue({ href: 'https://here.example' })
+      mockGetMarkRange.mockReturnValue({ from: 20, to: 28 })
+      const { rerender } = render(<SelectionBubbleMenu editor={makeEditor()} />)
+      fireEvent.pointerDown(screen.getByRole('button', { name: t('toolbar.link') }))
+      // Opening moves the focus, after which the editor can report no link at the caret.
+      mockEditorState.link = false
+      rerender(<SelectionBubbleMenu editor={makeEditor()} />)
+
+      const popover = screen.getByTestId('link-edit-popover-mock')
+      expect(popover).toHaveAttribute('data-is-editing', 'true')
+      expect(popover).toHaveAttribute('data-initial-url', 'https://here.example')
+      expect(popover).toHaveAttribute('data-initial-label', 'the link')
+      expect(popover).toHaveAttribute('data-saved-selection', JSON.stringify({ from: 20, to: 28 }))
+    })
+
+    it('Ctrl+K at a caret at the edge of a link opens it, saving no selection without one', () => {
+      mockTextBetween.mockReturnValue('the link')
+      mockGetMarkRange.mockReturnValue({ from: 20, to: 28 })
+      render(<SelectionBubbleMenu editor={makeEditor()} />)
+      const ctrlK = (at: number) =>
+        act(() => {
+          mockEditorDom.dispatchEvent(
+            new CustomEvent('open-link-popover', { detail: { from: at, to: at } }),
+          )
+        })
+      ctrlK(20)
+      const popover = screen.getByTestId('link-edit-popover-mock')
+      // The caret there carries no link mark, so the editor names no URL.
+      expect(popover).toHaveAttribute('data-initial-url', '')
+      expect(popover).toHaveAttribute('data-initial-label', 'the link')
+
+      mockGetMarkRange.mockReturnValue(undefined)
+      ctrlK(5)
+      expect(popover).toHaveAttribute('data-saved-selection', '')
+    })
+
+    it('Ctrl+K reads the editor it is given now', () => {
+      const { rerender } = render(<SelectionBubbleMenu editor={makeEditor()} />)
+      const dom = document.createElement('div')
+      const next = Object.assign(makeEditor() as object, {
+        view: { dom },
+        state: {
+          doc: { resolve: mockResolve, textBetween: () => 'next link' },
+          selection: { from: 2, to: 2 },
+        },
+        getAttributes: () => ({ href: 'https://next.example' }),
+      }) as never
+      mockGetMarkRange.mockReturnValue({ from: 1, to: 9 })
+      rerender(<SelectionBubbleMenu editor={next} />)
+
+      act(() => {
+        dom.dispatchEvent(new CustomEvent('open-link-popover'))
+      })
+
+      const popover = screen.getByTestId('link-edit-popover-mock')
+      expect(popover.closest('[data-popover]')).toHaveAttribute('data-open', 'true')
+      expect(popover).toHaveAttribute('data-initial-url', 'https://next.example')
+      expect(popover).toHaveAttribute('data-initial-label', 'next link')
+    })
+
     it('opens popover on Ctrl+K custom event from editor DOM', () => {
       render(<SelectionBubbleMenu editor={makeEditor()} />)
 

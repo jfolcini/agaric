@@ -133,6 +133,11 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAtt
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
+# picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
+frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
+frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
+frontend	src/editor/extensions/picker-plugin.ts	BooleanLiteral	8	1	return true
+frontend	src/editor/extensions/picker-plugin.ts	OptionalChaining	24	1	const match = items && matchItem?.(await items(text), text)
 # use-block-swipe-actions: every touchstart replaces the whole ref before a move or an end reads it, so its first value is never seen
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ObjectLiteral	37	1	const stateRef = useRef<SwipeState>({
 frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	1	closing: false,
@@ -140,3 +145,16 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# useSpaceMove: the asks only need a number each of their own, whichever way the counter runs
+frontend	src/hooks/useSpaceMove.ts	UpdateOperator	52	1	ask({ request, losses, changed: ack !== null, ask: ++asks })
+frontend	src/hooks/useSpaceMove.ts	UpdateOperator	57	1	setConfirmation({ request, losses, changed: false, ask: ++asks })
+# SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
+frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
+# PageHeader: an element's textContent is never null; the `??` only satisfies its type
+frontend	src/components/pages/PageHeader.tsx	StringLiteral	42	1	typeTitle(e.currentTarget.textContent ?? '')
+# BlockPropertyEditor: a layout effect fills the ref before any save can read its first value
+frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const openRef = useRef({ editingProp, editingKey })
+# attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.
+rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
+rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {

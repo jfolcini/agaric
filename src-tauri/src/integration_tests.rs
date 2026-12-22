@@ -671,7 +671,7 @@ async fn recovery_unflushed_draft_with_prior_edit_includes_prev_edit() {
     // typed AFTER the create+edit history, so `save_draft` captures the
     // post-edit op-log high-water as the anchor; both prior ops are the
     // draft's baseline (seq <= anchor) and neither supersedes it.
-    draft::save_draft(&pool, DEV, block.id.as_str(), "version 3 from draft")
+    draft::save_draft(&pool, DEV, block.id.as_str(), "version 3 from draft", None)
         .await
         .unwrap();
 
