@@ -50,6 +50,8 @@ export const block: Record<string, string> = {
   'block.priorityTip': 'Prioridade {{level}} (clique para alternar)',
   'block.dueDate': 'Vence em {{date}}',
   'block.scheduledDate': 'Agendada para {{date}}',
+  'block.daysAgo_one': 'há {{count}}d',
+  'block.daysAgo_other': 'há {{count}}d',
   'block.repeats': 'Repete {{value}}',
   'block.breadcrumb': 'Trilha de navegação do bloco',
   'block.zoomToRoot': 'Ir para a raiz',

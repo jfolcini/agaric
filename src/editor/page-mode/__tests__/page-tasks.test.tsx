@@ -251,6 +251,39 @@ describe('the metadata row', () => {
     return tasks
   }
 
+  it("on today's page a chip for today shows in the caret's block alone (#7590)", async () => {
+    const tasks = new FakeTasks()
+    tasks.restingDay = '2026-11-25'
+    tasks.setBlock(A, { due_date: '2026-11-25' })
+    tasks.setBlock(B, { due_date: '2026-11-25', scheduled_date: '2026-11-24' })
+    const { container, editor } = mount(
+      [
+        [A, 0, 'pay rent'],
+        [B, 0, 'call'],
+        [C, 0, 'plain'],
+      ],
+      tasks,
+    )
+    // No row at all where today was all it held; B's other date stays.
+    expect(blockEl(container, A).querySelector(ROW)).toBeNull()
+    expect(await findIn(blockEl(container, B), '.scheduled-chip')).toBeInstanceOf(HTMLElement)
+    expect(blockEl(container, B).querySelector('.due-date-chip')).toBeNull()
+
+    act(() => void editor.commands.focus(posIn(editor, 0, 0)))
+    expect(await findIn(blockEl(container, A), '.due-date-chip')).toBeInstanceOf(HTMLElement)
+    expect(blockEl(container, B).querySelector('.due-date-chip')).toBeNull()
+
+    act(() => void editor.commands.setTextSelection(posIn(editor, 2, 0)))
+    expect(blockEl(container, A).querySelector(ROW)).toBeNull()
+
+    // Past midnight the page is yesterday's.
+    act(() => {
+      tasks.restingDay = null
+      tasks.changed()
+    })
+    expect(await findIn(blockEl(container, A), '.due-date-chip')).toBeInstanceOf(HTMLElement)
+  })
+
   it('draws the badge, the date chips, the repeat rule and the property chips under the text, with no a11y violations', async () => {
     const { container } = mount(
       [

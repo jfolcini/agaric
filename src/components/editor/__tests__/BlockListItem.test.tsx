@@ -19,7 +19,7 @@
  *  9. Applies contentClassName and breadcrumbClassName
  * 10. Applies data-testid via testId prop
  * 11. Uses custom contentMaxLength and emptyContentFallback
- * 12. Uses custom breadcrumbArrow
+ * 12. Names the page with nothing before it
  * 13. Shows fallback for null/empty content
  * 14. A11y: li has tabIndex=0 for keyboard navigation
  * 15. A11y audit passes (axe)
@@ -405,22 +405,17 @@ describe('BlockListItem', () => {
     expect(screen.getByText('(no content)')).toBeInTheDocument()
   })
 
-  // 12. Uses custom breadcrumbArrow
-  it('uses custom breadcrumbArrow', () => {
+  // 12. The page's name stands alone
+  it('names the page with nothing before it', () => {
     render(
       <ul>
         <BlockListItem
-          {...defaultProps({
-            pageId: 'P1',
-            pageTitle: 'Arrow Page',
-            breadcrumbArrow: '>>',
-            breadcrumbAsLink: false,
-          })}
+          {...defaultProps({ pageId: 'P1', pageTitle: 'Arrow Page', breadcrumbAsLink: false })}
         />
       </ul>,
     )
 
-    expect(screen.getByText(/>> Arrow Page/)).toBeInTheDocument()
+    expect(screen.getByText('Arrow Page', { exact: true })).toBeInTheDocument()
   })
 
   // 13. Shows fallback for null/empty content
@@ -1029,7 +1024,6 @@ describe('BlockListItem — one task row (#7040)', () => {
             priority: '1',
             dueDate: '2099-08-09',
             scheduledDate: '2099-08-01',
-            note: '(3d overdue)',
             pageId: 'PAGE1',
             pageTitle: 'My Page',
             ...overrides,
@@ -1039,7 +1033,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     )
   }
 
-  it('reads checkbox, title, priority, due, scheduled, note, then source page', () => {
+  it('reads checkbox, title, priority, due, scheduled, then source page', () => {
     const { container } = renderTask()
     const row = container.querySelector('li') as HTMLElement
     const parts = [
@@ -1048,7 +1042,6 @@ describe('BlockListItem — one task row (#7040)', () => {
       screen.getByText('P1'),
       row.querySelector('[data-date-kind="due"]') as HTMLElement,
       row.querySelector('[data-date-kind="scheduled"]') as HTMLElement,
-      screen.getByText('(3d overdue)'),
       screen.getByTestId('page-link-PAGE1'),
     ]
     for (const [i, part] of parts.entries()) {
@@ -1075,7 +1068,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     ).toHaveAttribute('data-date-kind', 'scheduled')
   })
 
-  it('draws no chip for a date, a priority or a note the task does not have', () => {
+  it('draws no chip for a date or a priority the task does not have', () => {
     const { container } = render(
       <ul>
         <BlockListItem
@@ -1086,7 +1079,24 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(screen.getByTestId('task-marker')).toBeInTheDocument()
     expect(container.querySelector('[data-date-kind]')).toBeNull()
     expect(container.querySelector('[data-variant="priority"]')).toBeNull()
-    expect(screen.queryByText('(3d overdue)')).not.toBeInTheDocument()
+  })
+
+  it('leaves out the chip its heading says, and offers the calendar in its place (#7590)', async () => {
+    const { container } = renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
+    expect(container.querySelector('[data-date-kind="due"]')).toBeNull()
+    expect(container.querySelector('[data-date-kind="scheduled"]')).toBeInTheDocument()
+    const calendar = screen.getByTestId('reschedule-btn')
+    expect(calendar).not.toHaveClass('not-coarse:hidden')
+    await userEvent.setup().click(calendar)
+    // On the date left out, which a pick replaces.
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+  })
+
+  it('a due date still shown keeps the calendar for touch: it would move the due date', () => {
+    const { container } = renderTask({ scheduledDate: '2099-08-01', headingDate: '2099-08-01' })
+    expect(container.querySelector('[data-date-kind="scheduled"]')).toBeNull()
+    expect(container.querySelector('[data-date-kind="due"]')).toBeInTheDocument()
+    expect(screen.getByTestId('reschedule-btn')).toHaveClass('not-coarse:hidden')
   })
 
   it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {
@@ -1107,7 +1117,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     const due = container.querySelector('[data-date-kind="due"]')
     const scheduled = container.querySelector('[data-date-kind="scheduled"]')
     for (const control of [due, scheduled, screen.getByTestId('reschedule-btn')]) {
-      expect(control).toHaveClass('max-sm:touch-hit-below')
+      expect(control).toHaveClass('two-line:touch-hit-below')
     }
     expect(due).toHaveClass('agenda-results-due')
     expect(scheduled).not.toHaveClass('agenda-results-due')

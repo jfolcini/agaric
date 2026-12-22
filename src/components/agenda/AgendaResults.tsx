@@ -417,7 +417,6 @@ export function AgendaResults({
         dependencyBlockId={block.id}
         pageId={block.page_id}
         pageTitle={pageTitles.get(block.page_id ?? '') ?? t('agenda.untitled')}
-        breadcrumbArrow={t('agenda.breadcrumbArrow')}
         className="agenda-results-item hover:bg-accent/50 active:bg-accent/70"
         contentClassName="agenda-results-text"
         breadcrumbClassName="agenda-results-breadcrumb"

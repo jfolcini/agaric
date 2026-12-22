@@ -2,14 +2,14 @@
  * Tests for DateChip, the one drawing of a due or a scheduled date.
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { DateChip } from '@/components/common/DateChip'
 import { formatCompactDate, formatDate, getTodayString } from '@/lib/date-utils'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 
 function dayFromToday(offset: number): string {
   const d = new Date(`${getTodayString()}T00:00:00`)
@@ -22,6 +22,74 @@ function chipOf(container: HTMLElement): HTMLElement {
   if (!chip) throw new Error('no date chip rendered')
   return chip
 }
+
+describe('DateChip — the words near today (#7590)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    // A Wednesday.
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    await i18n.changeLanguage('en')
+  })
+
+  const DAYS = ['11-16', '11-23', '11-24', '11-25', '11-26', '11-27', '12-01', '12-02'] as const
+
+  it.each([
+    ['en', ['9d ago', '2d ago', 'Yesterday', 'Today', 'Tomorrow', 'Friday', 'Tuesday', 'Dec 2']],
+    [
+      'de',
+      ['Vor 9 Tagen', 'Vor 2 Tagen', 'Gestern', 'Heute', 'Morgen', 'Freitag', 'Dienstag', 'Dez 2'],
+    ],
+  ])('says each day at the boundaries (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    for (const kind of ['due', 'scheduled'] as const) {
+      const words = DAYS.map((day) => {
+        const { container, unmount } = render(<DateChip kind={kind} date={`2026-${day}`} />)
+        const text = container.querySelector('time')?.textContent
+        unmount()
+        return text
+      })
+      expect(words, kind).toEqual(expected)
+    }
+  })
+
+  it("a closed task's passed date is its day, not how late it is", () => {
+    const { container, rerender } = render(<DateChip kind="due" closed date="2026-11-16" />)
+    expect(container.querySelector('time')).toHaveTextContent('Nov 16')
+    rerender(<DateChip kind="scheduled" closed date="2026-11-16" />)
+    expect(container.querySelector('time')).toHaveTextContent('Nov 16')
+  })
+
+  it('moves on at midnight, its colour with its words', () => {
+    vi.setSystemTime(new Date('2026-11-25T23:59:30'))
+    const { container } = render(<DateChip kind="due" date="2026-11-25" />)
+    expect(container.querySelector('time')).toHaveTextContent('Today')
+    act(() => vi.advanceTimersByTime(60_000))
+    expect(container.querySelector('time')).toHaveTextContent('Yesterday')
+    expect(chipOf(container)).toHaveClass('bg-alert-error')
+  })
+
+  it.each([
+    ['2026-11-16', '9d ago, Due Monday, November 16, 2026'],
+    ['2026-11-25', 'Today, Due Wednesday, November 25, 2026'],
+    // The date says the weekday itself.
+    ['2026-11-27', 'Due Friday, November 27, 2026'],
+    ['2026-12-02', 'Dec 2, Due Wednesday, December 2, 2026'],
+  ])('its name opens with what it shows and holds the full date (%s)', (date, name) => {
+    render(<DateChip kind="due" date={date} onClick={() => undefined} />)
+    expect(screen.getByRole('button')).toHaveAccessibleName(name)
+  })
+
+  it('shows the full date in a tooltip', async () => {
+    vi.useRealTimers()
+    render(<DateChip kind="scheduled" date="2099-06-16" onClick={() => undefined} />)
+    await userEvent.setup().hover(screen.getByRole('button'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Scheduled Tuesday, June 16, 2099')
+  })
+})
 
 describe('DateChip', () => {
   it('a due date carries the flag, a scheduled date the calendar clock', () => {

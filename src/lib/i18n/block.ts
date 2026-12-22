@@ -103,10 +103,14 @@ export const block: Record<string, string> = {
   'block.priorityTip': 'Priority {{level}} (click to cycle)',
 
   // Translators: Chips on a block: tooltip and screen-reader label of the due-date (deadline) and
-  // scheduled-date (planned start) chips, {{date}} = a short date like "Jun 17"; screen-reader
-  // label of the repeat chip, {{value}} = a repeat rule from the repeat.* strings, e.g. "weekly".
+  // scheduled-date (planned start) chips, {{date}} = a full date like "Friday, June 17, 2026";
+  // how many days late an open task is, on the chip in place of its date ("d" = days, very
+  // short); screen-reader label of the repeat chip, {{value}} = a repeat rule from the repeat.*
+  // strings, e.g. "weekly".
   'block.dueDate': 'Due {{date}}',
   'block.scheduledDate': 'Scheduled {{date}}',
+  'block.daysAgo_one': '{{count}}d ago',
+  'block.daysAgo_other': '{{count}}d ago',
   'block.repeats': 'Repeats {{value}}',
 
   // Translators: Zooming into a block shows only it and its children, under a breadcrumb trail

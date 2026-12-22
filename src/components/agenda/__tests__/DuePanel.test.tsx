@@ -1450,8 +1450,20 @@ describe('DuePanel', () => {
         'Later',
         'No date',
       ])
-      expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
       expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('says how late a task is once, and leaves today out of the rows under Today (#7590)', async () => {
+      render(<DuePanel date={TODAY} />)
+
+      const chips = (await findRows(6)).map((row) =>
+        [...row.querySelectorAll('time')].map((time) => time.textContent),
+      )
+      expect(chips).toEqual([['3d ago'], [], [], ['Friday'], ['Dec 31'], []])
+      expect(screen.queryByText(/overdue\)|ago\)/)).not.toBeInTheDocument()
+
+      await userEvent.setup().click(screen.getByRole('tab', { name: /^Today/ }))
+      for (const row of await findRows(2)) expect(row.querySelector('time')).toBeNull()
     })
 
     it('a tab lists its own tasks alone, with no heading', async () => {
@@ -1504,8 +1516,8 @@ describe('DuePanel', () => {
         'No date 1',
       ])
       expect(screen.queryByText('Task for today')).not.toBeInTheDocument()
-      // A row's age still counts from the real today (the 25th), not the page's date.
-      expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
+      // A row's age counts from the real today (the 25th), not the page's date.
+      expect(screen.getByText('3d ago')).toBeInTheDocument()
     })
 
     it('is not shown on a coming day when every open task is on a day before it', async () => {

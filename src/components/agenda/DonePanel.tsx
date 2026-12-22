@@ -378,7 +378,6 @@ export function DonePanel({
                         ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
                         : ''
                     }
-                    breadcrumbArrow={t('donePanel.breadcrumbArrow')}
                     breadcrumbAsLink={false}
                     className={cn(
                       'done-panel-item hover:bg-muted/50 active:bg-muted/70',

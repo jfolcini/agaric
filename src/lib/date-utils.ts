@@ -74,6 +74,13 @@ export function formatDateDisplay(d: Date): string {
   }).format(d)
 }
 
+/** A day in full, its weekday first: "Wednesday, November 25, 2026". */
+export function formatFullDate(date: Date): string {
+  return dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    date,
+  )
+}
+
 /** Some languages write weekdays, months and "today" in lower case; a title or a label opens with a capital. */
 export function capitalized(text: string): string {
   return text.charAt(0).toLocaleUpperCase(getAppLocaleTag()) + text.slice(1)

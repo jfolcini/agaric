@@ -60,6 +60,7 @@ import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { FileCode } from 'lucide-react'
 import type React from 'react'
 import {
+  use,
   lazy,
   Suspense,
   useEffect,
@@ -87,6 +88,7 @@ import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -500,11 +502,17 @@ function PageModeDocument({
   // redraws the rows that show them.
   const refCounts = useBlockRefCounts(pageId)
   const refCountsRef = useRef(refCounts)
-  const [refCountListeners] = useState(() => new Set<() => void>())
+  const [rowListeners] = useState(() => new Set<() => void>())
   useEffect(() => {
     refCountsRef.current = refCounts
-    for (const listener of refCountListeners) listener()
-  }, [refCounts, refCountListeners])
+    for (const listener of rowListeners) listener()
+  }, [refCounts, rowListeners])
+  const restingDay = use(RestingDayContext)
+  const restingDayRef = useRef(restingDay)
+  useEffect(() => {
+    restingDayRef.current = restingDay
+    for (const listener of rowListeners) listener()
+  }, [restingDay, rowListeners])
   const onOpenReferencesRef = useRef(onOpenReferences)
   useEffect(() => {
     onOpenReferencesRef.current = onOpenReferences
@@ -604,13 +612,14 @@ function PageModeDocument({
         propertiesOf: (id: string) => properties.of(id),
         attachmentsOf: (id: string) => attachments.of(id),
         refCountOf: (id: string) => refCountsRef.current[id] ?? 0,
+        restingDayOf: () => restingDayRef.current,
         subscribe: (listener: () => void) => {
-          refCountListeners.add(listener)
+          rowListeners.add(listener)
           const unsubscribes = [
             pageStore.subscribe(listener),
             properties.subscribe(listener),
             attachments.subscribe(listener),
-            () => refCountListeners.delete(listener),
+            () => rowListeners.delete(listener),
           ]
           return () => {
             for (const unsubscribe of unsubscribes) unsubscribe()

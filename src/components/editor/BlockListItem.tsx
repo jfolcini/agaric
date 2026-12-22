@@ -176,7 +176,6 @@ interface RowMetadataProps {
   scheduledDate: string | null | undefined
   onDateChanged: (() => void) | undefined
   dependencyBlockId: string | undefined
-  note: string | undefined
 }
 
 /** The chips after the title, in a block's own order: priority, due, scheduled. */
@@ -189,7 +188,6 @@ function RowMetadataInner({
   scheduledDate,
   onDateChanged,
   dependencyBlockId,
-  note,
 }: RowMetadataProps): React.ReactElement {
   const closed = isClosedTaskState(taskState)
   return (
@@ -224,8 +222,6 @@ function RowMetadataInner({
           onDateChanged={onDateChanged}
         />
       )}
-
-      {note !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
 
       {dependencyBlockId && <DependencyIndicator blockId={dependencyBlockId} />}
     </>
@@ -326,8 +322,11 @@ export interface BlockListItemProps {
   dueDateBlockId?: string | null
   /** Callback fired after an inline date editor or the calendar saves. */
   onDateChanged?: () => void
-  /** Plain text after the chips, e.g. how long a task has been overdue. */
-  note?: string
+  /**
+   * The day the row's heading names: a chip for it is not drawn, and the
+   * calendar button stands in for it.
+   */
+  headingDate?: string
   /** When `true`, renders a leading `CheckCircle2` icon (DonePanel). */
   showCompletedIcon?: boolean
   /** Extra classes for the completion icon. */
@@ -339,8 +338,6 @@ export interface BlockListItemProps {
   pageId?: string | null
   /** Page title shown in breadcrumb. */
   pageTitle?: string
-  /** Arrow text before page title (e.g. "→"). Default "→". */
-  breadcrumbArrow?: string
   /** Render breadcrumb title as a PageLink (true) or plain text (false). Default true. */
   breadcrumbAsLink?: boolean
   /** Click handler for the list item. */
@@ -391,13 +388,12 @@ function BlockListItemInner({
   scheduledDate,
   dueDateBlockId,
   onDateChanged,
-  note,
+  headingDate,
   showCompletedIcon,
   completedIconClassName,
   dependencyBlockId,
   pageId,
   pageTitle = '',
-  breadcrumbArrow = '→',
   breadcrumbAsLink = true,
   onClick,
   onKeyDown,
@@ -456,7 +452,9 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  const undatedTask = !!taskState && !dueDate && !scheduledDate
+  // The date `reschedule` replaces: with no chip of its own, the calendar edits it.
+  const calendarDate = dueDate || scheduledDate
+  const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
     const dateStr = formatDate(date)
@@ -563,17 +561,16 @@ function BlockListItemInner({
         taskState={taskState}
         priority={priority}
         priorityBadgeClassName={priorityBadgeClassName}
-        dueDate={dueDate}
-        scheduledDate={scheduledDate}
+        dueDate={dueDate === headingDate ? null : dueDate}
+        scheduledDate={scheduledDate === headingDate ? null : scheduledDate}
         onDateChanged={onDateChanged}
         dependencyBlockId={dependencyBlockId}
-        note={note}
       />
 
-      {/* Reschedule button: on touch for every row that drags with a mouse; on an
-          undated task, which has no chip to edit, for a mouse and the Agenda too.
+      {/* Reschedule button: on touch for every row that drags with a mouse; on a
+          task with no chip to edit, for a mouse and the Agenda too.
           Before the page name, so a hidden one leaves the names aligned. */}
-      {rowBlockId && (blockId || undatedTask) && (
+      {rowBlockId && (blockId || calendarOnly) && (
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
           <PopoverTrigger asChild>
             <button
@@ -582,7 +579,7 @@ function BlockListItemInner({
               // made every row two targets tall.
               className={cn(
                 'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
-                undatedTask ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
+                calendarOnly ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
@@ -608,7 +605,7 @@ function BlockListItemInner({
               }}
             >
               <RescheduleCalendar
-                date={dueDate || scheduledDate}
+                date={calendarDate}
                 onSelect={(date) => void handleDateSelect(rowBlockId, date)}
               />
             </PopoverContent>
@@ -628,7 +625,6 @@ function BlockListItemInner({
             breadcrumbClassName,
           )}
         >
-          {breadcrumbArrow}{' '}
           {breadcrumbAsLink ? (
             <PageLink pageId={pageId} title={pageTitle} />
           ) : (

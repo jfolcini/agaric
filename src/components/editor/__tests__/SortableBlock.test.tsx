@@ -320,8 +320,10 @@ import userEvent from '@testing-library/user-event'
 
 import { TestBlockActionsOverride } from '@/components/__tests__/_test-utils/TestBlockActionsOverride'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { unresolvedBlockLabel } from '@/lib/block-title'
+import { getTodayString } from '@/lib/date-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -2387,6 +2389,34 @@ describe('SortableBlock due date chip', () => {
 
     expect(container.querySelector('.due-date-chip')).toBeInTheDocument()
     expect(screen.getByTestId('flag-icon')).toBeInTheDocument()
+  })
+
+  it("on today's page today's chips show only while the block is edited (#7590)", () => {
+    const today = getTodayString()
+    const block = (isFocused: boolean, day: string | null = today) => (
+      <RestingDayContext value={day}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content="hello"
+          isFocused={isFocused}
+          rovingEditor={makeRovingEditor()}
+          dueDate={today}
+          scheduledDate={today}
+        />
+      </RestingDayContext>
+    )
+    const { container, rerender } = render(block(false))
+    // Nor a row for them, which would leave a gap under the text.
+    expect(container.querySelector('.block-metadata-row')).toBeNull()
+
+    rerender(block(true))
+    expect(container.querySelector('.due-date-chip')).toHaveTextContent('Today')
+    expect(container.querySelector('.scheduled-chip')).toHaveTextContent('Today')
+
+    // Another day's page.
+    rerender(block(false, null))
+    expect(container.querySelector('.due-date-chip')).toHaveTextContent('Today')
+    expect(container.querySelector('.scheduled-chip')).toHaveTextContent('Today')
   })
 
   it('formats current-year date as "Mon DD" (no year)', () => {
