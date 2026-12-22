@@ -98,7 +98,9 @@ export function PeerListItem({
     if (trimmed === '') return null
     // An IP address, v6 in brackets: sync dials no hostname, and the backend
     // refuses one.
-    const match = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-fA-F:.%\w]+\]):(\d{1,5})$/.exec(trimmed)
+    const match = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-fA-F:.]+(?:%\w+)?\]):(\d{1,5})$/.exec(
+      trimmed,
+    )
     if (!match) return 'format'
     const port = Number.parseInt(match[1] ?? '', 10)
     if (Number.isNaN(port) || port < 1 || port > 65535) return 'port'

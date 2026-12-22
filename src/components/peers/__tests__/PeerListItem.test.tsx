@@ -517,7 +517,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      for (const valid of ['192.168.1.100:5000', '[[fe80::1]:5000']) {
+      for (const valid of ['192.168.1.100:5000', '[[fe80::1]:5000', '[[fe80::1%eth0]:5000']) {
         await user.clear(input)
         await user.type(input, valid)
 
