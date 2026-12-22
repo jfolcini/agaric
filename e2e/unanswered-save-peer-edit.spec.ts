@@ -11,6 +11,7 @@ import {
   reopenPage,
   selectEditorRange,
   test,
+  typeSlashCommand,
   waitForBoot,
 } from './helpers'
 
@@ -32,7 +33,8 @@ type Outcome = 'stored' | 'failed'
 
 /**
  * Hold the answer of the first edit of `BLOCK` whose text ends in `!`, stored or failed,
- * until `answer`; `sent` resolves once the backend has dealt with it.
+ * until `answer`; `sent` resolves once the backend has dealt with it. `later` are the texts
+ * of the block's edits stored since.
  */
 async function holdFirstSave(page: Page, outcome: Outcome) {
   await page.evaluate(
@@ -40,19 +42,21 @@ async function holdFirstSave(page: Page, outcome: Outcome) {
       type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
       const w = window as unknown as {
         __TAURI_INTERNALS__: { invoke: Invoke }
-        __firstSave: { sent: boolean; answer: () => void }
+        __firstSave: { sent: boolean; later: string[]; answer: () => void }
       }
       const original = w.__TAURI_INTERNALS__.invoke
       let answer: () => void = () => undefined
       const answered = new Promise<void>((resolve) => {
         answer = resolve
       })
-      w.__firstSave = { sent: false, answer }
+      w.__firstSave = { sent: false, later: [], answer }
       let first = true
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
         const { blockId, toText } = (args ?? {}) as { blockId?: string; toText?: string }
         if (!first || cmd !== 'edit_block' || blockId !== id || !toText?.endsWith('!')) {
-          return original(cmd, args, options)
+          const response = await original(cmd, args, options)
+          if (cmd === 'edit_block' && blockId === id && toText) w.__firstSave.later.push(toText)
+          return response
         }
         first = false
         const stored = fails ? null : await original(cmd, args, options)
@@ -65,7 +69,7 @@ async function holdFirstSave(page: Page, outcome: Outcome) {
     { id: BLOCK, fails: outcome === 'failed' },
   )
   interface Held {
-    __firstSave: { sent: boolean; answer: () => void }
+    __firstSave: { sent: boolean; later: string[]; answer: () => void }
   }
   return {
     sent: () =>
@@ -73,6 +77,7 @@ async function holdFirstSave(page: Page, outcome: Outcome) {
         .poll(() => page.evaluate(() => (window as unknown as Held).__firstSave.sent))
         .toBe(true),
     answer: () => page.evaluate(() => (window as unknown as Held).__firstSave.answer()),
+    later: () => page.evaluate(() => (window as unknown as Held).__firstSave.later),
   }
 }
 
@@ -191,6 +196,25 @@ test.describe('a save sent under an unanswered one keeps a peer’s edit (#7625)
     await expect(page.locator(`li[data-block-id="${BLOCK}"]`)).toContainText(
       /^Peer: Use the .* tips\.!\?$/,
     )
+  })
+
+  test('a slash command after two saves has the last word', async ({ page }) => {
+    const save = await firstSaveUnanswered(page, 'stored')
+
+    await page.clock.install()
+    await page.keyboard.type(' two')
+    const list = await typeSlashCommand(page, 'heading')
+    const heading = list.getByTestId('suggestion-item').filter({ hasText: 'Heading 1' })
+    await expect(heading).toBeVisible()
+    // Past the idle commit, which waits for the first save.
+    await page.clock.runFor(1000)
+    await heading.click()
+    await expect(page.getByTestId('block-editor').locator('h1')).toBeVisible()
+    await save.answer()
+
+    await expect.poll(() => save.later()).toContain(`${text}! two /heading`)
+    // Before the block is left: leaving it saves the editor's text once more.
+    await expect.poll(() => storedContent(page, BLOCK)).toBe(`# ${text}! two `)
   })
 
   test('a peer’s edit that lands between the two saves', async ({ page }) => {

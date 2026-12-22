@@ -12,7 +12,9 @@ The page store sends the saves of one block one at a time. A save made while ano
 
 - A save with none ahead still goes out in the caller's tick.
 - An edit that fails puts back what the save before it left, and only if no newer save of the block is waiting.
-- A delete waits for the saves queued on the page, since a queued one would find its block gone.
+- A delete waits for the unanswered saves of the blocks it removes, since a queued one would find its block gone.
+- A slash command or *Turn into* writes its text through the same queue (`sendText`), so it has the last word over the saves before it.
+- A split, merge or delete that waits for a save is on screen before its command goes out. A create or move made meanwhile counts its slot with that change done, so it goes out after it (`inTurn`).
 - A split or merge gives its answer before it reloads the page: the reload waits for the edits queued behind it, and they wait for that answer.
 
 **Checked and left alone**
@@ -21,10 +23,17 @@ The page store sends the saves of one block one at a time. A save made while ano
 - Leaving the page: the queued save still goes out, covered by the spec.
 - Closing the window, from reading the code only: a queued save that has not gone out is lost unless a draft row holds it. The app does not wait for running commands when it exits, so before this change a second save waiting for a busy database was lost the same way. What is new is the short gap between the first answer and the second send.
 - Page mode has its own save queue and never sends two at once.
-- Writes that never carried a base (slash commands, *Turn into*, a typed marker folded on blur) still carry none.
+- Writes that never carried a base (slash commands, *Turn into*, a typed marker folded on blur) still carry none, so they still overwrite a peer's edit.
 
 **Tests**
 
-- `e2e/unanswered-save-peer-edit.spec.ts`, on the bridge: leaving the block, one more key and then leaving, Enter in the block, and the next block merged into it, each with the first save stored and failed; one more key and then leaving the page; and a peer's edit between the two saves. All ten were red with the reducer of `main`, on the peer's text missing. With the fix: 30 of 30 over three rounds.
-- `src/stores/__tests__/page-blocks.save-queue.test.ts`: the same pairs in the store, three edits in a row, failures and what they put back, deletes, and the reload after a failed split or merge.
-- Mutants on the changed lines of `page-blocks-reducers.ts`: 9 of 68 survived the first run. Five were in guards that did nothing and one in a fallback that did nothing, all removed; three were missing tests, added. Second run: none of 56 survived.
+- `e2e/unanswered-save-peer-edit.spec.ts`, on the bridge: leaving the block, one more key and then leaving, Enter in the block, and the next block merged into it, each with the first save stored and failed; one more key and then leaving the page; and a peer's edit between the two saves. All ten were red with the reducer of `main`, on the peer's text missing. An eleventh, a slash command after two saves, covers a fault of this branch's first version (below). With the fix: 33 of 33 over three rounds.
+- `src/stores/__tests__/page-blocks.save-queue.test.ts`: the same pairs in the store, three edits in a row, failures and what they put back, commands, the order of creates and moves against waiting splits, merges and deletes, and the reload after a failed split or merge.
+- Mutants on the changed lines of `page-blocks-reducers.ts` and `page-blocks-optimistic.ts`: 4 of 103 are left, after tests were added and idle guards removed. Two need a command on a block the store does not hold; two only add a tick before a move of several blocks.
+
+**Review**
+
+The independent review found two faults in the first version, both fixed here:
+
+- A slash command wrote past the queue. With two saves before it, the second went out after it and was replayed on top: `# … two  two /heading` was stored. The bridge case was red on that version in 5 of 6 runs; the store test is red every time.
+- A delete waited for the saves of every block on the page, so a create further down overtook it and was stored in the wrong place. The review's narrower wait left a delete of the block being saved, and a split, open; `inTurn` covers those and the merge, which was wrong on `main` too. Eleven of the sixteen order tests were red on the first version.

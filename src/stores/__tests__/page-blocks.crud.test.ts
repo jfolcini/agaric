@@ -1210,7 +1210,7 @@ describe('PageBlockStore', () => {
 
       createAnswer.resolve()
       await Promise.all([created, below, edited])
-      expect(commandsSent()).toEqual(['create_block', 'create_block', 'edit_block'])
+      expect(commandsSent().toSorted()).toEqual(['create_block', 'create_block', 'edit_block'])
       expect(store.getState().blocks.map((b) => [b.id, b.content])).toEqual([
         ['A', 'Test block'],
         ['NEW', 'typed'],

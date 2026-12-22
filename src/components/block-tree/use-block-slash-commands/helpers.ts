@@ -79,11 +79,9 @@ export async function applyContentEdit(
   const recorded = holdUndo(ctx.rootParentId)
   // Out of the turn that picked the command: the editor's own transaction is still running in it.
   await Promise.resolve()
-  setStoredContent(ctx, newContent)
   ctx.rovingEditor.mount(ctx.blockId, newContent)
   try {
-    const release = ctx.pageStore.getState().holdLoads()
-    const resp = unwrap(await commands.editBlock(ctx.blockId, newContent, null).finally(release))
+    const resp = await ctx.pageStore.getState().sendText(ctx.blockId, newContent)
     // Heading/callout/numbered-list/divider slash commands
     // must clear the redo stack just like every other content-edit
     // mutation in `pageStore.edit()`. Pre-fix this was missing, so a

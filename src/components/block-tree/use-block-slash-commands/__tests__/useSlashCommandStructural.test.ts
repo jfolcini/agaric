@@ -435,9 +435,9 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     await vi.waitFor(() => expect(written).toEqual(['## hello']))
     // The editor already holds the command's text, so the keystroke's commit carries it.
     expect(mount).toHaveBeenLastCalledWith('BLOCK_1', '## hello')
-    await pageStore.getState().edit('BLOCK_1', '## hello!')
+    const typed = pageStore.getState().edit('BLOCK_1', '## hello!')
     answer()
-    await running
+    await Promise.all([running, typed])
 
     expect(written).toEqual(['## hello', '## hello!'])
     expect(mount).toHaveBeenCalledTimes(1)

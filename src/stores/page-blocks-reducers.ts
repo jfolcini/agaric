@@ -175,6 +175,7 @@ export function createReducers({
   | 'optimisticWrite'
   | 'createBelow'
   | 'edit'
+  | 'sendText'
   | 'whenEditsSettle'
   | 'editInFlight'
   | 'remove'
@@ -194,7 +195,7 @@ export function createReducers({
   | 'applyPageSource'
   | 'appendBlock'
 > {
-  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads })
+  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads, inTurn: () => inTurn([]) })
 
   /** The newest unanswered save of each block's text; the older ones settle before it. */
   const savesInFlight = new Map<string, Promise<SavedText>>()
@@ -233,8 +234,37 @@ export function createReducers({
     for (let save = savesInFlight.get(blockId); save; save = savesInFlight.get(blockId)) await save
   }
 
-  /** Awaited before a delete goes out: a save still queued would find its block gone. */
-  const allSavesSettled = () => Promise.all([...savesInFlight.keys()].map(savesSettled))
+  /**
+   * Awaited before the blocks are deleted: a save still queued would find its
+   * block gone. `undefined` when none is.
+   */
+  function savesOf(ids: readonly string[]): Promise<unknown> | undefined {
+    const unanswered = ids.filter((id) => savesInFlight.has(id))
+    return unanswered.length > 0 ? Promise.all(unanswered.map(savesSettled)) : undefined
+  }
+
+  /** Changes to the tree that are shown but wait for something before their command goes out. */
+  const unsent = new Set<Promise<unknown>>()
+
+  /**
+   * What a change to the tree awaits before its command: `waits`, and the
+   * changes shown before it that have not gone out. Its slot counts those as
+   * done, so sent first it would land in another place. `null` when there is
+   * nothing to wait for; else it resolves to what `waits` did, in their order.
+   */
+  function inTurn<T extends readonly unknown[]>(
+    waits: readonly [...T],
+  ): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> | null {
+    if (unsent.size === 0 && waits.every((wait) => wait === undefined)) return null
+    const earlier = [...unsent]
+    const turn = Promise.all(waits).then(async (results) => {
+      await Promise.all(earlier)
+      unsent.delete(turn)
+      return results
+    })
+    unsent.add(turn)
+    return turn
+  }
 
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
@@ -318,12 +348,12 @@ export function createReducers({
         return { blocks: newBlocks }
       })
 
-      const anchorCreate = heldBlocks.get(afterBlockId)
+      const turn = inTurn([heldBlocks.get(afterBlockId)])
       const settle = hold([newId])
       const recorded = holdUndo(rootParentId)
       try {
         // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
-        if (anchorCreate) await anchorCreate
+        if (turn) await turn
         // No active space: refuse through the rollback below.
         const spaceId = useSpaceStore.getState().currentSpaceId
         if (spaceId == null) throw new Error('No active space; cannot create block')
@@ -410,6 +440,22 @@ export function createReducers({
       }
     },
 
+    sendText: async (blockId, content) => {
+      // Its base is only for the save after it, should this one fail.
+      const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
+      const release = holdLoads()
+      set((state) => withFields(state, blockId, { content }))
+      let { before: saved } = save.startFrom(save.earlier && (await save.earlier))
+      try {
+        const resp = await commands.editBlock(blockId, content, null).then(unwrap)
+        saved = { text: content, shown: resp.content }
+        return resp
+      } finally {
+        release()
+        save.settle(saved)
+      }
+    },
+
     whenEditsSettle: savesSettled,
 
     editInFlight: (blockId: string) => savesInFlight.has(blockId),
@@ -446,7 +492,8 @@ export function createReducers({
       })
 
       try {
-        await allSavesSettled()
+        const turn = inTurn([savesOf(removedIds)])
+        if (turn) await turn
         // Released before the rollback, which may load.
         const resp = await retryOnPoolBusy(() =>
           commands.deleteBlock(blockId).then(unwrap),
@@ -489,7 +536,7 @@ export function createReducers({
     removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
       // As `remove`: a block's create and its last save must land before its delete.
       await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
-      await allSavesSettled()
+      await savesOf([...savesInFlight.keys()])
       const { rootParentId } = get()
       const spaceId = useSpaceStore.getState().currentSpaceId
       const result: RemoveManyResult = { failed: [], affectedPageIds: [], opRefs: [] }
@@ -598,9 +645,9 @@ export function createReducers({
       })
       const settle = hold([blockId, newId])
       const recorded = holdUndo(rootParentId)
-      const start = save.startFrom(save.earlier && (await save.earlier))
+      const turn = inTurn([save.earlier, earlier])
+      const start = save.startFrom(turn ? (await turn)[0] : undefined)
       try {
-        if (earlier) await earlier
         const resp = await retryOnPoolBusy(() =>
           commands
             .splitBlock({ blockId, before, after, newBlockId: newId, baseText: start.base })
@@ -634,18 +681,15 @@ export function createReducers({
       const merged = mergedTree(state, blockId, intoId, mergedText)
       if (previousContent === undefined || merged === null) return false
       const save = queueSave(intoId, baseText)
-      const earlier = [heldBlocks.get(blockId), heldBlocks.get(intoId)].filter(
-        (held) => held !== undefined,
-      )
+      const earlier = [heldBlocks.get(blockId), heldBlocks.get(intoId)]
       const spaceId = useSpaceStore.getState().currentSpaceId
       set({ blocks: merged.blocks, blocksById: buildBlocksById(merged.blocks) })
       const settle = hold([intoId])
       const recorded = holdUndo(state.rootParentId)
       // The merge deletes `blockId`: a save of it still queued would find it gone.
-      await savesSettled(blockId)
-      const start = save.startFrom(save.earlier && (await save.earlier))
+      const turn = inTurn([save.earlier, savesOf([blockId]), ...earlier])
+      const start = save.startFrom(turn ? (await turn)[0] : undefined)
       try {
-        await Promise.all(earlier)
         const resp = await retryOnPoolBusy(() =>
           commands.mergeBlocks({ blockId, intoId, mergedText, baseText: start.base }).then(unwrap),
         )
@@ -876,6 +920,8 @@ export function createReducers({
       if (ordered.length === 0) return false
 
       try {
+        const turn = inTurn([])
+        if (turn) await turn
         // One IPC lands the run at consecutive slots in one transaction.
         // Loads are released before the reconcile, which may load.
         const resp = await retryOnPoolBusy(() =>

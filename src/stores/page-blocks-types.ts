@@ -3,7 +3,14 @@
  * move core can share `PageBlockState` without an import cycle.
  */
 
-import type { BlockRow, OpRef, PageSourceReport, PasteInput, PasteSplice } from '@/lib/bindings'
+import type {
+  BlockRow,
+  OpRef,
+  PageSourceReport,
+  PasteInput,
+  PasteSplice,
+  WithOps,
+} from '@/lib/bindings'
 import type { FlatBlock } from '@/lib/tree-utils'
 
 export type { FlatBlock }
@@ -175,7 +182,13 @@ export interface PageBlockState {
     options?: { merge?: boolean; undoGroup?: string; baseText?: string },
   ) => Promise<boolean>
   /**
-   * Resolves once no save of `blockId`'s text (`edit`, `splitOff`, or
+   * Show `content` in the block and write it as it is, after the block's
+   * unanswered saves. Rejects when the write failed, leaving the text shown for
+   * the caller to take back.
+   */
+  sendText: (blockId: string, content: string) => Promise<WithOps<BlockRow>>
+  /**
+   * Resolves once no save of `blockId`'s text (`edit`, `sendText`, `splitOff`, or
    * `mergeInto` into it) is unanswered, a resend after `pool_busy` included: an
    * `edit`'s undo entry is pushed by then.
    */
