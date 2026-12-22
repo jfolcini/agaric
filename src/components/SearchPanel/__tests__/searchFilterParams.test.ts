@@ -35,6 +35,7 @@ function emptyProjection(): AstFilterProjection {
     excludedPriorityFilter: [],
     dueFilter: null,
     scheduledFilter: null,
+    lastEdited: null,
     propertyFilters: [],
     excludedPropertyFilters: [],
   }
@@ -194,6 +195,7 @@ function legacyAstFilterParams(
         : projection.excludedPriorityFilter,
     dueFilter: projection.dueFilter,
     scheduledFilter: projection.scheduledFilter,
+    lastEdited: projection.lastEdited ?? undefined,
     propertyFilters:
       projection.propertyFilters.length === 0 ? undefined : projection.propertyFilters,
     excludedPropertyFilters:
@@ -300,6 +302,7 @@ describe('astFilterParams canonical-adapter parity (#1646)', () => {
         excludedPriorityFilter: ['C'],
         dueFilter: { kind: 'named', name: 'overdue' },
         scheduledFilter: { kind: 'op', op: '<=', date: '2026-05-01' },
+        lastEdited: { type: 'Rolling', days: 7 },
         propertyFilters: [{ key: 'owner', value: 'me' }],
         excludedPropertyFilters: [{ key: 'archived', value: 'true' }],
       },

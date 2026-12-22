@@ -25,6 +25,7 @@ import { ULID_RE } from '@/editor/markdown-common'
 import { isEscapableChar } from '@/editor/markdown-parse/parser'
 import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { type FilterToken, parse, type SearchQueryAST, tokenize } from '@/lib/search-query'
 import {
   canonical,
@@ -94,8 +95,8 @@ export interface QueryTextProblem {
  * What to run, or why not: the tokens the block cannot run, none when it holds
  * nothing to run at all. `fulltext` is the text outside every filter, empty for
  * none. `textOnly` marks what the builder's form has no control for (free text,
- * `under:`, `not-tag:`, a page-name glob, and a relative date, which the form
- * would save as today's dates).
+ * `under:`, `not-tag:`, a page-name glob, an `edited:` date, and a relative
+ * date, which the form would save as today's dates).
  */
 export type CompiledQueryText =
   | { ok: true; filter: FilterExpr; fulltext: string; textOnly: boolean }
@@ -127,6 +128,7 @@ function tokenProblem(token: FilterToken): string | null {
 function isTextOnly(token: FilterToken): boolean {
   if (token.kind === 'pathInclude' || token.kind === 'pathExclude') return true
   if (token.kind === 'under' || token.kind === 'notTag') return true
+  if (token.kind === 'edited') return token.value.type === 'Range'
   return (
     (token.kind === 'due' || token.kind === 'scheduled') &&
     token.value.kind === 'named' &&
@@ -289,13 +291,15 @@ function leafWords(leaf: FilterPrimitive): string[] {
     case 'Scheduled': {
       return dateWords(leaf)
     }
+    case 'LastEdited': {
+      return editedWords(leaf)
+    }
     case 'BlockType':
     case 'CaseSensitive':
     case 'ChildOf':
     case 'Created':
     case 'HasNoInboundLinks':
     case 'HasParentMatching':
-    case 'LastEdited':
     case 'LinkedFrom':
     case 'LinksTo':
     case 'Orphan':
@@ -333,6 +337,13 @@ function dateWords(leaf: Extract<FilterPrimitive, { type: 'DueDate' | 'Scheduled
   const prefix = leaf.type === 'DueDate' ? 'due:' : 'scheduled:'
   if (predicate.type === 'IsNull') return [`${prefix}none`]
   return predicate.type === 'Between' ? [] : [prefix + DATE_OPS[predicate.type] + predicate.date]
+}
+
+/** A named window by its word, any other number of days as `Nd`; no words for a date's instants or a custom "older than". */
+function editedWords({ spec }: Extract<FilterPrimitive, { type: 'LastEdited' }>): string[] {
+  const bucket = LAST_EDITED_BUCKETS.find((b) => canonical(b.spec) === canonical(spec))
+  if (bucket) return [`edited:${bucket.word}`]
+  return spec.type === 'Rolling' ? [`edited:${spec.days}d`] : []
 }
 
 /** `expr` with nested nodes of one kind flattened, single children unwrapped and children sorted, so two trees compare whatever order built them. */

@@ -342,7 +342,7 @@ export function offsetDate(days: number): string {
 /**
  * Full ISO-8601 timestamp at `now + days` (negative = past). Used as the
  * `created_at` of the seeded `op_log` rows {@link stampPageLastEdited}
- * writes, so the `last-edited:` compound filter (Rolling / OlderThan / Range
+ * writes, so the `edited:` compound filter (Rolling / OlderThan / Range
  * buckets) and the `recently-modified` sort have real, comparable
  * `MAX(op_log.created_at)` values to work against — the same column the
  * backend reads.
@@ -946,8 +946,8 @@ export function seedBlocks(): void {
   // Give every canonical seed page one real `op_log` edit, dated ≈90 days
   // ago. These are intentionally OLD so that (a) under the
   // `recently-modified` sort the canonical pages rank LAST behind a page a
-  // test or spec creates, and (b) the `last-edited:older` /
-  // `last-edited:` rolling-window buckets can narrow the set — canonical
+  // test or spec creates, and (b) the `edited:older` /
+  // `edited:` rolling-window buckets can narrow the set — canonical
   // pages match `OlderThan`, bulk pages match `Rolling`.
   //
   // These rows ARE the pages' `last_modified_at`: the mock resolves it as

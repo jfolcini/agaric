@@ -85,6 +85,9 @@ export function tokenSource(t: FilterToken): string {
     case 'scheduled': {
       return `scheduled:${t.raw}`
     }
+    case 'edited': {
+      return `edited:${t.raw}`
+    }
     case 'prop':
     case 'notProp': {
       const prefix = `${t.kind === 'prop' ? 'prop' : 'not-prop'}:${t.key}=`

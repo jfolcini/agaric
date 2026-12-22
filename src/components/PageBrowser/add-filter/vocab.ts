@@ -7,12 +7,7 @@
  * `frontend import cycles (zero)` hook forbids).
  */
 
-import type {
-  DatePredicate,
-  FilterPrimitive,
-  PropertyPredicate,
-  PropertyValue,
-} from '@/lib/bindings'
+import type { DatePredicate, PropertyPredicate, PropertyValue } from '@/lib/bindings'
 
 /** Which inline value-editor is open inside the popover (null = category menu). */
 export type EditorKey =
@@ -138,13 +133,6 @@ export const DATE_OPS: ReadonlyArray<{ value: DateOpKind; labelKey: string }> = 
   { value: 'OnOrAfter', labelKey: 'pageBrowser.filter.dateOpOnOrAfter' },
   { value: 'On', labelKey: 'pageBrowser.filter.dateOpOn' },
   { value: 'Between', labelKey: 'pageBrowser.filter.dateOpBetween' },
-]
-
-export const LAST_EDITED_BUCKETS: ReadonlyArray<{ key: string; spec: FilterPrimitive }> = [
-  { key: 'today', spec: { type: 'LastEdited', spec: { type: 'Rolling', days: 1 } } },
-  { key: 'thisWeek', spec: { type: 'LastEdited', spec: { type: 'Rolling', days: 7 } } },
-  { key: 'thisMonth', spec: { type: 'LastEdited', spec: { type: 'Rolling', days: 30 } } },
-  { key: 'older', spec: { type: 'LastEdited', spec: { type: 'OlderThan', days: 30 } } },
 ]
 
 /**
