@@ -1342,11 +1342,8 @@ async fn undo_of_delete_attachment_succeeds_while_a_deduped_sibling_holds_the_by
     f.mat.shutdown();
 }
 
-/// The same hazard reached from the other direction, and through the other
-/// guard: add → undo (the row is hard-deleted, bytes deferred to the GC) →
-/// GC → redo. `redo_page_op_inner` does not go through `revert_ops_in_tx`'s
-/// preflight, so this is the path the check inside `apply_reverse_in_tx`
-/// exists for.
+/// The same hazard reached from the other direction: add → undo (the row is
+/// hard-deleted, bytes deferred to the GC) → GC → redo.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn redo_of_an_undone_add_attachment_after_a_gc_pass_refuses_3706() {
     let f = UndoGcFixture::new().await;
@@ -1515,7 +1512,7 @@ async fn redo_of_an_undone_add_attachment_repointed_onto_a_shared_blob_succeeds_
 /// The batch is ordered so the refusal is NOT the first op processed —
 /// `revert_ops_in_tx` applies reverses newest-first, so the newer op's reverse
 /// is appended and applied before the older `delete_attachment` is even
-/// preflighted. A rollback that did not reach it would leave exactly the
+/// checked. A rollback that did not reach it would leave exactly the
 /// partial application this asserts against.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_batch_undo_containing_a_byte_less_delete_attachment_aborts_the_whole_batch_3706() {
@@ -1954,17 +1951,11 @@ async fn undo_of_delete_attachment_whose_bytes_are_an_empty_file_still_succeeds_
     f.mat.shutdown();
 }
 
-/// A stat failure that is NOT `NotFound` must refuse with a class a future
-/// point-in-time restore CANNOT skip.
+/// A stat failure that is NOT `NotFound` must refuse with a class the page undo
+/// keeps its entry for, so the user can press again.
 ///
 /// `try_exists` collapsed "the GC reclaimed it" and "I could not tell" into
-/// one skippable `NonReversible`. The distinction is invisible today (every
-/// reaching caller has `skip_non_reversible = false`), but the preflight in
-/// `revert_ops_in_tx` exists as future-proofing for the day
-/// `delete_attachment` leaves `STATIC_NON_REVERSIBLE_OP_TYPES` — and on that
-/// day a skippable classification means a one-off `EACCES`/`EMFILE`/`EIO`
-/// makes a restore skip-and-count the op and silently DROP it. A dropped op is
-/// unrecoverable; a failed restore is retryable.
+/// one skippable `NonReversible`, and an entry refused as that is dropped.
 ///
 /// The fault is induced with `ENOTDIR` — a path whose parent component is a
 /// regular file — because it is the one non-`NotFound` stat error reproducible

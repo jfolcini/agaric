@@ -154,6 +154,20 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(rows(page).last()).toHaveText('added, undone and redone')
   })
 
+  // Reopening the page forgets the session's undo steps, so this Ctrl+Z asks the op log alone.
+  test('Ctrl+Z after reopening the page goes on from the step already undone', async ({ page }) => {
+    await openGettingStarted(page)
+    const id = await addTypedBlock(page, 'typed, undone, then left')
+    await pageHistory(page, 'Control+z', 'Undid edit')
+    await expect.poll(() => storedText(page, id)).toBe('')
+
+    await reopenPage(page, 'Getting Started')
+    await waitForStableBlockRows(page)
+    await blurEditors(page)
+    await pageHistory(page, 'Control+z', 'Undid create block')
+    await expect.poll(() => storedText(page, id)).toBeNull()
+  })
+
   // The block menu's "Set as TODO" is one `set_todo_state`, which the page's undo reverses
   // through the op log. Each state is read back from the backend and again after a reopen.
   test('Ctrl+Z clears the task state the block menu set, durably', async ({ page }) => {
