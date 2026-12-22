@@ -14,4 +14,8 @@ Traps:
 - A number from 10 on is wider than the marker's box. It sticks out before it: pushed into the text, it moved the first line only. The box undoes the inherited `word-break`, or `10.` breaks over two lines; `white-space` will not do, TipTap's stylesheet resets it on uneditable elements.
 - Leaving page mode requests a web image the external-image policy blocks: TipTap's `EditorContent` drops the node views as it unmounts, and ProseMirror draws the bare `<img>`. Seen on `main`, reported to the orchestrator, not changed here.
 
-Reds on `main`'s source: `list-hang`, `focus-moves-no-text`, `pasted-image-once`, and the new tests in `table-view-render` and `query-table-columns`. `inline-image-1434` pinned the second picture, and now pins that there is none.
+## Reds
+
+Each spec was run on `main`'s `src/` and went red on its own assertion: `npx playwright test e2e/list-hang.spec.ts e2e/focus-moves-no-text.spec.ts e2e/pasted-image-once.spec.ts`, `… e2e/table-view-render.spec.ts -g "never narrower"`, and on the bridge `just e2e-bridge e2e/query-table-columns.spec.ts` (*query table cells hold their words whole*; the same spec was seen red on the mock). `inline-image-1434` and `attachment-paste-roundtrip` pinned the second picture, and now pin that there is none.
+
+Each CSS rule and class was then broken alone with `just falsify` and seen red. That found a `min-w-0` that did nothing, deleted, and `10.` broken over two lines, fixed. Three equivalent mutants in `page-tasks.ts` are in `mutation-accepted.tsv`.
