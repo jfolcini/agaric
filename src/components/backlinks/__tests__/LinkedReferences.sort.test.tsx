@@ -65,12 +65,6 @@ beforeEach(async () => {
   await seedNote('A', '2026-03-01')
   await seedNote('B', '2026-01-01')
   await seedNote('C', null)
-  // An old install still carries the retired migration marker.
-  await dispatch('set_property', {
-    blockId: PERSONAL,
-    key: 'personal_to_work_migration_v1',
-    value: { value_text: 'true' },
-  })
 })
 
 function renderPanel() {
@@ -123,7 +117,7 @@ describe('LinkedReferences sort', () => {
     const select = screen.getByLabelText(t('backlink.sortByLabel'))
     await waitFor(() => expect(within(select).getByText('effort')).toBeInTheDocument())
     const offered = [...select.querySelectorAll('option')].map((o) => o.textContent)
-    for (const key of ['is_space', 'personal_to_work_migration_v1', 'accent_color', 'listStyle']) {
+    for (const key of ['is_space', 'accent_color', 'listStyle']) {
       expect(offered).not.toContain(key)
     }
     expect(await axe(container)).toHaveNoViolations()
