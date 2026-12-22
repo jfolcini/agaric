@@ -145,10 +145,14 @@ function ArtefactItem({
 
 function GroupSection({
   group,
+  report,
   samples,
+  onCopy,
 }: {
   group: IntegrityGroup
+  report: ReconciliationReport
   samples: DivergenceSample[]
+  onCopy: (report: ReconciliationReport) => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const headingId = useId()
@@ -173,11 +177,28 @@ function GroupSection({
           />
         ))}
       </ul>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          onCopy({ ...report, artefacts: group.artefacts, total_divergences: group.rows })
+        }}
+        data-testid={`integrity-group-copy-${group.kind}`}
+      >
+        <Copy />
+        {t('integrity.copyGroupButton')}
+      </Button>
     </section>
   )
 }
 
-function DivergedResult({ report }: { report: ReconciliationReport }): React.ReactElement {
+function DivergedResult({
+  report,
+  onCopy,
+}: {
+  report: ReconciliationReport
+  onCopy: (report: ReconciliationReport) => void
+}): React.ReactElement {
   const groups = groupByKind(report)
   const summary = useSummary(report, groups)
   const samples = report.samples ?? []
@@ -190,7 +211,13 @@ function DivergedResult({ report }: { report: ReconciliationReport }): React.Rea
           the oracle's artefacts and its ten sample keys each. */}
       <div className="space-y-3" data-testid="integrity-artefact-list">
         {groups.map((group) => (
-          <GroupSection key={group.kind} group={group} samples={samples} />
+          <GroupSection
+            key={group.kind}
+            group={group}
+            report={report}
+            samples={samples}
+            onCopy={onCopy}
+          />
         ))}
       </div>
     </>
@@ -206,17 +233,22 @@ export function IntegrityCheckSection({
 }: UseReconciliationReportResult): React.ReactElement {
   const { t } = useTranslation()
 
+  const copy = useCallback(
+    async (copied: ReconciliationReport) => {
+      try {
+        await writeText(formatIntegrityReport(copied))
+        notify.success(t('integrity.copied'))
+      } catch (err) {
+        logger.error(MODULE, 'failed to copy the integrity report', undefined, err)
+        notify.error(t('integrity.copyFailed'))
+      }
+    },
+    [t],
+  )
   const handleCopy = useCallback(async () => {
     if (report === null) return
-    try {
-      await writeText(formatIntegrityReport(report))
-      notify.success(t('integrity.copied'))
-    } catch (err) {
-      logger.error(MODULE, 'failed to copy the integrity report', undefined, err)
-      notify.error(t('integrity.copyFailed'))
-    }
-  }, [report, t])
-
+    await copy(report)
+  }, [report, copy])
   const busy = running || rebuilding
   const rebuildable =
     report !== null && groupByKind(report).some((group) => group.kind === 'rebuildable')
@@ -257,7 +289,14 @@ export function IntegrityCheckSection({
             />
           )}
 
-          {report !== null && report.total_divergences > 0 && <DivergedResult report={report} />}
+          {report !== null && report.total_divergences > 0 && (
+            <DivergedResult
+              report={report}
+              onCopy={(copied) => {
+                void copy(copied)
+              }}
+            />
+          )}
 
           {report !== null && (
             <div className="flex flex-wrap gap-2">

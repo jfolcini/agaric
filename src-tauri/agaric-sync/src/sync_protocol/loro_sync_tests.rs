@@ -7951,3 +7951,103 @@ async fn an_export_gives_up_on_a_transaction_that_stays_open_7457() {
         );
     }
 }
+
+/// A purge leaves a gap in its siblings' SQL ranks. An import that inserts
+/// further down the same group then writes ranks from the insert on, and those
+/// collide with the stale ranks above it, so SQL orders the group apart from
+/// the engine. The phone's integrity check found two siblings swapped this way.
+#[tokio::test]
+async fn an_insert_imported_after_a_local_purge_keeps_sql_in_engine_order() {
+    const PARENT: &str = "01HZ0000000000000000000PAR";
+    const KIDS: [&str; 5] = [
+        "01HZ000000000000000000K001",
+        "01HZ000000000000000000K002",
+        "01HZ000000000000000000K003",
+        "01HZ000000000000000000K004",
+        "01HZ000000000000000000K005",
+    ];
+    // Sorts before K004, so a rank tie with it puts it first.
+    const NEW: &str = "01HZ000000000000000000K000";
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let registry_a = LoroEngineRegistry::new();
+    {
+        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        g.engine_mut()
+            .apply_create_block_at(PARENT, "page", "Parent", None, 0)
+            .expect("create parent");
+        for (i, kid) in KIDS.iter().enumerate() {
+            g.engine_mut()
+                .apply_create_block_at(kid, "content", kid, Some(PARENT), i)
+                .expect("create kid");
+        }
+    }
+    let first = prepare_outgoing_for_pool(&pool, &registry_a, &space, "device-A", None)
+        .await
+        .expect("prepare")
+        .expect("snapshot");
+    let registry_b = LoroEngineRegistry::new();
+    apply_remote(&pool, &registry_b, "device-B", first)
+        .await
+        .expect("first import");
+
+    // B purges K002 the way `apply_purge_block_via_loro` does: the engine,
+    // then the SQL cascade. A takes the purge from B.
+    let b_doc = {
+        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        g.engine_mut().apply_purge_block(KIDS[1]).expect("purge");
+        g.engine_mut().export_snapshot().expect("export")
+    };
+    {
+        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        g.engine_mut().import(&b_doc).expect("A imports B's purge");
+    }
+    let b_vv = {
+        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        g.engine_mut().version_vector()
+    };
+    {
+        let mut conn = pool.acquire().await.expect("acquire");
+        agaric_engine::materializer::purge_block_sql_cascade(
+            &mut conn,
+            &agaric_store::op::PurgeBlockPayload {
+                block_id: agaric_core::ulid::BlockId::from_trusted(KIDS[1]),
+                space_id: None,
+                descendants: Vec::new(),
+                page_id: None,
+            },
+        )
+        .await
+        .expect("local purge");
+    }
+
+    // A inserts after K004, B imports it.
+    {
+        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        g.engine_mut()
+            .apply_create_block_at(NEW, "content", "new", Some(PARENT), 3)
+            .expect("create new");
+    }
+    let second = prepare_outgoing_for_pool(&pool, &registry_a, &space, "device-A", Some(&b_vv))
+        .await
+        .expect("prepare")
+        .expect("snapshot");
+    apply_remote(&pool, &registry_b, "device-B", second)
+        .await
+        .expect("second import");
+
+    let engine_order = {
+        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        g.engine_mut()
+            .children_ordered_block_ids(Some(PARENT))
+            .expect("children")
+    };
+    assert_eq!(engine_order, [KIDS[0], KIDS[2], KIDS[3], NEW, KIDS[4]]);
+    let sql_order: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM blocks WHERE parent_id = ? ORDER BY position, id")
+            .bind(PARENT)
+            .fetch_all(&pool)
+            .await
+            .expect("sql order");
+    assert_eq!(sql_order, engine_order);
+}
