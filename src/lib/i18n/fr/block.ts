@@ -103,9 +103,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Aucune adresse',
   'status.editAddress': 'Modifier',
   'status.addressUpdated': 'Adresse mise à jour',
-  'status.addressInvalid': 'Format d’adresse non valide (host:port attendu)',
+  'status.addressInvalid': 'Format d’adresse non valide (IP:port attendu)',
   'status.addressInvalidWithFormat':
-    'Format d’adresse non valide. Utilisez host:port (par ex. {{format}}).',
+    'Format d’adresse non valide. Utilisez IP:port (par ex. {{format}}).',
   'status.manualIpHint':
     'Associez les appareils sur le même réseau local, ou par Internet avec un code QR ou un code d’association si le secours par Internet est activé sur les deux appareils\u00A0; vous ne pouvez pas associer un appareil en saisissant une adresse. Si un appareil associé sur ce réseau n’est plus détecté par la suite, définissez son adresse ci-dessous.',
   'status.importTitle': 'Importation',

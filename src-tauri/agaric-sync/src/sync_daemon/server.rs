@@ -496,7 +496,7 @@ async fn admit_peer(
     ctx: &ResponderCtx<'_>,
     session: &mut InboundSession,
     parts: &OpeningParts,
-) -> Result<Option<(String, bool)>, AppError> {
+) -> Result<Option<Admitted>, AppError> {
     // The lookup is by the handshake-authenticated key, not by anything the peer said.
     // `get_peer_ref_by_endpoint_id` refuses to resolve a key bound to two peers rather
     // than picking one, because this is the lookup that decides whose vault a
@@ -530,10 +530,17 @@ async fn admit_peer(
         crate::sync_protocol::heads_derived_device_id(&parts.heads, ctx.device_id);
     let claimed_id = parts.stated_device_id.clone().unwrap_or(heads_derived_id);
 
-    let (remote_id, pairing_pending) = match bound {
+    let (remote_id, pairing_pending, by_proof) = match bound {
         // A bound key. This is the authoritative identity, and the one the orchestrator
         // is told to expect.
-        Some(ref pr) => (pr.peer_id.clone(), false),
+        Some(ref pr) => {
+            // A peer still listed here may be pairing again, having removed
+            // this device: it offers the passphrase of the window open here.
+            let by_proof = peer_refs::get_pending_pairing_proof(ctx.pool)
+                .await?
+                .is_some_and(|expected| offers_proof(parts, &expected));
+            (pr.peer_id.clone(), false, by_proof)
+        }
         None => {
             // The documented pairing flow leaves the responder with NO
             // `peer_refs` row at confirm time — `confirm_pairing_inner` only writes a
@@ -570,14 +577,7 @@ async fn admit_peer(
             // touch this vault. Anyone can generate a keypair. Without the proof the
             // pairing window would admit — and bind — whichever endpoint happened to
             // connect during it.
-            //
-            // Constant-time compare so a wrong guess leaks no timing signal (the
-            // bounded window and attempt cap already make guessing impractical; this is
-            // defence in depth).
-            let proof_ok = parts.offered_proof.as_deref().is_some_and(|offered| {
-                agaric_core::hash::constant_time_eq(offered.as_bytes(), expected_proof.as_bytes())
-            });
-            if !proof_ok {
+            if !offers_proof(parts, &expected_proof) {
                 tracing::warn!(
                     endpoint_id = %ctx.endpoint_id,
                     "rejecting first sync from unpaired device: missing/mismatched pairing \
@@ -604,7 +604,7 @@ async fn admit_peer(
                 "accepting first sync from unpaired device: pairing passphrase proof \
                  verified (#1519, #855)"
             );
-            (claimed_id, true)
+            (claimed_id, true, true)
         }
     };
 
@@ -621,7 +621,34 @@ async fn admit_peer(
         return Ok(None);
     }
 
-    Ok(Some((remote_id, pairing_pending)))
+    Ok(Some(Admitted {
+        remote_id,
+        pairing_pending,
+        by_proof,
+    }))
+}
+
+/// A key [`admit_peer`] let in.
+struct Admitted {
+    remote_id: String,
+    /// No row binds the key: it is in on the passphrase proof alone.
+    pairing_pending: bool,
+    /// The caller offered the proof of the pairing window open here. Told to
+    /// the caller on the first frame of the reply, so that a device admitted
+    /// only on a key held here is not taken for the one a window was opened
+    /// for.
+    by_proof: bool,
+}
+
+/// Whether the opening frame offers the pairing proof `expected`.
+///
+/// Constant-time compare so a wrong guess leaks no timing signal (the bounded
+/// window and attempt cap already make guessing impractical; this is defence
+/// in depth).
+fn offers_proof(parts: &OpeningParts, expected: &str) -> bool {
+    parts.offered_proof.as_deref().is_some_and(|offered| {
+        agaric_core::hash::constant_time_eq(offered.as_bytes(), expected.as_bytes())
+    })
 }
 
 /// Loro-snapshot-driven catch-up (after `ResetRequired`).
@@ -830,18 +857,7 @@ async fn bind_peer_to_key(
     }
     match peer_refs::bind_endpoint_id(ctx.pool, settled_remote_id, &ctx.endpoint_id_str).await {
         Ok(()) => {
-            // A binding now exists, so the pending-pairing bridge that
-            // admitted this connection has done its job. Clear the marker so the
-            // daemon stops advertising "accepting pairing" and a later unpaired
-            // device cannot ride the same open window. Best-effort: a failure only
-            // leaves the marker to expire on its TTL.
-            if let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await {
-                tracing::warn!(
-                    peer_id = %settled_remote_id,
-                    error = %e,
-                    "failed to clear the pending-pairing marker after binding (#1519)"
-                );
-            }
+            close_pairing_window(ctx).await;
             true
         }
         Err(e) => {
@@ -1082,10 +1098,14 @@ async fn drive_responder_session(
     session: &mut InboundSession,
     orch: &mut SyncOrchestrator,
     opening: SyncMessage,
+    admitted_by_proof: bool,
     cancel: &AtomicBool,
 ) -> Result<crate::transport::driver::SessionEnd, AppError> {
     match run_session(
-        Role::Responder { opening },
+        Role::Responder {
+            opening,
+            admitted_by_proof,
+        },
         orch,
         &mut session.send,
         &mut session.recv,
@@ -1190,17 +1210,33 @@ async fn lock_peer_or_reject(
     Ok(Some(guard))
 }
 
+/// Clear the pending-pairing marker once the pairing that admitted a
+/// connection is done, so the daemon stops advertising "accepting pairing" and
+/// a later unpaired device cannot ride the same open window. Best-effort: a
+/// failure only leaves the marker to expire on its TTL.
+async fn close_pairing_window(ctx: &ResponderCtx<'_>) {
+    if let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await {
+        tracing::warn!(
+            endpoint_id = %ctx.endpoint_id,
+            error = %e,
+            "failed to clear the pending-pairing marker (#1519)"
+        );
+    }
+}
+
 /// What a completed session leaves in the peer's row: the key bound to it, an
-/// address to dial it back at, and the name it offered.
+/// address to dial it back at, and the name it offered. A pairing it completed
+/// closes the pairing window.
 async fn record_settled_peer(
     ctx: &ResponderCtx<'_>,
     scheduler: &SyncScheduler,
     conn: &iroh::endpoint::Connection,
     settled_remote_id: &str,
-    pairing_pending: bool,
+    admitted: &Admitted,
     heads_ambiguous: bool,
     offered_device_name: Option<&str>,
 ) {
+    let pairing_pending = admitted.pairing_pending;
     // Outside a pairing the row already carries this key, and binding again would
     // re-create the row of a peer the user unpaired while this session ran.
     let bound_to_this_key =
@@ -1212,6 +1248,11 @@ async fn record_settled_peer(
         cache_peer_address(ctx, scheduler, conn, settled_remote_id, pairing_pending).await;
     }
     record_advertised_name(ctx, settled_remote_id, authenticated, offered_device_name).await;
+    // A listed peer that paired again consumed the window as a bind does, and
+    // no bind closes it.
+    if admitted.by_proof && !pairing_pending {
+        close_pairing_window(ctx).await;
+    }
 }
 
 /// `Ok(true)` when the session completed for a peer that
@@ -1260,11 +1301,12 @@ async fn handle_incoming_sync_inner(
     let heads_ambiguous =
         heads_are_ambiguous(&parts.heads, &device_id, parts.stated_device_id.as_deref());
 
-    let Some((remote_id, pairing_pending)) = admit_peer(&ctx, &mut session, &parts).await? else {
+    let Some(admitted) = admit_peer(&ctx, &mut session, &parts).await? else {
         return Ok(false);
     };
+    let (remote_id, by_proof) = (&admitted.remote_id, admitted.by_proof);
 
-    let Some(_peer_guard) = lock_peer_or_reject(&ctx, &mut session, &scheduler, &remote_id).await?
+    let Some(_peer_guard) = lock_peer_or_reject(&ctx, &mut session, &scheduler, remote_id).await?
     else {
         return Ok(false);
     };
@@ -1281,12 +1323,13 @@ async fn handle_incoming_sync_inner(
         &ctx,
         &materializer,
         event_sink_box,
-        &remote_id,
-        pairing_pending,
+        remote_id,
+        admitted.pairing_pending,
     )
     .await;
 
-    let end = drive_responder_session(&ctx, &mut session, &mut orch, opening, &cancel).await?;
+    let end =
+        drive_responder_session(&ctx, &mut session, &mut orch, opening, by_proof, &cancel).await?;
 
     // Any session that ended `Failed` stops here, whether this side refused it
     // (the engine-format gate, whose refusal frame is already sent) or
@@ -1322,7 +1365,7 @@ async fn handle_incoming_sync_inner(
         &scheduler,
         &session.conn,
         &orch.session().remote_device_id,
-        pairing_pending,
+        &admitted,
         heads_ambiguous,
         parts.offered_device_name.as_deref(),
     )

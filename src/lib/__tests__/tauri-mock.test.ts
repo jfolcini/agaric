@@ -3390,13 +3390,13 @@ describe('delete_draft', () => {
 // ---------------------------------------------------------------------------
 
 describe('set_peer_address', () => {
-  it('stores a valid host:port, and refuses a malformed one', () => {
+  it('stores an IP address and port, and refuses a hostname or a malformed one', () => {
     peerRefs.set('peer-123', { peer_id: 'peer-123', last_address: null })
     invoke('set_peer_address', { peerId: 'peer-123', address: '192.168.1.1:8765' })
     expect(peerRefs.get('peer-123')?.['last_address']).toBe('192.168.1.1:8765')
-    // Shape only — nothing resolves the host. The port must be a non-zero u16
-    // and the host non-empty, and the row is untouched when either fails.
-    for (const bad of ['nohost', 'host:0', ':8765']) {
+    // The host must be an IP address and the port a non-zero u16, and the row
+    // is untouched when either fails.
+    for (const bad of ['nohost', '10.0.0.1:0', ':8765', 'laptop.local:8765']) {
       expect(() => invoke('set_peer_address', { peerId: 'peer-123', address: bad })).toThrow()
     }
     expect(peerRefs.get('peer-123')?.['last_address']).toBe('192.168.1.1:8765')

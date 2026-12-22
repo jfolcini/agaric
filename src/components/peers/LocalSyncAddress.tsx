@@ -1,7 +1,7 @@
 /**
  * LocalSyncAddress — where this device's sync endpoint listens.
  *
- * The address a paired device's manual `host:port` field takes when the two do
+ * The address a paired device's manual address field takes when the two do
  * not find each other over mDNS. Read on mount from the daemon's bound
  * endpoint; nothing is shown while the daemon has bound none (no paired
  * device yet). On the loopback fallback the row says there is no local

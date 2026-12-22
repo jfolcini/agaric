@@ -333,20 +333,18 @@ export const syncHandlers = {
     const a = args as Record<string, unknown>
     const peerId = a['peerId'] as string
     const address = a['address'] as string
-    // Shape only — nothing resolves the host here. `rsplit_once(':')` on the
-    // backend, so the host must be non-empty and the port a non-zero u16.
+    // The backend takes what parses as a `SocketAddr` with a non-zero port: an
+    // IP address, v6 in brackets, and never a hostname.
     const cut = address.lastIndexOf(':')
     const host = cut === -1 ? '' : address.slice(0, cut)
     const rawPort = cut === -1 ? '' : address.slice(cut + 1)
-    // `u16::from_str` on the backend, which is stricter than `Number`: it takes
-    // DIGITS only, so `80.0`, ` 80`, `0x50` and `1e3` are refused there and
-    // would all parse here without the digits test.
-    // `+?`: `u16::from_str` accepts a leading plus, so `host:+80` parses to 80
-    // on the backend. A digits-only test refused it — the same divergence class
-    // this guard exists to close, pointing the other way.
-    const port = /^\+?\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN
-    if (host === '' || !Number.isInteger(port) || port <= 0 || port > 65535) {
-      throw validationRejection(`invalid peer address '${address}': expected host:port`)
+    // Stricter than `Number`: the backend takes DIGITS only, so `80.0`, ` 80`,
+    // `0x50` and `1e3` are refused there and would all parse here without the
+    // digits test.
+    const port = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN
+    const isIp = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-fA-F:.]+\])$/.test(host)
+    if (!isIp || !Number.isInteger(port) || port <= 0 || port > 65535) {
+      throw validationRejection(`invalid peer address '${address}': expected IP:port`)
     }
     const row = peerRefs.get(peerId)
     if (!row) throw notFoundRejection(`peer_refs (${peerId})`)
