@@ -13,11 +13,16 @@
  */
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Editor } from '@tiptap/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { renderConfigButton, toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
+import {
+  renderConfigButton,
+  toolbarMenuClose,
+  toolbarPressHandlers,
+} from '@/components/FormattingToolbar/shared'
 import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
 import { t } from '@/lib/i18n'
 
@@ -262,5 +267,53 @@ describe('renderConfigButton overflow row shortcut', () => {
     expect(
       screen.getByRole('button', { name: t('toolbar.divider') }).querySelector('kbd'),
     ).toBeNull()
+  })
+})
+
+describe('toolbarMenuClose', () => {
+  const makeEditor = (isDestroyed = false) => {
+    const focus = vi.fn()
+    return { focus, editor: { isDestroyed, view: { focus } } as unknown as Editor }
+  }
+  const closeEvent = () => new Event('close', { cancelable: true })
+
+  it('gives the editor the focus a closed menu left nowhere, in place of Radix', () => {
+    const { editor, focus } = makeEditor()
+    const e = closeEvent()
+    toolbarMenuClose(editor).onCloseAutoFocus(e)
+    expect(e.defaultPrevented).toBe(true)
+    expect(focus).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the focus with what took it, and still keeps Radix from moving it', () => {
+    const { editor, focus } = makeEditor()
+    render(<input aria-label="picker" />)
+    screen.getByRole('textbox', { name: 'picker' }).focus()
+    const e = closeEvent()
+    toolbarMenuClose(editor).onCloseAutoFocus(e)
+    expect(e.defaultPrevented).toBe(true)
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('leaves an editor that went with the menu alone', () => {
+    const { editor, focus } = makeEditor(true)
+    toolbarMenuClose(editor).onCloseAutoFocus(closeEvent())
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('keeps Escape from the editor, and lets Radix close the menu on it', () => {
+    const heard = vi.fn()
+    const target = document.createElement('div')
+    document.body.append(target)
+    target.addEventListener('keydown', toolbarMenuClose(makeEditor().editor).onEscapeKeyDown)
+    document.body.addEventListener('keydown', heard)
+    try {
+      // `true`: not default-prevented, which is what Radix reads before it closes.
+      expect(fireEvent.keyDown(target, { key: 'Escape' })).toBe(true)
+      expect(heard).not.toHaveBeenCalled()
+    } finally {
+      document.body.removeEventListener('keydown', heard)
+      target.remove()
+    }
   })
 })

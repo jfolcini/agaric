@@ -8,6 +8,7 @@
  * Nothing in here owns state; all functions are pure given their args.
  */
 
+import type { Editor } from '@tiptap/react'
 import type React from 'react'
 
 import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
@@ -100,6 +101,26 @@ export function toolbarPressHandlers(
     },
     onClick: (e) => {
       if (e.detail === 0 || fingerLifted.delete(e.currentTarget)) action(e.currentTarget)
+    },
+  }
+}
+
+/**
+ * What closing a toolbar menu does, on the menu's content: the caret stays in
+ * the text. No menu has a Radix trigger, so a closed one leaves the focus it
+ * held nowhere, and the editor takes it unless the row pressed gave it to a
+ * dialog, or a menu still open below holds it. Escape closes the menu alone;
+ * the editor, which kept the focus, would take the same key as leaving the block.
+ */
+export function toolbarMenuClose(editor: Editor): {
+  onEscapeKeyDown: (e: KeyboardEvent) => void
+  onCloseAutoFocus: (e: Event) => void
+} {
+  return {
+    onEscapeKeyDown: (e) => e.stopPropagation(),
+    onCloseAutoFocus: (e) => {
+      e.preventDefault()
+      if (document.activeElement === document.body && !editor.isDestroyed) editor.view.focus()
     },
   }
 }

@@ -161,7 +161,10 @@ function contentTextNodes(root: Element): Text[] {
     const text = n as Text
     if (!text.nodeValue) continue
     const parent = text.parentElement
-    if (parent === null || parent.closest(NOT_CONTENT)) continue
+    if (parent === null) continue
+    // Only inside the row: an open sheet marks the whole page behind it `aria-hidden`.
+    const skip = parent.closest(NOT_CONTENT)
+    if (skip !== null && root.contains(skip)) continue
     out.push(text)
   }
   return out

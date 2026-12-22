@@ -10,13 +10,18 @@
  * caller's `renderItem`.
  */
 
+import type { Editor } from '@tiptap/react'
 import { MoreHorizontal } from 'lucide-react'
 import type React from 'react'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
-import { type RenderMode, toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
+import {
+  type RenderMode,
+  toolbarMenuClose,
+  toolbarPressHandlers,
+} from '@/components/FormattingToolbar/shared'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuSheet } from '@/components/ui/menu-sheet'
@@ -29,6 +34,8 @@ import { type ToolbarItem, useToolbarOverflow } from '@/hooks/useToolbarOverflow
 import { cn } from '@/lib/utils'
 
 export interface ToolbarFrameProps {
+  /** The editor the bar acts on: More gives it the focus back. */
+  editor: Editor
   items: ToolbarItem[]
   /** A button item, as `mode` shows it; `closeOverflow` closes the overflow popover it may be in. */
   renderItem: (
@@ -45,6 +52,7 @@ export interface ToolbarFrameProps {
 }
 
 export function ToolbarFrame({
+  editor,
   items,
   renderItem,
   label,
@@ -112,6 +120,7 @@ export function ToolbarFrame({
     id: overflowMenuId,
     'data-editor-portal': '',
     'data-testid': 'toolbar-overflow-menu',
+    ...toolbarMenuClose(editor),
   }
   const overflowRows = (
     <div className="flex flex-col gap-0.5">

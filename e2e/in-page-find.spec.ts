@@ -338,6 +338,35 @@ async function seedLongPage(page: import('@playwright/test').Page): Promise<stri
   )
 }
 
+// `openPage` goes through Pages, which registers nothing to search, so only a direct move
+// shows the view being left taking the new one's registration with it.
+test.describe('In-page find after a direct move between views @pages @journal @search', () => {
+  async function openFromPalette(page: import('@playwright/test').Page, title: string) {
+    await page.keyboard.press('Control+k')
+    const input = page.getByTestId('command-palette-input')
+    await expect(input).toBeFocused()
+    await input.fill(title)
+    await page.getByRole('option', { name: title }).first().click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
+  }
+
+  test('finds in a page opened from the journal, and in one opened from that page', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openFromPalette(page, 'Getting Started')
+    await openFind(page)
+    await page.getByTestId('in-page-find-input').fill('block')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
+    await page.keyboard.press('Escape')
+
+    await openFromPalette(page, 'Quick Notes')
+    await openFind(page)
+    await page.getByTestId('in-page-find-input').fill('quick thoughts')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
+  })
+})
+
 test.describe('In-page find on a long page @pages @search', () => {
   let pageId = ''
   test.beforeEach(async ({ page }) => {

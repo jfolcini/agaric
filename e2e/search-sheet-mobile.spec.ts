@@ -18,7 +18,7 @@
 
 import { devices } from '@playwright/test'
 
-import { expect, navigateMobile, test, waitForBoot } from './helpers'
+import { expect, navigateMobile, openPageMobile, test, waitForBoot } from './helpers'
 
 // Spreading `devices['iPhone 13']` wholesale inside `test.use()` includes
 // the `defaultBrowserType` field, which Playwright rejects in a `describe`
@@ -121,6 +121,25 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
       await expect(page.locator('[data-testid="header-label"]')).toContainText('Search')
     },
   )
+
+  test('finding in the page marks every match behind the sheet', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await page.getByTestId('search-sheet-trigger').click()
+    await page.getByTestId('in-page-find-input').fill('block')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
+    const marked = (name: string) =>
+      page.evaluate(
+        (n) =>
+          [...((CSS.highlights.get(n) as unknown as Iterable<Range> | undefined) ?? [])].map(
+            String,
+          ),
+        name,
+      )
+    // The current match has its own highlight; `find-match` holds the others.
+    await expect.poll(() => marked('find-match-current')).toEqual(['block'])
+    await expect.poll(() => marked('find-match')).toEqual(['block', 'block'])
+  })
 
   test('defaults to in-page when opened from a page-style view', async ({ page }) => {
     await waitForBoot(page)

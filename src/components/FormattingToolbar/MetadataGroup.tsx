@@ -15,6 +15,7 @@
  * `ToolbarButtonConfig`s that ride `renderConfigButton` from `shared.tsx`.
  */
 
+import type { Editor } from '@tiptap/react'
 import { CalendarDays } from 'lucide-react'
 import type React from 'react'
 import { Fragment } from 'react'
@@ -22,6 +23,7 @@ import { Fragment } from 'react'
 import {
   type RenderMode,
   renderConfigButton,
+  toolbarMenuClose,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
 import {
@@ -110,6 +112,7 @@ export function renderCyclePriority({
 }
 
 interface DateMenuProps {
+  editor: Editor
   mode: RenderMode
   t: (key: string) => string
   open: boolean
@@ -129,6 +132,7 @@ function dateRows(dates: ToolbarButtonConfig[], t: (key: string) => string, afte
 
 /** Render the Date menu: a bottom sheet on a phone, as More is (`sheetTitle`). */
 export function renderDateMenu({
+  editor,
   mode,
   t,
   open,
@@ -166,7 +170,7 @@ export function renderDateMenu({
         data-testid="toolbar-date-menu"
         // The rows act on the focused block through the editor's focus: keep it there.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        {...toolbarMenuClose(editor)}
       >
         <div className="flex flex-col gap-0.5">{dateRows(dates, t, () => setOpen(false))}</div>
       </MenuPopoverContent>

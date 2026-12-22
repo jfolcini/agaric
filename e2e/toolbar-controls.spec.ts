@@ -34,6 +34,7 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   activeSheet,
   attachFile,
   expect,
@@ -148,6 +149,49 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     await expect(editor).toHaveText(original)
     await saveBlock(page, 'Escape')
     await expect.poll(stored).toBe(original)
+  })
+})
+
+test.describe('closing a toolbar menu leaves the caret where it was @editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+  })
+
+  for (const name of ['More', 'Format', 'Turn into', 'Date']) {
+    test(`${name}: what is typed after closing it goes on in the block`, async ({ page }) => {
+      const editor = await focusBlockById(page, BLOCK_GS_1)
+      await page.keyboard.press('Control+a')
+      await page.keyboard.type('a')
+      const button = page
+        .getByTestId('formatting-toolbar')
+        .getByRole('button', { name, exact: true })
+
+      await button.click()
+      await expect(button).toHaveAttribute('aria-expanded', 'true')
+      await page.keyboard.press('Escape')
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
+      await expect(activePopover(page)).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await page.keyboard.type('b')
+
+      await button.click()
+      await expect(button).toHaveAttribute('aria-expanded', 'true')
+      await button.click()
+      await expect(activePopover(page)).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await page.keyboard.type('c')
+      await expect(editor).toHaveText('abc')
+    })
+  }
+
+  test('a dialog opened from More keeps the focus it took', async ({ page }) => {
+    await focusBlockById(page, BLOCK_GS_1)
+    await pressInMore(page, 'Insert query')
+    await expect(activePopover(page)).toHaveCount(0)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
   })
 })
 

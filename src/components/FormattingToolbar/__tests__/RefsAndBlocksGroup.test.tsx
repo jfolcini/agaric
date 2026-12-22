@@ -81,7 +81,7 @@ vi.mock('@/components/ui/tooltip', () => ({
   ),
 }))
 
-const editor = {} as Editor
+const editor = { view: { focus: vi.fn() } } as unknown as Editor
 
 type Renderer = (props: {
   editor: Editor
