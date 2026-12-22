@@ -77,7 +77,7 @@ describe('bucketTasks', () => {
       ]),
     ).toEqual({
       overdue: ['LATE'],
-      today: ['PLANNED_THAT_DAY_DUE_BETWEEN', 'PLANNED_BETWEEN_DUE_THAT_DAY', 'THAT_DAY'],
+      today: ['THAT_DAY', 'PLANNED_THAT_DAY_DUE_BETWEEN', 'PLANNED_BETWEEN_DUE_THAT_DAY'],
       thisWeek: ['PLAN_PASSED_DUE_THAT_WEEK'],
       later: ['LATER'],
       noDate: ['UNDATED'],
@@ -103,6 +103,15 @@ describe('bucketTasks', () => {
     expect(
       ids(bucketTasks([], open, { day: TODAY, today: TODAY, weekEnd: WEEK_END }).thisWeek),
     ).toEqual(['NOV27_P2', 'NOV27_NONE', 'NOV28_P1', 'NOV28_P3'])
+  })
+
+  it('on a coming day’s page, sorts a tab by the date that put a task there, not a passed plan', () => {
+    expect(
+      filled('2026-11-26', [
+        task('DUE_DEC_3', '2026-11-20', '2026-12-03'),
+        task('DUE_DEC_1', '2026-11-23', '2026-12-01'),
+      ]),
+    ).toEqual({ later: ['DUE_DEC_1', 'DUE_DEC_3'] })
   })
 })
 

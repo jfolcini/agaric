@@ -23,6 +23,7 @@ import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
 import {
   bucketTasks,
   byDateThenPriority,
+  taskDate,
   groupByPage,
   TASK_BUCKETS,
   type TaskBucket,
@@ -154,7 +155,10 @@ export function DuePanel({
     return bucketTasks(blocks, openTasks, { day: date, today: todayStr, weekEnd })
   }, [fromToday, blocks, openTasks, date, todayStr, weekStartsOn])
 
-  const dayRows = useMemo(() => blocks.toSorted(byDateThenPriority(date)), [blocks, date])
+  const dayRows = useMemo(
+    () => blocks.toSorted(byDateThenPriority((row) => taskDate(row) ?? date)),
+    [blocks, date],
+  )
 
   // A projected occurrence of one of the day's own rows is that row. An open task
   // dated another day is not: its next occurrence still lists on this day.
@@ -242,7 +246,11 @@ export function DuePanel({
   const anyLoading = loading || projectedLoading || openTasksLoading
   // Nothing until there is a row: a panel shown while the reads are in flight
   // only to vanish when they come back empty blinks under the page.
-  if (blocks.length + openTasks.length + uniqueProjected.length === 0) return null
+  const rowCount =
+    buckets === null
+      ? blocks.length
+      : TASK_BUCKETS.reduce((sum, bucket) => sum + buckets[bucket].length, 0)
+  if (rowCount + uniqueProjected.length === 0) return null
 
   /** A tab's name, its heading's too: the shown day's own is named after that day. */
   const tabLabel = (value: Tab): string =>

@@ -20,4 +20,6 @@ PR 2 of #7590: the panels under the day's notes.
 
 - A list row's tint and its scroll area hang 12 px past the column on both sides (`-mx-3`). A scroll area on the column itself clips the tint and the focus ring of the first tab.
 - `max-sm:` classes of `BlockListItem`'s phone hang outrank a plain class, so `OUTLINE_ROW_CLASS` answers each of them under `max-sm:`.
+- A tab sorts by the date that put a task in it, not by the earlier of its two dates, which may have passed.
+- On a touch screen the group chevron's glyph is centred in a 44 px box, so its margins differ from a mouse's.
 - A chevron measured while it turns has a wider box; `journal-day-edges.spec.ts` asks for reduced motion.

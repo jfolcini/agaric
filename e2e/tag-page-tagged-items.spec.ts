@@ -97,6 +97,10 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
     // Newest first: the inline block was created after the attached one.
     await expect(blocks.locator('[data-backlink-item]')).toHaveText([/^Inline/, 'Attached'])
     await expect(blocks.getByRole('link', { name: 'Plain Page', exact: true })).toBeVisible()
+    // Under the heading, the page's chevron starts where the heading does.
+    const heading = await blocks.getByRole('heading', { name: 'Blocks' }).boundingBox()
+    const chevron = await blocks.locator('[data-slot="chevron-toggle"]').first().boundingBox()
+    expect(Math.abs((chevron?.x ?? 0) - (heading?.x ?? 0))).toBeLessThanOrEqual(1)
     await expect(blocks.getByText('Under tagged page')).toHaveCount(0)
     await expect(blocks.getByText('Under tagged block')).toHaveCount(0)
     await expect(blocks.getByText('Tagged Page')).toHaveCount(0)
