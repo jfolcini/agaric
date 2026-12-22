@@ -364,6 +364,12 @@ async function settings({ page, profile, shot }: Scene): Promise<void> {
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       }
     })
+    if (tab === 'notifications') {
+      await shot('tasks-reminders-on', async () => {
+        await page.getByRole('switch', { name: 'Remind me about due tasks' }).click()
+        await page.mouse.move(0, 0)
+      })
+    }
   }
 }
 

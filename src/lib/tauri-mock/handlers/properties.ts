@@ -109,6 +109,8 @@ const REMINDERS_TIME_KEY = 'reminders.time'
 /** The two `app_settings` keys `reminders::set_text` writes. */
 const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
 const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
+/** The `app_settings` key `tray::keep_running` reads; `'1'` = on. */
+const KEEP_RUNNING_KEY = 'tray.keep_running'
 
 /**
  * Reserved column-backed property keys and the block-row value channel
@@ -1750,6 +1752,16 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Mirrors `tray::keep_running` / `set_keep_running` where the icon can be
+  // made; a browser has no tray to fail.
+  get_keep_running: () => appSettings.get(KEEP_RUNNING_KEY) === '1',
+
+  set_keep_running: (args) => {
+    const a = args as { enabled?: unknown }
+    appSettings.set(KEEP_RUNNING_KEY, a.enabled === true ? '1' : '0')
+    return undefined
+  },
+
   // ---------------------------------------------------------------------------
   // Draft autosave
   // ---------------------------------------------------------------------------
@@ -1800,4 +1812,6 @@ export const propertiesHandlers = {
   | 'get_reminder_settings'
   | 'set_reminder_settings'
   | 'set_reminder_text'
+  | 'get_keep_running'
+  | 'set_keep_running'
 >

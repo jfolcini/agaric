@@ -68,6 +68,7 @@ import { useSyncExportRefused } from '@/hooks/useSyncExportRefused'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { useTheme } from '@/hooks/useTheme'
+import { useTray } from '@/hooks/useTray'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -442,6 +443,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // The tray icon, while closing the window keeps the app running.
+  useTray()
   const { syncing, syncAll } = useSyncTrigger()
   const isOnline = useOnlineStatus()
   const phoneLayout = usePhoneLayout()

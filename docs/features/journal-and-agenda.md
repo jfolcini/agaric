@@ -130,6 +130,7 @@ Quick capture jots a note into today's journal of the active space without leavi
 Open it:
 
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
+- with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
 - with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
 - by sharing text from another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
@@ -142,6 +143,7 @@ Nothing is saved until you capture.
 Agaric can send an OS notification for each open task on its due date.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
 Reminders fire on desktop and Android while Agaric is running, minimised included, never while it is closed.
+On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 The same tab asks for the OS permission and sends a test notification.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.

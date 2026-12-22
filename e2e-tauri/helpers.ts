@@ -796,12 +796,12 @@ export async function openPageTitled(title: string): Promise<void> {
   })
 }
 
-const APP_BINARY =
+export const APP_BINARY =
   process.env['TAURI_APP_BINARY'] ??
   path.resolve(import.meta.dirname, '..', 'src-tauri', 'target', 'debug', 'agaric')
 
 /** PIDs of the app binary under test; the lane runs one spec file at a time. */
-function appPids(): number[] {
+export function appPids(): number[] {
   const binary = realpathSync(APP_BINARY)
   return readdirSync('/proc')
     .filter((entry) => /^\d+$/.test(entry))
