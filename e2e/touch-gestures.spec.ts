@@ -185,6 +185,25 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await expect.poll(() => childIds(page, pageId)).not.toContain(gs2)
   })
 
+  test('a right swipe on a row showing Delete closes it, and does not indent', async ({ page }) => {
+    const [gs1, gs2] = (await blockIds(page)) as [string, string]
+    const row = `[data-testid="sortable-block"][data-block-id="${gs2}"]`
+    const pageId = await parentOf(page, gs1)
+    const deleteButton = page
+      .getByTestId('swipe-delete-action')
+      .getByRole('button', { name: 'Delete block' })
+
+    await touchSwipe(page, row, -150)
+    await expect(deleteButton).toBeVisible()
+    await touchSwipe(page, row, 80)
+    await expect(deleteButton).toHaveCount(0)
+
+    expect(await parentOf(page, gs2)).toBe(pageId)
+    // Closed, the row indents again.
+    await touchSwipe(page, row, 80)
+    await expect.poll(() => parentOf(page, gs2)).toBe(gs1)
+  })
+
   // (d) — History and Delete moved off the gutter (2026-06-20) into the
   // context menu. Assert both are reachable there on touch.
   test('hold-and-release menu surfaces History and Delete', async ({ page }) => {
