@@ -409,6 +409,15 @@ async function writeReport(out, hasBase, notes) {
   return entries
 }
 
+function readIfThere(file) {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (err) {
+    if (/** @type {NodeJS.ErrnoException} */ (err).code === 'ENOENT') return null
+    throw err
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const out = resolve(ROOT, opts.out)
@@ -421,7 +430,7 @@ async function main() {
       const commit = refCommit(opts.base)
       // A filtered run keeps this checkout's other shots, which need a base of the
       // same commit too: the one already shot, or else a whole new one.
-      const kept = existsSync(stamp) && readFileSync(stamp, 'utf8') === commit
+      const kept = readIfThere(stamp) === commit
       const whole = !kept && existsSync(join(out, 'shots', 'after'))
       rmSync(stamp, { force: true })
       console.log(`ui-review: building ${String(opts.base)}`)
