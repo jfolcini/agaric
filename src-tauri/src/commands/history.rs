@@ -2007,8 +2007,6 @@ async fn apply_reverses_in_order(
     skip_non_reversible: bool,
     app_data_dir: Option<&std::path::Path>,
 ) -> Result<(Vec<(i64, UndoResult)>, u64, ReverseCohortFanout), AppError> {
-    use agaric_engine::reverse;
-
     let mut non_reversible_skipped: u64 = 0;
     let mut results_tagged: Vec<(i64, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
@@ -2029,7 +2027,7 @@ async fn apply_reverses_in_order(
         // paths (`skip_non_reversible = false`) abort the whole batch with the
         // same classified error — the tx rolls back, nothing is applied.
         if let Err(e) = reverse_preflight(tx, reverse_payload).await {
-            if skip_non_reversible && reverse::is_skippable_non_reversible(&e) {
+            if skip_non_reversible && agaric_engine::reverse::is_skippable_non_reversible(&e) {
                 non_reversible_skipped += 1;
                 continue;
             }
