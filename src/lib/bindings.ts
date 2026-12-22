@@ -858,7 +858,7 @@ export const commands = {
 	listPageLinks: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageLinksResponse, AppError>(__TAURI_INVOKE("list_page_links", { scope, tagIds }, options)),
 	/**
 	 *  Tauri command: save a draft for a block, with the text its editor started
-	 *  from. Delegates to [`draft::save_draft_with_base`].
+	 *  from. Delegates to [`draft::save_draft`].
 	 */
 	saveDraft: (blockId: BlockId, content: string, baseText: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content, baseText }, options)),
 	/**
