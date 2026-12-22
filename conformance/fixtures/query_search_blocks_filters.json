@@ -1,5 +1,5 @@
 {
-  "description": "#5366 — READ differential over `search_blocks`'s STRUCTURAL filters: `stateFilter`, `priorityFilter`, `dueFilter`, `propertyFilters`, `tagIds`, `includePageGlobs` and `excludePageGlobs`. `query_search_blocks_modes.json` pins the dispatch arms with no filter beyond `parentId`, so the mock's metadata, tag and page-glob predicates (`searchStructuralCandidates`, `handlers/search.ts`) were checked against nothing. Every step uses a blank query, so it takes the filter-only arm (`fts_fetch_filter_only_page`, `ORDER BY b.id DESC` over seed ids): the order is comparable on both stacks and the result set is the filter alone. Metadata arrives through ops. Seed: S1 `Alpha Project` page holds S2 (TODO, priority 1, due 2026-01-10, effort=high), S3 (DONE, priority 2, due 2026-03-20, tagged), S4 (TODO, priority 3, effort=low) and S5 (nothing set); S6 `Beta Archive` page holds S7 (DONE, priority 1, due 2026-02-01, effort=high, tagged) S8 (TODO, due 2026-04-15) and the tag S9.",
+  "description": "#5366 — READ differential over `search_blocks`'s STRUCTURAL filters: `stateFilter`, `priorityFilter`, `dueFilter`, `propertyFilters`, `tagIds`, `includePageGlobs`, `excludePageGlobs` and `lastEdited` (#7615), whose three windows also run as a leaf of an `Or` `filterExpr`. `query_search_blocks_modes.json` pins the dispatch arms with no filter beyond `parentId`, so the mock's metadata, tag and page-glob predicates (`searchStructuralCandidates`, `handlers/search.ts`) were checked against nothing. Every step uses a blank query, so it takes the filter-only arm (`fts_fetch_filter_only_page`, `ORDER BY b.id DESC` over seed ids): the order is comparable on both stacks and the result set is the filter alone. Metadata arrives through ops. Seed: S1 `Alpha Project` page holds S2 (TODO, priority 1, due 2026-01-10, effort=high), S3 (DONE, priority 2, due 2026-03-20, tagged), S4 (TODO, priority 3, effort=low) and S5 (nothing set); S6 `Beta Archive` page holds S7 (DONE, priority 1, due 2026-02-01, effort=high, tagged) S8 (TODO, due 2026-04-15) and the tag S9. The ops stamp S2, S3, S4, S7 and S8 now; the others have none and count by their seed id, created at the epoch.",
   "expected": {
     "block_tags": [
       {
@@ -270,6 +270,54 @@
       "name": "search_exclude_page_glob",
       "rows": ["B9", "B8", "B7", "B6"],
       "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_rolling",
+      "rows": ["B8", "B7", "B4", "B3", "B2"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_older_than",
+      "rows": ["B9", "B6", "B5", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_range",
+      "rows": ["B9", "B6", "B5", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_rolling_or",
+      "rows": ["B8", "B7", "B5", "B4", "B3", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_older_than_or",
+      "rows": ["B9", "B8", "B6", "B5", "B4", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_edited_range_or",
+      "rows": ["B9", "B7", "B6", "B5", "B3", "B1"],
+      "total_count": null
     }
   ],
   "name": "query_search_blocks_filters",
@@ -532,6 +580,179 @@
       "command": "search_blocks",
       "comment": "The `excludePageGlobs` mirror of the step above: the Alpha page and its children are dropped.",
       "name": "search_exclude_page_glob"
+    },
+    {
+      "args": {
+        "filter": {
+          "lastEdited": {
+            "days": 7,
+            "type": "Rolling"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:7d`: a rolling window keeps the blocks the ops touched.",
+      "name": "search_edited_rolling"
+    },
+    {
+      "args": {
+        "filter": {
+          "lastEdited": {
+            "days": 30,
+            "type": "OlderThan"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:older`: the blocks no op touched, by their creation.",
+      "name": "search_edited_older_than"
+    },
+    {
+      "args": {
+        "filter": {
+          "lastEdited": {
+            "end": "2000-01-01T00:00:00.000Z",
+            "start": "1970-01-01T00:00:00.000Z",
+            "type": "Range"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:` with a date: the instants its local day starts and ends at. This one ends before the ops.",
+      "name": "search_edited_range"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "days": 7,
+                    "type": "Rolling"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "exclude": false,
+                  "pattern": "*alpha*",
+                  "type": "PathGlob"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:7d OR path:alpha`: the touched blocks and the Alpha page's.",
+      "name": "search_edited_rolling_or"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "days": 30,
+                    "type": "OlderThan"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "exclude": false,
+                  "is_null": false,
+                  "type": "State",
+                  "values": ["TODO"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`edited:older OR state:TODO`: the untouched blocks and the TODO ones.",
+      "name": "search_edited_older_than_or"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "spec": {
+                    "end": "2000-01-01T00:00:00.000Z",
+                    "start": "1970-01-01T00:00:00.000Z",
+                    "type": "Range"
+                  },
+                  "type": "LastEdited"
+                },
+                "type": "Leaf"
+              },
+              {
+                "primitive": {
+                  "tag": "S9",
+                  "type": "Tag"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "Or"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "A range OR `tag:`: the untouched blocks and the two tagged ones.",
+      "name": "search_edited_range_or"
     }
   ],
   "seed": {

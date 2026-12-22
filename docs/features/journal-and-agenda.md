@@ -62,17 +62,22 @@ On a touch screen, swiping left or right over the days changes the month.
 The Day view's *Tasks* panel lists the day's open tasks.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
 
-- **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count, counted from the day shown.
-  A task goes under the tab of its earlier date (due or scheduled); *Today* also lists the day's other dated blocks and the repeating tasks projected onto it.
+- **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
+  A task is under one tab at most.
+- **Overdue**: what is late today, on every page: its due date has passed, or its scheduled date when it has no due date.
+  A task scheduled for a day that has passed and due later is not late; today's page lists it under *Today*.
+- **A coming day**: the day's own tab is named after it, "Tomorrow", then "Friday", then "Dec 31".
+  A task that is not late goes under the tab of its first date from that day on; one dated only between today and that day is on its own day's page, and *All* does not count it.
+- **The day's own tab** also lists the day's other dated blocks and the repeating tasks projected onto it.
 - **A past day**: no tabs, just the open tasks dated that day.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
 - **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today.
-- Each row is the Agenda's: the block's own checkbox (it steps the task's state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
+- Each row is the Agenda's: the block's own checkbox (a click marks the task DONE or opens it again, a right-click or a hold offers every state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
 ## Completed panel (Day view)
 
-The *Completed* panel lists the tasks finished on the day shown, grouped by page.
+The *Completed* panel, right under *Tasks*, lists the tasks finished on the day shown, grouped by page.
 Like the *Tasks* panel, it shows only when it has something to list.
 
 ## Agenda mode
@@ -85,7 +90,7 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
-- **Task checkbox**: each row carries the block's own checkbox, which steps its state (TODO → DOING → DONE → CANCELLED → no state).
+- **Task checkbox**: each row carries the block's own checkbox: a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states.
 
 Grouping and sorting are kept per device.
 
@@ -156,4 +161,4 @@ Not built: reminders for scheduled dates, reminders ahead of time, per-task remi
 
 ## Inline tasks in the editor
 
-Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none; the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).
+Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none, and a click on its checkbox marks it DONE or opens it again ([editor.md](editor.md#markdown-surface)); the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).

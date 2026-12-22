@@ -127,7 +127,8 @@ export function conditions(
     }
   }
   for (const f of filters) {
-    // `parse` leaves one valid `due:` and one `scheduled:` at most.
+    // `parse` leaves one valid `due:`, one `scheduled:` and one `edited:` at most.
+    if (f.kind === 'edited') out.push(leafOf({ type: 'LastEdited', spec: f.value }))
     const predicate =
       f.kind === 'due' || f.kind === 'scheduled' ? datePredicate(f.value, today) : null
     if (predicate) out.push(leafOf({ type: f.kind === 'due' ? 'DueDate' : 'Scheduled', predicate }))

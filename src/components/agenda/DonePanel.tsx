@@ -1,7 +1,7 @@
 /**
  * DonePanel -- shows blocks completed on a given date, grouped by source page.
  *
- * Renders on JournalPage below LinkedReferences. Groups blocks by parent page
+ * Renders on JournalPage below DuePanel. Groups blocks by parent page
  * (titles via `resolveTitles`). Within each group, sorts blocks by ID descending
  * (ULID ≈ most recently created first). Uses cursor-based pagination with
  * a `t('donePanel.loadMore')` button.
@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { collectUniqueParentIds, groupBlocksByPage } from '@/components/agenda/DonePanel.helpers'
+import { OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
@@ -33,6 +34,7 @@ import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
+import { cn } from '@/lib/utils'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
@@ -300,6 +302,7 @@ export function DonePanel({
                       lets the windowing logic skip entire offscreen
                       groups instead of mounting every sub-list. */}
           <ScrollArea
+            className="-mx-3"
             viewportRef={scrollParentRef}
             viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)]"
           >
@@ -373,7 +376,10 @@ export function DonePanel({
                     }
                     breadcrumbArrow={t('donePanel.breadcrumbArrow')}
                     breadcrumbAsLink={false}
-                    className="done-panel-item hover:bg-muted/50 active:bg-muted/70 ml-2 max-w-[calc(100%-0.5rem)]"
+                    className={cn(
+                      'done-panel-item hover:bg-muted/50 active:bg-muted/70',
+                      OUTLINE_ROW_CLASS,
+                    )}
                     contentClassName="done-panel-item-text"
                     breadcrumbClassName="done-panel-breadcrumb coarse:text-sm"
                     onClick={rowHandlers.onClick}

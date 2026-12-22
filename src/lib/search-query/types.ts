@@ -20,6 +20,8 @@
  * importing this union directly — keeps the surface in sync.
  */
 
+import type { LastEditedSpec } from '@/lib/bindings'
+
 /**
  * Date-filter value carried by `due:` / `scheduled:` tokens.
  *
@@ -77,6 +79,8 @@ export type FilterToken =
   // `due:` / `scheduled:`
   | { kind: 'due'; value: DateFilterValue; raw: string; span: [number, number] }
   | { kind: 'scheduled'; value: DateFilterValue; raw: string; span: [number, number] }
+  // `edited:` — the window the engine runs, worked out from `raw` in the device's time zone
+  | { kind: 'edited'; value: LastEditedSpec; raw: string; span: [number, number] }
   // `prop:key=value` / `not-prop:key=value`
   | { kind: 'prop'; key: string; value: string; span: [number, number] }
   | { kind: 'notProp'; key: string; value: string; span: [number, number] }
@@ -108,13 +112,13 @@ export interface SearchQueryAST {
  * Stable React key for a token (kind + value + start column).
  *
  * The `span[0]` suffix disambiguates duplicate tokens — the parser only
- * invalidates duplicate `due:` / `scheduled:` filters, so e.g.
+ * invalidates duplicate `due:` / `scheduled:` / `edited:` filters, so e.g.
  * `tag:#a tag:#a` yields two tokens whose kind + value collide. Spans
  * never overlap, so the start column makes every key in one query unique.
  */
 export function tokenKey(t: FilterToken): string {
   if (t.kind === 'invalid') return `invalid:${t.source}:${t.span[0]}`
-  if (t.kind === 'due' || t.kind === 'scheduled') {
+  if (t.kind === 'due' || t.kind === 'scheduled' || t.kind === 'edited') {
     // Date values: use raw text so two distinct named buckets / ops
     // get distinct keys.
     return `${t.kind}:${t.raw}:${t.span[0]}`

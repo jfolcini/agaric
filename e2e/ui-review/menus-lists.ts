@@ -4,6 +4,7 @@ import {
   activeAlertDialog,
   activeDialog,
   activePopover,
+  chooseSelectOption,
   ipc,
   navigateToView,
   openAddFilter,
@@ -152,6 +153,18 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
   await dismiss(page, layout, 1)
   await shot('search-help', () => page.getByTestId('search-help-button').click(), dialog)
   await dismiss(page, layout, 1)
+  await shot('search-chips', () => search.fill('review edited:7d edited:soon'))
+  await shot('search-add-filter', () => page.getByTestId('add-filter-button').click(), popover)
+  await shot(
+    'search-edited-form',
+    async () => {
+      await page.getByTestId('filter-helper-menu').getByText('Last edited', { exact: true }).click()
+      await chooseSelectOption(page, 'Date filter shape', 'Number of days')
+      await page.getByRole('spinbutton', { name: 'Number of days' }).fill('0')
+    },
+    popover,
+  )
+  await dismiss(page, layout)
   if (layout === 'desktop') {
     await shot('search-replace', async () => {
       await search.fill('kitchen')

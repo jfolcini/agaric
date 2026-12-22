@@ -100,7 +100,7 @@ interface TaskSlashCommandMetadata {
 
 /**
  * Exhaustive task-command metadata. `order` preserves the established menu order, which
- * intentionally differs from the click cycle's DONE/CANCELLED tail.
+ * intentionally differs from the Ctrl+Enter cycle's DONE/CANCELLED tail.
  */
 const TASK_SLASH_COMMAND_METADATA = {
   TODO: {

@@ -13,7 +13,8 @@
  * `ListMarkerDecoration` draws it, redrawn only when it changes. A query or
  * embed block draws block mode's `StaticBlock` after its text, the one or the
  * other shown as the caret is out of it or in it (`page-rendered.ts`). The checkbox
- * and the `cycleTaskState` key (Ctrl+Enter) cycle the state; the badge cycles the
+ * ticks the task, or sets the state picked in its menu, and the `cycleTaskState`
+ * key (Ctrl+Enter) cycles the state; the badge cycles the
  * priority and the `priority1`–`priority3` keys (Ctrl+Shift+1–3) set it; a
  * date chip opens block mode's date picker, and `openDatePicker`
  * (Ctrl+Shift+D) opens it to link a date at the caret; a property chip opens
@@ -76,7 +77,7 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
-import type { TodoState } from '@/lib/task-states'
+import { taskMarkerNameKey, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
   bumpFlushSeq,
@@ -86,9 +87,9 @@ import {
 
 /** What page mode does to a block's task, priority, dates and properties: block mode's commands. */
 export interface PageTaskActions {
-  /** Cycle block `id`'s task state, as block mode's checkbox does. */
+  /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
-  /** Set block `id`'s task state once it is saved, as Enter in a task does. */
+  /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
   setTask: (id: string, state: TodoState | null) => void
   /** Cycle block `id`'s priority, as block mode's badge does. */
   cyclePriority: (id: string) => void | Promise<void>
@@ -488,7 +489,7 @@ class PageBlockView implements NodeView {
     const props: BlockInlineControlsProps = {
       blockId: id,
       todoState: state,
-      onToggleTodo: this.tasks.cycle,
+      onSetTodo: this.tasks.setTask,
     }
     let checkbox = this.checkbox
     if (checkbox === null) {
@@ -499,7 +500,7 @@ class PageBlockView implements NodeView {
     } else {
       checkbox.update(props)
     }
-    checkbox.label(t('block.todoCycleTip', { state }))
+    checkbox.label(t(taskMarkerNameKey(state), { state }))
   }
 
   /** Block mode's static block for `text`, a query or an embed, after the editable text; none for null. */

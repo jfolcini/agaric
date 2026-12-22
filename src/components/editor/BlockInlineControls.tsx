@@ -17,6 +17,7 @@ import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { priorityColor } from '@/lib/priority-color'
 import { isUnfit } from '@/lib/property-fit'
 import { formatRepeatLabel } from '@/lib/repeat-utils'
+import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /**
@@ -51,7 +52,7 @@ export function getInlinePropertyLimit(isMobile: boolean): number {
 export interface BlockInlineControlsProps {
   blockId: string
   todoState?: (string | null) | undefined
-  onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }
 
 export interface BlockMetadataRowProps {
@@ -470,7 +471,7 @@ function AttachmentBadge({
  * hiding it moved the text left under the user's eyes.
  */
 export const BlockInlineControls = React.memo(
-  ({ blockId, todoState, onToggleTodo }: BlockInlineControlsProps): React.ReactElement | null => {
+  ({ blockId, todoState, onSetTodo }: BlockInlineControlsProps): React.ReactElement | null => {
     const isTouch = useIsTouch()
 
     // Only a task has a checkbox, so a plain line keeps no room for one: a
@@ -495,7 +496,7 @@ export const BlockInlineControls = React.memo(
         )}
       >
         {task !== null && (
-          <TaskMarkerButton blockId={blockId} todoState={task} onToggleTodo={onToggleTodo} />
+          <TaskMarkerButton blockId={blockId} todoState={task} onSetTodo={onSetTodo} />
         )}
       </div>
     )

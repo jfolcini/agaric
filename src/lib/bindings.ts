@@ -2878,7 +2878,7 @@ export type IssueStatus = {
 };
 
 /**
- *  `last-edited:` time-window spec.
+ *  `edited:` time-window spec.
  * 
  *  Internally-tagged on `"type"` (PascalCase) so the TS union reads
  *  `{ type: "Rolling", days } | { type: "Range", start, end }
@@ -2888,13 +2888,14 @@ export type IssueStatus = {
  *  vocabulary, so no `LastEditedBucket` variant is needed — the parser
  *  maps each chip token to one of these variants:
  * 
- *  | Chip token                | Variant               |
- *  |---------------------------|-----------------------|
- *  | `last-edited:today`       | `Rolling { days: 1 }`  |
- *  | `last-edited:this-week`   | `Rolling { days: 7 }`  |
- *  | `last-edited:this-month`  | `Rolling { days: 30 }` |
- *  | `last-edited:older`       | `OlderThan { days: 30 }` |
- *  | `last-edited:>=YYYY-MM-DD` | `Range { .. }`        |
+ *  | Chip token            | Variant                  |
+ *  |-----------------------|--------------------------|
+ *  | `edited:today`        | `Rolling { days: 1 }`    |
+ *  | `edited:this-week`    | `Rolling { days: 7 }`    |
+ *  | `edited:this-month`   | `Rolling { days: 30 }`   |
+ *  | `edited:older`        | `OlderThan { days: 30 }` |
+ *  | `edited:7d`           | `Rolling { days: 7 }`    |
+ *  | `edited:>=YYYY-MM-DD` | `Range { .. }`           |
  */
 export type LastEditedSpec = 
 /**
@@ -2907,7 +2908,7 @@ export type LastEditedSpec =
 { type: "Range"; start: string; end: string } | 
 /**
  *  Older than the given rolling N-days window (the inverse of
- *  `Rolling`). Used by `last-edited:older` chip.
+ *  `Rolling`). Used by the `edited:older` chip.
  */
 { type: "OlderThan"; days: number };
 
@@ -4693,7 +4694,7 @@ export type SearchFilter = {
 	 */
 	excludedPriorityFilter?: string[],
 	/**
-	 *  #1320-C — `last-edited:` time-window predicate. Resolved against
+	 *  #1320-C — `edited:` time-window predicate. Resolved against
 	 *  each block's last `op_log.created_at` (epoch-ms `MAX(...)`, else the
 	 *  block's ULID creation time).
 	 *  `None` (the default) preserves the existing "no filter" behaviour.

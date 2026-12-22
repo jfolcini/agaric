@@ -141,7 +141,7 @@ describe('key existence', () => {
     // Block
     'block.reorder',
     'block.delete',
-    'block.taskCycle',
+    'block.taskComplete',
     'block.dueDate',
     'block.scheduledDate',
 
@@ -306,9 +306,9 @@ describe('interpolation', () => {
     expect(result).toBe('Set effort to 2h')
   })
 
-  it('interpolates {{state}} in block.taskCycle', () => {
-    const result = i18n.t('block.taskCycle', { state: 'TODO' })
-    expect(result).toBe('Task: TODO. Click to cycle.')
+  it('interpolates {{state}} in the task checkbox name and tooltip', () => {
+    expect(i18n.t('block.taskComplete', { state: 'TODO' })).toBe('Task: TODO. Click to complete.')
+    expect(i18n.t('block.taskReopenTip', { state: 'DONE' })).toBe('DONE. Click to open again')
   })
 
   it('interpolates {{level}} in block.priorityCycle', () => {

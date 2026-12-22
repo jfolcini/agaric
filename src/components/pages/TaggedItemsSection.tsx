@@ -376,7 +376,8 @@ function TaggedBlocks({ tagId, onNavigateToPage }: PanelProps): React.ReactEleme
           tabIndex={0}
           aria-labelledby={headingId}
           aria-activedescendant={focusedBlockId ? blockRowDomId(focusedBlockId) : undefined}
-          className="focus-ring-visible"
+          // Hung by a group header's `px-3`, so its chevron starts under the heading.
+          className="-mx-3 focus-ring-visible"
           onKeyDown={(e) => {
             if (handleKeyDown(e)) e.preventDefault()
           }}

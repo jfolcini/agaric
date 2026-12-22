@@ -153,7 +153,7 @@ fn infer_property_value(raw: &str) -> PropertyValue {
 
 /// Shared `AND ` glue prefix for every projection-routed metadata clause
 /// spliced by [`StructuralFilterBuilder::add_metadata`] — `state:`,
-/// `priority:`, `due-date:`, `scheduled:`, `last-edited:`, and property
+/// `priority:`, `due-date:`, `scheduled:`, `edited:`, and property
 /// predicates. The 11-space indent matches the other `AND` fragments of the
 /// `search_fts` fetch query (see `fts::search::fetch`'s `PREFIX`). The toggle
 /// builders glue their other fragments at 13 spaces; the mismatch is
@@ -279,7 +279,7 @@ impl StructuralFilterBuilder {
         }
     }
 
-    /// `last-edited:` window filter routed through
+    /// `edited:` window filter routed through
     /// [`SearchProjection`] (`compile_last_edited`, which delegates to
     /// `PagesProjection`). The projection emits a
     /// `COALESCE(<last_edited_ms_sql(b.id)>, 0) <op> ?` comparison against
@@ -608,7 +608,7 @@ impl StructuralFilterBuilder {
     /// that order.
     pub(super) fn add_metadata(&mut self, metadata: &MetadataPredicates, alias: &str) {
         // EVERY metadata leaf (`state:` / `priority:` / `due-date:` /
-        // `scheduled:` / `last-edited:` / `prop:`) is routed through
+        // `scheduled:` / `edited:` / `prop:`) is routed through
         // `SearchProjection`. These projections emit a hardcoded `b.` / `b.id`
         // alias, so they require `alias == "b"` (all three FTS builders splice
         // metadata with `"b"`). A property matches a SINGLE typed column chosen
@@ -670,7 +670,7 @@ impl StructuralFilterBuilder {
             self.add_scheduled_via_projection(METADATA_AND_PREFIX, pred);
         }
 
-        // The `last-edited:` window compiles through
+        // The `edited:` window compiles through
         // `SearchProjection::compile_last_edited` (hardcoded `b.` alias).
         if let Some(spec) = &metadata.last_edited {
             self.add_last_edited_via_projection(METADATA_AND_PREFIX, spec);

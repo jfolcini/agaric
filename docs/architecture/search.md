@@ -227,7 +227,7 @@ Per-space MRU list at `agaric:search-history` (Zustand persist). Dedupes on inse
 
 ## Property / metadata filters
 
-The `state:`, `priority:`, `due:`, `scheduled:`, `prop:` token family maps to `SearchFilter`'s `state_filter`, `priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`, and the `not-state:` / `not-priority:` inversion to `excluded_state_filter`, `excluded_priority_filter`. All carry `#[serde(default)]`. They compile to `EXISTS` sub-selects against `block_properties` and to direct comparisons on `blocks.todo_state` / `blocks.priority` / `blocks.due_date` / `blocks.scheduled_date`.
+The `state:`, `priority:`, `due:`, `scheduled:`, `edited:`, `prop:` token family maps to `SearchFilter`'s `state_filter`, `priority_filter`, `due_filter`, `scheduled_filter`, `last_edited`, `property_filters`, `excluded_property_filters`, and the `not-state:` / `not-priority:` inversion to `excluded_state_filter`, `excluded_priority_filter`. All carry `#[serde(default)]`. They compile to `EXISTS` sub-selects against `block_properties` and to direct comparisons on `blocks.todo_state` / `blocks.priority` / `blocks.due_date` / `blocks.scheduled_date`.
 
 ### Date filter resolution
 

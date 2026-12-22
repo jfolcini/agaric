@@ -579,6 +579,14 @@ describe('FilterHelperPopover — due / scheduled filter', () => {
     )
   })
 
+  it('emits an `edited` token from the Last edited row', async () => {
+    const { user, onAddFilter } = await openCategory('search.filterCategory.lastEdited')
+    expect(screen.getByText(t('search.filterCategory.lastEdited'))).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateShapeLabel')), 'days')
+    await user.click(screen.getByRole('button', { name: t('search.filterHelper.add') }))
+    expect(tokenSource(onAddFilter.mock.calls[0]?.[0] as FilterToken)).toBe('edited:7d')
+  })
+
   it('disables Add in op mode until a date is entered', async () => {
     const { user } = await openCategory('search.filterCategory.due')
     await user.selectOptions(screen.getByLabelText(t('search.filterHelper.dateShapeLabel')), 'op')

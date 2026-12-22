@@ -1,12 +1,12 @@
 /**
- * `due:` / `scheduled:` builder form (no not- variant).
+ * `due:` / `scheduled:` / `edited:` builder form (no not- variant).
  *
- * Two shapes, selectable via a mode toggle:
- *  - Named bucket — `DATE_BUCKET_VALUES` (today / overdue / …); emits
- *    `{ value: { kind: 'named', name }, raw: name }`.
+ * The shapes, selectable via a mode toggle:
+ *  - Named bucket — `DATE_BUCKET_VALUES` (today / overdue / …), or the
+ *    `LAST_EDITED_BUCKETS` words for `edited`; `raw` is the word.
+ *  - Days, `edited` only — a number of days; `raw` is `7d`.
  *  - Comparison — a `DateOp` (`<` / `<=` / `=` / `>=` / `>`) + an ISO
- *    `YYYY-MM-DD` date; emits `{ value: { kind: 'op', op, date }, raw:
- *    `${op}${date}` }`.
+ *    `YYYY-MM-DD` date; `raw` is `${op}${date}`.
  *
  * The emitted token's `raw` mirrors the parser/serialiser canonical form
  * exactly (see `tokenSource` / `register.ts`).
@@ -26,14 +26,18 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DATE_BUCKET_VALUES } from '@/hooks/useAutocompleteSources'
+import { LAST_EDITED_BUCKETS, parseEditedValue } from '@/lib/last-edited'
 import type { DateOp, FilterToken, NamedDateRange } from '@/lib/search-query'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 
 const DATE_OPS: readonly DateOp[] = ['<', '<=', '=', '>=', '>'] as const
+const EDITED_WORDS = LAST_EDITED_BUCKETS.map(({ word }) => word)
+
+type Shape = 'bucket' | 'days' | 'op'
 
 export interface SearchDateFilterFormProps {
-  /** Which token kind to build — `due` or `scheduled`. */
-  kind: 'due' | 'scheduled'
+  /** Which token kind to build. */
+  kind: 'due' | 'scheduled' | 'edited'
   onAddFilter: (token: FilterToken) => void
   onBack: () => void
   /**
@@ -42,7 +46,7 @@ export interface SearchDateFilterFormProps {
    * shape `<Select>` is controlled, which jsdom cannot drive, so exercising the
    * op-mode ISO validation otherwise has no entry point.
    */
-  initialShape?: 'bucket' | 'op'
+  initialShape?: Shape
 }
 
 export function SearchDateFilterForm({
@@ -52,8 +56,9 @@ export function SearchDateFilterForm({
   initialShape = 'bucket',
 }: SearchDateFilterFormProps): React.ReactElement {
   const { t } = useTranslation()
-  const [shape, setShape] = useState<'bucket' | 'op'>(initialShape)
-  const [bucket, setBucket] = useState<NamedDateRange>(DATE_BUCKET_VALUES[0])
+  const [shape, setShape] = useState<Shape>(initialShape)
+  const [bucket, setBucket] = useState<string>('today')
+  const [days, setDays] = useState('7')
   const [op, setOp] = useState<DateOp>('=')
   const [date, setDate] = useState('')
 
@@ -63,40 +68,32 @@ export function SearchDateFilterForm({
     shapeRef.current?.focus()
   }, [])
 
-  const categoryLabel =
-    kind === 'due' ? t('search.filterCategory.due') : t('search.filterCategory.scheduled')
+  const categoryLabel = {
+    due: t('search.filterCategory.due'),
+    scheduled: t('search.filterCategory.scheduled'),
+    edited: t('search.filterCategory.lastEdited'),
+  }[kind]
 
-  // Op-mode must apply the SAME calendar-aware ISO check the parser
-  // uses. Gating only on non-empty let a malformed date (a `type=date` input
-  // that degrades to a text field, or a programmatically-set value) emit a
-  // `due:`/`scheduled:` token the parser would reject as invalid.
   const trimmedDate = date.trim()
-  const opDateValid = isIsoDate(trimmedDate)
-  const opDateInvalid = shape === 'op' && trimmedDate !== '' && !opDateValid
-  const canSubmit = shape === 'bucket' || (trimmedDate !== '' && opDateValid)
+  const raw = { bucket, days: `${days}d`, op: `${op}${trimmedDate}` }[shape]
+  const token = buildToken()
 
-  function submit() {
+  /**
+   * The token the fields spell, or null where the parser would refuse it: a
+   * `type=date` input can degrade to a text field, so the date is checked with
+   * the parser's own calendar-aware rule.
+   */
+  function buildToken(): FilterToken | null {
+    const span: [number, number] = [0, 0]
+    if (kind === 'edited') {
+      const value = parseEditedValue(raw)
+      return value && { kind, value, raw, span }
+    }
     if (shape === 'bucket') {
-      const token: FilterToken = {
-        kind,
-        value: { kind: 'named', name: bucket },
-        raw: bucket,
-        span: [0, 0],
-      }
-      onAddFilter(token)
-      return
+      return { kind, value: { kind: 'named', name: bucket as NamedDateRange }, raw, span }
     }
-    const trimmed = date.trim()
-    // Guard the emit path too (not just the disabled button): never hand the
-    // builder a date the parser would consider invalid.
-    if (!isIsoDate(trimmed)) return
-    const token: FilterToken = {
-      kind,
-      value: { kind: 'op', op, date: trimmed },
-      raw: `${op}${trimmed}`,
-      span: [0, 0],
-    }
-    onAddFilter(token)
+    if (!isIsoDate(trimmedDate)) return null
+    return { kind, value: { kind: 'op', op, date: trimmedDate }, raw, span }
   }
 
   return (
@@ -104,12 +101,12 @@ export function SearchDateFilterForm({
       data-testid="date-filter-form"
       onSubmit={(e) => {
         e.preventDefault()
-        submit()
+        if (token) onAddFilter(token)
       }}
     >
       <div className="text-sm font-medium">{categoryLabel}</div>
       <div className="mt-2 flex flex-col gap-2">
-        <Select value={shape} onValueChange={(v) => setShape(v as 'bucket' | 'op')}>
+        <Select value={shape} onValueChange={(v) => setShape(v as Shape)}>
           <SelectTrigger
             ref={shapeRef}
             size="sm"
@@ -119,24 +116,44 @@ export function SearchDateFilterForm({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="bucket">{t('search.filterHelper.dateShapeBucket')}</SelectItem>
+            {kind === 'edited' && (
+              <SelectItem value="days">{t('search.filterHelper.daysValueLabel')}</SelectItem>
+            )}
             <SelectItem value="op">{t('search.filterHelper.dateShapeOp')}</SelectItem>
           </SelectContent>
         </Select>
 
-        {shape === 'bucket' ? (
-          <Select value={bucket} onValueChange={(v) => setBucket(v as NamedDateRange)}>
+        {shape === 'bucket' && (
+          <Select value={bucket} onValueChange={setBucket}>
             <SelectTrigger size="sm" aria-label={t('search.filterHelper.dateBucketLabel')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {DATE_BUCKET_VALUES.map((b) => (
+              {(kind === 'edited' ? EDITED_WORDS : DATE_BUCKET_VALUES).map((b) => (
                 <SelectItem key={b} value={b}>
                   {b}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        ) : (
+        )}
+        {shape === 'days' && (
+          <>
+            <Input
+              type="number"
+              min={1}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              aria-label={t('search.filterHelper.daysValueLabel')}
+            />
+            {days !== '' && token === null ? (
+              <p role="alert" className="mt-1 text-xs text-destructive">
+                {t('search.filterHelper.daysInvalid')}
+              </p>
+            ) : null}
+          </>
+        )}
+        {shape === 'op' && (
           <>
             <div className="flex gap-2">
               <Select value={op} onValueChange={(v) => setOp(v as DateOp)}>
@@ -163,7 +180,7 @@ export function SearchDateFilterForm({
                 aria-label={t('search.filterHelper.dateValueLabel')}
               />
             </div>
-            {opDateInvalid ? (
+            {trimmedDate !== '' && token === null ? (
               <p
                 role="alert"
                 data-testid="date-filter-error"
@@ -179,7 +196,7 @@ export function SearchDateFilterForm({
         <Button type="button" variant="outline" size="sm" onClick={onBack}>
           {t('search.filterHelper.back')}
         </Button>
-        <Button type="submit" size="sm" disabled={!canSubmit}>
+        <Button type="submit" size="sm" disabled={token === null}>
           {t('search.filterHelper.add')}
         </Button>
       </div>
