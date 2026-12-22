@@ -101,9 +101,9 @@ export const block: Record<string, string> = {
   'status.peerAddressNotSet': 'Keine Adresse',
   'status.editAddress': 'Bearbeiten',
   'status.addressUpdated': 'Adresse aktualisiert',
-  'status.addressInvalid': 'Ungültiges Adressformat (erwartet: host:port)',
+  'status.addressInvalid': 'Ungültiges Adressformat (erwartet: IP:port)',
   'status.addressInvalidWithFormat':
-    'Ungültiges Adressformat. Erwartet wird host:port (z. B. {{format}}).',
+    'Ungültiges Adressformat. Erwartet wird IP:port (z. B. {{format}}).',
   'status.manualIpHint':
     'Geräte im selben lokalen Netzwerk koppeln, oder über das Internet per QR-Code oder Kopplungscode, wenn auf beiden die Ausweichverbindung über das Internet eingeschaltet ist; durch Eingabe einer Adresse lässt sich nicht koppeln. Wird ein gekoppeltes Gerät in diesem Netzwerk später nicht mehr gefunden, gib unten seine Adresse ein.',
   'status.importTitle': 'Importieren',

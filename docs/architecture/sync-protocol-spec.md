@@ -166,6 +166,32 @@ proof it stored when it armed/confirmed the pairing; the peer's
 handshake-authenticated `EndpointId` is bound to the row only after the session
 settles a device id.
 
+`admitted_by_proof: Option<bool>` is the responder's answer to it. It is not a
+field of a message: the responder adds the key to the JSON object of the
+**first frame of its reply**, whichever message that is (`LoroSyncChunked`,
+`OpLogBatch`, `SyncComplete`, `ResetRequired`), and to no later frame
+(`transport::session::send_first_reply`). `true` says it admitted the caller by
+the passphrase proof: an unpaired key whose proof matched, or a key it already
+holds whose caller offered the proof of the window open on the responder
+(one side removed the other and the two are pairing again). `false` says it
+admitted the caller on a key it already holds and nothing else.
+
+The initiator reads it before it dispatches that frame
+(`SyncOrchestrator::accept_admission`):
+
+| Answer | Initiator has no row for the peer | Initiator lists the peer |
+|---|---|---|
+| `true` | binds the key, closes its pairing window | syncs, closes its pairing window |
+| `false` | ends the session with nothing merged or sent; no row, no failure booked, window left open | syncs, binds the key if the row had none; window left open |
+| absent | binds the key, closes its pairing window | syncs; a bind closes the window |
+
+The `false` column is a device the user removed here that still lists this one:
+it must not be paired again by a window opened for another device. A responder
+that predates the key omits it and an initiator that predates it ignores it
+(frames are decoded without `deny_unknown_fields`), so a pair with one
+not-yet-updated device behaves as the last row, which is what every pair did
+before the key existed.
+
 The handshake proves only *which key* dialled — anyone can generate a
 keypair — so without the proof the pairing window would admit, and bind,
 whichever endpoint happened to connect during it.

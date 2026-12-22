@@ -2060,9 +2060,11 @@ async fn run_initiator_session(
     )
     .with_event_sink(event_sink_box)
     .with_expected_remote_id(peer_id.to_owned());
-    if peer_refs.iter().any(|p| p.peer_id == peer_id) {
-        orch = orch.with_paired_peer();
-    }
+    orch = if peer_refs.iter().any(|p| p.peer_id == peer_id) {
+        orch.with_paired_peer()
+    } else {
+        orch.with_unlisted_peer()
+    };
 
     let outcome = run_sync_session(
         &mut orch,
@@ -2129,6 +2131,7 @@ async fn record_session_success(
     // re-paired must not be reset. A peer paired before the session only has
     // its row bound, never created, so one the user unpaired while the session
     // ran stays unpaired.
+    let mut bound_now = false;
     if pinned.is_none() {
         let bound = if orch.peer_paired_at_start() {
             peer_refs::bind_endpoint_id_if_paired(ctx.pool, peer_id, announced_key).await
@@ -2142,20 +2145,7 @@ async fn record_session_success(
                 peer_id,
                 "the peer was unpaired during this session; not binding its key"
             ),
-            // The bind consumes the pairing window, as the responder's does.
-            // Left armed until its TTL, the window keeps this device
-            // dialling and admitting unknown peers, so a peer unpaired here is
-            // re-paired on its next announcement. Clearing with no pairing
-            // pending is a no-op; a failed clear leaves the marker to its TTL.
-            Ok(true) => {
-                if let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await {
-                    tracing::warn!(
-                        peer_id,
-                        error = %e,
-                        "failed to clear the pending-pairing marker after binding (#1519)"
-                    );
-                }
-            }
+            Ok(true) => bound_now = true,
             Err(e) => tracing::warn!(
                 peer_id,
                 endpoint_id = %announced_key,
@@ -2163,6 +2153,24 @@ async fn record_session_success(
                 "failed to bind the peer's endpoint id (TOFU)"
             ),
         }
+    }
+    // The pairing window closes on the pairing it was opened for, which the
+    // peer's word decides: it took this device's passphrase proof, or it
+    // admitted it on a key it already held, as a listed device does while the
+    // window is open for another. A peer that predates the word closes the
+    // window by the bind, as it always did.
+    //
+    // Left armed until its TTL, the window keeps this device dialling and
+    // admitting unknown peers. Clearing with no pairing pending is a no-op; a
+    // failed clear leaves the marker to its TTL.
+    if orch.admitted_by_proof().unwrap_or(bound_now)
+        && let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await
+    {
+        tracing::warn!(
+            peer_id,
+            error = %e,
+            "failed to clear the pending-pairing marker (#1519)"
+        );
     }
     // NO daemon-level `SyncEvent::Complete` here —
     // exactly ONE terminal Complete is emitted per session per role,
@@ -2185,6 +2193,18 @@ async fn record_session_success(
         ops_tx = session.ops_sent,
         "sync complete"
     );
+}
+
+/// End an attempt that is not reported as a failure, as
+/// `record_initiator_failure` ends one it does not report: the device row
+/// would otherwise keep showing the attempt.
+fn end_attempt_quietly(ctx: &SyncSessionContext<'_>, peer_id: &str) {
+    ctx.event_sink.on_sync_event(SyncEvent::Progress {
+        state: "error".into(),
+        remote_device_id: peer_id.to_owned(),
+        ops_received: 0,
+        ops_sent: 0,
+    });
 }
 
 /// End a session the user cancelled, at the dial or mid-session.
@@ -2238,6 +2258,16 @@ async fn record_session_failure(
     // is live.
     if ctx.cancel.load(Ordering::Acquire) {
         report_user_cancel(ctx, peer_id, &e);
+    } else if orch.declined_unproven_admission() {
+        // Not a failed sync: this device walked away from a device it does not
+        // list. Nothing is booked or reported, and the pairing window stays
+        // open for the device it was opened for.
+        tracing::info!(
+            peer_id,
+            "the peer admitted this device on a key it already holds, not by the \
+             pairing passphrase; this device does not list it and did not pair with it"
+        );
+        end_attempt_quietly(ctx, peer_id);
     } else if let Some(rejection) = peer_rejection_during_pairing_window(ctx.pool, orch).await {
         // A refusal received while this device is mid-pairing
         // is the handshake working, not a failed sync — see the helper for
@@ -2257,16 +2287,8 @@ async fn record_session_failure(
             "peer refused a connection made during a pairing window; not \
              recording it as a sync failure (#3505)"
         );
-        // The attempt still ends, quietly, as `record_initiator_failure`
-        // ends a failure it does not report; a `Busy` refusal reaches the UI
-        // by no other route, and the device row would keep showing the
-        // attempt.
-        ctx.event_sink.on_sync_event(SyncEvent::Progress {
-            state: "error".into(),
-            remote_device_id: peer_id.to_owned(),
-            ops_received: 0,
-            ops_sent: 0,
-        });
+        // A `Busy` refusal reaches the UI by no other route.
+        end_attempt_quietly(ctx, peer_id);
         if rejection == Rejection::Busy
             && peer
                 .endpoint_id

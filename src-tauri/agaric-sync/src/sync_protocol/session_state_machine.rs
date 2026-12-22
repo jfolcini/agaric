@@ -195,6 +195,10 @@ pub struct SyncOrchestrator {
     preexisting_peer_ids: std::collections::BTreeSet<String>,
     /// See [`Self::with_paired_peer`].
     peer_paired_at_start: bool,
+    /// See [`Self::with_unlisted_peer`].
+    peer_unlisted_at_start: bool,
+    /// See [`Self::accept_admission`].
+    admitted_by_proof: Option<bool>,
     /// `true` once we have streamed our own state to the peer this
     /// session (set in [`Self::head_exchange_outgoing_loro`], the
     /// responder-only path). Gates the post-session `synced_at`
@@ -275,6 +279,8 @@ impl SyncOrchestrator {
             unverified_claim_endpoint_id: None,
             preexisting_peer_ids: std::collections::BTreeSet::new(),
             peer_paired_at_start: false,
+            peer_unlisted_at_start: false,
+            admitted_by_proof: None,
             streamed_to_peer: false,
             peer_advertised_loro_vvs: Vec::new(),
             peer_holds_news: false,
@@ -365,6 +371,15 @@ impl SyncOrchestrator {
     /// Only a pairing session, which starts with no row, may create it.
     pub fn with_paired_peer(mut self) -> Self {
         self.peer_paired_at_start = true;
+        self
+    }
+
+    /// Mark this session as a dial to a device this one does not list, made
+    /// because a pairing window is open. It goes ahead only for a peer that
+    /// admits this device by the pairing passphrase proof
+    /// ([`Self::accept_admission`]).
+    pub fn with_unlisted_peer(mut self) -> Self {
+        self.peer_unlisted_at_start = true;
         self
     }
 
@@ -2122,6 +2137,21 @@ impl SyncOrchestrator {
         None
     }
 
+    /// Say what an exchange that did not complete imported: it is in, and
+    /// no [`SyncEvent::Complete`](crate::sync_events::SyncEvent::Complete)
+    /// names it.
+    pub fn report_imported_before_failing(&mut self) {
+        if self.session.changed_blocks == 0 {
+            return;
+        }
+        let remote_device_id = self.resolve_remote_peer_id().unwrap_or_default();
+        self.emit(crate::sync_events::SyncEvent::ImportedBeforeFailing {
+            remote_device_id,
+            changed_page_ids: self.session.changed_page_ids.clone(),
+            changed_blocks: Some(self.session.changed_blocks),
+        });
+    }
+
     /// Borrow the session counters.
     pub fn session(&self) -> &SyncSession {
         &self.session
@@ -2139,6 +2169,44 @@ impl SyncOrchestrator {
     /// Whether this session was marked [`Self::with_paired_peer`].
     pub fn peer_paired_at_start(&self) -> bool {
         self.peer_paired_at_start
+    }
+
+    /// Take the answering device's word on how it admitted this one, read off
+    /// the first frame of its reply before that frame is dispatched:
+    /// `Some(true)` by the pairing passphrase proof, `Some(false)` on a key it
+    /// already holds.
+    ///
+    /// A device this one does not list ([`Self::with_unlisted_peer`]),
+    /// admitting it on a key it already holds, is one the user removed here
+    /// and not the device a pairing window was opened for: the session ends
+    /// with nothing of it merged.
+    ///
+    /// `None` is a peer that predates the word, and its session runs as it
+    /// always did: refusing it would break pairing with a device not yet
+    /// updated.
+    ///
+    /// # Errors
+    /// When the session ends so; [`Self::declined_unproven_admission`] holds.
+    pub fn accept_admission(&mut self, by_proof: Option<bool>) -> Result<(), AppError> {
+        self.admitted_by_proof = by_proof;
+        if self.declined_unproven_admission() {
+            return Err(AppError::InvalidOperation(
+                "the peer admitted this device on a key it already holds, \
+                 and this device does not list it"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The word [`Self::accept_admission`] took.
+    pub fn admitted_by_proof(&self) -> Option<bool> {
+        self.admitted_by_proof
+    }
+
+    /// Whether [`Self::accept_admission`] ended the session.
+    pub fn declined_unproven_admission(&self) -> bool {
+        self.admitted_by_proof == Some(false) && self.peer_unlisted_at_start
     }
 
     /// Hand this session's claim on the in-flight inbound syncs to the

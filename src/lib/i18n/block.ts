@@ -194,15 +194,14 @@ export const block: Record<string, string> = {
   // Translators: Settings › Sync & devices, the network address of a paired device: label, empty
   // value, Edit button, the toast after saving, the error under the field when a save is refused,
   // and the hint about pairing on the same network.
-  // "host:port" is a fixed format, keep it; {{format}} = an example address, e.g.
+  // "IP:port" is a fixed format, keep it; {{format}} = an example address, e.g.
   // "192.168.1.100:5000".
   'status.peerAddress': 'Address',
   'status.peerAddressNotSet': 'No address',
   'status.editAddress': 'Edit',
   'status.addressUpdated': 'Address updated',
-  'status.addressInvalid': 'Invalid address format (expected host:port)',
-  'status.addressInvalidWithFormat':
-    'Invalid address format. Expected host:port (e.g., {{format}}).',
+  'status.addressInvalid': 'Invalid address format (expected IP:port)',
+  'status.addressInvalidWithFormat': 'Invalid address format. Expected IP:port (e.g., {{format}}).',
   'status.manualIpHint':
     "Pair devices on the same local network, or over the internet with a QR code or pairing code once both devices have the internet fallback on; you can't pair by typing an address. If a paired device on this network later stops being found, set its address below.",
 

@@ -240,7 +240,7 @@ Sync with your paired devices first, then choose the folder again to resume; fil
 A folder of notes opened in place is turned off and [opened again](#markdown-mirror-settings--data) instead.
 
 **Do not copy a snapshot over `notes.db` by hand on a device that has synced:** only *Restore…* gives the device the new sync identity that lets its paired devices send back newer edits, and a hand copy can break sync for good or silently lose edits.
-If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open), which also covers the `notes.db.pre-migration-<time>` backups taken before an update; on a synced device, re-import an export instead ([Export-as-ZIP](#export-as-zip-settings--data)).
+If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open), which also covers the `notes.db.pre-migration-…` backups taken before an update; on a synced device, re-import an export instead ([Export-as-ZIP](#export-as-zip-settings--data)).
 
 ## Pitfalls to know
 
