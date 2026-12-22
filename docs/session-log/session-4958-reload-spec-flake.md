@@ -1,10 +1,14 @@
-# Session 4958 — The reload spec counted a second page read that was right
+# Session 4958 — A reload spec that counted a right second read, and falsify without a shell
+
+Two fixes to test tooling.
+
+## The reload spec
 
 `e2e/reload-keeps-editor.spec.ts`, "keys typed during and after the reload land", failed once on the bridge lane of #7573: two page loads where it expects one. The flake came with #7575 (session 4912).
 
 **Cause**
 
-The spec types " one", scrolls, sends the sync event and types " two". Its set-up takes most of the idle commit's debounce, so " one" could be committed after the event had started the reload and before the first key of " two" re-armed the debounce. Since #7575 an edit takes a load hold, and a snapshot read before the edit is read again. The second read is right; the spec's premise that nothing is written during the reload was not kept.
+The spec types " one", scrolls, sends the sync event and types " two". Its set-up takes most of the idle commit's debounce, so " one" could be committed after the event had started the reload and before the first key of " two" re-armed the debounce. Since #7575 an edit takes a load hold, and a snapshot read before the edit is read again. The second read is right, and costs a person typing nothing: the text is stored, and the page is read once more. The spec's premise that nothing is written during the reload was not kept.
 
 **Fix**
 
@@ -24,3 +28,12 @@ A temporary sweep held the event back until 600 to 720 ms after the last key of 
 - The spec as committed, three workers: the three tests, 20 times each, 60 of 60 passed.
 - Before that, the three tests with the CPU slowed 1, 4, 10 and 20 times, twice each: all 24 passed, so the keys of " two" do not reach the commit on a slow runner either.
 - The whole file on the bridge: 18 passed.
+
+## `falsify`
+
+Code-scanning alert 303 (`js/indirect-command-line-injection`) named the `bash -c` in `scripts/falsify.mjs`. It hid a real fault: bash turned a mistyped command into exit 127, and `falsify` reported the mutation as caught.
+
+The command now starts without a shell, so one that cannot start exits 2 with the file restored. The form that took one shell line is gone; `-- bash -c '<line>'` replaces it.
+
+- Red before the fix: `node --test scripts/falsify.test.mjs`, "a command that cannot start is an error, not a caught mutation": exit 0 where 2 is expected, after "caught (exit 127)".
+- Green after it: all 8 tests, the SIGTERM and SIGHUP ones included.
