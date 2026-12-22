@@ -56,6 +56,8 @@ import {
   type DependencyIndicatorProps,
 } from '@/components/common/DependencyIndicator'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
+import type { PropertyRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space'
 
 function makeCache(): React.RefObject<Map<string, unknown[]>> {
@@ -244,6 +246,90 @@ describe('DependencyIndicator', () => {
       'aria-label',
       expect.stringContaining('Blocked by'),
     )
+  })
+
+  describe('when the block’s properties are read again', () => {
+    const cacheOf = (ref: string | null) => ({
+      current: new Map([
+        ['B1', ref === null ? [] : [{ key: 'blocked_by', value_ref: ref } as PropertyRow]],
+      ]),
+    })
+    const titled = (id: string, title: string) => [{ id, title }]
+    const unresolved = t('dependency.blockedByUnresolved')
+    const readAgain = async (rerender: (ui: React.ReactElement) => void, ref: string | null) => {
+      const calls = mockBatchResolve.mock.calls.length
+      rerender(<DependencyIndicator blockId="B1" propertiesCache={cacheOf(ref)} />)
+      if (ref !== null) {
+        await waitFor(() => expect(mockBatchResolve).toHaveBeenCalledTimes(calls + 1))
+      }
+    }
+
+    it.each([
+      ['is not in the space', () => Promise.resolve([])],
+      ['fails to resolve', () => Promise.reject(new Error('resolve failed'))],
+      ['is still resolving', () => new Promise(() => {})],
+    ])('drops the old blocker’s title when the new blocker %s', async (_case, resolveNew) => {
+      mockBatchResolve.mockResolvedValueOnce(titled('OLD', 'Fix login bug'))
+      const { rerender } = render(
+        <DependencyIndicator blockId="B1" propertiesCache={cacheOf('OLD')} />,
+      )
+      await screen.findByRole('button', { name: 'Blocked by: Fix login bug' })
+
+      mockBatchResolve.mockImplementationOnce(resolveNew)
+      await readAgain(rerender, 'NEW')
+      expect(await screen.findByRole('button', { name: unresolved })).toBeInTheDocument()
+    })
+
+    it('keeps the title while the same blocker resolves again, and drops it once it is gone', async () => {
+      mockBatchResolve.mockResolvedValueOnce(titled('OLD', 'Fix login bug'))
+      const { rerender } = render(
+        <DependencyIndicator blockId="B1" propertiesCache={cacheOf('OLD')} />,
+      )
+      await screen.findByRole('button', { name: 'Blocked by: Fix login bug' })
+
+      let answer: (rows: unknown[]) => void = () => {}
+      mockBatchResolve.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      await readAgain(rerender, 'OLD')
+      expect(screen.getByRole('button', { name: 'Blocked by: Fix login bug' })).toBeInTheDocument()
+
+      await act(async () => answer([]))
+      expect(screen.getByRole('button', { name: unresolved })).toBeInTheDocument()
+    })
+
+    it('ignores the old blocker’s title when it answers after the new one’s', async () => {
+      let answerOld: (rows: unknown[]) => void = () => {}
+      mockBatchResolve.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerOld = resolve
+        }),
+      )
+      const { rerender } = render(
+        <DependencyIndicator blockId="B1" propertiesCache={cacheOf('OLD')} />,
+      )
+      await screen.findByRole('button', { name: unresolved })
+      mockBatchResolve.mockResolvedValueOnce(titled('NEW', 'Ship release'))
+      await readAgain(rerender, 'NEW')
+      await screen.findByRole('button', { name: 'Blocked by: Ship release' })
+
+      await act(async () => answerOld(titled('OLD', 'Fix login bug')))
+      expect(screen.getByRole('button', { name: 'Blocked by: Ship release' })).toBeInTheDocument()
+    })
+
+    it('goes once nothing blocks the task', async () => {
+      const { rerender } = render(
+        <DependencyIndicator blockId="B1" propertiesCache={cacheOf('OLD')} />,
+      )
+      await screen.findByTestId('dependency-indicator')
+
+      await readAgain(rerender, null)
+      await waitFor(() => {
+        expect(screen.queryByTestId('dependency-indicator')).not.toBeInTheDocument()
+      })
+    })
   })
 
   it('uses cache to avoid redundant property fetches', async () => {

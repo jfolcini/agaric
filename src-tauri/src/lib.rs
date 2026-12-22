@@ -1898,8 +1898,14 @@ fn pragma_optimize_tick_job(pools: &db::DbPools) -> maintenance::MaintenanceJob 
 /// has none yet and none was tried, so the first one is taken a tick after the
 /// day's first launch and a session left open over midnight still gets the
 /// next day's.
-fn daily_snapshot_job(db_path: &std::path::Path) -> maintenance::MaintenanceJob {
+fn daily_snapshot_job(
+    db_path: &std::path::Path,
+    pools: &db::DbPools,
+    materializer: &materializer::Materializer,
+) -> maintenance::MaintenanceJob {
     let db_path = db_path.to_path_buf();
+    let pool = pools.write.clone();
+    let materializer = materializer.clone();
     let last_attempt_day = Arc::new(std::sync::atomic::AtomicI32::new(0));
     maintenance::MaintenanceJob {
         name: "daily_snapshot",
@@ -1910,9 +1916,17 @@ fn daily_snapshot_job(db_path: &std::path::Path) -> maintenance::MaintenanceJob 
         predicate: Box::new(|| true),
         run: Box::new(move || {
             let db_path = db_path.clone();
+            let pool = pool.clone();
+            let materializer = materializer.clone();
             let last_attempt_day = last_attempt_day.clone();
             Box::pin(async move {
-                db::daily_snapshot::daily_snapshot_tick(&db_path, &last_attempt_day).await;
+                db::daily_snapshot::save_engines_and_snapshot(
+                    &db_path,
+                    &pool,
+                    &materializer,
+                    &last_attempt_day,
+                )
+                .await;
                 Ok(())
             })
         }),
@@ -2104,7 +2118,7 @@ fn build_maintenance_jobs(
         page_ids_backstop_job(materializer),
         projected_agenda_midnight_job(materializer),
         reminders_tick_job(pools, app),
-        daily_snapshot_job(db_path),
+        daily_snapshot_job(db_path, pools, materializer),
     ]
 }
 

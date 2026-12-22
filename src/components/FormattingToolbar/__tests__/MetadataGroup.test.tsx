@@ -7,6 +7,7 @@
  */
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Editor } from '@tiptap/react'
 import type React from 'react'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -130,6 +131,8 @@ it('the inline button is an IconButton whose tooltip names it, with no shortcut'
 })
 
 describe('renderDateMenu', () => {
+  const editor = { view: { focus: vi.fn() } } as unknown as Editor
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -141,6 +144,7 @@ describe('renderDateMenu', () => {
     return (
       <div role="toolbar" aria-label={t('toolbar.formatting')}>
         {renderDateMenu({
+          editor,
           mode: 'inline',
           t,
           open,
@@ -179,6 +183,7 @@ describe('renderDateMenu', () => {
     render(
       <div>
         {renderDateMenu({
+          editor,
           mode: 'overflow',
           t,
           open: false,
