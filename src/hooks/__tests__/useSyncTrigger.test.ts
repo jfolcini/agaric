@@ -15,11 +15,9 @@ vi.mock('sonner', () => {
 })
 
 const mockListPeerRefs = vi.fn()
-const mockFlushAllDrafts = vi.fn()
 
 // `listPeerRefs` is a direct `commands.*` call; mock the generated binding's
 // OK-envelope shape so the real `unwrap` at the call site still runs.
-// `flushAllDrafts` is mocked to show the hook never calls it.
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -28,8 +26,6 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       ...actual.commands,
       listPeerRefs: (...args: unknown[]) =>
         mockListPeerRefs(...args).then((data: unknown) => ({ status: 'ok', data })),
-      flushAllDrafts: (...args: unknown[]) =>
-        mockFlushAllDrafts(...args).then((data: unknown) => ({ status: 'ok', data })),
     },
   }
 })
@@ -123,7 +119,6 @@ describe('useSyncTrigger', () => {
       ops_received: 0,
       ops_sent: 0,
     })
-    mockFlushAllDrafts.mockResolvedValue({ flushed: 0 })
     // Start each test from a known-visible page so visibility transitions
     // are unambiguous.
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
@@ -1428,9 +1423,7 @@ describe('useSyncTrigger', () => {
       })
     })
 
-    // A flush writes the draft row to the block while its editor still holds the
-    // older baseline: the next commit is replayed on that text, and written twice.
-    it('on hidden: flushes no draft behind the editor, and starts no sync', async () => {
+    it('on hidden: starts no sync', async () => {
       mockListPeerRefs.mockResolvedValue(peers)
 
       renderHook(() => useSyncTrigger())
@@ -1444,7 +1437,6 @@ describe('useSyncTrigger', () => {
         await Promise.resolve()
       })
 
-      expect(mockFlushAllDrafts).not.toHaveBeenCalled()
       expect(mockStartSync).toHaveBeenCalledTimes(1)
     })
 

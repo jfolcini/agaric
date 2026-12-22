@@ -820,6 +820,33 @@ describe('a peer’s change a restore’s reread read before the reload brought 
     ])
     expect(backend.live()).toEqual(rowsOf(ed.state.doc))
   })
+
+  it('a block created elsewhere, with the restored block’s parent moved under it, is left with what it holds', async () => {
+    const { ed, backend, save, remote } = open([
+      [A, 0, 'alpha'],
+      [B, 1, 'beta'],
+      [C, 0, 'gamma'],
+    ])
+    const [first, second] = [ed.state.doc.child(0), ed.state.doc.child(1)]
+    ed.view.dispatch(ed.state.tr.delete(first.nodeSize, first.nodeSize + second.nodeSize))
+    await save()
+    await backend.create(X, PAGE, 0, 'x')
+    await backend.move(A, X, 0)
+    ed.commands.undo()
+    backend.reset()
+
+    await save()
+
+    expect(backend.calls).toEqual([`restore ${B}`, 'tree'])
+    await remote(() => {})
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [X, 0, 'x'],
+      [A, 1, 'alpha'],
+      [B, 2, 'beta'],
+      [C, 0, 'gamma'],
+    ])
+    expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
 })
 
 describe('what the property found', () => {

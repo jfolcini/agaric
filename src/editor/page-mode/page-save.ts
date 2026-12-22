@@ -507,18 +507,24 @@ function deleted(state: PageSaveState, id: string, deletedAt: number): void {
 
 /**
  * Take what restoring `restored` brought back, as saved and into the tree
- * where the backend has it: the blocks page mode deleted, and any ancestor it
- * did not know (deleted elsewhere), which the save then deletes again unless
- * the document shows it. Nothing else of the read: what changed elsewhere is
- * the remote patch's to bring in, against the tree as page mode last knew it.
+ * where the backend has it: the blocks page mode deleted, and the ancestors it
+ * did not know right above the block (deleted elsewhere), which the save then
+ * deletes again unless the document shows them. One above a block page mode
+ * knows is a peer's, holding that block: deleting it would take the block
+ * along. Nothing else of the read: what changed elsewhere is the remote
+ * patch's to bring in, against the tree as page mode last knew it.
  */
 async function reread(state: PageSaveState, api: PageSaveApi, restored: string): Promise<void> {
   const rows = await api.tree()
   const fresh = treeFromRows(state.pageId, rows)
   const { tree } = state
   const back = new Set<string>()
-  for (let up = fresh.parentOf.get(restored); up !== undefined; up = fresh.parentOf.get(up)) {
-    if (!tree.parentOf.has(up)) back.add(up)
+  for (
+    let up = fresh.parentOf.get(restored);
+    up !== undefined && !tree.parentOf.has(up);
+    up = fresh.parentOf.get(up)
+  ) {
+    back.add(up)
   }
   // Parents before children, siblings in order: each lands after the nearest sibling before it.
   for (const row of rows) {
