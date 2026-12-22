@@ -123,7 +123,8 @@ describe('BacklinkFilterBuilder', () => {
       await user.click(screen.getByRole('button', { name: /Add filter/i }))
 
       await waitFor(() => {
-        expect(mockListTagsByPrefix).toHaveBeenCalledWith('', null, {
+        // The form reads only the first tag, to preselect it.
+        expect(mockListTagsByPrefix).toHaveBeenCalledWith('', 1, {
           kind: 'active',
           space_id: 'SPACE_TEST',
         })

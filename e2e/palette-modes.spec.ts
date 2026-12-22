@@ -19,6 +19,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { modeSwitch, openPageByTitle, PAGE_EDITOR } from './page-mode'
 
 const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
@@ -126,6 +127,40 @@ test.describe('palette rows and modes @search @pages', () => {
     await expect(editorTabs(page).nth(2)).toHaveText('Quick Notes')
     await expect(editorTabs(page).nth(0)).toHaveAttribute('aria-selected', 'true')
     await expectViewLoaded(page, 'Pages')
+  })
+
+  // In page mode, whose editor stays mounted behind the palette.
+  test('in [[ mode the row menu opens the page and Enter inserts its link', async ({ page }) => {
+    await openPageByTitle(page, 'Quick Notes')
+    await modeSwitch(page, 'Page').click()
+    const block = page.locator(`${PAGE_EDITOR} [data-page-block]`).first()
+    const target = page.getByTestId(`palette-page-header-${SEED_IDS.PAGE_GETTING_STARTED}`)
+    async function searchLink(): Promise<void> {
+      await block.click()
+      await page.keyboard.press('Control+o')
+      await paletteInput(page).fill('[[getting')
+      await expect(target).toHaveAttribute('aria-selected', 'true')
+    }
+
+    await searchLink()
+    const menu = await openActionMenu(page, target)
+    await menu.getByRole('menuitem', { name: 'Open in new tab', exact: true }).click()
+    await expect(paletteInput(page)).toBeHidden()
+    await expect(editorTabs(page)).toHaveText(['Quick Notes', 'Getting Started'])
+    await expect(block).not.toContainText('[[Getting Started]]')
+
+    await searchLink()
+    await page.keyboard.press('Enter')
+    await expect(paletteInput(page)).toBeHidden()
+    await expect(block).toContainText('[[Getting Started]]')
+
+    await searchLink()
+    await (
+      await openActionMenu(page, target)
+    )
+      .getByRole('menuitem', { name: 'Open', exact: true })
+      .click()
+    await expect(pageTitle(page)).toHaveText('Getting Started')
   })
 
   test("a block hit's menu copies its block link and opens its page", async ({ page }) => {

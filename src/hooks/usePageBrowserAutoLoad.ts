@@ -6,7 +6,7 @@
  * of the list:
  *
  *  - Index-based: the last *visible* virtual item is within ~5 rows of
- *    the end. Works in flat view.
+ *    the end, or there are no rows to show. Works in flat view.
  *  - Pixel-based: the viewport's bottom edge is within
  *    `INFINITE_SCROLL_BOTTOM_THRESHOLD_PX` of the scroll container's full
  *    height. Complements the index trigger for tree view, where one
@@ -14,7 +14,8 @@
  *    `lastVisibleIndex` stays pinned at a low index.
  *
  * Both triggers short-circuit on `!hasMore || loading` so concurrent
- * firings collapse to one `loadMore()` call. The `<LoadMoreButton>` stays
+ * firings collapse to one `loadMore()` call, and on `isError`, so a page that
+ * fails is not asked for again until the user retries. The `<LoadMoreButton>` stays
  * rendered as the a11y / no-JS / reduced-motion fallback.
  */
 
@@ -29,6 +30,7 @@ const INFINITE_SCROLL_BOTTOM_THRESHOLD_PX = 300
 interface UsePageBrowserAutoLoadParams {
   listRef: RefObject<HTMLDivElement | null>
   hasMore: boolean
+  isError: boolean
   loading: boolean
   loadMore: () => void
   /** Index of the last virtual item currently rendered, or `undefined`. */
@@ -39,18 +41,18 @@ interface UsePageBrowserAutoLoadParams {
 export function usePageBrowserAutoLoad({
   listRef,
   hasMore,
+  isError,
   loading,
   loadMore,
   lastVisibleIndex,
   virtualItemCount,
 }: UsePageBrowserAutoLoadParams): void {
   useEffect(() => {
-    if (!hasMore || loading) return
-    if (lastVisibleIndex == null) return
-    if (lastVisibleIndex >= virtualItemCount - 5) {
-      loadMore()
-    }
-  }, [lastVisibleIndex, hasMore, loading, loadMore, virtualItemCount])
+    if (!hasMore || loading || isError) return
+    // No rows at all: the name filter matches none of the loaded pages yet.
+    const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
+    if (virtualItemCount === 0 || nearEnd) loadMore()
+  }, [lastVisibleIndex, hasMore, isError, loading, loadMore, virtualItemCount])
 
   // Pixel-based bottom-proximity trigger — fires when the viewport's
   // bottom edge is within `INFINITE_SCROLL_BOTTOM_THRESHOLD_PX` of
@@ -59,9 +61,9 @@ export function usePageBrowserAutoLoad({
   // exceed the viewport vertically; the index-based check never
   // advances past that row even as the user scrolls inside it).
   // The listener attaches once per mount (`listRef` is stable) and reads the
-  // latest hasMore/loading/loadMore through the effect event.
+  // latest props through the effect event.
   const onScroll = useEffectEvent((el: HTMLDivElement) => {
-    if (!hasMore || loading) return
+    if (!hasMore || loading || isError) return
     const remaining = el.scrollHeight - (el.scrollTop + el.clientHeight)
     if (remaining <= INFINITE_SCROLL_BOTTOM_THRESHOLD_PX) {
       loadMore()
