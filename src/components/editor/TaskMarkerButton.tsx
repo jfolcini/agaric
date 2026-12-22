@@ -1,13 +1,23 @@
 /**
  * The task checkbox — the one drawing of a task's state, in a block and in the
- * Due panel, Agenda and query rows — and the button that cycles it.
+ * Due panel, Agenda and query rows — and the button that sets it.
  */
 
 import { Check, X } from 'lucide-react'
 import type React from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
+import { MenuSheet } from '@/components/ui/menu-sheet'
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useLongPress } from '@/hooks/useLongPress'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { haptic } from '@/lib/haptics'
+import { clickedTaskState, TASK_STATES, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
+import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 
 interface CheckboxStyle {
@@ -82,47 +92,178 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
   )
 }
 
+/** The four states, the current one marked: a menu at the checkbox, on a phone a bottom sheet. */
+function TaskStateMenu({
+  buttonRef,
+  todoState,
+  onPick,
+  onClose,
+}: {
+  buttonRef: React.RefObject<HTMLButtonElement | null>
+  todoState: string
+  onPick: (state: TodoState) => void
+  onClose: () => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const phoneLayout = usePhoneLayout()
+  // The editor, when the menu opened over the block being edited.
+  const [focusedBefore] = useState(() => document.activeElement)
+  const label = t('block.taskStateMenu')
+  const content = {
+    'data-editor-portal': '',
+    onCloseAutoFocus: (e: Event) => {
+      e.preventDefault()
+      const back = focusedBefore === document.body ? buttonRef.current : focusedBefore
+      if (back instanceof HTMLElement) back.focus()
+    },
+  }
+  const onOpenChange = (open: boolean) => {
+    if (!open) onClose()
+  }
+  const rows = (
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={label}>
+      {TASK_STATES.map((state) => (
+        <li key={state}>
+          <PopoverMenuItem
+            active={state === todoState}
+            aria-current={state === todoState ? 'true' : undefined}
+            onClick={() => {
+              if (state !== todoState) onPick(state)
+            }}
+          >
+            <TaskCheckbox state={state} />
+            {state}
+          </PopoverMenuItem>
+        </li>
+      ))}
+    </ul>
+  )
+  return (
+    <span hidden {...menuEvents(onClose)}>
+      {phoneLayout ? (
+        <MenuSheet open onOpenChange={onOpenChange} title={label} {...content}>
+          {rows}
+        </MenuSheet>
+      ) : (
+        <Popover open onOpenChange={onOpenChange}>
+          <PopoverAnchor virtualRef={buttonRef as React.RefObject<HTMLButtonElement>} />
+          <MenuPopoverContent align="start" className="w-40" aria-label={label} {...content}>
+            {rows}
+          </MenuPopoverContent>
+        </Popover>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The menu's events reach the row the checkbox is in through the React tree,
+ * and are not the row's. A click anywhere in it closes it: on a state, and on a
+ * sheet's scrim, whose own close waits for the click at the document.
+ */
+function menuEvents(onClose: () => void) {
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  return {
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation()
+      onClose()
+    },
+    onKeyDown: stop,
+    onContextMenu: stop,
+    onTouchStart: stop,
+  }
+}
+
 /**
  * A task's checkbox: in a block, and in the Due panel and Agenda rows, which
- * draw a task's state with this same control.
+ * draw a task's state with this same control. A click ticks or unticks
+ * (`clickedTaskState`); a right-click, a hold on touch, or Shift+F10 or the menu
+ * key on the focused checkbox opens the menu of all states.
  */
 export function TaskMarkerButton({
   blockId,
   todoState,
-  onToggleTodo,
+  onSetTodo,
 }: {
   blockId: string
   todoState: string
-  onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const longPress = useLongPress({
+    delay: LONG_PRESS_DELAY,
+    onLongPress: () => {
+      haptic('tick')
+      setMenuOpen(true)
+    },
+  })
+  const clicked = clickedTaskState(todoState)
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
-          // pushed the text away and hung the box below its line.
-          className="task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area"
-          data-testid="task-marker"
-          // Keep editor focus on click (see collapse-toggle note).
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => {
-            e.stopPropagation()
-            void onToggleTodo?.(blockId)
-          }}
-          // A list row opens its block on Enter or Space; this key is the toggle's.
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
-          }}
-          aria-label={t('block.taskCycle', { state: todoState })}
-        >
-          <TaskCheckbox state={todoState} />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={4}>
-        {t('block.todoCycleTip', { state: todoState })}
-      </TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            ref={buttonRef}
+            type="button"
+            // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
+            // pushed the text away and hung the box below its line.
+            className="task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area"
+            data-testid="task-marker"
+            // Keep editor focus on click (see collapse-toggle note).
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation()
+              void onSetTodo?.(blockId, clicked)
+            }}
+            {...longPress}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse') return
+              // A list row's own hold menu (`NewTabTarget`) gives way to a prevented press.
+              e.preventDefault()
+              longPress.onPointerDown(e)
+            }}
+            // A block's row starts its hold, drag and swipe here.
+            onTouchStart={(e) => e.stopPropagation()}
+            // The release of the hold that opened the menu is no tap.
+            onTouchEnd={(e) => {
+              if (menuOpen) e.preventDefault()
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setMenuOpen(true)
+            }}
+            // A list row opens its block on Enter or Space; this key is the checkbox's.
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+              if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                e.preventDefault()
+                e.stopPropagation()
+                setMenuOpen(true)
+              }
+            }}
+            aria-label={t(taskMarkerNameKey(todoState), { state: todoState })}
+            // Only while it is open, which keeps the tooltip shut: a click opens no menu.
+            {...(menuOpen && { 'aria-haspopup': 'dialog', 'aria-expanded': true })}
+          >
+            <TaskCheckbox state={todoState} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={4}>
+          {t(clicked === 'DONE' ? 'block.taskCompleteTip' : 'block.taskReopenTip', {
+            state: todoState,
+          })}
+        </TooltipContent>
+      </Tooltip>
+      {menuOpen && (
+        <TaskStateMenu
+          buttonRef={buttonRef}
+          todoState={todoState}
+          onPick={(state) => void onSetTodo?.(blockId, state)}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+    </>
   )
 }

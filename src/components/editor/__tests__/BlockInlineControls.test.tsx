@@ -313,12 +313,12 @@ describe('BlockInlineControls', () => {
     expect(screen.getByTestId('task-marker')).toBeInTheDocument()
   })
 
-  it('calls onToggleTodo on task marker click', async () => {
+  it('sets DONE on task marker click', async () => {
     const user = userEvent.setup()
-    const onToggle = vi.fn()
-    renderControls(makeProps({ onToggleTodo: onToggle, todoState: 'TODO' }))
+    const onSetTodo = vi.fn()
+    renderControls(makeProps({ onSetTodo, todoState: 'TODO' }))
     await user.click(screen.getByTestId('task-marker'))
-    expect(onToggle).toHaveBeenCalledWith('BLOCK_1')
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_1', 'DONE')
   })
 
   it('has no a11y violations (default state)', async () => {
@@ -1053,14 +1053,14 @@ describe('BlockInlineControls focus retention (#1498)', () => {
   // The collapse chevron's focus-retention mousedown is covered in the
   // BlockCollapseControl describe (it no longer lives in BlockInlineControls).
 
-  it('task-marker: prevents default on mousedown and still fires onToggleTodo', async () => {
+  it('task-marker: prevents default on mousedown and still fires onSetTodo', async () => {
     const user = userEvent.setup()
-    const onToggleTodo = vi.fn()
-    renderControls(makeProps({ todoState: 'TODO', onToggleTodo }))
+    const onSetTodo = vi.fn()
+    renderControls(makeProps({ todoState: 'TODO', onSetTodo }))
     const btn = screen.getByTestId('task-marker')
     fireMouseDownAndAssertPrevented(btn)
     await user.click(btn)
-    expect(onToggleTodo).toHaveBeenCalledWith('BLOCK_1')
+    expect(onSetTodo).toHaveBeenCalledWith('BLOCK_1', 'DONE')
   })
 
   it('priority-badge: prevents default on mousedown and still fires onTogglePriority', async () => {

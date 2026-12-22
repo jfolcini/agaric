@@ -185,6 +185,10 @@ function cursor(page: Page): Promise<{ index: number; offset: number }> {
   }, EDITOR)
 }
 
+/** A task checkbox's accessible name: its state, and what a click does. */
+const label = (state: string) =>
+  `Task: ${state}. Click to ${state === 'DONE' ? 'open again' : 'complete'}.`
+
 test.describe('page mode (#5691) @editor @pages', () => {
   let seeded: Seeded
 
@@ -899,7 +903,6 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await openInPageMode(page, 'Page tasks', 4)
     const marker = (id: string | undefined) =>
       page.locator(`${EDITOR} [data-page-block-id="${id}"] [data-testid="task-marker"]`)
-    const label = (state: string) => `Task: ${state}. Click to cycle.`
     const state = async (id: string | undefined) =>
       (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId: id })).todo_state
 
@@ -911,8 +914,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     ).toHaveCSS('text-decoration-line', 'line-through')
 
     await marker(ids[0]).click()
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DOING'))
-    await expect.poll(() => state(ids[0])).toBe('DOING')
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DONE'))
+    await expect.poll(() => state(ids[0])).toBe('DONE')
 
     await caret(page, 3, 'end')
     await page.keyboard.press('Control+Enter')
@@ -935,7 +938,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect(page.locator(EDITOR)).not.toBeFocused()
     await openPageByTitle(page, 'Getting Started')
     await openPageByTitle(page, 'Page tasks')
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DOING'))
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DONE'))
     await expect(marker(ids[1])).toHaveAttribute('aria-label', label('TODO'))
     await expect(marker(ids[2])).toHaveAttribute('aria-label', label('DONE'))
     await expect(marker(ids[3])).toHaveAttribute('aria-label', label('TODO'))
@@ -1169,7 +1172,6 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       await openInPageMode(page, 'Long tasks', count)
       const block = (i: number) => page.locator(`${EDITOR} [data-page-block-id="${ids[i]}"]`)
       const marker = (i: number) => block(i).locator('[data-testid="task-marker"]')
-      const label = (state: string) => `Task: ${state}. Click to cycle.`
       const last = count - 1
 
       await expect(marker(0)).toHaveAttribute('aria-label', label('TODO'))
@@ -1177,7 +1179,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       await expect(marker(last)).toHaveCount(0)
       await expect(block(last).locator('.page-block-controls')).toHaveAttribute(
         'aria-label',
-        'DONE (Ctrl+Enter to cycle)',
+        label('DONE'),
       )
       // Where the last blocks sit in the document, and how tall each is, before they mount.
       const from = count - 20
@@ -1685,7 +1687,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     expect(await axeViolations(page, '[data-testid="suggestion-popup"]')).toEqual([])
     await page.keyboard.press('Enter')
     await expect(menu).toHaveCount(0)
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('TODO'))
     await expect.poll(async () => (await row(ids[0])).todo_state).toBe('TODO')
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
 
@@ -1741,7 +1743,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('TODO'))
     await expect(inBlock(ids[2], '.due-date-chip')).toHaveText('Dec 24')
     await expect(inBlock(ids[1], '.due-date-chip')).toHaveCount(0)
     expect(await row(ids[1])).toMatchObject({ todo_state: null, due_date: null })
@@ -2296,21 +2298,21 @@ test.describe('page mode, as the backend’s own views read it (#6926) @editor @
       page.locator(`${EDITOR} [data-page-block-id="${id}"] [data-testid="task-marker"]`)
 
     await marker(ids[0]).click()
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', 'Task: DONE. Click to cycle.')
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DONE'))
     // The backend makes the next occurrence in the same write; page mode's reload brings it in.
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     const next = (await backend(page, pageId)).find(
       (b) => b.text === 'water plants' && b.id !== ids[0],
     )?.id
-    await expect(marker(next)).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
+    await expect(marker(next)).toHaveAttribute('aria-label', label('TODO'))
     await expect(
       page.locator(`${EDITOR} [data-page-block-id="${next}"] .repeat-indicator`),
     ).toBeVisible()
 
     await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, 'Repeating', 3)
-    await expect(marker(ids[0])).toHaveAttribute('aria-label', 'Task: DONE. Click to cycle.')
-    await expect(marker(next)).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
+    await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DONE'))
+    await expect(marker(next)).toHaveAttribute('aria-label', label('TODO'))
     expect(
       await ipc<{ todo_state: string | null; due_date: string | null }>(page, 'get_block', {
         blockId: next,

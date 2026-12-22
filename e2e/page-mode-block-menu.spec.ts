@@ -285,7 +285,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     expect((await state(ids[0])).todo_state).toBeNull()
     await expect(
       page.locator(`${EDITOR} [data-page-block-id="${ids[1]}"] [data-testid="task-marker"]`),
-    ).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
+    ).toHaveAttribute('aria-label', /^Task: TODO\./)
 
     await rightClick(page, ids[1])
     await pick(page, 'TODO → DOING')
@@ -417,7 +417,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
       if (state === null) continue
       await expect(
         page.locator(`${EDITOR} [data-page-block-id="${ids[i]}"] [data-testid="task-marker"]`),
-      ).toHaveAttribute('aria-label', `Task: ${state}. Click to cycle.`)
+      ).toHaveAttribute('aria-label', new RegExp(`^Task: ${state}\\.`))
     }
   })
 

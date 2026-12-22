@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  clickedTaskState,
   isTodoState,
   nextTaskState,
   TASK_CYCLE,
@@ -48,6 +49,16 @@ describe('task state vocabulary', () => {
     ['', null],
   ] as const)('cycles %s to %s', (current, expected) => {
     expect(nextTaskState(current)).toBe(expected)
+  })
+
+  it.each([
+    ['TODO', 'DONE'],
+    ['DOING', 'DONE'],
+    ['WAITING', 'DONE'],
+    ['DONE', 'TODO'],
+    ['CANCELLED', 'TODO'],
+  ] as const)('a click on the checkbox sets %s to %s', (current, expected) => {
+    expect(clickedTaskState(current)).toBe(expected)
   })
 
   it('ranks agenda states separately and sends null/unknown values last', () => {

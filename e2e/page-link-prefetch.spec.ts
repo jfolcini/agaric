@@ -7,6 +7,7 @@
  */
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { stateMenu } from './domain'
 import {
   expect,
   getInvokeCalls,
@@ -24,7 +25,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('a page link hovered before its task is ticked opens the page with the tick @journal @pages @editor', async ({
+test('a page link hovered before its task changes state opens the page with the new state @journal @pages @editor', async ({
   page,
 }) => {
   const [id] = await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])
@@ -45,7 +46,8 @@ test('a page link hovered before its task is ticked opens the page with the tick
     )
     .toHaveLength(1)
 
-  await row.getByTestId('task-marker').click()
+  await row.getByTestId('task-marker').click({ button: 'right' })
+  await stateMenu(page).getByRole('button', { name: 'DOING' }).click()
   await expect(row.getByTestId('task-checkbox-doing')).toHaveCount(1)
   await link.click()
 

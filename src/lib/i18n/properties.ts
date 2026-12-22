@@ -708,7 +708,7 @@ export const properties: Record<string, string> = {
   // are the task states shown.
   'propertiesView.taskCycleHelpLabel': 'Task cycle help',
   'propertiesView.taskCycleHelpContent':
-    'Task states cycle in a fixed order: TODO → DOING → DONE → CANCELLED → none. The order puts the common terminal (DONE) immediately after work begins (DOING); CANCELLED is the abandon-without-completing escape hatch at the end.',
+    'A click on a task’s checkbox marks it DONE, and opens a DONE or CANCELLED one again. Right-click the checkbox, or hold it on touch, to pick any state. Ctrl+Enter steps through a fixed order: TODO → DOING → DONE → CANCELLED → none. CANCELLED closes a task without completing it.',
 
   // Translators: Page picker of a property that links to a page: empty state (title + hint) and a
   // button creating a page with the searched name ({{name}}).

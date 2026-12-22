@@ -31,6 +31,7 @@ export interface UseBlockTreeContextBagsParams {
   onMoveDown: BlockActions['onMoveDown']
   onMerge: BlockActions['onMerge']
   onToggleTodo: BlockActions['onToggleTodo']
+  onSetTodo?: BlockActions['onSetTodo']
   onTogglePriority: BlockActions['onTogglePriority']
   onToggleCollapse: BlockActions['onToggleCollapse']
   onShowHistory: BlockActions['onShowHistory']
@@ -72,6 +73,7 @@ export function useBlockTreeContextBags({
   onMoveDown,
   onMerge,
   onToggleTodo,
+  onSetTodo,
   onTogglePriority,
   onToggleCollapse,
   onShowHistory,
@@ -100,6 +102,7 @@ export function useBlockTreeContextBags({
       onMoveDown,
       onMerge,
       onToggleTodo,
+      onSetTodo,
       onTogglePriority,
       onToggleCollapse,
       onShowHistory,
@@ -123,6 +126,7 @@ export function useBlockTreeContextBags({
       onMoveDown,
       onMerge,
       onToggleTodo,
+      onSetTodo,
       onTogglePriority,
       onToggleCollapse,
       onShowHistory,

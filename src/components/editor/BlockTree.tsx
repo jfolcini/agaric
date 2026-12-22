@@ -544,7 +544,7 @@ export function BlockTree({
   const resolve = useBlockResolve()
   const onTagClick = useTagClickHandler()
   const properties = useBlockProperties()
-  const { handleToggleTodo, handleTogglePriority } = properties
+  const { handleToggleTodo, handleSetTodo, handleTogglePriority } = properties
 
   // ── Refs that bridge handlers defined later in the render ──────────
   // `rovingEditorRef` is read by `handleNavigate` (and others) which run
@@ -1515,6 +1515,7 @@ export function BlockTree({
     onMoveDown: handleMoveDownById,
     onMerge: handleMergeById,
     onToggleTodo: handleToggleTodo,
+    onSetTodo: handleSetTodo,
     onTogglePriority: handleTogglePriority,
     onToggleCollapse: toggleCollapse,
     onShowHistory: handleShowHistory,
