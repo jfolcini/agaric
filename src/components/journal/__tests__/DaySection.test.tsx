@@ -184,7 +184,7 @@ function makeDayEntry(overrides: Partial<DayEntry> = {}): DayEntry {
   }
 }
 
-const noop = () => {}
+const noop = async () => false
 
 beforeEach(() => {
   vi.clearAllMocks()

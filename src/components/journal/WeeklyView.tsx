@@ -17,7 +17,7 @@ import { useJournalStore } from '@/stores/journal'
 interface WeeklyViewProps {
   makeDayEntry: (d: Date) => DayEntry
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
-  onAddBlock: (dateStr: string) => void | Promise<void>
+  onAddBlock: (dateStr: string) => Promise<boolean>
   onPageDeleted?: ((dateStr: string) => void) | undefined
 }
 
