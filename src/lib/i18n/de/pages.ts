@@ -102,7 +102,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportMenu': 'Exportieren',
   'pageHeader.exportBack': 'Zurück',
   'templates.description':
-    'Eine Vorlage ist eine Seite, die du mit /template in jede andere Seite kopieren kannst. Die Platzhalter unten werden beim Einfügen ausgefüllt.',
+    'Eine Vorlage ist eine Seite, mit der du eine neue Seite beginnen oder die du mit /template in jede andere Seite kopieren kannst. Die Platzhalter unten werden dabei ausgefüllt.',
   'templates.empty':
     'Noch keine Vorlagen. Markiere eine Seite als Vorlage, damit sie hier erscheint.',
   'templates.search': 'Vorlagen durchsuchen…',
@@ -385,6 +385,8 @@ export const pages: Record<string, string> = {
     'Seiten mit ähnlichem Namen werden unten aufgelistet, damit du stattdessen eine davon öffnen kannst.',
   'newPageDialog.inputLabel': 'Titel der neuen Seite',
   'newPageDialog.placeholder': 'Ohne Titel',
+  'newPageDialog.startFrom': 'Beginnen mit',
+  'newPageDialog.emptyPage': 'Leere Seite',
   'newPageDialog.parentPath': 'In {{path}}',
   'newPageDialog.similarHeading': 'Ähnliche Seiten',
   'newPageDialog.noSimilar': 'Keine ähnlichen Seiten',

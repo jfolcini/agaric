@@ -102,7 +102,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportMenu': 'Exportar',
   'pageHeader.exportBack': 'Atrás',
   'templates.description':
-    'Una plantilla es una página que puedes copiar en cualquier otra con /template. Los marcadores de abajo se rellenan al insertarla.',
+    'Una plantilla es una página desde la que puedes empezar una página nueva, o que puedes copiar en cualquier otra con /template. Los marcadores de abajo se rellenan al usarla.',
   'templates.empty': 'Aún no hay plantillas. Marca una página como plantilla para verla aquí.',
   'templates.search': 'Buscar plantillas…',
   'templates.journalIndicator': 'Plantilla del diario',
@@ -384,6 +384,8 @@ export const pages: Record<string, string> = {
     'Abajo aparecen las páginas con un nombre parecido, por si prefieres abrir una de ellas.',
   'newPageDialog.inputLabel': 'Título de la nueva página',
   'newPageDialog.placeholder': 'Sin título',
+  'newPageDialog.startFrom': 'Empezar desde',
+  'newPageDialog.emptyPage': 'Página vacía',
   'newPageDialog.parentPath': 'Dentro de {{path}}',
   'newPageDialog.similarHeading': 'Páginas parecidas',
   'newPageDialog.noSimilar': 'No hay páginas parecidas',

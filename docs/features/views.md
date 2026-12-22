@@ -64,6 +64,7 @@ To create a new page: the *New Page* button in the sidebar or in the Pages heade
 Each opens the **New page** dialog; the last fills in the search text.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
+In a space with [templates](#templates), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
 A namespace folder's `+`, here or in the *Pages tree* under a page, opens the dialog with the namespace filled in and shows the parent path.
 
@@ -144,6 +145,9 @@ Pages marked as templates.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
 - **Create** a template from the name field and its *Create template* button beside it; *Remove template status* on a row keeps the page.
 - **Make a page a template**: the page menu's *Save as template*; *Remove template status* undoes it.
+- **Start a page from a template**: *Start from* in the [New page dialog](#pages).
+  The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
+  One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
 - **Insert a template**: in any block, type `/template` and pick one.
   The template's blocks, with their task states, priorities, dates and properties, are added after the current block's siblings; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
