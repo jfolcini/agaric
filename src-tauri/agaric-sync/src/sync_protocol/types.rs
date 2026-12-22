@@ -792,7 +792,8 @@ pub struct SyncSession {
     /// falls back to its full-reload behaviour.
     pub changed_page_ids: Vec<String>,
     /// How many blocks this session's inbound imports actually changed
-    /// or hard-purged, accumulated across the session's `LoroSync` messages.
+    /// or hard-purged, and how many property definitions they changed,
+    /// accumulated across the session's `LoroSync` messages.
     ///
     /// This is the session's only **honest** measure of "did anything happen".
     /// [`ops_received`](Self::ops_received) and [`ops_sent`](Self::ops_sent)

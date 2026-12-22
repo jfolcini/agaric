@@ -1167,6 +1167,24 @@ describe('FeaturePageHeader', () => {
     expect(heading).not.toHaveClass('text-lg')
   })
 
+  it('large sizes the title as a page’s own', () => {
+    render(<FeaturePageHeader title="Wednesday" large />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-3xl')
+  })
+
+  it('names the title and puts a line under it, when given them', async () => {
+    const line = '[data-slot="feature-page-header-subtitle"]'
+    const { container, rerender } = render(
+      <FeaturePageHeader title="Wednesday" titleLabel="Wednesday, May 6, 2026" subtitle="Today" />,
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName('Wednesday, May 6, 2026')
+    expect(q(container, line)).toHaveTextContent('Today')
+    expect(await axe(container)).toHaveNoViolations()
+
+    rerender(<FeaturePageHeader title="Trash" />)
+    expect(container.querySelector(line)).toBeNull()
+  })
+
   it('wraps the title in a <header> landmark', () => {
     const { container } = render(<FeaturePageHeader title="Trash" />)
     const header = q(container, '[data-slot="feature-page-header"]')

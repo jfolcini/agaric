@@ -65,7 +65,7 @@ Each opens the **New page** dialog; the last fills in the search text.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
-A namespace folder's `+` opens the dialog with the namespace filled in and shows the parent path.
+A namespace folder's `+`, here or in the *Pages tree* under a page, opens the dialog with the namespace filled in and shows the parent path.
 
 ## Tags
 
@@ -130,6 +130,7 @@ Opened from Settings › Data › *Open edit history*.
 - **Reset to this point**: an entry's reset button (*Reset* on touch) undoes every operation after it, after a confirmation.
 - **Purged blocks** keep their history: a purge is listed in the space its block was in, and in the history of the page it was purged from, with the earlier operations of that block and of the blocks purged with it.
   A purged block's operations cannot be reverted: reverting one is refused, and *Reset to this point* skips them.
+  The reset also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was purged.
 - **Keys**: `j` / `k` for next / previous; `Home` / `End` for first / last; `PageDown` / `PageUp` to page.
 - **Remove old history**: operations older than 90 days are removed in a daily pass while the app is idle.
   The collapsed card at the top of the whole log shows how many are eligible, and *Compact* removes them now.
@@ -293,7 +294,7 @@ They step through the journal days, pages and views visited in the current space
 Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
 A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
-Android's back gesture, the phone's way back, walks the same history.
+Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then walks the same history.
 Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 
 ## First run

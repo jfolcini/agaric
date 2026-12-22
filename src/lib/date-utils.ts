@@ -33,11 +33,22 @@ export function formatDate(d: Date): string {
 }
 
 /**
- * One formatter per locale for `formatDateDisplay`: `toLocaleDateString`
- * builds a new `Intl.DateTimeFormat` on every call, and the journal's first
- * render formats the day several times.
+ * One formatter per locale and shape: a new `Intl.DateTimeFormat` costs more
+ * than a format, and the journal's first render formats the day several times.
  */
-const dateDisplayFormatters = new Map<string, Intl.DateTimeFormat>()
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** An `Intl` date formatter in the app's language. */
+export function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const locale = getAppLocaleTag()
+  const key = `${locale} ${JSON.stringify(options)}`
+  let formatter = dateFormatters.get(key)
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    dateFormatters.set(key, formatter)
+  }
+  return formatter
+}
 
 /** Format a Date as a readable string (e.g., "Mon, Jan 15 2025").
  *
@@ -48,18 +59,24 @@ const dateDisplayFormatters = new Map<string, Intl.DateTimeFormat>()
  * (e.g. test fixtures).
  */
 export function formatDateDisplay(d: Date): string {
-  const locale = getAppLocaleTag()
-  let formatter = dateDisplayFormatters.get(locale)
-  if (formatter === undefined) {
-    formatter = new Intl.DateTimeFormat(locale, {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
-    dateDisplayFormatters.set(locale, formatter)
-  }
-  return formatter.format(d)
+  return dateFormatter({
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(d)
+}
+
+/** Some languages write weekdays, months and "today" in lower case; a title or a label opens with a capital. */
+export function capitalized(text: string): string {
+  return text.charAt(0).toLocaleUpperCase(getAppLocaleTag()) + text.slice(1)
+}
+
+/** A day `offset` days from today, in words: "Today", "Yesterday", "In 5 days". */
+export function formatRelativeDay(offset: number): string {
+  return capitalized(
+    new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' }).format(offset, 'day'),
+  )
 }
 
 /**

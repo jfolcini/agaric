@@ -163,7 +163,7 @@ describe('a query or an embed in its block', () => {
     expect(embed).toHaveTextContent('beta')
   })
 
-  it('an embed of a page that cannot be read shows block mode’s unresolved state, and logs why', async () => {
+  it('an embed of a page that cannot be read says so with a Retry, one that is gone has none, and only the failure is logged', async () => {
     const embedded = seedPage(['alpha'], 'Embedded page')
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
@@ -172,19 +172,28 @@ describe('a query or an embed in its block', () => {
       }
       return dispatch(cmd, args)
     })
-    const { container, editor } = mount([[A, 0, `{{embed [[${embedded.pageId}]]}}`]])
+    const { container, editor } = mount([
+      [A, 0, `{{embed [[${embedded.pageId}]]}}`],
+      [B, 0, '{{embed [[01JZZZZZZZZZZZZZZZZZZZZZZZ]]}}'],
+    ])
     await settleReads()
 
-    expect(within(blockEl(container, A)).getByTestId('embed-unresolved')).toHaveTextContent(
-      t('embed.unresolved'),
-    )
-    expect(warn).toHaveBeenCalledWith(
+    const unread = within(blockEl(container, A)).getByTestId('embed-failed')
+    expect(unread).toHaveTextContent(t('embed.loadFailed'))
+    expect(within(unread).getByRole('button', { name: t('action.retry') })).toBeVisible()
+    const gone = within(blockEl(container, B)).getByTestId('embed-unresolved')
+    expect(gone).toHaveTextContent(t('embed.unresolved'))
+    expect(within(gone).queryByRole('button')).toBeNull()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
       'EmbedContainer',
       'embed target fetch failed',
       { targetId: embedded.pageId },
       expect.any(Error),
     )
-    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, `{{embed [[${embedded.pageId}]]}}`]])
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, `{{embed [[${embedded.pageId}]]}}`],
+      [B, 0, '{{embed [[01JZZZZZZZZZZZZZZZZZZZZZZZ]]}}'],
+    ])
   })
 
   it('a click on the results puts the caret in the text, through the block’s edit', async () => {

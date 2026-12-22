@@ -117,6 +117,20 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
     await expectPersisted(page, `Alpha ${ROCKET}Omega`)
   })
 
+  test('Escape from the `/emoji` picker leaves the caret where it was', async ({ page }) => {
+    const editor = await caretBetweenWords(page)
+    await page.keyboard.type('/emoji', { delay: 30 })
+    await page.getByRole('option', { name: /^EMOJI — Insert emoji from picker/ }).click()
+    const picker = activeDialog(page)
+    await expect(picker.getByRole('searchbox', { name: 'Search emoji' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(picker).toHaveCount(0)
+
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('to ')
+    await expectPersisted(page, 'Alpha to Omega')
+  })
+
   test('the toolbar emoji button inserts the picked emoji at the caret', async ({ page }) => {
     // The mouse-first twin of the `:` typeahead. The button dispatches
     // OPEN_EMOJI_PICKER, which opens the same dialog `/emoji` does.

@@ -271,12 +271,7 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     await switchToSpace(page, 'Work')
 
     const today = await page.evaluate(() =>
-      new Date().toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
+      new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     )
     await expect(page.locator('[data-testid="date-display"]')).toHaveText(today)
     await expect(page.locator('[data-testid="block-tree"]').first()).toBeVisible()

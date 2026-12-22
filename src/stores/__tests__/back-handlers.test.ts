@@ -90,6 +90,37 @@ describe('overlayBackHandler', () => {
     },
   )
 
+  it.each(['dialog', 'menu'] as const)(
+    'consumes the press for a hand-rolled %s, which carries no data-state',
+    (role) => {
+      const overlay = document.createElement('div')
+      overlay.setAttribute('role', role)
+      document.body.append(overlay)
+
+      expect(overlayBackHandler()).toBe(true)
+    },
+  )
+
+  it.each([
+    ['consumes the press while the editor’s suggestion menu shows', 'visible', true],
+    ['ignores a suggestion menu that waits, hidden, for its first results', 'hidden', false],
+  ])('%s', (_case, visibility, consumed) => {
+    const popup = document.createElement('div')
+    popup.className = 'suggestion-popup'
+    popup.style.visibility = visibility
+    document.body.append(popup)
+
+    expect(overlayBackHandler()).toBe(consumed)
+  })
+
+  it('ignores a listbox with no data-state, as the graph is one', () => {
+    const graph = document.createElement('div')
+    graph.setAttribute('role', 'listbox')
+    document.body.append(graph)
+
+    expect(overlayBackHandler()).toBe(false)
+  })
+
   it('dispatches the Escape on the focused element, not document.body', () => {
     // React ≥17 delegates keydown at root/portal containers; an event
     // dispatched on `document.body` never passes through them, so React
