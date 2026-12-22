@@ -27,6 +27,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import type { BlockRow, McpAgent, UndoResult } from '@/lib/bindings'
+import { ulidToDate } from '@/lib/format'
 import { logger } from '@/lib/logger'
 import {
   clearMockErrors,
@@ -178,6 +179,15 @@ describe('seed data', () => {
 // ---------------------------------------------------------------------------
 // get_block
 // ---------------------------------------------------------------------------
+
+describe('a created row', () => {
+  it('has an id that carries when it was created, as a ULID does', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 4, 11, 9, 30))
+    const created = invoke('create_block', { blockType: 'page', content: 'Dated' }) as BlockRow
+    expect(created.id).toHaveLength(26)
+    expect(ulidToDate(created.id)).toEqual(new Date(Date.UTC(2026, 4, 11, 9, 30)))
+  })
+})
 
 describe('get_block', () => {
   it('returns correct BlockRow shape for a seed page', () => {
@@ -3202,7 +3212,7 @@ describe('start_pairing', () => {
     const result = invoke('start_pairing') as Record<string, unknown>
     expect(result).toEqual({
       passphrase: 'alpha bravo charlie delta',
-      qr_svg: '<svg></svg>',
+      qr_svg: expect.stringMatching(/^<svg .*<\/svg>$/),
       pairing_code: '{"v":1,"passphrase":"alpha bravo charlie delta"}',
     })
   })
