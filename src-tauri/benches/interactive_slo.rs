@@ -4381,8 +4381,7 @@ async fn seed_oplog_spread_vault(
 /// holds no refs for the page) and the History panel's first page, on the
 /// op-log-spread vault with a `total_ops`-op log. History reads a page with
 /// recent ops (dense) and one with fewer ops than a page (sparse); undo reverses
-/// one op of the undo page per call, each older than the last, as the frontend's
-/// growing undo depth does. The History probes run first, so the undo ops are
+/// one op of the undo page per call, each older than the last. The History probes run first, so the undo ops are
 /// not in the log they read. Measurement only: no budget until `bench-slo` has
 /// measured them.
 fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
@@ -4432,7 +4431,6 @@ fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
 
     let (dense_acc, sparse_acc, undo_acc) = (Acc::new(), Acc::new(), Acc::new());
     let fallbacks = agaric_lib::materializer::sql_only_fallback_count();
-    let undos = &Cell::new(0_i64);
     let (pool_ref, materializer_ref, undo_page_ref) = (&pool, &materializer, &undo_page);
     let mut group = c.benchmark_group("interactive_slo");
     group.sample_size(SAMPLE_SIZE);
@@ -4460,14 +4458,12 @@ fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
         b.to_async(&rt).iter_custom(|iters| async move {
             let start = Instant::now();
             for _ in 0..iters {
-                let depth = undos.get();
-                undos.set(depth + 1);
                 agaric_lib::commands::undo_page_group_inner(
                     pool_ref,
                     HISTORY_BENCH_DEVICE,
                     materializer_ref,
                     undo_page_ref.clone(),
-                    depth,
+                    0,
                     SPREAD_UNDO_WINDOW_MS,
                 )
                 .await

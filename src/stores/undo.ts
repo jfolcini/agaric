@@ -1,13 +1,17 @@
 /**
- * Undo store — session-scoped, per-page undo/redo.
+ * Undo store — per-page undo/redo of one visit.
+ *
+ * A visit begins when the page's first store mounts (`beginVisit`) and ends
+ * when the page leaves the main area (`clearPage`) or its last store unmounts
+ * (`endVisit`). Undo takes back nothing older than the visit's start.
  *
  * Undo is ref-addressed: mutating commands return the `OpRef`s they
  * appended, the call site passes them to `onNewAction`, and Ctrl+Z reverts
  * those exact refs through `undoOp` / `undoOps`, so ops landing between
  * capture and undo (sync, a debounced flush, another pane) cannot shift the
- * target. Entries without refs, and history from before the page was tracked,
- * fall back to the positional `undoPageGroup`, which passes over ops already
- * undone: at depth 0 it takes the newest group still standing.
+ * target. Entries without refs, and an empty stack, fall back to the positional
+ * `undoPageGroup`, which passes over ops already undone and takes the newest
+ * group still standing since the visit's start.
  *
  * Actions within `UNDO_GROUP_WINDOW_MS` coalesce into one entry that one
  * Ctrl+Z reverts atomically; a ref-less action in the burst degrades the entry
@@ -100,7 +104,15 @@ interface PageUndoState {
   redoStack: OpRef[]
   /** Ops per batch undo, so redo replays the whole group. */
   redoGroupSizes: number[]
+  /**
+   * Epoch ms the visit began, the oldest op the positional undo may take.
+   * `undefined` for a page that is not open: nothing is undone by age then.
+   */
+  visitStart?: number
 }
+
+/** An `undo` that found nothing standing since the visit's start. */
+export const NOTHING_LEFT = 'nothing-left'
 
 interface UndoStore {
   /** Per-page undo state, keyed by page ID. */
@@ -108,9 +120,10 @@ interface UndoStore {
 
   /**
    * Undo the top entry: by ref (`undoOp`, or one atomic `undoOps` for a
-   * coalesced entry), else positionally. Returns the newest `UndoResult` or null.
+   * coalesced entry), else positionally. Returns the newest `UndoResult`,
+   * `NOTHING_LEFT`, or null for an undo that failed (told here) or was dropped.
    */
-  undo: (pageId: string) => Promise<UndoResult | null>
+  undo: (pageId: string) => Promise<UndoResult | typeof NOTHING_LEFT | null>
 
   /**
    * Redo the last undone group; its new refs return to the undo stack as one
@@ -145,15 +158,25 @@ interface UndoStore {
    */
   discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
 
-  /** Clear undo state for a page (called on navigation away). */
+  /** The page appears: its visit, and with it an empty history, starts now. */
+  beginVisit: (pageId: string) => void
+
+  /**
+   * The page leaves the main area. Its history ends; while it is still open
+   * elsewhere (a side pane, an embed) a new visit starts now.
+   */
   clearPage: (pageId: string) => void
+
+  /** The page's last store is gone: drop its history. */
+  endVisit: (pageId: string) => void
 
   /**
    * Reset a page's undo state after a write outside its editor appended local
    * ops to it: an MCP write, a mirror ingest, a post-sync
    * placement or repair. Those ops are newer than the page's undo entries, so
-   * this resets fully and the next Ctrl+Z takes the newest op. A sync session's
-   * own ops are a peer's, which undo never takes, so a sync keeps the stacks.
+   * this resets the stacks and the next Ctrl+Z takes the newest op of the visit,
+   * whose start stays. A sync session's own ops are a peer's, which undo never
+   * takes, so a sync keeps the stacks.
    * No-op for a page with no undo state.
    */
   reanchorAfterRemoteOps: (pageId: string) => void
@@ -181,9 +204,10 @@ interface UndoStore {
   ) => Promise<void>
 }
 
-/** Pristine per-page baseline. */
-function emptyPageState(): PageUndoState {
-  return { undoStack: [], redoStack: [], redoGroupSizes: [] }
+/** A history with nothing in it, of the visit that began at `visitStart`. */
+function emptyPageState(visitStart?: number): PageUndoState {
+  const empty = { undoStack: [], redoStack: [], redoGroupSizes: [] }
+  return visitStart === undefined ? empty : { ...empty, visitStart }
 }
 
 /** Existing page state or a default; the default is not stored, so persist through `set()`. */
@@ -234,6 +258,18 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
   const idx = undoStack.indexOf(entry)
   if (idx < 0) return undoStack
   return [...undoStack.slice(0, idx), ...undoStack.slice(idx + 1)]
+}
+
+/** The stack without the entries' `undone` refs, once a toast's Undo reverted those by ref. */
+function withoutRefs(undoStack: UndoStackEntry[], undone: readonly OpRef[]): UndoStackEntry[] {
+  const key = (ref: OpRef) => `${ref.device_id}:${ref.seq}`
+  const keys = new Set(undone.map(key))
+  const isUndone = (ref: OpRef) => keys.has(key(ref))
+  return undoStack.flatMap((entry) => {
+    if (!entry.refs?.some(isUndone)) return [entry]
+    const refs = entry.refs.filter((ref) => !isUndone(ref))
+    return refs.length > 0 ? [{ ...entry, refs }] : []
+  })
 }
 
 /**
@@ -288,29 +324,22 @@ const undoInProgressEntry = new Map<string, UndoStackEntry>()
 export const useUndoStore = create<UndoStore>((set, get) => {
   /**
    * Each page's pending undo and redo presses: `tail` is the last one queued,
-   * `clears` counts the `clearPage` calls since the queue formed. Absent once
+   * `clears` counts the visits that ended since the queue formed. Absent once
    * the last press settles.
    */
-  const historyQueues = new Map<
-    string,
-    { tail: Promise<UndoResult | null> | null; clears: number }
-  >()
+  const historyQueues = new Map<string, { tail: Promise<unknown> | null; clears: number }>()
 
   /**
    * Run a page's undo or redo once the one pressed before it, and the page's
    * `undoHolds`, settle.
    * - Undo and redo share one queue, in press order: each run reads the stacks
    *   the previous one left, so N presses take N steps.
-   * - A press still queued when its page is cleared (left) is dropped. The
-   *   cleared page has no stacks, so it would fall to the positional undo and
-   *   take back an edit of a page no longer in view.
+   * - A press still queued when its page is left is dropped: it belongs to a
+   *   visit that is over.
    * - A run that finds nothing, or that the backend refuses, settles like any
    *   other (the runs catch their IPC errors), so the next press runs.
    */
-  function enqueuePageHistory(
-    pageId: string,
-    run: () => Promise<UndoResult | null>,
-  ): Promise<UndoResult | null> {
+  function enqueuePageHistory<T>(pageId: string, run: () => Promise<T | null>): Promise<T | null> {
     const queue = historyQueues.get(pageId) ?? { tail: null, clears: 0 }
     const clearsAtPress = queue.clears
     const runUnlessLeft = () => {
@@ -332,6 +361,28 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     return next
   }
 
+  /** A page is left: drop the presses still queued for it. */
+  function dropQueued(pageId: string): void {
+    const queue = historyQueues.get(pageId)
+    if (queue) queue.clears += 1
+  }
+
+  /**
+   * Update a page's history once an IPC answered, if the page is still in the
+   * visit that sent it: the results of an earlier one are not this one's to redo.
+   */
+  function updateVisit(
+    pageId: string,
+    visitStart: number | undefined,
+    updater: (current: PageUndoState) => PageUndoState,
+  ): void {
+    set((state) => ({
+      pages: setPageState(state.pages, pageId, (current) =>
+        current && current.visitStart === visitStart ? updater(current) : current,
+      ),
+    }))
+  }
+
   /**
    * Redo one op, popping it optimistically. `retained` (ref back on
    * `redoStack`) and `dropped` (discarded) differ because the caller shrinks
@@ -346,7 +397,10 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     /** Non-retryable failure: the ref was discarded to avoid wedging redo. */
     | { status: 'dropped' }
 
-  async function performSingleRedo(pageId: string): Promise<RedoAttempt> {
+  async function performSingleRedo(
+    pageId: string,
+    visitStart: number | undefined,
+  ): Promise<RedoAttempt> {
     const opRef = (() => {
       const state = get()
       const pageState = getOrCreatePage(state.pages, pageId)
@@ -380,10 +434,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       // reissues the same doomed IPC. A taken name is kept: the same
       // redo succeeds once the name is free.
       if (isPermanentRevertFailure(err)) return { status: 'dropped' }
-      set((state) => ({
-        pages: setPageState(state.pages, pageId, (current) =>
-          current ? { ...current, redoStack: [opRef, ...current.redoStack] } : current,
-        ),
+      updateVisit(pageId, visitStart, (current) => ({
+        ...current,
+        redoStack: [opRef, ...current.redoStack],
       }))
       return { status: 'retained' }
     }
@@ -395,8 +448,17 @@ export const useUndoStore = create<UndoStore>((set, get) => {
    * reverted nothing); a transient failure leaves the entry for a retry, a
    * permanent one drops it (`isPermanentRevertFailure`).
    */
-  async function undoByRefs(pageId: string, entry: UndoStackEntry): Promise<UndoResult | null> {
+  async function undoByRefs(
+    pageId: string,
+    entry: UndoStackEntry,
+    visitStart: number | undefined,
+  ): Promise<UndoResult | null> {
     const refs = entry.refs as OpRef[]
+    const dropEntry = () =>
+      updateVisit(pageId, visitStart, (current) => ({
+        ...current,
+        undoStack: withoutEntry(current.undoStack, entry),
+      }))
 
     let results: UndoResult[]
     try {
@@ -406,76 +468,53 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       // An undo reviving a taken name says which name.
       notify.warning(takenNameReason(err) ?? t('undo.batchUnavailable'))
       // A permanent failure would wedge Ctrl+Z on this entry; drop it.
-      if (isPermanentRevertFailure(err)) {
-        set((state) => ({
-          pages: setPageState(state.pages, pageId, (current) =>
-            current ? { ...current, undoStack: withoutEntry(current.undoStack, entry) } : current,
-          ),
-        }))
-      }
+      if (isPermanentRevertFailure(err)) dropEntry()
       return null
     }
 
     // Defensive: an empty response means nothing was reverted; drop the dead
     // entry so Ctrl+Z isn't stuck resubmitting it forever.
     if (results.length === 0) {
-      set((state) => ({
-        pages: setPageState(state.pages, pageId, (current) =>
-          current ? { ...current, undoStack: withoutEntry(current.undoStack, entry) } : current,
-        ),
-      }))
+      dropEntry()
       return null
     }
 
-    // Pop the entry by identity and fold the response into redo state. A
-    // `clearPage` mid-flight leaves `current` undefined: drop the result
-    // rather than re-seed.
-    set((state) => ({
-      pages: setPageState(state.pages, pageId, (current) => {
-        if (!current) return current
-        return applyUndoResults(
-          { ...current, undoStack: withoutEntry(current.undoStack, entry) },
-          results,
-        )
-      }),
-    }))
+    // Pop the entry by identity and fold the response into redo state.
+    updateVisit(pageId, visitStart, (current) =>
+      applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
+    )
 
     return results[0] ?? null
   }
 
   /**
-   * Positional fallback. `entry` is the ref-less entry being reverted, or null
-   * for an empty stack.
+   * Positional fallback, down to the visit's start. `entry` is the ref-less
+   * entry being reverted, or null for an empty stack.
    */
   async function undoPositional(
     pageId: string,
     entry: UndoStackEntry | null,
-  ): Promise<UndoResult | null> {
+    visitStart: number | undefined,
+  ): Promise<UndoResult | typeof NOTHING_LEFT | null> {
+    if (visitStart === undefined) return NOTHING_LEFT
     // One IPC reverts the whole same-device, within-window group atomically and
     // returns one result per op, newest first.
     let results: UndoResult[]
     try {
-      results = unwrap(await commands.undoPageGroup(pageId, 0, UNDO_GROUP_WINDOW_MS))
+      results = unwrap(await commands.undoPageGroup(pageId, visitStart, UNDO_GROUP_WINDOW_MS))
     } catch (err) {
       logger.error('UndoStore', 'undo_page_group failed', { pageId }, err)
       notify.warning(takenNameReason(err) ?? t('undo.batchUnavailable'))
       return null
     }
 
-    // Empty group — the seed op doesn't exist (nothing left to undo).
-    if (results.length === 0) return null
+    updateVisit(pageId, visitStart, (current) => {
+      const undoStack = entry ? withoutEntry(current.undoStack, entry) : current.undoStack
+      const popped = { ...current, undoStack }
+      return results.length > 0 ? applyUndoResults(popped, results) : popped
+    })
 
-    // Same reconcile as `undoByRefs`.
-    set((state) => ({
-      pages: setPageState(state.pages, pageId, (current) => {
-        if (!current) return current
-        const undoStack = entry ? withoutEntry(current.undoStack, entry) : current.undoStack
-        return applyUndoResults({ ...current, undoStack }, results)
-      }),
-    }))
-
-    // Non-empty (guarded above); `?? null` satisfies noUncheckedIndexedAccess.
-    return results[0] ?? null
+    return results[0] ?? NOTHING_LEFT
   }
 
   /**
@@ -520,11 +559,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     reloadPage: () => void | Promise<void>,
   ): Promise<void> {
     let undone = 0
+    let newestFirst: OpRef[] = []
     try {
       const refs = typeof target === 'string' ? await swipeDeleteRefs(pageId, target) : target
-      if (refs.length === 0) return
       // Newest first, the backend's revert order.
-      const newestFirst = refs.toReversed()
+      newestFirst = refs.toReversed()
+      if (newestFirst.length === 0) return
       for (let i = 0; i < newestFirst.length; i += MAX_REVERT_OPS) {
         const chunk = newestFirst.slice(i, i + MAX_REVERT_OPS)
         if (chunk.length === 1) unwrap(await commands.undoOp(chunk[0] as OpRef))
@@ -543,9 +583,22 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       notifySwipeUndoFailed(takenNameReason(err))
     }
     if (undone === 0) return
-    // This undo bypasses the stack, so the redo refs under it are stale;
-    // treat it as a new action.
-    get().onNewAction(pageId)
+    // This undo bypasses the stack: what it took back must not be undone again,
+    // and the redo refs under it are stale.
+    const taken = newestFirst.slice(0, undone)
+    set((state) => ({
+      pages: setPageState(
+        state.pages,
+        pageId,
+        (current) =>
+          current && {
+            ...current,
+            undoStack: withoutRefs(current.undoStack, taken),
+            redoStack: [],
+            redoGroupSizes: [],
+          },
+      ),
+    }))
     await reloadPage()
   }
 
@@ -555,22 +608,16 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     undo: (pageId: string) =>
       enqueuePageHistory(pageId, async () => {
         try {
-          const pageState = getOrCreatePage(get().pages, pageId)
-          const top = pageState.undoStack[0] ?? null
+          const { undoStack, visitStart } = getOrCreatePage(get().pages, pageId)
+          const top = undoStack[0] ?? null
 
           // Mark the entry so a concurrent `onNewAction` will not coalesce into it.
           if (top) undoInProgressEntry.set(pageId, top)
 
-          // Ensure the entry exists before the await, so a `clearPage` landing
-          // mid-flight shows as `current` undefined on the success path.
-          set((s) => ({
-            pages: setPageState(s.pages, pageId, (current) => current ?? emptyPageState()),
-          }))
-
           if (top && top.refs !== null && top.refs.length > 0) {
-            return await undoByRefs(pageId, top)
+            return await undoByRefs(pageId, top, visitStart)
           }
-          return await undoPositional(pageId, top)
+          return await undoPositional(pageId, top, visitStart)
         } finally {
           undoInProgressEntry.delete(pageId)
         }
@@ -580,6 +627,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       enqueuePageHistory(pageId, async () => {
         const pageState = getOrCreatePage(get().pages, pageId)
         if (pageState.redoStack.length === 0) return null
+        const { visitStart } = pageState
 
         const groupSize =
           pageState.redoGroupSizes.length > 0 ? (pageState.redoGroupSizes.at(-1) as number) : 1
@@ -595,7 +643,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         let droppedCount = 0
 
         for (let i = 0; i < groupSize; i++) {
-          const attempt = await performSingleRedo(pageId)
+          const attempt = await performSingleRedo(pageId, visitStart)
           if (attempt.status !== 'ok') {
             if (attempt.status === 'dropped') droppedCount++
             break
@@ -610,28 +658,25 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         // the stale group-size entry has to go, or it outlives its refs.
         if (redoneCount > 0 || droppedCount > 0) {
           const residual = groupSize - redoneCount - droppedCount
-          set((state) => ({
-            pages: setPageState(state.pages, pageId, (current) => {
-              if (!current) return current
-              // A partial redo keeps a residual entry for the ops still
-              // pending, preserving `sum(redoGroupSizes) <= redoStack.length`.
-              let redoGroupSizes = current.redoGroupSizes
-              if (redoGroupSizes.length > 0) {
-                const trimmed = redoGroupSizes.slice(0, -1)
-                redoGroupSizes = residual > 0 ? [...trimmed, residual] : trimmed
-              }
-              // A redo that replayed nothing pushes no entry: `{ refs: [] }`
-              // is neither ref-addressable nor a positional target.
-              const undoStack =
-                newUndoRefs.length > 0
-                  ? [{ refs: newUndoRefs, at: Date.now() }, ...current.undoStack].slice(
-                      0,
-                      MAX_UNDO_STACK,
-                    )
-                  : current.undoStack
-              return { ...current, redoGroupSizes, undoStack }
-            }),
-          }))
+          updateVisit(pageId, visitStart, (current) => {
+            // A partial redo keeps a residual entry for the ops still
+            // pending, preserving `sum(redoGroupSizes) <= redoStack.length`.
+            let redoGroupSizes = current.redoGroupSizes
+            if (redoGroupSizes.length > 0) {
+              const trimmed = redoGroupSizes.slice(0, -1)
+              redoGroupSizes = residual > 0 ? [...trimmed, residual] : trimmed
+            }
+            // A redo that replayed nothing pushes no entry: `{ refs: [] }`
+            // is neither ref-addressable nor a positional target.
+            const undoStack =
+              newUndoRefs.length > 0
+                ? [{ refs: newUndoRefs, at: Date.now() }, ...current.undoStack].slice(
+                    0,
+                    MAX_UNDO_STACK,
+                  )
+                : current.undoStack
+            return { ...current, redoGroupSizes, undoStack }
+          })
         }
 
         return firstResult
@@ -722,14 +767,30 @@ export const useUndoStore = create<UndoStore>((set, get) => {
               MAX_UNDO_STACK,
             )
           }
-          return { undoStack, redoStack: [], redoGroupSizes: [] }
+          return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
         }),
       }))
     },
 
+    beginVisit: (pageId: string) => {
+      const visitStart = Date.now()
+      set((state) => ({
+        pages: setPageState(state.pages, pageId, () => emptyPageState(visitStart)),
+      }))
+    },
+
     clearPage: (pageId: string) => {
-      const queue = historyQueues.get(pageId)
-      if (queue) queue.clears += 1
+      dropQueued(pageId)
+      const visitStart = Date.now()
+      set((state) => ({
+        pages: setPageState(state.pages, pageId, (current) =>
+          current?.visitStart === undefined ? undefined : emptyPageState(visitStart),
+        ),
+      }))
+    },
+
+    endVisit: (pageId: string) => {
+      dropQueued(pageId)
       set((state) => ({
         pages: setPageState(state.pages, pageId, () => undefined),
       }))
@@ -737,9 +798,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     reanchorAfterRemoteOps: (pageId: string) => {
       set((state) => ({
-        // A page the user never touched has no stale anchor; do not create one.
-        pages: setPageState(state.pages, pageId, (current) =>
-          current ? emptyPageState() : current,
+        // A page with no history has no stale anchor; do not create one.
+        pages: setPageState(
+          state.pages,
+          pageId,
+          (current) => current && emptyPageState(current.visitStart),
         ),
       }))
     },

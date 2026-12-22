@@ -256,7 +256,7 @@ A page title or tag name holding the text is counted and left too; rename the pa
 
 The run is all-or-nothing: every ticked block changes, or none does.
 A block edited or deleted since the search, on this device or through sync, is left alone and counted in the toast.
-The toast's **Undo** takes the whole run back on every page; after the toast is gone, `Ctrl+Z` on a page undoes that page's part, and History lists the run's edits.
+The toast's **Undo** takes the whole run back on every page; after the toast is gone, `Ctrl+Z` on a page that was open during the run undoes that page's part, and History lists the run's edits.
 
 ## Regex syntax
 

@@ -539,7 +539,7 @@ function mirrorToSiblings(
 
 /**
  * Register a provider's store under `pageId` from its mount effect. A new slot
- * starts at 1; an existing one adopts this newest store and bumps the count,
+ * starts at 1 and begins the page's visit; an existing one adopts this newest store and bumps the count,
  * so `getPageStore` tracks the active provider. Every store also subscribes
  * {@link mirrorToSiblings}.
  */
@@ -562,6 +562,7 @@ function registerPageStore(pageId: string, store: StoreApi<PageBlockState>): voi
         [store, store.subscribe((state, prev) => mirrorToSiblings(pageId, store, state, prev))],
       ]),
     })
+    useUndoStore.getState().beginVisit(pageId)
   }
 }
 
@@ -587,9 +588,8 @@ function unregisterPageStore(pageId: string, store: StoreApi<PageBlockState>): v
     return
   }
   pageBlockSlots.delete(pageId)
-  // Journal day pages have no navigation-away clear, so without this every
-  // visited day kept its undo state for the session.
-  useUndoStore.getState().clearPage(pageId)
+  // The only end a journal day's visit has: its page has no navigation-away clear.
+  useUndoStore.getState().endVisit(pageId)
 }
 
 /**

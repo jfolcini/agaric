@@ -401,7 +401,7 @@ export const commands = {
 	 *  group in a single IMMEDIATE transaction. Delegates to
 	 *  [`undo_page_group_inner`] (#2190).
 	 */
-	undoPageGroup: (pageId: string, depth: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, depth, windowMs }, options)),
+	undoPageGroup: (pageId: string, since: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, since, windowMs }, options)),
 	/**
 	 *  Tauri command: compute word-level diff for an edit_block history entry.
 	 *  Delegates to [`compute_edit_diff_inner`].

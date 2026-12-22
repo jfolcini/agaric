@@ -286,10 +286,15 @@ export const history: Record<string, string> = {
 
   // Translators: Brief pop-up messages (toasts) after undo (Ctrl+Z) or redo (Ctrl+Y) of page
   // changes, outside text editing. journalNoDayMessage: shown in the Journal before any day's block
-  // was edited. batchUnavailable: an undo of several changes at once failed.
+  // was edited; agendaMessage in its Agenda, which has no days to click. nothingLeft: every change
+  // made since the page was opened is undone already; its button openHistory opens the page's
+  // history. batchUnavailable: an undo of several changes at once failed.
   // The journal's Ctrl+Z / Ctrl+Y act on the day last worked in; this
   // says so when no day was worked in yet.
   'undo.journalNoDayMessage': "Click a day's block first — undo works on the day you last edited",
+  'undo.agendaMessage': "Nothing to undo here. Open the task's page to undo a change there.",
+  'undo.nothingLeft': 'Nothing left to undo from this visit.',
+  'undo.openHistory': 'Open history',
   'undo.undoneMessage': 'Undone',
   'undo.undoFailedMessage': 'Undo failed',
   'undo.redoneMessage': 'Redone',

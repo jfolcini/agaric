@@ -127,7 +127,8 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     await expect.poll(() => stored(page, TODAY_BLOCK)).toBe(EDITED)
     expect(await stored(page, otherBlock)).toBe(OTHER_TEXT)
 
-    // Past today's edit, the next press goes on into today's older history, not the other day's.
+    // Past today's edit, the next press looks for more of this visit on today's page, finds
+    // none, and stays off the other day's.
     await page.keyboard.press('Control+z')
     await expect(row(page, TODAY_BLOCK)).toHaveText(TODAY_TEXT)
     await expect.poll(() => stored(page, TODAY_BLOCK)).toBe(TODAY_TEXT)
@@ -136,8 +137,35 @@ test.describe('Journal week view: undo keeps to the day last worked in @editor @
     await expect
       .poll(async () => (await getInvokeCalls(page, 'undo_page_group')).map((a) => a['pageId']))
       .toEqual([TODAY_PAGE])
+    await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
     expect(await getInvokeCalls(page, 'undo_op')).toEqual([])
     await expect(otherRow).toHaveText(OTHER_TEXT)
     expect(await stored(page, otherBlock)).toBe(OTHER_TEXT)
+  })
+
+  // Each day on screen is a visit of its own, and switching the view takes it off screen.
+  test('from the day to the week and back starts a new visit', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await editTodayBlock(page)
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await expect(page.locator('section[id^="journal-2"]')).toHaveCount(7)
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await expect(row(page, TODAY_BLOCK)).toHaveText(EDITED)
+
+    // Work in the day, which is what a press outside a block acts on.
+    await focusBlockById(page, TODAY_BLOCK)
+    await saveBlock(page, 'Escape')
+    await page.keyboard.press('Control+z')
+
+    await expect(page.getByText('Nothing left to undo from this visit.')).toBeVisible()
+    expect(await stored(page, TODAY_BLOCK)).toBe(EDITED)
+  })
+
+  test('the Agenda, which shows no day, says where a change can be undone', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await page.keyboard.press('Control+z')
+    await expect(
+      page.getByText("Nothing to undo here. Open the task's page to undo a change there."),
+    ).toBeVisible()
   })
 })

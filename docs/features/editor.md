@@ -364,7 +364,11 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
 - **`Ctrl+Z` undoes typing first, then the page.**
   In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place; outside the editor it undoes the page's last operation, in the journal the day you last worked in.
   `Ctrl+Y` / `Ctrl+Shift+Z` redo.
-  Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page clears it, and the next `Ctrl+Z` takes back that write.
+- **Page undo keeps to this visit.**
+  It takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
+  A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
+  Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
+  Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **Pasting several lines pastes blocks**, read as the *Edit as Markdown* buffer reads them (`-`/`*` bulleted, `1.` numbered, `- [ ]` a task; a web page's HTML by its lists and headings).
   The first block joins the text before the cursor and the last the text after it; one `Ctrl+Z`, or the toast's *Undo*, takes the paste back, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
   A single line pastes into the block with its Markdown read; a page link in Logseq's, Obsidian's or Agaric's form links (or creates) that page, and other apps' highlight and math syntax becomes Agaric's ([import-export.md](import-export.md#import-settings--data)).

@@ -165,6 +165,10 @@ export const history: Record<string, string> = {
   'trash.itemsInBatch_other': '+{{count}} Blöcke',
   'undo.journalNoDayMessage':
     'Klicke zuerst auf einen Block eines Tages – Rückgängig wirkt auf den Tag, den du zuletzt bearbeitet hast',
+  'undo.agendaMessage':
+    'Hier gibt es nichts rückgängig zu machen. Öffne die Seite der Aufgabe, um dort eine Änderung rückgängig zu machen.',
+  'undo.nothingLeft': 'Aus diesem Besuch gibt es nichts mehr rückgängig zu machen.',
+  'undo.openHistory': 'Verlauf öffnen',
   'undo.undoneMessage': 'Rückgängig gemacht',
   'undo.undoFailedMessage': 'Rückgängig machen fehlgeschlagen',
   'undo.redoneMessage': 'Wiederholt',

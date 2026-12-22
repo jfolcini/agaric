@@ -1665,6 +1665,7 @@ describe('PageHeader page-level undo/redo', () => {
       return null
     })
 
+    useUndoStore.getState().beginVisit('PAGE_1')
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     await choosePageAction(user, /undo last page action/i)
@@ -1675,12 +1676,39 @@ describe('PageHeader page-level undo/redo', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('undo_page_group', {
         pageId: 'PAGE_1',
-        depth: 0,
+        since: expect.any(Number),
         windowMs: expect.any(Number),
       })
     })
     await waitFor(() => {
       expect(queryClient.getQueryState(keys)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it('says when nothing is left to undo from this visit, as Ctrl+Z does (#7599)', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        get_properties: () => [],
+        get_page_aliases: () => [],
+        list_property_defs: () => emptyPage,
+        list_tags_for_block: () => [],
+        list_inherited_tags_for_block: () => [],
+        list_all_tags_in_space: () => [],
+        query_by_property: () => emptyPage,
+        undo_page_group: () => [],
+      }),
+    )
+    useUndoStore.getState().beginVisit('PAGE_1')
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+
+    await choosePageAction(user, /undo last page action/i)
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith(
+        'Nothing left to undo from this visit.',
+        expect.objectContaining({ id: 'undo-nothing-left' }),
+      )
     })
   })
 })
@@ -2084,13 +2112,14 @@ describe('PageHeader error paths', () => {
       return null
     })
 
+    useUndoStore.getState().beginVisit('PAGE_1')
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
     await choosePageAction(user, /undo last page action/i)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('undo_page_group', {
         pageId: 'PAGE_1',
-        depth: 0,
+        since: expect.any(Number),
         windowMs: expect.any(Number),
       })
     })

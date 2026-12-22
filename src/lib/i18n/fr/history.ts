@@ -165,6 +165,10 @@ export const history: Record<string, string> = {
   'trash.itemsInBatch_other': '+{{count}} blocs',
   'undo.journalNoDayMessage':
     'Cliquez d’abord sur un bloc d’un jour — l’annulation porte sur le dernier jour que vous avez modifié',
+  'undo.agendaMessage':
+    'Rien à annuler ici. Ouvrez la page de la tâche pour y annuler une modification.',
+  'undo.nothingLeft': 'Il n’y a plus rien à annuler pour cette visite.',
+  'undo.openHistory': 'Ouvrir l’historique',
   'undo.undoneMessage': 'Annulé',
   'undo.undoFailedMessage': 'Échec de l’annulation',
   'undo.redoneMessage': 'Rétabli',
