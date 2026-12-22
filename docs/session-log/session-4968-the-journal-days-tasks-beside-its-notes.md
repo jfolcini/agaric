@@ -1,6 +1,6 @@
 # Session 4968 — the journal day's tasks stand beside its notes
 
-PR 4 of #7590, shipped before PR 3, which waits for #7584.
+PR 4 of #7590, shipped before PR 3, which waits for #7633.
 
 ## What changed
 
@@ -13,7 +13,7 @@ PR 4 of #7590, shipped before PR 3, which waits for #7584.
 - The column is as tall as the pane (`--pane-height`), so its hairline runs the window's height, and *Tasks* and *Completed* share that height: each its own, up to half when both are long.
 - At 1200 px the notes have 700 px, since they keep room at the left for a block's grip.
 - A completed task in the column does not repeat its page's name: its group's heading says it, and the name would take a line of its own.
-- A panel still reading renders a hidden element, so "No tasks here." waits until both know they are empty.
+- A panel whose read is in flight or failed renders a hidden element (`PanelUnread`), so "No tasks here." shows only when both know they are empty.
 
 ## Traps
 
