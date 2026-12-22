@@ -6,16 +6,19 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { diskEntry, folderName } from '@/components/settings/adopt-folder'
+import { ImportQuestions } from '@/components/settings/ImportQuestions'
 import { MirrorSection } from '@/components/settings/MirrorSection'
-import { diskEntry, folderName } from '@/components/settings/useAdoptFolder'
+import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import type { AdoptionPreview, MirrorStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
 const notified = vi.hoisted(() =>
@@ -37,6 +40,8 @@ let spaces: { id: string; name: string }[]
 let imported: { filename: string; content: string; pageId: string }[]
 let adopted: { folder: string; spaceId: string; files: unknown } | null
 let adoptRefused: boolean
+/** The folder the system's dialog answers, null for a cancel. */
+let picked: string | null
 let preview: AdoptionPreview
 
 const toBase64 = (text: string) => btoa(String.fromCodePoint(...new TextEncoder().encode(text)))
@@ -59,21 +64,34 @@ function status(): MirrorStatus {
   }
 }
 
+/** The card, and the questions `App` shows beside it. */
+const card = (
+  <>
+    <MirrorSection />
+    <ImportQuestions />
+  </>
+)
+
 beforeEach(() => {
+  __resetImportRunnerForTests()
   vi.clearAllMocks()
   disk = { 'Inbox.md': 'A loose thought\n', 'Projects/Plan.md': '* First\n', 'pic.png': 'png' }
   spaces = []
   imported = []
   adopted = null
   adoptRefused = false
+  picked = FOLDER
   preview = { changes: [], left_alone: ['pic.png'] }
   useSpaceStore.setState({ availableSpaces: [] })
   ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
   stubInvoke(vi.mocked(invoke), {
     get_mirror_status: () => status(),
-    pick_mirror_folder: () => FOLDER,
-    list_adoption_folder: () =>
-      Object.entries(disk).map(([path, text]) => ({ path, size_bytes: text.length })),
+    pick_mirror_folder: () => picked,
+    // Hidden files are the folder's own business: only the folder import asks for them.
+    list_adoption_folder: ({ hidden }) => [
+      ...Object.entries(disk).map(([path, text]) => ({ path, size_bytes: text.length })),
+      ...(hidden ? [{ path: '.trash/Old.md', size_bytes: 1 }] : []),
+    ],
     read_adoption_file: (args) => toBase64(disk[args['path'] as string] ?? ''),
     create_space: (args) => {
       const id = `SPACE_${spaces.length + 1}`
@@ -120,7 +138,7 @@ beforeEach(() => {
 })
 
 async function openFolder(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  render(<MirrorSection />)
+  render(card)
   await user.click(await screen.findByRole('button', { name: t('data.mirrorAdoptButton') }))
   return screen.findByTestId('mirror-adopt-dialog')
 }
@@ -164,7 +182,7 @@ describe('Open a folder of notes', () => {
     const user = userEvent.setup()
     disk = { 'logseq/config.edn': '{}', 'pages/A.md': '- a\n' }
     const errorSpy = notified.error
-    render(<MirrorSection />)
+    render(card)
     await user.click(await screen.findByRole('button', { name: t('data.mirrorAdoptButton') }))
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(t('data.mirrorAdoptLogseq')))
@@ -201,6 +219,23 @@ describe('Open a folder of notes', () => {
     )
     expect(adopted).toBeNull()
     expect(screen.queryByTestId('mirror-folder')).toBeNull()
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      'MirrorSection',
+      'opening a folder of notes failed',
+      undefined,
+      expect.anything(),
+    )
+  })
+
+  it('does nothing when the pick is cancelled', async () => {
+    const user = userEvent.setup()
+    picked = null
+    render(card)
+    await user.click(await screen.findByRole('button', { name: t('data.mirrorAdoptButton') }))
+    await waitFor(() => expect(invoke).toHaveBeenLastCalledWith('pick_mirror_folder'))
+    await act(async () => {})
+    expect(notified.error).not.toHaveBeenCalled()
+    expect(spaces).toEqual([])
   })
 })
 
@@ -218,6 +253,7 @@ describe('diskEntry', () => {
 
   it('names a folder by its last segment, with either separator', () => {
     expect(folderName('/home/me/Vault/')).toBe('Vault')
+    expect(folderName('/home/me/Vault//')).toBe('Vault')
     expect(folderName('C:\\Users\\me\\Notes')).toBe('Notes')
   })
 })

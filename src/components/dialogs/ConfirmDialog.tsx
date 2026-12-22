@@ -23,7 +23,8 @@
  * When `variant === 'destructive'`, initial focus lands on the
  * Cancel button (not the Action button) so that a reflex Enter keypress
  * dismisses the dialog instead of confirming the destructive action.
- * Non-destructive callers retain action-button focus.
+ * Non-destructive callers retain action-button focus. A dialog that can open
+ * while the user types elsewhere passes `focusContent`, which focuses neither.
  *
  * There is no "arming" grace period for destructive dialogs: focus starts
  * on Cancel, so a reflex Enter does not fire the destructive action, and an
@@ -79,6 +80,12 @@ export interface ConfirmDialogProps {
   variant?: 'default' | 'destructive'
 
   /**
+   * Focus the dialog itself as it opens, not a button: for a question that can
+   * open while the user types, where the next key would answer it unread.
+   */
+  focusContent?: boolean
+
+  /**
    * Async-aware confirm handler. Promise rejections keep the dialog open;
    * resolves close it via `onOpenChange(false)`. Sync (void) handlers
    * close the dialog immediately after invocation.
@@ -123,6 +130,7 @@ export function ConfirmDialog({
   cancelKey,
   values,
   variant,
+  focusContent = false,
   onConfirm,
   onCancel,
   loading = false,
@@ -173,6 +181,7 @@ export function ConfirmDialog({
   // ─── Resolve variant + handler ────────────────────────────────────────
   const effectiveVariant = variant ?? 'default'
   const isDestructive = effectiveVariant === 'destructive'
+  const focusConfirm = !isDestructive && !focusContent
   const effectiveOnConfirm: ConfirmHandler = onConfirm ?? NOOP_CONFIRM
 
   const isPending = pending || loading
@@ -240,6 +249,14 @@ export function ConfirmDialog({
       <Content
         className={className}
         data-testid={contentTestId}
+        onOpenAutoFocus={
+          focusContent
+            ? (event) => {
+                event.preventDefault()
+                ;(event.currentTarget as HTMLElement).focus()
+              }
+            : undefined
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           const moved = returnFocusRef?.current
@@ -283,9 +300,8 @@ export function ConfirmDialog({
                 variant={isDestructive ? 'destructive' : 'default'}
                 disabled={isPending}
                 onClick={(event) => void handleConfirmClick(event)}
-                // Only auto-focus Action for non-destructive variants.
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (mobile Sheet): focus the primary Action on open so Enter confirms the expected, safe choice
-                autoFocus={!isDestructive}
+                autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}
@@ -312,9 +328,8 @@ export function ConfirmDialog({
                 className={cn(isDestructive && buttonVariants({ variant: 'destructive' }))}
                 onClick={(event) => void handleConfirmClick(event)}
                 disabled={isPending}
-                // Only auto-focus Action for non-destructive variants.
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- non-destructive confirm dialog (desktop AlertDialog): focus the primary Action on open so Enter confirms the expected, safe choice
-                autoFocus={!isDestructive}
+                autoFocus={focusConfirm}
                 data-testid={actionTestId}
               >
                 {isPending && <Spinner />}

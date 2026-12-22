@@ -25,6 +25,7 @@ pub struct TauriEventSink<R: tauri::Runtime>(pub tauri::AppHandle<R>);
 impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
     fn on_sync_event(&self, event: SyncEvent) {
         use tauri::Manager;
+        crate::mirror::on_sync_event(&self.0, &event);
         let event_name = match &event {
             SyncEvent::Progress { .. } => EVENT_SYNC_PROGRESS,
             SyncEvent::Complete { .. } => EVENT_SYNC_COMPLETE,
@@ -46,6 +47,9 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             // means no active sync command is listening, and there's
             // nothing for a side-channel `app.emit` to deliver to.
             SyncEvent::FileProgress { .. } => return,
+            // For the backend: the mirror heard above, and the placement sink
+            // wrapping this one tells open views through `blocks:changed`.
+            SyncEvent::ImportedBeforeFailing { .. } => return,
         };
 
         // Persist the mDNS status into managed state BEFORE emitting
@@ -99,7 +103,6 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             }
         }
 
-        crate::mirror::on_sync_event(&self.0, &event);
         crate::main_thread::emit(&self.0, event_name, event);
     }
 }

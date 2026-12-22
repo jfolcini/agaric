@@ -218,6 +218,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     loading,
     isError,
     hasMore,
+    allLoaded,
     loadMore,
     reload,
     displayTotalCount,
@@ -500,6 +501,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   usePageBrowserAutoLoad({
     listRef,
     hasMore,
+    isError,
     loading,
     loadMore,
     lastVisibleIndex,
@@ -587,9 +589,9 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // still gets the create-first state, and namespace folders still collapse.
   const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
   // The list viewport shows the "No matching pages" status (instead of
-  // the virtualized rows) whenever an active filter resolves to zero
-  // rows. Drives both the body branch and the grid-role suppression.
-  const showNoMatch = isFiltering && filteredPages.length === 0
+  // the virtualized rows) once every page is loaded and the active filter
+  // matches none. Drives both the body branch and the grid-role suppression.
+  const showNoMatch = isFiltering && allLoaded && filteredPages.length === 0
 
   // Keep the free-text count chip basis-consistent. The text box
   // narrows only the LOADED set client-side, so its numerator

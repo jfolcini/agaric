@@ -1186,6 +1186,65 @@ async fn fulltext_pagination_under_relevance_equals_one_big_page() {
     );
 }
 
+/// A word most blocks hold ranks near -1e-6, and blocks differing by one
+/// character rank closer together than 1e-9: both sort directions have to keep
+/// those ranks apart. The `b.id` tiebreak is descending, so ids run with the
+/// ranks in one direction and against them in the other.
+#[tokio::test]
+async fn fulltext_pagination_of_a_common_word_returns_every_row_once() {
+    const BLOCKS: usize = 60;
+    let (pool, _d) = test_pool().await;
+    seed_ft(&pool).await;
+    for i in 0..BLOCKS {
+        let content = format!("commonword {}", "x".repeat(1000 + i));
+        // Half of the ids rise with the length and half fall, so each direction
+        // meets a tie the tiebreak would order against the rank.
+        let n = if i % 2 == 0 { i } else { 200 - i };
+        insert_ft_block(&pool, &format!("01COMMON{n:018}"), SPACE, &content).await;
+    }
+    rebuild_fts_index(&pool).await.unwrap();
+
+    for desc in [false, true] {
+        let fetch = async |cursor: Option<String>, limit: i64| {
+            let mut request = ft_req("commonword");
+            request.sort = vec![SortKey {
+                source: SortSource::Relevance,
+                desc,
+            }];
+            request.limit = Some(limit);
+            request.cursor = cursor;
+            compile_and_run(&pool, request).await.unwrap()
+        };
+        let row_ids = |resp: &AdvancedQueryResponse| -> Vec<String> {
+            resp.rows
+                .iter()
+                .map(|r| r.block.id.as_str().to_string())
+                .collect()
+        };
+        let unpaged = row_ids(&fetch(None, 100).await);
+        assert_eq!(unpaged.len(), BLOCKS);
+
+        let mut paged: Vec<String> = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = fetch(cursor, 7).await;
+            paged.extend(row_ids(&page));
+            assert!(
+                paged.len() <= BLOCKS,
+                "desc={desc}: a row repeats: {paged:?}"
+            );
+            cursor = page.next_cursor;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        assert_eq!(
+            paged, unpaged,
+            "desc={desc}: paging must yield the unpaged rows, once each"
+        );
+    }
+}
+
 /// The full-text path, a filter that BINDS, and a cursor page — together.
 ///
 /// `fulltext_pagination_under_relevance_equals_one_big_page` pages the FT path

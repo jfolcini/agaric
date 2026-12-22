@@ -159,6 +159,24 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect(page.getByTestId('in-page-find-toolbar')).toBeVisible()
   })
 
+  test('a query typed back to the one it started from carries over to the other segment', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await expect(page.getByTestId('journal-header')).toBeVisible()
+    await page.getByTestId('search-sheet-trigger').click()
+    await page.getByTestId('in-page-find-input').fill('note')
+
+    await page.getByTestId('search-sheet-segment-all-pages').click()
+    const paletteInput = page.getByTestId('command-palette-input')
+    await expect(paletteInput).toHaveValue('note')
+    await paletteInput.fill('notes')
+    await paletteInput.fill('note')
+
+    await page.getByTestId('search-sheet-segment-in-page').click()
+    await expect(page.getByTestId('in-page-find-input')).toHaveValue('note')
+  })
+
   test('a tap on All pages lands when the page-find toolbar loads late', async ({ page }) => {
     // The toolbar's chunk arrives a second after the sheet is asked for, as on
     // a phone that opens the sheet before the idle preload has run.
