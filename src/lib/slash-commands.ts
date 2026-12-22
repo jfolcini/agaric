@@ -57,7 +57,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
-import { matchSorter } from 'match-sorter'
+import { matchSorter, rankings } from 'match-sorter'
 
 import type { PickerItem } from '@/editor/SuggestionList'
 import { DATE_ICONS } from '@/lib/date-icons'
@@ -94,6 +94,7 @@ function recentSlashCommands(recents: readonly RecentCommand[]): PickerItem[] {
 interface TaskSlashCommandMetadata {
   order: number
   label: string
+  aliases?: string[]
   icon: NonNullable<PickerItem['icon']>
 }
 
@@ -105,6 +106,7 @@ const TASK_SLASH_COMMAND_METADATA = {
   TODO: {
     order: 0,
     label: 'TODO — Mark as to-do',
+    aliases: ['task', 'checkbox', 'checklist'],
     icon: CheckCircle2,
   },
   DOING: {
@@ -126,24 +128,23 @@ const TASK_SLASH_COMMAND_METADATA = {
 
 const TASK_SLASH_COMMANDS: PickerItem[] = Object.entries(TASK_SLASH_COMMAND_METADATA)
   .toSorted(([, a], [, b]) => a.order - b.order)
-  .map(([state, metadata]) => ({
-    id: state.toLowerCase(),
-    label: metadata.label,
-    category: 'slashCommand.categories.tasks',
-    icon: metadata.icon,
-  }))
+  .map(([state, { order: _, ...row }]) =>
+    Object.assign({ id: state.toLowerCase(), category: 'slashCommand.categories.tasks' }, row),
+  )
 
 export const SLASH_COMMANDS: PickerItem[] = [
   ...TASK_SLASH_COMMANDS,
   {
     id: 'date',
     label: 'DATE — Link to a date page',
+    aliases: ['today', 'tomorrow'],
     category: 'slashCommand.categories.dates',
     icon: Calendar,
   },
   {
     id: 'due',
     label: 'DUE — Set due date on block',
+    aliases: ['deadline', 'reminder'],
     category: 'slashCommand.categories.dates',
     icon: DATE_ICONS.due,
   },
@@ -152,6 +153,27 @@ export const SLASH_COMMANDS: PickerItem[] = [
     label: 'SCHEDULED — Set scheduled date on block',
     category: 'slashCommand.categories.dates',
     icon: DATE_ICONS.scheduled,
+  },
+  {
+    id: 'h1',
+    label: 'Heading 1 — Large heading',
+    aliases: ['h1', 'title'],
+    category: 'slashCommand.categories.structure',
+    icon: Heading1,
+  },
+  {
+    id: 'h2',
+    label: 'Heading 2 — Medium heading',
+    aliases: ['h2'],
+    category: 'slashCommand.categories.structure',
+    icon: Heading2,
+  },
+  {
+    id: 'h3',
+    label: 'Heading 3 — Small heading',
+    aliases: ['h3'],
+    category: 'slashCommand.categories.structure',
+    icon: Heading3,
   },
   {
     id: 'link',
@@ -173,8 +195,6 @@ export const SLASH_COMMANDS: PickerItem[] = [
   },
   // Mark slash commands. Each toggles its mark at the caret, so
   // the text typed next carries it. Wired in `useSlashCommandMarks`.
-  // `id: 'code-mark'` is distinct from the `code` code-*block* command above;
-  // both surface under a `/code` query and disambiguate by category.
   {
     id: 'bold',
     label: 'BOLD — Bold text',
@@ -191,7 +211,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   },
   {
     id: 'code-mark',
-    label: 'CODE — Inline code',
+    label: 'INLINE CODE — Code inside a line of text',
     category: 'slashCommand.categories.formatting',
     icon: Code,
     shortcutId: 'inlineCode',
@@ -213,6 +233,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'code',
     label: 'CODE — Insert code block',
+    aliases: ['mermaid', 'diagram'],
     category: 'slashCommand.categories.structure',
     icon: Code,
   },
@@ -237,6 +258,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'repeat',
     label: 'REPEAT — Set recurrence (daily/weekly/monthly/+Nd)',
+    aliases: ['recurring'],
     category: 'slashCommand.categories.repeat.cadence',
     icon: Repeat,
   },
@@ -265,20 +287,23 @@ export const SLASH_COMMANDS: PickerItem[] = [
     icon: Grid3x3,
   },
   {
-    id: 'numbered-list',
-    label: 'NUMBERED LIST — Insert ordered list',
-    category: 'slashCommand.categories.structure',
-    icon: ListOrdered,
-  },
-  {
     id: 'bullet-list',
     label: 'BULLET LIST — Insert unordered list',
+    aliases: ['ul'],
     category: 'slashCommand.categories.structure',
     icon: List,
   },
   {
+    id: 'numbered-list',
+    label: 'NUMBERED LIST — Insert ordered list',
+    aliases: ['ol'],
+    category: 'slashCommand.categories.structure',
+    icon: ListOrdered,
+  },
+  {
     id: 'divider',
     label: 'DIVIDER — Insert horizontal rule',
+    aliases: ['line', 'hr'],
     category: 'slashCommand.categories.structure',
     icon: Minus,
   },
@@ -290,6 +315,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     // heading/callout variants, not a nested submenu.
     id: 'turn',
     label: 'TURN INTO — Convert this block to another type',
+    aliases: ['text', 'paragraph'],
     category: 'slashCommand.categories.structure',
     icon: Replace,
   },
@@ -330,12 +356,14 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'attach',
     label: 'ATTACH — Attach file to block',
+    aliases: ['image', 'photo', 'picture', 'pdf'],
     category: 'slashCommand.categories.references',
     icon: Paperclip,
   },
   {
     id: 'voice',
     label: 'VOICE — Record a voice note',
+    aliases: ['audio'],
     category: 'slashCommand.categories.references',
     icon: Mic,
   },
@@ -362,45 +390,49 @@ export const PRIORITY_COMMANDS: PickerItem[] = [
   {
     id: 'priority-high',
     label: 'PRIORITY 1 — Set high priority',
+    aliases: ['p1', 'important', 'urgent'],
     category: 'slashCommand.categories.tasks',
     icon: Signal,
   },
   {
     id: 'priority-medium',
     label: 'PRIORITY 2 — Set medium priority',
+    aliases: ['p2'],
     category: 'slashCommand.categories.tasks',
     icon: Signal,
   },
   {
     id: 'priority-low',
     label: 'PRIORITY 3 — Set low priority',
+    aliases: ['p3'],
     category: 'slashCommand.categories.tasks',
     icon: Signal,
   },
 ]
 
+/** Heading 1 to 3 are in `SLASH_COMMANDS`, which the menu shows before you type. */
 export const HEADING_COMMANDS: PickerItem[] = [
   {
-    id: 'h1',
-    label: 'Heading 1 — Large heading',
+    id: 'h4',
+    label: 'Heading 4',
+    aliases: ['h4'],
     category: 'slashCommand.categories.structure',
-    icon: Heading1,
+    icon: Heading4,
   },
   {
-    id: 'h2',
-    label: 'Heading 2 — Medium heading',
+    id: 'h5',
+    label: 'Heading 5',
+    aliases: ['h5'],
     category: 'slashCommand.categories.structure',
-    icon: Heading2,
+    icon: Heading5,
   },
   {
-    id: 'h3',
-    label: 'Heading 3 — Small heading',
+    id: 'h6',
+    label: 'Heading 6',
+    aliases: ['h6'],
     category: 'slashCommand.categories.structure',
-    icon: Heading3,
+    icon: Heading6,
   },
-  { id: 'h4', label: 'Heading 4', category: 'slashCommand.categories.structure', icon: Heading4 },
-  { id: 'h5', label: 'Heading 5', category: 'slashCommand.categories.structure', icon: Heading5 },
-  { id: 'h6', label: 'Heading 6', category: 'slashCommand.categories.structure', icon: Heading6 },
 ]
 
 export const REPEAT_COMMANDS: PickerItem[] = [
@@ -700,38 +732,60 @@ export const ALL_SLASH_COMMANDS: readonly PickerItem[] = [
   ...TURN_INTO_COMMANDS,
 ]
 
+/** Between a command's name and what it does, in its label. */
+export const NAME_DASH = ' — '
+
+/** What the menu shows a command as: its label up to the dash. */
+export function commandName(command: PickerItem): string {
+  return command.label.split(NAME_DASH)[0] ?? command.label
+}
+
+/** The parents that do nothing but open the menu on their own rows (`openFamily`). */
+const OPENS_FAMILY = new Set(['turn', 'effort', 'repeat'])
+
 /** `recents` is the slash MRU (`getRecentCommands(RECENT_SLASH_PREFIX)`), shown on an empty query. */
 export function searchSlashCommands(
   query: string,
   recents: readonly RecentCommand[],
 ): PickerItem[] {
   const q = query.toLowerCase()
-  const baseResults = q ? matchSorter(SLASH_COMMANDS, q, { keys: ['label'] }) : SLASH_COMMANDS
   if (!q) {
     // Empty query: surface a "Recent" band (top-N most-recently-run
     // commands) above the full catalog so the highest-frequency surface is
     // progressively disclosed instead of dumping all commands flat. The full
     // list still follows below, so everything stays reachable; typing a query
     // bypasses the band entirely (the branch below).
-    const recentBand = recentSlashCommands(recents)
-    return recentBand.length > 0 ? [...recentBand, ...baseResults] : baseResults
+    return [...recentSlashCommands(recents), ...SLASH_COMMANDS]
   }
-  // `/turn` surfaces the block-type conversion options inline. The
-  // parent `turn` entry lives in SLASH_COMMANDS (baseResults); the expanded
-  // `turn-*` options are merged here so typing `/turn` lists every target type.
-  // Gate on the `turn` prefix: the option labels embed their target-type name
-  // ("TURN INTO Heading 1", "TURN INTO Quote", …), so matching them against an
-  // unscoped query would duplicate the canonical type commands and pollute
-  // searches like `/heading`, `/quote`, or `/code`.
-  const turnIntoResults = q.startsWith('turn')
-    ? matchSorter(TURN_INTO_COMMANDS, q, { keys: ['label'] })
-    : []
-
-  return [
-    ...baseResults,
-    ...SLASH_COMMAND_FAMILIES.flatMap((family) => matchSorter(family, q, { keys: ['label'] })),
-    ...turnIntoResults,
+  const searched = [
+    ...SLASH_COMMANDS,
+    ...SLASH_COMMAND_FAMILIES.flat(),
+    // The option labels embed their target-type name ("TURN INTO Heading 1",
+    // "TURN INTO Quote", …), so searching them for any other query would
+    // duplicate the type commands in `/heading`, `/quote` or `/code`.
+    ...(q.startsWith('turn') ? TURN_INTO_COMMANDS : []),
   ]
+  // Rows that match alike keep the catalogue's order.
+  const baseSort = () => 0
+  // At one rank, the name comes before an alias, and an alias before what the command does. An
+  // alias ranks no higher than a word of a name: `/rem` is REPEAT REMOVE, not DUE's `reminder`.
+  const threshold = rankings.WORD_STARTS_WITH
+  const hits = matchSorter(searched, q, {
+    threshold,
+    baseSort,
+    keys: [commandName, { key: 'aliases', maxRanking: threshold }, 'label'],
+  })
+  if (hits.length === 0) {
+    // An abbreviation of a command's first word (`hl`, `tmpl`). The rest of the
+    // label is left out: a long one holds the letters of almost any word in order.
+    return matchSorter(searched, q, { baseSort, keys: [(c) => commandName(c).replace(/ .*/, '')] })
+  }
+  // A parent's own name lists its rows, so the parent would only list them again.
+  return hits.filter(
+    ({ id }) =>
+      !OPENS_FAMILY.has(id) ||
+      !hits.some((c) => c.id.startsWith(`${id}-`) && commandName(c).toLowerCase().startsWith(q)),
+  )
 }
 
 /** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`. */
