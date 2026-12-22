@@ -22,3 +22,5 @@ Traps: `import-export.spec.ts` runs on the bridge only, so the mock lane answers
 A type-only import closes a cycle for `import-cycles`, which runs at the manual stage only, so the commit hooks pass. The question and result types live in `useImportRunner.ts` for that reason.
 
 **Reds.** Before the change, `npx vitest run src/components/settings/__tests__/import-away.test.tsx` failed on the missing `import-progress`, `import-cancel-button` and `import-result`. The new e2e tests on `origin/main`, `just e2e-bridge e2e/import-export.spec.ts e2e/mirror-adopt.spec.ts -g "left running|ends in another space|asks once"`: `import-progress` not found; the imported page not open after *View* from another space; no `mirror-adopt-dialog` where one was expected.
+
+**Mutants.** `import-runner` 300 of 303 killed, the other three recorded as equivalent in `mutation-accepted.tsv`; `adopt-folder` 62 of 62, one by timeout. The changed lines of the components belong to no module, so a throwaway config ran them: all killed but four that only satisfy a type (`AdoptFolder`'s `question?.` and `if (!open)` when no question is open, the *View* button's `runSpaceId != null`).
