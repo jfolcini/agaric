@@ -166,6 +166,23 @@ describe('useAutocompleteSources', () => {
     expect(result.current.items).toEqual([{ value: 'today' }])
   })
 
+  it('edited anchor lists the four named windows and a number of days', () => {
+    const at = (query: string): AutocompleteAnchor => ({ active: 'edited', query, anchor: 0 })
+    const { result, rerender } = renderHook(
+      ({ anchor }) => useAutocompleteSources({ anchor, spaceId: 'S1' }),
+      { initialProps: { anchor: at('') } },
+    )
+    expect(result.current.items.map((item) => item.value)).toEqual([
+      'today',
+      'this-week',
+      'this-month',
+      'older',
+      '7d',
+    ])
+    rerender({ anchor: at('7') })
+    expect(result.current).toEqual({ items: [{ value: '7d' }], loading: false })
+  })
+
   it('pathInclude anchor projects path-history filtered by prefix', () => {
     mockedGetPathHistory.mockReturnValue(['Journal/*', 'Archive/2024'])
     const anchor: AutocompleteAnchor = { active: 'pathInclude', query: 'j', anchor: 0 }

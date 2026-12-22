@@ -6,7 +6,7 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, LastEditedSpec } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import {
   compileQueryText,
@@ -699,6 +699,11 @@ describe('filterToQueryText: the text the builder saves', () => {
       'scheduled:>2026-01-05',
     ],
     [{ type: 'Scheduled', predicate: { type: 'IsNull' } }, 'scheduled:none'],
+    [{ type: 'LastEdited', spec: { type: 'Rolling', days: 1 } }, 'edited:today'],
+    [{ type: 'LastEdited', spec: { type: 'Rolling', days: 7 } }, 'edited:this-week'],
+    [{ type: 'LastEdited', spec: { type: 'Rolling', days: 30 } }, 'edited:this-month'],
+    [{ type: 'LastEdited', spec: { days: 30, type: 'OlderThan' } }, 'edited:older'],
+    [{ type: 'LastEdited', spec: { type: 'Rolling', days: 14 } }, 'edited:14d'],
   ])('%j is %s, and reads back as itself', (primitive, expected) => {
     const filter = built(primitive)
     expect(filterToQueryText(filter)).toBe(expected)
@@ -807,6 +812,24 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(filterToQueryText(filter)).toBeNull()
   })
 
+  it.each<LastEditedSpec>([
+    { type: 'OlderThan', days: 14 },
+    { type: 'Rolling', days: 0 },
+    { type: 'Range', start: '2026-01-01', end: '2026-01-31' },
+  ])('leaves the window %j, which `edited:` cannot say, to the payload', (spec) => {
+    expect(filterToQueryText(built({ type: 'LastEdited', spec }))).toBeNull()
+  })
+
+  it('keeps an edited: date as typed text, on each side of an OR too', () => {
+    for (const typed of ['edited:2026-01-05', 'edited:<2026-01-05 OR state:TODO']) {
+      expect(compileQueryTextWithTags(typed, [])).toMatchObject({ ok: true, textOnly: true })
+    }
+    expect(compileQueryTextWithTags('edited:7d OR state:TODO', [])).toMatchObject({
+      ok: true,
+      textOnly: false,
+    })
+  })
+
   it('never writes a text that reads back as another filter, or as the older text', () => {
     const value = fc.oneof(
       fc.constantFrom('done', 'in progress', '5', 'a*b', 'x type:y', 'tag:z', '"q"', 'a}}b', ''),
@@ -840,6 +863,12 @@ describe('filterToQueryText: the text the builder saves', () => {
           date,
         )
         .map(([type, op, d]) => ({ type, predicate: { type: op, date: d } })),
+      fc
+        .tuple(
+          fc.constantFrom('Rolling' as const, 'OlderThan' as const),
+          fc.constantFrom(0, 1, 14, 30),
+        )
+        .map(([type, days]) => ({ type: 'LastEdited' as const, spec: { type, days } })),
     )
     // Trees of And and Or over those leaves, as the builder's groups nest.
     const { tree } = fc.letrec<{ tree: FilterExpr }>((tie) => ({

@@ -102,6 +102,8 @@ describe('a query block and the search box, text by text', () => {
     ['la', 'short_text', ['B2', 'B4', 'B6']],
     ['launch pl', 'text_and_short', ['B2']],
     ['due:overdue', 'due_overdue', ['B2']],
+    ['edited:7d', 'edited', ['B2', 'B3', 'B4', 'B6', 'B7']],
+    ['edited:older OR state:TODO', 'edited_or', ['B1', 'B2', 'B5', 'B8']],
     // An OR between filters: one `filterExpr` in the search box.
     ['path:beta OR tag:#urgent', 'or', ['B2', 'B5', 'B6', 'B7']],
     ['state:TODO tag:#urgent OR path:beta', 'or_precedence', ['B2', 'B5', 'B6', 'B7']],

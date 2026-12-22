@@ -1058,7 +1058,7 @@
 }
 /* Block mode's checkbox sits on the text edge (`BlockInlineControls`); its hit
  * area ends where the text box starts, so a tap just left of the text edits
- * the block instead of cycling the task. */
+ * the block instead of ticking the task. */
 .inline-controls > .task-marker {
   @variant coarse {
     &::before {
@@ -1069,7 +1069,7 @@
   }
 }
 /* The chevron's hit area ends with the chevron, short of the block's first glyph,
- * so a tap there edits the text or cycles the task rather than folding. */
+ * so a tap there edits the text or ticks the task rather than folding. */
 .collapse-toggle {
   @variant coarse {
     &::before {

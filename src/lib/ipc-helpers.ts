@@ -36,6 +36,7 @@ import type {
   ImportDialect,
   ImportProgressUpdate,
   ImportResult,
+  LastEditedSpec,
   NamedDateRange,
   PageResponse,
   PartitionedSearchResponse,
@@ -459,6 +460,8 @@ export async function searchBlocks(
     dueFilter?: DateFilterValueInput | null | undefined
     /** same shape as `dueFilter` but on `blocks.scheduled_date`. */
     scheduledFilter?: DateFilterValueInput | null | undefined
+    /** The block's own last change falls in this window. See `SearchFilter`. */
+    lastEdited?: LastEditedSpec | undefined
     /** AND-joined property filters; see `SearchPropertyFilter`. */
     propertyFilters?: { key: string; value: string }[] | undefined
     /** AND-joined property exclusions. */
@@ -507,6 +510,7 @@ export async function searchBlocks(
         excludedStateFilter: params.excludedStateFilter ?? [],
         excludedPriorityFilter: params.excludedPriorityFilter ?? [],
         tagsMatchInlineAndInherited: params.tagsMatchInlineAndInherited ?? false,
+        ...(params.lastEdited ? { lastEdited: params.lastEdited } : {}),
         ...(params.tagAnyOf ? { tagAnyOf: params.tagAnyOf } : {}),
         ...(params.excludedTagIds ? { excludedTagIds: params.excludedTagIds } : {}),
         ...(params.filterExpr ? { filterExpr: params.filterExpr } : {}),

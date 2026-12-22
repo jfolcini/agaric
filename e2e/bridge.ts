@@ -12,7 +12,7 @@
  */
 
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -28,6 +28,8 @@ export interface Bridge {
   readonly url: string
   /** One request; resolves with the reply's `ok`, rejects with its `err`. */
   request(op: string, fields?: Record<string, unknown>): Promise<unknown>
+  /** Date every op of `blockId` in the open vault `days` ago, which no command does. */
+  backdate(blockId: string, days: number): Promise<void>
   /** Give the next test a fresh copy of the template vault. */
   reset(): Promise<void>
   stop(): Promise<void>
@@ -86,6 +88,7 @@ export async function startBridge(binary: string, backgroundDelayMs = 0): Promis
       return current.url
     },
     request: (op, fields) => current.request(op, fields),
+    backdate: (blockId, days) => current.backdate(blockId, days),
     async reset() {
       // The seed writes today's journal page and dates counted from today, while the
       // app and the specs read the day they run: a template seeded before midnight is
@@ -144,6 +147,24 @@ async function startSeededBridge(binary: string, backgroundDelayMs: number): Pro
     url,
     request,
     seededOn,
+    async backdate(blockId, days) {
+      const open = (await readdir(root)).find((name) => name.startsWith('vault-'))
+      if (open === undefined) throw new Error(`bridge: no open vault under ${root}`)
+      // Loaded here, not at the top: Node warns of it in every worker that loads it.
+      const { DatabaseSync } = await import('node:sqlite')
+      const db = new DatabaseSync(path.join(root, open, 'notes.db'), { timeout: 5000 })
+      try {
+        // The op log refuses an update while this table is empty.
+        db.exec('BEGIN IMMEDIATE; INSERT INTO _op_log_mutation_allowed (token) VALUES (1)')
+        const { changes } = db
+          .prepare('UPDATE op_log SET created_at = ? WHERE block_id = ?')
+          .run(Date.now() - days * 86_400_000, blockId)
+        if (changes === 0) throw new Error(`bridge: ${blockId} has no op to backdate`)
+        db.exec('DELETE FROM _op_log_mutation_allowed; COMMIT')
+      } finally {
+        db.close()
+      }
+    },
     async stop() {
       socket.close()
       child.kill()

@@ -33,7 +33,7 @@ import { StatusIcon } from '@/components/ui/status-icon'
 import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import { useTaskStateCycle } from '@/hooks/useTaskStateCycle'
+import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { displayPageTitle, formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
@@ -137,7 +137,7 @@ function RowLead({
   showCompletedIcon,
   completedIconClassName,
 }: RowLeadProps): React.ReactElement {
-  const cycleTaskState = useTaskStateCycle()
+  const setTaskState = useSetRowTaskState()
   return (
     <>
       {taskState && blockId && (
@@ -145,7 +145,7 @@ function RowLead({
           blockId={blockId}
           textId={textId}
           todoState={taskState}
-          onToggleTodo={(id) => void cycleTaskState(id, taskState)}
+          onSetTodo={setTaskState}
         />
       )}
 
@@ -297,8 +297,8 @@ export interface BlockListItemProps {
   // ── Typed metadata primitives (perf-review Tier 1.4 metadata half) ──
 
   /**
-   * The block's task state, drawn as the block's own checkbox, which cycles it.
-   * Toggles the block `dueDateBlockId ?? blockId` names; omit, or pass
+   * The block's task state, drawn as the block's own checkbox, which sets it
+   * on the block `dueDateBlockId ?? blockId` names; omit, or pass
    * `null` for a block that is not a task, to draw none.
    */
   taskState?: string | null

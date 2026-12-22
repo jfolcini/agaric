@@ -514,7 +514,7 @@ test.describe('Block interactions @editor @journal', () => {
     await waitForBoot(page)
   })
 
-  test('clicking checkbox cycles task state', async ({ page }) => {
+  test('clicking checkbox ticks and unticks a task', async ({ page }) => {
     await openPage(page, 'Getting Started')
 
     // Only a task has a checkbox: make the first block one.
@@ -526,17 +526,11 @@ test.describe('Block interactions @editor @journal', () => {
     await reopenPage(page, 'Getting Started')
     await expect(firstBlock.locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
 
-    // First click: TODO -> DOING
-    await taskMarker.click()
-    await expect(firstBlock.locator('[data-testid="task-checkbox-doing"]')).toBeVisible()
-
-    // Second click: DOING -> DONE
     await taskMarker.click()
     await expect(firstBlock.locator('[data-testid="task-checkbox-done"]')).toBeVisible()
 
-    // Third click: DONE -> CANCELLED
     await taskMarker.click()
-    await expect(firstBlock.locator('[data-testid="task-checkbox-cancelled"]')).toBeVisible()
+    await expect(firstBlock.locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
   })
 
   test('marking a weekly task DONE makes its next occurrence a week later, which stays', async ({

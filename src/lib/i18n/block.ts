@@ -96,9 +96,14 @@ export const block: Record<string, string> = {
 
   // Translators: Task checkbox at the start of a task block and the priority badge next to it:
   // screen-reader labels and tooltips. {{state}} = the task keyword (TODO, DOING, DONE,
-  // CANCELLED, kept in English); {{level}} = "P1", "P2" or "P3"; "cycle" = step to the next one.
-  'block.taskCycle': 'Task: {{state}}. Click to cycle.',
-  'block.todoCycleTip': '{{state}} (Ctrl+Enter to cycle)',
+  // CANCELLED, kept in English); "complete" = mark done, "open again" = set back to TODO.
+  // taskStateMenu names the menu of the four states. {{level}} = "P1", "P2" or "P3"; "cycle" =
+  // step to the next one.
+  'block.taskComplete': 'Task: {{state}}. Click to complete.',
+  'block.taskReopen': 'Task: {{state}}. Click to open again.',
+  'block.taskCompleteTip': '{{state}}. Click to complete (Ctrl+Enter for the next state)',
+  'block.taskReopenTip': '{{state}}. Click to open again',
+  'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',
 
