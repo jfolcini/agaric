@@ -1,4 +1,4 @@
-# Session 4959 — What a person sees while Agaric starts slowly, or cannot start
+# Session 4973 — What a person sees while Agaric starts slowly, or cannot start
 
 Four things a start could do that the screen did not say. No issue; the evidence is in the PR body.
 
