@@ -150,9 +150,8 @@ pub(crate) async fn ensure_blocks_table_exists(
     {
         return Err(agaric_core::error::AppError::Internal(format!(
             "the vault's blocks table is missing and this build cannot rebuild it \
-             (migration {max_applied_migration}, {snapshots} engine snapshots, {delta_rows} \
-             engine delta rows): open the vault once with Agaric 1.0.10, which rebuilds it from \
-             the op log"
+             (migration {max_applied_migration}, {snapshots} engine snapshots): open the vault \
+             once with Agaric 1.0.10, which rebuilds it from the op log"
         )));
     }
     // `spaces` may be gone with the table, so the table's FK targets are

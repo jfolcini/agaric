@@ -1162,6 +1162,17 @@ async fn primary_rows(pool: &SqlitePool) -> std::collections::BTreeMap<&'static 
 /// stamps a block's `space_id` only into a registered space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lost_blocks_table_comes_back_with_its_spaces_7457() {
+    a_vault_written_through_the_commands_comes_back(true).await;
+}
+
+/// The same from a vault no snapshot pass has saved yet: its engines are the
+/// `loro_doc_delta` rows its writes left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_blocks_table_comes_back_with_its_spaces_before_any_snapshot() {
+    a_vault_written_through_the_commands_comes_back(false).await;
+}
+
+async fn a_vault_written_through_the_commands_comes_back(snapshots: bool) {
     use crate::commands::tests::common::{DEV, settle};
     use crate::materializer::Materializer;
 
@@ -1263,7 +1274,14 @@ async fn a_lost_blocks_table_comes_back_with_its_spaces_7457() {
             .unwrap();
     }
     settle(&mat).await;
-    agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
+    if snapshots {
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
+    } else {
+        // As boot recovery leaves a vault whose every op is applied.
+        agaric_engine::loro::delta::set_boots_from_saved_rows(&pool, true)
+            .await
+            .unwrap();
+    }
     let before = primary_rows(&pool).await;
     assert_eq!(
         before["spaces"].len(),
