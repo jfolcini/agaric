@@ -325,6 +325,7 @@ export function createReducers({
       const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
       // Counted before the text is in the store, which a waiter may be watching.
       editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
+      const release = holdLoads()
       const recorded = holdUndo(rootParentId)
       try {
         // Copy only the edited slot and key: rows memo on block object identity,
@@ -365,6 +366,7 @@ export function createReducers({
         notify.error(i18n.t('error.saveFailed'))
         return false
       } finally {
+        release()
         recorded()
         const others = (editsInFlight.get(blockId) ?? 1) - 1
         if (others > 0) {
@@ -399,6 +401,7 @@ export function createReducers({
       let provBlocks: FlatBlock[] | null = null
       let removedIds: string[] = [blockId]
       const spaceId = useSpaceStore.getState().currentSpaceId
+      const release = holdLoads()
       const recorded = holdUndo(rootParentId)
       set((state) => {
         prevBlocks = state.blocks
@@ -414,10 +417,13 @@ export function createReducers({
       })
 
       try {
-        const resp = await retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
-        // A racing load() whose snapshot predated the delete may have restored
-        // the block: remove it again, recomputing descendants from current
-        // state.
+        // Released before the rollback, which may load.
+        const resp = await retryOnPoolBusy(() =>
+          commands.deleteBlock(blockId).then(unwrap),
+        ).finally(release)
+        // Another store of this page (an embed) may have mirrored in a snapshot
+        // from before the delete: remove the block again, recomputing
+        // descendants from current state.
         set((state) => {
           if (!state.blocksById.has(blockId)) return {}
           const descendants = getDragDescendants(state.blocks, blockId)
@@ -457,6 +463,7 @@ export function createReducers({
       const spaceId = useSpaceStore.getState().currentSpaceId
       const result: RemoveManyResult = { failed: [], affectedPageIds: [], opRefs: [] }
       const committed: string[] = []
+      const release = holdLoads()
       for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
         const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
         try {
@@ -473,8 +480,9 @@ export function createReducers({
           break
         }
       }
+      release()
       if (committed.length === 0) return result
-      // Spliced from the state current now, which a load during the await may have replaced.
+      // Spliced from the state current now, which another write may have changed.
       const removed = new Set(committed)
       set((state) => {
         const indexById = buildIndexById(state.blocks)
@@ -830,9 +838,10 @@ export function createReducers({
 
       try {
         // One IPC lands the run at consecutive slots in one transaction.
+        // Loads are released before the reconcile, which may load.
         const resp = await retryOnPoolBusy(() =>
           commands.moveBlocksBatch(ordered, newParentId, newIndex).then(unwrap),
-        )
+        ).finally(holdLoads())
 
         // Reconcile against commit-time state; null asks for a reload.
         let needsReload = false
@@ -1095,7 +1104,7 @@ export function createReducers({
       anchorBlockId: string,
       input: PasteInput,
       splice?: PasteSplice,
-      onSpliced?: (content: string) => void,
+      onPasted?: (content: string | null) => void,
     ) => {
       const { blocksById, rootParentId } = get()
       if (!blocksById.has(anchorBlockId)) return []
@@ -1114,12 +1123,10 @@ export function createReducers({
           })
         }
         const anchor = splice ? resp.blocks.find((b) => b.id === anchorBlockId) : undefined
-        if (anchor) {
-          // Before the reload, which keeps a focused block's text as the store holds it.
-          const content = anchor.content ?? ''
-          set((state) => withFields(state, anchorBlockId, { content }))
-          onSpliced?.(content)
-        }
+        const content = anchor ? (anchor.content ?? '') : null
+        // Before the reload, which keeps a focused block's text as the store holds it.
+        if (content !== null) set((state) => withFields(state, anchorBlockId, { content }))
+        onPasted?.(content)
         await get().load()
         return resp.blocks.filter((b) => b.block_type === 'content').map((b) => b.id)
       } catch (err) {

@@ -145,3 +145,9 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# paste-into-block: `true` arm: no undo stack is kept for a null page, so the lookup finds nothing, and landPaste returns on a null pageId before it reads the entry; the `false` arm shares this key and is killed by the Undo tests
+frontend	src/components/block-tree/paste-into-block.ts	ConditionalExpression	5	1	if (pageId !== null) pushed = latestUndoEntry(pageId)
+# AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
+frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	2	if (agendaSignal?.aborted) return
