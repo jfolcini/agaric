@@ -24,13 +24,17 @@ function mountPane(width: number, height = 800) {
 }
 
 beforeEach(() => {
+  resized = () => {}
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      callback: () => void
       constructor(callback: () => void) {
-        resized = callback
+        this.callback = callback
       }
-      observe() {}
+      observe() {
+        resized = this.callback
+      }
       disconnect = disconnect
     },
   )
@@ -61,6 +65,16 @@ describe('usePaneAtLeast', () => {
     resize({ width: 700, height: 640 })
     expect(result.current).toBe(false)
     expect(pane.style.getPropertyValue('--pane-height')).toBe('640px')
+  })
+
+  it('answers for the width it is asked about', () => {
+    mountPane(1000)
+    const { result, rerender } = renderHook(({ width }) => usePaneAtLeast(width), {
+      initialProps: { width: 1200 },
+    })
+    expect(result.current).toBe(false)
+    rerender({ width: 900 })
+    expect(result.current).toBe(true)
   })
 
   it('is false with no pane, and stops watching when it unmounts', () => {
