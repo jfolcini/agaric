@@ -12,7 +12,7 @@
  *  - axe audit on the menu and tag-picker states.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -177,6 +177,43 @@ describe('FilterHelperPopover — tag fetch race guard', () => {
       expect(screen.queryByRole('option', { name: '#apple' })).not.toBeInTheDocument()
     })
     expect(screen.getByRole('option', { name: '#able' })).toBeInTheDocument()
+  })
+
+  it('drops the listed tags on a keystroke, before the new search answers', async () => {
+    const user = userEvent.setup()
+    mockedListTags
+      .mockResolvedValueOnce([tag('TAG_A', 'apple')])
+      .mockReturnValueOnce(new Promise<TagCacheRow[]>(() => {}))
+
+    const { onAddTag } = renderPopover()
+    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByText(t('search.filterCategory.tag')))
+    expect(await screen.findByRole('option', { name: '#apple' })).toBeInTheDocument()
+
+    await user.type(screen.getByRole('combobox'), 'x')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onAddTag).not.toHaveBeenCalled()
+  })
+
+  it('ignores the answer to older text that arrives before the new search starts', async () => {
+    const user = userEvent.setup()
+    let resolvePrefill: (rows: TagCacheRow[]) => void = () => {}
+    mockedListTags.mockReturnValue(
+      new Promise<TagCacheRow[]>((resolve) => {
+        resolvePrefill = resolve
+      }),
+    )
+    renderPopover()
+    await user.click(screen.getByRole('button', { name: t('search.addFilter') }))
+    await user.click(screen.getByText(t('search.filterCategory.tag')))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'x' } })
+
+    await act(async () => resolvePrefill([tag('TAG_A', 'apple')]))
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
   it('debounces keystrokes — only the final prefix hits the backend', async () => {

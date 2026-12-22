@@ -372,4 +372,27 @@ describe('applyAutocompleteReplacement', () => {
     const { nextValue } = applyAutocompleteReplacement(input, 7, anchor, 'Meeting Notes/*')
     expect(nextValue).toBe('path:"Meeting Notes/*" ')
   })
+
+  it.each([
+    ['at the end of the value', '(tag:#a OR tag:#ur|)', '(tag:#a OR tag:#urgent )'],
+    ['inside the value', '(tag:#a OR tag:#u|rg)', '(tag:#a OR tag:#urgent )'],
+    [
+      'inside nested groups',
+      '(tag:#a OR (tag:#b OR tag:#u|r))',
+      '(tag:#a OR (tag:#b OR tag:#urgent ))',
+    ],
+    ['inside a quoted value', '(tag:#a OR tag:#"m|y tag")', '(tag:#a OR tag:#urgent )'],
+    [
+      'between two closing parens',
+      '(tag:#a OR (tag:#b OR tag:#ur)|)',
+      '(tag:#a OR (tag:#b OR tag:#urgent )',
+    ],
+  ])('keeps the paren closing a group with the caret %s', (_where, marked, expected) => {
+    const caret = marked.indexOf('|')
+    const input = marked.replace('|', '')
+    const anchor = detectAutocompleteAnchor(input, caret)
+    const { nextValue, nextCaret } = applyAutocompleteReplacement(input, caret, anchor, 'urgent')
+    expect(nextValue).toBe(expected)
+    expect(nextValue.slice(0, nextCaret)).toMatch(/tag:#urgent $/)
+  })
 })

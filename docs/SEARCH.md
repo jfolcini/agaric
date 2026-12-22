@@ -29,6 +29,7 @@ The palette has no filter chips and no toggles.
 - **Page links**: typing `[[` and a title switches the palette to linking, and `Enter` puts `[[Page Title]]` where your cursor was.
   From inside a block, open the palette with `Ctrl+O` (in the editor `Ctrl+K` inserts a link instead).
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
+  To open a page while linking, take *Open* or *Open in new tab* from its row actions.
 - **Footer**: *Search in all pages* opens the Search view with the query filled in.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.

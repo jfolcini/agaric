@@ -89,6 +89,7 @@ import { isCancellation } from '@/lib/app-error'
 import type { SearchBlockRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -290,6 +291,8 @@ export function PaletteBody({
   const debounced = useDebouncedCallback((value: string) => {
     setDebouncedQuery(value)
   }, PALETTE_DEBOUNCE_MS)
+  // `[[` is a page picker, so it searches at the picker delay.
+  const debouncedLink = useDebouncedCallback(setDebouncedQuery)
 
   // Distinguish user-initiated query changes (which should
   // respect the debounce above) from external writes to the
@@ -305,12 +308,14 @@ export function PaletteBody({
     lastUserQueryRef.current = value
     setQueryStore(value)
     debounced.cancel()
+    debouncedLink.cancel()
     const trimmed = value.trim()
     if (trimmed.length === 0 || isCommandsModeInput(trimmed)) {
       setDebouncedQuery('')
       return
     }
-    debounced.schedule(trimmed)
+    if (isPageLinkMode(trimmed)) debouncedLink.schedule(trimmed)
+    else debounced.schedule(trimmed)
   }
 
   // Sync `debouncedQuery` whenever `query` changes from
@@ -322,11 +327,12 @@ export function PaletteBody({
     if (query === lastUserQueryRef.current) return
     lastUserQueryRef.current = query
     debounced.cancel()
+    debouncedLink.cancel()
     const trimmed = query.trim()
     setDebouncedQuery(trimmed.length === 0 || isCommandsModeInput(trimmed) ? '' : trimmed)
-    // `debounced` is a stable identity (useMemo([]) in useDebouncedCallback),
-    // so listing it cannot cause spurious re-runs; `query` remains the trigger.
-  }, [query, debounced])
+    // Both debounces have a stable identity (useMemo([]) in useDebouncedCallback),
+    // so listing them cannot cause spurious re-runs; `query` remains the trigger.
+  }, [query, debounced, debouncedLink])
 
   // Race-discard via the shared `useGenerationGuard` hook. Re-bumped on
   // every keystroke; an in-flight response from an earlier keystroke is
@@ -347,7 +353,13 @@ export function PaletteBody({
   // `[[page]]` autocomplete sub-mode — only active inside `'search'` mode.
   const linkMode = mode === 'search' && isPageLinkMode(query)
   const linkQuery = useMemo(() => (linkMode ? pageLinkQuery(query).trim() : ''), [linkMode, query])
-  const effectiveQuery = linkMode ? linkQuery : debouncedQuery
+  // Text still debounced from the other sub-mode is no query for this one.
+  const effectiveQuery =
+    isPageLinkMode(debouncedQuery) !== linkMode
+      ? ''
+      : linkMode
+        ? pageLinkQuery(debouncedQuery).trim()
+        : debouncedQuery
   // Declared above the IPC effect: it feeds both the live local-ranking query
   // below AND the recents-visibility gate near the bottom of this component.
   const trimmedQuery = query.trim()
@@ -464,10 +476,21 @@ export function PaletteBody({
     ),
   )
 
+  // Enter inserts the first link row, so until the typed text is answered only
+  // the older rows it is in stay up.
+  const linkAnswered = !loading && effectiveQuery === linkQuery
+  const rankedPages = useMemo(
+    () =>
+      linkMode && !linkAnswered
+        ? pages.filter((page) => matchesSearchFolded(page.content ?? '', linkQuery))
+        : pages,
+    [pages, linkMode, linkAnswered, linkQuery],
+  )
+
   // Merge → group → blended FTS+fuzzy ranking → cap.
   const groups = useMemo(
-    () => mergeAndRankGroups(pages, blocks, liveQuery, blockPageTitles),
-    [pages, blocks, liveQuery, blockPageTitles],
+    () => mergeAndRankGroups(rankedPages, blocks, liveQuery, blockPageTitles),
+    [rankedPages, blocks, liveQuery, blockPageTitles],
   )
 
   // Recent pages — empty-state list when no query, sourced from the reactive
@@ -522,6 +545,12 @@ export function PaletteBody({
     return true
   }
 
+  function openPage(pageId: string, pageTitle: string, newTab: boolean): void {
+    addRecentPage(pageId, pageTitle)
+    if (!openedBehind(pageId, pageTitle, newTab)) navigateToPage(pageId, pageTitle)
+    onClose()
+  }
+
   function handleNavigateToPage(pageId: string, pageTitle: string, newTab: boolean): void {
     if (linkMode) {
       const ok = insertPageLinkInto(previousFocusedElement, pageTitle, previousSelectionRange)
@@ -537,9 +566,7 @@ export function PaletteBody({
         'no previously-focused target for [[page]] insert; navigating to page',
       )
     }
-    addRecentPage(pageId, pageTitle)
-    if (!openedBehind(pageId, pageTitle, newTab)) navigateToPage(pageId, pageTitle)
-    onClose()
+    openPage(pageId, pageTitle, newTab)
   }
 
   function handleNavigateToBlock(
@@ -565,9 +592,7 @@ export function PaletteBody({
   }
 
   function handleRecentClick(page: RecentPage) {
-    addRecentPage(page.id, page.title)
-    if (!openedBehind(page.id, page.title, consumeNewTab())) navigateToPage(page.id, page.title)
-    onClose()
+    openPage(page.id, page.title, consumeNewTab())
   }
 
   // Cmd/Ctrl-click new-tab on a CommandItem. cmdk's `onSelect` doesn't
@@ -705,8 +730,8 @@ export function PaletteBody({
     () =>
       actionMenu == null
         ? []
-        : buildActionMenuActions(actionMenu.rowType, actionMenu.bookmarked, t),
-    [actionMenu, t],
+        : buildActionMenuActions(actionMenu.rowType, actionMenu.bookmarked, t, !linkMode),
+    [actionMenu, t, linkMode],
   )
 
   // Clipboard write with a uniform success/failure toast pair so every
@@ -751,9 +776,7 @@ export function PaletteBody({
       revealInPagesView(page.title)
       return
     }
-    addRecentPage(page.id, page.title)
-    if (!openedBehind(page.id, page.title, newTab)) navigateToPage(page.id, page.title)
-    onClose()
+    openPage(page.id, page.title, newTab)
   }
 
   function handlePageRowAction(actionId: string, rowId: string, newTab: boolean): void {
@@ -768,7 +791,8 @@ export function PaletteBody({
       revealInPagesView(group.pageTitle)
       return
     }
-    handleNavigateToPage(group.pageId, group.pageTitle, newTab)
+    // The row's own Enter and click insert the link in `[[` mode; the menu opens.
+    openPage(group.pageId, group.pageTitle, newTab)
   }
 
   function handleBlockRowAction(actionId: string, rowId: string, newTab: boolean): void {
@@ -842,7 +866,7 @@ export function PaletteBody({
     !linkMode &&
     (query.length === 0 || (loading && groups.length === 0)) &&
     filteredRecentSearches.length > 0
-  const showNoLinkMatch = linkMode && groups.length === 0 && linkQuery.length > 0
+  const showNoLinkMatch = linkMode && linkAnswered && groups.length === 0 && linkQuery.length > 0
   // A cold open with nothing recent lists the Navigate commands on a desktop. The placeholder and
   // the mode row's hint say what to type, so no third hint sits above them.
   const showNavigateCommands =

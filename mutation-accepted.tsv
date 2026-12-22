@@ -140,3 +140,10 @@ frontend	src/components/block-tree/use-block-swipe-actions.ts	BooleanLiteral	10	
 frontend	src/components/block-tree/use-block-swipe-actions.ts	ArrayDeclaration	4	1	}, [])
 # BlockTree: a layout effect sets the editor ref before any menu can call Turn into; the `?.` only satisfies its type
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
+# autocomplete: a caret at a token's start sits after whitespace, where no anchor exists; at its end the trim loop stops at once, which returns the caret as the fallthrough does
+frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	5	1	if (caret < start || caret >= end) continue
+frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	22	1	if (caret < start || caret >= end) continue
+# TagSearchList: `true` arm: cmdk renders its empty message only while the list holds no item, whatever this check says
+frontend	src/components/filters/forms/TagSearchList.tsx	ConditionalExpression	2	1	{matching.length === 0 && !loading && (
+# usePageBrowserAutoLoad: `true` arm: `undefined >= n` is false, so the null check only satisfies the type
+frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
