@@ -17,13 +17,16 @@ vi.mock('@tauri-apps/api/event', () => ({
 }))
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { PickerItem } from '@/editor/SuggestionList'
 import { i18n } from '@/lib/i18n'
 import { _resetPropertyKeysCacheForTest } from '@/lib/property-keys-cache'
 import {
+  ALL_SLASH_COMMANDS,
   REPEAT_COMMANDS,
   SLASH_COMMANDS,
   TURN_INTO_COMMANDS,
   TURN_INTO_OPTIONS,
+  commandName,
   searchPropertyKeys,
   searchSlashCommands,
 } from '@/lib/slash-commands'
@@ -132,6 +135,162 @@ describe('SLASH_COMMANDS catalog', () => {
   })
 })
 
+describe('searchSlashCommands runs the command a word means', () => {
+  // The row Enter runs, `undefined` where the menu has no such command.
+  it.each([
+    ['h1', 'h1'],
+    ['h2', 'h2'],
+    ['h3', 'h3'],
+    ['h4', 'h4'],
+    ['h5', 'h5'],
+    ['h6', 'h6'],
+    ['heading', 'h1'],
+    ['title', 'h1'],
+    ['he', 'h1'],
+    ['hea', 'h1'],
+    ['text', 'turn'],
+    ['paragraph', 'turn'],
+    ['image', 'attach'],
+    ['photo', 'attach'],
+    ['picture', 'attach'],
+    ['pdf', 'attach'],
+    ['file', 'attach'],
+    ['todo', 'todo'],
+    ['task', 'todo'],
+    ['check', 'todo'],
+    ['checkbox', 'todo'],
+    ['checklist', 'todo'],
+    ['date', 'date'],
+    ['today', 'date'],
+    ['tomorrow', 'date'],
+    ['due', 'due'],
+    ['deadline', 'due'],
+    ['reminder', 'due'],
+    ['p', 'priority-high'],
+    ['pr', 'priority-high'],
+    ['pri', 'priority-high'],
+    ['prio', 'priority-high'],
+    ['p1', 'priority-high'],
+    ['p2', 'priority-medium'],
+    ['p3', 'priority-low'],
+    ['important', 'priority-high'],
+    ['urgent', 'priority-high'],
+    ['high', 'highlight'],
+    ['table', 'table'],
+    ['code', 'code'],
+    ['mermaid', 'code'],
+    ['diagram', 'code'],
+    ['inline', 'code-mark'],
+    ['quote', 'quote'],
+    ['callout', 'callout'],
+    ['line', 'divider'],
+    ['hr', 'divider'],
+    ['divider', 'divider'],
+    ['template', 'template'],
+    ['query', 'query'],
+    ['embed', 'embed'],
+    ['link', 'link'],
+    ['tag', 'tag'],
+    ['repeat', 'repeat-daily'],
+    ['weekly', 'repeat-weekly'],
+    ['recurring', 'repeat'],
+    ['recurrence', 'repeat'],
+    ['rem', 'repeat-remove'],
+    ['assign', 'assignee'],
+    ['effort', 'effort-15m'],
+    ['cancel', 'cancelled'],
+    ['done', 'done'],
+    ['duplicate', 'duplicate'],
+    ['copy', 'duplicate'],
+    ['turn', 'turn-paragraph'],
+    ['turninto', 'turn-paragraph'],
+    ['turnintoquote', 'turn-quote'],
+    ['heading2', 'h2'],
+    ['priority1', 'priority-high'],
+    ['repeatdaily', 'repeat-daily'],
+    ['codeblock', 'code'],
+    ['duedate', 'due'],
+    ['bullet', 'bullet-list'],
+    ['ul', 'bullet-list'],
+    ['number', 'numbered-list'],
+    ['ol', 'numbered-list'],
+    ['list', 'bullet-list'],
+    ['emoji', 'emoji'],
+    ['meeting', 'meeting'],
+    ['note', 'callout-note'],
+    ['audio', 'voice'],
+    ['math', undefined],
+    ['move', undefined],
+    ['delete', undefined],
+    ['timer', undefined],
+    ['now', undefined],
+    ['time', undefined],
+    ['there', undefined],
+    // Abbreviations of a command's first word.
+    ['hl', 'highlight'],
+    ['tmpl', 'template'],
+    ['dvd', 'divider'],
+    ['mtg', 'meeting'],
+    ['cncl', 'cancelled'],
+    ['rpt', 'repeat'],
+  ])('/%s highlights %s first', (query, first) => {
+    expect(searchSlashCommands(query, [])[0]?.id).toBe(first)
+  })
+
+  // A space closes the menu, so a name is typed without its own: `/heading2`.
+  it("a command's name offers a command that starts with it, from the second letter to the last", () => {
+    const typedName = (c?: PickerItem) => c && commandName(c).replaceAll(' ', '').toLowerCase()
+    const missed = ALL_SLASH_COMMANDS.flatMap((command) => {
+      const name = typedName(command) ?? ''
+      return Array.from({ length: name.length - 1 }, (_, i) => name.slice(0, i + 2))
+    }).filter((typed) => !typedName(searchSlashCommands(typed, [])[0])?.startsWith(typed))
+    expect([...new Set(missed)]).toEqual([])
+  })
+
+  it('ranks the name over an alias, and an alias over the description', () => {
+    // LINE starts CODE's description word, DIVIDER's alias; CODE names one row and describes another.
+    expect(searchSlashCommands('line', []).map((c) => c.id)).toEqual(['divider', 'code-mark'])
+    expect(searchSlashCommands('code', []).map((c) => c.id)).toEqual(['code', 'code-mark'])
+  })
+
+  it('lists rows that match alike in catalogue order', () => {
+    expect(searchSlashCommands('effort', []).map((c) => c.id)).toEqual([
+      'effort-15m',
+      'effort-30m',
+      'effort-1h',
+      'effort-2h',
+      'effort-4h',
+      'effort-1d',
+    ])
+    // Matched loosely, as closely as each other.
+    expect(searchSlashCommands('hdng', []).map((c) => c.id)).toEqual([
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+    ])
+  })
+
+  // Picking a parent only opens the menu on its own name.
+  it.each(['repeat', 'effort', 'turn'])('/%s does not list the parent of its rows', (parent) => {
+    const ids = searchSlashCommands(parent, []).map((c) => c.id)
+    expect(ids).not.toContain(parent)
+    expect(ids.length).toBeGreaterThan(1)
+  })
+
+  it('keeps ASSIGNEE and LOCATION, which act by themselves, above their presets', () => {
+    expect(searchSlashCommands('assignee', [])[0]?.id).toBe('assignee')
+    expect(searchSlashCommands('location', [])[0]?.id).toBe('location')
+  })
+
+  it('shows Heading 1 to 3 before you type', () => {
+    const ids = searchSlashCommands('', []).map((c) => c.id)
+    expect(ids).toEqual(expect.arrayContaining(['h1', 'h2', 'h3']))
+  })
+})
+
 describe('TURN_INTO commands (#264)', () => {
   it('exposes the full block-type option set', () => {
     expect(TURN_INTO_OPTIONS.map((o) => o.blockType)).toEqual([
@@ -154,9 +313,8 @@ describe('TURN_INTO commands (#264)', () => {
     expect(TURN_INTO_COMMANDS.map((c) => c.id)).toEqual(TURN_INTO_OPTIONS.map((o) => o.id))
   })
 
-  it('searchSlashCommands surfaces the parent + expanded options for a /turn query', () => {
+  it('searchSlashCommands surfaces the expanded options for a /turn query', () => {
     const ids = searchSlashCommands('turn', []).map((r) => r.id)
-    expect(ids).toContain('turn')
     expect(ids).toContain('turn-paragraph')
     expect(ids).toContain('turn-h1')
     expect(ids).toContain('turn-code')
@@ -192,22 +350,16 @@ describe('Repeat sub-grouping (#1106)', () => {
   const ANCHORING = 'slashCommand.categories.repeat.anchoring'
   const END_CONDITION = 'slashCommand.categories.repeat.endCondition'
 
-  // The full surface of /repeat: base parent + REPEAT_COMMANDS + REPEAT_END_COMMANDS.
+  // The full surface of /repeat: REPEAT_COMMANDS + REPEAT_END_COMMANDS.
   function repeatItems() {
-    // matchSorter against "repeat" surfaces every repeat-labelled option from
-    // all three sources (base, REPEAT_COMMANDS, REPEAT_END_COMMANDS).
-    return searchSlashCommands('repeat', []).filter(
-      (r) => r.id === 'repeat' || r.id.startsWith('repeat-'),
-    )
+    return searchSlashCommands('repeat', []).filter((r) => r.id.startsWith('repeat-'))
   }
 
-  it('surfaces all 17 repeat options (1 base + 11 cadence/anchoring + 5 end-condition)', () => {
+  it('surfaces all 16 repeat options (11 cadence/anchoring + 5 end-condition)', () => {
     const ids = repeatItems().map((r) => r.id)
-    // base + REPEAT_COMMANDS(11) + REPEAT_END_COMMANDS(5) = 17.
-    expect(new Set(ids).size).toBe(17)
+    expect(new Set(ids).size).toBe(16)
     // Every option from each source is reachable.
     for (const expected of [
-      'repeat',
       'repeat-daily',
       'repeat-weekly',
       'repeat-monthly',
@@ -232,14 +384,8 @@ describe('Repeat sub-grouping (#1106)', () => {
   it('assigns each repeat option to exactly one of the three sub-groups (no flat group left)', () => {
     const byId = new Map(repeatItems().map((r) => [r.id, r.category]))
 
-    // Cadence: the base parent + the four plain cadences.
-    for (const id of [
-      'repeat',
-      'repeat-daily',
-      'repeat-weekly',
-      'repeat-monthly',
-      'repeat-yearly',
-    ]) {
+    // Cadence: the four plain cadences.
+    for (const id of ['repeat-daily', 'repeat-weekly', 'repeat-monthly', 'repeat-yearly']) {
       expect(byId.get(id)).toBe(CADENCE)
     }
     // Anchoring: the `.+` (from-completion) and `++` (catch-up) variants + remove.
@@ -286,9 +432,7 @@ describe('Repeat sub-grouping (#1106)', () => {
   it('keeps every repeat option dispatchable (id still matches its exact/prefix contract)', () => {
     // Mirror dispatchSlashCommand's resolution order: exact `repeat-until`
     // (date hook), then the `repeat-limit-` prefix, then the `repeat-` prefix.
-    // The base `repeat` parent opens the family rather than mutating directly.
     function resolvesToHandler(id: string): boolean {
-      if (id === 'repeat') return true // parent entry — surfaces the family
       if (id === 'repeat-until') return true // exact (date picker)
       if (id.startsWith('repeat-limit-')) return true
       if (id.startsWith('repeat-')) return true

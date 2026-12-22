@@ -639,12 +639,14 @@ async fn dispatch_commit_logs_seq_and_device_id_on_serde_error() {
 #[test]
 fn full_cache_rebuild_tasks_has_nine_entries_in_canonical_order() {
     let tasks = &super::super::dispatch::FULL_CACHE_REBUILD_TASKS;
-    // `RebuildBlockTagRefsCache` leads, so `RebuildTagsCache` counts
+    // `RebuildPageIds` leads, for the caches that read `blocks.page_id`, and
+    // `RebuildBlockTagRefsCache` is ahead of `RebuildTagsCache`, which counts
     // the refs it re-derives however the set splits across drains.
     let labels: Vec<String> = tasks.iter().map(|t| format!("{t:?}")).collect();
     assert_eq!(
         labels,
         [
+            "RebuildPageIds",
             "RebuildBlockTagRefsCache",
             "RebuildTagsCache",
             "RebuildPagesCache",
@@ -652,7 +654,6 @@ fn full_cache_rebuild_tasks_has_nine_entries_in_canonical_order() {
             "RebuildAgendaCache",
             "RebuildProjectedAgendaCache",
             "RebuildTagInheritanceCache",
-            "RebuildPageIds",
             "RebuildPageLinkCache",
         ],
         "FULL_CACHE_REBUILD_TASKS must hold the 9 block-referencing caches in this order"
@@ -1091,6 +1092,45 @@ async fn drive_inbound_sync_fan_out(mat: &Materializer, changed: &[&str]) {
         .await
         .expect("enqueue inbound sync rebuilds");
     mat.flush_inbound_rebuild_debounce().await;
+}
+
+/// An import projects a content row without deriving its `page_id`: a new row
+/// has none and a moved one still names the page it left. The agenda leaves
+/// out the blocks of a template page by that column, so the fan-out derives it
+/// before the agenda is rebuilt.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_inbound_fan_out_derives_page_ids_before_the_agenda_reads_them() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, page_id, due_date) VALUES \
+         ('TPL', 'page', 't', NULL, 'TPL', NULL), ('PG', 'page', 'p', NULL, 'PG', NULL), \
+         ('NEW_IN_TPL', 'content', 'c', 'TPL', NULL, '2025-06-02'), \
+         ('MOVED_OUT', 'content', 'c', 'PG', 'TPL', '2025-06-03')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text) VALUES ('TPL', 'template', 'true')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    drive_inbound_sync_fan_out(&mat, &["NEW_IN_TPL", "MOVED_OUT"]).await;
+
+    let on_the_agenda: Vec<String> =
+        sqlx::query_scalar("SELECT block_id FROM agenda_cache ORDER BY block_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        on_the_agenda,
+        ["MOVED_OUT"],
+        "the template's new block is left out and the block that left it is in"
+    );
+    mat.shutdown();
 }
 
 /// A peer renames a page. The rename reaches this device as the page's row

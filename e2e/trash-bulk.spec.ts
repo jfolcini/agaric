@@ -219,6 +219,41 @@ test.describe('Trash — Restore all / Empty trash @pages', () => {
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(gsCountBefore - 3)
   })
 
+  test('Escape does not close the Empty trash dialog while it empties', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await deleteBlockViaContextMenu(page, page.locator('[data-testid="sortable-block"]').first())
+    await navigateToView(page, 'Trash')
+    await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(1)
+    await page.evaluate(() => {
+      const scope = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+        __letPurge: () => void
+      }
+      const internals = scope.__TAURI_INTERNALS__
+      const invoke = internals.invoke
+      const gate = new Promise<void>((resolve) => {
+        scope.__letPurge = resolve
+      })
+      internals.invoke = async (cmd, ...rest) => {
+        if (cmd === 'purge_blocks_by_ids') await gate
+        return invoke(cmd, ...rest)
+      }
+    })
+
+    await page.getByTestId('trash-empty-trash-btn').click()
+    const dialog = activeAlertDialog(page)
+    const confirm = dialog.getByRole('button', { name: 'Yes, delete', exact: true })
+    await confirm.click()
+    await expect(confirm).toBeDisabled()
+    await page.keyboard.press('Escape')
+    // Not `toBeVisible`: a closing dialog is visible until its exit animation ends.
+    await expect(dialog).toHaveAttribute('data-state', 'open')
+
+    await page.evaluate(() => (window as unknown as { __letPurge: () => void }).__letPurge())
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('[data-testid="trash-item"]')).toHaveCount(0)
+  })
+
   test('Restore all: No leaves items intact, Yes restores everything', async ({ page }) => {
     await openPage(page, 'Getting Started')
     const gsCountBefore = GETTING_STARTED_BLOCKS

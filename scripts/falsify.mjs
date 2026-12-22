@@ -3,10 +3,10 @@
 // the file whatever happens (AGENTS.md § Acceptance is falsification).
 //
 // Usage: node scripts/falsify.mjs <file> <old> <new> -- <command…>
-//   <old> must occur exactly once in <file>. One command argument runs as a
-//   shell line under `bash -c`; several run as an argv, keeping their quoting.
-//   It runs from the current directory. Exit 0 when it failed (the mutation was
-//   caught), 1 when it passed (the mutation survived), 2 on a usage error.
+//   <old> must occur exactly once in <file>. The command runs from the current
+//   directory without a shell; for a shell line, pass `bash -c '<line>'`. Exit 0
+//   when it failed (the mutation was caught), 1 when it passed (the mutation
+//   survived), 2 on a usage error or a command that cannot start.
 //
 // The backup goes to a directory of its own and its path is printed first, so a
 // run killed before it can restore leaves the way back on screen.
@@ -19,7 +19,7 @@ import process from 'node:process'
 
 /**
  * Mutates `file`, runs `command`, restores `file`; resolves to the command's exit status.
- * @param {string[]} command one shell line, or an argv
+ * @param {string[]} command the program and its arguments, run without a shell
  * The spawn is async so a SIGINT, SIGTERM or SIGHUP reaches the handler that restores the file.
  */
 export async function falsify(file, oldText, newText, command, { log = console.log } = {}) {
@@ -49,9 +49,8 @@ export async function falsify(file, oldText, newText, command, { log = console.l
   process.once('SIGHUP', onSignal)
   try {
     writeFileSync(path, mutated)
-    const argv =
-      command.length === 1 ? ['-c', command[0] ?? ''] : ['-c', '"$@"', 'falsify', ...command]
-    child = spawn('bash', argv, { stdio: 'inherit' })
+    const [program = '', ...args] = command
+    child = spawn(program, args, { stdio: 'inherit' })
     const proc = child
     return await new Promise((done, fail) => {
       proc.once('error', fail)
