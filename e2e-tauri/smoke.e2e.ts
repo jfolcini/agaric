@@ -43,10 +43,9 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     //    sidebar) matching the `<button>` whose label `<span>` is exactly
     //    "Journal" (AppSidebar.tsx renderNavItem). We deliberately do NOT use
     //    `aria/Journal`: WDIO's accessible-name selector matches document-wide
-    //    and would also match the Journal VIEW's `<h1>` (feature-page-header.tsx
-    //    renders the `t('sidebar.journal')` title as an `<h1>` — same accessible
-    //    name as the nav button) or the QuickAccessBar chip. This was the #155
-    //    first-live-run nav defect; see helpers.ts for the full rationale.
+    //    and would also match a like-named heading or QuickAccessBar chip. This
+    //    was the #155 first-live-run nav defect; see helpers.ts for the full
+    //    rationale.
     const journalNav = sidebar.$('.//button[.//span[normalize-space(.)="Journal"]]')
     await journalNav.waitForDisplayed({ timeout: 60_000 })
 

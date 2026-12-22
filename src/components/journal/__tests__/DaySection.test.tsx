@@ -232,7 +232,7 @@ describe('DaySection', () => {
 
     render(<DaySection entry={entry} mode="daily" hideHeading onAddBlock={noop} />)
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sun, Jun 15, 2025')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sunday')
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
 
@@ -248,6 +248,31 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
 
     expect(screen.getByText('(Today)')).toBeInTheDocument()
+  })
+
+  it('among many days, a rule marks today and no other day', () => {
+    const today = new Date()
+    const { rerender } = render(
+      <DaySection
+        entry={makeDayEntry({ date: today, dateStr: formatDate(today) })}
+        mode="stream"
+        onAddBlock={noop}
+      />,
+    )
+    expect(screen.getByTestId('today-rule')).toBeInTheDocument()
+
+    rerender(<DaySection entry={makeDayEntry()} mode="stream" onAddBlock={noop} />)
+    expect(screen.queryByTestId('today-rule')).not.toBeInTheDocument()
+
+    rerender(
+      <DaySection
+        entry={makeDayEntry({ date: today, dateStr: formatDate(today) })}
+        mode="daily"
+        hideHeading
+        onAddBlock={noop}
+      />,
+    )
+    expect(screen.queryByTestId('today-rule')).not.toBeInTheDocument()
   })
 
   // 4. Daily mode renders heading as plain text (not clickable)
@@ -748,39 +773,6 @@ describe('DaySection', () => {
     )
 
     expect(screen.queryByLabelText(/items, click to view/)).not.toBeInTheDocument()
-  })
-
-  // 22. Today highlight: isToday applies strengthened highlight classes
-  it('applies strengthened highlight classes when isToday is true', () => {
-    const today = new Date()
-    const entry = makeDayEntry({
-      date: today,
-      dateStr: formatDate(today),
-      displayDate: 'Today Display',
-    })
-
-    render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
-
-    const section = screen.getByRole('region', { name: 'Journal for Today Display' })
-    expect(section).toHaveClass('bg-accent/10')
-    expect(section.className).not.toContain('border-l-2')
-    expect(section.className).not.toContain('border-accent')
-  })
-
-  // 23. Non-today: does NOT have highlight classes
-  it('does NOT apply highlight classes when isToday is false', () => {
-    const entry = makeDayEntry({
-      date: new Date(2025, 5, 15),
-      dateStr: '2025-06-15',
-      displayDate: 'Sun, Jun 15, 2025',
-    })
-
-    render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
-
-    const section = screen.getByRole('region', { name: 'Journal for Sun, Jun 15, 2025' })
-    expect(section.className).not.toContain('bg-accent/10')
-    expect(section.className).not.toContain('border-l-2')
-    expect(section.className).not.toContain('border-accent')
   })
 
   // 24. heading row uses flex-wrap so badges + page actions

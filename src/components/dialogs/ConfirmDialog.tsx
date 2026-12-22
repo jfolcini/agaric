@@ -255,6 +255,14 @@ export function ConfirmDialog({
     [onOpenChange, isPending],
   )
 
+  // Escape, an outside tap and a sheet swipe wait for the action, as Cancel does.
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!isPending) onOpenChange(next)
+    },
+    [isPending, onOpenChange],
+  )
+
   const handleCancel = useCallback(() => {
     if (isPending) return
     onCancel?.()
@@ -292,7 +300,7 @@ export function ConfirmDialog({
   const { Root, Content, Header, Title, Footer } = parts
 
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    <Root open={open} onOpenChange={handleOpenChange}>
       <Content
         className={className}
         data-testid={contentTestId}

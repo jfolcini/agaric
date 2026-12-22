@@ -672,6 +672,9 @@ export function BlockPropertyEditor({
       data-editor-portal=""
       className="property-key-editor rounded-md border bg-popover p-1 shadow-(--shadow-floating)"
       style={{ position: 'fixed', left: HIDDEN_LEFT, top: HIDDEN_TOP, zIndex: 50 }}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- as the value popup above
+      role="dialog"
+      aria-label={t('block.editProperty')}
     >
       <input
         ref={(el) => {

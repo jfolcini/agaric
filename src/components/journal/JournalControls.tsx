@@ -12,7 +12,6 @@ import {
   format,
   isAfter,
   isBefore,
-  isSameMonth,
   subDays,
   subMonths,
   subWeeks,
@@ -30,8 +29,11 @@ import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useToday } from '@/hooks/useToday'
 import { getDateLocale } from '@/lib/date-locale'
 import {
+  dateFormatter,
+  formatDate,
   formatDateDisplay,
   formatWeekRange,
   getMaxJournalDate,
@@ -39,6 +41,7 @@ import {
   MIN_JOURNAL_DATE,
 } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
+import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 // Lazy: the calendar (react-day-picker) loads when it is first opened.
@@ -47,6 +50,8 @@ const JournalCalendarDropdown = lazy(() =>
     default: m.JournalCalendarDropdown,
   })),
 )
+
+const SHORT_DAY = { day: 'numeric', month: 'short' } as const
 
 const JOURNAL_MODES = ['daily', 'weekly', 'monthly', 'stream', 'agenda'] as const
 type JournalMode = (typeof JOURNAL_MODES)[number]
@@ -96,41 +101,26 @@ export function JournalControls(): React.ReactElement {
   // horizon tracks the wall clock instead of freezing at module load.
   const canGoNext = isBefore(currentDate, getMaxJournalDate())
 
-  function getDateDisplay(): string {
+  function getFullDate(): string {
     if (mode === 'daily') return formatDateDisplay(currentDate)
     if (mode === 'weekly') return formatWeekRange(currentDate)
     return format(currentDate, 'MMMM yyyy', { locale: getDateLocale() })
   }
 
-  /**
-   * Phone-width variant of {@link getDateDisplay}.
-   *
-   * The full strings are the widest thing in the header by a wide margin —
-   * measured at 360px: daily "Mon, Aug 24, 2026" is 123px and weekly
-   * "Aug 24 - Aug 30, 2026" needs ~150px (it was being squeezed to 77px and
-   * WRAPPING to three lines, which is what pushed the header to 112px tall).
-   * The compact forms drop the weekday and the year — both are redundant
-   * next to a calendar the user just navigated with — and cost ~46-60px.
-   *
-   * Rendered as a second span with mutually exclusive visibility classes
-   * (same trick as the mode-tab labels below), so the accessible name and
-   * every `data-testid="date-display"` assertion keep seeing the full string.
-   */
-  function getCompactDateDisplay(): string {
-    const locale = getDateLocale()
-    if (mode === 'daily') return format(currentDate, 'MMM d', { locale })
+  /** What the stepper shows: the title says the rest, and the date is its name too. */
+  function getShortDate(): string {
+    if (mode === 'daily') return dateFormatter(SHORT_DAY).format(currentDate)
     if (mode === 'weekly') {
       const { start, end } = getWeekRange(currentDate)
-      // Same-month weeks collapse to "Aug 24–30"; only a week that straddles
-      // two months pays for the second month name.
-      return isSameMonth(start, end)
-        ? `${format(start, 'MMM d', { locale })}–${format(end, 'd', { locale })}`
-        : `${format(start, 'MMM d', { locale })}–${format(end, 'MMM d', { locale })}`
+      // A phone's top bar has no room for the spaces `Intl` sets around the dash.
+      return dateFormatter(SHORT_DAY)
+        .formatRange(start, end)
+        .replace(/\s*–\s*/, '–')
     }
-    return format(currentDate, 'MMM yyyy', { locale })
+    return dateFormatter({ month: 'short', year: 'numeric' }).format(currentDate)
   }
 
-  const dateDisplay = getDateDisplay()
+  const onToday = useToday() === formatDate(currentDate) && mode === 'daily'
 
   const navLabels = {
     prev:
@@ -262,20 +252,11 @@ export function JournalControls(): React.ReactElement {
                   // horizontal overflow" structural instead of a pixel budget
                   // that a longer locale string could blow.
                   className="min-w-0 shrink gap-1 text-sm font-medium max-sm:px-0! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
-                  aria-label={`${dateDisplay} · ${t('journal.openCalendar')}`}
+                  aria-label={`${getFullDate()} · ${t('journal.openCalendar')}`}
                 >
                   <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
-                  <span
-                    className="truncate max-sm:hidden lg:min-w-[100px] text-center"
-                    data-testid="date-display"
-                  >
-                    {dateDisplay}
-                  </span>
-                  {/* Phone-width label. `aria-hidden` keeps it out of the
-                  accessible name (the `aria-label` above already carries the
-                  full date) and out of axe's label-in-name comparison. */}
-                  <span className="truncate sm:hidden" aria-hidden="true">
-                    {getCompactDateDisplay()}
+                  <span className="truncate text-center lg:min-w-14" data-testid="date-display">
+                    {getShortDate()}
                   </span>
                 </Button>
               </PopoverTrigger>
@@ -303,7 +284,11 @@ export function JournalControls(): React.ReactElement {
               <Button
                 variant="outline"
                 size="xs"
-                className="max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
+                className={cn(
+                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  onToday && 'text-muted-foreground',
+                )}
+                aria-current={onToday ? 'date' : undefined}
                 onClick={goToToday}
                 aria-label={t('journal.goToToday')}
                 aria-keyshortcuts={toAriaKeyshortcuts(todayShortcut)}

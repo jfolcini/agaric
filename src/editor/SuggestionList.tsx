@@ -43,6 +43,8 @@ export interface PickerItem {
    *.
    */
   aliasText?: string
+  /** Other words that find a slash command, beside its label. */
+  aliases?: string[]
   /** Category for grouping in the slash command menu (e.g. "Tasks", "Dates"). */
   category?: string
   /** Icon component from lucide-react, rendered inline before the label. */
@@ -122,7 +124,7 @@ const POPUP_WIDTH = 'w-[22rem] max-w-[calc(100vw-2rem)]'
 
 export const SuggestionList = ({
   ref,
-  items,
+  items: given,
   command,
   label,
   triggerChar,
@@ -133,6 +135,12 @@ export const SuggestionList = ({
   const { t } = useTranslation()
   const keyboardHints = useKeyboardHints()
   const listRef = useRef<HTMLDivElement>(null)
+
+  // A category's rows together, categories as first met: the order drawn is the order the keys walk.
+  const items = useMemo(() => {
+    const categories = [...new Set(given.map((item) => item.category))]
+    return given.toSorted((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category))
+  }, [given])
 
   const selectItem = useCallback(
     (index: number) => {

@@ -69,6 +69,8 @@ pub use incremental::{
     inherit_parent_tags, propagate_tag_to_descendants, recompute_subtree_inheritance,
     remove_inherited_tag, remove_subtree_inherited,
 };
+#[cfg(test)]
+pub(crate) use rebuild::REBUILD_RULE_SQL;
 pub use rebuild::rebuild_all_split;
 // `rebuild_all` is also called from `benches/tag_query_bench.rs`, which
 // links the crate as an external dependency, so it must stay `pub`.
