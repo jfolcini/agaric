@@ -150,7 +150,7 @@ async fn untouched_for_reap_window(path: &Path) -> bool {
 }
 
 /// Backdates the file at `path`, or every file under the directory there,
-/// past [`UNREFERENCED_REAP_AFTER`]: the age at which the sweep stops reading
+/// by [`UNREFERENCED_REAP_AFTER`]: the age at which the sweep stops reading
 /// an unreferenced file as one whose row has yet to commit.
 #[cfg(any(test, feature = "test-util"))]
 pub fn age_past_reap_window(path: &Path) {
@@ -162,7 +162,7 @@ pub fn age_past_reap_window(path: &Path) {
             age_past_reap_window(&entry.expect("read a fixture directory entry").path());
         }
     } else if kind.is_file() {
-        let aged = std::time::SystemTime::now() - UNREFERENCED_REAP_AFTER * 2;
+        let aged = std::time::SystemTime::now() - UNREFERENCED_REAP_AFTER;
         std::fs::File::options()
             .write(true)
             .open(path)
