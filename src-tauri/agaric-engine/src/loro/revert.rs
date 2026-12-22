@@ -59,7 +59,7 @@ use std::sync::Arc;
 use loro::Frontiers;
 use parking_lot::Mutex;
 
-use crate::loro::registry::{DirtySpaces, SharedEngine};
+use crate::loro::registry::{DirtySpaces, EngineMap, SharedEngine};
 use agaric_store::space::SpaceId;
 
 /// One recorded rollback checkpoint: the exact engine `Arc` a speculative op was
@@ -76,6 +76,10 @@ struct RevertEntry {
     since: Vec<u8>,
     /// The dirty set of the registry `engine` came from.
     dirty: Arc<DirtySpaces>,
+    /// The registry map the transaction evicted `engine` from, which a
+    /// rollback puts it back into
+    /// ([`evict_space`](crate::loro::registry::LoroEngineRegistry::evict_space)).
+    evicted_from: Option<EngineMap>,
 }
 
 impl Drop for RevertEntry {
@@ -141,6 +145,46 @@ impl RevertLog {
             frontier,
             since,
             dirty: Arc::clone(dirty),
+            evicted_from: None,
+        });
+    }
+
+    /// Record, iff the log is armed, that its transaction evicted `engine`
+    /// from `map`, so that a rollback puts it back. An engine the transaction
+    /// had not written gets its checkpoint here.
+    pub(crate) fn record_eviction(
+        &self,
+        space_id: &SpaceId,
+        engine: &SharedEngine,
+        map: &EngineMap,
+        dirty: &Arc<DirtySpaces>,
+    ) {
+        // Read before the log lock: `record_first_touch` takes the log lock
+        // under the engine lock.
+        let (frontier, since) = {
+            let engine = engine.lock();
+            (engine.checkpoint_frontiers(), engine.version_vector())
+        };
+        let mut slot = self.inner.lock();
+        let Some(entries) = slot.as_mut() else {
+            return;
+        };
+        let evicted_from = Some(Arc::clone(map));
+        if let Some(entry) = entries
+            .iter_mut()
+            .find(|entry| Arc::ptr_eq(&entry.engine, engine))
+        {
+            entry.evicted_from = evicted_from;
+            return;
+        }
+        dirty.checkpoint_opened();
+        entries.push(RevertEntry {
+            space_id: space_id.clone(),
+            engine: SharedEngine::clone(engine),
+            frontier,
+            since,
+            dirty: Arc::clone(dirty),
+            evicted_from,
         });
     }
 
@@ -208,6 +252,10 @@ fn revert_entries(entries: Vec<RevertEntry>) {
             }
             past_an_import
         };
+        if let Some(map) = &entry.evicted_from {
+            map.lock()
+                .insert(entry.space_id.clone(), SharedEngine::clone(&entry.engine));
+        }
         // A snapshot pass may have exported this engine with the
         // rolled-back writes in it. Counted before `entry` drops, so a pass
         // that waited for the checkpoint to close sees the rewind and writes

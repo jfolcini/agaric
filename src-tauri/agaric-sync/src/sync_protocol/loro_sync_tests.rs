@@ -8355,6 +8355,56 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
     );
 }
 
+/// A tombstone the fan-out wrote stands when its delta cannot be saved, in no
+/// row. The fan-out asks for the pass that saves its engine whole: the rows
+/// are too few for a pass otherwise.
+#[tokio::test]
+async fn a_tombstone_fan_out_whose_delta_cannot_be_saved_asks_for_a_full_pass() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let mat = agaric_engine::materializer::Materializer::new(pool.clone());
+    let registry = &mat.loro_state().registry;
+    registry
+        .seed(&space, "device-B", |engine| {
+            engine.apply_create_block(BLOCK_A, "content", "kid", None, 0)
+        })
+        .expect("the engine holds the block live");
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
+         VALUES (?, 'content', 'kid', NULL, 1, ?)",
+    )
+    .bind(BLOCK_A)
+    .bind(TOMBSTONE_MS)
+    .execute(&pool)
+    .await
+    .expect("SQL holds it trashed");
+    sqlx::query(
+        "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
+         BEGIN SELECT RAISE(ABORT, 'no delta'); END",
+    )
+    .execute(&pool)
+    .await
+    .expect("refuse the delta");
+
+    fan_out_swept_tombstones(&pool, registry, "device-B", &space, &[BLOCK_A.to_owned()]).await;
+
+    sqlx::query("DROP TRIGGER refuse_deltas")
+        .execute(&pool)
+        .await
+        .expect("drop the trigger");
+    let saved = agaric_engine::loro::snapshot::compact_when_due(&pool, &mat).await;
+    assert_eq!(
+        (
+            engine_deleted_at_on_b(registry, &space, BLOCK_A),
+            saved,
+            saved_divergences(&pool, registry).await,
+        ),
+        (Some(TOMBSTONE_MS.to_string()), 1, Vec::new()),
+        "the tombstone stands, and the next check saves its space"
+    );
+    mat.shutdown();
+}
+
 fn engine_deleted_at_on_b(
     registry: &LoroEngineRegistry,
     space: &SpaceId,

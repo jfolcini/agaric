@@ -285,6 +285,7 @@ export function PageSourceToolbar({
       }
       case 'toolbar.date': {
         return renderDateMenu({
+          editor,
           mode,
           t,
           open: dateMenuOpen,
@@ -337,6 +338,7 @@ export function PageSourceToolbar({
   return (
     <>
       <ToolbarFrame
+        editor={editor}
         items={items}
         renderItem={renderItem}
         label={t('toolbar.formatting')}
