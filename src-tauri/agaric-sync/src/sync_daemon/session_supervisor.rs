@@ -2708,7 +2708,7 @@ async fn run_snapshot_catchup(
     });
     match snapshot_transfer::try_receive_snapshot_catchup(
         recv,
-        Some(cancel),
+        cancel,
         pool,
         materializer.as_ref(),
         event_sink,

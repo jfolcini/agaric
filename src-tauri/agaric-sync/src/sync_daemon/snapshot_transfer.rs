@@ -294,7 +294,7 @@ fn catchup_peer_identity<'a>(
 #[allow(clippy::too_many_arguments)]
 pub async fn try_receive_snapshot_catchup(
     recv: &mut RecvStream,
-    cancel: Option<&AtomicBool>,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -517,9 +517,9 @@ async fn sweep_after_catchup(
 /// receive the cancel drops loses nothing.
 async fn next_catchup_message(
     recv: &mut RecvStream,
-    cancel: Option<&AtomicBool>,
+    cancel: &AtomicBool,
 ) -> Result<SyncMessage, AppError> {
-    unless_cancelled(cancel, recv_sync_message_within(recv, RECV_TIMEOUT))
+    unless_cancelled(Some(cancel), recv_sync_message_within(recv, RECV_TIMEOUT))
         .await
         .unwrap_or_else(|| {
             Err(AppError::InvalidOperation(
@@ -537,7 +537,7 @@ async fn next_catchup_message(
 /// spaces leaves the caller awaiting a frame that will never come, forever.
 async fn next_snapshot_frame(
     recv: &mut RecvStream,
-    cancel: Option<&AtomicBool>,
+    cancel: &AtomicBool,
 ) -> Result<(LoroSyncMessage, bool), AppError> {
     match next_catchup_message(recv, cancel).await? {
         SyncMessage::LoroSync { msg, is_last } => Ok((msg, is_last)),
@@ -586,7 +586,7 @@ async fn next_snapshot_frame(
 #[allow(clippy::too_many_arguments)]
 async fn receive_loro_snapshot_catchup(
     recv: &mut RecvStream,
-    cancel: Option<&AtomicBool>,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -642,7 +642,7 @@ struct MergedSoFar {
 #[allow(clippy::too_many_arguments)]
 async fn merge_snapshot_catchup(
     recv: &mut RecvStream,
-    cancel: Option<&AtomicBool>,
+    cancel: &AtomicBool,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
     event_sink: &Arc<dyn SyncEventSink>,

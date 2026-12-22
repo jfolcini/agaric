@@ -6584,7 +6584,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
         &mut client.recv,
-        None,
+        &AtomicBool::new(false),
         &init_pool,
         &init_mat,
         &init_sink,
@@ -6778,7 +6778,7 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
         &mut client.recv,
-        None,
+        &AtomicBool::new(false),
         &init_pool,
         &init_mat,
         &init_sink,

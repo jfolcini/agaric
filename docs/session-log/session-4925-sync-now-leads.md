@@ -16,7 +16,7 @@ Not covered end to end: the race is between two devices' daemons, which the mock
 
 After `ResetRequired` the initiator waits for the peer's snapshots in `snapshot_transfer.rs`, each wait bounded only by `RECV_TIMEOUT`. `run_snapshot_catchup` now hands the session's cancel flag down, and each wait on the peer runs under `transport::driver::unless_cancelled`, the helper the main exchange uses. A snapshot that has arrived merges whole in its own transaction first, so nothing is half-applied: spaces merged before the cancel stay merged and are reported by the existing `ImportedBeforeFailing`, and the session ends as the user's cancel (no failure counted, no backoff).
 
-The answering side's offer loop is unchanged. It only sends, has no row to cancel from, and ends when the cancelled initiator closes the connection.
+The answering side's offer loop is unchanged. It only sends, and ends when a cancelled initiator closes the connection. Cancel is one flag for the device, so a Cancel pressed on another device's row while this one answers a catch-up stops that row's session and lets the offer run to its end: the peer finishes catching up, which harms nothing.
 
 ## A stale peer's dial told the user who was joining "wrong passphrase"
 
@@ -34,7 +34,17 @@ With a pairing window open, the responder rejects an unknown key whose proof doe
 - `a_cancel_during_the_snapshot_catch_up_ends_it_at_the_next_receive`: "a cancel at reset_required must end the catch-up's wait on the peer", the 15 s bound on a wait that would last `RECV_TIMEOUT`.
 - `only_a_proof_that_does_not_match_is_this_users_wrong_passphrase`: the responder's own events for a caller with no proof, left `["pairing passphrase proof required"]`, right `[]`.
 - `useSyncTrigger.test.ts`, "answers a queued press whose dial found the peer already syncing, and not as a failure": the *Already syncing* toast was never raised; the press was still waiting. `sync.test.ts`, "shows no session for a dial skipped as already syncing": the peer kept an `ops` entry.
-- `e2e/sync-peer-progress.spec.ts`, "a syncing device row at 1440 px": with the pane open the progress text was 48 px tall where one line is under 24. The pane-closed arm pins the other side: with the row pushed out to `@7xl` the buttons sat under the text.
+- `e2e/sync-peer-progress.spec.ts`, "a syncing device row at 1440 px": with the pane open and the row put back on `sm:`, the name was clipped (`scrollWidth <= clientWidth`: expected true, received false); the progress text, checked next, was 48 px tall where one line is under 24. The pane-closed arm pins the other side: with the row pushed out to `@7xl` the buttons sat under the text.
+
+## Review
+
+The independent review of the first push had three findings, none blocking.
+
+- The e2e red named above was the second assertion to fail, not the first. Corrected here.
+- `try_receive_snapshot_catchup` took `Option<&AtomicBool>`, and only tests passed `None`. It now takes the flag itself.
+- "Has no row to cancel from" was true only with no other session live. Reworded above; no code change, since the outcome is harmless.
+
+It also measured a visible change outside the reported case: the card is at most 686 px wide and the row starts at 672, so without the side pane a window between about 700 and 1200 px now stacks the buttons where it showed a row. That is the intended rule (the card's width decides), and the PR body says so.
 
 ## Checks
 
