@@ -121,7 +121,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
 | Delete block | The block menu's *Delete* or the batch toolbar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
-| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it |
+| Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out |
 
