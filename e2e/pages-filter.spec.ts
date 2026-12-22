@@ -397,6 +397,18 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
       .toBeGreaterThan(0)
   })
 
+  test('free-text search finds a page past the first loaded ones', async ({ page }) => {
+    await bootPages(page, { extraPages: 120 })
+    const grid = page.getByRole('grid')
+    await expect(grid.getByText('Bulk Page 001', { exact: true })).toBeVisible()
+
+    await page.getByPlaceholder('Search pages...').fill('Page 118')
+    await expect(grid.locator('[data-page-title="Bulk Page 118"]')).toBeVisible()
+
+    await page.getByPlaceholder('Search pages...').fill('Page 999')
+    await expect(page.getByText('No matching pages')).toBeVisible()
+  })
+
   test('free-text search composes with a compound chip', async ({ page }) => {
     await bootPages(page)
     const grid = page.getByRole('grid')
