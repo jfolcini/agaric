@@ -53,16 +53,17 @@ let handle: SimulationHandle | null = null
 
 function runOnMainThread(nodes: GraphNode[]) {
   const graph = rendered(nodes)
+  const applyPositions = vi.fn()
   const onFrame = vi.fn()
   handle = runMainThreadSimulation({
     ...graph,
-    applyPositions() {},
+    applyPositions,
     prefersReducedMotion: false,
     keptSettled: false,
     onFrame,
     onSettled() {},
   })
-  return { simNodes: graph.simNodes, onFrame }
+  return { simNodes: graph.simNodes, applyPositions, onFrame }
 }
 
 afterEach(() => {
@@ -72,12 +73,14 @@ afterEach(() => {
 })
 
 describe('the main-thread fallback', () => {
-  it('warms a cold layout up before its first frame', async () => {
-    const { simNodes, onFrame } = runOnMainThread(NODES)
+  it('warms a cold layout up before it draws its first frame', async () => {
+    const { simNodes, applyPositions, onFrame } = runOnMainThread(NODES)
 
     expect(positions(simNodes)).toEqual(layoutAfter(WARM_UP_TICKS))
+    expect(applyPositions).not.toHaveBeenCalled()
     expect(onFrame).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(onFrame).toHaveBeenCalledWith(simNodes))
+    expect(applyPositions).toHaveBeenCalled()
   })
 
   it('leaves a layout that comes back with positions where it was', () => {

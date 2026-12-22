@@ -18,6 +18,8 @@ export interface EditorSurfaceProps {
   /** The live TipTap `Editor` instance for the focused block (never null here). */
   editor: unknown
   blockId: string
+  /** The id the text takes, which the row's controls are named by. */
+  textId?: string | undefined
   currentPriority: string | null
   /** Whether a file drag is currently hovering the block (renders the drop hint). */
   isDragOver: boolean

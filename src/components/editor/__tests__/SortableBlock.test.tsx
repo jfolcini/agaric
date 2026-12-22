@@ -24,8 +24,10 @@ vi.mock('@dnd-kit/utilities', () => ({
 
 // Mock EditableBlock to keep tests focused on SortableBlock behavior
 vi.mock('@/components/editor/EditableBlock', () => ({
-  EditableBlock: (props: { blockId: string }) => (
-    <div data-testid={`editable-block-${props.blockId}`}>EditableBlock</div>
+  EditableBlock: (props: { blockId: string; textId?: string }) => (
+    <div data-testid={`editable-block-${props.blockId}`}>
+      <span id={props.textId}>EditableBlock</span>
+    </div>
   ),
 }))
 

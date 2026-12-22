@@ -465,7 +465,6 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             text (user feedback 2026-06-20). */}
         <div className="flex-1 min-w-0 flex flex-col" data-testid="block-content">
           <div
-            id={textId}
             className={cn(
               'min-w-0 transition-[text-decoration-color,color] duration-moderate',
               // No highlight of its own: the frame above draws the one editing box.
@@ -482,6 +481,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           >
             <EditableBlock
               blockId={blockId}
+              textId={textId}
               content={content}
               isFocused={isFocused}
               rovingEditor={rovingEditor}

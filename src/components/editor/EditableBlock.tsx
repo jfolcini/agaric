@@ -267,6 +267,8 @@ export async function processFileAttachments(
 
 interface EditableBlockProps {
   blockId: string
+  /** The id its text takes, static or edited, which the row's controls are named by. */
+  textId?: string | undefined
   content: string
   isFocused: boolean
   rovingEditor: RovingEditorHandle
@@ -289,6 +291,7 @@ interface EditableBlockProps {
 
 function EditableBlockInner({
   blockId,
+  textId,
   content,
   isFocused,
   rovingEditor,
@@ -598,6 +601,7 @@ function EditableBlockInner({
     return (
       <StaticBlock
         blockId={blockId}
+        textId={textId}
         content={content}
         onFocus={handleFocus}
         onNavigate={onNavigate}
@@ -631,6 +635,7 @@ function EditableBlockInner({
       <EditorSurface
         editor={rovingEditor.editor}
         blockId={blockId}
+        textId={textId}
         currentPriority={currentPriority ?? null}
         isDragOver={isDragOver}
         onToolbarBlur={handleToolbarBlur}

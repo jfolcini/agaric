@@ -14,6 +14,7 @@ A sweep of checked defects in how the app looks and what a screen reader hears. 
 
 ## Traps
 
+- A block's handle named by its row wrapper took in an attachment's preview, buttons included. The name's target is the text element alone, static or edited. `getByRole('button', { name: 'Italic' })` matches substrings, so a spec that types a control's name into a block needs `exact`.
 - `theme-contrast.test.ts` had read the wrong high-contrast block and lacked the failing pairs. It now reads the selectors it claims to.
 - Forcing colours keeps a fill's alpha, so two computed strings differ where the eye sees one colour. `forced-colors.spec.ts` lays each colour over the ground before it compares.
 - `forceSimulation(nodes)` places the nodes as it is built. `startAlpha` read after it always saw a placed layout and started every one warm, so it is read first.

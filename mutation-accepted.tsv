@@ -62,6 +62,8 @@ frontend	src/editor/page-mode/page-lists.ts	StringLiteral	7	1	name: 'pageListKey
 frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.destroy()
 # page-tasks: the `''` id a view gives TipTap's empty document's block names nothing any source holds, nor does any other text in its place
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	30	1	this.id = blockIdOf(node) ?? ''
+# page-tasks: the ids need only differ from one another, whichever way they count
+frontend	src/editor/page-mode/page-tasks.ts	UpdateOperator	41	1	this.contentDOM.id = `page-block-text-${nextTextId++}`
 # page-tasks: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-tasks.ts	StringLiteral	7	1	name: 'pageTaskKeys',
 frontend	src/editor/page-mode/page-rendered.ts	StringLiteral	7	1	name: 'pageRenderedKeys',

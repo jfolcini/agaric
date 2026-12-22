@@ -108,7 +108,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     // Select "italic" — chars 0..6
     await selectEditorRange(page, 0, 6)
 
-    await page.getByRole('button', { name: 'Italic' }).click()
+    await page.getByRole('button', { name: 'Italic', exact: true }).click()
 
     const italicEl = editor.locator('em')
     await expect(italicEl).toBeVisible()
@@ -241,12 +241,15 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
 
     // Select all and apply both marks
     await page.keyboard.press('Control+a')
-    await page.getByRole('button', { name: 'Bold' }).click()
-    await page.getByRole('button', { name: 'Italic' }).click()
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    await page.getByRole('button', { name: 'Italic', exact: true }).click()
 
     // Both should be active
-    await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Italic' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.getByRole('button', { name: 'Italic', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
