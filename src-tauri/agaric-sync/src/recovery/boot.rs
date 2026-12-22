@@ -390,35 +390,13 @@ async fn recover_drafts(
                 }
             };
 
-        // Only delete the draft row when recovery SUCCEEDED.
+        // A draft written back or superseded is deleted in the transaction
+        // that decided it. This delete is for the rows skipped before it (a
+        // missing block, a deleted parent).
         //
-        // `recover_single_draft` can return `Err` BEFORE its `tx.commit()`
-        // (the `parent_valid` SELECT, the supersession COUNT, `find_prev_edit`,
-        // or `BEGIN IMMEDIATE` hitting transient WAL-lock contention) — in
-        // which case NO synthetic edit op was appended and `blocks.content` was
-        // NOT updated, yet the `block_drafts` row is the ONLY surviving copy of
-        // the user's unflushed text. Deleting it there converts a recoverable
-        // transient DB error into permanent, silent data loss and the next boot
-        // has no source row to retry from. Retain the row on `Err` so a later
-        // boot (after `reset_recovery_guard`/process restart) retries it.
-        //
-        // Retention is idempotent in both `Ok` arms and both error positions:
-        // - `Ok(true)` — recovered: the synthetic op is committed and
-        //   `blocks.content` updated; the draft is stale, delete it.
-        // - `Ok(false)` — already flushed / orphan / superseded: no unflushed
-        //   text is at risk, delete it.
-        // - Post-commit `Err` (enqueue failure): the synthetic op is
-        //   already committed, so next boot's seq-anchored supersession check
-        //   (draft_recovery.rs) sees `matching_ops > 0` and returns `Ok(false)`
-        //   — the retained row is deleted then, no double-apply.
-        // - Pre-commit `Err`: nothing was written; retrying next boot is the
-        //   whole point.
-        //
-        // Delete in a separate statement (not in the same tx as the synthetic
-        // op). This is safe: `recover_single_draft` timestamps the synthetic op
-        // with `now_ms()` and anchors supersession on the op-log seq, so a
-        // retried delete is idempotent. (The production `flush_draft` path
-        // deletes in-tx; the divergence here is intentional and documented.)
+        // On `Err` the row stays: before its commit `recover_single_draft`
+        // wrote nothing (a transient lock, a failed read), and the row is the
+        // only copy of the user's unflushed text, so a later boot retries it.
         if recovered && let Err(e) = delete_draft(pool, draft.block_id.as_str()).await {
             log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e, "deleting");
         }

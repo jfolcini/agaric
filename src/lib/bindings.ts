@@ -856,8 +856,11 @@ export const commands = {
 	 *  flag so the FE can show a "showing N of M" affordance.
 	 */
 	listPageLinks: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageLinksResponse, AppError>(__TAURI_INVOKE("list_page_links", { scope, tagIds }, options)),
-	/**  Tauri command: save a draft for a block. Delegates to [`draft::save_draft`]. */
-	saveDraft: (blockId: BlockId, content: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content }, options)),
+	/**
+	 *  Tauri command: save a draft for a block, with the text its editor started
+	 *  from. Delegates to [`draft::save_draft_with_base`].
+	 */
+	saveDraft: (blockId: BlockId, content: string, baseText: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content, baseText }, options)),
 	/**
 	 *  Tauri command: flush a draft (write edit_block op + delete draft row).
 	 *  Delegates to [`flush_draft_inner`].
@@ -2324,6 +2327,12 @@ export type Draft = {
 	 *  "matches the recovering device".
 	 */
 	draft_anchor_device: string | null,
+	/**
+	 *  The text the editor started from, which the write-back replays the
+	 *  draft's change from ([`write_draft_in_tx`]). `None` for a row saved
+	 *  before migration 0141, which is written back whole.
+	 */
+	base_text: string | null,
 };
 
 /**  Reply of [`edit_blocks_batch`]. */

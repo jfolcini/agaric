@@ -1067,7 +1067,7 @@ describe('EditableBlock', () => {
       })
       // Failed save → the row is re-seeded with the full live markdown, not
       // deleted.
-      expect(mockSaveDraft).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes')
+      expect(mockSaveDraft).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', 'existing content')
       expect(mockDeleteDraft).not.toHaveBeenCalled()
     })
 
@@ -1700,7 +1700,7 @@ describe('EditableBlock', () => {
       })
 
       // saveDraft was called — rejection caught by hook's .catch()
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content')
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content', 'existing content')
 
       vi.useRealTimers()
     })
@@ -1807,7 +1807,7 @@ describe('EditableBlock', () => {
       })
 
       // saveDraft should have been called with the edited content
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content')
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed content', 'existing content')
     })
 
     it('calls deleteDraft on blur after successful save', () => {
@@ -1910,7 +1910,11 @@ describe('EditableBlock', () => {
       await act(async () => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockSaveDraft).toHaveBeenCalledWith('NEW_BLOCK', 'typed on new block')
+      expect(mockSaveDraft).toHaveBeenCalledWith(
+        'NEW_BLOCK',
+        'typed on new block',
+        'existing content',
+      )
     })
 
     // The identity check now lives inside the callback: an update signal that
@@ -2008,7 +2012,11 @@ describe('EditableBlock', () => {
           vi.advanceTimersByTime(2000)
         })
         expect(mockSaveDraft).toHaveBeenCalledTimes(1)
-        expect(mockSaveDraft).toHaveBeenCalledWith('B1', `https://example.com/${'a'.repeat(49)}`)
+        expect(mockSaveDraft).toHaveBeenCalledWith(
+          'B1',
+          `https://example.com/${'a'.repeat(49)}`,
+          'existing content',
+        )
       } finally {
         vi.useRealTimers()
       }

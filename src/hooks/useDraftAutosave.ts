@@ -109,9 +109,11 @@ export function useDraftAutosave(
   // none is left: a row holding text since reverted to the committed text would
   // be replayed over it at boot.
   const draftRowIdsRef = useRef<Set<string>>(new Set())
-  const saveDraftRow = (id: string, md: string) => {
+  // `base` is the `baseText` a save of `md` would send: boot and the flush
+  // replay the draft's change from it, so a peer's edit of the block survives.
+  const saveDraftRow = (id: string, md: string, base: string | null) => {
     draftRowIdsRef.current.add(id)
-    return retryOnPoolBusy(() => commands.saveDraft(id, md).then(unwrap))
+    return retryOnPoolBusy(() => commands.saveDraft(id, md, base).then(unwrap))
   }
   const deleteDraftRow = (id: string) => {
     draftRowIdsRef.current.delete(id)
@@ -134,12 +136,13 @@ export function useDraftAutosave(
    * of the typed text (store rollback + hard row DELETE, nothing left for
    * boot-time `flush_all_drafts`). On failure the row is kept and the exact
    * failed content is re-saved so recovery works even when no debounce tick
-   * ever wrote a row.
+   * ever wrote a row. `failedBase` is the `baseText` that save was sent with.
    */
   const discardDraftFor = (
     id: string,
     saveOutcome?: Promise<boolean | void>,
     failedContent?: string,
+    failedBase?: string,
   ) => {
     versionRef.current++ // invalidate any pending save
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -175,7 +178,7 @@ export function useDraftAutosave(
             blockId: id,
           })
           if (failedContent) {
-            saveDraftRow(id, failedContent).catch((err: unknown) => {
+            saveDraftRow(id, failedContent, failedBase ?? null).catch((err: unknown) => {
               logger.warn(
                 'useDraftAutosave',
                 'draft re-save after failed save failed',
@@ -260,7 +263,7 @@ export function useDraftAutosave(
         discardedRef.current.delete(id)
         if (md === readBaseline() && !draftRowIdsRef.current.has(id)) return
         draftRowIdsRef.current.add(id)
-        retryOnPoolBusy(() => commands.saveDraft(id, md).then(unwrap), {
+        retryOnPoolBusy(() => commands.saveDraft(id, md, re.storedMarkdown).then(unwrap), {
           onRetry: (attempt) => {
             logger.debug('useDraftAutosave', 'retrying saveDraft (pool_busy)', {
               blockId: id,
@@ -360,7 +363,7 @@ export function useDraftAutosave(
         return
       }
       const ensureSaved = latest
-        ? saveDraftRow(blockId, latest).catch((err: unknown) => {
+        ? saveDraftRow(blockId, latest, readBaseline() ?? null).catch((err: unknown) => {
             logger.warn('useDraftAutosave', 'final saveDraft before flush failed', { blockId }, err)
           })
         : Promise.resolve()
@@ -392,7 +395,7 @@ export function useDraftAutosave(
       if (!re || re.activeBlockId !== blockId) return
       const latest = readLive()
       if (!latest) return
-      saveDraftRow(blockId, latest).catch((err: unknown) => {
+      saveDraftRow(blockId, latest, re.storedMarkdown).catch((err: unknown) => {
         logger.warn('useDraftAutosave', 'background flush saveDraft failed', { blockId }, err)
       })
     }
@@ -410,11 +413,17 @@ export function useDraftAutosave(
 
   /**
    * Call after a normal save to discard the draft without flushing. Pass the
-   * save's outcome promise (and the content it saved) to defer the row
-   * DELETE until the save committed — see {@link discardDraftFor}.
+   * save's outcome promise (and the content and base it saved) to defer the
+   * row DELETE until the save committed — see {@link discardDraftFor}.
    */
-  const discardDraft = (saveOutcome?: Promise<boolean | void>, failedContent?: string) => {
-    if (blockIdRef.current) discardDraftFor(blockIdRef.current, saveOutcome, failedContent)
+  const discardDraft = (
+    saveOutcome?: Promise<boolean | void>,
+    failedContent?: string,
+    failedBase?: string,
+  ) => {
+    if (blockIdRef.current) {
+      discardDraftFor(blockIdRef.current, saveOutcome, failedContent, failedBase)
+    }
   }
 
   return { discardDraft, onContentChange }

@@ -938,6 +938,218 @@ async fn content_containing_json_like_strings() {
     );
 }
 
+// ── write_draft_in_tx ───────────────────────────────────────────────
+
+/// `BLOCK_A` holds `current` and a draft of `content` typed from `base`.
+async fn draft_over(pool: &SqlitePool, current: &str, content: &str, base: Option<&str>) {
+    sqlx::query("UPDATE blocks SET content = ? WHERE id = ?")
+        .bind(current)
+        .bind(BLOCK_A)
+        .execute(pool)
+        .await
+        .unwrap();
+    save_draft_with_base(pool, DEVICE, BLOCK_A, content, base)
+        .await
+        .unwrap();
+}
+
+/// An `edit_block` of `BLOCK_A` in `device_id`'s log at `seq`.
+async fn insert_edit_of_block_a(pool: &SqlitePool, device_id: &str, seq: i64) {
+    sqlx::query(
+        "INSERT INTO op_log \
+         (device_id, seq, parent_seqs, hash, op_type, payload, created_at, block_id) \
+         VALUES (?, ?, NULL, ?, 'edit_block', '{}', 1767225600000, ?)",
+    )
+    .bind(device_id)
+    .bind(seq)
+    .bind(format!("hash-{device_id}-{seq}"))
+    .bind(BLOCK_A)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// `DEVICE` writes `BLOCK_A`'s draft back, with no engine holding the block.
+async fn write_back(pool: &SqlitePool) -> DraftWrite {
+    let draft = get_draft(pool, BLOCK_A).await.unwrap().expect("a draft");
+    let state = crate::loro::shared::LoroState::new();
+    let mut tx = begin_immediate_logged(pool, "test").await.unwrap();
+    let written = write_draft_in_tx(&mut tx, &state, DEVICE, &draft, (None, None))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    written
+}
+
+/// The texts `DEVICE` has written to `BLOCK_A`, and whether its draft is left.
+async fn written_and_left(pool: &SqlitePool) -> (Vec<String>, bool) {
+    let texts = sqlx::query_scalar(
+        "SELECT json_extract(payload, '$.to_text') FROM op_log \
+         WHERE device_id = ? AND payload != '{}' ORDER BY seq",
+    )
+    .bind(DEVICE)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let left = get_draft(pool, BLOCK_A).await.unwrap().is_some();
+    (texts, left)
+}
+
+fn written_text(written: &DraftWrite) -> Option<&str> {
+    match written {
+        DraftWrite::Written { to_text, .. } => Some(to_text),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn save_draft_stores_the_base_text_it_is_given() {
+    let (pool, _dir) = test_pool().await;
+
+    save_draft_with_base(&pool, DEVICE, BLOCK_A, "one two three", Some("one two"))
+        .await
+        .unwrap();
+    save_draft(&pool, DEVICE, BLOCK_B, "no base").await.unwrap();
+
+    let base = |draft: Option<Draft>| draft.unwrap().base_text;
+    assert_eq!(
+        base(get_draft(&pool, BLOCK_A).await.unwrap()).as_deref(),
+        Some("one two")
+    );
+    assert_eq!(base(get_draft(&pool, BLOCK_B).await.unwrap()), None);
+}
+
+/// The block moved from "one two" to "ONE two" under an editor that typed
+/// " three": the draft's change is replayed on the text the block holds.
+#[tokio::test]
+async fn a_draft_with_a_base_replays_its_change_on_the_current_text() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "ONE two", "one two three", Some("one two")).await;
+
+    let written = write_back(&pool).await;
+
+    assert_eq!(written_text(&written), Some("ONE two three"));
+    assert_eq!(
+        written_and_left(&pool).await,
+        (vec!["ONE two three".to_owned()], false)
+    );
+}
+
+/// A row saved before migration 0141 holds no base, and is written as it is.
+#[tokio::test]
+async fn a_draft_without_a_base_is_written_whole() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "ONE two", "one two three", None).await;
+
+    let written = write_back(&pool).await;
+
+    assert_eq!(written_text(&written), Some("one two three"));
+    assert_eq!(
+        written_and_left(&pool).await,
+        (vec!["one two three".to_owned()], false)
+    );
+}
+
+/// Both changed "one": nothing can be replayed, and the draft is written
+/// whole, as a save with a `base_text` is.
+#[tokio::test]
+async fn a_draft_that_changed_the_same_text_is_written_whole() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "ONE two", "uno two", Some("one two")).await;
+
+    let written = write_back(&pool).await;
+
+    assert_eq!(written_text(&written), Some("uno two"));
+}
+
+#[tokio::test]
+async fn a_draft_is_superseded_by_its_own_devices_later_edit() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "one two", "one two three", Some("one two")).await;
+    insert_edit_of_block_a(&pool, DEVICE, 1).await;
+
+    let written = write_back(&pool).await;
+
+    assert!(matches!(written, DraftWrite::Superseded), "{written:?}");
+    assert_eq!(
+        written_and_left(&pool).await,
+        (Vec::new(), false),
+        "nothing is written and the stale row is gone"
+    );
+}
+
+/// A peer's `seq` counts in the peer's log. Compared with this device's
+/// anchor, its edit would delete the draft, and with it what the user typed.
+#[tokio::test]
+async fn a_peers_later_edit_does_not_supersede_a_draft() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "ONE two", "one two three", Some("one two")).await;
+    insert_edit_of_block_a(&pool, "the-peer", 5).await;
+
+    let written = write_back(&pool).await;
+
+    assert_eq!(written_text(&written), Some("ONE two three"));
+    assert_eq!(
+        written_and_left(&pool).await,
+        (vec!["ONE two three".to_owned()], false)
+    );
+}
+
+/// A row from before migration 0092 names no device: its anchor is read in
+/// the log of the device writing it back.
+#[tokio::test]
+async fn a_draft_naming_no_device_is_superseded_by_the_writing_devices_edit() {
+    let (pool, _dir) = test_pool().await;
+    draft_over(&pool, "one two", "one two three", None).await;
+    sqlx::query("UPDATE block_drafts SET draft_anchor_device = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    insert_edit_of_block_a(&pool, DEVICE, 1).await;
+
+    let written = write_back(&pool).await;
+
+    assert!(matches!(written, DraftWrite::Superseded), "{written:?}");
+}
+
+#[tokio::test]
+async fn a_draft_at_the_content_limit_is_written_and_one_byte_over_is_kept() {
+    let max = crate::block_ops::MAX_CONTENT_LENGTH;
+    let (pool, _dir) = test_pool().await;
+
+    draft_over(&pool, "", &"x".repeat(max), None).await;
+    let at_the_limit = write_back(&pool).await;
+    draft_over(&pool, "", &"y".repeat(max + 1), None).await;
+    let over = write_back(&pool).await;
+
+    assert_eq!(written_text(&at_the_limit).map(str::len), Some(max));
+    assert!(
+        matches!(over, DraftWrite::Oversized(len) if len == max + 1),
+        "{over:?}"
+    );
+    let (texts, left) = written_and_left(&pool).await;
+    assert_eq!(texts.len(), 1, "the oversized draft appends no op");
+    assert!(left, "and its row is kept");
+}
+
+/// The limit is on the text written: a draft within it that the peer's edit
+/// carries over it is refused too.
+#[tokio::test]
+async fn a_draft_the_rebase_carries_over_the_content_limit_is_kept() {
+    let max = crate::block_ops::MAX_CONTENT_LENGTH;
+    let (pool, _dir) = test_pool().await;
+    let typed = format!("ab{}", "y".repeat(max - 2));
+    draft_over(&pool, "Xab", &typed, Some("ab")).await;
+
+    let written = write_back(&pool).await;
+
+    assert!(
+        matches!(written, DraftWrite::Oversized(len) if len == max + 1),
+        "{written:?}"
+    );
+    assert_eq!(written_and_left(&pool).await, (Vec::new(), true));
+}
+
 // ── insta snapshot tests — the durable draft shape ──────────────
 //
 // WHY: `Draft` is two things at once. It is an IPC payload (`Serialize +
@@ -975,6 +1187,7 @@ fn snapshot_draft_wire_shape() {
         updated_at: SNAPSHOT_UPDATED_AT,
         draft_anchor_seq: 7,
         draft_anchor_device: Some("test-device".into()),
+        base_text: Some("a draft".into()),
     };
     insta::assert_yaml_snapshot!(draft);
 }
@@ -994,6 +1207,7 @@ fn snapshot_draft_wire_shape_legacy_null_anchor() {
         updated_at: SNAPSHOT_UPDATED_AT,
         draft_anchor_seq: 0,
         draft_anchor_device: None,
+        base_text: None,
     };
     insta::assert_yaml_snapshot!(draft);
 }

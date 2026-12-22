@@ -169,7 +169,7 @@ export function persistUnmount(
       // re-save (`useDraftAutosave` discardDraftFor) — so boot-time
       // `flush_all_drafts` recovers the full typed text. Best-effort with the
       // standard pool_busy retry.
-      void retryOnPoolBusy(() => commands.saveDraft(prevId, changed).then(unwrap)).catch(
+      void retryOnPoolBusy(() => commands.saveDraft(prevId, changed, base).then(unwrap)).catch(
         (err: unknown) => {
           logger.warn(
             'EditableBlock',

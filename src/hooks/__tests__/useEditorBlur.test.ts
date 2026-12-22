@@ -1521,7 +1521,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'updated text')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'updated text', 'existing content')
     })
 
     it('forwards the Step 3 early-persist outcome on the #1062 skip path', () => {
@@ -1555,7 +1555,7 @@ describe('useEditorBlur', () => {
       })
 
       expect(mockEdit).toHaveBeenCalledTimes(1)
-      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'typed text')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(editOutcome, 'typed text', '')
     })
 
     it('forwards the splitBlock outcome on the split path', () => {
@@ -1586,7 +1586,11 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(splitOutcome, 'line1\nline2')
+      expect(mockDiscardDraft).toHaveBeenCalledWith(
+        splitOutcome,
+        'line1\nline2',
+        'existing content',
+      )
     })
 
     it('passes no outcome when content is unchanged (stale-draft cleanup stays eager)', () => {
@@ -1612,7 +1616,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined, undefined)
+      expect(mockDiscardDraft).toHaveBeenCalledWith(undefined, undefined, 'existing content')
     })
 
     /**
@@ -1653,7 +1657,7 @@ describe('useEditorBlur', () => {
       // survive the failed save, and the failed content is re-saved so the
       // row exists even when no 2s debounce tick ever landed.
       expect(mockDeleteDraft).not.toHaveBeenCalled()
-      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph')
+      expect(mockSaveDraft).toHaveBeenCalledWith('B1', 'typed paragraph', 'existing content')
     })
 
     it('edit resolving true deletes the draft row (integration)', async () => {

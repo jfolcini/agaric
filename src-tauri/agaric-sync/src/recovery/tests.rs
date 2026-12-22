@@ -2407,7 +2407,7 @@ async fn draft_recovery_filters_to_target_block_only() {
 ///
 /// A *narrower* stable proxy does exist and is asserted below, as a bonus
 /// guard rather than a justification for the name: `EXPLAIN QUERY PLAN` on
-/// `recover_single_draft`'s supersession-check query (draft_recovery.rs)
+/// the supersession-check query of `draft::write_draft_in_tx` (agaric-engine)
 /// pins that it resolves via a block-scoped index seek, not the O(N)
 /// full-table scan the migration-0030 comment warns about. That assertion
 /// only has teeth once the planner has statistics — see the `ANALYZE` and
@@ -2544,7 +2544,7 @@ async fn draft_recovery_at_10k_ops() {
 
     // Bonus deterministic guard (does not carry the whole "_is_fast" claim
     // — see the doc comment above): at 10K-op scale, the supersession-check
-    // query `recover_single_draft` runs for every draft (draft_recovery.rs)
+    // query `draft::write_draft_in_tx` runs for every draft
     // must resolve via a BLOCK-SCOPED index seek — migration 0030's whole
     // point — and never degrade to the full-table scan its comment warns
     // about.
@@ -2570,7 +2570,7 @@ async fn draft_recovery_at_10k_ops() {
     sqlx::raw_sql("ANALYZE").execute(&mut *conn).await.unwrap();
 
     // Query text below is kept byte-for-byte identical to
-    // draft_recovery.rs's `recover_single_draft` query (only the
+    // `draft::write_draft_in_tx`'s query (only the
     // `EXPLAIN QUERY PLAN` prefix differs), bound with the same values that
     // query actually receives for this fixture's draft (draft_anchor_device
     // NULL -> falls back to `device_id`; draft_anchor_seq defaults to 0 per
@@ -2720,11 +2720,12 @@ fn collapse_tolerates_crlf() {
 
 /// Drift guard for the duplicated SQL in `draft_recovery_at_10k_ops`.
 ///
-/// That test runs `EXPLAIN QUERY PLAN` over its own copy of
-/// `recover_single_draft`'s supersession-check query. sqlx's compile-time
+/// That test runs `EXPLAIN QUERY PLAN` over its own copy of the
+/// supersession-check query of `agaric_engine::draft::write_draft_in_tx`,
+/// which recovery writes every draft through. sqlx's compile-time
 /// checked `query_scalar!` accepts only a string literal, so the query cannot
 /// be hoisted into a shared `const` and the copy is unavoidable. Without this
-/// guard the copy would silently rot the moment `draft_recovery.rs` changed,
+/// guard the copy would silently rot the moment the query changed,
 /// leaving a query-plan assertion over a string nobody executes.
 #[test]
 fn draft_recovery_supersession_sql_is_in_sync() {
@@ -2734,10 +2735,10 @@ fn draft_recovery_supersession_sql_is_in_sync() {
          AND device_id = ?2 \
          AND seq > ?3";
 
-    // The production site: draft_recovery.rs still runs exactly this query.
+    // The production site still runs exactly this query.
     assert!(
-        collapse(include_str!("draft_recovery.rs")).contains(SUPERSESSION_SQL),
-        "the supersession-check query in draft_recovery.rs changed; update the \
+        collapse(include_str!("../../../agaric-engine/src/draft.rs")).contains(SUPERSESSION_SQL),
+        "the supersession-check query in agaric-engine's draft.rs changed; update the \
          EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops (and this \
          guard) to match, or that plan assertion silently stops describing \
          production"
@@ -2747,7 +2748,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
         collapse(include_str!("tests.rs"))
             .contains(&format!("EXPLAIN QUERY PLAN {SUPERSESSION_SQL}")),
         "the EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops no \
-         longer matches draft_recovery.rs's supersession-check query"
+         longer matches the supersession-check query"
     );
 }
 

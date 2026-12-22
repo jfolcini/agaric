@@ -153,7 +153,7 @@ describe('useDraftAutosave', () => {
     })
     expect(getSpy).toHaveBeenCalledTimes(1)
     expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'abcde')
+    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'abcde', '')
   })
 
   it('calls saveDraft after 2000ms debounce with correct args', () => {
@@ -170,7 +170,7 @@ describe('useDraftAutosave', () => {
     })
 
     expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world')
+    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world', '')
   })
 
   it('resets debounce on rapid content changes — only last content saved', () => {
@@ -201,7 +201,7 @@ describe('useDraftAutosave', () => {
     })
     // Now the second timer fires and serializes the FINAL content.
     expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'second')
+    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'second', '')
   })
 
   it('discardDraft cancels pending save and calls deleteDraft', () => {
@@ -256,7 +256,7 @@ describe('useDraftAutosave', () => {
     })
 
     expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'new content after discard')
+    expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'new content after discard', '')
   })
 
   it('flushes draft on unmount with block ID', async () => {
@@ -325,7 +325,7 @@ describe('useDraftAutosave', () => {
     it('still drafts a `key:: value` line the content commit leaves to blur', () => {
       typeAndCommit('status:: done', '')
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'status:: done')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'status:: done', '')
     })
 
     it('overwrites its own row once the text is back to the committed text', () => {
@@ -338,7 +338,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a\nk:: v')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a\nk:: v', 'a')
       state.markdown = 'a'
       act(() => {
         result.current.onContentChange()
@@ -348,7 +348,7 @@ describe('useDraftAutosave', () => {
       })
       // Left holding the line, the row would be replayed at boot over the text the user sees.
       expect(mockedSaveDraft).toHaveBeenCalledTimes(2)
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a', 'a')
     })
 
     it('a committed edit after a discard still lets an unmount flush the tail typed after it', async () => {
@@ -375,7 +375,7 @@ describe('useDraftAutosave', () => {
       unmount()
       await flushMicrotasks()
 
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'abc')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'abc', 'ab')
       expect(mockedFlushDraft).toHaveBeenCalledWith('BLOCK_1')
     })
   })
@@ -398,7 +398,7 @@ describe('useDraftAutosave', () => {
         vi.advanceTimersByTime(2000)
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello', '')
       expect(mockedFlushDraft).not.toHaveBeenCalled()
     })
 
@@ -414,7 +414,7 @@ describe('useDraftAutosave', () => {
         vi.advanceTimersByTime(2500)
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello', '')
 
       // Resume typing. Pre-fix, the first keystroke's cleanup flushed the
       // stale persisted draft as a real edit_block op mid-edit.
@@ -432,7 +432,7 @@ describe('useDraftAutosave', () => {
 
       // The stale row is superseded by a later save — never flushed.
       expect(mockedSaveDraft).toHaveBeenCalledTimes(2)
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello wo')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello wo', '')
       expect(mockedFlushDraft).not.toHaveBeenCalled()
     })
 
@@ -447,7 +447,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'old block content')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'old block content', '')
       mockedSaveDraft.mockClear()
 
       // Switch to BLOCK_2: the live editor now holds the new block's content.
@@ -542,7 +542,7 @@ describe('useDraftAutosave', () => {
         vi.advanceTimersByTime(2000)
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'real edit after discard')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'real edit after discard', '')
 
       // Now an unmount-while-focused must flush again.
       unmount()
@@ -569,7 +569,7 @@ describe('useDraftAutosave', () => {
         vi.advanceTimersByTime(2000)
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello', 'committed')
 
       // Type more WITHOUT letting the debounce fire — this <2s window was lost
       // on unmount pre-fix.
@@ -582,7 +582,7 @@ describe('useDraftAutosave', () => {
       unmount()
       await flushMicrotasks()
 
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello world')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'hello world', 'committed')
       expect(mockedFlushDraft).toHaveBeenCalledTimes(1)
       expect(mockedFlushDraft).toHaveBeenCalledWith('BLOCK_1')
     })
@@ -643,7 +643,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockedSaveDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1', 'hello')
+      expect(mockedSaveDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1', 'hello', 'committed')
       state.activeBlockId = null
       state.markdown = ''
 
@@ -768,7 +768,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'new text')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'new text', '')
     })
   })
 
@@ -805,15 +805,16 @@ describe('useDraftAutosave', () => {
       mockedSaveDraft.mockClear()
 
       act(() => {
-        result.current.discardDraft(Promise.resolve(false), 'typed paragraph')
+        result.current.discardDraft(Promise.resolve(false), 'typed paragraph', 'typed')
       })
       await flushMicrotasks()
 
       // Failed save: the draft row is the last surviving copy — it must NOT be
-      // deleted, and the exact failed content is re-saved.
+      // deleted, and the exact failed content is re-saved with the base the
+      // save was sent with.
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', 'typed')
     })
 
     it('treats a rejected save outcome as failure (keeps the row)', async () => {
@@ -827,7 +828,7 @@ describe('useDraftAutosave', () => {
       await flushMicrotasks()
 
       expect(mockedDeleteDraft).not.toHaveBeenCalled()
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'typed paragraph', null)
     })
 
     it('does not delete when a newer debounced save has superseded the discard', async () => {
@@ -851,7 +852,7 @@ describe('useDraftAutosave', () => {
       act(() => {
         vi.advanceTimersByTime(2000)
       })
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'newer text')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'newer text', '')
 
       await act(async () => {
         resolveOutcome(true)
@@ -897,14 +898,14 @@ describe('useDraftAutosave', () => {
     }
 
     it('serializes and persists latest live content when the document becomes hidden', () => {
-      const { ref, state } = makeEditor({ markdown: 'hello' })
+      const { ref, state } = makeEditor({ markdown: 'hello', storedMarkdown: 'hello' })
       renderAutosave(ref)
       state.markdown = 'hello world'
 
       setVisibility('hidden')
 
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world', 'hello')
     })
 
     it('persists latest live content on pagehide', () => {
@@ -917,7 +918,7 @@ describe('useDraftAutosave', () => {
       })
 
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'hello world', '')
     })
 
     it('does not save empty content on hidden', () => {
@@ -990,7 +991,7 @@ describe('useDraftAutosave', () => {
       })
 
       expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
-      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'c5')
+      expect(mockedSaveDraft).toHaveBeenCalledWith('BLOCK_1', 'c5', '')
     })
 
     it('the cap window resets after a capped save (no immediate re-fire)', () => {
@@ -1030,7 +1031,7 @@ describe('useDraftAutosave', () => {
         vi.advanceTimersByTime(1)
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(2)
-      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'c6')
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'c6', '')
     })
   })
 
@@ -1055,8 +1056,8 @@ describe('useDraftAutosave', () => {
       })
 
       expect(mockedSaveDraft).toHaveBeenCalledTimes(2)
-      expect(mockedSaveDraft).toHaveBeenNthCalledWith(1, 'BLOCK_1', 'content')
-      expect(mockedSaveDraft).toHaveBeenNthCalledWith(2, 'BLOCK_1', 'content')
+      expect(mockedSaveDraft).toHaveBeenNthCalledWith(1, 'BLOCK_1', 'content', '')
+      expect(mockedSaveDraft).toHaveBeenNthCalledWith(2, 'BLOCK_1', 'content', '')
     })
 
     it('does NOT retry on kind="database" (existing log-only behaviour)', async () => {

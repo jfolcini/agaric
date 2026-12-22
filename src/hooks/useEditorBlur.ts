@@ -92,7 +92,11 @@ export function useEditorBlur(params: {
    * blur, its outcome promise and the saved content are forwarded so the
    * persisted draft row is only deleted AFTER the save committed — on
    * failure the row is the last surviving copy of the typed text. */
-  discardDraft: (saveOutcome?: Promise<boolean | void>, failedContent?: string) => void
+  discardDraft: (
+    saveOutcome?: Promise<boolean | void>,
+    failedContent?: string,
+    failedBase?: string,
+  ) => void
   /** Page root — keys the undo entry seeded for #2675 inline property
    * commits (`useUndoStore.onNewAction`). `null` skips the seed. */
   rootParentId?: string | null
@@ -264,7 +268,7 @@ export function useEditorBlur(params: {
       // stale draft from a previous autosave cycle may exist in the database.
       // The row deletion itself is deferred inside discardDraft until
       // `saveOutcome` resolves successfully (when one exists).
-      discardDraft(saveOutcome, changed ?? undefined)
+      discardDraft(saveOutcome, changed ?? undefined, base)
       logger.debug('editor', 'blur', { blockId })
       if (keptEditor) {
         // The hold ends with the press, or as soon as focus leaves this block:

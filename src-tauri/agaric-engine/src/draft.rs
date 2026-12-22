@@ -40,6 +40,25 @@ pub struct Draft {
     /// in. `None` (legacy/backfill) is treated by the recovery query as
     /// "matches the recovering device".
     pub draft_anchor_device: Option<String>,
+    /// The text the editor started from, which the write-back replays the
+    /// draft's change from ([`write_draft_in_tx`]). `None` for a row saved
+    /// before migration 0141, which is written back whole.
+    pub base_text: Option<String>,
+}
+
+/// What [`write_draft_in_tx`] did with a draft row.
+#[derive(Debug)]
+pub enum DraftWrite {
+    /// The draft's device edited or created the block after the draft was
+    /// saved: the row is deleted and nothing is written.
+    Superseded,
+    /// The text to write is this many bytes, over
+    /// [`MAX_CONTENT_LENGTH`](crate::block_ops::MAX_CONTENT_LENGTH): nothing
+    /// is written and the row is kept.
+    Oversized(usize),
+    /// The row is deleted and `to_text` appended as the `edit_block` op
+    /// `record`, which the caller projects.
+    Written { record: OpRecord, to_text: String },
 }
 
 // ---------------------------------------------------------------------------
@@ -56,12 +75,24 @@ pub struct Draft {
 /// for display/ordering, but recovery's supersession check keys on the
 /// clock-independent `(draft_anchor_device, draft_anchor_seq)` pair so a
 /// backward clock step cannot resurrect a stale draft.
-#[tracing::instrument(skip(pool, device_id, content), fields(content_len = content.len()), err)]
 pub async fn save_draft(
     pool: &SqlitePool,
     device_id: &str,
     block_id: &str,
     content: &str,
+) -> Result<(), AppError> {
+    save_draft_with_base(pool, device_id, block_id, content, None).await
+}
+
+/// [`save_draft`] for an editor: `base_text` is the text it started from, the
+/// `base_text` a save of `content` would send now.
+#[tracing::instrument(skip(pool, device_id, content, base_text), fields(content_len = content.len()), err)]
+pub async fn save_draft_with_base(
+    pool: &SqlitePool,
+    device_id: &str,
+    block_id: &str,
+    content: &str,
+    base_text: Option<&str>,
 ) -> Result<(), AppError> {
     let updated_at = now_ms();
     // One round-trip instead of two. The op-log high-water for THIS
@@ -74,14 +105,15 @@ pub async fn save_draft(
     // subquery, once for `draft_anchor_device`.
     sqlx::query(
         "INSERT OR REPLACE INTO block_drafts \
-         (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device) \
-         VALUES (?, ?, ?, (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?), ?)",
+         (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device, base_text) \
+         VALUES (?, ?, ?, (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?), ?, ?)",
     )
     .bind(block_id)
     .bind(content)
     .bind(updated_at)
     .bind(device_id)
     .bind(device_id)
+    .bind(base_text)
     .execute(pool)
     .await?;
     Ok(())
@@ -119,8 +151,6 @@ pub async fn delete_draft(pool: &SqlitePool, block_id: &str) -> Result<(), AppEr
 /// Delete a draft row within an existing transaction.
 ///
 /// The caller is responsible for committing the transaction.
-/// Used by [`flush_draft`] to atomically delete the draft in the same
-/// transaction that appends the op.
 pub async fn delete_draft_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     block_id: &str,
@@ -133,13 +163,16 @@ pub async fn delete_draft_in_tx(
 }
 
 /// Return a single draft by block ID, or `None` if no draft exists.
-pub async fn get_draft(pool: &SqlitePool, block_id: &str) -> Result<Option<Draft>, AppError> {
+pub async fn get_draft<'e, E>(executor: E, block_id: &str) -> Result<Option<Draft>, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
     let draft = sqlx::query_as!(
         Draft,
-        r#"SELECT block_id AS "block_id: agaric_core::ulid::BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device FROM block_drafts WHERE block_id = ?"#,
+        r#"SELECT block_id AS "block_id: agaric_core::ulid::BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device, base_text FROM block_drafts WHERE block_id = ?"#,
         block_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     Ok(draft)
 }
@@ -149,7 +182,7 @@ pub async fn get_draft(pool: &SqlitePool, block_id: &str) -> Result<Option<Draft
 pub async fn get_all_drafts(pool: &SqlitePool) -> Result<Vec<Draft>, AppError> {
     let drafts = sqlx::query_as!(
         Draft,
-        r#"SELECT block_id AS "block_id: agaric_core::ulid::BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device FROM block_drafts ORDER BY updated_at ASC"#,
+        r#"SELECT block_id AS "block_id: agaric_core::ulid::BlockId", content, updated_at, draft_anchor_seq, draft_anchor_device, base_text FROM block_drafts ORDER BY updated_at ASC"#,
     )
     .fetch_all(pool)
     .await?;
@@ -253,18 +286,80 @@ async fn run_sweep_once(pool: &SqlitePool, phase: &'static str) {
     }
 }
 
-/// Flush a draft: write an `edit_block` op and then delete the draft row,
-/// using an existing outer transaction.
+/// Write one draft row back as the edit its editor would have saved, inside
+/// the caller's transaction: the write of `flush_draft`, `flush_all_drafts`
+/// and boot recovery.
 ///
-/// The caller is responsible for committing the transaction. Used by
-/// [`flush_draft`] (thin wrapper) and by `commands::drafts::flush_draft_inner`,
-/// which wraps additional pre-flight validation (target-block existence,
-/// content-length cap, `prev_edit` lookup) in the same `BEGIN IMMEDIATE` tx
-/// so the entire flush is atomic.
+/// The draft is superseded when its own device has edited or created the block
+/// since the draft was saved: an op of the block in that device's log past the
+/// draft's anchor seq. A peer's op never supersedes it. Its `seq` counts in
+/// another log, and its text is kept by the rebase: with a `base_text`, the
+/// draft's change is replayed on the text the block holds now (the engine's,
+/// which a sync import reaches before the row), and written whole when the
+/// two changed the same text, as a save is (`rebase_edit`).
 ///
-/// `overwrites` is the edit's `prev_edit` and `prior_text`, as
-/// `commands::blocks::find_prev_edit_in_tx` reads them.
-pub async fn flush_draft_in_tx(
+/// `overwrites` is the edit's `prev_edit` and `prior_text`.
+pub async fn write_draft_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    draft: &Draft,
+    overwrites: (Option<(String, i64)>, Option<String>),
+) -> Result<DraftWrite, AppError> {
+    let block_id = draft.block_id.as_str();
+    // The op log holds ids uppercase; the draft row holds what it was given.
+    let bid_upper = block_id.to_ascii_uppercase();
+    // A row from before migration 0092 names no device: it is this one's.
+    let anchor_device = draft.draft_anchor_device.as_deref().unwrap_or(device_id);
+    let superseding = sqlx::query_scalar!(
+        "SELECT COUNT(*) FROM op_log \
+         WHERE block_id = ?1 \
+         AND op_type IN ('edit_block', 'create_block') \
+         AND device_id = ?2 \
+         AND seq > ?3",
+        bid_upper,
+        anchor_device,
+        draft.draft_anchor_seq
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    if superseding > 0 {
+        delete_draft_in_tx(tx, block_id).await?;
+        tracing::info!(block_id, "draft superseded by a newer edit; dropped");
+        return Ok(DraftWrite::Superseded);
+    }
+
+    let to_text = match draft.base_text.as_deref() {
+        Some(base) => {
+            let engine_text = crate::apply::loro_apply::engine_block_content(
+                tx,
+                state,
+                device_id,
+                &draft.block_id,
+            )
+            .await?;
+            let current = match engine_text {
+                Some(text) => text,
+                None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
+                    .fetch_optional(&mut **tx)
+                    .await?
+                    .flatten()
+                    .unwrap_or_default(),
+            };
+            crate::edit_rebase::rebase_edit(base, &draft.content, &current)
+                .unwrap_or_else(|| draft.content.clone())
+        }
+        None => draft.content.clone(),
+    };
+    if to_text.len() > crate::block_ops::MAX_CONTENT_LENGTH {
+        return Ok(DraftWrite::Oversized(to_text.len()));
+    }
+    let record = flush_draft_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
+    Ok(DraftWrite::Written { record, to_text })
+}
+
+/// Append `content` as the block's `edit_block` op and delete its draft row.
+async fn flush_draft_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     device_id: &str,
     block_id: &str,
@@ -292,11 +387,6 @@ pub async fn flush_draft_in_tx(
 /// IMMEDIATE transaction. If any step fails the entire transaction is
 /// rolled back, preventing orphaned drafts or duplicate ops on retry.
 ///
-/// Thin wrapper around [`flush_draft_in_tx`] that opens its own
-/// `BEGIN IMMEDIATE` transaction. Callers that need to combine the flush
-/// with additional pre-flight checks (e.g. validating the target block
-/// still exists) should drive [`flush_draft_in_tx`] directly on an outer
-/// transaction.
 // Test-/bench-only helper: returns the `OpRecord` for assertions. No
 // production caller (the command path is `commands::drafts::flush_draft_inner`,
 // which drives an app-layer `CommandTx`), so it has nothing to dispatch and
