@@ -390,12 +390,13 @@ impl LoroEngineRegistry {
 
     /// Boot recovery left a local op in the op log and in no engine: its
     /// replay or a draft write-back failed. Until the next boot no snapshot
-    /// pass records coverage of the op log (`snapshot::write_pass`).
+    /// pass records coverage of the op log (`snapshot::write_pass`), and
+    /// the op log is not pruned.
     pub fn boot_left_ops_out(&self) {
         self.boot_left_ops_out.store(true, Ordering::Release);
     }
 
-    pub(crate) fn did_boot_leave_ops_out(&self) -> bool {
+    pub fn did_boot_leave_ops_out(&self) -> bool {
         self.boot_left_ops_out.load(Ordering::Acquire)
     }
 
