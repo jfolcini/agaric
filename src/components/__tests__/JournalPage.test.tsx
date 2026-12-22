@@ -2148,27 +2148,6 @@ describe('JournalPage', () => {
 
       expect(screen.getByTestId('done-panel')).toHaveAttribute('data-date', todayStr)
     })
-
-    it('DonePanel renders after LinkedReferences in DOM order', async () => {
-      const todayStr = formatDate(new Date())
-
-      mockJournalPages([makeDailyPage({ id: 'DP-TODAY', content: todayStr })])
-
-      renderJournal()
-
-      await waitFor(() => {
-        expect(screen.getByTestId('done-panel')).toBeInTheDocument()
-      })
-
-      const linkedRefs = screen.getByTestId('linked-references')
-      const donePanel = screen.getByTestId('done-panel')
-
-      // LinkedReferences should come before DonePanel in DOM order
-      // Node.DOCUMENT_POSITION_FOLLOWING = 4
-      expect(
-        linkedRefs.compareDocumentPosition(donePanel) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
-    })
   })
 
   // ── Count badges in weekly/monthly modes ─────────────────────

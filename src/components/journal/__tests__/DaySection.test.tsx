@@ -504,6 +504,17 @@ describe('DaySection', () => {
     ).toBeTruthy()
   })
 
+  it('puts Completed right under Tasks, before the references (#7590)', () => {
+    render(<DaySection entry={makeDayEntry({ pageId: 'PAGE_1' })} mode="daily" onAddBlock={noop} />)
+    const panels = ['due-panel', 'done-panel', 'linked-references', 'outgoing-links'].map((id) =>
+      screen.getByTestId(id),
+    )
+    const inOrder = panels.toSorted((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    )
+    expect(inOrder.map((p) => p.dataset['testid'])).toEqual(panels.map((p) => p.dataset['testid']))
+  })
+
   it('stacks the daily panels with a consistent gap that skips panels that render nothing', () => {
     const entry = makeDayEntry({ pageId: 'PAGE_1', dateStr: '2025-06-15' })
 

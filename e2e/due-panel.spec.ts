@@ -62,7 +62,7 @@ test('today’s tabs list a task under its date’s tab, and a past day lists it
   await expect(rows).toHaveText([/Renew passport/])
 })
 
-test('Group: Page heads each page’s tasks, kept across views, and a later page counts its tabs from its date @journal', async ({
+test('Group: Page heads each page’s tasks, kept across views, and tomorrow’s page names its own tab @journal', async ({
   page,
 }) => {
   await seedSearchBlocks(page, [
@@ -101,12 +101,19 @@ test('Group: Page heads each page’s tasks, kept across views, and a later page
   await expect(panel.getByTestId('due-panel-group')).toHaveText(/Group: Page/)
   await expect(groups.first()).toBeVisible()
 
-  // Tomorrow's page: today's seeded task is overdue there, the offsite is its next day.
+  // Tomorrow's page: today's seeded task is not late there, nor on that page at all.
   await page.getByRole('button', { name: 'Next day' }).click()
-  await panel.getByRole('tab', { name: /^Overdue \d+$/ }).click()
+  await panel.getByRole('tab', { name: /^Tomorrow \d+$/ }).click()
+  await expect(
+    panel.getByTestId('due-panel-item').filter({ hasText: 'Call the plumber' }),
+  ).toHaveCount(1)
+  await panel.getByRole('tab', { name: /^All \d+$/ }).click()
+  await expect(
+    panel.getByTestId('due-panel-item').filter({ hasText: 'Submit report' }),
+  ).toHaveCount(1)
   await expect(
     panel.getByTestId('due-panel-item').filter({ hasText: 'Fix login bug' }),
-  ).toHaveCount(1)
+  ).toHaveCount(0)
   await panel.getByRole('tab', { name: /^This week \d+$/ }).click()
   await expect(
     panel.getByTestId('due-panel-item').filter({ hasText: 'Plan the offsite' }),
