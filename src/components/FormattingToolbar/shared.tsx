@@ -109,15 +109,21 @@ export function toolbarPressHandlers(
  * What closing a toolbar menu does, on the menu's content: the caret stays in
  * the text. No menu has a Radix trigger, so a closed one leaves the focus it
  * held nowhere, and the editor takes it unless the row pressed gave it to a
- * dialog, or a menu still open below holds it. Escape closes the menu alone;
+ * dialog, or a menu still open below holds it. Escape closes an open menu alone;
  * the editor, which kept the focus, would take the same key as leaving the block.
+ * A closed menu hears the key too while it fades out, and leaves it to the editor.
  */
-export function toolbarMenuClose(editor: Editor): {
+export function toolbarMenuClose(
+  editor: Editor,
+  open: boolean,
+): {
   onEscapeKeyDown: (e: KeyboardEvent) => void
   onCloseAutoFocus: (e: Event) => void
 } {
   return {
-    onEscapeKeyDown: (e) => e.stopPropagation(),
+    onEscapeKeyDown: (e) => {
+      if (open) e.stopPropagation()
+    },
     onCloseAutoFocus: (e) => {
       e.preventDefault()
       if (document.activeElement === document.body && !editor.isDestroyed) editor.view.focus()

@@ -136,6 +136,7 @@ describe('PageBrowser multi-select', () => {
     await user.click(selectCheckbox('P1'))
     const toolbar = await screen.findByRole('toolbar')
     expect(toolbar.compareDocumentPosition(screen.getByRole('grid'))).toBe(listFromToolbar)
+    expect(toolbar.closest('.sticky') !== null).toBe(onPhone)
   })
 
   it('shift-click selects a contiguous range', async () => {

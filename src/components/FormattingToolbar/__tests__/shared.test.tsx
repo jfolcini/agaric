@@ -280,7 +280,7 @@ describe('toolbarMenuClose', () => {
   it('gives the editor the focus a closed menu left nowhere, in place of Radix', () => {
     const { editor, focus } = makeEditor()
     const e = closeEvent()
-    toolbarMenuClose(editor).onCloseAutoFocus(e)
+    toolbarMenuClose(editor, false).onCloseAutoFocus(e)
     expect(e.defaultPrevented).toBe(true)
     expect(focus).toHaveBeenCalledTimes(1)
   })
@@ -290,27 +290,30 @@ describe('toolbarMenuClose', () => {
     render(<input aria-label="picker" />)
     screen.getByRole('textbox', { name: 'picker' }).focus()
     const e = closeEvent()
-    toolbarMenuClose(editor).onCloseAutoFocus(e)
+    toolbarMenuClose(editor, false).onCloseAutoFocus(e)
     expect(e.defaultPrevented).toBe(true)
     expect(focus).not.toHaveBeenCalled()
   })
 
   it('leaves an editor that went with the menu alone', () => {
     const { editor, focus } = makeEditor(true)
-    toolbarMenuClose(editor).onCloseAutoFocus(closeEvent())
+    toolbarMenuClose(editor, false).onCloseAutoFocus(closeEvent())
     expect(focus).not.toHaveBeenCalled()
   })
 
-  it('keeps Escape from the editor, and lets Radix close the menu on it', () => {
+  it.each([
+    ['an open menu keeps Escape from the editor', true, 0],
+    ['a menu fading out leaves it Escape', false, 1],
+  ])('%s, and Radix may still close on it', (_name, open, reached) => {
     const heard = vi.fn()
     const target = document.createElement('div')
     document.body.append(target)
-    target.addEventListener('keydown', toolbarMenuClose(makeEditor().editor).onEscapeKeyDown)
+    target.addEventListener('keydown', toolbarMenuClose(makeEditor().editor, open).onEscapeKeyDown)
     document.body.addEventListener('keydown', heard)
     try {
       // `true`: not default-prevented, which is what Radix reads before it closes.
       expect(fireEvent.keyDown(target, { key: 'Escape' })).toBe(true)
-      expect(heard).not.toHaveBeenCalled()
+      expect(heard).toHaveBeenCalledTimes(reached)
     } finally {
       document.body.removeEventListener('keydown', heard)
       target.remove()

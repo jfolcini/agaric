@@ -170,7 +170,7 @@ export function renderDateMenu({
         data-testid="toolbar-date-menu"
         // The rows act on the focused block through the editor's focus: keep it there.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        {...toolbarMenuClose(editor)}
+        {...toolbarMenuClose(editor, open)}
       >
         <div className="flex flex-col gap-0.5">{dateRows(dates, t, () => setOpen(false))}</div>
       </MenuPopoverContent>

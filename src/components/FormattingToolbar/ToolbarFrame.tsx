@@ -120,7 +120,7 @@ export function ToolbarFrame({
     id: overflowMenuId,
     'data-editor-portal': '',
     'data-testid': 'toolbar-overflow-menu',
-    ...toolbarMenuClose(editor),
+    ...toolbarMenuClose(editor, overflowPopoverOpen),
   }
   const overflowRows = (
     <div className="flex flex-col gap-0.5">

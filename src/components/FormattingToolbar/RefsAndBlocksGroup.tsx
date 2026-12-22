@@ -102,7 +102,7 @@ export function renderFormatButton({
         // type. This mirrors the selection bubble, which never steals focus
         // from the editor.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        {...toolbarMenuClose(editor)}
+        {...toolbarMenuClose(editor, open)}
       >
         {menu ?? <FormatMenu editor={editor} />}
       </PopoverContent>
@@ -191,7 +191,7 @@ export function renderTurnIntoButton({
         // Same guard as the Format popover: don't pull DOM focus out of the
         // editor on open.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        {...toolbarMenuClose(editor)}
+        {...toolbarMenuClose(editor, open)}
       >
         {menu ?? (
           <TurnIntoMenu
@@ -275,7 +275,7 @@ export function renderTableOpsButton({
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        {...toolbarMenuClose(editor)}
+        {...toolbarMenuClose(editor, open)}
       >
         <TableOpsSelector
           editor={editor}
@@ -354,7 +354,7 @@ export function renderTablePickerButton({
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        {...toolbarMenuClose(editor)}
+        {...toolbarMenuClose(editor, open)}
       >
         <TablePicker
           editor={editor}
