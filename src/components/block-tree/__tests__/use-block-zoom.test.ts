@@ -171,6 +171,26 @@ describe('useBlockZoom', () => {
     expect(result.current.zoomedVisible).toEqual(allBlocks)
   })
 
+  it('leaves the zoom when the zoomed block is gone, and reports it', () => {
+    const onZoomChange = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ list }: { list: FlatBlock[] }) => useBlockZoom(list, list, NO_COLLAPSE, onZoomChange),
+      { initialProps: { list: allBlocks } },
+    )
+    act(() => {
+      result.current.zoomIn('B')
+    })
+    expect(result.current.zoomedBlockId).toBe('B')
+
+    const without = allBlocks.filter((b) => b.id !== 'B' && b.id !== 'C')
+    rerender({ list: without })
+
+    expect(result.current.zoomedBlockId).toBeNull()
+    expect(onZoomChange).toHaveBeenLastCalledWith(null)
+    // Ctrl+A selects the page it shows again.
+    expect(result.current.selectAllIds).toEqual(without.map((b) => b.id))
+  })
+
   it('zoomOut does nothing when not zoomed', () => {
     const { result } = renderHook(() => useBlockZoom(allBlocks, allBlocks, NO_COLLAPSE))
 

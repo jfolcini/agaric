@@ -1,5 +1,5 @@
 {
-  "description": "#5160 S8 — the page's own properties, aliases and tags head its Edit as Markdown buffer as the export's YAML front matter, and `apply_page_source` writes what the front matter changed: a changed or new key is set, a key left out deleted, the alias list replaced and a tag added or removed; a line no property reads from, a value its definition refuses and an unclosed `---` refuse the save. The buffer is the text `get_page_buffer` gives (#5160 A), its front matter kept as text carrying no id. Covers only what the tauri mock models: text values and plain list items, which both stacks render byte for byte (the keys sorted, `drop` seeded after `stage` so the order is the render's). Each successful step's `baseSource` is the page's source after the step before it. Seed: S1 (Home) > S2 (alpha), tagged S3 (work), alias `Home base`, `stage: open` (a select of open/done) and `drop: me`; S4 is the tag `idea`; both tags sit under S5 (Tags), since a root seed block's `page_id` differs between the two seed loaders. Obsidian's singular `alias:` and `tag:` (#6033) name the alias list and the tags. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "description": "#5160 S8 — the page's own properties, aliases and tags head its Edit as Markdown buffer as the export's YAML front matter, and `apply_page_source` writes what the front matter changed: a changed or new key is set, a key left out deleted, the alias list replaced and a tag added or removed; a line no property reads from, a value its definition refuses and an unclosed `---` refuse the save. The buffer is the text `get_page_buffer` gives (#5160 A), its front matter kept as text carrying no id. Covers only what the tauri mock models: text values and plain list items, which both stacks render byte for byte (the keys sorted, `drop` seeded after `stage` so the order is the render's). Each successful step's `baseSource` is the page's source after the step before it. Seed: S1 (Home) > S2 (alpha), tagged S3 (work), alias `Home base`, `stage: open` (a select of open/done) and `drop: me`; S4 is the tag `idea`; both tags sit under S5 (Tags), since a root seed block's `page_id` differs between the two seed loaders. Obsidian's singular `alias:` and `tag:` (#6033) name the alias list and the tags. The last steps save stale buffers with `merge`: a property both sides changed takes the buffer's value, and one a side deleted keeps the page's. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [
       {
@@ -75,7 +75,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 15,
+      "count": 19,
       "ops": [
         {
           "key": "stage",
@@ -126,6 +126,21 @@
         },
         {
           "op_type": "add_tag"
+        },
+        {
+          "key": "owner",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "key": "owner",
+          "op_type": "set_property"
+        },
+        {
+          "key": "owner",
+          "op_type": "set_property"
         }
       ]
     },
@@ -134,13 +149,7 @@
       {
         "block_id": "B1",
         "key": "owner",
-        "value": "ann",
-        "value_type": "Text"
-      },
-      {
-        "block_id": "B1",
-        "key": "stage",
-        "value": "open",
+        "value": "dan",
         "value_type": "Text"
       }
     ]
@@ -193,6 +202,39 @@
       "error": null,
       "name": "singular_alias_and_tag_are_the_aliases_and_tags",
       "returns": ["apply_page_source#created=0#edited=0#deleted=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B1#changed_keys=[\"owner\"]"],
+      "name": "the_page_sets_owner_to_bob",
+      "returns": ["B1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B1#changed_keys=[\"stage\"]"],
+      "name": "the_page_deletes_stage",
+      "returns": ["delete_property"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_delete_and_a_change_keep_the_pages",
+      "returns": ["apply_page_source#created=0#edited=0#deleted=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B1#changed_keys=[\"owner\"]"],
+      "name": "the_page_sets_owner_to_cy",
+      "returns": ["B1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_property_changed_both_ways_takes_the_buffers",
+      "returns": ["apply_page_source#created=0#edited=0#deleted=0"]
     }
   ],
   "expected_queries": [
@@ -213,8 +255,7 @@
         "line#text=---",
         "line#text=aliases: [Atlas, HQ]",
         "line#text=tags: [work]",
-        "line#text=owner: ann",
-        "line#text=stage: open",
+        "line#text=owner: dan",
         "line#text=---",
         "line#text=",
         "B2#text=alpha, by line",
@@ -341,6 +382,65 @@
       "command": "apply_page_source",
       "comment": "#6033 — Obsidian's singular `alias:` and `tag:` are the alias list and the tags, not text properties: `Atlas` is added and `idea` swapped back for `work`.",
       "name": "singular_alias_and_tag_are_the_aliases_and_tags",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "key": "owner",
+        "value": {
+          "value_text": "bob"
+        }
+      },
+      "command": "set_property",
+      "name": "the_page_sets_owner_to_bob",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "key": "stage"
+      },
+      "command": "delete_property",
+      "name": "the_page_deletes_stage",
+      "via": "command"
+    },
+    {
+      "args": {
+        "baseSource": "---\naliases: [Atlas, HQ]\ntags: [work]\nowner: ann\nstage: open\n---\n\nalpha, by line ^000000000000000000000000S2\n",
+        "lineIds": [null, null, null, null, null, null, "000000000000000000000000S2", null],
+        "merge": true,
+        "pageId": "S1",
+        "source": "---\naliases: [Atlas, HQ]\ntags: [work]\nstage: done\n---\n\nalpha, by line\n"
+      },
+      "command": "apply_page_source",
+      "comment": "The buffer deletes `owner`, changed on the page, and changes `stage`, deleted there: `owner` stays as the page has it and `stage` stays deleted.",
+      "name": "a_delete_and_a_change_keep_the_pages",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "key": "owner",
+        "value": {
+          "value_text": "cy"
+        }
+      },
+      "command": "set_property",
+      "name": "the_page_sets_owner_to_cy",
+      "via": "command"
+    },
+    {
+      "args": {
+        "baseSource": "---\naliases: [Atlas, HQ]\ntags: [work]\nowner: bob\n---\n\nalpha, by line ^000000000000000000000000S2\n",
+        "lineIds": [null, null, null, null, null, null, "000000000000000000000000S2", null],
+        "merge": true,
+        "pageId": "S1",
+        "source": "---\naliases: [Atlas, HQ]\ntags: [work]\nowner: dan\n---\n\nalpha, by line\n"
+      },
+      "command": "apply_page_source",
+      "comment": "`owner` changed on both sides since `bob`: the buffer's value is saved.",
+      "name": "a_property_changed_both_ways_takes_the_buffers",
       "via": "command"
     }
   ],

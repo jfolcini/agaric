@@ -65,6 +65,7 @@ import {
   blockProperty,
   blockTaskState,
   blockTypeOf,
+  insertQuery,
   insertText,
   type SourceBlock,
   setBlockProperty,
@@ -234,7 +235,7 @@ export function PageSourceToolbar({
   const saveQuery = (expression: string): void => {
     const block = dialog?.block ?? null
     setDialog(null)
-    if (block !== null) run(setBlockText(block, `{{query ${expression}}}`))
+    if (block !== null) run(insertQuery(block, `{{query ${expression}}}`))
   }
 
   const renderItem = (

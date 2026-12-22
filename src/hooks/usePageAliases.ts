@@ -23,6 +23,7 @@ import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UsePageAliasesReturn {
   /** Current alias list (sorted in the order the user added them). */
@@ -112,6 +113,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
       const previous = aliases
       const next = [...aliases, alias]
       setAliases(next)
+      const recorded = holdUndo(pageId)
       commands
         .setPageAliases(pageId, next)
         .then(unwrap)
@@ -136,6 +138,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
           logger.error('PageHeader', 'Failed to update page aliases', { pageId }, err)
           notify.error(t('pageHeader.aliasUpdateFailed'))
         })
+        .finally(recorded)
     }
   }, [aliasInput, aliases, pageId, t])
 
@@ -144,6 +147,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
       const previous = aliases
       const next = aliases.filter((a) => a !== alias)
       setAliases(next)
+      const recorded = holdUndo(pageId)
       announce(t('announce.aliasRemoved'))
       commands
         .setPageAliases(pageId, next)
@@ -158,6 +162,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
           // this call's optimistic update is still the current state.
           setAliases((current) => (current === next ? previous : current))
         })
+        .finally(recorded)
     },
     [aliases, pageId, t],
   )

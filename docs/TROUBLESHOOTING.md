@@ -306,8 +306,9 @@ What was written after the backup was taken is not in it. With the
 [Markdown mirror](features/import-export.md#markdown-mirror-settings--data) on,
 its folder then holds newer notes than the vault, so the mirror pauses and
 changes no file until you choose the folder again in Settings › Data; that
-removes no file, writes over none, and reads none in until you say so. Then,
-by cause:
+removes no file, writes over none, and reads none in until you say so. A folder
+of notes opened in place is turned off and opened again instead, which imports
+it into a new space. Then, by cause:
 
 - **An older version:** install the version that last opened the vault, or a
   newer one. The vault was not changed; there is nothing to restore.

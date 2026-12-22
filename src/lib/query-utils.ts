@@ -127,3 +127,13 @@ export function parseQueryExpression(expr: string): {
   const explicitType = params['type'] as 'tag' | 'property' | 'backlinks' | undefined
   return { type: explicitType ?? 'unknown', params, propertyFilters, tagFilters }
 }
+
+/**
+ * Whether a query from the builder takes the place of a block's `text`: nothing,
+ * or a query. A block holding text keeps it, and the query goes into a new block
+ * below, after the block's children.
+ */
+export function takesBuiltQuery(text: string): boolean {
+  const held = text.trim()
+  return held === '' || (held.startsWith('{{query ') && held.endsWith('}}'))
+}

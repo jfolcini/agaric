@@ -14,6 +14,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { X } from 'lucide-react'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
@@ -35,7 +36,7 @@ export interface PropertyFieldProps {
   icon?: LucideIcon | undefined
   /** The property's name, shown as the row's label. */
   label: string
-  /** Current value for the input field (used as defaultValue). */
+  /** The stored value. A new one shows at once, except over text being typed. */
   value: string
   /** HTML input type (e.g. "date", "text"). Defaults to the browser default (text). */
   inputType?: string
@@ -43,7 +44,7 @@ export interface PropertyFieldProps {
   ariaLabel: string
   /** Optional stable selector applied as `data-testid` on the value input (for E2E specs). */
   testId?: string | undefined
-  /** Called with the new value when the input loses focus or Enter is pressed. */
+  /** Called with the changed value when the input loses focus or Enter is pressed. */
   onSave: (value: string) => void
   /** When provided, renders the X (remove) button. Omit or pass null/undefined to hide it. */
   onRemove?: (() => void) | null | undefined
@@ -51,6 +52,8 @@ export interface PropertyFieldProps {
   removeAriaLabel?: string
   /** The value doesn't fit its key's definition: the field carries a mark. */
   unfit?: boolean | undefined
+  /** Save an untouched field too: a draft row's caller drops it on an empty save. */
+  forceSaveOnBlur?: boolean | undefined
 }
 
 export function PropertyField({
@@ -65,8 +68,21 @@ export function PropertyField({
   onRemove,
   removeAriaLabel,
   unfit = false,
+  forceSaveOnBlur = false,
 }: PropertyFieldProps): React.ReactElement {
   const { t } = useTranslation()
+  const [draft, setDraft] = useState(value)
+  const [editing, setEditing] = useState(false)
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) {
+    setLastValue(value)
+    if (!editing) setDraft(value)
+  }
+  // Writing the untouched value back could overwrite a newer one that just synced in, be refused
+  // or rewritten to fit, or write a ref's title as text.
+  const save = (next: string): void => {
+    if (forceSaveOnBlur || next !== value) onSave(next)
+  }
   const isDate = inputType === 'date'
   const isRepeat = propKey === 'repeat'
 
@@ -79,7 +95,7 @@ export function PropertyField({
     handleChange: handleDateChange,
     handleBlur: handleDateBlur,
     handleFocus: handleDateFocus,
-  } = useDateInput({ initialValue: value, onSave: isDate ? onSave : undefined })
+  } = useDateInput({ initialValue: value, onSave: isDate ? save : undefined })
 
   const input = (
     <Input
@@ -87,10 +103,24 @@ export function PropertyField({
       type={isDate ? 'text' : inputType}
       aria-label={ariaLabel}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
-      {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { defaultValue: value })}
+      {...(isDate ? { value: dateValue, onFocus: handleDateFocus } : { value: draft })}
       placeholder={isDate ? t('property.datePlaceholder') : undefined}
-      onBlur={isDate ? handleDateBlur : (e) => onSave(e.target.value)}
-      onChange={isDate ? handleDateChange : undefined}
+      onBlur={
+        isDate
+          ? handleDateBlur
+          : () => {
+              setEditing(false)
+              save(draft)
+            }
+      }
+      onChange={
+        isDate
+          ? handleDateChange
+          : (e) => {
+              setEditing(true)
+              setDraft(e.target.value)
+            }
+      }
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
       }}

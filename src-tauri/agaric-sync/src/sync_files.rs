@@ -521,8 +521,10 @@ async fn maybe_link_local_blob(
 /// `content_hash` IFF the blob is registered AND its file is actually present
 /// on disk.
 ///
-/// Used by both the receiver's skip-transfer path and `find_missing_attachments`
-/// so a file whose bytes we already hold is never requested or re-received. The
+/// Used by the receiver's skip-transfer path and `find_missing_attachments`,
+/// so a file whose bytes we already hold is never requested or re-received,
+/// and by the local add and the boot blob backfill before they point a row at
+/// the mapped path. The
 /// on-disk presence check is essential: a blob row whose file vanished must NOT
 /// suppress a transfer, or the bytes would be lost.
 ///
@@ -535,7 +537,7 @@ async fn maybe_link_local_blob(
 /// denied) or a size mismatch we return `None`, so the caller classifies the
 /// row as missing and the correct bytes are re-fetched from a healthy peer.
 pub async fn local_blob_path_if_present(
-    pool: &SqlitePool,
+    executor: impl sqlx::SqliteExecutor<'_>,
     app_data_dir: &Path,
     content_hash: &str,
 ) -> Option<String> {
@@ -546,7 +548,7 @@ pub async fn local_blob_path_if_present(
         "SELECT on_disk_path, size_bytes FROM attachment_blobs WHERE content_hash = ?",
     )
     .bind(content_hash)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
     .ok()
     .flatten()?;
@@ -1757,44 +1759,38 @@ async fn link_row_to_local_blob(
 /// Cross-check the offer's `size_bytes` against the authoritative DB row, and
 /// return the row's size as the cap for the rest of the transfer.
 ///
-/// A mismatch is a sender bug (`u32` truncation, wrong file picked up), so
-/// reject the offer without writing anything and return `Err` so the daemon
-/// retries.
+/// `None` on a mismatch: the sender's copy is another length (truncated, a
+/// `u32` truncation, the wrong file picked up), and the caller skips the file.
 fn cross_check_offer_size(
     attachment_id: &str,
     size_bytes: u64,
     meta: &AttachmentReceiveMeta,
-) -> Result<u64, AppError> {
+) -> Option<u64> {
     let expected_size_u64 = u64::try_from(meta.size_bytes).unwrap_or(0);
     if size_bytes != expected_size_u64 {
         tracing::error!(
             attachment_id,
             expected_size = meta.size_bytes,
             offered_size = size_bytes,
-            "FileOffer size_bytes disagrees with attachments DB row, rejecting without ACK"
+            "FileOffer size_bytes disagrees with attachments DB row, skipping this file"
         );
-        return Err(AppError::InvalidOperation(format!(
-            "file_offer.size_mismatch: attachment {attachment_id} expected {} bytes, peer offered {size_bytes}",
-            meta.size_bytes
-        )));
+        return None;
     }
-    Ok(expected_size_u64)
+    Some(expected_size_u64)
 }
 
-/// Refuse an offer whose hash is not the one the attachment was added with.
+/// Is the offer's hash another one than the attachment was added with?
 ///
 /// The commit checks the bytes against the offer's own `blake3_hash`, which
 /// only proves the sender hashed what it sent. This ties them to the row: a
 /// sender whose copy changed since the add (a same-size corruption hashed
-/// fresh because its row had no hash yet) is refused before a byte is read or
-/// a blob is linked under the wrong hash. Same contract as the size check: no
-/// ACK, and `Err` ends the file phase so the next sync asks again, possibly
-/// of a peer holding the right bytes.
-fn refuse_offer_of_other_bytes(
+/// fresh because its row had no hash yet) is caught before a byte is stored or
+/// a blob is linked under the wrong hash, and the caller skips the file.
+fn offer_is_of_other_bytes(
     attachment_id: &str,
     offered_hash: &str,
     meta: &AttachmentReceiveMeta,
-) -> Result<(), AppError> {
+) -> bool {
     match meta.content_hash.as_deref() {
         Some(added) if added != offered_hash => {
             tracing::error!(
@@ -1802,35 +1798,47 @@ fn refuse_offer_of_other_bytes(
                 added_hash = added,
                 offered_hash,
                 "FileOffer hash disagrees with the hash the attachment was added with, \
-                 rejecting without ACK"
+                 skipping this file"
             );
-            Err(AppError::InvalidOperation(format!(
-                "file_offer.hash_mismatch: attachment {attachment_id} was added with \
-                 content hash {added}, peer offered {offered_hash}"
-            )))
+            true
         }
-        _ => Ok(()),
+        _ => false,
     }
 }
 
-/// Decline an offer for an attachment this device has no row for: drain the
-/// bytes, then ACK.
+/// Skip an offered file: drain its bytes, then ACK.
 ///
-/// The drain keeps the stream aligned with the sender's write position. Its cap
-/// is `size_bytes` itself, i.e. degenerate: there is no DB row here to bound the
-/// offer against — that is precisely why we are declining it. Sound because the
+/// The drain keeps the stream aligned with the sender's write position. The
 /// bytes are discarded rather than stored, so what needs bounding is memory, and
-/// `recv_bulk` bounds that with a fixed copy buffer regardless of `total_size`.
+/// `recv_bulk` bounds that with a fixed copy buffer regardless of `size_bytes`.
 ///
 /// ALWAYS ACK after draining the bytes. Without this the sender blocks on
 /// its receive for this offer's `FileReceived` until the 180s `RECV_TIMEOUT`,
 /// which then errors the whole file phase and loses the round's remaining files.
 /// The protocol has no skip/declined variant, so we send `FileReceived` for the
 /// offered `attachment_id`; the sender's ACK arm treats a matching id as
-/// "delivered" and moves on to the next file. We skipped writing the file locally
-/// on purpose (we don't have a row for it), but the *next* sync cycle re-derives
-/// missing attachments from the DB, so nothing is lost by ACKing a file we
-/// deliberately discarded.
+/// "delivered" and moves on to the next file. Nothing was written, and the
+/// *next* sync cycle re-derives missing attachments from the DB, so nothing is
+/// lost by ACKing a file we deliberately discarded.
+///
+/// What having no declined variant costs: a file refused for its size or hash
+/// is asked for, sent in full and discarded again on every sync with that
+/// peer, for as long as the peer's copy stays wrong. Ending the file phase
+/// instead would read nothing, but cost the files after this one every session.
+async fn skip_offer(
+    send: &mut SendStream,
+    recv: &mut RecvStream,
+    attachment_id: String,
+    size_bytes: u64,
+) -> Result<(), AppError> {
+    consume_binary_data(recv, size_bytes).await?;
+    send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await
+}
+
+/// Skip an offer for an attachment this device has no row for.
+///
+/// The drain's cap is `size_bytes` itself, i.e. degenerate: there is no DB row
+/// here to bound the offer against — that is precisely why we are declining it.
 async fn decline_unknown_offer(
     send: &mut SendStream,
     recv: &mut RecvStream,
@@ -1841,23 +1849,16 @@ async fn decline_unknown_offer(
         attachment_id,
         "received file offer for unknown attachment, skipping binary data"
     );
-    consume_binary_data(recv, size_bytes).await?;
-    send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await?;
-    Ok(())
+    skip_offer(send, recv, attachment_id, size_bytes).await
 }
 
-/// Same no-ACK stall as the unknown-attachment path. We failed to open the
-/// temp writer (e.g. a create_dir_all/permission error), but the sender has
-/// already shipped (or is about to ship) the bytes and is waiting on
-/// `FileReceived`. Drain the offered bytes to keep the stream aligned, then ACK
-/// so the sender unblocks and the round's remaining files still transfer instead
-/// of erroring on the 180s `RECV_TIMEOUT`. We did NOT write the file, so the next
-/// sync cycle re-requests it (it's still missing on disk) — no data is lost by
-/// ACKing here.
+/// Skip an offer whose temp writer failed to open (e.g. a
+/// create_dir_all/permission error): the sender has already shipped (or is
+/// about to ship) the bytes and is waiting on `FileReceived`.
 ///
-/// Unlike the other two drain sites this one *does* have the DB row's size, and
-/// the offer's `size_bytes` was just proven equal to `expected_size_u64` by the
-/// cross-check — so the cap is the authoritative one either way.
+/// Here the drain's cap is the authoritative one: the offer's `size_bytes` was
+/// just proven equal to `expected_size_u64`, the DB row's size, by the
+/// cross-check.
 async fn decline_offer_after_writer_error(
     send: &mut SendStream,
     recv: &mut RecvStream,
@@ -1870,9 +1871,7 @@ async fn decline_offer_after_writer_error(
         error = %error,
         "failed to open temp attachment writer, skipping this file"
     );
-    consume_binary_data(recv, expected_size_u64).await?;
-    send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await?;
-    Ok(())
+    skip_offer(send, recv, attachment_id, expected_size_u64).await
 }
 
 /// Copy one offered file's bytes into its temp writer, ticking per copy buffer.
@@ -1929,6 +1928,25 @@ async fn stream_offer_to_writer(
     Ok(())
 }
 
+/// Count one stored file and tick the progress sink.
+fn tally_received_file(
+    stats: &mut FileTransferStats,
+    size_bytes: u64,
+    progress: Option<(&FileTransferProgress<'_>, u64, u64)>,
+) {
+    stats.files_received += 1;
+    stats.bytes_received += size_bytes;
+    if let Some((p, files_total, bytes_total)) = progress {
+        p.emit(
+            "receiving",
+            stats.files_received as u64,
+            files_total,
+            stats.bytes_received,
+            bytes_total,
+        );
+    }
+}
+
 /// The `SyncMessage::FileOffer` fields as received:
 /// `(attachment_id, size_bytes, blake3_hash, content_hash)`.
 type OfferedFile = (String, u64, String, Option<String>);
@@ -1949,8 +1967,10 @@ async fn receive_offered_file(
 ) -> Result<(), AppError> {
     let (attachment_id, size_bytes, blake3_hash, content_hash) = offer;
     let meta = get_attachment_receive_meta(pool, &attachment_id).await?;
-    if let Some(meta) = &meta {
-        refuse_offer_of_other_bytes(&attachment_id, &blake3_hash, meta)?;
+    if let Some(meta) = &meta
+        && offer_is_of_other_bytes(&attachment_id, &blake3_hash, meta)
+    {
+        return skip_offer(send, recv, attachment_id, size_bytes).await;
     }
     // `content_hash` falls back to `blake3_hash` so an old peer's offer (no
     // `content_hash`) still benefits.
@@ -1971,7 +1991,9 @@ async fn receive_offered_file(
         return decline_unknown_offer(send, recv, attachment_id, size_bytes).await;
     };
 
-    let expected_size_u64 = cross_check_offer_size(&attachment_id, size_bytes, &meta)?;
+    let Some(expected_size_u64) = cross_check_offer_size(&attachment_id, size_bytes, &meta) else {
+        return skip_offer(send, recv, attachment_id, size_bytes).await;
+    };
 
     // Stream the offered bytes straight to a temp
     // file under `app_data_dir`, hashing in-place via
@@ -2009,15 +2031,17 @@ async fn receive_offered_file(
     // and compared to the offer's `blake3_hash`. On match
     // the temp is renamed atomically; on mismatch the
     // temp is unlinked and `commit` returns
-    // `AppError::InvalidOperation("hash_mismatch: …")`.
+    // `AppError::InvalidOperation("hash_mismatch: …")`. The file is skipped
+    // as `skip_offer` skips one; its bytes are already off the stream,
+    // so only the ACK is owed.
     if let Err(e) = writer.commit(&blake3_hash).await {
         tracing::error!(
             attachment_id,
             expected_hash = blake3_hash,
             error = %e,
-            "attachment commit failed; temp unlinked, no ACK"
+            "attachment commit failed; temp unlinked, skipping this file"
         );
-        return Err(e);
+        return send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await;
     }
 
     // Register the freshly-verified bytes in the
@@ -2039,19 +2063,8 @@ async fn receive_offered_file(
     )
     .await;
 
-    stats.files_received += 1;
-    stats.bytes_received += size_bytes;
-    if let Some((p, files_total, bytes_total)) = progress {
-        p.emit(
-            "receiving",
-            stats.files_received as u64,
-            files_total,
-            stats.bytes_received,
-            bytes_total,
-        );
-    }
+    tally_received_file(stats, size_bytes, progress);
 
-    // Only after successful write + hash verify do we ACK.
     send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await?;
     Ok(())
 }
@@ -2085,12 +2098,11 @@ pub async fn request_and_receive_files(
 
     // Receive files until FileTransferComplete
     //
-    // A `FileReceived` ACK is sent ONLY after the file has been
-    // hash-verified AND written to disk. Any failure on the offer (size
-    // disagreement with the DB row, hash mismatch, write failure)
-    // returns `Err` so the connection is closed and the daemon retries
-    // on the next sync cycle. Stats counters reflect actual receiver
-    // outcomes, never optimistic ACKs.
+    // A `FileReceived` ACK means "move on to the next file", not "stored":
+    // an offer this device refuses (size or hash disagreeing with the DB row,
+    // bytes failing the offered hash) is ACKed too, and stays missing for the
+    // next sync cycle to ask again. Stats counters reflect actual receiver
+    // outcomes, never ACKs.
     loop {
         // Check cancel before reading the next FileOffer. Granularity
         // is per-file (not per-buffer) because the inner copy loop
@@ -2554,7 +2566,7 @@ mod reap_window_tests {
     #[test]
     fn reap_window_is_twenty_receive_timeouts() {
         assert_eq!(
-            agaric_engine::materializer::TRANSFER_TEMP_REAP_AFTER,
+            agaric_engine::materializer::UNREFERENCED_REAP_AFTER,
             crate::transport::RECV_TIMEOUT * 20
         );
     }
