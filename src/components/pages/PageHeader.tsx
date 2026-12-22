@@ -54,6 +54,7 @@ import { showPageInGraph } from '@/stores/show-page-in-graph'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface PageHeaderProps {
   pageId: string
@@ -509,6 +510,7 @@ export function PageHeader({
       // switches spaces while `editBlock` is in flight. See
       // `@/stores/page-rename`.
       const spaceId = useSpaceStore.getState().currentSpaceId
+      const recorded = holdUndo(pageId)
       try {
         // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
         const resp = unwrap(await commands.editBlock(pageId, newTitle, null))
@@ -528,6 +530,8 @@ export function PageHeader({
         notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
         setEditableTitle(title)
         if (titleRef.current) titleRef.current.textContent = title
+      } finally {
+        recorded()
       }
     },
     [title, pageId, t],

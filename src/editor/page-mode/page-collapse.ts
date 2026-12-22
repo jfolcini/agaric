@@ -29,7 +29,7 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
 import {
   loadCollapsedIds,
@@ -242,6 +242,16 @@ export function toggleFold(id: string): Command {
     }
     return true
   }
+}
+
+/** Expand block `id` if it is a heading: its section holds what comes in below it. */
+export function unfoldHeading(
+  { state, dispatch }: Pick<EditorView, 'state' | 'dispatch'>,
+  id: string,
+): void {
+  const index = blockIndex(state.doc, id)
+  if (index === null || headingLevelOf(state.doc.child(index)) === null) return
+  dispatch(state.tr.setMeta(pageCollapseKey, [id]))
 }
 
 function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {

@@ -167,6 +167,16 @@ async function openRestoreDialog() {
   return dialog
 }
 
+/**
+ * Click a button that restarts the app, which can exit before the driver
+ * answers the click and end the session with it.
+ */
+async function clickToRestart(button: { click: () => Promise<void> }): Promise<void> {
+  await button.click().catch((err: unknown) => {
+    if (!String(err).includes('invalid session id')) throw err
+  })
+}
+
 /** The id of the Personal space. */
 async function personalSpaceId(): Promise<string> {
   const spaces = await invoke<Array<{ id: string; name: string }>>('list_spaces')
@@ -222,7 +232,7 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     const dialog = await openRestoreDialog()
     const confirm = dialog.$('button=Restore and restart')
     await confirm.waitForClickable({ timeout: ACTION_TIMEOUT })
-    await confirm.click()
+    await clickToRestart(confirm)
 
     const marker = path.join(vault, 'notes.db.restore-pending')
     await browser.waitUntil(
@@ -299,7 +309,7 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     await expectAbsent('[role="option"]', 'the closed list of days')
     const confirm = dialog.$('button=Restore and restart')
     await confirm.waitForClickable({ timeout: ACTION_TIMEOUT })
-    await confirm.click()
+    await clickToRestart(confirm)
 
     await browser.waitUntil(
       () => Promise.resolve(!existsSync(marker) && keptVaults(vault).length > keptBefore.length),
@@ -367,10 +377,7 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
 
     const restartNow = $('[data-sonner-toast]').$('button=Restart now')
     await restartNow.waitForClickable({ timeout: ACTION_TIMEOUT })
-    // The app can exit before the driver answers the click, ending the session.
-    await restartNow.click().catch((err: unknown) => {
-      if (!String(err).includes('invalid session id')) throw err
-    })
+    await clickToRestart(restartNow)
     // Only a start moves the delta: its boot replay fails it and quarantines it again.
     await browser.waitUntil(() => Promise.resolve(quarantinedIn(notes) === 1), {
       timeout: SELF_RESTART_TIMEOUT,

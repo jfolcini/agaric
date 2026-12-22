@@ -28,6 +28,7 @@ import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
+import { undoHolds } from '@/stores/undo-holds'
 
 export type { OpRef, UndoResult }
 
@@ -319,7 +320,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
   >()
 
   /**
-   * Run a page's undo or redo once the one pressed before it settles.
+   * Run a page's undo or redo once the one pressed before it, and the page's
+   * `undoHolds`, settle.
    * - Undo and redo share one queue, in press order: each run reads the stacks
    *   the previous one left, so N presses take N steps.
    * - A press still queued when its page is cleared (left) is dropped. The
@@ -342,8 +344,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       }
       return run()
     }
+    const inFlight = [...(queue.tail ? [queue.tail] : []), ...undoHolds(pageId)]
     // With nothing in flight, run at once, as `optimisticWrite` (`page-blocks-optimistic.ts`) does.
-    const next = queue.tail ? queue.tail.then(runUnlessLeft, runUnlessLeft) : run()
+    const next = inFlight.length > 0 ? Promise.allSettled(inFlight).then(runUnlessLeft) : run()
     queue.tail = next
     historyQueues.set(pageId, queue)
     const forget = () => {
@@ -802,10 +805,10 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
 /**
  * The page's latest undo entry, compared by identity; `undefined` while an
- * undo is reverting it, because that entry is on its way out and a toast's
- * Undo on it would queue behind that undo and take the step below it.
+ * undo is reverting it or a write that shows is about to push another
+ * (`undoHolds`): a toast's Undo on it would queue behind either and take a different step.
  */
 export function latestUndoEntry(pageId: string): UndoStackEntry | undefined {
   const top = useUndoStore.getState().pages.get(pageId)?.undoStack[0]
-  return undoInProgressEntry.get(pageId) === top ? undefined : top
+  return undoInProgressEntry.get(pageId) === top || undoHolds(pageId).length > 0 ? undefined : top
 }

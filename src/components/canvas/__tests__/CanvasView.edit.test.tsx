@@ -89,6 +89,17 @@ function tap(el: Element): void {
   fireEvent.pointerUp(el, { ...finger, buttons: 0, clientX: 300, clientY: 200 })
 }
 
+/** Two taps on `el` at one time, however long the first takes to render. */
+function doubleTap(el: Element): void {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  try {
+    tap(el)
+    tap(el)
+  } finally {
+    now.mockRestore()
+  }
+}
+
 /** Let the answers given so far, and a press's deferred swap, land. */
 const landed = () =>
   act(async () => {
@@ -242,13 +253,7 @@ describe('CanvasView card editor: opening', () => {
         fireEvent.doubleClick(el, { clientX: 300, clientY: 200 })
       },
     ],
-    [
-      'a finger’s double tap',
-      (el: Element) => {
-        tap(el)
-        tap(el)
-      },
-    ],
+    ['a finger’s double tap', doubleTap],
   ])('%s on a card’s text puts the caret where it landed', async (_how, open) => {
     const { alpha } = await openBoard()
     const walker = document.createTreeWalker(cardOf(alpha), NodeFilter.SHOW_TEXT)

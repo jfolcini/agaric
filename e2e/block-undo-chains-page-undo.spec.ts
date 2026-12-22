@@ -11,6 +11,7 @@ import {
   replaceEditorText,
   saveBlock,
   selectEditorRange,
+  settleBackend,
   test,
   waitForBoot,
   waitForStableBlockRows,
@@ -66,6 +67,30 @@ async function insertOutsideHistory(page: Page): Promise<void> {
     view.dispatch(view.state.tr.insertText('unsaved ', 1).setMeta('addToHistory', false))
   })
 }
+
+interface HeldAnswerWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __answerHeld?: () => void
+}
+
+/** `command` writes at once, and answers only on `answerHeld`. */
+async function holdAnswer(page: Page, command: string): Promise<void> {
+  await page.evaluate((held) => {
+    const w = window as unknown as HeldAnswerWindow
+    const { invoke } = w.__TAURI_INTERNALS__
+    const answered = new Promise<void>((resolve) => {
+      w.__answerHeld = resolve
+    })
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+      const answer = await invoke(cmd, args, opts)
+      if (cmd === held) await answered
+      return answer
+    }
+  }, command)
+}
+
+const answerHeld = (page: Page) =>
+  page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
 
 test.describe('Ctrl+Z in a block with no editor history runs the page undo @editor', () => {
   test.beforeEach(async ({ page }) => {
@@ -150,15 +175,40 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expect(editor(page)).toBeFocused()
   })
 
+  test('pressed before a Backspace merge has answered, it takes the merge back and a redo repeats it', async ({
+    page,
+  }) => {
+    const before = await rows(page).count()
+    await focusBlockById(page, GS_3)
+    await selectEditorRange(page, 0, 0)
+    await holdAnswer(page, 'merge_blocks')
+    await page.keyboard.press('Backspace')
+    await expect(rows(page)).toHaveCount(before - 1)
+
+    await page.keyboard.press('Control+z')
+    // An undo that did not wait lands first, and the merge's entry then clears its redo.
+    await settleBackend(page)
+    await answerHeld(page)
+    await expect(rows(page)).toHaveCount(before)
+    await expectEditing(page, GS_2)
+
+    await page.keyboard.press('Control+Shift+z')
+    await expect(rows(page)).toHaveCount(before - 1)
+  })
+
   test('after /h2, the heading and the text typed before it are undone', async ({ page }) => {
     await focusBlockById(page, GS_3)
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
+    await holdAnswer(page, 'edit_block')
     await runSlashCommand(page, 'h2', 'Heading 2 — Medium heading')
     await expect.poll(() => stored(page, GS_3)).toMatch(/^## .* typed\s*$/)
     const heading = await stored(page, GS_3)
 
+    // Stored, but its command has not answered yet.
     await page.keyboard.press('Control+z')
+    await settleBackend(page)
+    await answerHeld(page)
     await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
     await expect(editor(page)).toHaveText(GS_3_TEXT)
     await expectEditing(page, GS_3)
