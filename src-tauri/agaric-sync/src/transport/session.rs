@@ -117,7 +117,7 @@ struct FirstReply<M> {
 }
 
 /// [`send_sync_message`] for the first frame of the answering device's reply
-/// ([`FirstReply`]).
+/// (`FirstReply`).
 ///
 /// # Errors
 /// As [`send_sync_message`].
@@ -332,7 +332,7 @@ pub async fn recv_sync_message(recv: &mut RecvStream) -> Result<SyncMessage, App
 }
 
 /// [`recv_sync_message`] for the first frame of the answering device's reply,
-/// with what it said of how it admitted this device ([`FirstReply`]).
+/// with what it said of how it admitted this device (`FirstReply`).
 ///
 /// # Errors
 /// As [`recv_sync_message`].
