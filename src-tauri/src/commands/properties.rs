@@ -12,6 +12,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::{ActiveBlockId, BlockId};
 use agaric_engine::loro::shared::LoroState;
+use agaric_engine::recurrence::next_occurrences;
 use agaric_store::backlink;
 use agaric_store::op::{PropertyDefState, SetPropertyDefPayload};
 use agaric_store::pagination;
@@ -19,6 +20,7 @@ use agaric_store::pagination::ActiveBlockRow;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_sync::sync_events::{EVENT_PROPERTY_CHANGED, PropertyChangedEvent};
 
+use super::blocks::crud::{DeleteInTx, delete_block_in_tx, remove_deleted_fts};
 use super::property_unfit::PropertyUnfitCounts;
 use super::sanitize_internal_error;
 use super::*;
@@ -142,6 +144,7 @@ pub async fn set_property_reporting_inner(
     let mut tx = CommandTx::begin_immediate(pool, "set_property").await?;
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
+    let mut deletes = Vec::new();
     // Boxed: inlined, it makes the `set_property` wrapper's future trip
     // `clippy::large_futures`.
     let block = Box::pin(set_property_inner_in_tx(
@@ -156,9 +159,11 @@ pub async fn set_property_reporting_inner(
         value_ref,
         value_bool,
         caller_context,
+        &mut deletes,
     ))
     .await?;
     tx.commit_and_dispatch(materializer).await?;
+    remove_deleted_fts(pool, &deletes).await;
     Ok(block)
 }
 
@@ -221,7 +226,8 @@ pub(crate) async fn set_property_list_in_tx(
 }
 
 /// [`set_property_inner`] inside the caller's rollback-armed transaction
-/// (MCP `batch`).
+/// (MCP `batch`). The occurrence a cancelled repeating task takes with it goes
+/// on `deletes`, for the post-commit FTS removal.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn set_property_inner_in_tx(
     tx: &mut CommandTx,
@@ -235,6 +241,7 @@ pub(crate) async fn set_property_inner_in_tx(
     value_ref: Option<String>,
     value_bool: Option<bool>,
     caller_context: Option<&str>,
+    deletes: &mut Vec<DeleteInTx>,
 ) -> Result<TodoStateSet, AppError> {
     // When a caller_context is supplied, enforce the
     // exactly-one-value invariant here so the error message can name
@@ -279,15 +286,14 @@ pub(crate) async fn set_property_inner_in_tx(
             ));
         }
         let prior = prior_task_state_in_tx(tx, block_id.as_str()).await?;
-        return set_todo_state_in_tx(
-            tx,
-            loro,
-            device_id,
-            block_id.into_string(),
-            &prior,
-            value_text,
-        )
-        .await;
+        let ends = prior.is_cancelled_by(value_text.as_deref());
+        let id = block_id.into_string();
+        let set = set_todo_state_in_tx(tx, loro, device_id, id.clone(), &prior, value_text, false)
+            .await?;
+        if ends {
+            deletes.extend(end_series_in_tx(tx, loro, device_id, &[id]).await?);
+        }
+        return Ok(set);
     }
     // Validate the `repeat` recurrence grammar HERE, at the user's
     // point of entry, so a malformed rule fails where it was typed.
@@ -362,6 +368,37 @@ pub(crate) struct PriorTaskState {
     todo_state: Option<String>,
     has_created_at: bool,
     has_completed_at: bool,
+}
+
+impl PriorTaskState {
+    /// Whether writing `state` moves the block into CANCELLED.
+    pub(crate) fn is_cancelled_by(&self, state: Option<&str>) -> bool {
+        state == Some("CANCELLED") && self.todo_state.as_deref() != state
+    }
+}
+
+/// End the series of each repeating task of `cancelled`, which a write just
+/// moved into CANCELLED: the open occurrence made from it goes to the Trash.
+/// Every writer of that edge runs it once its other writes are done, so none of
+/// them meets a block that has gone; the caller gives what it returns to
+/// [`remove_deleted_fts`] after the commit.
+pub(crate) async fn end_series_in_tx(
+    tx: &mut CommandTx,
+    loro: &agaric_engine::loro::shared::LoroState,
+    device_id: &str,
+    cancelled: &[String],
+) -> Result<Vec<DeleteInTx>, AppError> {
+    let mut deletes: Vec<DeleteInTx> = Vec::new();
+    for next in next_occurrences(tx, cancelled).await? {
+        // One nested in another went with it.
+        let gone = deletes
+            .iter()
+            .any(|d| d.effects.deleted_cohort.contains(&next.id));
+        if next.open && !gone {
+            deletes.push(delete_block_in_tx(tx, loro, device_id, next.id).await?);
+        }
+    }
+    Ok(deletes)
 }
 
 /// One block's [`PriorTaskState`], read on the caller's transaction by
@@ -502,7 +539,7 @@ pub(crate) async fn write_todo_timestamp_transitions_in_tx(
     Ok(())
 }
 
-/// Set the todo state on a block (TODO / DOING / DONE or clear).
+/// Set the todo state on a block (TODO / DOING / DONE / CANCELLED or clear).
 ///
 /// Validates the value and delegates to [`set_property_in_tx`] with the
 /// reserved `"todo_state"` key.  Also auto-populates `created_at` and
@@ -528,14 +565,15 @@ pub async fn set_todo_state_inner(
     block_id: ActiveBlockId,
     state: Option<String>,
 ) -> Result<ActiveBlockRow, AppError> {
-    let set = set_todo_state_reporting_inner(pool, device_id, materializer, block_id, state);
+    let set = set_todo_state_reporting_inner(pool, device_id, materializer, block_id, state, false);
     Ok(ActiveBlockRow::from_block_row_unchecked(
         Box::pin(set).await?.block,
     ))
 }
 
 /// [`set_todo_state_inner`], answering also whether a completed repeat made
-/// no next occurrence for want of a date ([`TodoStateSet`]).
+/// no next occurrence for want of a date ([`TodoStateSet`]). Cancelling a
+/// repeating task ends its series, unless the user asked to `skip_occurrence`.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn set_todo_state_reporting_inner(
     pool: &SqlitePool,
@@ -543,6 +581,7 @@ pub async fn set_todo_state_reporting_inner(
     materializer: &Materializer,
     block_id: ActiveBlockId,
     state: Option<String>,
+    skip_occurrence: bool,
 ) -> Result<TodoStateSet, AppError> {
     // Open one IMMEDIATE tx covering every write below — the
     // state change, the `created_at`/`completed_at` timestamp writes,
@@ -558,17 +597,26 @@ pub async fn set_todo_state_reporting_inner(
     // NotFound if the block is missing, so the redundant existence guard is
     // dropped.
     let prior = prior_task_state_in_tx(&mut tx, block_id.as_str()).await?;
+    let ends = !skip_occurrence && prior.is_cancelled_by(state.as_deref());
+    let loro = materializer.loro_state();
     let result = set_todo_state_in_tx(
         &mut tx,
-        materializer.loro_state(),
+        loro,
         device_id,
         block_id.into_string(),
         &prior,
         state,
+        skip_occurrence,
     )
     .await?;
+    let deletes = if ends {
+        end_series_in_tx(&mut tx, loro, device_id, &[result.block.id.to_string()]).await?
+    } else {
+        Vec::new()
+    };
 
     tx.commit_and_dispatch(materializer).await?;
+    remove_deleted_fts(pool, &deletes).await;
 
     Ok(result)
 }
@@ -576,7 +624,8 @@ pub async fn set_todo_state_reporting_inner(
 /// [`set_todo_state_inner`]'s writes on the caller's transaction, for a block
 /// whose task state before them was `prior`: the state, its stamps and,
 /// on the edge into DONE, the next occurrence, or none when the repeat has no
-/// date to shift ([`TodoStateSet::repeat_needs_date`]). Shared with the page
+/// date to shift ([`TodoStateSet::repeat_needs_date`]). `skip_occurrence`
+/// makes it on the edge into CANCELLED too, unless the task has one. Shared with the page
 /// source save, so a checkbox typed there does what a click does.
 ///
 /// # Errors
@@ -591,6 +640,7 @@ pub(crate) async fn set_todo_state_in_tx(
     block_id: String,
     prior: &PriorTaskState,
     state: Option<String>,
+    skip_occurrence: bool,
 ) -> Result<TodoStateSet, AppError> {
     // `set_property_in_tx` checks the state against the built-in options.
     if let Some(ref s) = state
@@ -626,11 +676,22 @@ pub(crate) async fn set_todo_state_in_tx(
     )
     .await?;
 
-    // Recurrence: when transitioning to DONE, delegate to recurrence
-    // module — using the in-tx form so the sibling creation rolls back
-    // alongside the state change if anything below fails.
+    // Recurrence: when transitioning to DONE, or past a cancelled occurrence,
+    // delegate to the recurrence module — using the in-tx form so the sibling
+    // creation rolls back alongside the state change if anything below fails.
+    let advances = match new_state.as_deref() {
+        Some("DONE") => true,
+        // One already completed made its next occurrence then, whatever date that
+        // one has now; one completed in a batch did not.
+        Some("CANCELLED") if skip_occurrence => {
+            let task = std::slice::from_ref(&block_id);
+            prior.todo_state.as_deref() != Some("DONE")
+                || next_occurrences(tx, task).await?.is_empty()
+        }
+        _ => false,
+    };
     let mut repeat_needs_date = false;
-    if new_state.as_deref() == Some("DONE") && prior.todo_state.as_deref() != Some("DONE") {
+    if advances && prior.todo_state != new_state {
         let outcome =
             crate::recurrence::handle_recurrence_in_tx(tx, loro, device_id, &block_id).await?;
         repeat_needs_date = outcome == agaric_engine::recurrence::RecurrenceOutcome::NeedsDate;
@@ -641,8 +702,8 @@ pub(crate) async fn set_todo_state_in_tx(
     })
 }
 
-/// Probe a batch's target blocks for a `repeat` property and `warn!` if any
-/// carry one, because none of the batch paths run the per-block recurrence
+/// Probe a batch's target blocks for a `repeat` property, answer the ids that
+/// carry one and `warn!` if any do, because none of the batch paths run the per-block recurrence
 /// advance the single-row `set_todo_state_inner` performs.
 ///
 /// Shared by [`set_todo_state_batch_inner`] and
@@ -680,7 +741,7 @@ async fn warn_if_batch_skips_recurrence(
     conn: &mut sqlx::SqliteConnection,
     command: &'static str,
     block_ids: &[BlockId],
-) -> Result<(), AppError> {
+) -> Result<Vec<String>, AppError> {
     // AGENTS.md invariant #8 — `BlockId` normalises to
     // canonical uppercase on construction, so the serialized ids match the
     // byte-exact ULIDs on disk regardless of the casing the caller supplied
@@ -706,7 +767,7 @@ async fn warn_if_batch_skips_recurrence(
             repeat_carriers.len(),
         );
     }
-    Ok(())
+    Ok(repeat_carriers)
 }
 
 /// The caller-shape rejections [`set_todo_state_batch_inner`] makes before it
@@ -820,7 +881,6 @@ pub(crate) async fn resolve_prior_task_states_batch(
 /// next-occurrence sibling fall through to the single-row path;
 /// `warn_if_batch_skips_recurrence` logs when a `repeat` carrier rides
 /// in a batch that sets a state.
-#[instrument(skip(pool, device_id, materializer, block_ids), err(level = "info"))]
 pub async fn set_todo_state_batch_inner(
     pool: &SqlitePool,
     device_id: &str,
@@ -828,6 +888,20 @@ pub async fn set_todo_state_batch_inner(
     block_ids: Vec<BlockId>,
     state: Option<String>,
 ) -> Result<i64, AppError> {
+    let set = set_todo_state_batch_reporting_inner(pool, device_id, materializer, block_ids, state);
+    Ok(set.await?.updated)
+}
+
+/// [`set_todo_state_batch_inner`], answering also how many repeating tasks it
+/// completed without a next occurrence ([`TodoStateBatch`]).
+#[instrument(skip(pool, device_id, materializer, block_ids), err(level = "info"))]
+pub async fn set_todo_state_batch_reporting_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    block_ids: Vec<BlockId>,
+    state: Option<String>,
+) -> Result<TodoStateBatch, AppError> {
     validate_todo_state_batch_input(&block_ids, state.as_deref())?;
 
     // One IMMEDIATE tx covers every per-block write (op_log + blocks
@@ -845,9 +919,11 @@ pub async fn set_todo_state_batch_inner(
     // instead of nothing.
     // A clear rolls nothing forward on the single-row path either (#6156:
     // page mode clears tasks through this batch).
-    if state.is_some() {
-        warn_if_batch_skips_recurrence(&mut tx, "set_todo_state_batch_inner", &block_ids).await?;
-    }
+    let repeating = if state.is_some() {
+        warn_if_batch_skips_recurrence(&mut tx, "set_todo_state_batch_inner", &block_ids).await?
+    } else {
+        Vec::new()
+    };
 
     // One membership query for the whole batch, carrying each
     // survivor's prior lifecycle state. See
@@ -855,6 +931,7 @@ pub async fn set_todo_state_batch_inner(
     let alive = resolve_prior_task_states_batch(&mut tx, &block_ids).await?;
 
     let mut updated: i64 = 0;
+    let mut cancelled = Vec::new();
     for block_id in block_ids {
         let Some(prior) = alive.get(block_id.as_str()).cloned() else {
             continue;
@@ -892,12 +969,28 @@ pub async fn set_todo_state_batch_inner(
             state.as_deref(),
         )
         .await?;
+        if prior.is_cancelled_by(state.as_deref()) {
+            cancelled.push(block_id);
+        }
         updated += 1;
     }
+    let deletes =
+        end_series_in_tx(&mut tx, materializer.loro_state(), device_id, &cancelled).await?;
 
     tx.commit_and_dispatch(materializer).await?;
+    remove_deleted_fts(pool, &deletes).await;
 
-    Ok(updated)
+    let completes = |id: &&String| {
+        state.as_deref() == Some("DONE")
+            && alive
+                .get(*id)
+                .is_some_and(|prior| prior.todo_state.as_deref() != Some("DONE"))
+    };
+    let repeats_skipped = repeating.iter().filter(completes).count();
+    Ok(TodoStateBatch {
+        updated,
+        repeats_skipped: i64::try_from(repeats_skipped).unwrap_or(i64::MAX),
+    })
 }
 
 /// The pre-transaction caller-shape rejections [`set_property_batch_inner`]
@@ -1060,6 +1153,7 @@ pub async fn set_property_batch_inner(
     let alive = resolve_prior_task_states_batch(&mut tx, &block_ids).await?;
 
     let mut updated: i64 = 0;
+    let mut cancelled = Vec::new();
     for block_id in block_ids {
         let Some(prior) = alive.get(block_id.as_str()).cloned() else {
             continue;
@@ -1098,11 +1192,17 @@ pub async fn set_property_batch_inner(
                 value.as_deref(),
             )
             .await?;
+            if prior.is_cancelled_by(value.as_deref()) {
+                cancelled.push(block_id);
+            }
         }
         updated += 1;
     }
+    let deletes =
+        end_series_in_tx(&mut tx, materializer.loro_state(), device_id, &cancelled).await?;
 
     tx.commit_and_dispatch(materializer).await?;
+    remove_deleted_fts(pool, &deletes).await;
 
     Ok(updated)
 }
@@ -2613,6 +2713,7 @@ pub async fn set_todo_state<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     state: Option<String>,
+    skip_occurrence: Option<bool>,
 ) -> Result<WithOps<TodoStateSet>, AppError> {
     // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
@@ -2625,6 +2726,7 @@ pub async fn set_todo_state<R: tauri::Runtime>(
             ctx.materializer(),
             active_id,
             state,
+            skip_occurrence.unwrap_or(false),
         ))
         .await
     })
@@ -2657,7 +2759,7 @@ pub async fn set_todo_state_batch<R: tauri::Runtime>(
 ) -> Result<WithOps<TodoStateBatch>, AppError> {
     let events = property_changed_events(block_ids.clone(), &["todo_state".to_owned()]);
     let set = capture_op_refs(async {
-        set_todo_state_batch_inner(
+        set_todo_state_batch_reporting_inner(
             ctx.pool(),
             ctx.device_id(),
             ctx.materializer(),
@@ -2665,7 +2767,6 @@ pub async fn set_todo_state_batch<R: tauri::Runtime>(
             state,
         )
         .await
-        .map(|updated| TodoStateBatch { updated })
     })
     .await
     .map_err(sanitize_internal_error)?;

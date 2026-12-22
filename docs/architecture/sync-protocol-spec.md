@@ -166,6 +166,32 @@ proof it stored when it armed/confirmed the pairing; the peer's
 handshake-authenticated `EndpointId` is bound to the row only after the session
 settles a device id.
 
+`admitted_by_proof: Option<bool>` is the responder's answer to it. It is not a
+field of a message: the responder adds the key to the JSON object of the
+**first frame of its reply**, whichever message that is (`LoroSyncChunked`,
+`OpLogBatch`, `SyncComplete`, `ResetRequired`), and to no later frame
+(`transport::session::send_first_reply`). `true` says it admitted the caller by
+the passphrase proof: an unpaired key whose proof matched, or a key it already
+holds whose caller offered the proof of the window open on the responder
+(one side removed the other and the two are pairing again). `false` says it
+admitted the caller on a key it already holds and nothing else.
+
+The initiator reads it before it dispatches that frame
+(`SyncOrchestrator::accept_admission`):
+
+| Answer | Initiator has no row for the peer | Initiator lists the peer |
+|---|---|---|
+| `true` | binds the key, closes its pairing window | syncs, closes its pairing window |
+| `false` | ends the session with nothing merged or sent; no row, no failure booked, window left open | syncs, binds the key if the row had none; window left open |
+| absent | binds the key, closes its pairing window | syncs; a bind closes the window |
+
+The `false` column is a device the user removed here that still lists this one:
+it must not be paired again by a window opened for another device. A responder
+that predates the key omits it and an initiator that predates it ignores it
+(frames are decoded without `deny_unknown_fields`), so a pair with one
+not-yet-updated device behaves as the last row, which is what every pair did
+before the key existed.
+
 The handshake proves only *which key* dialled — anyone can generate a
 keypair — so without the proof the pairing window would admit, and bind,
 whichever endpoint happened to connect during it.
@@ -805,7 +831,7 @@ Side A (puller)                            Side B (pusher)
    ◄──────────────────────────────────────────┤
    │      <size_bytes of raw stream bytes>     │  send_bulk, streamed off disk
    ◄──────────────────────────────────────────┤  hash verified as it arrives
-   │ FileReceived { attachment_id }            │  ACK only after write + hash OK
+   │ FileReceived { attachment_id }            │  ACK: file stored, or skipped
    ├──────────────────────────────────────────►
    │                 ...                       │
    │      FileTransferComplete                 │  sentinel: no more files
@@ -817,9 +843,9 @@ Mechanics:
 
 - `FileOffer` carries `size_bytes` and the `blake3_hash` ahead of the bytes.
   The receiver cross-checks `size_bytes` against its own attachments DB row
-  and rejects (without ACK) on disagreement, and verifies the running
+  and skips the file on disagreement, and verifies the running
   `blake3` hash as it streams chunks to a `<final>.tmp-<random>` file before
-  the atomic rename. The optional `content_hash` (#1993) mirrors
+  the atomic rename; bytes that fail it are skipped too. The optional `content_hash` (#1993) mirrors
   `blake3_hash` so a future receiver can reason about content-addressing
   independently of the transfer hash; the actual skip-transfer decision is
   taken receiver-side in `find_missing_attachments` — a file whose hash
@@ -829,12 +855,16 @@ Mechanics:
   `find_missing_attachments` link bytes the device already holds under
   another attachment instead of requesting them, and it is what an offer is
   held to: a `blake3_hash` that differs from the row's hash is refused before
-  any byte is read or a blob is linked (`file_offer.hash_mismatch`, no ACK;
-  the file phase ends and the next sync asks again). A row with no hash accepts the offer's own hash.
+  any byte is stored or a blob is linked, and the file is skipped. A row with no hash accepts the offer's own hash.
 - Binary data rides the same QUIC stream as the JSON control messages, copied
   through one `BULK_COPY_BYTES` (5 MB) buffer. A zero-length file sends **no bytes at all**.
-- `FileReceived` is sent only after the file has been written and its hash
-  verified.
+- `FileReceived` tells the sender to move on to the next file. It follows a
+  file that was written and hash-verified, and equally one the receiver
+  skipped (no row for it, a size or hash it refuses, a temp file that could
+  not be opened or committed): the offered bytes are drained and nothing is
+  stored. A skipped file is still missing, so the next sync requests it again,
+  and the files after it in the round transfer meanwhile. An error while the
+  bytes themselves are being read or written still ends the file phase.
 - `FileTransferComplete` concludes one half; a side with nothing to offer
   still sends it (and an empty `FileRequest` means "I need nothing").
 - The `cancel` flag is checked between files so a large transfer can be

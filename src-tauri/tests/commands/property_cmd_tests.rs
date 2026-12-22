@@ -5299,6 +5299,7 @@ async fn set_todo_state_done_with_repeat_but_no_dates_makes_no_sibling() {
         &mat,
         resp.id.as_str().into(),
         Some("DONE".into()),
+        false,
     )
     .await
     .unwrap();

@@ -629,7 +629,7 @@ pub(crate) async fn pending_count(pool: &SqlitePool) -> Result<i64, AppError> {
 /// Whether an op that exhausted its apply retries is still parked here. Such
 /// an op is in the op log and in no engine, so boot must not take the saved
 /// engine rows to hold every local op.
-pub async fn has_parked_apply_ops(pool: &SqlitePool) -> Result<bool, AppError> {
+pub async fn has_parked_apply_ops(pool: impl sqlx::SqliteExecutor<'_>) -> Result<bool, AppError> {
     let parked = sqlx::query_scalar!(
         r#"SELECT EXISTS(
                SELECT 1 FROM materializer_retry_queue

@@ -27,6 +27,7 @@ use agaric_engine::import::parse_document_outline;
 use super::store::{self, Adoption, PageState, Shadow, StateDir};
 use super::{MirrorState, paths, splice};
 use crate::commands::pages::{get_page_file_inner, list_all_pages_in_space_inner};
+use crate::db::begin_immediate_logged;
 
 /// A file of the folder and the page it was imported as.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
@@ -136,9 +137,15 @@ pub async fn adopt(
         space_id: space_id.to_ascii_uppercase(),
         left_alone: plan.left_alone,
     };
-    store::set_read_back(pool, read_back).await?;
-    store::set_adoption(pool, Some(&adoption)).await?;
-    store::set_folder(pool, Some(&key)).await?;
+    // Together: with the adoption alone, the next folder chosen would be
+    // mirrored as this one space's.
+    // allow-raw-tx: settings only, no op and no derived table.
+    let mut tx = begin_immediate_logged(pool, "adopt_mirror_folder").await?;
+    store::set_read_back(&mut **tx, read_back).await?;
+    store::set_adoption(&mut **tx, Some(&adoption)).await?;
+    store::set_folder(&mut **tx, Some(&key)).await?;
+    store::clear_restored(&mut **tx).await?;
+    tx.commit().await?;
     mirror.reload();
     Ok(())
 }

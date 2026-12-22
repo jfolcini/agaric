@@ -22,6 +22,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { unwrap } from '@/lib/app-error'
 import { commands, type TagCacheRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
@@ -69,6 +70,10 @@ export function TagSearchList({
     search.schedule(query.trim())
   }, [query, search])
 
+  // The rows answer the last search; the typed text can already rule some out.
+  const typedPrefix = foldForSearch(query.trim())
+  const matching = rows.filter((tag) => foldForSearch(tag.name).startsWith(typedPrefix))
+
   return (
     <Command shouldFilter={false} label={t('search.searchTags')}>
       <CommandInput
@@ -76,6 +81,8 @@ export function TagSearchList({
         onValueChange={(value) => {
           setQuery(value)
           setLoading(true)
+          // An answer to the older text no longer settles the list.
+          latestRequest.current++
         }}
         placeholder={t('search.searchTags')}
         aria-label={t('search.searchTags')}
@@ -83,13 +90,15 @@ export function TagSearchList({
         autoFocus
       />
       <CommandList aria-busy={loading}>
-        {rows.length === 0 && loading && (
+        {matching.length === 0 && loading && (
           <div className="p-2">
             <Spinner className="mx-auto text-muted-foreground" />
           </div>
         )}
-        {rows.length === 0 && !loading && <CommandEmpty>{t('search.noTagsFound')}</CommandEmpty>}
-        {rows.map((tag) => {
+        {matching.length === 0 && !loading && (
+          <CommandEmpty>{t('search.noTagsFound')}</CommandEmpty>
+        )}
+        {matching.map((tag) => {
           const selected = isSelected?.(tag) ?? false
           return (
             <CommandItem

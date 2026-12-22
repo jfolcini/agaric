@@ -562,7 +562,8 @@ export function PdfViewerDialog({
     : 'sm:max-w-[min(64rem,calc(100%-2rem))] h-[90vh] max-h-[90vh]'
 
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    // Not while saving: closing destroys the document `saveDocument()` is writing out.
+    <Root open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <Content className={contentClassName}>
         <Header>
           <Title className="pr-6">

@@ -6,9 +6,9 @@
     <title>Agaric UI review</title>
     <meta name="claude:viewport-fit-sides" content="cover" />
     <style>
-      /* Written by scripts/ui-review.mjs: one card per shot, grouped by scene, a
-   set switcher and a status filter; a card opens the shot full size with its
-   before, after and diff. */
+      /* Written by scripts/ui-review.mjs: one card per shot, grouped by scene, with
+   every set it was taken in side by side; a set opens the shot full size with
+   its before, after and diff. */
       :root {
         --bg: oklch(0.985 0.004 70);
         --surface: oklch(0.955 0.006 70);
@@ -67,9 +67,10 @@
         padding-block: 24px 64px;
       }
       .wrap {
-        max-width: 1280px;
+        max-width: 1640px;
         margin: 0 auto;
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 20px;
       }
       h1 {
@@ -98,7 +99,22 @@
       .row {
         display: flex;
         flex-wrap: wrap;
+        gap: 6px 18px;
+      }
+      .group {
+        display: flex;
+        flex-wrap: wrap;
         gap: 6px;
+      }
+      .bar input {
+        font: 14px/1 var(--font);
+        color: var(--fg);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px 11px;
+        min-height: 34px;
+        width: min(260px, 100%);
       }
       .bar button {
         font: 500 13px/1 var(--font);
@@ -120,12 +136,15 @@
         opacity: 0.7;
         margin-left: 6px;
       }
-      button:focus-visible {
+      button:focus-visible,
+      input:focus-visible {
         outline: 3px solid var(--accent);
         outline-offset: 2px;
       }
       section {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        margin-bottom: 28px;
         gap: 10px;
       }
       h2 {
@@ -135,52 +154,66 @@
         gap: 8px;
         align-items: baseline;
       }
+      h3 {
+        margin: 0;
+        font: 600 13px/1.4 var(--mono);
+        overflow-wrap: anywhere;
+      }
       h2 small {
         font: 12px var(--mono);
         color: var(--muted);
       }
       .grid {
-        display: grid;
-        gap: 14px;
-        grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
-      }
-      .grid.phone {
-        --cell: 170px;
-      }
-      .grid.desktop {
-        --cell: 300px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px 18px;
+        align-items: start;
       }
       .card {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 6px;
+        max-width: 100%;
+      }
+      .cells {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .cell {
+        display: grid;
+        gap: 4px;
+        align-content: start;
+        width: var(--cell);
+        max-width: 100%;
         padding: 0;
         border: 0;
         background: none;
         color: inherit;
         text-align: left;
         cursor: zoom-in;
-        min-width: 0;
       }
-      .card.both {
-        grid-column: span 2;
+      .cell.phone {
+        --cell: 170px;
+      }
+      .cell.desktop {
+        --cell: 350px;
+      }
+      .cell.pair {
+        width: calc(var(--cell) * 2);
       }
       .thumbs {
         display: grid;
         gap: 6px;
-        grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
       }
-      .thumbs figure {
-        margin: 0;
-        display: grid;
-        gap: 2px;
-      }
-      .thumbs figcaption {
-        font: 11px var(--mono);
-        color: var(--muted);
-      }
+      /* A crop is shown no larger than it is, and a tall window only down to here. */
       .thumbs img {
-        width: 100%;
-        height: auto;
+        max-width: 100%;
+        max-height: 420px;
+        object-fit: cover;
+        object-position: top left;
         display: block;
         border: 1px solid var(--line);
         border-radius: 6px;
@@ -193,9 +226,6 @@
         font: 12px/1.35 var(--mono);
         color: var(--muted);
         min-width: 0;
-      }
-      .label span:first-child {
-        overflow-wrap: anywhere;
       }
       .badge {
         font: 600 11px/1 var(--font);
@@ -308,14 +338,18 @@
     </style>
   </head>
   <body>
-    <div class="wrap">
+    <div class="wrap" id="page">
       <header>
         <h1>Agaric UI review</h1>
         <div class="summary" id="summary"></div>
       </header>
       <div class="bar">
-        <div class="row" id="sets" aria-label="Profile and theme"></div>
-        <div class="row" id="statuses" aria-label="Status"></div>
+        <div class="row">
+          <input type="search" id="search" placeholder="Find a shot" aria-label="Find a shot" />
+          <span class="group" id="profiles" role="group" aria-label="Profile"></span>
+          <span class="group" id="looks" role="group" aria-label="Theme"></span>
+        </div>
+        <div class="group" id="statuses" role="group" aria-label="Status"></div>
       </div>
       <main id="main"></main>
     </div>
@@ -324,7 +358,11 @@
         <button type="button" id="prev" aria-label="Previous shot">←</button>
         <button type="button" id="next" aria-label="Next shot">→</button>
         <span class="title" id="vtitle"></span>
-        <span class="row" id="modes"></span>
+        <span class="group" id="modes" role="group" aria-label="Shot shown"></span>
+        <span class="group">
+          <button type="button" id="look" title="T">Other theme</button>
+          <button type="button" id="profile" title="P">Other profile</button>
+        </span>
         <button type="button" id="close">Close</button>
       </div>
       <div class="vnote" id="vnote"></div>
@@ -332,7 +370,6 @@
     </div>
     <script>
       const DATA = __UI_REVIEW_DATA__
-      const SCENES = ['views', 'shell', 'editor', 'editing', 'states', 'first-run']
       const STATUS_LABEL = {
         changed: 'Changed',
         new: 'New',
@@ -347,22 +384,29 @@
         ['after', 'After', 'a'],
         ['diff', 'Diff', 'd'],
       ]
-      const sets = [...new Set(DATA.entries.map((e) => e.set))].sort((a, b) =>
-        a.startsWith('phone') === b.startsWith('phone')
-          ? a.localeCompare(b)
-          : a.startsWith('phone')
-            ? -1
-            : 1,
-      )
+      for (const e of DATA.entries) {
+        const [profile, ...look] = e.set.split('-')
+        Object.assign(e, { profile, look: look.join('-'), row: `${e.scene}/${e.name}` })
+      }
+      const values = (key, first) =>
+        [...new Set(DATA.entries.map((e) => e[key]))].sort((a, b) =>
+          a === first ? -1 : b === first ? 1 : a.localeCompare(b),
+        )
+      const profiles = values('profile', 'desktop')
+      const looks = values('look', 'light')
       const statuses = DATA.hasBase
         ? ['all', 'changed', 'new', 'gone', 'failed', 'same']
         : ['all', 'failed']
+      const changed = new Set(
+        DATA.entries.filter((e) => e.status === 'changed').map((e) => e.profile),
+      )
       const state = {
-        set: sets[0],
-        status:
-          DATA.hasBase && DATA.entries.some((e) => e.status === 'changed') ? 'changed' : 'all',
-        list: [],
-        index: 0,
+        search: '',
+        profile: changed.has(profiles[0]) || !changed.size ? profiles[0] : [...changed][0],
+        look: 'both',
+        status: changed.size ? 'changed' : 'all',
+        rows: [],
+        entry: null,
         mode: 'side',
       }
       const $ = (id) => document.getElementById(id)
@@ -371,12 +415,15 @@
         n.append(...kids)
         return n
       }
-      const pct = (r) =>
-        r === null ? '' : r === 1 ? 'size changed' : `${(r * 100).toFixed(r < 0.001 ? 3 : 2)}%`
+      const pct = (r) => `${(r * 100).toFixed(r < 0.001 ? 3 : 2)}%`
+      const title = (word) => word[0].toUpperCase() + word.slice(1)
 
       function summary() {
         const n = (s) => DATA.entries.filter((e) => e.status === s).length
-        const parts = [`${DATA.entries.length} shots`, `${sets.length} profile × theme sets`]
+        const parts = [
+          `${DATA.entries.length} shots`,
+          `${values('set').length} profile × theme sets`,
+        ]
         if (DATA.hasBase)
           parts.push(
             `${n('changed')} changed`,
@@ -388,160 +435,186 @@
         $('summary').replaceChildren(...parts.map((p) => el('span', { textContent: p })))
       }
 
+      function group(id, key, options) {
+        $(id).replaceChildren(
+          ...options.map(([value, text, count]) => {
+            const b = el('button', { type: 'button', textContent: text })
+            if (count !== undefined)
+              b.append(el('span', { className: 'n', textContent: String(count) }))
+            b.setAttribute('aria-pressed', String(value === state[key]))
+            b.onclick = () => {
+              state[key] = value
+              render()
+            }
+            return b
+          }),
+        )
+      }
+
       function buttons() {
-        $('sets').replaceChildren(
-          ...sets.map((s) => {
-            const b = el(
-              'button',
-              { type: 'button', textContent: s.replace('-', ' · ') },
-              el('span', { className: 'n', textContent: String(visible(s).length) }),
-            )
-            b.setAttribute('aria-pressed', String(s === state.set))
-            b.onclick = () => {
-              state.set = s
-              render()
-            }
-            return b
-          }),
-        )
-        $('statuses').replaceChildren(
-          ...statuses.map((s) => {
-            const count = DATA.entries.filter(
-              (e) => e.set === state.set && (s === 'all' || e.status === s),
-            ).length
-            const b = el(
-              'button',
-              { type: 'button', textContent: s === 'all' ? 'All' : STATUS_LABEL[s] },
-              el('span', { className: 'n', textContent: String(count) }),
-            )
-            b.setAttribute('aria-pressed', String(s === state.status))
-            b.onclick = () => {
-              state.status = s
-              render()
-            }
-            return b
-          }),
+        const both = (list) => [...list.map((v) => [v, title(v)]), ['both', 'Both']]
+        group('profiles', 'profile', both(profiles))
+        group('looks', 'look', both(looks))
+        const listed = DATA.entries.filter(inSets)
+        group(
+          'statuses',
+          'status',
+          statuses.map((s) =>
+            s === 'all'
+              ? [s, 'All', listed.length]
+              : [s, STATUS_LABEL[s], listed.filter((e) => e.status === s).length],
+          ),
         )
       }
 
-      function visible(set) {
-        const list = DATA.entries.filter(
-          (e) => e.set === set && (state.status === 'all' || e.status === state.status),
-        )
+      const hasStatus = (e) => state.status === 'all' || e.status === state.status
+      const inSets = (e) =>
+        (state.profile === 'both' || e.profile === state.profile) &&
+        (state.look === 'both' || e.look === state.look) &&
+        e.row.includes(state.search.trim().toLowerCase())
+
+      /** The shots listed, each with its entry in every set shown: `{ scene, name, entries }`. */
+      function visibleRows() {
+        const byRow = Map.groupBy(DATA.entries.filter(inSets), (e) => e.row)
+        const order = (e) => profiles.indexOf(e.profile) * looks.length + looks.indexOf(e.look)
+        const rows = [...byRow.values()]
+          .filter((es) => es.some(hasStatus))
+          .map((es) => es.toSorted((a, b) => order(a) - order(b)))
         // Changed shots: the biggest change first.
-        return state.status === 'changed' ? list.toSorted((a, b) => b.ratio - a.ratio) : list
+        const most = (es) => Math.max(...es.map((e) => e.ratio ?? 0))
+        return state.status === 'changed' ? rows.toSorted((a, b) => most(b) - most(a)) : rows
       }
 
-      function thumb(src, caption) {
-        return el(
-          'figure',
-          {},
-          el('img', { src, alt: caption, loading: 'lazy' }),
-          el('figcaption', { textContent: caption }),
+      const thumb = (e, kind) =>
+        el('img', { src: e.img[kind], alt: `${e.name}, ${e.set}, ${kind}`, loading: 'lazy' })
+
+      function cell(e) {
+        const kinds = ['before', 'after'].filter((kind) => e.img[kind])
+        const pair = kinds.length === 2
+        const label = el('span', {
+          className: 'label',
+          textContent: `${e.profile} · ${e.look}${pair ? ' · before → after' : ''}`,
+        })
+        if (e.status !== 'same' && e.status !== 'shot')
+          label.append(
+            el('span', {
+              className: `badge ${e.status}`,
+              textContent: e.status === 'changed' ? pct(e.ratio) : STATUS_LABEL[e.status],
+            }),
+          )
+        const cell = el(
+          'button',
+          {
+            type: 'button',
+            className: `cell ${e.profile}${pair ? ' pair' : ''}`,
+          },
+          el('span', { className: 'thumbs' }, ...kinds.map((kind) => thumb(e, kind))),
+          label,
         )
+        if (e.note || e.where)
+          cell.append(
+            el('span', {
+              className: `change${e.note ? '' : ' where'}`,
+              textContent: e.note ?? e.where,
+            }),
+          )
+        if (e.failed)
+          cell.append(el('span', { className: 'note', textContent: e.failed.split('\n')[0] }))
+        cell.onclick = () => open(e, cell)
+        return cell
       }
 
       function render() {
         buttons()
-        state.list = visible(state.set)
-        const kind = state.set.startsWith('phone') ? 'phone' : 'desktop'
-        const main = $('main')
-        main.replaceChildren()
-        if (!state.list.length) {
-          main.append(el('p', { className: 'empty', textContent: 'No shots here.' }))
-          return
-        }
-        const scenes = [...new Set(state.list.map((e) => e.scene))].sort(
-          (a, b) => SCENES.indexOf(a) - SCENES.indexOf(b),
-        )
-        for (const scene of scenes) {
-          const grid = el('div', { className: `grid ${kind}` })
-          for (const entry of state.list.filter((e) => e.scene === scene)) {
-            const i = state.list.indexOf(entry)
-            const both = entry.img.before && entry.img.after
-            const figs = both
-              ? [thumb(entry.img.before, 'before'), thumb(entry.img.after, 'after')]
-              : [thumb(entry.img.after ?? entry.img.before, entry.img.after ? 'after' : 'before')]
-            const thumbs = el(
-              'div',
-              { className: 'thumbs' },
-              ...(entry.img.after || entry.img.before ? figs : []),
-            )
-            thumbs.style.setProperty('--cols', both ? '2' : '1')
-            const label = el('div', { className: 'label' }, el('span', { textContent: entry.name }))
-            if (entry.status !== 'same' && entry.status !== 'shot') {
-              label.append(
-                el('span', {
-                  className: `badge ${entry.status}`,
-                  textContent:
-                    entry.status === 'changed' ? pct(entry.ratio) : STATUS_LABEL[entry.status],
-                }),
-              )
-            }
-            const card = el(
-              'button',
-              { type: 'button', className: `card${both ? ' both' : ''}` },
-              thumbs,
-              label,
-            )
-            if (entry.note || entry.where)
-              card.append(
-                el('div', {
-                  className: `change${entry.note ? '' : ' where'}`,
-                  textContent: entry.note ?? entry.where,
-                }),
-              )
-            if (entry.failed)
-              card.append(
-                el('div', { className: 'note', textContent: entry.failed.split('\n')[0] }),
-              )
-            card.onclick = () => open(i, card)
-            grid.append(card)
-          }
-          main.append(
+        state.rows = visibleRows()
+        const scenes = Map.groupBy(state.rows, (es) => es[0].scene)
+        $('main').replaceChildren(
+          ...[...scenes].map(([scene, rows]) =>
             el(
               'section',
               {},
+              el('h2', { textContent: scene }, el('small', { textContent: String(rows.length) })),
               el(
-                'h2',
-                { textContent: scene },
-                el('small', { textContent: String(grid.children.length) }),
+                'div',
+                { className: 'grid' },
+                ...rows.map((es) =>
+                  el(
+                    'div',
+                    { className: 'card' },
+                    el('h3', { textContent: es[0].name }),
+                    el('div', { className: 'cells' }, ...es.map(cell)),
+                  ),
+                ),
               ),
-              grid,
             ),
-          )
-        }
+          ),
+        )
+        if (!state.rows.length)
+          $('main').append(el('p', { className: 'empty', textContent: 'No shots here.' }))
       }
 
       let opener = null
-      function open(i, from) {
+      function open(entry, from) {
         opener = from
-        state.index = i
+        state.entry = entry
         $('viewer').hidden = false
+        $('page').inert = true
         show()
         $('close').focus()
       }
       function close() {
         $('viewer').hidden = true
+        $('page').inert = false
+        history.replaceState(null, '', location.pathname + location.search)
         opener?.focus()
       }
+      /** The same shot in the next set along `key` (`look` or `profile`) that has it. */
+      function other(key) {
+        const { entry } = state
+        const rest = key === 'look' ? 'profile' : 'look'
+        const order = key === 'look' ? looks : profiles
+        const turns = order.length
+        const from = order.indexOf(entry[key])
+        for (let i = 1; i < turns; i++) {
+          const value = order[(from + i) % turns]
+          const found = DATA.entries.find(
+            (e) => e.row === entry.row && e[key] === value && e[rest] === entry[rest],
+          )
+          if (found) return found
+        }
+        return null
+      }
+      function turn(key) {
+        state.entry = other(key) ?? state.entry
+        show()
+      }
       function show() {
-        const e = state.list[state.index]
+        const e = state.entry
+        history.replaceState(null, '', `#${e.set}/${e.row}`)
+        $('look').disabled = !other('look')
+        $('profile').disabled = !other('profile')
         const has = {
           side: Boolean(e.img.before && e.img.after),
           before: Boolean(e.img.before),
           after: Boolean(e.img.after),
           diff: Boolean(e.img.diff || (e.img.before && e.img.after)),
         }
-        if (state.mode === 'diff' && !e.img.diff && has.diff) {
+        // What this shot lacks is not what the next one shows: `state.mode` stays.
+        const mode = has[state.mode]
+          ? state.mode
+          : has.side
+            ? 'side'
+            : has.after
+              ? 'after'
+              : 'before'
+        if (mode === 'diff' && !e.img.diff) {
           drawDiff(e).then(show, (err) => {
             $('vnote').textContent = `No diff: ${err}`
           })
           return
         }
-        if (!has[state.mode]) state.mode = has.side ? 'side' : has.after ? 'after' : 'before'
         $('vtitle').textContent =
-          `${state.index + 1} / ${state.list.length} · ${e.set} · ${e.scene} · ${e.name}${e.ratio > 0 ? ` · ${pct(e.ratio)} changed` : ''}`
+          `${position() + 1} / ${state.rows.length} · ${e.set} · ${e.scene} · ${e.name}${e.ratio > 0 ? ` · ${pct(e.ratio)} changed` : ''}`
         $('vnote').textContent = [
           e.note ?? e.where,
           e.failed && `Failed: ${e.failed}`,
@@ -557,7 +630,7 @@
               disabled: !has[id],
               title: key.toUpperCase(),
             })
-            b.setAttribute('aria-pressed', String(id === state.mode))
+            b.setAttribute('aria-pressed', String(id === mode))
             b.onclick = () => {
               state.mode = id
               show()
@@ -573,10 +646,10 @@
             el('figcaption', { textContent: kind }),
           )
         $('stage').replaceChildren(
-          ...(state.mode === 'side'
+          ...(mode === 'side'
             ? [figure('before'), figure('after')]
-            : e.img[state.mode]
-              ? [figure(state.mode)]
+            : e.img[mode]
+              ? [figure(mode)]
               : []),
         )
       }
@@ -593,21 +666,23 @@
           })
         const [a, b] = await Promise.all([load(e.img.before), load(e.img.after)])
         const canvas = Object.assign(document.createElement('canvas'), {
-          width: b.naturalWidth,
-          height: b.naturalHeight,
+          width: Math.max(a.naturalWidth, b.naturalWidth),
+          height: Math.max(a.naturalHeight, b.naturalHeight),
         })
         const ctx = canvas.getContext('2d', { willReadFrequently: true })
         ctx.drawImage(a, 0, 0)
         const pa = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
         ctx.drawImage(b, 0, 0)
         const frame = ctx.getImageData(0, 0, canvas.width, canvas.height)
         const pb = frame.data
-        // Higher than the generator's 24: these are lossy WebP copies.
+        // Higher than the generator's 3: these are lossy WebP copies.
         for (let i = 0; i < pb.length; i += 4) {
           const delta = Math.max(
             Math.abs(pa[i] - pb[i]),
             Math.abs(pa[i + 1] - pb[i + 1]),
             Math.abs(pa[i + 2] - pb[i + 2]),
+            Math.abs(pa[i + 3] - pb[i + 3]),
           )
           if (delta > 40) pb.set([230, 30, 40, 255], i)
           else {
@@ -618,28 +693,58 @@
         ctx.putImageData(frame, 0, 0)
         e.img.diff = canvas.toDataURL('image/png')
       }
+      const position = () => state.rows.findIndex((es) => es[0].row === state.entry.row)
       function step(d) {
-        state.index = (state.index + d + state.list.length) % state.list.length
+        const { rows, entry } = state
+        const [first] = rows[(position() + d + rows.length) % rows.length]
+        // The set in view, which `t` or `p` can have taken past the profile and theme
+        // picked, else the first that has the status picked.
+        const listed = DATA.entries.filter((e) => e.row === first.row && hasStatus(e))
+        state.entry =
+          listed.find((e) => e.set === entry.set) ?? listed.find(inSets) ?? listed[0] ?? first
         show()
       }
+      /** Opens the shot the address names, `#desktop-light/views/graph`, clearing filters that hide it. */
+      function openAddress() {
+        const key = decodeURIComponent(location.hash.slice(1))
+        const entry = DATA.entries.find((e) => `${e.set}/${e.row}` === key)
+        if (!entry) return
+        if (!state.rows.some((es) => es.includes(entry))) {
+          Object.assign(state, { search: '', profile: entry.profile, look: 'both', status: 'all' })
+          $('search').value = ''
+          render()
+        }
+        open(entry, null)
+      }
+      $('search').oninput = (ev) => {
+        state.search = ev.target.value
+        render()
+      }
+      $('look').onclick = () => turn('look')
+      $('profile').onclick = () => turn('profile')
       $('prev').onclick = () => step(-1)
       $('next').onclick = () => step(1)
       $('close').onclick = close
       document.addEventListener('keydown', (ev) => {
-        if ($('viewer').hidden) return
+        if ($('viewer').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return
+        const key = ev.key.toLowerCase()
         if (ev.key === 'Escape') close()
         else if (ev.key === 'ArrowLeft') step(-1)
         else if (ev.key === 'ArrowRight') step(1)
+        else if (key === 't') turn('look')
+        else if (key === 'p') turn('profile')
         else {
-          const mode = MODES.find(([, , key]) => key === ev.key.toLowerCase())
+          const mode = MODES.find(([, , letter]) => letter === key)
           if (mode) {
             state.mode = mode[0]
             show()
           }
         }
       })
+      window.addEventListener('hashchange', openAddress)
       summary()
       render()
+      openAddress()
     </script>
   </body>
 </html>

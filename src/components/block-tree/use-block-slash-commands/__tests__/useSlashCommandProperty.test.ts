@@ -14,6 +14,7 @@ import {
   stubInvoke,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandProperty } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -94,6 +95,7 @@ describe('useSlashCommandProperty — TODO state', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: 'TODO',
+      skipOccurrence: false,
     })
     expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
     expect(pageStore.getState().blocks[0]?.todo_state).toBe('TODO')
@@ -106,8 +108,39 @@ describe('useSlashCommandProperty — TODO state', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', {
       blockId: 'BLOCK_1',
       state: id.toUpperCase(),
+      skipOccurrence: false,
     })
   })
+
+  it.each([
+    ['skip_occurrence', 'CANCELLED', 1],
+    [null, 'TODO', 0],
+  ] as const)(
+    '/cancelled on a repeating task answered %s leaves it %s',
+    async (answer, state, writes) => {
+      stubPropertySlashInvoke({
+        get_property: ({ key }) =>
+          key === 'repeat' ? makePropertyRow({ key: 'repeat', value_text: 'weekly' }) : null,
+        get_block: () => makeBlockRow({ id: 'BLOCK_1', todo_state: 'TODO' }),
+      })
+      const onNewAction = vi.fn()
+      useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+      const { result } = renderHook(() => useSlashCommandProperty())
+      const { ctx, pageStore } = makeSyntheticCtx()
+      pageStore.setState({ load: vi.fn(async () => {}) })
+      await result.current.exact['todo']?.(ctx, { id: 'todo', label: 'TODO' })
+      onNewAction.mockClear()
+
+      const cancelled = result.current.exact['cancelled']?.(ctx, { id: 'cancelled', label: 'X' })
+      await answerRepeatCancel(answer)
+      await cancelled
+
+      expect(pageStore.getState().blocks[0]?.todo_state).toBe(state)
+      expect(pageStore.getState().load).toHaveBeenCalledTimes(writes)
+      expect(onNewAction).toHaveBeenCalledTimes(writes)
+      expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+    },
+  )
 
   it('warns about unresolved dependencies on /done', async () => {
     stubPropertySlashInvoke({

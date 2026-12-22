@@ -4,6 +4,8 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
+  getInvokeCalls,
+  installIpcRecorder,
   ipc,
   openAddFilter,
   settleBackend,
@@ -206,6 +208,20 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
       await popover.getByRole('textbox', { name: 'Value (optional)', exact: true }).fill('@office')
     })
     await expectListed(page, ['Ship v2.0 release', 'Fix login bug'])
+
+    // Its chip edits the value, and each edit asks for the list once: the picker used to ask on
+    // every render, for as long as the popover stayed open.
+    await installIpcRecorder(page)
+    await page.getByRole('button', { name: 'Edit context = @office filter', exact: true }).click()
+    const popover = activePopover(page)
+    const value = popover.getByRole('textbox', { name: 'Value (optional)', exact: true })
+    await expect(value).toHaveValue('@office')
+    await value.fill('@home')
+    await expect(page.getByTestId('agenda-results-item')).toHaveCount(0)
+    await value.fill('@office')
+    await expectListed(page, ['Ship v2.0 release', 'Fix login bug'])
+    expect(await getInvokeCalls(page, 'filtered_blocks_query')).toHaveLength(2)
+    await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: 'Remove context = @office filter', exact: true }).click()
     await page.getByRole('button', { name: 'Remove Due date filter', exact: true }).click()

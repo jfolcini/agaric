@@ -49,46 +49,48 @@ fn release_count(name: &str) -> i64 {
         .unwrap_or_else(|| panic!("counts.txt has no {name}"))
 }
 
-struct Booted {
-    dir: tempfile::TempDir,
-    pools: crate::db::DbPools,
-    materializer: crate::materializer::Materializer,
-    device_id: String,
+pub(crate) struct Booted {
+    pub(crate) dir: tempfile::TempDir,
+    pub(crate) pools: crate::db::DbPools,
+    pub(crate) materializer: crate::materializer::Materializer,
+    pub(crate) device_id: String,
 }
 
-/// The app's boot phases over a copy of the released vault: pools (the
-/// pre-migration backup and the migrations), the materializer, engine
-/// rehydrate with crash recovery and the space bootstrap, then the cache
-/// gating that rebuilds what a changed derivation rule left behind.
-fn boot_released_vault() -> Booted {
-    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+/// Unpack the released vault into `dir` as the app's data folder: `notes.db`
+/// and `attachments/`. Answers the device its ops belong to.
+pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
     let packed = std::fs::File::open(fixture("notes.db.gz")).expect("the committed vault");
     std::io::copy(
         &mut flate2::read::GzDecoder::new(packed),
-        &mut std::fs::File::create(dir.path().join("notes.db")).expect("create notes.db"),
+        &mut std::fs::File::create(dir.join("notes.db")).expect("create notes.db"),
     )
     .expect("unpack the vault");
-    std::fs::create_dir(dir.path().join("attachments")).expect("create attachments/");
+    std::fs::create_dir(dir.join("attachments")).expect("create attachments/");
     for file in std::fs::read_dir(fixture("attachments")).expect("the vault's attachments") {
         let file = file.expect("an attachment").path();
         std::fs::copy(
             &file,
-            dir.path()
-                .join("attachments")
+            dir.join("attachments")
                 .join(file.file_name().expect("its name")),
         )
         .expect("copy the attachment");
     }
-    let device_id = std::fs::read_to_string(fixture("device-id"))
+    std::fs::read_to_string(fixture("device-id"))
         .expect("the vault's device id")
         .trim()
-        .to_owned();
+        .to_owned()
+}
 
+/// The app's boot phases over the vault in `dir`: pools (the pre-migration
+/// backup and the migrations), the materializer, engine rehydrate with crash
+/// recovery and the space bootstrap, then the cache gating that rebuilds what
+/// a changed derivation rule left behind.
+pub(crate) fn boot(dir: tempfile::TempDir, device_id: String) -> Booted {
     let pools = tauri::async_runtime::block_on(crate::db::init_pools(&dir.path().join("notes.db")))
-        .expect("head opens and migrates the released vault");
+        .expect("head opens and migrates the vault");
     let (_lifecycle, materializer) = super::build_materializer(&pools, dir.path());
     let report = super::recover_and_bootstrap(&pools, &device_id, &materializer)
-        .expect("head boots the released vault");
+        .expect("head boots the vault");
     assert!(
         !report.replay_failed(),
         "boot replay failed: {:?}",
@@ -109,6 +111,12 @@ fn boot_released_vault() -> Booted {
         materializer,
         device_id,
     }
+}
+
+fn boot_released_vault() -> Booted {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_released_vault(dir.path());
+    boot(dir, device_id)
 }
 
 async fn count(pool: &sqlx::SqlitePool, sql: &'static str) -> i64 {
@@ -136,15 +144,21 @@ async fn search_hits(pool: &sqlx::SqlitePool, word: &str) -> usize {
         .len()
 }
 
-async fn assert_no_divergences(vault: &Booted, when: &str) {
-    let report = crate::commands::reconciliation::settled_reconciliation_report(
+pub(crate) async fn reconciliation(
+    vault: &Booted,
+) -> crate::commands::reconciliation::ReconciliationReport {
+    crate::commands::reconciliation::settled_reconciliation_report(
         &vault.pools.read,
         &vault.materializer,
         None,
         chrono::Local::now().date_naive(),
     )
     .await
-    .unwrap();
+    .unwrap()
+}
+
+async fn assert_no_divergences(vault: &Booted, when: &str) {
+    let report = reconciliation(vault).await;
     assert_eq!(
         report.total_divergences, 0,
         "{when}, the op log, the engine and the derived views must agree: {:?}",

@@ -152,15 +152,19 @@ impl Fx {
     /// Deliver a completed sync naming `changed_page_ids` through the app's
     /// sync sink, as a sync does.
     fn sync(&self, changed_page_ids: Vec<String>, changed_blocks: Option<usize>) {
-        let app = tauri::test::mock_app();
-        app.manage(self.state.clone());
-        TauriEventSink(app.handle().clone()).on_sync_event(SyncEvent::Complete {
+        self.sync_event(SyncEvent::Complete {
             remote_device_id: "peer-device".into(),
             ops_received: 1,
             ops_sent: 0,
             changed_page_ids,
             changed_blocks,
         });
+    }
+
+    fn sync_event(&self, event: SyncEvent) {
+        let app = tauri::test::mock_app();
+        app.manage(self.state.clone());
+        TauriEventSink(app.handle().clone()).on_sync_event(event);
     }
 
     /// Change a block's text as a sync does: in the tables, with no op of
@@ -564,7 +568,7 @@ async fn a_sync_rewrites_the_pages_it_names_and_one_naming_none_rescans() {
         !contains(&fx, ALPHA, "synced one"),
         "a sync that changed nothing"
     );
-    fx.sync(vec![alpha], Some(1));
+    fx.sync(vec![alpha.clone()], Some(1));
     fx.tick().await;
     assert!(
         contains(&fx, ALPHA, "synced one"),
@@ -577,6 +581,18 @@ async fn a_sync_rewrites_the_pages_it_names_and_one_naming_none_rescans() {
     assert!(
         contains(&fx, BETA, "synced two"),
         "a snapshot catch-up rescans"
+    );
+
+    fx.change_unseen(&a[0], "synced three").await;
+    fx.sync_event(SyncEvent::ImportedBeforeFailing {
+        remote_device_id: "peer-device".into(),
+        changed_page_ids: vec![alpha],
+        changed_blocks: Some(1),
+    });
+    fx.tick().await;
+    assert!(
+        contains(&fx, ALPHA, "synced three"),
+        "the page a sync imported before it failed"
     );
 }
 
@@ -1232,10 +1248,7 @@ impl Fx {
     }
 
     async fn paused_as_older(&self) -> bool {
-        let status = self.status().await;
-        status
-            .paused
-            .is_some_and(|why| why.contains("older than the folder"))
+        self.status().await.paused.as_deref() == Some(BEHIND)
     }
 
     /// Alpha and Beta written to the folder, then the vault restored from a

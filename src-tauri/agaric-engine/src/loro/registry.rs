@@ -59,10 +59,12 @@
 //! whose state drops with the last `Arc` clone. The outcome is
 //! identical to the op having completed immediately BEFORE the
 //! clear/replace under a whole-map mutex — its engine state is
-//! discarded either way — and a detached engine can never be
+//! discarded either way — and a detached engine is not
 //! re-inserted: [`for_space`](LoroEngineRegistry::for_space) only ever
 //! lazy-creates FRESH engines via a get-or-insert performed atomically
-//! under the outer lock.
+//! under the outer lock. The one exception is the engine a purge evicted,
+//! which that purge's rollback puts back
+//! ([`evict_space`](LoroEngineRegistry::evict_space)).
 //!
 //! ### Poisoning
 //!
@@ -92,6 +94,10 @@ use agaric_store::space::SpaceId;
 /// caller's SQL tx aborts — reverting the exact engine, even if the registry
 /// entry is later replaced/removed ("detached engines").
 pub(crate) type SharedEngine = Arc<Mutex<LoroEngine>>;
+
+/// The registry's `SpaceId -> engine` map. Shared, so that a transaction's
+/// rollback can put back an engine it evicted without the registry.
+pub(crate) type EngineMap = Arc<Mutex<HashMap<SpaceId, SharedEngine>>>;
 
 /// The spaces with a mutation not yet persisted, each under the stamp
 /// of its most recent mark.
@@ -183,7 +189,7 @@ pub struct LoroEngineRegistry {
     /// Outer map lock. Guards ONLY the `SpaceId -> Arc` map;
     /// engine work happens under the per-space inner mutex with this
     /// lock released. See the module-level lock discipline.
-    inner: Mutex<HashMap<SpaceId, SharedEngine>>,
+    inner: EngineMap,
     dirty: Arc<DirtySpaces>,
     /// monotone counter bumped by `clear` and by
     /// [`evict_space`](Self::evict_space).
@@ -215,6 +221,15 @@ pub struct LoroEngineRegistry {
     /// that ends one session leaves the ids alone while another is still in
     /// this set; see [`Self::begin_inbound_sync`].
     inbound_syncs: Arc<AtomicUsize>,
+    /// How many times [`Self::owe_full_pass`] was called.
+    full_passes_owed: AtomicU64,
+    /// The `full_passes_owed` reading the last full pass to commit started
+    /// from.
+    full_passes_run: AtomicU64,
+    /// See [`Self::take_marker_cleared`].
+    marker_cleared: AtomicBool,
+    /// See [`Self::boot_left_ops_out`].
+    boot_left_ops_out: AtomicBool,
     /// Engine locks handed out, read by [`Self::guard_acquisitions`].
     #[cfg(any(test, feature = "test-util"))]
     acquisitions: AtomicU64,
@@ -228,11 +243,15 @@ impl LoroEngineRegistry {
     /// first [`for_space`](Self::for_space) call.
     pub fn new() -> Self {
         Self {
-            inner: Mutex::new(HashMap::new()),
+            inner: Arc::default(),
             dirty: Arc::default(),
             generation: AtomicU64::new(0),
             peer_epoch: AtomicU64::new(0),
             inbound_syncs: Arc::new(AtomicUsize::new(0)),
+            full_passes_owed: AtomicU64::new(0),
+            full_passes_run: AtomicU64::new(0),
+            marker_cleared: AtomicBool::new(false),
+            boot_left_ops_out: AtomicBool::new(false),
             #[cfg(any(test, feature = "test-util"))]
             acquisitions: AtomicU64::new(0),
             #[cfg(any(test, feature = "test-util"))]
@@ -336,6 +355,63 @@ impl LoroEngineRegistry {
         self.dirty
             .rewound_past_an_import
             .store(true, Ordering::Release);
+    }
+
+    /// The saved rows no longer rebuild the engines: an engine holds a write no
+    /// `loro_doc_delta` row holds, or a row holds ops its engine lost to a
+    /// rewind. The next compaction check then saves every engine and deletes
+    /// every row its pass covers, whatever the rows' size
+    /// ([`crate::loro::snapshot::save_all_engines`]).
+    pub fn owe_full_pass(&self) {
+        self.full_passes_owed.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// The [`Self::owe_full_pass`] count, when no full pass has run since the
+    /// last call. A pass reads it before it collects any engine and hands it
+    /// to [`Self::full_pass_ran`] once its rows are committed, so a call that
+    /// lands during the pass stays owed.
+    pub(crate) fn full_pass_owed(&self) -> Option<u64> {
+        let owed = self.full_passes_owed.load(Ordering::Acquire);
+        (owed > self.full_passes_run.load(Ordering::Acquire)).then_some(owed)
+    }
+
+    pub(crate) fn full_pass_ran(&self, owed: u64) {
+        self.full_passes_run.fetch_max(owed, Ordering::AcqRel);
+    }
+
+    /// A commit of this process deleted the saved-rows marker boot had set
+    /// ([`Self::take_rewound_past_an_import`]). Every local op was in an
+    /// engine when boot set it, and a running app writes an op's engine half
+    /// in the op's transaction, so the full pass that makes the rows rebuild
+    /// the engines again may set it again.
+    pub(crate) fn marker_cleared(&self) {
+        self.marker_cleared.store(true, Ordering::Release);
+    }
+
+    /// Boot recovery left a local op in the op log and in no engine: its
+    /// replay or a draft write-back failed. Until the next boot no snapshot
+    /// pass records coverage of the op log (`snapshot::write_pass`), and
+    /// the op log is not pruned.
+    pub fn boot_left_ops_out(&self) {
+        self.boot_left_ops_out.store(true, Ordering::Release);
+    }
+
+    pub fn did_boot_leave_ops_out(&self) -> bool {
+        self.boot_left_ops_out.load(Ordering::Acquire)
+    }
+
+    /// Whether [`Self::marker_cleared`] was called, clearing the answer;
+    /// `marker_cleared` puts it back when the caller did not set the marker.
+    pub(crate) fn take_marker_cleared(&self) -> bool {
+        self.marker_cleared.swap(false, Ordering::AcqRel)
+    }
+
+    /// Mark every registered space dirty, so the pass that follows exports
+    /// each of them.
+    pub(crate) fn mark_all_dirty(&self) {
+        for space_id in self.space_ids() {
+            self.mark_dirty(&space_id);
+        }
     }
 
     /// Whether a transaction holds an engine write it has neither committed nor
@@ -623,6 +699,14 @@ impl LoroEngineRegistry {
             .is_some_and(|held| Arc::ptr_eq(held, engine))
     }
 
+    /// Whether `space_id` has an engine and it holds every op of `blob`
+    /// ([`LoroEngine::holds_ops_of`]), read as [`Self::loro_vv`] reads. The
+    /// caller must hold no engine guard.
+    pub(crate) fn holds_ops_of(&self, space_id: &SpaceId, blob: &[u8]) -> bool {
+        let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+        shared.is_some_and(|shared| shared.lock().holds_ops_of(blob))
+    }
+
     /// All [`SpaceId`]s currently registered, in arbitrary order.
     ///
     /// Used by the sync orchestrator to enumerate which spaces to
@@ -798,8 +882,8 @@ impl LoroEngineRegistry {
     /// * removes the map entry — an in-flight engine op holding the `Arc` guard
     ///   completes against the now-detached engine, whose state then drops (see
     ///   "Detached engines" in the module docs); a later
-    ///   [`for_space`](Self::for_space) only ever lazy-creates a FRESH engine,
-    ///   never re-attaches this one;
+    ///   [`for_space`](Self::for_space) lazy-creates a FRESH engine, and only
+    ///   the purge's own rollback re-attaches this one (below);
     /// * bumps the clear-generation (ONLY when an entry was actually removed, so
     ///   a purge of a never-hydrated space does not needlessly abort a save
     ///   pass) so a [`save_all_engines`] pass that already collected this
@@ -809,25 +893,36 @@ impl LoroEngineRegistry {
     ///   lock discipline), then clears the space's dirty flag so a
     ///   pre-collected stale handle is not re-persisted on a later tick either.
     ///
-    /// Needs only the outer MAP lock; it never acquires an engine lock,
-    /// so it can neither deadlock with nor block on an in-flight engine
-    /// operation on this (or any other) space.
+    /// The purge has not committed yet. The evicted engine is recorded in
+    /// `revert`, the purge transaction's rollback log, and a rollback puts it
+    /// back as it was before the transaction: the rows the purge deleted are
+    /// back too, and nothing else rebuilds the engine before the next boot.
+    /// It replaces a fresh engine a sync import created in between, which
+    /// held that import alone: the peer sends the import again.
+    ///
+    /// The map lock is never held with another: the engine lock is taken
+    /// after it is released, to read the checkpoint the rollback rewinds to.
     ///
     /// [`save_all_engines`]: crate::loro::snapshot::save_all_engines
-    pub fn evict_space(&self, space_id: &SpaceId) {
-        {
+    pub fn evict_space(&self, space_id: &SpaceId, revert: &crate::loro::revert::RevertLog) {
+        let evicted = {
             let mut map = self.inner.lock();
-            if map.remove(space_id).is_some() {
+            let evicted = map.remove(space_id);
+            if evicted.is_some() {
                 // Bump WHILE holding the map lock so any saver that collected
                 // handles before this eviction observes the new value at its
                 // check before commit (see the `generation` field docs).
                 self.generation.fetch_add(1, Ordering::AcqRel);
             }
+            evicted
             // Map guard drops HERE — before the distinct dirty lock below.
-        }
+        };
         // Always drop a possibly-set dirty flag (cheap, independent lock;
         // no-op when the space had none).
         self.dirty.stamps.lock().remove(space_id);
+        if let Some(engine) = evicted {
+            revert.record_eviction(space_id, &engine, &self.inner, &self.dirty);
+        }
     }
 
     /// Snapshot every registered engine via `LoroDoc::export` and

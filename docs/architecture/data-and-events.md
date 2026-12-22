@@ -563,7 +563,11 @@ REMOTE apply and a replay boot advance the cursor in that transaction; the live 
 Local ops move the cursor with the compaction check.
 `loro::snapshot::compact_when_due` runs every five minutes, on exit and when a mobile OS suspends the app.
 Below the threshold it reads the local op-log head, drains the background queue and advances the cursor to the head; a replay boot rewinds a cursor above the lowest row stamp before it applies anything.
-When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES` it runs a snapshot pass instead.
+When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES`, or when a full pass is owed, it runs a snapshot pass instead.
+A full pass is owed after a delta could not be saved and after a commit cleared the marker (`LoroEngineRegistry::owe_full_pass`): it writes every engine, not the dirty ones, and deletes every row up to the head it read.
+An absent marker alone does not make a pass due: the next boot replays from the stamps, and a blob saved in between holds ops that replay applies a second time.
+When boot's replay or a draft write-back left an op in the log and in no engine (`LoroEngineRegistry::boot_left_ops_out`), a pass of that session saves its blobs under the lowest stamp the rows already carry and moves none, so the next boot's replay still starts below that op, and `save_engines_then_compact` prunes nothing from the op log.
+The daily vault snapshot runs the check first, so no copy is taken while a full pass is owed.
 Nothing is saved when a sync session ends: every engine write is durable with its own transaction.
 A snapshot pass (`loro::snapshot::save_engines_and_advance_cursor`, run by the compaction check and before an op-log compaction, #6518) reads the local op-log head before collecting any engine, writes every dirty engine stamped with that head, deletes the `loro_doc_delta` rows those snapshots cover and moves every other row's stamp up to the head, all in one transaction, drains the background queue so no op the cursor is about to pass still owes its index fan-out, and then advances the cursor to the head.
 A pass that cannot write one space writes none and leaves the cursor where it was.
@@ -581,10 +585,10 @@ The rows of a pass carry one stamp, so together they hold every local op up to t
 Boot replays:
 
 - on the first boot of a new vault, or of one last opened by a build that kept no rows across a boot;
-- when a space's rows leave changes pending, because they depend on an engine write no row holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
+- when a space's rows leave changes pending, because they depend on an engine write that neither a row nor a blob in `loro_sync_inbox` or `loro_sync_quarantine` holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
 - after disaster recovery rebuilt SQL from the snapshots (`db/recovery/engine.rs` clears the marker);
-- after a rollback rewound an engine past ops a sync import had added to it: the import's row is saved all the same, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`);
-- after a boot that left an op in the log and in no engine: a replay that aborted, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
+- after a rollback rewound an engine past ops a sync import had added to it, if the app is killed before the next compaction check: a row saved before the rewind may hold those ops, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`) and owes a full pass, and that pass, having replaced every row, sets the marker again unless an op is parked;
+- after a boot that left an op in the log and in no engine: a replay that aborted or whose cursor heal failed, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
 
 `recover_at_boot` sets the marker at its end when none of the last group holds.
 The marker speaks for each op's engine writes, its cascade included, not for the one engine write that follows a commit: a kill between a sync import's projection and the tombstones it swept leaves the marker set and those blocks live in the engine until the next export mirrors them.
@@ -627,7 +631,8 @@ Writing files, it renders through the reader pool and adds nothing to `commit_an
   Choosing the folder again starts fresh here as well, the head going with the states: with no state, no file is removed and one that differs from its page's render is left as diverged, and every file the vault lacks is no page's, so `set_mirror_folder` stores `read_back = false` when the folder holds any `.md` file (`pending` taken with no state, as it is while the fresh start is due).
   A fresh start keeps the folder's record of copies, so a copy changed there is not written over, and drops from it each copy whose attachment the vault lacks (`Copies::forget_except`), so it is never removed as unchanged.
   A restore from a daily snapshot (`db/snapshot_restore.rs`, #6744) leaves the folder's files newer than the vault, which the states would read as files to remove or write the older text over, and which read back would make a second page of each page a paired device gives back.
-  So the restore drops every folder's states and record of copies (`store::forget_everything`) before boot opens the vault, and writes into the restored database `mirror.read_back = 'false'` and `mirror.restored`: while that key is set the mirror is paused, and choosing the folder again clears it.
+  So the restore drops every folder's states and record of copies (`store::forget_everything`) before boot opens the vault, and writes into the restored database `mirror.read_back = 'false'` and `mirror.restored`: while that key is set the mirror is paused, and choosing the folder again, turning the mirror off or adopting a folder clears it.
+  Choosing an adopted folder again ends none of these pauses: which page a file is stands only in the states (`PageState::pin`), so without them a page renamed since would take another path and a file newer than its page would pass for the page's own text. The pause says to turn the mirror off and adopt the folder afresh.
   Every tick stats each page's file, so an edit to a page Agaric did not touch is seen too.
   The stat it compares with is taken before the file is read, or from the temporary file before its rename when the mirror wrote it, never after: a save landing right behind a read or a write would pass for it, and stay unread until something else made the page dirty.
   A write stats the file once more when its own bytes are synced, just before the rename (`store::write_atomic_over`), and leaves a file that changed since the read: the page stays dirty, and the next pass reads the save in first.

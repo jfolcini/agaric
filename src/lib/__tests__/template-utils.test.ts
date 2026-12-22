@@ -1152,7 +1152,7 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
   async function meetingTemplate(): Promise<string> {
     const tpl = unwrap(await commands.createPageInSpace(null, 'Meeting', SPACE))
     const todo = await block('Prepare slides', tpl)
-    unwrap(await commands.setTodoState(todo, 'TODO'))
+    unwrap(await commands.setTodoState(todo, 'TODO', false))
     unwrap(await commands.setPriority(todo, '1'))
     unwrap(await commands.setDueDate(todo, '2026-12-01'))
     unwrap(await commands.setProperty(todo, 'owner', { value_text: 'alice' }))
@@ -1234,7 +1234,7 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     const tpl = unwrap(await commands.createPageInSpace(null, 'Plain', SPACE))
     await block('Just text', tpl)
     const full = await block('Everything', tpl)
-    unwrap(await commands.setTodoState(full, 'TODO'))
+    unwrap(await commands.setTodoState(full, 'TODO', false))
     unwrap(await commands.setPriority(full, '2'))
     unwrap(await commands.setDueDate(full, '2026-12-01'))
     unwrap(await commands.setScheduledDate(full, '2026-11-30'))

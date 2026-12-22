@@ -32,7 +32,12 @@ import { blobToBase64, guessMimeType, isAttachmentAllowed } from '@/lib/file-uti
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import {
+  formatRepeatLabel,
+  reloadIfRepeating,
+  setTodoState,
+  TaskStateKept,
+} from '@/lib/repeat-utils'
 
 /**
  * A task is a list kind: a block the command makes a task loses its
@@ -45,7 +50,8 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     await flushActiveDraft()
     const wasTask =
       (ctx.pageStore.getState().blocksById.get(ctx.blockId)?.todo_state ?? null) !== null
-    let refs = (await setTodoState(ctx.blockId, state)).op_refs
+    const release = ctx.pageStore.getState().holdLoads()
+    let refs = (await setTodoState(ctx.blockId, state).finally(release)).op_refs
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, todo_state: state } : b)),
     }))
@@ -57,9 +63,10 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     if (state === 'DONE') {
       // Warn when completing a task that has unresolved dependencies
       warnIfBlocked(ctx)
-      await reloadIfRepeating(ctx.blockId, ctx.pageStore)
     }
-  } catch {
+    await reloadIfRepeating(ctx.blockId, state, ctx.pageStore)
+  } catch (err) {
+    if (err instanceof TaskStateKept) return
     notify.error(ctx.t('blockTree.setTaskStateFailed'))
   }
 }
@@ -67,7 +74,8 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
 async function handlePriority(ctx: SlashCommandContext, priority: string): Promise<void> {
   try {
     await flushActiveDraft()
-    unwrap(await commands.setPriority(ctx.blockId, priority))
+    const release = ctx.pageStore.getState().holdLoads()
+    unwrap(await commands.setPriority(ctx.blockId, priority).finally(release))
     notifyUndo(ctx.rootParentId)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, priority } : b)),

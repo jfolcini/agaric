@@ -64,6 +64,23 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: /Confirm/ })).toBeInTheDocument()
   })
 
+  it('hears the alternate answer, then asks to close', async () => {
+    const heard: unknown[] = []
+    render(
+      <ConfirmDialog
+        {...defaultProps}
+        contentTestId="dialog"
+        onOpenChange={(open) => heard.push(open)}
+        alternate={{ labelKey: 'action.delete', onSelect: () => heard.push('alternate') }}
+      />,
+    )
+    expect(screen.getByTestId('dialog')).not.toHaveAttribute('data-editor-portal')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(heard).toEqual(['alternate', false])
+  })
+
   it('fires onConfirm when action button is clicked', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
@@ -945,6 +962,33 @@ describe('ConfirmDialog', () => {
         expect(results).toHaveNoViolations()
       })
     })
+  })
+})
+
+describe('ConfirmDialog focusContent', () => {
+  it.each([
+    ['desktop', false],
+    ['mobile', true],
+  ])('takes focus itself on the %s path, so a key answers nothing', async (_path, isMobile) => {
+    mockedUseIsMobile.mockReturnValue(isMobile)
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        titleKey={TITLE_KEY}
+        descriptionKey={DESC_KEY}
+        onConfirm={onConfirm}
+        focusContent
+        contentTestId="content"
+      />,
+    )
+    expect(screen.getByTestId('content')).toHaveFocus()
+    await user.keyboard(' {Enter}')
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
 

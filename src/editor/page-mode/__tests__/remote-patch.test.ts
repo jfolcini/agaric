@@ -849,6 +849,149 @@ describe('a peer’s change a restore’s reread read before the reload brought 
   })
 })
 
+describe('a block moved elsewhere under one deleted here, before the reload brought it in', () => {
+  /** B joined into A here, with `change` made elsewhere and no reload of it yet. */
+  async function joinedAfter(change: (backend: FakeBackend) => unknown): Promise<Page> {
+    const page = open([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+      [C, 0, 'gamma'],
+    ])
+    caret(page.ed, 1, 0)
+    press(page.ed, 'Backspace')
+    await change(page.backend)
+    page.backend.reset()
+    return page
+  }
+
+  it('stays in the backend: the delete waits, and the save tells of it', async () => {
+    const { ed, backend, state } = await joinedAfter((b) => b.move(C, B, 0))
+
+    const result = await savePage(ed.state.doc, state, backend)
+
+    expect(backend.calls).toEqual([`edit ${A}`])
+    expect(backend.live()).toEqual([
+      [A, 0, 'alphabeta'],
+      [B, 0, 'beta'],
+      [C, 1, 'gamma'],
+    ])
+    expect(result.error).toEqual(new Error(`deleting block ${B} would take one the page shows`))
+    expect(result.failed).toBeNull()
+  })
+
+  it('is moved out by the save after the reload, which then deletes the block', async () => {
+    const { ed, backend, save, remote } = await joinedAfter((b) => b.move(C, B, 0))
+    await save()
+
+    await remote(() => {})
+    backend.reset()
+    await save()
+
+    expect(backend.calls).toEqual([`move ${C}`, `delete ${B}`])
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'alphabeta'],
+      [C, 0, 'gamma'],
+    ])
+    expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+
+  it('stays too when it went under a block created elsewhere under the one deleted', async () => {
+    const { ed, backend, state } = await joinedAfter(async (b) => {
+      await b.create(X, B, 0, 'x')
+      await b.move(C, X, 0)
+    })
+
+    await savePage(ed.state.doc, state, backend)
+
+    expect(backend.live().map(([id]) => id)).toEqual([A, B, X, C])
+  })
+
+  it('holds back only that delete: another block deleted in the same save goes', async () => {
+    const [D, E] = [blockId(4), blockId(5)]
+    const page = open([
+      [A, 0, 'alpha'],
+      [B, 0, 'beta'],
+      [C, 0, 'gamma'],
+      [D, 0, 'delta'],
+      [E, 0, ''],
+    ])
+    caret(page.ed, 1, 0)
+    press(page.ed, 'Backspace')
+    caret(page.ed, 3, 0)
+    press(page.ed, 'Backspace')
+    await page.backend.move(C, B, 0)
+
+    await page.save()
+
+    expect(page.backend.live()).toEqual([
+      [A, 0, 'alphabeta'],
+      [B, 0, 'beta'],
+      [C, 1, 'gamma'],
+      [D, 0, 'delta'],
+    ])
+  })
+
+  it('deletes nothing when the backend cannot be read, and tells why', async () => {
+    const { ed, backend, state } = await joinedAfter(() => {})
+    const unread = new Error('the database is busy')
+    backend.liveRows = () => Promise.reject(unread)
+
+    const result = await savePage(ed.state.doc, state, backend)
+
+    expect(backend.calls).toEqual([`edit ${A}`])
+    expect(result.error).toBe(unread)
+  })
+
+  /** B, empty, deleted here and D edited, with the edit refused. */
+  function deletedBesideARefusedEdit(): Page & { D: string } {
+    const D = blockId(4)
+    const page = open([
+      [A, 0, 'alpha'],
+      [B, 0, ''],
+      [C, 0, 'gamma'],
+      [D, 0, 'delta'],
+    ])
+    caret(page.ed, 1, 0)
+    press(page.ed, 'Backspace')
+    caret(page.ed, 2, 5)
+    type(page.ed, '!')
+    page.backend.failing = (kind) => kind === 'edit'
+    return { ...page, D }
+  }
+
+  it('tells the write refused before it, not the delete that waits', async () => {
+    const { ed, backend, state, D } = deletedBesideARefusedEdit()
+    await backend.move(C, B, 0)
+
+    const result = await savePage(ed.state.doc, state, backend)
+
+    expect(backend.live().map(([id]) => id)).toEqual([A, B, C, D])
+    expect(result.error).toEqual(new Error(`refused: edit ${D}`))
+  })
+
+  it('tells the write refused before it, not the read that failed', async () => {
+    const { ed, backend, state, D } = deletedBesideARefusedEdit()
+    backend.liveRows = () => Promise.reject(new Error('the database is busy'))
+
+    const result = await savePage(ed.state.doc, state, backend)
+
+    expect(backend.live().map(([id]) => id)).toEqual([A, B, C, D])
+    expect(result.error).toEqual(new Error(`refused: edit ${D}`))
+  })
+
+  it('reads nothing for a save that deletes nothing', async () => {
+    const { ed, backend, state } = open([[A, 0, 'alpha']])
+    backend.liveRows = () => Promise.reject(new Error('read'))
+    caret(ed, 0, 5)
+    type(ed, '!')
+
+    const result = await savePage(ed.state.doc, state, backend)
+
+    expect(backend.calls).toEqual([`edit ${A}`])
+    expect(result.error).toBeUndefined()
+  })
+})
+
 describe('what the property found', () => {
   it('a block a peer created under one deleted here, not saved yet, takes its place and survives the save', async () => {
     const { ed, backend, save, remote } = open([

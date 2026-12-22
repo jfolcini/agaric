@@ -178,6 +178,8 @@ export interface PageBlockState {
    * by then.
    */
   whenEditsSettle: (blockId: string) => Promise<void>
+  /** Whether an `edit` of `blockId` is still unanswered, so sent with no `baseText`. */
+  editInFlight: (blockId: string) => boolean
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
   /**
@@ -271,14 +273,16 @@ export interface PageBlockState {
    *
    * With a `splice` the paste goes into the anchor's text: the anchor becomes
    * the first pasted block (`before` + its content) and the first id; `after`
-   * ends the last one. The anchor's new text reaches the store and `onSpliced`
-   * before the reload.
+   * ends the last one, and the anchor's new text reaches the store.
+   *
+   * `onPasted` runs before the reload, with the paste's undo entry pushed and
+   * the anchor's new text, or `null` without a `splice`.
    */
   pasteBlocks: (
     anchorBlockId: string,
     input: PasteInput,
     splice?: PasteSplice,
-    onSpliced?: (content: string) => void,
+    onPasted?: (content: string | null) => void,
   ) => Promise<string[]>
 
   /**

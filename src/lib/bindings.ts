@@ -304,7 +304,7 @@ export const commands = {
 	 *  #6156: the reply carries the refs of every op it appended, the stamps' and
 	 *  the next occurrence's among them, so the frontend undoes it by those refs.
 	 */
-	setTodoState: (blockId: BlockId, state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state }, options)),
+	setTodoState: (blockId: BlockId, state: string | null, skipOccurrence: boolean | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state, skipOccurrence }, options)),
 	/**
 	 *  Tauri command: batch-set todo state on multiple blocks.
 	 * 
@@ -856,8 +856,11 @@ export const commands = {
 	 *  flag so the FE can show a "showing N of M" affordance.
 	 */
 	listPageLinks: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageLinksResponse, AppError>(__TAURI_INVOKE("list_page_links", { scope, tagIds }, options)),
-	/**  Tauri command: save a draft for a block. Delegates to [`draft::save_draft`]. */
-	saveDraft: (blockId: BlockId, content: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content }, options)),
+	/**
+	 *  Tauri command: save a draft for a block, with the text its editor started
+	 *  from. Delegates to [`draft::save_draft`].
+	 */
+	saveDraft: (blockId: BlockId, content: string, baseText: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content, baseText }, options)),
 	/**
 	 *  Tauri command: flush a draft (write edit_block op + delete draft row).
 	 *  Delegates to [`flush_draft_inner`].
@@ -2324,6 +2327,12 @@ export type Draft = {
 	 *  "matches the recovering device".
 	 */
 	draft_anchor_device: string | null,
+	/**
+	 *  The text the editor started from, which the write-back replays the
+	 *  draft's change from ([`write_draft_in_tx`]). `None` for a row saved
+	 *  before migration 0141, which is written back whole.
+	 */
+	base_text: string | null,
 };
 
 /**  Reply of [`edit_blocks_batch`]. */
@@ -5437,7 +5446,19 @@ reason_key: string | null } |
  *  device that the purging device had never received (#6561). They are in
  *  the Trash instead, under one page per title here.
  */
-{ type: "local_text_kept"; page_titles: string[] };
+{ type: "local_text_kept"; page_titles: string[] } | 
+/**
+ *  A session whose exchange imported and then did not complete (it failed,
+ *  or fell back to a snapshot catch-up): what it changed is in, and no
+ *  [`Self::Complete`] names it. For the backend's listeners
+ *  ([`Self::imported`]); open views hear through `blocks:changed`.
+ */
+{ type: "imported_before_failing"; remote_device_id: string; changed_page_ids: string[]; 
+/**
+ *  As [`Self::Complete`]'s: `None` is the snapshot catch-up's
+ *  "changed, count unknown".
+ */
+changed_blocks: number | null };
 
 /**
  *  Streaming progress payload carried over the sync channel.
@@ -5601,6 +5622,11 @@ export type TaskNotification = {
 export type TodoStateBatch = {
 	/**  How many live blocks it set; a missing or deleted id is skipped. */
 	updated: number,
+	/**
+	 *  How many repeating tasks it completed: a batch makes no next
+	 *  occurrence, so the user is told.
+	 */
+	repeats_skipped?: number,
 };
 
 /**

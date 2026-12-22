@@ -761,7 +761,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B10#changed_keys=[\"todo_state\"]"],
       "name": "todo_batch_skips_recurrence",
-      "returns": ["set_todo_state_batch#updated=1"]
+      "returns": ["set_todo_state_batch#updated=1#repeats_skipped=1"]
     },
     {
       "code": null,

@@ -83,11 +83,12 @@ pub async fn backfill_attachment_blobs(
 
     for (hash, group) in by_hash {
         // Choose a canonical file: the first row in the group whose file is
-        // actually present on disk. If none survive, we cannot create a blob.
+        // on disk at the recorded length (a truncated copy is not these
+        // bytes). If none survive, we cannot create a blob.
         let mut canonical: Option<&Row> = None;
         for r in &group {
-            let full = app_data_dir.join(&r.fs_path);
-            if tokio::fs::try_exists(&full).await.unwrap_or(false) {
+            let on_disk = tokio::fs::metadata(app_data_dir.join(&r.fs_path)).await;
+            if on_disk.is_ok_and(|meta| i64::try_from(meta.len()) == Ok(r.size_bytes)) {
                 canonical = Some(r);
                 break;
             }
@@ -103,7 +104,7 @@ pub async fn backfill_attachment_blobs(
         };
 
         let Some(on_disk_path) =
-            ensure_blob_and_canonical_path(pool, &hash, canonical, &mut report).await
+            ensure_blob_and_canonical_path(pool, app_data_dir, &hash, canonical, &mut report).await
         else {
             continue;
         };
@@ -152,11 +153,15 @@ async fn hash_groups_canonical_first(
 /// Create `hash`'s `attachment_blobs` row (idempotently) and return the path
 /// the blob store holds for it — which may pre-date this run and differ from
 /// `canonical`, so repointing must follow the STORED path rather than our pick.
+/// A stored path whose file is gone or cut short is not followed: the mapping
+/// moves to `canonical`, or it would repoint every row in the group at bytes
+/// that are not there and leave their own files to the GC.
 ///
 /// `None` when the blob row could not be written: the group is skipped rather
 /// than repointed at a blob that does not exist.
 async fn ensure_blob_and_canonical_path(
     pool: &SqlitePool,
+    app_data_dir: &Path,
     hash: &str,
     canonical: &Row,
     report: &mut BlobBackfillReport,
@@ -189,21 +194,25 @@ async fn ensure_blob_and_canonical_path(
         }
     }
 
-    let stored = match sqlx::query_scalar!(
-        "SELECT on_disk_path FROM attachment_blobs WHERE content_hash = ?",
-        hash
-    )
-    .fetch_optional(pool)
-    .await
+    if let Some(stored) =
+        crate::sync_files::local_blob_path_if_present(pool, app_data_dir, hash).await
     {
-        Ok(Some(p)) => p,
-        Ok(None) => canonical.fs_path.clone(),
-        Err(e) => {
-            tracing::warn!(content_hash = %hash, error = %e, "blob backfill: blob read-back failed");
-            canonical.fs_path.clone()
-        }
-    };
-    Some(stored)
+        return Some(stored);
+    }
+    let moved = sqlx::query!(
+        "UPDATE attachment_blobs SET on_disk_path = ?, size_bytes = ? WHERE content_hash = ?",
+        canonical.fs_path,
+        canonical.size_bytes,
+        hash,
+    )
+    .execute(pool)
+    .await;
+    if let Err(e) = moved {
+        // The rows still go to `canonical`, whose bytes are there; the
+        // mapping is retried next boot.
+        tracing::warn!(content_hash = %hash, error = %e, "blob backfill: moving a stale blob mapping failed");
+    }
+    Some(canonical.fs_path.clone())
 }
 
 /// Repoint every row in the group whose `fs_path` still differs from the
@@ -377,5 +386,137 @@ mod tests {
         let r = backfill_attachment_blobs(&pool, app).await.unwrap();
         assert_eq!(r.blobs_created, 0);
         assert_eq!(r.skipped_no_file, 1);
+    }
+
+    async fn blob_path(pool: &SqlitePool, hash: &str) -> Option<String> {
+        sqlx::query_scalar::<_, String>(
+            "SELECT on_disk_path FROM attachment_blobs WHERE content_hash = ?",
+        )
+        .bind(hash)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+    }
+
+    /// Runs the backfill over one row holding its own copy
+    /// (`attachments/own.bin`) of bytes the blob store already maps to
+    /// `attachments/stored.bin`, and answers with the row's path and the
+    /// mapping's afterwards.
+    async fn backfill_over_a_stored_mapping(
+        stored_file_is_there: bool,
+    ) -> (String, Option<String>) {
+        let (pool, dir) = test_pool().await;
+        let app = dir.path();
+        std::fs::create_dir_all(app.join("attachments")).unwrap();
+
+        let bytes = b"bytes the blob store already maps".to_vec();
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        let size = i64::try_from(bytes.len()).unwrap();
+
+        insert_block(&pool, "BLK-D").await;
+        std::fs::write(app.join("attachments/own.bin"), &bytes).unwrap();
+        insert_attachment(
+            &pool,
+            "ATT-OWN",
+            "BLK-D",
+            "attachments/own.bin",
+            size,
+            Some(&hash),
+        )
+        .await;
+        if stored_file_is_there {
+            std::fs::write(app.join("attachments/stored.bin"), &bytes).unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO attachment_blobs (content_hash, on_disk_path, size_bytes, created_at) \
+             VALUES (?, 'attachments/stored.bin', ?, 1735689600000)",
+        )
+        .bind(&hash)
+        .bind(size)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        backfill_attachment_blobs(&pool, app).await.unwrap();
+
+        (
+            fetch_fs_path(&pool, "ATT-OWN").await,
+            blob_path(&pool, &hash).await,
+        )
+    }
+
+    /// A blob row left naming a file that is gone must not capture a row whose
+    /// own file survives: the mapping moves to the surviving copy instead.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_moves_a_mapping_whose_file_is_gone_to_a_surviving_copy() {
+        let (row, mapping) = backfill_over_a_stored_mapping(false).await;
+        assert_eq!(
+            row, "attachments/own.bin",
+            "a row whose file survives keeps it"
+        );
+        assert_eq!(
+            mapping.as_deref(),
+            Some("attachments/own.bin"),
+            "the mapping names the copy that is on disk"
+        );
+    }
+
+    /// A mapping whose file is there stays the one copy: the row joins it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_follows_a_stored_mapping_whose_file_is_there() {
+        let (row, mapping) = backfill_over_a_stored_mapping(true).await;
+        assert_eq!(
+            row, "attachments/stored.bin",
+            "the row joins the stored copy"
+        );
+        assert_eq!(
+            mapping.as_deref(),
+            Some("attachments/stored.bin"),
+            "a mapping that works is left alone"
+        );
+    }
+
+    /// The canonical copy is a file of the recorded length: a truncated one,
+    /// though first in id order, is passed over for the whole one.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn backfill_passes_over_a_truncated_file_for_the_canonical_copy() {
+        let (pool, dir) = test_pool().await;
+        let app = dir.path();
+        std::fs::create_dir_all(app.join("attachments")).unwrap();
+
+        let bytes = b"bytes one copy of which was cut short".to_vec();
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        let size = i64::try_from(bytes.len()).unwrap();
+
+        insert_block(&pool, "BLK-E").await;
+        std::fs::write(app.join("attachments/a.bin"), b"cut").unwrap();
+        std::fs::write(app.join("attachments/b.bin"), &bytes).unwrap();
+        insert_attachment(
+            &pool,
+            "ATT-A",
+            "BLK-E",
+            "attachments/a.bin",
+            size,
+            Some(&hash),
+        )
+        .await;
+        insert_attachment(
+            &pool,
+            "ATT-B",
+            "BLK-E",
+            "attachments/b.bin",
+            size,
+            Some(&hash),
+        )
+        .await;
+
+        backfill_attachment_blobs(&pool, app).await.unwrap();
+
+        assert_eq!(
+            blob_path(&pool, &hash).await.as_deref(),
+            Some("attachments/b.bin")
+        );
+        assert_eq!(fetch_fs_path(&pool, "ATT-A").await, "attachments/b.bin");
+        assert_eq!(fetch_fs_path(&pool, "ATT-B").await, "attachments/b.bin");
     }
 }

@@ -7,8 +7,7 @@
  * API is missing so call sites never have to guard — a desktop session
  * and a jsdom test both silently do nothing.
  *
- * Fired on a handful of mobile-search interactions (scope pin,
- * voice-input start, sheet pull-to-dismiss). Kept intentionally small:
+ * Fired where a discrete press landed (a held row, a scope pin). Kept intentionally small:
  * one named-pattern vocabulary so every consumer speaks the same
  * language and the feel stays consistent.
  *
@@ -20,10 +19,8 @@
 
 /** Named haptic patterns. Values are `navigator.vibrate` arguments (ms). */
 const PATTERNS = {
-  /** A single subtle tick — a discrete action landed (scope pin, voice start). */
+  /** A single subtle tick — a discrete action landed (a held row, a scope pin). */
   tick: 10,
-  /** A slightly firmer confirmation — a surface was dismissed. */
-  dismiss: 15,
 } as const
 
 export type HapticPattern = keyof typeof PATTERNS

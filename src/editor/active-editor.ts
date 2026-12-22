@@ -22,8 +22,8 @@ import { parse } from '@/editor/markdown-serializer'
 import { logger } from '@/lib/logger'
 
 /**
- * What a reload reads of a block tree's roving editor to hand it the block's
- * new text: the four members of `RovingEditorHandle` it needs, spelled here
+ * What this module's callers use of a block tree's roving editor: the
+ * members of `RovingEditorHandle` they need, spelled here
  * because importing that type would close an import cycle through the stores.
  */
 interface RovingText {
@@ -31,6 +31,7 @@ interface RovingText {
   getMarkdown: () => string | null
   storedMarkdown: string
   markCommitted: (markdown: string) => void
+  mount: (blockId: string, markdown: string) => void
 }
 
 let activeEditor: Editor | null = null
@@ -70,6 +71,11 @@ export function getActiveEditor(): Editor | null {
   return activeEditor
 }
 
+/** The roving handle of {@link getActiveEditor}'s editor; null for page mode's, which has none. */
+export function getActiveRoving(): RovingText | null {
+  return getActiveEditor() === null ? null : activeRoving
+}
+
 /**
  * The text a clean roving editor on `blockId` is based on, or null when
  * it holds uncommitted text, is mid-composition, or is not on the block. A
@@ -79,7 +85,7 @@ export function getActiveEditor(): Editor | null {
  */
 export function reloadBaseline(blockId: string): string | null {
   const editor = getActiveEditor()
-  const roving = editor === null ? null : activeRoving
+  const roving = getActiveRoving()
   if (editor === null || roving?.activeBlockId !== blockId || editor.view.composing) return null
   return roving.getMarkdown() === roving.storedMarkdown ? roving.storedMarkdown : null
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT block_id AS \"block_id: agaric_core::ulid::BlockId\", content, updated_at, draft_anchor_seq, draft_anchor_device FROM block_drafts WHERE block_id = ?",
+  "query": "SELECT block_id AS \"block_id: agaric_core::ulid::BlockId\", content, updated_at, draft_anchor_seq, draft_anchor_device, base_text FROM block_drafts ORDER BY updated_at ASC",
   "describe": {
     "columns": [
       {
@@ -57,18 +57,30 @@
             "name": "draft_anchor_device"
           }
         }
+      },
+      {
+        "name": "base_text",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_drafts",
+            "name": "base_text"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
       false,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "07d66967d64bb72b01e595f7c1127c28a17a0413ba61e14100f5d0c4f412ee1b"
+  "hash": "c08f408136194655a16dbe981c6c3d47e699f1c5b13304c32e90718f9ea9af64"
 }

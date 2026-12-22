@@ -1,0 +1,2274 @@
+{
+  "description": "Which occurrence cancelling a repeating task trashes (`end_series_in_tx`, `next_occurrences`) and which one DONE takes for a duplicate (`series_has_open_task_on`), where the plain cases of `recurrence_cancel_and_carry` do not decide. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Edges",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "open",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "doing",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DOING"
+      },
+      {
+        "block_type": "content",
+        "content": "next is doing",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next trashed",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "next moved",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B6",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "repeats no more",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "next done and trashed",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B8",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 7,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "next skipped and trashed",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B9",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 8,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "batch outer",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B10",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 9,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "batch inner",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B11",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 10,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "plain",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B12",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 11,
+        "priority": "1",
+        "scheduled_date": null,
+        "todo_state": "DOING"
+      },
+      {
+        "block_type": "content",
+        "content": "middle",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B13",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 12,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DONE"
+      },
+      {
+        "block_type": "tag",
+        "content": "home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B14",
+        "page_id": "B14",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "done in a batch",
+        "deleted_at": null,
+        "due_date": "2025-06-15",
+        "id": "B15",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 13,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "open",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B16",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 14,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next is doing",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B17",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 15,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DOING"
+      },
+      {
+        "block_type": "content",
+        "content": "next trashed",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B18",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 28,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next trashed",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B19",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 27,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next moved",
+        "deleted_at": "DELETED",
+        "due_date": "2025-07-01",
+        "id": "B20",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 16,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next moved",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B21",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 17,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "repeats no more",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B22",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 18,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next done and trashed",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B23",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 19,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DONE"
+      },
+      {
+        "block_type": "content",
+        "content": "next done and trashed",
+        "deleted_at": null,
+        "due_date": "2025-06-29",
+        "id": "B24",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 20,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "next skipped and trashed",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B25",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 21,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "next skipped and trashed",
+        "deleted_at": null,
+        "due_date": "2025-06-29",
+        "id": "B26",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 22,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "middle",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B27",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 23,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "CANCELLED"
+      },
+      {
+        "block_type": "content",
+        "content": "middle",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-29",
+        "id": "B28",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 26,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "batch outer",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B29",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 25,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "batch inner",
+        "deleted_at": "DELETED",
+        "due_date": "2025-06-22",
+        "id": "B30",
+        "page_id": "B1",
+        "parent_id": "B29",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "done in a batch",
+        "deleted_at": null,
+        "due_date": "2025-06-22",
+        "id": "B31",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 24,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      }
+    ],
+    "op_log_digest": {
+      "count": 160,
+      "ops": [
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_priority"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B8",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B9",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B10",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B11",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B13",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B15",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B16",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B16",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S2",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B17",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B17",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S4",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B18",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B18",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S5",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B19",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B19",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S5",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B20",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B20",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S6",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B21",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B21",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S6",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B22",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B22",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S7",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B23",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B23",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S8",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B24",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B24",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S8",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B25",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B25",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S9",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B26",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B26",
+        "key": "repeat-origin",
+        "value": "000000000000000000000000S9",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B27",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B27",
+        "key": "repeat-origin",
+        "value": "00000000000000000000000S13",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B28",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B28",
+        "key": "repeat-origin",
+        "value": "00000000000000000000000S13",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B29",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B29",
+        "key": "repeat-origin",
+        "value": "00000000000000000000000S10",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B30",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B30",
+        "key": "repeat-origin",
+        "value": "00000000000000000000000S11",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B31",
+        "key": "repeat",
+        "value": "weekly",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B31",
+        "key": "repeat-origin",
+        "value": "00000000000000000000000S15",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B12#changed_keys=[\"priority\"]"],
+      "name": "a_property_batch_on_another_key",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "an_open_task_cancelled",
+      "returns": ["B2#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "setup_1_todo",
+      "returns": ["B2#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "skipped",
+      "returns": ["B2#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "cancelled_already_and_skipped_again",
+      "returns": ["B2#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "cancelled_already",
+      "returns": ["B2#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "cancelled_already_by_a_batch",
+      "returns": ["set_todo_state_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
+      "name": "cancelled_already_by_a_property_batch",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_is_for_a_cancel",
+      "returns": ["B3#todo_state=DOING"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
+      "name": "done",
+      "returns": ["B4#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B17#changed_keys=[\"todo_state\"]"],
+      "name": "setup_2_doing",
+      "returns": ["B17#todo_state=DOING"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
+      "name": "setup_3_todo",
+      "returns": ["B4#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
+      "name": "a_started_occurrence_counts_as_open",
+      "returns": ["B4#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": [
+        "block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]",
+        "block:properties-changed#block_id=B12#changed_keys=[\"todo_state\"]"
+      ],
+      "name": "a_batch_that_neither_completes_nor_cancels",
+      "returns": ["set_todo_state_batch#updated=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
+      "name": "a_property_batch_that_does_not_cancel",
+      "returns": ["set_property_batch#updated=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
+      "name": "setup_4_done",
+      "returns": ["B5#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
+      "name": "setup_5_todo",
+      "returns": ["B5#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
+      "name": "a_trashed_occurrence_is_replaced",
+      "returns": ["B5#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
+      "name": "the_replacement_goes",
+      "returns": ["B5#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "setup_6_done",
+      "returns": ["B6#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_a_done_task_whose_next_one_moved",
+      "returns": ["B6#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "setup_7_todo",
+      "returns": ["B6#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_a_reopened_task_goes_by_the_date",
+      "returns": ["B6#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "reopen_the_moved_one",
+      "returns": ["B6#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
+      "name": "the_first_one_made_goes",
+      "returns": ["B6#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
+      "name": "setup_8_done",
+      "returns": ["B7#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
+      "name": "a_task_that_repeats_no_more_ends_nothing",
+      "returns": ["B7#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "setup_9_done",
+      "returns": ["B8#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B23#changed_keys=[\"todo_state\"]"],
+      "name": "setup_10_done",
+      "returns": ["B23#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_a_done_task_whose_next_one_is_done",
+      "returns": ["B8#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "reopen_the_one_whose_next_is_done",
+      "returns": ["B8#todo_state=TODO"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
+      "name": "the_series_moved_past_a_done_one",
+      "returns": ["B8#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B9#changed_keys=[\"todo_state\"]"],
+      "name": "setup_11_done",
+      "returns": ["B9#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B25#changed_keys=[\"todo_state\"]"],
+      "name": "skip_the_second",
+      "returns": ["B25#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B9#changed_keys=[\"todo_state\"]"],
+      "name": "the_series_moved_past_a_cancelled_one",
+      "returns": ["B9#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B13#changed_keys=[\"todo_state\"]"],
+      "name": "setup_12_done",
+      "returns": ["B13#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B27#changed_keys=[\"todo_state\"]"],
+      "name": "setup_13_done",
+      "returns": ["B27#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B27#changed_keys=[\"todo_state\"]"],
+      "name": "a_task_in_the_middle_of_its_series",
+      "returns": ["B27#todo_state=CANCELLED"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B13#changed_keys=[\"todo_state\"]"],
+      "name": "done_already",
+      "returns": ["B13#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B10#changed_keys=[\"todo_state\"]"],
+      "name": "setup_14_done",
+      "returns": ["B10#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B11#changed_keys=[\"todo_state\"]"],
+      "name": "setup_15_done",
+      "returns": ["B11#todo_state=DONE"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": [
+        "block:properties-changed#block_id=B10#changed_keys=[\"todo_state\"]",
+        "block:properties-changed#block_id=B11#changed_keys=[\"todo_state\"]"
+      ],
+      "name": "a_batch_trashes_a_nested_occurrence_once",
+      "returns": ["set_todo_state_batch#updated=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B15#changed_keys=[\"todo_state\"]"],
+      "name": "a_batch_makes_no_occurrence",
+      "returns": ["set_todo_state_batch#updated=1#repeats_skipped=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B15#changed_keys=[\"todo_state\"]"],
+      "name": "skipping_a_task_a_batch_completed",
+      "returns": ["B15#todo_state=CANCELLED"]
+    }
+  ],
+  "name": "recurrence_cancel_edges",
+  "ops": [
+    {
+      "args": {
+        "blockIds": ["S12"],
+        "key": "priority",
+        "value": "1"
+      },
+      "command": "set_property_batch",
+      "comment": "No state is written, so no `created_at` stamp.",
+      "name": "a_property_batch_on_another_key",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S10",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S11",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S13",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "No occurrence is made, and none was there.",
+      "name": "an_open_task_cancelled",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "setup_1_todo",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C1.",
+      "name": "skipped",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "Nothing: it was CANCELLED.",
+      "name": "cancelled_already_and_skipped_again",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C1 stays: it was CANCELLED.",
+      "name": "cancelled_already",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state_batch",
+      "comment": "C1 stays here too.",
+      "name": "cancelled_already_by_a_batch",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "key": "todo_state",
+        "value": "CANCELLED"
+      },
+      "command": "set_property_batch",
+      "comment": "C1 stays here too.",
+      "name": "cancelled_already_by_a_property_batch",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "skipOccurrence": true,
+        "state": "DOING"
+      },
+      "command": "set_todo_state",
+      "comment": "No occurrence.",
+      "name": "skipping_is_for_a_cancel",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "comment": "C2.",
+      "name": "done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C2",
+        "state": "DOING"
+      },
+      "command": "set_todo_state",
+      "name": "setup_2_doing",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "setup_3_todo",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "comment": "No second one.",
+      "name": "a_started_occurrence_counts_as_open",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S4", "S12"],
+        "state": "DOING"
+      },
+      "command": "set_todo_state_batch",
+      "comment": "C2 stays, and nothing was completed.",
+      "name": "a_batch_that_neither_completes_nor_cancels",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S4"],
+        "key": "todo_state",
+        "value": "TODO"
+      },
+      "command": "set_property_batch",
+      "comment": "C2 stays.",
+      "name": "a_property_batch_that_does_not_cancel",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_4_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C3"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "setup_5_todo",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "comment": "C4.",
+      "name": "a_trashed_occurrence_is_replaced",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C4 joins C3 in the Trash.",
+      "name": "the_replacement_goes",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_6_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C5",
+        "date": "2025-07-01"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "No second one: C5 was made by the DONE, though it is on another date now.",
+      "name": "skipping_a_done_task_whose_next_one_moved",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "setup_7_todo",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C6, as DONE makes it: none is open on that date.",
+      "name": "skipping_a_reopened_task_goes_by_the_date",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "reopen_the_moved_one",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C5; C6 stays.",
+      "name": "the_first_one_made_goes",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_8_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "key": "repeat"
+      },
+      "command": "delete_property"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C7 stays.",
+      "name": "a_task_that_repeats_no_more_ends_nothing",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_9_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C8",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_10_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "No second one: C8 was made by the DONE, though it is DONE too.",
+      "name": "skipping_a_done_task_whose_next_one_is_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "name": "reopen_the_one_whose_next_is_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C8"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C9 was made from C8, and stays.",
+      "name": "the_series_moved_past_a_done_one",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_11_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C10",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C11.",
+      "name": "skip_the_second",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C10"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C11 was made from C10, and stays.",
+      "name": "the_series_moved_past_a_cancelled_one",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S13",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_12_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C12",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_13_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C12",
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "C13 goes; the first task stays DONE.",
+      "name": "a_task_in_the_middle_of_its_series",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S13",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "comment": "Nothing: it was DONE, though no occurrence is open on that date.",
+      "name": "done_already",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S10",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_14_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S11",
+        "state": "DONE"
+      },
+      "command": "set_todo_state",
+      "name": "setup_15_done",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "C15",
+        "newIndex": 0,
+        "newParentId": "C14"
+      },
+      "command": "move_block"
+    },
+    {
+      "args": {
+        "blockIds": ["S10", "S11"],
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state_batch",
+      "comment": "C15 is under C14 and goes with it.",
+      "name": "a_batch_trashes_a_nested_occurrence_once",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S15",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockIds": ["S15"],
+        "state": "DONE"
+      },
+      "command": "set_todo_state_batch",
+      "comment": "No occurrence, and the reply says so.",
+      "name": "a_batch_makes_no_occurrence",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S15",
+        "skipOccurrence": true,
+        "state": "CANCELLED"
+      },
+      "command": "set_todo_state",
+      "comment": "The next occurrence it never got.",
+      "name": "skipping_a_task_a_batch_completed",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Edges",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "open",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "doing",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "next is doing",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "next trashed",
+        "id": "S5",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "next moved",
+        "id": "S6",
+        "parent_id": "S1",
+        "position": 5
+      },
+      {
+        "block_type": "content",
+        "content": "repeats no more",
+        "id": "S7",
+        "parent_id": "S1",
+        "position": 6
+      },
+      {
+        "block_type": "content",
+        "content": "next done and trashed",
+        "id": "S8",
+        "parent_id": "S1",
+        "position": 7
+      },
+      {
+        "block_type": "content",
+        "content": "next skipped and trashed",
+        "id": "S9",
+        "parent_id": "S1",
+        "position": 8
+      },
+      {
+        "block_type": "content",
+        "content": "batch outer",
+        "id": "S10",
+        "parent_id": "S1",
+        "position": 9
+      },
+      {
+        "block_type": "content",
+        "content": "batch inner",
+        "id": "S11",
+        "parent_id": "S1",
+        "position": 10
+      },
+      {
+        "block_type": "content",
+        "content": "plain",
+        "id": "S12",
+        "parent_id": "S1",
+        "position": 11
+      },
+      {
+        "block_type": "content",
+        "content": "middle",
+        "id": "S13",
+        "parent_id": "S1",
+        "position": 12
+      },
+      {
+        "block_type": "tag",
+        "content": "home",
+        "id": "S14",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "done in a batch",
+        "id": "S15",
+        "parent_id": "S1",
+        "position": 13
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "S2",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S3",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S4",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S5",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S6",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S7",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S8",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S9",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S10",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S11",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S13",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      },
+      {
+        "block_id": "S15",
+        "key": "repeat",
+        "value": {
+          "value_text": "weekly"
+        }
+      }
+    ],
+    "tags": []
+  }
+}

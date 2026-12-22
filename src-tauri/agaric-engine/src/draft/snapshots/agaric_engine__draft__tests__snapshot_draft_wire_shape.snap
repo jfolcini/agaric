@@ -7,3 +7,4 @@ content: a draft body
 updated_at: 1736942400000
 draft_anchor_seq: 7
 draft_anchor_device: test-device
+base_text: a draft

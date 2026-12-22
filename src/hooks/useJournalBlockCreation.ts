@@ -21,6 +21,7 @@
  *    BlockTree immediately, before any refetch lands).
  *  - `handleAddBlock(dateStr)` — the orchestrator; idempotent against
  *    `pageMap`/`createdPages`, surface-level error reporting via notify.
+ *    Resolves false when it added nothing.
  *  - `forgetCreatedPage(dateStr)` — drop a deleted page from `createdPages`,
  *    which would otherwise keep rendering it over the re-fetched `pageMap`.
  */
@@ -49,8 +50,11 @@ interface UseJournalBlockCreationOpts {
 export interface UseJournalBlockCreationResult {
   /** dateStr→pageId for pages created locally in the active space (not yet in pageMap). */
   createdPages: Map<string, string>
-  /** Add a new block under `dateStr`'s page, creating the page if needed. */
-  handleAddBlock: (dateStr: string) => Promise<void>
+  /**
+   * Add a new block under `dateStr`'s page, creating the page if needed. False when it added
+   * nothing: it failed, or another call for that day is still out.
+   */
+  handleAddBlock: (dateStr: string) => Promise<boolean>
   /** Forget `dateStr`'s locally-created page once it has been deleted. */
   forgetCreatedPage: (dateStr: string) => void
 }
@@ -76,17 +80,18 @@ export function useJournalBlockCreation({
   // the same dateStr fired before the first resolves (double-click on
   // "Add block") both see no pageId and both create a page (or, on the
   // existing-page branch, both create an empty block). Bail on the second
-  // call while the first is still in flight for that date.
+  // call while the first is still in flight for that space's date.
   const inFlightRef = useRef<Set<string>>(new Set())
 
   const handleAddBlock = useCallback(
     async (dateStr: string) => {
-      if (inFlightRef.current.has(dateStr)) return
-      inFlightRef.current.add(dateStr)
+      const currentSpaceId = useSpaceStore.getState().currentSpaceId
+      const day = `${currentSpaceId}|${dateStr}`
+      if (inFlightRef.current.has(day)) return false
+      inFlightRef.current.add(day)
       try {
         let pageId = createdPages.get(dateStr) ?? pageMap.get(dateStr) ?? null
         const isNewPage = !pageId
-        const currentSpaceId = useSpaceStore.getState().currentSpaceId
 
         if (!pageId) {
           // Route page creation through `createPageInSpace`
@@ -157,6 +162,10 @@ export function useJournalBlockCreation({
           // the backend seeded would make `autoCreateFirstBlock` add a block.
           if (probed && first === undefined && currentSpaceId != null)
             parkEmptyPageSubtree(currentSpaceId, pageId)
+          onPageCreated(dateStr, pageId)
+          useResolveStore.getState().set(pageId, dateStr, false)
+          // The user has switched space since: the journal shows that one's days.
+          if (useSpaceStore.getState().currentSpaceId !== currentSpaceId) return true
           setCreated((prev) => ({
             spaceId: currentSpaceId,
             pages: new Map(prev.spaceId === currentSpaceId ? prev.pages : []).set(
@@ -164,8 +173,6 @@ export function useJournalBlockCreation({
               pageId as string,
             ),
           }))
-          onPageCreated(dateStr, pageId)
-          useResolveStore.getState().set(pageId, dateStr, false)
           // The caret lands on the template's first block, as it did when
           // this hook inserted the template itself.
           if (first) {
@@ -183,10 +190,10 @@ export function useJournalBlockCreation({
           const seeded = seeding ? await seeding : null
           if (seeded != null) {
             useBlockStore.getState().setFocused(seeded)
-            return
+            return true
           }
           const store = getPageStore(pageId)?.getState()
-          if (store && (await addBlockAtEnd(store, pageId))) return
+          if (store && (await addBlockAtEnd(store, pageId))) return true
           const spaceId = useSpaceStore.getState().currentSpaceId
           if (spaceId == null) throw new Error('No active space; cannot create block')
           const block = await createBlock({
@@ -199,11 +206,13 @@ export function useJournalBlockCreation({
           // setFocused, see comment above.
           useBlockStore.getState().setFocused(block.id)
         }
+        return true
       } catch (err) {
         logger.warn('useJournalBlockCreation', 'addBlock failed', undefined, err)
         notify.error(t('journal.addBlockFailed'))
+        return false
       } finally {
-        inFlightRef.current.delete(dateStr)
+        inFlightRef.current.delete(day)
       }
     },
     [createdPages, pageMap, onPageCreated, t],

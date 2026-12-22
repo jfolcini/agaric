@@ -11,8 +11,8 @@ use agaric_store::db::MAX_SQL_PARAMS;
 use super::RecoveryReport;
 use super::draft_recovery::recover_single_draft;
 use super::replay::{
-    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, heal_orphaned_apply_cursor,
-    replay_unmaterialized_ops,
+    REPROJECT_DEGRADED_PREFIX, fan_out_ops_past_the_cursor, flag_other_devices_ops_as_replicated,
+    heal_orphaned_apply_cursor, replay_unmaterialized_ops,
 };
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,7 @@ pub async fn recover_at_boot(
     let replay_report = if saved_rows_hold_every_op {
         fan_out_ops_past_the_cursor(pool, materializer).await
     } else {
-        heal_and_replay(pool, materializer).await
+        heal_and_replay(pool, device_id, materializer).await
     };
     // Whether every local op is now in an engine, and so in a saved row.
     let mut every_op_applied = !replay_report
@@ -170,6 +170,12 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     run_attachment_backfills(pool, materializer).await;
 
+    // An op the replay or a draft write-back left out has no other record,
+    // so this session's snapshot passes must not record coverage past it. A
+    // parked op has its retry-queue row.
+    if !every_op_applied {
+        registry.boot_left_ops_out();
+    }
     // From here on boot may build the engines from their saved rows,
     // unless an op is in the log and in no engine: the replay or a draft
     // write-back did not finish, or an op that exhausted its retries is parked.
@@ -208,7 +214,18 @@ pub async fn recover_at_boot(
 
 /// The boot of a vault whose engines are its snapshots alone: heal the apply
 /// cursor, then replay the op log past it into the engines.
-async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> super::ReplayReport {
+async fn heal_and_replay(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+) -> super::ReplayReport {
+    // Before the replay, which refuses a log that holds another device's
+    // unflagged ops. Non-fatal like the steps below: when it fails the replay
+    // still refuses, and says so in the report.
+    if let Err(e) = flag_other_devices_ops_as_replicated(pool, device_id).await {
+        tracing::warn!(error = %e, "recovery: could not flag other devices' ops as replicated");
+    }
+
     // -----------------------------------------------------------------
     // Step 1: self-heal an orphaned apply cursor BEFORE the replay
     // walk. If the persisted Loro snapshot (`loro_doc_state`) is empty
@@ -217,16 +234,16 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // edit/move to fail "block not found". Resetting the cursor to 0
     // makes the replay below rebuild the engine from the full op-log.
     // Non-fatal: a failure here is logged and boot continues (the replay
-    // step still runs from whatever cursor survives).
+    // step still runs from whatever cursor survives). That replay may start
+    // past ops no engine holds, so the failure is a replay error: the boot
+    // is reported degraded and the next one replays again.
     // -----------------------------------------------------------------
-    match heal_orphaned_apply_cursor(pool).await {
-        // Silent here: the heal announces its own rewind, with the readings
-        // this call site lacks.
-        Ok(_) => {}
-        Err(e) => {
-            tracing::warn!(error = %e, "recovery: cursor self-heal check failed — continuing");
-        }
-    }
+    // Silent on success: the heal announces its own rewind, with the readings
+    // this call site lacks.
+    let heal_error = heal_orphaned_apply_cursor(pool).await.err().map(|e| {
+        tracing::warn!(error = %e, "recovery: cursor self-heal failed — continuing");
+        format!("cursor heal failed: {e}")
+    });
 
     // -----------------------------------------------------------------
     // Step 1.5: replay unmaterialized ops before draft recovery.
@@ -250,7 +267,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // they arrive inside `Ok(report)` as "reproject degraded (…)" entries
     // (ops applied, cursor advanced, only that group's positions stale).
     // -----------------------------------------------------------------
-    match replay_unmaterialized_ops(pool, materializer).await {
+    let mut report = match replay_unmaterialized_ops(pool, materializer).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = %e, "op-log replay failed — continuing with draft recovery");
@@ -260,7 +277,9 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
                 replay_errors: vec![format!("replay aborted: {e}")],
             }
         }
-    }
+    };
+    report.replay_errors.splice(0..0, heal_error);
+    report
 }
 
 /// The boot sync-inbox replay, bracketed by the quarantine census.
@@ -390,35 +409,13 @@ async fn recover_drafts(
                 }
             };
 
-        // Only delete the draft row when recovery SUCCEEDED.
+        // A draft written back or superseded is deleted in the transaction
+        // that decided it. This delete is for the rows skipped before it (a
+        // missing block, a deleted parent).
         //
-        // `recover_single_draft` can return `Err` BEFORE its `tx.commit()`
-        // (the `parent_valid` SELECT, the supersession COUNT, `find_prev_edit`,
-        // or `BEGIN IMMEDIATE` hitting transient WAL-lock contention) — in
-        // which case NO synthetic edit op was appended and `blocks.content` was
-        // NOT updated, yet the `block_drafts` row is the ONLY surviving copy of
-        // the user's unflushed text. Deleting it there converts a recoverable
-        // transient DB error into permanent, silent data loss and the next boot
-        // has no source row to retry from. Retain the row on `Err` so a later
-        // boot (after `reset_recovery_guard`/process restart) retries it.
-        //
-        // Retention is idempotent in both `Ok` arms and both error positions:
-        // - `Ok(true)` — recovered: the synthetic op is committed and
-        //   `blocks.content` updated; the draft is stale, delete it.
-        // - `Ok(false)` — already flushed / orphan / superseded: no unflushed
-        //   text is at risk, delete it.
-        // - Post-commit `Err` (enqueue failure): the synthetic op is
-        //   already committed, so next boot's seq-anchored supersession check
-        //   (draft_recovery.rs) sees `matching_ops > 0` and returns `Ok(false)`
-        //   — the retained row is deleted then, no double-apply.
-        // - Pre-commit `Err`: nothing was written; retrying next boot is the
-        //   whole point.
-        //
-        // Delete in a separate statement (not in the same tx as the synthetic
-        // op). This is safe: `recover_single_draft` timestamps the synthetic op
-        // with `now_ms()` and anchors supersession on the op-log seq, so a
-        // retried delete is idempotent. (The production `flush_draft` path
-        // deletes in-tx; the divergence here is intentional and documented.)
+        // On `Err` the row stays: before its commit `recover_single_draft`
+        // wrote nothing (a transient lock, a failed read), and the row is the
+        // only copy of the user's unflushed text, so a later boot retries it.
         if recovered && let Err(e) = delete_draft(pool, draft.block_id.as_str()).await {
             log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e, "deleting");
         }

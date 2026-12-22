@@ -15,6 +15,7 @@ use agaric_core::error::AppError;
 use agaric_store::peer_refs::{self, PeerRef};
 use agaric_sync::device::DeviceId;
 use agaric_sync::pairing::{PairingSession, ScannedPeerCandidate, lock_pairing_state};
+use agaric_sync::sync_daemon::build_fallback_peer;
 use agaric_sync::sync_events::{
     BindExposureStatus, BindExposureStatusState, MdnsStatus, MdnsStatusState, OsNetworkBlockStatus,
 };
@@ -50,22 +51,15 @@ pub async fn update_peer_name_inner(
 
 /// Set (or update) a peer's last-known network address for direct connection.
 ///
-/// Accepts `host:port` — host may be an IP literal or a hostname (e.g. mDNS
-/// `*.local`). The host string is left opaque; the daemon resolves it at
-/// connect time. The port must be a non-zero `u16`. Verifies the peer exists
-/// before persisting.
+/// Accepts what the daemon can dial, an IP address and port
+/// (`validate_peer_address`). Verifies the peer exists before persisting.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn set_peer_address_inner(
     pool: &SqlitePool,
     peer_id: String,
     address: String,
 ) -> Result<(), AppError> {
-    // Validate the address format.
-    // Accepts host:port — host may be an IP literal or a hostname
-    // (e.g. mDNS `*.local`). Splits on the LAST `:` so bracketed IPv6
-    // literals (`[::1]:1234`) parse correctly. Resolution is deferred to
-    // the daemon at connect time.
-    validate_host_port(&address)?;
+    validate_peer_address(&address)?;
 
     // Verify peer exists
     let peer = peer_refs::get_peer_ref(pool, &peer_id).await?;
@@ -94,29 +88,17 @@ pub async fn set_peer_address_inner(
     Ok(())
 }
 
-/// Validate a `host:port` string for [`set_peer_address_inner`].
-///
-/// Accepts `host:port` — host may be an IP literal or a hostname (e.g. mDNS
-/// `*.local`). Splits on the LAST `:` to handle bracketed IPv6 literals
-/// (`[::1]:1234`) and plain `host:port`. The host string is left opaque so
-/// the daemon can resolve it at connect time; only the port is validated as
-/// a non-zero `u16`.
-fn validate_host_port(address: &str) -> Result<(), AppError> {
-    let invalid = || {
-        AppError::validation(format!(
-            "invalid address: {address}. Expected host:port \
-             (host may be an IP literal or hostname, e.g. mDNS `*.local`)"
-        ))
-    };
-    let (host, port) = address.rsplit_once(':').ok_or_else(invalid)?;
-    if host.is_empty() || port.is_empty() {
-        return Err(invalid());
+/// Validate a manual address for [`set_peer_address_inner`]: an IP address
+/// and a non-zero port, which is all the daemon dials (`build_fallback_peer`).
+/// A hostname is refused, since nothing would ever look it up.
+fn validate_peer_address(address: &str) -> Result<(), AppError> {
+    match build_fallback_peer("", address, None) {
+        Some(peer) if peer.port != 0 => Ok(()),
+        _ => Err(AppError::validation(format!(
+            "invalid address: {address}. Expected an IP address and port, as in \
+             192.168.1.100:5000 or [fe80::1]:5000; a device name is not looked up"
+        ))),
     }
-    let port: u16 = port.parse().map_err(|_| invalid())?;
-    if port == 0 {
-        return Err(invalid());
-    }
-    Ok(())
 }
 
 /// The most rows [`list_quarantined_sync_slots_inner`] returns in one call. The
@@ -787,86 +769,43 @@ mod relay_settings_tests {
 
 #[cfg(test)]
 mod peer_address_tests {
-    //! `set_peer_address_inner` advertises "host:port" semantics, so the
-    //! validator accepts arbitrary `host:port` (host opaque, port a non-zero
-    //! u16), and mDNS `*.local`
-    //! hosts and other DNS names round-trip without resolution at the
-    //! command layer. Resolution is deferred to the daemon.
-    use super::{AppError, validate_host_port};
-
-    fn assert_accepts(addr: &str) {
-        match validate_host_port(addr) {
-            Ok(()) => {}
-            Err(e) => panic!("expected `{addr}` to be accepted, got error: {e:?}"),
-        }
-    }
-
-    fn assert_rejects(addr: &str) {
-        match validate_host_port(addr) {
-            Err(AppError::Validation { message: msg, .. }) => {
-                assert!(
-                    msg.contains("host:port"),
-                    "validation error for `{addr}` should mention host:port, got: {msg}"
-                );
-            }
-            Err(other) => panic!("expected Validation error for `{addr}`, got: {other:?}"),
-            Ok(()) => panic!("expected `{addr}` to be rejected, but it was accepted"),
-        }
-    }
+    use super::{AppError, validate_peer_address};
 
     #[test]
-    fn accepts_valid_host_port_forms() {
-        // Includes the formats the previous SocketAddr validator accepted
-        // (IPv4:port, [IPv6]:port) plus DNS / mDNS hostnames that the old
-        // validator wrongly rejected.
+    fn accepts_an_ip_address_and_port() {
+        for addr in ["127.0.0.1:8080", "[::1]:1234", "[fe80::1%eth0]:65535"] {
+            validate_peer_address(addr)
+                .unwrap_or_else(|e| panic!("expected `{addr}` to be accepted, got {e:?}"));
+        }
+    }
+
+    /// A name, which nothing looks up, and every malformed address.
+    #[test]
+    fn rejects_a_hostname_and_a_malformed_address() {
         let cases = [
-            "127.0.0.1:8080",
-            "[::1]:1234",
             "myphone.local:12345",
-            "agaric-deviceA:1024",
             "hostname.example.com:65535",
-            "a.b.c.d.example:1",
-        ];
-        for addr in cases {
-            assert_accepts(addr);
-        }
-    }
-
-    #[test]
-    fn rejects_malformed_addresses() {
-        // Empty / no port, empty host, empty port, non-numeric port,
-        // zero port, out-of-range ports, negative ports.
-        let cases = [
             "",
             "hostonly",
             ":1234",
-            "host:",
-            "host:abc",
-            "host:0",
-            "host:65536",
-            "host:-1",
+            "127.0.0.1:",
+            "127.0.0.1:abc",
+            "127.0.0.1:0",
+            "127.0.0.1:65536",
+            "127.0.0.1:-1",
         ];
         for addr in cases {
-            assert_rejects(addr);
+            let Err(AppError::Validation { message, .. }) = validate_peer_address(addr) else {
+                panic!("expected `{addr}` to be refused as invalid");
+            };
+            assert_eq!(
+                message,
+                format!(
+                    "invalid address: {addr}. Expected an IP address and port, as in \
+                     192.168.1.100:5000 or [fe80::1]:5000; a device name is not looked up"
+                ),
+                "the refusal says what is accepted"
+            );
         }
-    }
-
-    #[test]
-    fn error_message_mentions_hostname_guidance() {
-        // The error should steer the user toward "host may be a hostname",
-        // not the old "Expected host:port" wording that misled callers into
-        // thinking only IP literals were allowed.
-        let err = validate_host_port("host:abc").expect_err("host:abc must fail");
-        let AppError::Validation { message: msg, .. } = err else {
-            panic!("expected Validation error, got: {err:?}");
-        };
-        assert!(
-            msg.contains("hostname"),
-            "error message should mention hostname guidance, got: {msg}"
-        );
-        assert!(
-            msg.contains("host:port"),
-            "error message should still mention host:port, got: {msg}"
-        );
     }
 }

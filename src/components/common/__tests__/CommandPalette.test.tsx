@@ -36,6 +36,7 @@ import { axe } from 'vitest-axe'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { CommandPalette } from '@/components/common/CommandPalette'
+import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { setActiveEditor } from '@/editor/active-editor'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -1195,20 +1196,175 @@ describe('CommandPalette — [[page]] autocomplete', () => {
       blocks: { items: [], next_cursor: null, has_more: false, total_count: null },
     })
 
-  it('inserts [[Page Title]] into a TipTap block via the editor command (#82, undo-safe)', async () => {
+  describe('while an <input> waits for the link', () => {
+    let field: HTMLInputElement
+    beforeEach(() => {
+      setActiveEditor(null)
+      seedOneTab()
+      field = document.createElement('input')
+      document.body.append(field)
+      field.focus()
+      mockPageA()
+      openPalette()
+      render(<CommandPalette />)
+      fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: '[[a' } })
+    })
+    afterEach(() => field.remove())
+
+    async function openRowMenu(): Promise<void> {
+      const row = await screen.findByTestId('palette-page-header-PAGE_A')
+      row.setAttribute('aria-selected', 'true')
+      fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
+      await screen.findByTestId('palette-action-menu')
+    }
+
+    it('the menu\'s "Open" opens the page and inserts nothing', async () => {
+      const navigateToPage = vi.fn()
+      useTabsStore.setState({ navigateToPage })
+      await openRowMenu()
+      fireEvent.click(screen.getByTestId('palette-action-open'))
+      expect(navigateToPage.mock.calls).toEqual([['PAGE_A', 'Alpha']])
+      expect(useRecentPagesStore.getState().recentPages.map((page) => page.pageId)).toEqual([
+        'PAGE_A',
+      ])
+      expect(field.value).toBe('')
+      expect(useCommandPaletteStore.getState().open).toBe(false)
+    })
+
+    it('the menu\'s "Open in new tab" opens the page behind and inserts nothing', async () => {
+      await openRowMenu()
+      fireEvent.click(screen.getByTestId('palette-action-open-new-tab'))
+      expectOpenedBehind('PAGE_A', 'Alpha')
+      expect(field.value).toBe('')
+      expect(useCommandPaletteStore.getState().open).toBe(false)
+    })
+
+    it('the menu does not name the row keys for opening, as those insert the link', async () => {
+      await openRowMenu()
+      expect(screen.getByTestId('palette-action-open')).toHaveTextContent(/^Open$/)
+      expect(screen.getByTestId('palette-action-open-new-tab')).toHaveTextContent(
+        /^Open in new tab$/,
+      )
+    })
+
+    it('a plain click still inserts the link and stays on the page', async () => {
+      const navigateToPage = vi.fn()
+      useTabsStore.setState({ navigateToPage })
+      fireEvent.click(await screen.findByTestId('palette-page-header-PAGE_A'))
+      expect(field.value).toBe('[[Alpha]]')
+      expect(navigateToPage).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('search debounce', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      openPalette()
+      render(<CommandPalette />)
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const type = (value: string) =>
+      fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value } })
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms))
+    const searched = () =>
+      mockedSearchBlocksPartitioned.mock.calls.map(([request]) => request.query)
+
+    it('searches once, 300 ms after the last key, and says "none" only for that answer', async () => {
+      type('[[a')
+      await wait(200)
+      type('[[al')
+      await wait(299)
+      expect(searched()).toEqual([])
+      expect(screen.queryByTestId('palette-no-link-match')).not.toBeInTheDocument()
+
+      await wait(1)
+      expect(searched()).toEqual(['al'])
+      expect(screen.getByTestId('palette-no-link-match')).toBeInTheDocument()
+
+      type('[[alp')
+      expect(screen.queryByTestId('palette-no-link-match')).not.toBeInTheDocument()
+    })
+
+    it('keeps only the rows the typed text is in while it waits, as Enter inserts the first', async () => {
+      const untitled = { ...makePageRow('PAGE_U', ''), content: null }
+      mockedSearchBlocksPartitioned.mockResolvedValue(
+        partitionedResp([makePageRow('PAGE_A', 'Alpha'), untitled], []),
+      )
+      const shown = () =>
+        screen.queryAllByTestId(/^palette-page-header-/).map((row) => row.dataset['testid'])
+      type('[[al')
+      await wait(300)
+      expect(shown()).toEqual(['palette-page-header-PAGE_A', 'palette-page-header-PAGE_U'])
+      expect(screen.queryByTestId('palette-no-link-match')).not.toBeInTheDocument()
+
+      type('[[alp')
+      expect(shown()).toEqual(['palette-page-header-PAGE_A'])
+      type('[[e')
+      expect(shown()).toEqual([])
+    })
+
+    it('lists what the search answered even where the typed text is not in the title', async () => {
+      mockPageA()
+      type('[[bet')
+      await wait(300)
+      expect(screen.getByTestId('palette-page-header-PAGE_A')).toBeInTheDocument()
+
+      type('[[')
+      expect(screen.queryByTestId('palette-page-header-PAGE_A')).not.toBeInTheDocument()
+    })
+
+    it('searches the title without the spaces around it, and nothing for spaces alone', async () => {
+      type('[[ al ')
+      await wait(300)
+      expect(searched()).toEqual(['al'])
+
+      type('[[ ')
+      await wait(300)
+      expect(searched()).toEqual(['al'])
+      expect(screen.queryByTestId('palette-no-link-match')).not.toBeInTheDocument()
+    })
+
+    it('drops a waiting link search when something else sets the query', async () => {
+      type('[[a')
+      mockPageA()
+      act(() => useCommandPaletteStore.getState().setQuery('alpha'))
+      await wait(300)
+      expect(searched()).toEqual(['alpha'])
+      expect(screen.getByTestId('palette-page-header-PAGE_A')).toBeInTheDocument()
+    })
+
+    it('drops a waiting link search when the text turns into a plain search', async () => {
+      type('[[a')
+      await wait(100)
+      type('beta')
+      await wait(400)
+      expect(searched()).toEqual(['beta'])
+    })
+
+    it('drops a waiting plain search when the text turns into a link search', async () => {
+      type('beta')
+      await wait(PALETTE_DEBOUNCE_MS - 1)
+      type('[[a')
+      await wait(400)
+      expect(searched()).toEqual(['a'])
+    })
+  })
+
+  it('inserts a link chip into a TipTap block via the editor command (#82, undo-safe)', async () => {
     // The block editor renders inside a `.ProseMirror` node. #82 routes
-    // that case through the active-editor registry + `insertContent` so
+    // that case through the active-editor registry + `insertBlockLink` so
     // the insert joins the undo history (replacing the deprecated
     // `execCommand`). We register a fluent-chain mock and assert it is
     // driven with the link payload.
-    const chainCalls = { focus: vi.fn(), insertContent: vi.fn(), run: vi.fn() }
+    const chainCalls = { focus: vi.fn(), insertBlockLink: vi.fn(), run: vi.fn() }
     const chainObj: any = {
       focus: (...a: unknown[]) => {
         chainCalls.focus(...a)
         return chainObj
       },
-      insertContent: (...a: unknown[]) => {
-        chainCalls.insertContent(...a)
+      insertBlockLink: (...a: unknown[]) => {
+        chainCalls.insertBlockLink(...a)
         return chainObj
       },
       run: (...a: unknown[]) => {
@@ -1216,7 +1372,8 @@ describe('CommandPalette — [[page]] autocomplete', () => {
         return true
       },
     }
-    setActiveEditor({ chain: () => chainObj } as unknown as Editor)
+    const state = { selection: { $from: { parent: { type: { spec: {} } } } } }
+    setActiveEditor({ state, chain: () => chainObj } as unknown as Editor)
 
     // A `.ProseMirror` contenteditable host stands in for the focused block.
     const pm = document.createElement('div')
@@ -1235,7 +1392,7 @@ describe('CommandPalette — [[page]] autocomplete', () => {
     await userEvent.keyboard('{Enter}')
 
     expect(chainCalls.focus).toHaveBeenCalled()
-    expect(chainCalls.insertContent).toHaveBeenCalledWith('[[Alpha]]')
+    expect(chainCalls.insertBlockLink).toHaveBeenCalledWith('PAGE_A')
     expect(chainCalls.run).toHaveBeenCalled()
 
     setActiveEditor(null)
@@ -1675,6 +1832,18 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
+  it('a digit is left to the input where pages are searched', () => {
+    seedRecentPagesStore([
+      { pageId: 'PAGE_RECENT', title: '2026 goals', visitedAt: '2026-05-01T00:00:00Z' },
+    ])
+    render(<CommandPalette />)
+    openPalette()
+    expect(screen.getByText('2026 goals')).toBeInTheDocument()
+    // `true`: not default-prevented, so the browser types it.
+    expect(fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: '1' })).toBe(true)
+    expect(useCommandPaletteStore.getState().open).toBe(true)
+  })
+
   it('numeric prefix is ignored when the input has content (Phase 7)', async () => {
     render(<CommandPalette />)
     openPalette()
@@ -1683,11 +1852,11 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('palette-cmd-go-pages')).toBeInTheDocument()
     })
-    // Type something first → the digit guard no longer triggers, so
-    // pressing "2" must NOT close the palette or call setView.
     fireEvent.change(input, { target: { value: 'tag' } })
+    // The row the digit would run.
+    expect(screen.getByTestId('palette-cmd-go-tags')).toBeInTheDocument()
     const navBefore = useNavigationStore.getState().currentView
-    fireEvent.keyDown(input, { key: '2' })
+    expect(fireEvent.keyDown(input, { key: '1' })).toBe(true)
     // No view change, palette still open.
     expect(useNavigationStore.getState().currentView).toBe(navBefore)
     expect(useCommandPaletteStore.getState().open).toBe(true)

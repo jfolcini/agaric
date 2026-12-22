@@ -14,6 +14,7 @@
  * modelled; {@link flushOne} says why.
  */
 
+import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 import {
   type Handler,
   MOCK_LOCAL_DEVICE,
@@ -66,7 +67,8 @@ function isSuperseded(draft: MockDraftRow): boolean {
  * Resolve one draft: apply it, or discard it when a guard says the block has
  * moved on. Either way the row is CONSUMED, which is what `flush_all_drafts`
  * counts — a guard-dropped draft counts as well as an applied one, even though
- * it appends no op.
+ * it appends no op. Applied, the draft's change is replayed from its
+ * `base_text` on the text the block holds now (`write_draft_in_tx`).
  *
  * The backend also REFUSES a draft over `MAX_CONTENT_LENGTH` from `flush_draft`
  * while `flush_all_drafts` skips it. That asymmetry is not modelled: no
@@ -80,11 +82,12 @@ function flushOne(draft: MockDraftRow): void {
   if (!block || isSuperseded(draft)) return
   const fromText = (block['content'] as string | null | undefined) ?? null
   const linked = linkedTargets(block)
-  block['content'] = draft.content
+  const toText = rebasedOnto(fromText ?? '', draft.base_text, draft.content)
+  block['content'] = toText
   indexLinks(block, linked)
   pushOp('edit_block', {
     block_id: draft.block_id,
-    to_text: draft.content,
+    to_text: toText,
     from_text: fromText,
   })
 }
@@ -99,6 +102,7 @@ export const draftsHandlers = {
       updated_at: Date.now(),
       draft_anchor_seq: localAnchorSeq(),
       draft_anchor_device: MOCK_LOCAL_DEVICE,
+      base_text: (a['baseText'] as string | null | undefined) ?? null,
     })
     return null
   },
