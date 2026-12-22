@@ -23,7 +23,8 @@ import { useBlockProperties } from '@/components/block-tree/use-block-properties
 import type { UseBlockTreeEventListenersOptions } from '@/components/block-tree/use-block-tree-event-listeners'
 import { useBlockTreeEventListeners } from '@/components/block-tree/use-block-tree-event-listeners'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
-import type { PasteInput, PropertyRow } from '@/lib/bindings'
+import { unwrap } from '@/lib/app-error'
+import { commands, type PasteInput, type PropertyRow } from '@/lib/bindings'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -43,6 +44,9 @@ vi.mock('@/lib/list-style', async (importOriginal) => {
   return { ...actual, setListStyle: vi.fn().mockResolvedValue([]) }
 })
 
+const sendText = async (blockId: string, content: string) =>
+  unwrap(await commands.editBlock(blockId, content, null))
+
 /**
  * Minimal page-store stub that "owns" the given block ids: the bus
  * calls `getState().blocksById.has(id)` via `storeOwnsBlock`.
@@ -54,7 +58,7 @@ function makePageStore(
   const blocksById = new Map(blocks.map((b) => [b.id, b]))
   return {
     setState: vi.fn(),
-    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn() }),
+    getState: () => ({ blocksById, blocks, holdLoads: () => vi.fn(), sendText }),
     getInitialState: vi.fn(),
     subscribe: vi.fn(),
   } as unknown as UseBlockTreeEventListenersOptions['pageStore']
@@ -370,7 +374,7 @@ describe('useBlockTreeEventListeners', () => {
           getState: () => ({
             blocksById,
             blocks: [{ id: 'BLOCK_1', content }],
-            holdLoads: () => vi.fn(),
+            sendText,
           }),
           getInitialState: vi.fn(),
           subscribe: vi.fn(),

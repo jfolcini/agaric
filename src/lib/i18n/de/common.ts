@@ -599,6 +599,14 @@ export const common: Record<string, string> = {
     'Deine Notizdatenbank und die Sync-Engine enthalten unterschiedliche Versionen dieser Zeilen. Eine Neuerstellung behebt das nicht, und eine Synchronisierung kann jede der beiden Versionen verbreiten.',
   'integrity.groupEngineAction':
     'Kopiere den Bericht und melde einen Fehler, bevor du erneut synchronisierst.',
+  'integrity.summaryRecords_one':
+    '{{count}} Eintrag zu deinen Anhangsdateien oder Bereichen stimmt nicht mit deinen Notizen überein (eine Neuerstellung behebt das nicht).',
+  'integrity.summaryRecords_other':
+    '{{count}} Einträge zu deinen Anhangsdateien oder Bereichen stimmen nicht mit deinen Notizen überein (eine Neuerstellung behebt das nicht).',
+  'integrity.groupRecordsTitle': 'Einträge, die eine Neuerstellung nicht neu schreibt',
+  'integrity.groupRecordsDetail':
+    'Die App schreibt ihr Verzeichnis der Anhangsdateien und ihre Liste der Bereiche während der Arbeit, statt sie aus deinen Notizen zu erstellen, und diese Zeilen stimmen nicht mehr mit deinen Notizen überein. Eine Neuerstellung der Caches schreibt sie nicht neu.',
+  'integrity.groupRecordsAction': 'Kopiere den Bericht und melde einen Fehler.',
   'integrity.summaryIds_one':
     '{{count}} Block hat eine ID in nicht standardmäßiger Form (Sammelaktionen im Papierkorb überspringen ihn).',
   'integrity.summaryIds_other':

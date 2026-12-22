@@ -212,8 +212,117 @@ async fn a_datetime_key_takes_the_stored_form_only_6758() {
     );
 }
 
+/// `agenda_cache`'s rows sourced from the property `key`.
+async fn agenda_rows(pool: &SqlitePool, key: &str) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM agenda_cache WHERE source = 'property:' || ?")
+        .bind(key)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// A date under a key with no definition is text, as every other device
+/// holds it, and no agenda date. Declaring the key a date moves each day to
+/// the date column, where an import's projection puts it too, and undoing the
+/// definition makes them text again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_date_under_an_undeclared_key_is_text_until_the_key_is_declared_a_date() {
+    let f = fixture().await;
+    let day = || Some("2026-03-04".to_owned());
+    f.set(&f.block, "ends", None, Some("2026-03-04"))
+        .await
+        .unwrap();
+    f.set(&f.page, "ends", Some("2026-03-05"), None)
+        .await
+        .unwrap();
+    assert_eq!(f.held(&f.block, "ends").await, (day(), None));
+    assert_eq!(
+        agenda_rows(&f.pool, "ends").await,
+        0,
+        "a text is no agenda date"
+    );
+
+    let declared = capture_op_refs(create_property_def_inner(
+        &f.pool,
+        DEV,
+        &f.mat,
+        TEST_SPACE_ID,
+        "ends".into(),
+        "date".into(),
+        None,
+    ))
+    .await
+    .expect("every text under the key is a day");
+    settle(&f.mat).await;
+    assert_eq!(f.held(&f.block, "ends").await, (None, day()));
+    assert_eq!(
+        f.held(&f.page, "ends").await,
+        (None, Some("2026-03-05".into())),
+        "a day written as text moves too"
+    );
+    assert_eq!(agenda_rows(&f.pool, "ends").await, 2);
+
+    // What a device that receives the definition projects from the doc.
+    let props = f
+        .mat
+        .loro_state()
+        .registry
+        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .unwrap()
+        .engine_mut()
+        .read_all_properties_typed(f.block.as_str())
+        .unwrap();
+    let mut conn = f.pool.acquire().await.unwrap();
+    let value_types = agaric_engine::block_ops::load_value_types(&mut conn, TEST_SPACE_ID)
+        .await
+        .unwrap();
+    agaric_engine::loro::projection::reproject_block_properties_from_engine(
+        &mut conn,
+        &f.block,
+        &props,
+        &value_types,
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        f.held(&f.block, "ends").await,
+        (None, day()),
+        "an import's projection writes the same row"
+    );
+
+    undo_ops_inner(&f.pool, DEV, &f.mat, declared.op_refs)
+        .await
+        .unwrap();
+    settle(&f.mat).await;
+    assert_eq!(f.held(&f.block, "ends").await, (day(), None));
+    assert_eq!(agenda_rows(&f.pool, "ends").await, 0);
+}
+
+/// One text that is no day keeps the refusal, for the days beside it too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_date_is_not_declared_over_a_text_that_is_no_day() {
+    let f = fixture().await;
+    f.set(&f.block, "ends", None, Some("2026-03-04"))
+        .await
+        .unwrap();
+    f.set(&f.page, "ends", Some("soon"), None).await.unwrap();
+    assert_eq!(
+        message(f.declare("ends", "date").await.unwrap_err()),
+        "cannot declare property 'ends' as 'date': 2 value(s) already stored under this key \
+         would be rejected by that type (2 stored as text). A property definition applies to \
+         every block in its space, and it cannot be removed again while any value under the key \
+         exists there. Clear or convert those values first, or declare 'ends' as the type they \
+         already use."
+    );
+    assert_eq!(
+        f.held(&f.block, "ends").await,
+        (Some("2026-03-04".into()), None)
+    );
+}
+
 /// Declaring a datetime over values an undeclared key holds is refused: none
-/// of them is a stored datetime, a day in the date slot included.
+/// of them is a stored datetime, a day written to the date slot included.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_datetime_is_not_declared_over_held_values_6758() {
     let f = fixture().await;
@@ -223,7 +332,7 @@ async fn a_datetime_is_not_declared_over_held_values_6758() {
     assert_eq!(
         message(f.declare("ends", "datetime").await.unwrap_err()),
         "cannot declare property 'ends' as 'datetime': 1 value(s) already stored under this key \
-         would be rejected by that type (1 stored as date). A property definition applies to \
+         would be rejected by that type (1 stored as text). A property definition applies to \
          every block in its space, and it cannot be removed again while any value under the key \
          exists there. Clear or convert those values first, or declare 'ends' as the type they \
          already use."
