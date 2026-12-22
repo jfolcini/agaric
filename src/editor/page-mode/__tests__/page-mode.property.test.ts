@@ -981,11 +981,12 @@ function peerChange(
 }
 
 /**
- * Expect no task of the marker `acted` typed when `peer`, about to be made and brought in late,
- * edits its block: the save rebases what was typed on an edit it did not know of, and the backend
- * may put the peer's text first. A marker that starts the block no longer makes no task.
+ * Drop the check that the marker `acted` typed made a task when `peer`, about to be made and
+ * brought in late, edits its block: the save rebases what was typed on an edit it did not know
+ * of, and the backend may put the peer's text first. A marker that starts the block no longer
+ * makes no task; one that still does is still held to its state (`states`).
  */
-function expectNoTaskOfAnEditedBlock(
+function dropTaskExpectedOfAnEditedBlock(
   page: MockPage,
   peer: PeerChange | null,
   acted: Acted | null,
@@ -1402,7 +1403,7 @@ describe('page mode against the mock backend', () => {
             // of it back to the text last saved leaves the peer's in the backend alone until the
             // next reload. Holding makes that wait long; it is no part of what a hold does.
             const changed = peer !== null && (peer.kind !== 'edit' || !(held || refusing))
-            if (late) expectNoTaskOfAnEditedBlock(page, changed ? peer : null, acted)
+            if (late) dropTaskExpectedOfAnEditedBlock(page, changed ? peer : null, acted)
             const made = changed
               ? peerChange(page, ed, save, peer, action.kind === 'type', nextPeerId)
               : null
