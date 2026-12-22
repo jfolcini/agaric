@@ -139,6 +139,8 @@ frontend	src/lib/in-page-find/block-text.ts	ConditionalExpression	5	1	if (parent
 # matcher: `haystack.length === text.length` made false, or its block emptied, sends every literal case-insensitive scan down the offset-mapping slow path, which finds the same spans for any query of whole code points; the fast path only saves its allocations
 frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length === text.length) {
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
+# slash-commands: a sort reads a comparator's `undefined` as 0, so rows that match alike keep the catalogue's order either way.
+frontend	src/lib/slash-commands.ts	ArrowFunction	18	1	const baseSort = () => 0
 # remote-patch: `untouched` gets undefined only for a block page mode's tree holds and its saved map does not, which no save path leaves; the guard keeps such a block's text (kept as new) instead of throwing
 frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false
@@ -188,6 +190,16 @@ frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const 
 rust	agaric-engine/src/materializer/handlers/attachments.rs	delete field pruned_blobs from struct CleanupCounters expression in cleanup_orphaned_attachments	pruned_blobs,
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace += with *= in process_walked_attachment	counters.recent += 1;
 rust	agaric-engine/src/materializer/handlers/attachments.rs	replace log_cleanup_summary with ()	let &CleanupCounters {
+# DependencyIndicator: a blocker with neither field shows the untitled text, as one with a null title does, and the answer replaces it whole
+frontend	src/components/common/DependencyIndicator.tsx	ObjectLiteral	50	1	setBlocker((prev) => (prev?.ref === ref ? prev : { ref, title: null }))
+# use-embed-target: the attempts only need a number each of their own, whichever way the counter runs
+frontend	src/components/editor/embed/use-embed-target.ts	ArithmeticOperator	45	1	const retry = (): void => setAttempt((n) => n + 1)
+# use-embed-target: batch_resolve is asked for this one id and answers with no other row
+frontend	src/components/editor/embed/use-embed-target.ts	ConditionalExpression	38	1	const row = resolvedRows.find((r) => r.id === targetId)
+# CompactionCard: a constant in the dependency list never changes, so the callback is as stable as with none
+frontend	src/components/templates/CompactionCard.tsx	ArrayDeclaration	4	1	}, [])
+# use-embed-target: the container compares the other states and draws this one when none matched
+frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
 # import-runner: `adoptions` is only a dependency of MirrorSection's status effect, which reruns on any change of it, so counting down reads the status as counting up does
 # import-runner: the name is shown only while `currentFileIndex` is set, and both are set in one update
 # import-runner: `importAlone` clears the flag before every run, so its value at load is never read
@@ -196,3 +208,5 @@ frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let canc
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
+# derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
+rust	agaric-store/src/derivations.rs	replace Derivation::version -> i64 with 1	match self {

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  clearConsoleErrors,
   deleteBlockViaContextMenu,
   expect,
   ipc,
@@ -125,6 +126,53 @@ test.describe('embed render states @editor @pages', () => {
       /^Design review feedback/,
     ])
   })
+
+  // Each read by the block it names: opening the host page reads other blocks.
+  for (const [what, command, id] of [
+    ['lookup', 'get_block', BLOCK_GS_1],
+    ['read of its rows', 'load_page_subtree', SEED_IDS.PAGE_GETTING_STARTED],
+  ] as const) {
+    test(`a ${what} that fails says so, and Retry renders the source`, async ({ page }) => {
+      await setContent(page, BLOCK_QN_2, embedOf(BLOCK_GS_1))
+      await page.evaluate(
+        ([failing, target]) => {
+          interface Args {
+            blockId?: string
+            rootBlockId?: string
+          }
+          const internals = (
+            window as unknown as {
+              __TAURI_INTERNALS__: {
+                invoke: (cmd: string, args?: Args, opts?: unknown) => Promise<unknown>
+              }
+            }
+          ).__TAURI_INTERNALS__
+          const invoke = internals.invoke
+          let failed = false
+          internals.invoke = (cmd, args, opts) => {
+            if (failed || cmd !== failing || (args?.blockId ?? args?.rootBlockId) !== target) {
+              return invoke(cmd, args, opts)
+            }
+            failed = true
+            return Promise.reject({ kind: 'database', message: 'database is locked' })
+          }
+        },
+        [command, id] as const,
+      )
+      await openPage(page, 'Quick Notes')
+
+      const failed = page.getByTestId('embed-failed')
+      await expect(failed.locator('.embed-strip')).toHaveText("Couldn't load the embedded content")
+      // The failed read of the rows is logged as an error.
+      clearConsoleErrors(page)
+      await failed.getByRole('button', { name: 'Retry' }).click()
+      await expect(page.getByTestId('embed-container')).toContainText(GS_1_TEXT)
+      // Retry acts on the embed; it does not open the host block's editor on its token.
+      await expect(
+        page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+      ).toHaveCount(0)
+    })
+  }
 
   test('a trashed source shows Source deleted, and Restore leads to the trash that brings it back', async ({
     page,

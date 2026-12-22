@@ -10,6 +10,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import {
+  createPageFromPagesView,
   expect,
   focusBlock,
   navigateToView,
@@ -77,6 +78,27 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
     await createInOpenDialog(page, 'Quarterly plan')
 
     await expectOnePageTitled(page, 'Quarterly plan')
+  })
+
+  test('Create under in a page’s Pages tree makes a page below that row', async ({ page }) => {
+    for (const title of ['Garden', 'Garden/Beds/North']) {
+      await navigateToView(page, 'Pages')
+      await createPageFromPagesView(page, title)
+    }
+    const tree = page.getByTestId('pages-tree-section')
+    const openGardenTree = async (): Promise<void> => {
+      await navigateToView(page, 'Pages')
+      await page.getByRole('grid').getByText('Garden', { exact: true }).click()
+      await tree.getByRole('button', { name: /pages tree/i }).click()
+    }
+    await openGardenTree()
+
+    await tree.getByRole('button', { name: 'Create page under Garden/Beds' }).click()
+    await expect(titleInput(page)).toHaveValue('Garden/Beds/')
+    await createInOpenDialog(page, 'Garden/Beds/South')
+
+    await openGardenTree()
+    await expect(tree.getByRole('button', { name: 'South', exact: true })).toBeVisible()
   })
 
   const openers: ReadonlyArray<[string, (page: Page) => Promise<void>]> = [

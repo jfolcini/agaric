@@ -128,6 +128,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 - **Escape leaves, and keeps your edit.**
   It relocks the embed and focuses the container, from where Tab continues through the page.
   With a `/`, `[[`, `#` or `::` menu open, Escape closes the menu first.
+- **A failed load** says *Couldn't load the embedded content*, with **Retry**; *Source unavailable* means the block is gone or in another space.
 - **Indentation starts over inside the container**: the embedded block sits at its left edge and its descendants indent from there, whatever their depth on the source page.
 - **Rows draw what the block's own row draws**: a task's checkbox, a list marker, and the priority, date and property chips.
   The checkbox works without unlocking: it steps the task on the page that owns it.

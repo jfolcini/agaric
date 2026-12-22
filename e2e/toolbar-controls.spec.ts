@@ -100,15 +100,21 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     await expect(badge).toHaveText('P1')
   })
 
-  test('Set due date in the Date menu opens the date picker', async ({ page }) => {
-    await focusBlock(page)
+  test('Set due date in the Date menu opens the date picker, which gives the caret back', async ({
+    page,
+  }) => {
+    const editor = await focusBlock(page)
     await page.getByRole('button', { name: 'Date', exact: true }).click()
     await page
       .getByTestId('toolbar-date-menu')
       .getByRole('button', { name: 'Set due date' })
       .click()
     // Due / scheduled / insert all open the same BlockDatePicker dialog.
-    await expect(page.locator('[data-testid="date-picker-popup"]')).toBeVisible()
+    const picker = page.locator('[data-testid="date-picker-popup"]')
+    await expect(picker).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(picker).toBeHidden()
+    await expect(editor).toBeFocused()
   })
 
   test('Toggle TODO state button sets the checkbox to TODO', async ({ page }) => {

@@ -26,12 +26,9 @@
 //     WHY XPATH, NOT `aria/<Label>` (the first-live-run defect): WDIO's
 //     accessible-name selector matches document-wide and does NOT reliably
 //     restrict to the parent element's subtree even when chained off
-//     `sidebar.$(...)`. The Journal VIEW renders an `<h1>` whose text is ALSO
-//     `t('sidebar.journal')` -> "Journal" (JournalPage.tsx:193 passes it as the
-//     FeaturePageHeader `title`; feature-page-header.tsx:91 emits
-//     `<h1 data-slot="feature-page-header-title">{title}</h1>`), so the nav
-//     button and the page heading share the accessible name "Journal". A bare
-//     `aria/Journal` could therefore resolve the heading (or the like-named
+//     `sidebar.$(...)`. A view's `<h1>` carries its nav label ("Tags",
+//     "Pages"), so the nav button and the page heading share an accessible name.
+//     A bare `aria/Tags` could therefore resolve the heading (or a like-named
 //     QuickAccessBar chip) instead of the nav button — the click no-ops and
 //     `aria-current="page"` never appears. XPath's leading `.` IS honoured by
 //     WDIO relative to the sidebar root, so this only ever matches the nav
@@ -131,7 +128,7 @@ export type NavLabel = 'Journal' | 'Tags' | 'Pages' | 'Search' | 'Settings' | 'T
  * Resolve a primary sidebar nav `<button>` by its exact visible label, using a
  * genuinely subtree-scoped XPath (leading `.` — honoured by WDIO relative to
  * the sidebar root). Matches ONLY the nav button whose label `<span>` is exactly
- * `label` (AppSidebar.tsx renderNavItem), never the like-named Journal `<h1>`
+ * `label` (AppSidebar.tsx renderNavItem), never a view's like-named `<h1>`
  * heading or a QuickAccessBar chip. See the selector-policy header for the full
  * rationale behind not using `aria/<label>` here.
  */

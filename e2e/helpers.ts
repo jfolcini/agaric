@@ -811,10 +811,10 @@ export async function navigateToView(page: Page, view: string) {
 /**
  * The level-1 heading each top-level view shows once it has switched, keyed by
  * its `navigateToView` label (Status is a Settings tab, so its heading is
- * Settings'; the Journal's is the day).
+ * Settings'; the Journal's is the weekday).
  */
 export const VIEW_HEADING = {
-  Journal: /, \d{4}$/,
+  Journal: /^\w+day$/,
   Pages: 'Pages',
   Search: 'Search',
   Tags: 'Tags',

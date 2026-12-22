@@ -56,12 +56,18 @@ fn sender_or_closed(
 /// convergence by one drain. The strictly dependency-correct order is in
 /// `cache::rebuild_all_caches` (test-only).
 ///
-/// One pair cannot lean on that: a restore re-adds `block_tag_refs`
-/// rows that only the same set's `RebuildTagsCache` would count. The set
-/// is enqueued one task at a time and the consumer drains what has
+/// Two pairs cannot lean on that, because nothing owes a later drain: a
+/// restore re-adds `block_tag_refs` rows that only the same set's
+/// `RebuildTagsCache` would count, and an inbound sync or a purge leaves a
+/// `blocks.page_id` that only the same set's agenda rebuilds would read. The
+/// set is enqueued one task at a time and the consumer drains what has
 /// arrived, so it can split across drains, where `dedup_tasks` cannot
-/// reorder it. So `RebuildBlockTagRefsCache` comes first.
+/// reorder it. So `RebuildPageIds` comes first, and
+/// `RebuildBlockTagRefsCache` before `RebuildTagsCache`.
 pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
+    // First: the agenda rebuilds leave out a template page's blocks by
+    // `blocks.page_id`, and the pages and page-link caches group by it.
+    MaterializeTask::RebuildPageIds,
     // Before `RebuildTagsCache`, whose `usage_count` counts these rows.
     MaterializeTask::RebuildBlockTagRefsCache,
     MaterializeTask::RebuildTagsCache,
@@ -73,7 +79,6 @@ pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
     MaterializeTask::RebuildTagInheritanceCache,
-    MaterializeTask::RebuildPageIds,
     // Feeds `list_page_links_inner`. Delete / restore / purge cascades drop or
     // re-introduce page edges (the FK CASCADE removes the subtree's
     // `block_links` rows), so the roll-up must run on the same drain.
@@ -122,6 +127,7 @@ pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
 /// unknown / absent hint keeps the full set, because a page block's delete
 /// does change `pages_cache`.
 const CONTENT_LIFECYCLE_REBUILD_TASKS: [MaterializeTask; 7] = [
+    MaterializeTask::RebuildPageIds,
     MaterializeTask::RebuildBlockTagRefsCache,
     MaterializeTask::RebuildTagsCache,
     // Right after `RebuildTagsCache`, so this set stays exactly FULL minus
@@ -132,7 +138,6 @@ const CONTENT_LIFECYCLE_REBUILD_TASKS: [MaterializeTask; 7] = [
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
     // `RebuildTagInheritanceCache` is dropped: see the doc comment above.
-    MaterializeTask::RebuildPageIds,
     MaterializeTask::RebuildPageLinkCache,
 ];
 
@@ -182,13 +187,15 @@ const CONTENT_LIFECYCLE_REBUILD_TASKS: [MaterializeTask; 7] = [
 /// Exact membership is pinned by
 /// `inbound_sync_set_is_full_minus_tag_inheritance_and_block_tag_refs`.
 const INBOUND_SYNC_CACHE_REBUILD_TASKS: [MaterializeTask; 7] = [
+    // First, as in the full set: an import projects a content row without
+    // deriving its `page_id`.
+    MaterializeTask::RebuildPageIds,
     MaterializeTask::RebuildTagsCache,
     MaterializeTask::RebuildPagesCache,
     // Must stay AFTER `RebuildPagesCache`, as in the full set.
     MaterializeTask::RebuildPagesCacheCounts,
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
-    MaterializeTask::RebuildPageIds,
     MaterializeTask::RebuildPageLinkCache,
 ];
 
@@ -522,7 +529,7 @@ where
 /// ([`Materializer::enqueue_inbound_sync_rebuilds`]) runs does not lose them:
 /// the sweeper runs the seeded rows, and boot the rebuilds whose
 /// [`Derivation`](agaric_store::derivations::Derivation) record is gone.
-/// Nothing changed and nothing purged seeds nothing.
+/// Nothing changed and nothing purged seeds none of the fan-out's.
 ///
 /// Accepted gap: a task of the same block and kind that read its state before
 /// this commit and succeeds after it deletes the row seeded here, as it does a
@@ -572,6 +579,46 @@ pub async fn seed_inbound_sync_rebuilds_tx(
     )
     .await?;
     Ok(())
+}
+
+/// Persist the `RebuildTagInheritanceCache` an import owes, in the transaction
+/// that commits its projection: the import refreshes `block_tag_inherited`
+/// itself once that has committed, and a kill in between would leave the cache
+/// stale. Returns whether the rebuild was owed already. That one is an
+/// earlier import's, over blocks this import's refresh need not reach, so the
+/// caller refreshes the whole cache before it clears the row
+/// ([`clear_inbound_tag_inheritance_rebuild`]).
+///
+/// # Errors
+/// Returns [`AppError`] if the insert fails.
+pub async fn seed_inbound_tag_inheritance_rebuild_tx(
+    conn: &mut sqlx::SqliteConnection,
+) -> Result<bool, AppError> {
+    let seeded = super::retry_queue::seed_obligation_tx(
+        conn,
+        &super::retry_queue::RetryKind::RebuildTagInheritanceCache,
+        super::retry_queue::GLOBAL_TASK_SENTINEL,
+        super::retry_queue::SEED_INBOUND_SYNC_LAST_ERROR,
+    )
+    .await?;
+    Ok(!seeded)
+}
+
+/// Delete the row [`seed_inbound_tag_inheritance_rebuild_tx`] seeded, for the
+/// import whose own refresh of `block_tag_inherited` has succeeded.
+///
+/// # Errors
+/// Returns [`AppError`] if the delete fails.
+pub async fn clear_inbound_tag_inheritance_rebuild(
+    pool: &sqlx::SqlitePool,
+) -> Result<(), AppError> {
+    super::retry_queue::clear_obligation(
+        pool,
+        &super::retry_queue::RetryKind::RebuildTagInheritanceCache,
+        super::retry_queue::GLOBAL_TASK_SENTINEL,
+        None,
+    )
+    .await
 }
 
 impl Materializer {
@@ -863,6 +910,9 @@ impl Materializer {
         };
         if was_armed {
             self.enqueue_lifecycle_rebuild_set(needs_full, needs_page_ids);
+            // The change feed held an event for this fire; the debounce loop
+            // now finds nothing armed and wakes no one.
+            self.change_feed.wake();
         }
     }
 

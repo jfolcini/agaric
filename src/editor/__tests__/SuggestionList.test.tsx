@@ -635,6 +635,31 @@ describe('SuggestionList', () => {
     expect(command).toHaveBeenCalledWith(items[2])
   })
 
+  it('the arrow keys walk the rows as drawn when a category comes back later in the list', () => {
+    const ref = createRef<SuggestionListRef>()
+    const command = vi.fn()
+    const items: PickerItem[] = [
+      { id: '1', label: 'TODO', category: 'slashCommand.categories.tasks' },
+      { id: '2', label: 'DATE', category: 'slashCommand.categories.dates' },
+      { id: '3', label: 'DONE', category: 'slashCommand.categories.tasks' },
+      { id: '4', label: 'DUE', category: 'slashCommand.categories.dates' },
+    ]
+    render(<SuggestionList ref={ref} items={items} command={command} />)
+    const options = screen.getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['TODO', 'DONE', 'DATE', 'DUE'])
+
+    for (const [i, id] of ['3', '2', '4'].entries()) {
+      act(() => {
+        ref.current?.onKeyDown({ event: makeKeyEvent('ArrowDown') })
+      })
+      expect(options[i + 1]).toHaveAttribute('aria-selected', 'true')
+      act(() => {
+        ref.current?.onKeyDown({ event: makeKeyEvent('Enter') })
+      })
+      expect(command.mock.lastCall?.[0].id).toBe(id)
+    }
+  })
+
   it('renders separator between category groups but not before the first group', () => {
     const command = vi.fn()
     const items: PickerItem[] = [

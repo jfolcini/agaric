@@ -329,14 +329,17 @@ function DaySectionInner({
       // controls at once. The section-level group is also unnecessary:
       // `PageQuickActions variant="journal"` is `hoverReveal: false` (always
       // visible), so nothing depended on it.
-      // Today's tint bleeds to the screen edge on a phone, so its text stays
-      // on the view's 16 px gutter (`App.tsx`) like every other view's. On a
-      // desktop day the toolbar's room above already parts it from the header.
-      className={cn(
-        isToday && 'bg-accent/10 -mx-4 px-4 py-2 md:-mx-3 md:px-3 md:rounded-lg',
-        isToday && hideHeading && 'md:pt-0',
-      )}
+      className="relative"
     >
+      {/* Among many days, a rule marks today, left of what its rows hang and on a phone
+          at the screen's edge, where the column keeps no more room than that. */}
+      {isToday && !hideHeading && (
+        <span
+          aria-hidden="true"
+          data-testid="today-rule"
+          className="absolute inset-y-0 left-[calc(-1*min(var(--block-hang)+0.25rem,var(--block-room)))] w-0.5 bg-primary"
+        />
+      )}
       {/* Day heading — hidden in daily mode since header shows the date */}
       {!hideHeading && (
         // On touch a wrapped line sits a hit area's overhang down, so the
@@ -456,7 +459,7 @@ function DaySectionInner({
         <Separator data-testid="day-header-separator" className={cn('mt-2', !emptyRow && 'mb-3')} />
       )}
       {/* A daily day with no page yet still names itself, with nothing to act on. */}
-      {hideHeading && !entry.pageId && <DayHeader displayDate={entry.displayDate} />}
+      {hideHeading && !entry.pageId && <DayHeader date={entry.date} />}
       {/* Single delete-confirm dialog (Part A) — the heading's and the daily
           menu's delete both route through `usePageDeleteAction.requestDelete`. */}
       <ConfirmDialog {...deleteConfirmDialogProps} />
@@ -477,7 +480,7 @@ function DaySectionInner({
               {mode === 'daily' ? (
                 <DayPageEditor
                   pageId={entry.pageId}
-                  displayDate={entry.displayDate}
+                  date={entry.date}
                   actions={dailyActions}
                   onDeleteRequest={
                     dayPageId != null ? () => handleRequestDayDelete(dayPageId) : undefined
