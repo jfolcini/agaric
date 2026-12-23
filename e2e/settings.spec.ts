@@ -408,6 +408,8 @@ test.describe('Finding a setting @settings', () => {
     await expect(row).toBeInViewport({ ratio: 1 })
     await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    // The focus stays on the row, so it still shows once the tint is gone.
+    await expect(row).toHaveCSS('outline-style', 'solid')
     await expect(page.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
