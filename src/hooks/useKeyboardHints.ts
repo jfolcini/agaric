@@ -1,6 +1,6 @@
 /**
  * useKeyboardHints — whether to show keyboard-only UI: shortcut hints, picker
- * key footers, the Keyboard settings tab and the Quick reference sheet.
+ * key footers, the Keyboard settings tab and the Quick reference's key tables.
  *
  * Always on a fine pointer. On a touch device only once a hardware keyboard has
  * shown itself (`useHasHardwareKeyboard`), so a phone with a Bluetooth keyboard

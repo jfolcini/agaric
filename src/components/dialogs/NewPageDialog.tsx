@@ -23,7 +23,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { matchPages, type PageMatches, type PageRow } from '@/components/block-tree/page-matcher'
-import { EmptyState } from '@/components/common/EmptyState'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
@@ -127,7 +126,7 @@ export function NewPageDialog({
   onOpenPage,
 }: NewPageDialogProps): React.ReactElement {
   const { t } = useTranslation()
-  const { isMobile, Root, Content, Header, Title, Description, Footer } = useDialogOrSheet('dialog')
+  const { isMobile, Root, Content, Header, Title, Footer } = useDialogOrSheet('dialog')
   const Body = isMobile ? SheetBody : DialogBody
   const formId = useId()
   const headingId = useId()
@@ -268,6 +267,7 @@ export function NewPageDialog({
     <Root open={open} onOpenChange={onOpenChange}>
       <Content
         data-testid="new-page-dialog"
+        aria-describedby={undefined}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
@@ -275,7 +275,6 @@ export function NewPageDialog({
       >
         <Header>
           <Title>{t('newPageDialog.title')}</Title>
-          <Description>{t('newPageDialog.description')}</Description>
         </Header>
         <Body>
           <form
@@ -344,43 +343,37 @@ export function NewPageDialog({
             )}
             {createError && <FieldError>{createError}</FieldError>}
           </form>
-          {/* Nothing to compare while the title is blank, and nothing to add
-            under "already exists" when no other page is similar. */}
-          {name !== '' && (existing === undefined || result.similar.length > 0) && (
+          {result.similar.length > 0 && (
             <section aria-labelledby={headingId} className="space-y-2">
               <SectionHeading level={3} id={headingId} size="sub">
                 {t('newPageDialog.similarHeading')}
               </SectionHeading>
-              {result.similar.length === 0 ? (
-                <EmptyState compact headingLevel="p" message={t('newPageDialog.noSimilar')} />
-              ) : (
-                <ul className="space-y-1" data-testid="similar-pages">
-                  {result.similar.map((page) => (
-                    <li
-                      key={page.id}
-                      data-page-id={page.id}
-                      className="flex items-center gap-2 rounded-md py-1 pl-2"
+              <ul className="space-y-1" data-testid="similar-pages">
+                {result.similar.map((page) => (
+                  <li
+                    key={page.id}
+                    data-page-id={page.id}
+                    className="flex items-center gap-2 rounded-md py-1 pl-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{untitledOr(page.title)}</span>
+                      {page.alias && (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {t('newPageDialog.aliasOf', { alias: page.alias })}
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t('newPageDialog.openPage', { title: untitledOr(page.title) })}
+                      onClick={() => openPage(page.id, page.title)}
                     >
-                      <div className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{untitledOr(page.title)}</span>
-                        {page.alias && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {t('newPageDialog.aliasOf', { alias: page.alias })}
-                          </span>
-                        )}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={t('newPageDialog.openPage', { title: untitledOr(page.title) })}
-                        onClick={() => openPage(page.id, page.title)}
-                      >
-                        {t('newPageDialog.open')}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                      {t('newPageDialog.open')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
         </Body>

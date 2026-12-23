@@ -469,7 +469,7 @@ function parseStringArray(raw: string): string[] {
 }
 
 /**
- * `agaric-gesture-coachmark-seen` — first-run mobile gesture coach-mark
+ * `agaric-gesture-coachmark-seen` — the two gestures a phone teaches once were
  * dismissed (`src/lib/gesture-coachmark.ts`). Legacy format: presence of
  * ANY value means "seen" (always written as the literal string `'true'`,
  * but the original reader was `!!raw`).

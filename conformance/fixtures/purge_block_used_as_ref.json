@@ -1,0 +1,140 @@
+{
+  "description": "Purging a block that a surviving block's reference property names removes the property with it, as it removes the tag association in `purge_block_used_as_tag`: the purge deletes each `value_ref` row that names a purged block. S2 names S3 under `owner`; S3 is purged.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "holder",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Kept",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 3,
+      "ops": [
+        {
+          "key": "owner",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "purge_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "purge_the_target",
+      "returns": ["B3#purged_count=1"]
+    }
+  ],
+  "name": "purge_block_used_as_ref",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "owner",
+        "value": {
+          "value_ref": "S3"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S3"
+      },
+      "command": "purge_block",
+      "name": "purge_the_target",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "holder",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Target",
+        "id": "S3",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Kept",
+        "id": "S4",
+        "parent_id": null,
+        "position": 3
+      }
+    ],
+    "properties": [],
+    "property_defs": [
+      {
+        "key": "owner",
+        "options": null,
+        "value_type": "ref"
+      }
+    ],
+    "tags": []
+  }
+}

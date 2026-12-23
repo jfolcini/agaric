@@ -1,60 +1,20 @@
 /**
- * First-run mobile-gesture coach-mark flag helpers.
- *
- * The `agaric-gesture-coachmark-seen` localStorage key marks that the
- * one-time mobile gesture coach-mark overlay has been dismissed. Reads /
- * writes live here — mirroring the `@/lib/onboarding` pattern —
- * so the App shell can gate-mount the lazy coach-mark chunk WITHOUT
- * pulling it over the wire on every boot. Both helpers tolerate a
- * missing / disabled `localStorage` (private mode, sandboxed iframe).
- *
- * The ordered gesture list the overlay renders (`GESTURE_ENTRIES`) lives
- * here too.
+ * The gestures a phone teaches once (`GestureCoachMark`): whether they were
+ * seen, and the signal that brings them, the first line written.
  */
-
-import type { LucideIcon } from 'lucide-react'
-import { Hand, PenLine, Pointer } from 'lucide-react'
 
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
-/** True once the user has dismissed the first-run gesture coach-mark. */
-export function isGestureCoachMarkSeen(): boolean {
-  return readPreference(PREFERENCES.gestureCoachmarkSeen)
+/** On `window`: a line with text was saved, and the gestures are still to be shown. */
+export const LINE_WRITTEN_EVENT = 'agaric:lineWritten'
+
+/** Tell the App shell that `text` was saved in a line, while the gestures are unseen. */
+export function announceLineWritten(text: string): void {
+  if (text.trim() === '' || readPreference(PREFERENCES.gestureCoachmarkSeen)) return
+  window.dispatchEvent(new CustomEvent(LINE_WRITTEN_EVENT))
 }
 
-/** Persist the dismissal so the coach-mark never re-opens. */
+/** Persist the dismissal so the gestures never come back by themselves. */
 export function markGestureCoachMarkSeen(): void {
   writePreference(PREFERENCES.gestureCoachmarkSeen, true)
 }
-
-/**
- * One gesture row, keyed by i18n, with its `lucide-react` icon.
- */
-export interface GestureEntry {
-  readonly icon: LucideIcon
-  readonly titleKey: string
-  readonly descKey: string
-}
-
-/**
- * Ordered list of the hidden mobile touch gestures Agaric already ships
- * (the gestures themselves are implemented elsewhere: swipe, long-press,
- * and the quick-capture FAB).
- */
-export const GESTURE_ENTRIES: readonly GestureEntry[] = [
-  {
-    icon: Hand,
-    titleKey: 'gestures.swipe.title',
-    descKey: 'gestures.swipe.desc',
-  },
-  {
-    icon: Pointer,
-    titleKey: 'gestures.longPress.title',
-    descKey: 'gestures.longPress.desc',
-  },
-  {
-    icon: PenLine,
-    titleKey: 'gestures.quickCapture.title',
-    descKey: 'gestures.quickCapture.desc',
-  },
-] as const

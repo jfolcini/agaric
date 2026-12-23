@@ -14,11 +14,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { KeyboardShortcuts } from '@/components/common/KeyboardShortcuts'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { t } from '@/lib/i18n'
 import { setCustomShortcut } from '@/lib/keyboard-config/storage'
 import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useNavigationStore } from '@/stores/navigation'
+
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: vi.fn(() => true) }))
 
 const originalPlatform = Object.getOwnPropertyDescriptor(navigator, 'platform')
 
@@ -46,6 +49,7 @@ function restorePlatform(): void {
 describe('KeyboardShortcuts', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.mocked(useKeyboardHints).mockReturnValue(true)
     // Default tests to non-mac unless overridden.
     setPlatform('Linux x86_64')
   })
@@ -580,6 +584,36 @@ describe('KeyboardShortcuts', () => {
       expect(row).toBeTruthy()
       expect(row.textContent).not.toContain(t('keyboard.settings.customized'))
     })
+  })
+
+  it('starts the essentials with what a beginner needs: Enter, Tab, a task, find anything', () => {
+    render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)
+
+    expect(screen.getByTestId('shortcuts-filter')).toHaveFocus()
+    const rows = Array.from(screen.getByTestId('essential-table').querySelectorAll('tbody tr'))
+    expect(
+      rows
+        .slice(0, 4)
+        .map((row) => [row.querySelector('kbd')?.textContent, row.lastElementChild?.textContent]),
+    ).toEqual([
+      ['Enter', 'Start a new line'],
+      ['Tab', 'Move a line in'],
+      ['Ctrl+Enter', 'Make a line a task'],
+      ['Ctrl+K', 'Find anything'],
+    ])
+  })
+
+  it('is the writing guide, with the syntax alone, on a touch device with no keyboard', async () => {
+    vi.mocked(useKeyboardHints).mockReturnValue(false)
+    const { baseElement } = render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)
+
+    const guide = screen.getByRole('dialog', { name: 'Writing guide' })
+    expect(guide).toContainElement(document.activeElement as HTMLElement)
+    expect(screen.getAllByRole('table')).toEqual([screen.getByTestId('syntax-table')])
+    expect(baseElement.querySelector('kbd')).toBeNull()
+    expect(screen.queryByTestId('shortcuts-filter')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('keyboard-customize-button')).not.toBeInTheDocument()
+    expect(await axe(baseElement)).toHaveNoViolations()
   })
 
   // The prominent "Essential" cheat sheet must source its chord entries

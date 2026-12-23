@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { devices, type Page } from '@playwright/test'
 
 import { MOCK_APP_VERSION } from '../src/lib/tauri-mock/seed'
 import {
@@ -6,15 +6,17 @@ import {
   answerUpdateCheck,
   clearConsoleErrors,
   expect,
+  focusBlock,
   getConsoleErrors,
   navigateToView,
   openSettingsTab,
   test,
+  typeSlashCommand,
   waitForBoot,
 } from './helpers'
 
 /**
- * Settings › Help: the debug-mode switch, the welcome-tour reset and
+ * Settings › Help: the reference, which `/help` opens too, the debug-mode switch, the welcome-tour reset and
  * the manual update check (absent on a copy a package manager installed), each
  * driven from the About tab and judged by what the user then sees. All are
  * frontend state the mock can show failing.
@@ -44,6 +46,26 @@ async function failPairing(page: Page) {
 test.describe('Settings › Help @settings @sync @boot', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('Shortcuts and syntax and /help both open the reference', async ({ page }) => {
+    const reference = page.getByRole('dialog', { name: 'Quick reference' })
+    await openAbout(page)
+    await page.getByRole('button', { name: 'Open Shortcuts and syntax' }).click()
+    await expect(reference.getByTestId('essential-table')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(reference).toHaveCount(0)
+
+    await navigateToView(page, 'Journal')
+    const editor = await focusBlock(page, 0)
+    const text = (await editor.textContent()) ?? ''
+    await (await typeSlashCommand(page, 'help')).getByRole('option', { name: /^HELP/ }).click()
+    await expect(reference).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(reference).toHaveCount(0)
+    // The caret is back in the line, which holds none of the command.
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText(text)
   })
 
   test('debug mode appends the error kind to a failure message, and off drops it', async ({
@@ -214,5 +236,39 @@ test.describe('Settings › Help @settings @sync @boot', () => {
         'plugin:updater|download_and_install 7',
         'plugin:process|restart',
       ])
+  })
+})
+
+test.describe('on a phone @settings @mobile', () => {
+  const phone = devices['iPhone 13']
+  test.use({
+    viewport: phone.viewport,
+    hasTouch: phone.hasTouch,
+    isMobile: phone.isMobile,
+    deviceScaleFactor: phone.deviceScaleFactor,
+    userAgent: phone.userAgent,
+  })
+
+  test('Writing guide and /help both open the syntax, with no keys', async ({ page }) => {
+    // Desktop Chromium reports a keyboard even when emulating a phone, whose browser has no such API.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(Navigator.prototype, 'keyboard')
+    })
+    await waitForBoot(page)
+    const guide = page.getByRole('dialog', { name: 'Writing guide' })
+    await openAbout(page)
+    await expect(page.getByText('Writing guide', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Open Writing guide' }).click()
+    await expect(guide.getByRole('table')).toHaveCount(1)
+    await expect(guide.locator('kbd')).toHaveCount(0)
+    await guide.getByRole('button', { name: 'Close' }).click()
+    await expect(guide).toHaveCount(0)
+
+    await navigateToView(page, 'Journal')
+    await focusBlock(page, 0)
+    // As a phone's own keyboard types: with no key press, which would show a hardware one.
+    await page.keyboard.insertText(' /help')
+    await page.getByTestId('suggestion-list').getByRole('option', { name: /^HELP/ }).click()
+    await expect(guide).toBeVisible()
   })
 })

@@ -25,6 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
+import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { i18n } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
@@ -451,6 +452,7 @@ export function createReducers({
         // an `undoGroup` key joins edits of several blocks.
         const coalesceKey = undoGroup ?? (merge ? `edit:${blockId}` : undefined)
         notifyUndoNewAction(rootParentId, opRefs, coalesceKey, { merge })
+        announceLineWritten(content)
         return true
       } catch (err) {
         logger.error('page-blocks', 'Failed to edit block', { blockId }, err)

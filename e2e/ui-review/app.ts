@@ -85,6 +85,8 @@ export async function goToPage(page: Page, layout: Layout, title: string): Promi
     return
   }
   await navigateToView(page, 'Pages')
+  // The list draws only the rows in view.
+  await page.getByLabel('Search pages...', { exact: true }).fill(title)
   // The row's own title: a bookmark in the sidebar says the same words.
   await page.locator(`[data-page-title="${title}"]`).first().click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
