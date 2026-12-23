@@ -27,6 +27,7 @@
 import type React from 'react'
 
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { type ErrorOrCopy, formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
@@ -54,20 +55,19 @@ export function ListErrorState<E>({
   testId?: string | undefined
 }): React.ReactElement {
   return (
-    <div
-      className="flex items-center justify-between gap-3 rounded-lg border border-alert-error-border bg-alert-error p-3 text-alert-error-foreground"
-      role="alert"
+    <Alert
+      tone="error"
       data-testid={testId}
+      action={
+        onRetry && (
+          <Button variant="alert" size="sm" onClick={onRetry} data-testid={`${testId}-retry`}>
+            {t('action.retry')}
+          </Button>
+        )
+      }
     >
-      <p className="text-sm font-medium">
-        {error === undefined ? t('error.loadFailed') : formatErrorForDisplay(error)}
-      </p>
-      {onRetry && (
-        <Button variant="alert" size="sm" onClick={onRetry} data-testid={`${testId}-retry`}>
-          {t('action.retry')}
-        </Button>
-      )}
-    </div>
+      {error === undefined ? t('error.loadFailed') : formatErrorForDisplay(error)}
+    </Alert>
   )
 }
 

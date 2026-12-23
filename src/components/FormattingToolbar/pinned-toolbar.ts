@@ -36,11 +36,21 @@ export function usePinnedToolbarShown(): boolean {
   return useSyncExternalStore(subscribe, () => pinned > 0)
 }
 
+/** The height of the chips under the block the cursor is in; 0 without any. */
+function editedChipsHeight(): number {
+  const cursor = window.getSelection()?.focusNode
+  const el = cursor instanceof Element ? cursor : cursor?.parentElement
+  const block = el?.closest('li[data-block-id], [data-page-block-id]')
+  return block?.querySelector('.block-metadata-row')?.getBoundingClientRect().height ?? 0
+}
+
 /**
- * How far up from the window's foot the toolbar pinned on touch reaches; 0 without one.
- * ProseMirror scrolls the cursor into the window, under it, unless its scroll margins add this.
+ * How far up from the window's foot the cursor must stay for the toolbar pinned on touch to
+ * cover neither it nor its block's chips; 0 without a toolbar. ProseMirror scrolls the cursor
+ * into the window, under the bar, unless its scroll margins add this.
  */
 export function pinnedToolbarCover(): number {
   const bar = document.querySelector('.formatting-toolbar[data-pinned]')
-  return bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0
+  if (!bar) return 0
+  return Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) + editedChipsHeight()
 }

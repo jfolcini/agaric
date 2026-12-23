@@ -767,6 +767,16 @@ function PageModeDocument({
   const createPage = useEffectEvent((title: string) => resolve.onCreatePage(title))
   const runCommand = useEffectEvent((id: string, item: PickerItem) => slash.run(id, item))
 
+  // The on-screen keyboard opening shrinks the window over the line being edited
+  // (block mode: `useScrollIntoViewOnFocus`).
+  useEffect(() => {
+    const revealCaret = (): void => {
+      if (editor?.isFocused) editor.commands.scrollIntoView()
+    }
+    window.addEventListener('resize', revealCaret)
+    return () => window.removeEventListener('resize', revealCaret)
+  }, [editor])
+
   // Once per editor: the save state is built from the page as the document opened on it.
   useEffect(() => {
     if (editor === null) return

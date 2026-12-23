@@ -35,7 +35,7 @@ import { notify } from '@/lib/notify'
 import { searchBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
-import { keyFor, useResolveStore } from '@/stores/resolve'
+import { keyFor, shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 function logSlowQuery(fn: string, query: string, t0: number, count: number): void {
@@ -591,7 +591,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
     // and stand for "the backend returned nothing" (`fetchAndCacheLinks`'
     // unreturned-target placeholder). Mirrors `useResolveStore.resolveTitle`,
     // which reads the same entries.
-    if (cached?.resolved) return cached.title
+    if (cached?.resolved) return shownTitle(cached.title)
     return unresolvedBlockLabel(id)
   }, [])
 
@@ -888,10 +888,10 @@ export function useBlockResolve(): UseBlockResolveReturn {
         // BLOCK content for the `((` picker, a different surface with its
         // own truncation rules — not a page title (see `makePagePickerItem`'s
         // docblock).
-        const firstLine = blockFirstLineOr(b.content)
+        const firstLine = shownTitle(blockFirstLineOr(b.content))
         const label = firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine
         const parentTitle = b.parent_id
-          ? cacheRef.current.get(keyFor(parentSpaceId, b.parent_id))?.title
+          ? shownTitle(cacheRef.current.get(keyFor(parentSpaceId, b.parent_id))?.title ?? '')
           : undefined
         return { id: b.id, label, icon: Hash, breadcrumb: parentTitle }
       })

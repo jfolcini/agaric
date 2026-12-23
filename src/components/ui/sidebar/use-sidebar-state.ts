@@ -22,7 +22,8 @@ import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/l
  */
 
 export const SIDEBAR_WIDTH_DEFAULT = 224
-export const SIDEBAR_WIDTH_MIN = 120
+/** The narrowest width at which every view's name shows whole in every language. */
+export const SIDEBAR_WIDTH_MIN = 180
 
 export interface SidebarState {
   state: 'expanded' | 'collapsed'

@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Navigationsmenü öffnen',
   'nav.back': 'Zurück',
   'nav.forward': 'Vorwärts',
-  'sidebar.newPageTooltip': 'Neue Seite (Ctrl+N)',
   'sidebar.offline': 'Offline',
   'sidebar.syncTooltip': 'Alle Geräte synchronisieren',
   'sidebar.syncing': 'Wird synchronisiert...',
@@ -63,7 +62,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Seite konnte nicht verschoben werden',
   'spaceMove.lossTitle': 'Verschieben und Eigenschaften entfernen?',
   'spaceMove.lossDescription':
-    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Rückgängig stellt sie wieder her.',
+    '{{space}} definiert diese Eigenschaften nicht auf dieselbe Weise, daher entfernt das Verschieben ihre Werte. Im Verlauf einer Seite lassen sie sich wiederherstellen.',
   'spaceMove.lossConfirm': 'Verschieben und entfernen',
   'spaceMove.lossChanged':
     'Seit deiner Bestätigung hat sich etwas geändert. Prüfe die Liste erneut.',
@@ -273,7 +272,6 @@ export const common: Record<string, string> = {
   'recent.untitled': 'Ohne Titel',
   'tabs.close': 'Tab schließen',
   'tabs.closeTab': 'Tab schließen: {{label}}',
-  'tabs.openInNewTabEmpty': 'Keine Seite zum Öffnen in einem neuen Tab',
   'tabs.openInNewTab': 'In neuem Tab öffnen',
   'tabs.openedInBackground': '{{title}} in einem neuen Tab geöffnet',
   'sidePane.label': 'Seitenbereich: {{title}}',
@@ -400,9 +398,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Eine vorhandene Seite aktualisieren?',
   'data.importMergeTitle_other': '{{count}} vorhandene Seiten aktualisieren?',
   'data.importMergeDescription_one':
-    'Eine Datei trägt den Titel dieser Seite, daher aktualisiert der Import sie direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in der Datei fehlen, kommen in den Papierkorb. Rückgängig auf der Seite nimmt die Aktualisierung zurück.',
+    'Eine Datei trägt den Titel dieser Seite, daher aktualisiert der Import sie direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in der Datei fehlen, kommen in den Papierkorb. Im Verlauf der Seite lässt sich die Aktualisierung zurücknehmen.',
   'data.importMergeDescription_other':
-    'Diese Dateien tragen die Titel vorhandener Seiten, daher aktualisiert der Import jede davon direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in einer Datei fehlen, kommen in den Papierkorb. Rückgängig auf einer Seite nimmt deren Aktualisierung zurück.',
+    'Diese Dateien tragen die Titel vorhandener Seiten, daher aktualisiert der Import jede davon direkt: Geänderte Zeilen aktualisieren ihre Blöcke, neue Zeilen fügen Blöcke hinzu, und Zeilen, die in einer Datei fehlen, kommen in den Papierkorb. Im Verlauf einer Seite lässt sich deren Aktualisierung zurücknehmen.',
   'data.importMergeConfirm': 'Aktualisieren und importieren',
   'data.importMergeSpace': 'Im Bereich {{name}}:',
   'data.importVaultTitle_one': '{{count}} Bereich wiederherstellen?',
@@ -460,7 +458,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'Der Schnappschuss wurde nicht wiederhergestellt: {{reason}}',
   'data.mirrorTitle': 'Markdown-Spiegel',
   'data.mirrorDesc':
-    'Agaric schreibt jede Seite als .md-Datei in einen Ordner deiner Wahl und hält ihn aktuell. Eine Datei, die du anderswo bearbeitest, wird in ihre Seite zurückgelesen, und Rückgängig auf dieser Seite nimmt das zurück. Wird eine Datei gelöscht, wandert ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht.',
+    'Agaric schreibt jede Seite als .md-Datei in einen Ordner deiner Wahl und hält ihn aktuell. Eine Datei, die du anderswo bearbeitest, wird in ihre Seite zurückgelesen; im Verlauf der Seite lässt sich das zurücknehmen. Wird eine Datei gelöscht, wandert ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht.',
   'data.mirrorFolderLabel': 'Spiegelordner',
   'data.mirrorUnsupported':
     'Auf diesem Gerät noch nicht verfügbar: Der Spiegel läuft nur in der Desktop-App. Schalte ihn auf deinem Computer ein; hier geschriebene Notizen gelangen per Synchronisierung in seinen Ordner.',

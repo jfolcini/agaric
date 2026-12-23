@@ -7,8 +7,7 @@
 //!   1. `compute_reverse` — reverse-op computation with 100k ops in the log
 //!   2. `list_page_history` — page-level history query with 100k ops
 //!   3. `list_page_history` — deep nesting (10 levels, ~1111 blocks)
-//!   4. `undo_page_group_inner` — undo at various depths (0, 10, 50, 100, 500)
-//!   5. `revert_ops_inner` — batch revert of 50 ops from 100k op database
+//!   4. `revert_ops_inner` — batch revert of 50 ops from 100k op database
 //!
 //! Manual only — never in CI or pre-commit (see AGENTS.md).
 
@@ -17,7 +16,7 @@ use criterion::{BenchmarkId, Criterion, criterion_group};
 use agaric_engine::reverse;
 use agaric_lib::commands::{
     compute_edit_diff_inner, redo_page_op_inner, restore_page_to_op_inner, revert_ops_inner,
-    undo_op_inner, undo_page_group_inner,
+    undo_op_inner,
 };
 use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
@@ -389,52 +388,7 @@ fn bench_list_page_history_deep_nesting(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Benchmark 4: undo_page_group_inner at various depths
-// ===========================================================================
-
-/// Benchmark undo at depth=0, 10, 50, 100, 500, window 0: the seeded ops are
-/// 1 ms apart, so each group is the one op at that depth.
-///
-/// Since `undo_page_group_inner` writes to the DB (appends a reverse op), each
-/// iteration mutates state. To keep the benchmark meaningful we re-seed the
-/// database for each depth group but accept the growing op log across
-/// iterations within a depth. The query cost dominates the write cost, so
-/// this still measures the read-heavy path accurately.
-fn bench_undo_page_group_various_depths(c: &mut Criterion) {
-    let mut group = c.benchmark_group("undo_page_group_depth");
-
-    // Cap intentional: undo depth is bounded session/undo history;
-    // 500 ops is already generous, so this is not pushed to a 100K axis.
-    for depth in [0, 10, 50, 100, 500] {
-        let rt = Runtime::new().unwrap();
-        let dir = TempDir::new().unwrap();
-        let pool = rt.block_on(fresh_pool(&dir, &format!("undo_d{depth}")));
-        let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
-
-        // Seed 100 blocks × 1000 edits = 100k edit ops.
-        // We need at least `depth + 1` ops in the page history.
-        let (page_id, _last_seq) = rt.block_on(seed_flat_page(&pool, 100, 1000));
-
-        group.bench_function(format!("depth_{depth}"), |b| {
-            b.to_async(&rt).iter(|| {
-                let pool = pool.clone();
-                let materializer_ref = &materializer;
-                let page_id = page_id.clone();
-                async move {
-                    undo_page_group_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, depth, 0)
-                        .await
-                        .unwrap()
-                }
-            });
-        });
-
-        rt.block_on(async { materializer.shutdown() });
-    }
-    group.finish();
-}
-
-// ===========================================================================
-// Benchmark 5: revert_ops_inner — batch revert 50 ops from 100k op database
+// Benchmark 4: revert_ops_inner — batch revert 50 ops from 100k op database
 // ===========================================================================
 
 /// Benchmark batch-reverting 50 edit_block ops from a 100k op database.
@@ -477,7 +431,7 @@ fn bench_revert_ops_batch_50(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Benchmark 6: restore_page_to_op_inner — restore to a mid-point
+// Benchmark 5: restore_page_to_op_inner — restore to a mid-point
 // ===========================================================================
 
 /// Seed N/2 child blocks, edit each once → N total ops (N/2 creates + N/2 edits).
@@ -548,7 +502,7 @@ fn bench_restore_page_to_op(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Benchmark 7: redo_page_op_inner — redo at various DB sizes
+// Benchmark 6: redo_page_op_inner — redo at various DB sizes
 // ===========================================================================
 
 /// Setup: create page + block, edit block.
@@ -674,7 +628,7 @@ fn bench_redo_page_op(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Benchmark 8: compute_edit_diff_inner — diff at various content sizes
+// Benchmark 7: compute_edit_diff_inner — diff at various content sizes
 // ===========================================================================
 
 /// Seed a block, edit it with content of a given size, then benchmark
@@ -806,8 +760,6 @@ criterion_group!(
     bench_list_page_history_100k_ops,
     bench_list_page_history_deep_nesting,
 );
-
-criterion_group!(undo_benches, bench_undo_page_group_various_depths,);
 
 criterion_group!(revert_benches, bench_revert_ops_batch_50,);
 

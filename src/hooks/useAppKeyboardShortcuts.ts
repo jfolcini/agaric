@@ -43,7 +43,6 @@ import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
-import { notify } from '@/lib/notify'
 import { CLOSE_ALL_OVERLAYS_EVENT, openNewPageDialog } from '@/lib/overlay-events'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -155,16 +154,7 @@ interface TabShortcut {
 const TAB_SHORTCUTS: ReadonlyArray<TabShortcut> = [
   {
     binding: 'openInNewTab',
-    run: (state) => {
-      const spaceId = useSpaceStore.getState().currentSpaceId
-      const tabs = selectTabsForSpace(state, spaceId)
-      const idx = selectActiveTabIndexForSpace(state, spaceId)
-      const activeTab = tabs[idx]
-      const top = activeTab?.pageStack.at(-1)
-      if (top) {
-        state.openInNewTab(top.pageId, top.title)
-      }
-    },
+    run: () => openPaletteIn('search', { newTab: true }),
   },
   {
     binding: 'closeActiveTab',
@@ -331,10 +321,14 @@ function tryPaletteOpen(e: KeyboardEvent): boolean {
   return true
 }
 
-/** Open the palette in `mode`, or switch the open palette to it. */
-function openPaletteIn(mode: PaletteMode): void {
+/**
+ * Open the palette in `mode`, or switch the open palette to it. With `newTab`
+ * the page picked or created there opens in a new tab.
+ */
+function openPaletteIn(mode: PaletteMode, { newTab = false } = {}): void {
   const palette = useCommandPaletteStore.getState()
   if (!palette.open) palette.open$()
+  useCommandPaletteStore.setState({ newTab })
   useCommandPaletteStore.getState().setMode(mode)
 }
 
@@ -540,25 +534,6 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (!shortcut) return
 
       e.preventDefault()
-
-      // Follow-up: Ctrl+T in a fresh tab (empty pageStack) would
-      // silently do nothing. Surface a toast so the user gets feedback
-      // instead of a silent failure. The other tab shortcuts (close,
-      // next, previous) are well-defined regardless of stack state.
-      // Read the active tab through the per-space
-      // selector so the toast fires when the active SPACE has no
-      // open page, not just the legacy flat list.
-      if (shortcut.binding === 'openInNewTab') {
-        const spaceId = useSpaceStore.getState().currentSpaceId
-        const tabs = selectTabsForSpace(state, spaceId)
-        const idx = selectActiveTabIndexForSpace(state, spaceId)
-        const activeTab = tabs[idx]
-        const top = activeTab?.pageStack.at(-1)
-        if (!top) {
-          notify.error(t('tabs.openInNewTabEmpty'))
-          return
-        }
-      }
 
       shortcut.run(state)
     }

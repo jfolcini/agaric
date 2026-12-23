@@ -167,6 +167,10 @@ export const history: Record<string, string> = {
   'trash.itemsInBatch_other': '+{{count}} bloques',
   'undo.journalNoDayMessage':
     'Haz clic primero en un bloque de un día — deshacer actúa sobre el último día que editaste',
+  'undo.agendaMessage':
+    'Aquí no hay nada que deshacer. Abre la página de la tarea para deshacer un cambio allí.',
+  'undo.nothingLeft': 'No queda nada que deshacer de esta visita.',
+  'undo.openHistory': 'Abrir historial',
   'undo.undoneMessage': 'Deshecho',
   'undo.undoFailedMessage': 'No se ha podido deshacer',
   'undo.redoneMessage': 'Rehecho',

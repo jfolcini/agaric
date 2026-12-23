@@ -6,7 +6,7 @@
  */
 import type { Locator } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPageInNewTab, test, waitForBoot } from './helpers'
 
 // Merged into the config's launch options, which carry a cloud session's Chromium path.
 test.use({
@@ -44,9 +44,7 @@ test('the tab bar and the recents strip keep no scrollbar while they fit @pages'
   const recents = await bars(
     page.getByTestId('quick-access-bar').locator('[data-slot="scroll-area-viewport"]'),
   )
-  await page.keyboard.down('Control')
-  await page.keyboard.press('t')
-  await page.keyboard.up('Control')
+  await openPageInNewTab(page, 'Quick Notes')
   await expect(page.getByRole('tab')).toHaveCount(2)
 
   const tabs = await bars(page.getByRole('tablist'))
