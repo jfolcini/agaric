@@ -17,6 +17,21 @@ export const settings: Record<string, string> = {
   'settings.autostart.label': 'Launch on login',
   'settings.autostart.toggleFailed': "Couldn't update launch-on-login setting",
 
+  // Translators: Settings › General: the switch that keeps Agaric running after its window is
+  // closed (label, description, and the toast when the tray icon could not be made or removed;
+  // the toast quotes the label).
+  'settings.keepRunning.label': 'Keep running when I close the window',
+  'settings.keepRunning.description':
+    'Reminders, quick capture and sync go on, with an icon in the system tray. If you see no icon, start Agaric again to bring the window back.',
+  'settings.keepRunning.failed':
+    'Could not update the tray icon, so "Keep running when I close the window" was set back.',
+  // Translators: The tray icon's menu (with "Quick capture" and "Today" between the two), then the
+  // system notification shown the first time the window is hidden: its title and its text.
+  'tray.open': 'Open Agaric',
+  'tray.quit': 'Quit',
+  'tray.hiddenTitle': 'Agaric keeps running',
+  'tray.hiddenBody': 'Quit it from the icon in the tray.',
+
   // Translators: Settings › About: the "Debug mode" switch row and its description.
   'settings.debugMode.label': 'Debug mode',
   'settings.debugMode.description':
@@ -215,6 +230,10 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Remind me about due tasks',
   'notifications.enableDescription':
     'Each open task is announced once on its due date, at the reminder time below, while Agaric is running or minimized. Reminders are per device.',
+  // Translators: One line under that switch, while it is on and closing the window quits Agaric,
+  // with a link that turns on "Keep running when I close the window".
+  'notifications.stopOnClose': 'Reminders stop when you close Agaric.',
+  'notifications.keepRunning': 'Keep running',
   'notifications.reminderTimeLabel': 'Reminder time',
   'notifications.reminderTimeDescription':
     'Local time at which a task due today is announced. Opening Agaric later in the day still announces it once.',
@@ -598,4 +617,44 @@ export const settings: Record<string, string> = {
   'settings.streamDayHeadersLabel': 'Stream: day headers',
   'settings.streamDayHeadersHelp':
     'Open each day of the journal stream with a large date header and a line under it.',
+
+  // Translators: Settings: the search field above the sections (placeholder and screen-reader
+  // label; keep it short, the field is narrow), and the line shown when nothing matches;
+  // {{query}} is the text typed.
+  'settings.search.label': 'Find a setting',
+  'settings.search.empty': 'No setting called “{{query}}”.',
+
+  // Translators: Never shown: the everyday words that find a setting in that search field,
+  // separated by spaces. The key's last part names the setting. Do not translate word by word:
+  // write what a person would type to find it, leaving out words already in the setting's name.
+  'settings.search.language': 'locale translation',
+  'settings.search.startup': 'start launch boot login autostart startup',
+  'settings.search.weekStart': 'calendar first day sunday monday',
+  'settings.search.theme': 'dark light night mode colors colours',
+  'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.zoom': 'scale size bigger smaller larger',
+  'settings.search.motion': 'movement effects transitions',
+  'settings.search.tooltipDelay': 'hover hints',
+  'settings.search.customCss': 'style stylesheet',
+  'settings.search.editMode': 'page mode document',
+  'settings.search.revealMarkdown': 'formatting marks source',
+  'settings.search.externalImage': 'pictures photos privacy',
+  'settings.search.keyboard': 'shortcuts hotkeys keys bindings',
+  'settings.search.notifications': 'notifications alerts permission',
+  'settings.search.spaces': 'workspaces',
+  'settings.search.properties': 'fields metadata',
+  'settings.search.agent': 'AI assistant Claude MCP',
+  'settings.search.integrations': 'token issues pull requests',
+  'settings.search.sync': 'pair phone computer wifi',
+  'settings.search.internetRelay': 'relay remote online',
+  'settings.search.localAddress': 'IP port network',
+  'settings.search.import': 'import',
+  'settings.search.export': 'export download zip',
+  'settings.search.mirror': 'mirror markdown files',
+  'settings.search.snapshot': 'backup copy restore',
+  'settings.search.history': 'history versions undo',
+  'settings.search.reportBug': 'feedback problem error crash',
+  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.updates': 'version upgrade release',
+  'settings.search.status': 'integrity check repair problems',
 }

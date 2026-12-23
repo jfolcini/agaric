@@ -28,6 +28,7 @@ Three rules dominate everything below:
    Enforced in `Button`, `Input`, `SelectTrigger`, `Switch` and `ToggleGroup`.
    The `max-sm:` divergence on inline indicators is documented in `docs/UI-MAP.md` § Mobile/a11y.
    Chips inside block text keep their drawn size, where a taller hit area would take taps and caret placement from the lines above and below; a tag chip in a list row reaches 44 px in height through `touch-hit-area`, laid under the row's own text and chips so that where the text wraps, a tap on another line reaches that line (#6532).
+   The date chip and the calendar button under a task's title are the exception to the 44 px height, decided by the maintainer on 2026-12-22: 44 px wide, but 32 px tall and downwards only (`touch-hit-below`). Centred, or any taller, they took the taps on the title above or on the next row's.
 
 Source layout:
 
@@ -262,6 +263,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
+  A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
 - **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.

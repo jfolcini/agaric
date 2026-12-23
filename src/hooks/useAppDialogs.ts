@@ -72,6 +72,8 @@ export interface UseAppDialogsReturn {
   setBugReportPrefill: React.Dispatch<React.SetStateAction<BugReportEventDetail | null>>
   // Quick-capture
   quickCaptureOpen: boolean
+  /** Whether it has been open: from then on it stays mounted, holding its unsaved text. */
+  quickCaptureOpened: boolean
   setQuickCaptureOpen: React.Dispatch<React.SetStateAction<boolean>>
   quickCapturePrefill: QuickCapturePrefill | null
   setQuickCapturePrefill: React.Dispatch<React.SetStateAction<QuickCapturePrefill | null>>
@@ -99,6 +101,8 @@ export function useAppDialogs(): UseAppDialogsReturn {
   const [bugReportOpen, setBugReportOpen] = useState<boolean>(false)
   const [bugReportPrefill, setBugReportPrefill] = useState<BugReportEventDetail | null>(null)
   const [quickCaptureOpen, setQuickCaptureOpen] = useState<boolean>(false)
+  const [quickCaptureOpened, setQuickCaptureOpened] = useState<boolean>(false)
+  if (quickCaptureOpen && !quickCaptureOpened) setQuickCaptureOpened(true)
   const [quickCapturePrefill, setQuickCapturePrefill] = useState<QuickCapturePrefill | null>(null)
   const [showNoPeersDialog, setShowNoPeersDialog] = useState<boolean>(false)
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false)
@@ -216,6 +220,7 @@ export function useAppDialogs(): UseAppDialogsReturn {
     bugReportPrefill,
     setBugReportPrefill,
     quickCaptureOpen,
+    quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
     setQuickCapturePrefill,

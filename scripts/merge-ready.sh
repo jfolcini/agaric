@@ -2,8 +2,12 @@
 # ─────────────────────────────────────────────────────────────────────
 # "Can this PR merge now?" One line per check; exits 1 if any fails.
 #
-#   scripts/merge-ready.sh <pr-number> [--tested-with <main sha>]
+#   scripts/merge-ready.sh <pr-number> [--tested-with <main sha>] [--merge]
 #   (or: just merge-ready …)
+#
+# `--merge` squash-merges the PR when every check passes, pinned to the head it
+# checked, so a push after the check is refused instead of merged unseen; when
+# one fails it merges nothing.
 #
 # `--tested-with` names the main commit whose merge with the PR head the author
 # has tested (what to run: `.claude/skills/agaric-pr/SKILL.md` § Merge).
@@ -44,14 +48,28 @@ set -uo pipefail
 REPO="jfolcini/agaric"
 REQUIRED_CHECKS=("validate / validate-all" "e2e-tauri-gate" "dco")
 
-PR="${1:-}"
-TESTED_WITH="${3:-}"
-# The full sha only: a branch name would compare as main itself and always pass.
-if [[ ! "$PR" =~ ^[0-9]+$ ]] \
-  || ! { [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = "--tested-with" ] && [[ "$TESTED_WITH" =~ ^[0-9a-f]{40}$ ]]; }; }; then
-  echo "usage: scripts/merge-ready.sh <pr-number> [--tested-with <full main sha>]" >&2
+usage() {
+  echo "usage: scripts/merge-ready.sh <pr-number> [--tested-with <full main sha>] [--merge]" >&2
   exit 2
-fi
+}
+PR="${1:-}"
+[[ "$PR" =~ ^[0-9]+$ ]] || usage
+shift
+TESTED_WITH=""
+MERGE=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --merge) MERGE=true ;;
+    --tested-with)
+      # The full sha only: a branch name would compare as main itself and always pass.
+      TESTED_WITH="${2:-}"
+      [[ "$TESTED_WITH" =~ ^[0-9a-f]{40}$ ]] || usage
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
 
 FAILED=0
 pass() { printf 'ok    %s\n' "$*"; }
@@ -282,3 +300,12 @@ if [ "$FAILED" -ne 0 ]; then
   exit 1
 fi
 echo "ready to merge"
+[ "$MERGE" = true ] || exit 0
+
+# ── the merge ──────────────────────────────────────────────────────
+answer=$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$HEAD" 2>&1)
+if ! sha=$(jq -er 'select(.merged == true) | .sha' <<<"$answer" 2>/dev/null); then
+  fail "merge: $answer"
+  exit 1
+fi
+echo "merged #$PR as $sha"

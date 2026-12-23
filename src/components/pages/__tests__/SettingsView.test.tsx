@@ -159,6 +159,7 @@ beforeEach(() => {
   // preferences on mount.
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
+      get_keep_running: () => false,
       get_reminder_settings: () => ({ enabled: false, time: '09:00' }),
       list_quarantined_sync_slots: () => ({ slots: [], total: 0 }),
       // The Help tab asks whether a package manager owns updates.
@@ -312,11 +313,13 @@ describe('SettingsView', () => {
       }
     })
 
-    // The rail is one tab stop; the arrow keys move along it.
+    // The rail is one tab stop after the search field; the arrow keys move along it.
     it('is one tab stop, and ArrowDown, End and Home move along the rail', async () => {
       const user = userEvent.setup()
       render(<SettingsView />)
 
+      await user.tab()
+      expect(screen.getByRole('combobox', { name: t('settings.search.label') })).toHaveFocus()
       await user.tab()
       const general = screen.getByRole('tab', { name: t('settings.tabGeneral') })
       expect(general).toHaveFocus()
@@ -345,8 +348,95 @@ describe('SettingsView', () => {
     })
   })
 
+  describe('finding a setting (#7604)', () => {
+    const field = () => screen.getByRole('combobox', { name: t('settings.search.label') })
+    // The rows' own Selects render their options too, so look in the search's list only.
+    const found = () => within(screen.getByRole('listbox', { name: t('settings.search.label') }))
+    const themeRow = () =>
+      screen.getByText(t('settings.themeLabel')).closest('[data-slot="setting-row"]')
+
+    it('names the open section above its panel', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+      expect(
+        screen.getByRole('heading', { level: 2, name: t('settings.tabGeneral') }),
+      ).toBeVisible()
+
+      await user.click(screen.getByRole('tab', { name: t('settings.tabEditor') }))
+      expect(screen.getByRole('heading', { level: 2, name: t('settings.tabEditor') })).toBeVisible()
+    })
+
+    it('lists the settings found, each over its section, in place of the rail', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<SettingsView />)
+
+      await user.type(field(), 'dark')
+
+      expect(
+        found()
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual([`${t('settings.themeLabel')}${t('settings.tabAppearance')}`])
+      expect(screen.queryByRole('tablist')).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.click(screen.getByRole('button', { name: t('action.clear') }))
+      expect(screen.getByRole('tablist')).toBeVisible()
+      expect(screen.queryByRole('listbox', { name: t('settings.search.label') })).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('Enter opens the section and lands on the row, with the rail back', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), 'dark{Enter}')
+
+      expectTabSelected('appearance')
+      expect(themeRow()).toHaveFocus()
+      expect(themeRow()).toHaveAttribute('data-landed')
+      expect(field()).toHaveValue('')
+    })
+
+    it('a click on a section opens it with the focus on its title, not on a row', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), t('settings.tabAppearance'))
+      const section = found().getByRole('option', { name: t('settings.tabAppearance') })
+      await user.click(section)
+
+      expectTabSelected('appearance')
+      expect(
+        screen.getByRole('heading', { level: 2, name: t('settings.tabAppearance') }),
+      ).toHaveFocus()
+      expect(document.querySelector('[data-landed]')).toBeNull()
+    })
+
+    it('says so when nothing is called that', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<SettingsView />)
+
+      await user.type(field(), ' fnt ')
+
+      expect(screen.getByRole('status')).toHaveTextContent('No setting called “fnt”.')
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('a phone finds from its list and lands in the section', async () => {
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), 'dark{Enter}')
+
+      expect(screen.getByTestId('settings-panel-appearance')).toBeInTheDocument()
+      expect(themeRow()).toHaveFocus()
+    })
+  })
+
   // A phone opens on the rail's groups as a list of sections and drills
-  // into one, with Back to the list in the view header.
+  // into one, with Back to the list in the top bar.
   describe('phone section list (#7040)', () => {
     beforeEach(() => {
       vi.mocked(usePhoneLayout).mockReturnValue(true)
@@ -448,6 +538,22 @@ describe('SettingsView', () => {
 
     afterEach(() => {
       userAgent.mockRestore()
+    })
+
+    it('the search leaves out the sections and rows it does not have', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+      const field = screen.getByRole('combobox', { name: t('settings.search.label') })
+      const list = () => screen.queryByRole('listbox', { name: t('settings.search.label') })
+
+      await user.type(field, t('settings.tabAgentAccess'))
+      expect(list()).toBeNull()
+      await user.clear(field)
+      await user.type(field, t('settings.zoomLabel'))
+      expect(list()).toBeNull()
+      await user.clear(field)
+      await user.type(field, t('settings.themeLabel'))
+      expect(list()).toBeVisible()
     })
 
     const withoutAgent = RAIL_TAB_IDS.filter((id) => id !== 'agent')
@@ -554,6 +660,7 @@ describe('SettingsView', () => {
     }
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
+        get_keep_running: () => false,
         compute_reconciliation_report: () => report,
         self_update_disabled: () => false,
       }),
@@ -646,6 +753,7 @@ describe('SettingsView', () => {
   it('Sync tab shows quarantined sync changes first, outside the sync status card', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
+        get_keep_running: () => false,
         list_quarantined_sync_slots: () => ({
           slots: [
             {

@@ -11,6 +11,15 @@ export const settings: Record<string, string> = {
   'settings.autostart.label': 'Iniciar ao fazer login',
   'settings.autostart.toggleFailed':
     'Não foi possível atualizar a configuração de iniciar ao fazer login',
+  'settings.keepRunning.label': 'Continuar em execução ao fechar a janela',
+  'settings.keepRunning.description':
+    'Os lembretes, a captura rápida e a sincronização continuam, com um ícone na bandeja do sistema. Se você não vir o ícone, abra o Agaric de novo para trazer a janela de volta.',
+  'settings.keepRunning.failed':
+    'Não foi possível atualizar o ícone da bandeja, então “Continuar em execução ao fechar a janela” voltou ao estado anterior.',
+  'tray.open': 'Abrir o Agaric',
+  'tray.quit': 'Sair',
+  'tray.hiddenTitle': 'O Agaric continua em execução',
+  'tray.hiddenBody': 'Saia dele pelo ícone na bandeja.',
   'settings.debugMode.label': 'Modo de depuração',
   'settings.debugMode.description':
     'Mostra códigos de erro técnicos nas mensagens de erro de diálogos e painéis, como em um pareamento que falhou. Deixe desativado no uso diário; ative para capturar o código ao relatar um problema.',
@@ -123,6 +132,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Lembrar-me das tarefas que vencem',
   'notifications.enableDescription':
     'Cada tarefa aberta é anunciada uma vez na data de vencimento, no horário do lembrete abaixo, enquanto o Agaric estiver aberto ou minimizado. Os lembretes são por dispositivo.',
+  'notifications.stopOnClose': 'Os lembretes param quando você fecha o Agaric.',
+  'notifications.keepRunning': 'Continuar em execução',
   'notifications.reminderTimeLabel': 'Horário do lembrete',
   'notifications.reminderTimeDescription':
     'Horário local em que uma tarefa que vence hoje é anunciada. Abrir o Agaric mais tarde no mesmo dia ainda a anuncia uma vez.',
@@ -358,4 +369,37 @@ export const settings: Record<string, string> = {
   'settings.streamDayHeadersLabel': 'Fluxo: cabeçalhos por dia',
   'settings.streamDayHeadersHelp':
     'Abra cada dia do fluxo do diário com um cabeçalho de data grande e uma linha abaixo.',
+
+  'settings.search.label': 'Buscar configuração',
+  'settings.search.empty': 'Nenhuma configuração chamada “{{query}}”.',
+  'settings.search.language': 'tradução língua',
+  'settings.search.startup': 'início inicialização login',
+  'settings.search.weekStart': 'calendário primeiro dia domingo segunda',
+  'settings.search.theme': 'escuro claro noite modo cores',
+  'settings.search.fontSize': 'fonte letra maior menor',
+  'settings.search.zoom': 'escala tamanho maior menor',
+  'settings.search.motion': 'movimento efeitos transições',
+  'settings.search.tooltipDelay': 'dicas ao passar o mouse',
+  'settings.search.customCss': 'estilo folha de estilos',
+  'settings.search.editMode': 'modo página documento',
+  'settings.search.revealMarkdown': 'formatação marcas código',
+  'settings.search.externalImage': 'fotos privacidade',
+  'settings.search.keyboard': 'atalhos teclas',
+  'settings.search.notifications': 'notificações alertas permissão',
+  'settings.search.spaces': 'áreas de trabalho',
+  'settings.search.properties': 'campos metadados',
+  'settings.search.agent': 'IA assistente Claude MCP',
+  'settings.search.integrations': 'chave issues pull requests',
+  'settings.search.sync': 'parear telefone celular computador wifi',
+  'settings.search.internetRelay': 'retransmissão remoto on-line',
+  'settings.search.localAddress': 'IP porta rede',
+  'settings.search.import': 'importar importação',
+  'settings.search.export': 'exportar exportação baixar zip',
+  'settings.search.mirror': 'espelho markdown arquivos',
+  'settings.search.snapshot': 'backup cópia de segurança restaurar',
+  'settings.search.history': 'histórico versões desfazer',
+  'settings.search.reportBug': 'feedback problema erro falha',
+  'settings.search.welcomeTour': 'ajuda introdução tutorial',
+  'settings.search.updates': 'versão nova',
+  'settings.search.status': 'integridade verificar reparar problemas',
 }

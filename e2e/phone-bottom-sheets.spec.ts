@@ -813,7 +813,7 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
     await page.keyboard.type('{{query type:property key:owner table:true}}', { delay: 20 })
     await saveBlock(page)
     const block = page.locator('[data-testid="sortable-block"]').first()
-    const cell = block.getByRole('button', { name: /^Edit owner/ })
+    const cell = block.getByRole('button', { name: /^Edit Owner/ })
     await cell.tap()
     const sheet = page.getByRole('dialog', { name: 'Select a page' })
     await expectBottomSheet(page, sheet)
@@ -823,6 +823,38 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
     await page.touchscreen.tap(200, (await box(sheet)).y / 2)
     await expect(sheet).toHaveCount(0)
     await expect(cell).toBeVisible()
+    await expect(block.locator('[contenteditable="true"]')).toHaveCount(0)
+  })
+
+  test("a query table cell's list of values is a bottom sheet named by its column", async ({
+    page,
+  }) => {
+    await ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'authors',
+      valueType: 'text',
+      options: null,
+      multiple: true,
+    })
+    await ipc(page, 'set_property', {
+      blockId: SEED_IDS.BLOCK_MTG_1,
+      key: 'authors',
+      value: { value_list: ['Ann', 'Bob'] },
+    })
+    await openPageMobile(page, PAGE)
+    await focusBlock(page)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('{{query type:property key:authors table:true}}', { delay: 20 })
+    await saveBlock(page)
+    const block = page.locator('[data-testid="sortable-block"]').first()
+    await block.getByRole('button', { name: 'Edit Authors: Ann, Bob' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Authors' })
+    await expectBottomSheet(page, sheet)
+    await sheet.getByRole('button', { name: 'Remove Ann', exact: true }).tap()
+    await expect(sheet.getByRole('button', { name: 'Remove Ann', exact: true })).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Close' }).tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(block.getByRole('button', { name: 'Edit Authors: Bob' })).toBeVisible()
     await expect(block.locator('[contenteditable="true"]')).toHaveCount(0)
   })
 

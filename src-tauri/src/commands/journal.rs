@@ -6,9 +6,11 @@ use tauri::State;
 use tracing::instrument;
 
 use crate::commands::meeting_attachments::is_recording_placeholder;
+use crate::commands::properties::{PriorTaskState, set_todo_state_in_tx};
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
+use agaric_engine::import::split_task_marker;
 use agaric_store::pagination::BlockRow;
 use agaric_store::space::{SpaceId, SpaceScope};
 use serde::Serialize;
@@ -542,6 +544,11 @@ fn expand_tokens(
 /// anywhere, types into a small modal, and the captured line lands at the
 /// bottom of today's journal in the active space — no navigation, no clicks.
 ///
+/// A checkbox that opens the text, with or without its list marker (`- [ ]`,
+/// `[ ]`), becomes the block's task state, as it does when typed into a block:
+/// left in the content it would show nowhere, and the block would be no task.
+/// Everything after it stays one block.
+///
 /// Calling this twice on the same day appends two distinct blocks (matches
 /// the existing `create_block` semantic). The function is idempotent at
 /// the journal-page level — only the first call on a given day creates
@@ -567,16 +574,49 @@ pub async fn quick_capture_block_inner(
     space_id: &str,
 ) -> Result<BlockRow, AppError> {
     let page = today_journal_inner(pool, device_id, materializer, space_id).await?;
-    create_block_inner(
-        pool,
+    let item = content
+        .strip_prefix("- ")
+        .or_else(|| content.strip_prefix("* "))
+        .unwrap_or(&content);
+    let Some((state, text)) = split_task_marker(item) else {
+        return create_block_inner(
+            pool,
+            device_id,
+            materializer,
+            "content".into(),
+            content,
+            Some(page.id),
+            None,
+        )
+        .await;
+    };
+    let mut tx = CommandTx::begin_immediate(pool, "quick_capture_task").await?;
+    // Rollback-safe engine apply (rewind on tx abort).
+    tx.arm_engine_rollback(materializer.loro_state());
+    let (block, op_record) = create_block_in_tx(
+        &mut tx,
+        materializer.loro_state(),
         device_id,
-        materializer,
         "content".into(),
-        content,
-        Some(page.id),
+        text.to_owned(),
+        Some(page.id.into_string()),
+        None,
         None,
     )
-    .await
+    .await?;
+    tx.enqueue_background(op_record);
+    let task = set_todo_state_in_tx(
+        &mut tx,
+        materializer.loro_state(),
+        device_id,
+        block.id.into_string(),
+        &PriorTaskState::default(),
+        Some(state.to_owned()),
+        false,
+    )
+    .await?;
+    tx.commit_and_dispatch(materializer).await?;
+    Ok(task.block)
 }
 
 /// Tauri command: quick-capture a single content block onto today's
@@ -1998,6 +2038,49 @@ mod tests {
             .unwrap();
         mat.flush_background().await.unwrap();
         assert_eq!(page_blocks(&pool, &page_id).await.len(), 5);
+
+        mat.shutdown();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quick_capture_reads_a_leading_checkbox_as_the_task_state() {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let space = mk_space(&pool, "Personal").await;
+
+        for (typed, content, state) in [
+            ("- [ ] call the dentist", "call the dentist", Some("TODO")),
+            ("* [/] paint the fence", "paint the fence", Some("DOING")),
+            ("[x] pay rent", "pay rent", Some("DONE")),
+            ("[ ] pack\n- [ ] socks", "pack\n- [ ] socks", Some("TODO")),
+            ("[-] old plan", "old plan", Some("CANCELLED")),
+            ("[ ]", "", Some("TODO")),
+            ("- buy milk", "- buy milk", None),
+            ("[x]pay", "[x]pay", None),
+            ("[?] odd", "[?] odd", None),
+            ("call [ ] back", "call [ ] back", None),
+        ] {
+            let captured = quick_capture_block_inner(&pool, DEV, &mat, typed.into(), &space)
+                .await
+                .unwrap();
+            let stored = get_active_block_inner(&pool, captured.id.clone())
+                .await
+                .unwrap();
+            for row in [&captured, &stored] {
+                assert_eq!(row.content.as_deref(), Some(content), "{typed:?}");
+                assert_eq!(row.todo_state.as_deref(), state, "{typed:?}");
+            }
+        }
+        mat.flush_background().await.unwrap();
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let page = navigate_journal_inner(&pool, DEV, &mat, today, &space)
+            .await
+            .unwrap();
+        assert_eq!(
+            page_blocks(&pool, page.id.as_str()).await.len(),
+            10,
+            "each capture is one block, whatever its lines hold"
+        );
 
         mat.shutdown();
     }

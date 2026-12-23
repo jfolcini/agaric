@@ -98,6 +98,7 @@ BootGate
 ```
 
 `ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
+`HeaderBarSlot`, in the top bar itself, takes a phone view's Back arrow and name (`HeaderBar`).
 
 ## View transitions & scroll restoration
 
@@ -152,7 +153,7 @@ Tabs, recent pages, active view, journal date, journal mode, journal template, s
 
 ### What's not per-space
 
-Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-partitioned by design), keyboard customisations, theme, sidebar width, link preview cache.
+Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-partitioned by design), keyboard customisations, theme, sidebar width and whether it is collapsed, link preview cache.
 
 ### Preferences registry (device scope, not synced)
 

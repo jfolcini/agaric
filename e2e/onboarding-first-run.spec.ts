@@ -112,6 +112,42 @@ test.describe('on a desktop @boot @journal', () => {
           .click({ position: { x: 5, y: 5 } }),
     ],
   ]
+
+  // On a slow first start the welcome is up before the day has its first block, so that
+  // block's editor opens behind the dialog, which refuses it the focus.
+  test('closing the welcome puts the caret in a block that opened behind it', async ({ page }) => {
+    await page.addInitScript(() => {
+      const welcomeHasFocus = async () => {
+        while (!document.activeElement?.closest('[data-testid="welcome-modal"]')) {
+          await new Promise(requestAnimationFrame)
+        }
+      }
+      type Invoke = (cmd: string, ...rest: unknown[]) => Promise<unknown>
+      let internals: object | undefined
+      let invoke: Invoke | undefined
+      Object.defineProperty(window, '__TAURI_INTERNALS__', {
+        get: () => internals,
+        set: (installed: object) => {
+          internals ??= Object.defineProperty(installed, 'invoke', {
+            get:
+              () =>
+              async (cmd: string, ...rest: unknown[]) => {
+                if (cmd === 'create_block') await welcomeHasFocus()
+                return invoke?.(cmd, ...rest)
+              },
+            set: (mocked: Invoke) => {
+              invoke = mocked
+            },
+          })
+        },
+      })
+    })
+    await typeAfterClosing(page, async (welcome) => {
+      await expect(editor(page)).toBeVisible()
+      await welcome.page().keyboard.press('Escape')
+    })
+  })
+
   for (const [name, close] of closings) {
     test(`the first words typed after closing the welcome with ${name} land in today's block`, async ({
       page,

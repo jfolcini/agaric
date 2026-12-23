@@ -75,18 +75,17 @@ After each push that answers the bot, add the `re-review` label (`gh api repos/j
 
 Merge every PR you opened as soon as it is ready, without asking the maintainer: the ruleset needs no human approval, only agaric-reviewer's approval on the head, and a Markdown-only diff, which the reviewer skips, needs none.
 
-1. `just merge-ready <pr>` passes; read CI through it.
-2. `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head it checked>`, so a push after the check is refused instead of merged unseen.
+`just merge-ready <pr> --merge` is the one way to merge: it runs every check and squash-merges the head it checked, or merges nothing and exits 1, naming what failed. Without `--merge` it only reports; read CI through it.
 
 When it does not pass:
 
 - **A PR file changed on `main`, and git merges it cleanly:** test the combined tree and merge the reviewed head, without a push. In a clean checkout:
   1. `git fetch origin main <branch> && git switch --detach origin/main && git merge --no-ff --no-commit <PR head sha>`. The PR's changes are now the uncommitted work the related checks pick from.
   2. `just check-fe` and/or `just check-be` (clippy included), as the PR's files call for, and the specs `just e2e-related` picks (`--run`, `--run-bridge`; a lane it picks whole is left to the run on `main`).
-  3. All green: `just merge-ready <pr> --tested-with "$(git rev-parse HEAD)"`, then the merge call above. `git merge --abort` cleans up.
+  3. All green: `just merge-ready <pr> --tested-with "$(git rev-parse HEAD)" --merge`. `git merge --abort` cleans up.
 
   The full run on `main` checks everything afterwards; if it goes red because of the merge, whoever merged fixes that first.
 - **The PR conflicts with `main`:** `git merge --signoff origin/main` (or rebase), resolve, push, add the `re-review` label (the push dismissed the approval), merge once green and approved again.
-- **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`. That fix PR merges with only its `main CI` line failing, once its own run passes the job that is red on `main`; its body names that run.
+- **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`. That fix PR merges with only its `main CI` line failing, once its own run passes the job that is red on `main`; its body names that run. `--merge` refuses it, so it alone merges by hand: `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head merge-ready checked>`.
 - **CI is red:** read the failed job's log and push a fix. A failure the diff cannot have caused gets at most one re-run of the failed jobs, after the run completes (`POST actions/runs/<id>/rerun-failed-jobs`), beside a root-cause fix started at once.
 - **CI is running:** leave it, and batch the round's fixes into one push; each push restarts `validate-all`.

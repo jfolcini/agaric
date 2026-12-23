@@ -37,6 +37,65 @@ function resolvedColor(page: Page, value: string): Promise<string> {
   }, value)
 }
 
+const THEME_CLASSES = [
+  '',
+  'dark',
+  'theme-solarized-light',
+  'dark theme-solarized-dark',
+  'dark theme-dracula',
+  'dark theme-one-dark-pro',
+]
+
+/** The contrast of an element's border, over its own fill, with each surface it could sit on. */
+function borderContrast(el: Locator): Promise<Record<string, number>> {
+  return el.evaluate((node) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) throw new Error('no 2d context')
+    const luminance = (layers: string[]) => {
+      for (const layer of layers) {
+        ctx.fillStyle = layer
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      const [r = 0, g = 0, b = 0] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (v) => {
+        const c = v / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const style = getComputedStyle(node)
+    const probe = document.createElement('div')
+    document.body.append(probe)
+    const ratios = ['background', 'card', 'popover', 'muted', 'accent'].map((name) => {
+      probe.style.backgroundColor = `var(--${name})`
+      const surface = getComputedStyle(probe).backgroundColor
+      const ground = luminance([surface])
+      const edge = luminance([surface, style.backgroundColor, style.borderTopColor])
+      return [name, (Math.max(ground, edge) + 0.05) / (Math.min(ground, edge) + 0.05)] as const
+    })
+    probe.remove()
+    return Object.fromEntries(ratios)
+  })
+}
+
+test('a switch that is off is outlined at 3:1 in every theme @settings', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await waitForBoot(page)
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Tasks & reminders')
+  const sw = page.getByRole('switch', { name: 'Remind me about due tasks' })
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  for (const classes of THEME_CLASSES) {
+    await page.evaluate((value) => {
+      document.documentElement.className = value
+    }, classes)
+    for (const [surface, ratio] of Object.entries(await borderContrast(sw))) {
+      expect(ratio, `${classes || 'light'} on ${surface}`).toBeGreaterThanOrEqual(3)
+    }
+  }
+})
+
 for (const profile of PROFILES) {
   test.describe(`control heights on ${profile.name} @settings @search @mobile @pages`, () => {
     test.use(profile.use)
@@ -112,6 +171,17 @@ for (const profile of PROFILES) {
       }
     })
 
+    // `--radius` is offered to users (docs/features/appearance.md), and half a
+    // 16 px box is a circle.
+    test('a rounder --radius leaves checkboxes square', async ({ page }) => {
+      await page.evaluate(() => document.documentElement.style.setProperty('--radius', '1rem'))
+      const corner = (box: Locator) => box.evaluate((el) => getComputedStyle(el).borderRadius)
+      await navigateToView(page, 'Pages')
+      expect(await corner(page.locator('[data-slot="checkbox"]').first())).toBe('4px')
+      await navigateToView(page, 'Agenda')
+      expect(await corner(page.locator('.task-checkbox').first())).toBe('4px')
+    })
+
     test('a switch is compact, centred on its row, and coral when on', async ({ page }) => {
       await navigateToView(page, 'Settings')
       await openSettingsTab(page, 'Tasks & reminders')
@@ -161,7 +231,6 @@ test.describe('a segmented toggle in a flex column @search @mobile', () => {
     await page.getByTestId('search-sheet-trigger').click()
     const sheet = page.getByTestId('search-sheet')
     await expect(sheet).toBeVisible()
-    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     // All pages gives the sheet a fixed height, room a `grow` would take.
     const allPages = page.getByTestId('search-sheet-segment-all-pages')
     await allPages.click()

@@ -233,6 +233,14 @@ const DESKTOP_TABS: readonly string[] = ['keyboard', 'agent'] satisfies Settings
 async function settings({ page, layout, shot }: Scene): Promise<void> {
   await seedShowcase(page)
   await navigateToView(page, 'Settings')
+  const find = page.getByRole('combobox', { name: 'Find a setting' })
+  await shot('find', () => find.fill('import'))
+  await shot('find-nothing', () => find.fill('fnt'))
+  await shot('find-landed', async () => {
+    await find.fill('font')
+    await find.press('Enter')
+    await expect(page.locator('[data-landed]')).toBeVisible()
+  })
   for (const [tab, label] of Object.entries(SETTINGS_TABS)) {
     if (layout === 'phone' && DESKTOP_TABS.includes(tab)) continue
     await shot(label.toLowerCase().replace(/[^a-z]+/g, '-'), async () => {
@@ -246,6 +254,12 @@ async function settings({ page, layout, shot }: Scene): Promise<void> {
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       }
     })
+    if (tab === 'notifications') {
+      await shot('tasks-reminders-on', async () => {
+        await page.getByRole('switch', { name: 'Remind me about due tasks' }).click()
+        await page.mouse.move(0, 0)
+      })
+    }
   }
 }
 

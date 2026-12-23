@@ -107,15 +107,20 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await expect(page.getByText('Shared on launch', { exact: true })).toHaveCount(0)
 
     // A share into the running app: Android resumes the activity after the intent.
+    // It lands below the text that Escape left unsaved.
     await page.evaluate(() => {
       ;(window as unknown as { __sharedText: string | null }).__sharedText = 'Shared while open'
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await expect(field).toHaveValue('Shared while open')
+    await expect(field).toHaveValue('Shared on launch\nShared while open')
     await dialog.getByRole('button', { name: 'Capture', exact: true }).click()
     await expect(page.getByText("Captured to today's journal")).toBeVisible()
     await reopenJournal()
-    await expect(page.getByText('Shared while open', { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByTestId('sortable-block')
+        .filter({ hasText: /Shared on launch\s*Shared while open/ }),
+    ).toHaveCount(1)
   })
 
   // No other app on the phone can reach the agent socket.

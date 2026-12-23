@@ -1,15 +1,7 @@
-/**
- * Unit tests for the pure helpers extracted from useDuePanelData.
- *
- * The helpers are small, side-effect-free, and deterministic — no Tauri
- * mocking, no React renderer. Each covers the happy path plus the
- * branches that the hook exercises.
- */
-
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { collectResolveIds, extractUlidRefs } from '@/hooks/useDuePanelData'
+import { collectResolveIds, extractUlidRefs } from '@/lib/block-refs'
 
 describe('collectResolveIds', () => {
   it('dedupes page_id + inline ULID refs into a single array', () => {
@@ -65,7 +57,7 @@ describe('collectResolveIds', () => {
   })
 })
 
-describe('extractUlidRefs (regression guard for helper cohabitation)', () => {
+describe('extractUlidRefs', () => {
   it('still extracts all three reference forms', () => {
     const content =
       'See [[01ABCDEFGHJKLMNPQRSTUVWXYZ]] and #[01ZYXWVUTSRQPNMLKJHGFEDCBA] and ((01AAAAAAAAAAAAAAAAAAAAAAAA))'

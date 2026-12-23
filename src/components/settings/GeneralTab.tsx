@@ -1,10 +1,11 @@
 /**
  * GeneralTab — language, the startup view, week start, journal date format,
  * the journal stream's display switches, the space's journal template, the way
- * into the Templates view, and the desktop-only launch-on-login row.
+ * into the Templates view, and the desktop-only launch-on-login and
+ * keep-running rows.
  *
- * Each preference goes through its shared localStorage-backed hook; the
- * AutostartRow owns its own state + IPC.
+ * Each preference goes through its shared localStorage-backed hook; those two
+ * rows own their state + IPC.
  */
 
 import { LayoutTemplate } from 'lucide-react'
@@ -14,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 
 import { AutostartRow } from '@/components/settings/AutostartRow'
 import { JournalTemplateRow } from '@/components/settings/JournalTemplateRow'
+import { KeepRunningRow } from '@/components/settings/KeepRunningRow'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -225,6 +227,8 @@ export function GeneralTab(): React.ReactElement {
         </SettingRow>
 
         <AutostartRow />
+
+        <KeepRunningRow />
       </CardContent>
     </Card>
   )

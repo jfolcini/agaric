@@ -51,6 +51,13 @@ export function parsePayloadObject(payload: string): Record<string, unknown> | n
   }
 }
 
+/** The block a `delete_block` op deleted, `null` for any other op. */
+export function deletedBlockId(entry: HistoryEntry): string | null {
+  if (entry.op_type !== 'delete_block') return null
+  const id = parsePayloadObject(entry.payload)?.['block_id']
+  return typeof id === 'string' ? id : null
+}
+
 /** The label of a definition op, a rename, an option rename and a merge, by op type. */
 const PROPERTY_KEY_OP_LABELS: Partial<
   Record<string, (payload: Record<string, unknown>) => string | null>

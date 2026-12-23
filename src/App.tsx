@@ -27,6 +27,7 @@ import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
 import { TabBar } from '@/components/layout/TabBar'
 import {
+  HeaderBarSlot,
   ViewHeaderOutletProvider,
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
@@ -68,6 +69,7 @@ import { useSyncExportRefused } from '@/hooks/useSyncExportRefused'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
 import { useTheme } from '@/hooks/useTheme'
+import { useTray } from '@/hooks/useTray'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
@@ -453,6 +455,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // The tray icon, while closing the window keeps the app running.
+  useTray()
   const { syncing, syncAll } = useSyncTrigger()
   const isOnline = useOnlineStatus()
   const phoneLayout = usePhoneLayout()
@@ -469,6 +473,7 @@ function App() {
     bugReportPrefill,
     setBugReportPrefill,
     quickCaptureOpen,
+    quickCaptureOpened,
     setQuickCaptureOpen,
     quickCapturePrefill,
     setQuickCapturePrefill,
@@ -760,6 +765,8 @@ function App() {
                 'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
                 // Room for the 44 px touch targets; a mouse window has none.
                 isTouch && phoneLayout && 'min-h-(--phone-header-h) py-1.5',
+                // A view that names itself in the bar brings its own Back.
+                'has-[[data-slot=header-bar]:not(:empty)]:[&>:not(:last-child)]:hidden',
               )}
             >
               {/* Leads the header row, before the view title, because that
@@ -784,6 +791,7 @@ function App() {
                   </>
                 ) : (
                   <>
+                    <HeaderBarSlot />
                     {/* A phone's bar names the view. From `md` up the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
@@ -791,12 +799,12 @@ function App() {
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center"
+                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
                       data-testid="header-label"
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end">
+                    <div className="flex flex-1 justify-end peer-not-empty:flex-none">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
@@ -985,10 +993,10 @@ function App() {
       </FeatureErrorBoundary>
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the floating button, and
-          `agaric://capture` links (#6555). Gated on `quickCaptureOpen`
-          + lazy-loaded so the editor surface stays off the critical path
-          until the chord fires. */}
-      {quickCaptureOpen && (
+          `agaric://capture` links (#6555). Lazy-loaded on its first open, so
+          the editor surface stays off the critical path until the chord
+          fires, and mounted from then on: it holds the unsaved text. */}
+      {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <Suspense fallback={null}>
             <QuickCaptureDialog

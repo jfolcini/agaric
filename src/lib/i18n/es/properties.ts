@@ -522,7 +522,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Columnas de los resultados',
   'filter.dimension.status.description':
     'Estado del flujo de la tarea — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Nivel de prioridad — de A (la más alta) a C',
+  'filter.dimension.priority.description': 'Nivel de prioridad — de 1 (la más alta) a 3',
   'filter.dimension.dueDate.description': 'Fecha de vencimiento estricta — vencida si ya ha pasado',
   'filter.dimension.scheduledDate.description':
     'Inicio programado flexible — no se considera vencida si ya ha pasado',
@@ -533,7 +533,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description':
     'Coincide con un par clave/valor de una propiedad personalizada',
 
-  'property.suggestedFrom': 'de #{{tag}}',
+  'property.suggestedFrom': 'De #{{tag}}',
   'tagProperties.title': 'Propiedades para bloques etiquetados',
   'tagProperties.description':
     'A los bloques con esta etiqueta se les ofrecen estas propiedades como filas vacías.',

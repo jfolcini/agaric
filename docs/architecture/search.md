@@ -126,8 +126,7 @@ The page-header click navigates to the page; a block-row click navigates to the 
 The search result tree uses a per-group listbox arrangement, not a single tree, to keep compatibility with the existing roving-tabindex keyboard model (`useListKeyboardNavigation`):
 
 - The outermost container around all groups carries `role="region"` with `aria-label={t('search.resultsRegionLabel')}` — so screen readers announce entering the search-results area.
-- Each `<SearchResultGroup>` is its own `role="listbox"`. Its block rows are `role="option"`. The group's chevron button carries `aria-expanded` reflecting the expand state.
-- The chevron button's accessible name is i18n-driven: `search.groupCollapsedLabel` ("Show matches in {{pageTitle}}") flips to `search.groupExpandedLabel` ("Hide matches in {{pageTitle}}") on toggle.
+- Each `<SearchResultGroup>` is its own `role="listbox"`, named by its page's title. Its block rows are `role="option"`. The group's chevron button carries `aria-expanded` reflecting the expand state.
 
 `role="tree"` was considered and rejected. It demands per-row `aria-level`, `aria-posinset`, and `aria-setsize` accounting on every node, plus a typeahead-search behaviour that conflicts with the search input itself. The per-group listbox arrangement preserves the existing `aria-activedescendant`-based keyboard model without a parallel ARIA layer.
 

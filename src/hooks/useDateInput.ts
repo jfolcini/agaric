@@ -105,18 +105,16 @@ export function useDateInput({
         return
       }
       if (ISO_DATE.test(trimmed)) {
-        // ISO is synchronous and reliable
-        setDatePreview(trimmed)
+        // A whole date, so there is nothing to wait for.
+        setDatePreview(parseDate(trimmed))
         return
       }
-      // Debounce NL parse — only set datePreview when parsing succeeds, so
-      // partial keystrokes (e.g. "tomo" on the way to "tomorrow") do not
-      // briefly flash a null preview or stale "could not parse" hints.
+      // Debounced, so partial keystrokes ("tomo" on the way to "tomorrow") do not
+      // flash an error; text that does not parse then drops the earlier preview.
       setIsParsing(true)
       debounceRef.current = setTimeout(() => {
         debounceRef.current = null
-        const parsed = parseDate(trimmed)
-        if (parsed) setDatePreview(parsed)
+        setDatePreview(parseDate(trimmed))
         setIsParsing(false)
       }, NL_PARSE_DEBOUNCE_MS)
     },

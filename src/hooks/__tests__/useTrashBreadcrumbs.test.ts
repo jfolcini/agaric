@@ -124,6 +124,21 @@ describe('useTrashBreadcrumbs', () => {
     })
   })
 
+  it('gives a deleted page no origin of its own, only the blocks deleted from it', async () => {
+    mockedBatchResolve.mockResolvedValueOnce([
+      { id: 'P1', title: 'Trip ideas', block_type: 'page', deleted: true },
+    ] satisfies ResolvedBlock[])
+    const page = makeBlock({ id: 'P1', page_id: 'P1', block_type: 'page', content: 'Trip ideas' })
+    const child = makeBlock({ id: 'A', page_id: 'P1' })
+    const blocks = [page, child]
+    const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
+
+    await waitFor(() => {
+      expect(result.current(child)).toBe(t('trash.deletedPageNamed', { page: 'Trip ideas' }))
+    })
+    expect(result.current(page)).toBe(null)
+  })
+
   it('calls a live page without a title untitled, not deleted', async () => {
     mockedBatchResolve.mockResolvedValueOnce([
       { id: 'P1', title: null, block_type: 'page', deleted: false },

@@ -30,9 +30,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A name with spaces is dashed (`[[Tag/deep work]]` makes `deep-work`), and you are told.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: a tag's page names the properties its blocks should have, like Logseq's classes.
-  Add a key from the space's definitions and it shows as a removable chip; each add and remove offers Undo.
-  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, marked *from #tag*, in the property drawer and the page's Properties table.
-  Nothing is written until you fill a row; its × hides it for now.
+  Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
+  Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
+  Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
   The list travels in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
@@ -165,7 +165,7 @@ The page's last line, below them, is a muted *words · blocks · created* line.
   In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
   Open by default; it stays visible while a filter or link kind is set, so you can clear it.
   The journal's day view shows it too.
-- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*.
+- **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*, which links the mention and keeps your words as the link's text.
   Collapsed by default.
 - **Outgoing links**: what this page's blocks link to, grouped by the page each target is on, each row naming the linking block and jumping to it.
   It has the same link kind toggle as Incoming links, and no sort or filter.
@@ -203,7 +203,7 @@ Incoming links and Outgoing links also carry a **link kind** toggle, All / Page 
 An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
-Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far.
+Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
@@ -212,19 +212,21 @@ A filter the search syntax cannot express (NOT, a date range, a comparison) is s
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
-`table:true` shows the results as a table.
+`table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag the space does not have) shows as an error.
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
-A table takes its columns from the properties the loaded rows carry, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
+A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
-Content comes first and the page last either way.
+*Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
+Content comes first and the page last either way, with no page column when every row is a page itself.
 In a list, a task's state shows as its checkbox, drawn but not clickable.
 
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.
+The field fills the cell and the table keeps its place around it; several values, or a date with a time, open over the table, on a phone as a sheet.
 A toast offers Undo, and the block's own page can undo it too.
 The content and page cells stay links, and keys the app keeps for itself are shown, not edited.
 
