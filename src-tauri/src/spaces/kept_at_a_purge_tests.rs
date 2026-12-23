@@ -76,6 +76,25 @@ async fn added_to_a_block_of_a_purged_page(
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
     let tag = a.tag("urgent").await;
+    // A block nobody touches after the two met, with a tag and a file both
+    // devices know: the purge takes it.
+    let untouched = a.block(&page, "left alone").await;
+    crate::commands::add_tag_inner(&a.pool, a.id, &a.mat, untouched.clone(), tag.clone())
+        .await
+        .unwrap();
+    crate::commands::attachments::add_attachment_with_bytes_inner(
+        &a.pool,
+        a.id,
+        &a.mat,
+        dir.path(),
+        untouched.clone(),
+        "known.png".to_owned(),
+        "image/png".to_owned(),
+        b"known".to_vec(),
+    )
+    .await
+    .unwrap();
+    a.mat.flush_background().await.unwrap();
     met(&a, &b, &WORK).await;
 
     let add = async || {
@@ -115,6 +134,9 @@ async fn added_to_a_block_of_a_purged_page(
     a.pull(&b, &WORK).await;
     b.pull(&a, &WORK).await;
 
+    for device in [&a, &b] {
+        assert_eq!(device.kept(&untouched).await, None, "{}", device.id);
+    }
     [a.kept(&block).await, b.kept(&block).await]
 }
 
@@ -143,4 +165,60 @@ async fn a_block_given_a_file_before_its_page_s_purge_arrived_is_kept_7586() {
 async fn a_block_given_a_file_while_its_page_s_purge_waited_is_kept_7586() {
     let held = added_to_a_block_of_a_purged_page(false, Added::WhileThePurgeWaited).await;
     assert_eq!(held, [WITH_A_FILE, WITH_A_FILE]);
+}
+
+/// The block already had a tag, or a file, that the purging device knew: its
+/// purge hid that map, and what B added to it shows nowhere in the doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_tag_or_file_added_before_the_purge_arrived_keeps_the_block_7586() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let dir = tempfile::TempDir::new().unwrap();
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let tagged = a.block(&page, "has a tag").await;
+    let filed = a.block(&page, "has a file").await;
+    let (first, second) = (a.tag("first").await, a.tag("second").await);
+    crate::commands::add_tag_inner(&a.pool, a.id, &a.mat, tagged.clone(), first)
+        .await
+        .unwrap();
+    let attach = async |d: &Device, block: &BlockId, name: &str| {
+        crate::commands::attachments::add_attachment_with_bytes_inner(
+            &d.pool,
+            d.id,
+            &d.mat,
+            dir.path(),
+            block.clone(),
+            name.to_owned(),
+            "image/png".to_owned(),
+            name.as_bytes().to_vec(),
+        )
+        .await
+        .unwrap();
+        d.mat.flush_background().await.unwrap();
+    };
+    attach(&a, &filed, "known.png").await;
+    met(&a, &b, &WORK).await;
+
+    crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), second)
+        .await
+        .unwrap();
+    attach(&b, &filed, "added.png").await;
+    a.purge(&page).await;
+    b.pull(&a, &WORK).await;
+    a.pull(&b, &WORK).await;
+    b.pull(&a, &WORK).await;
+
+    for device in [&a, &b] {
+        assert_eq!(
+            device.kept(&tagged).await,
+            Some((2, 0, true)),
+            "{}",
+            device.id
+        );
+        assert_eq!(
+            device.kept(&filed).await,
+            Some((0, 2, true)),
+            "{}",
+            device.id
+        );
+    }
 }

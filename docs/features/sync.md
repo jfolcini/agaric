@@ -92,8 +92,8 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Blocks you added under a page another device purged** are kept.
   If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
-  Only blocks that never reached the other device are kept; edits to blocks it already had go with the page.
-  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
+  A block the other device already had is kept the same way when you gave it a tag or an attachment in that time; an edit to its text alone goes with the page.
+  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, tag or attach a file to, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
 - **A page another device moved to another space** takes with it what you did to it here before the two synced: the text you edited, the blocks you added and the blocks you dragged onto it are on the page in its new space, on both devices, with no toast.
   Where both devices edited one block, the text from the device that did not move the page is the one kept.
   A property, a tag or a task state you set on the page in that time, and a new order of its blocks, are not carried (#7586).

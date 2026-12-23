@@ -146,6 +146,67 @@ impl LoroEngine {
             .collect()
     }
 
+    /// The blocks of `block_ids` a purge took from this doc that hold a tag or
+    /// an attachment the purge never saw. A purge hides the tag and
+    /// attachment maps it saw (`apply_purge_block`), so an addition is either
+    /// a map that still shows, or this device's write to a map as the purging
+    /// device had it.
+    pub fn additions_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<String> {
+        let tree = self.tree();
+        let own = self.doc.peer_id();
+        let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
+        let mut named = std::collections::BTreeSet::new();
+        for node in tree.nodes() {
+            if !matches!(tree.is_node_deleted(&node), Ok(true)) {
+                continue;
+            }
+            let Ok(meta) = tree.get_meta(node) else {
+                continue;
+            };
+            let Ok(block_id) = read_string(&meta, super::FIELD_BLOCK_ID) else {
+                continue;
+            };
+            let mut deleted = node;
+            while let Some(TreeParentId::Node(parent)) = tree.parent(deleted) {
+                deleted = parent;
+            }
+            let delete_op = tree.get_last_move_id(&deleted);
+            let purge = delete_op.and_then(|op| self.doc.get_change(op));
+            let (true, Some(delete_op), Some(purge)) =
+                (block_ids.contains(block_id.as_str()), delete_op, purge)
+            else {
+                continue;
+            };
+            let files = self.read_attachments(&block_id).ok().flatten();
+            let shows = self.read_tags(&block_id).is_ok_and(|tags| !tags.is_empty())
+                || files.is_some_and(|files| files.iter().any(|file| file.deleted_at.is_none()));
+            let seen = self
+                .doc
+                .frontiers_to_vv(&Frontiers::from_id(delete_op))
+                .and_then(|vv| vv.get(&own).copied())
+                .unwrap_or(0);
+            let unseen = usize::try_from(written.saturating_sub(seen)).unwrap_or(usize::MAX);
+            let unseen = self
+                .doc
+                .get_changed_containers_in(ID::new(own, seen), unseen);
+            // The maps as the purging device had them, read from the doc as
+            // it stood before the purge.
+            let wrote_hidden = || {
+                self.doc.fork_at(&purge.deps).is_ok_and(|before| {
+                    [super::BLOCK_TAGS_ROOT, super::BLOCK_ATTACHMENTS_ROOT]
+                        .iter()
+                        .filter_map(|root| before.get_map(*root).get(&block_id))
+                        .filter_map(|map| map.into_container().ok())
+                        .any(|map| unseen.contains(&map.id()))
+                })
+            };
+            if shows || wrote_hidden() {
+                named.insert(block_id);
+            }
+        }
+        named.into_iter().collect()
+    }
+
     /// Write onto the node a block has now the text this device wrote on the
     /// node it had before the import, when a space move seeded that node here
     /// and the text came after the move. Two devices that each moved a page
@@ -526,6 +587,67 @@ mod tests {
             [],
             "the first purge's node no longer answers"
         );
+    }
+
+    /// B added a tag or a file to blocks A then purged with their page: to a
+    /// block that had none (its map shows after the purge), and to one whose
+    /// map A knew and hid. A block B left alone is not named, nor is any
+    /// once A has seen the additions.
+    #[test]
+    fn a_tag_or_a_file_a_purge_never_saw_names_its_block_7586() {
+        let file = |name: &str| super::super::AttachmentFields {
+            filename: name.to_owned(),
+            mime_type: "image/png".to_owned(),
+            fs_path: name.to_owned(),
+            size_bytes: 1,
+            created_at: 1,
+            content_hash: None,
+        };
+        let all = ["BARE", "FILED", "OLD", "P", "TAGGED", "UNTOUCHED"];
+        let named =
+            |engine: &LoroEngine| engine.additions_a_purge_never_saw(&all.into_iter().collect());
+        let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
+        a.apply_create_block("P", "page", "Trip notes", None, 0)
+            .unwrap();
+        for id in ["BARE", "FILED", "OLD", "TAGGED", "UNTOUCHED"] {
+            a.apply_create_block(id, "content", "both have this", Some("P"), 0)
+                .unwrap();
+        }
+        a.apply_add_tag("TAGGED", "T1").unwrap();
+        a.apply_add_tag("UNTOUCHED", "T1").unwrap();
+        a.apply_add_attachment("FILED", "F1", &file("known.png"))
+            .unwrap();
+        a.apply_add_attachment("UNTOUCHED", "F2", &file("known.png"))
+            .unwrap();
+        let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
+        b.import(&a.export_snapshot().unwrap()).unwrap();
+
+        b.apply_add_tag("BARE", "T2").unwrap();
+        b.apply_add_tag("TAGGED", "T2").unwrap();
+        b.apply_add_attachment("FILED", "F3", &file("added.png"))
+            .unwrap();
+        b.apply_add_attachment("OLD", "F4", &file("added.png"))
+            .unwrap();
+        assert_eq!(named(&b), Vec::<String>::new(), "nothing is purged yet");
+        a.apply_purge_block("P").unwrap();
+        pull(&a, &mut b);
+
+        assert_eq!(named(&b), ["BARE", "FILED", "OLD", "TAGGED"]);
+        assert_eq!(
+            b.additions_a_purge_never_saw(&["UNTOUCHED", "BARE"].into_iter().collect()),
+            ["BARE"],
+            "only the blocks asked for"
+        );
+
+        // A purge that had seen the additions takes them.
+        let (mut a, mut b) = pair();
+        b.apply_add_tag("OLD", "T2").unwrap();
+        b.apply_add_attachment("OLD", "F4", &file("added.png"))
+            .unwrap();
+        pull(&b, &mut a);
+        a.apply_purge_block("P").unwrap();
+        pull(&a, &mut b);
+        assert_eq!(named(&b), Vec::<String>::new());
     }
 
     #[test]
