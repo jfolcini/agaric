@@ -222,6 +222,46 @@ test('a task on its tag’s page ticks there, and Undo takes it back @pages', as
   expect(await stateOf(page, id)).toBe('TODO')
 })
 
+test('a task changes its priority on its tag’s page and its date in a query list, and Undo takes each back @pages @search', async ({
+  page,
+}) => {
+  const [id] = (await seedSearchBlocks(page, [
+    {
+      content: TASK,
+      todo: 'TODO',
+      priority: '1',
+      due: 0,
+      tagIds: [SEED_IDS.TAG_IDEA],
+      props: { context: 'fern-care' },
+    },
+    { content: '{{query type:property key:context value:fern-care}}' },
+  ])) as [string]
+  const read = () => ipc<BlockRow>(page, 'get_block', { blockId: id })
+  const { due_date: today } = await read()
+  await settleBackend(page)
+
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  const tagged = page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: TASK })
+  await tagged.getByTestId('priority-badge').click()
+  await expect(tagged.getByTestId('priority-badge')).toHaveText('P2')
+  expect((await read()).priority).toBe('2')
+  await undo(page, `“${TASK}” is priority 2`)
+  await expect(tagged.getByTestId('priority-badge')).toHaveText('P1')
+  expect((await read()).priority).toBe('1')
+
+  await openPage(page, 'Projects')
+  const row = page.getByTestId('query-result-item').filter({ hasText: TASK })
+  await row.getByRole('button', { name: /Today/ }).click()
+  await page.getByTestId('due-date-popover').getByRole('button', { name: 'Tomorrow' }).click()
+  await expect(row.getByRole('button', { name: /Tomorrow/ })).toBeVisible()
+  await expect.poll(async () => (await read()).due_date).not.toBe(today)
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+  await undo(page, `“${TASK}” is due tomorrow`)
+  await expect(row.getByRole('button', { name: /Today/ })).toBeVisible()
+  expect((await read()).due_date).toBe(today)
+})
+
 test('a task of the day ticked in Week’s columns is ticked in the side pane, and Undo takes it back @journal @sidepane', async ({
   page,
 }) => {

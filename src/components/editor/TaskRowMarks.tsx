@@ -1,0 +1,171 @@
+/**
+ * TaskRowMarks — what a row says of its task after the text, in a block's own
+ * order: priority, due, scheduled, each only when it is set. The page's name,
+ * where a list shows one, comes after them.
+ *
+ * With a `task` each is a control that changes it: the badge steps the priority,
+ * a date opens its editor. Without one they are pictures, for a row that is an
+ * option of a search field or one button as a whole.
+ */
+
+import type React from 'react'
+import { memo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { DateChip, dateChipName, type DateKind } from '@/components/common/DateChip'
+import { PriorityBadge, priorityLabel } from '@/components/editor/PriorityBadge'
+import { DateChipEditor } from '@/components/properties/DateChipEditor'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cycleRowTaskPriority, type RowTask } from '@/hooks/block-value-write'
+import { useToday } from '@/hooks/useToday'
+import type { BlockRow } from '@/lib/bindings'
+import { isClosedTaskState } from '@/lib/task-states'
+import { cn } from '@/lib/utils'
+
+interface RowDateChipProps {
+  kind: DateKind
+  task: RowTask
+  date: string
+  closed: boolean
+  onDateChanged: (() => void) | undefined
+  tabIndex: number | undefined
+}
+
+function RowDateChipInner({
+  kind,
+  task,
+  date,
+  closed,
+  onDateChanged,
+  tabIndex,
+}: RowDateChipProps): React.ReactElement {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const focusReturning = useRef(false)
+
+  const chipButton = (
+    <DateChip
+      kind={kind}
+      date={date}
+      closed={closed}
+      className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
+      tabIndex={tabIndex}
+      onClick={(e) => e.stopPropagation()}
+      // The row opens its block on Enter or Space; the arrow keys are the list's from here too.
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+      }}
+      // The focus its editor hands back would open the chip's tooltip, over the title.
+      onFocus={(e) => {
+        if (focusReturning.current) e.preventDefault()
+        focusReturning.current = false
+      }}
+    />
+  )
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={t('dateChip.editDate')}>
+      <PopoverTrigger asChild>{chipButton}</PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-64"
+        data-testid={`${kind}-date-popover`}
+        onCloseAutoFocus={() => {
+          focusReturning.current = true
+        }}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <DateChipEditor
+          task={task}
+          dateType={kind}
+          currentDate={date}
+          onSuccess={() => {
+            setOpen(false)
+            onDateChanged?.()
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const RowDateChip = memo(RowDateChipInner)
+RowDateChip.displayName = 'RowDateChip'
+
+interface TaskRowMarksProps {
+  /** The task the marks change; `null` draws them as pictures. */
+  task: RowTask | null
+  /** A finished or cancelled task's dates are not late. */
+  closed: boolean
+  priority: string | null | undefined
+  dueDate: string | null | undefined
+  scheduledDate: string | null | undefined
+  onDateChanged?: (() => void) | undefined
+  /** For a list with one row in the Tab order, whose other marks leave it too. */
+  tabIndex?: number | undefined
+}
+
+function TaskRowMarksInner({
+  task,
+  closed,
+  priority,
+  dueDate,
+  scheduledDate,
+  onDateChanged,
+  tabIndex,
+}: TaskRowMarksProps): React.ReactElement {
+  const dateChip = (kind: DateKind, date: string) =>
+    task ? (
+      <RowDateChip
+        kind={kind}
+        task={task}
+        date={date}
+        closed={closed}
+        onDateChanged={onDateChanged}
+        tabIndex={tabIndex}
+      />
+    ) : (
+      <DateChip kind={kind} date={date} closed={closed} />
+    )
+  return (
+    <>
+      {priority && (
+        <PriorityBadge
+          priority={priority}
+          onCycle={task ? () => void cycleRowTaskPriority(task) : undefined}
+          className="two-line:touch-hit-below"
+          tabIndex={tabIndex}
+        />
+      )}
+      {dueDate && dateChip('due', dueDate)}
+      {scheduledDate && dateChip('scheduled', scheduledDate)}
+    </>
+  )
+}
+
+/** Memoised on its primitive props: a list re-renders on every step of its cursor. */
+export const TaskRowMarks = memo(TaskRowMarksInner)
+TaskRowMarks.displayName = 'TaskRowMarks'
+
+type TaskMarks = Pick<BlockRow, 'priority' | 'due_date' | 'scheduled_date'>
+
+export const hasTaskMarks = (block: TaskMarks): boolean =>
+  Boolean(block.priority || block.due_date || block.scheduled_date)
+
+/** The words of a block's marks, for a row or a card named by an `aria-label`. */
+export function useTaskMarkNames(): (
+  block: TaskMarks & Pick<BlockRow, 'todo_state'>,
+) => (string | null)[] {
+  const { t } = useTranslation()
+  const today = useToday()
+  return ({ todo_state, priority, due_date, scheduled_date }) => {
+    const name = (kind: DateKind, date: string | null) =>
+      date && dateChipName(kind, date, today, isClosedTaskState(todo_state), t)
+    return [
+      priority && priorityLabel(priority),
+      name('due', due_date),
+      name('scheduled', scheduled_date),
+    ]
+  }
+}

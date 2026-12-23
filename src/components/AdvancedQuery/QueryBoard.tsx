@@ -36,6 +36,7 @@ import type { BoardColumn } from '@/components/AdvancedQuery/board-columns'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
+import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import { reorderAccessibility, usePointerDragSensor } from '@/components/layout/reorder-dnd'
 import {
   QueryResultRowContent,
@@ -56,7 +57,7 @@ import { pressesFocusedControl, useListKeyboardNavigation } from '@/hooks/useLis
 import type { AggregateSpec, BlockRow, FilterExpr, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { resolveBlockDisplay } from '@/lib/query-result-utils'
-import type { TodoState } from '@/lib/task-states'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /** What every column of one board shares: the query, minus the column's value. */
@@ -158,6 +159,7 @@ function BoardCard({
   onSetTodo: (state: TodoState) => void
 }): React.ReactElement {
   const textId = useId()
+  const markNames = useTaskMarkNames()
   const drag: CardDrag = { block, from: column, title }
   // dnd-kit's `attributes` are left off: they describe a keyboard pick-up this
   // board does not offer and would take over the roving tab index.
@@ -192,8 +194,10 @@ function BoardCard({
         data-board-card
         data-block-id={block.id}
         tabIndex={tabIndex}
-        // The name carries what the card shows: the state, the text, the page.
-        aria-label={[block.todo_state, title, pageTitle].filter(Boolean).join(' ')}
+        // The name carries what the card shows: the state, the text, the marks, the page.
+        aria-label={[block.todo_state, title, ...markNames(block), pageTitle]
+          .filter(Boolean)
+          .join(' ')}
         onClick={() => {
           if (block.page_id) onNavigate?.(block.page_id, pageTitles.get(block.page_id))
         }}
@@ -202,8 +206,20 @@ function BoardCard({
         <span id={textId} className="line-clamp-3 font-note">
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
-        {pageTitle && (
-          <span className="max-w-full truncate text-xs text-muted-foreground">{pageTitle}</span>
+        {(pageTitle || hasTaskMarks(block)) && (
+          <span className="flex max-w-full flex-wrap items-center gap-1.5">
+            {/* Pictures: the card is one button. */}
+            <TaskRowMarks
+              task={null}
+              closed={isClosedTaskState(block.todo_state)}
+              priority={block.priority}
+              dueDate={block.due_date}
+              scheduledDate={block.scheduled_date}
+            />
+            {pageTitle && (
+              <span className="min-w-0 truncate text-xs text-muted-foreground">{pageTitle}</span>
+            )}
+          </span>
         )}
       </button>
       <MoveCardMenu targets={targets} tabIndex={tabIndex} onMove={onMove} />

@@ -136,6 +136,14 @@ const VIEW_SHOTS = {
         await search.press('Enter')
       },
     ],
+    [
+      'search-tasks',
+      async ({ page }) => {
+        const search = page.getByRole('combobox', { name: 'Search blocks' })
+        await search.fill('release')
+        await search.press('Enter')
+      },
+    ],
   ],
   tags: [
     ['tags', view('Tags')],
@@ -166,6 +174,16 @@ const VIEW_SHOTS = {
         await page.getByRole('radio', { name: 'Board' }).click()
         // Folded, or a phone shows no more than the builder.
         await page.getByRole('button', { name: 'Edit query', exact: true }).click()
+      },
+    ],
+    [
+      'query-tasks',
+      async ({ page }) => {
+        const builder = page.getByRole('button', { name: 'Edit query', exact: true })
+        await builder.click()
+        await chooseSelectOption(page, 'Group by', 'None')
+        await page.getByPlaceholder('Search block text').fill('release')
+        await builder.click()
       },
     ],
   ],

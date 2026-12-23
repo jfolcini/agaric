@@ -19,14 +19,12 @@ import type React from 'react'
 import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { DateChip, type DateKind } from '@/components/common/DateChip'
 import { DependencyIndicator } from '@/components/common/DependencyIndicator'
 import { NewTabTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
 import { getPriorityLabel } from '@/components/editor/block-context-menu/hints'
-import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
+import { TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { PageLink } from '@/components/pages/PageLink'
-import { DateChipEditor } from '@/components/properties/DateChipEditor'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -63,77 +61,6 @@ function keepFromRow(e: React.KeyboardEvent): void {
   if (e.key !== 'Escape') e.stopPropagation()
 }
 
-// ── Inline editable date chip ─────────────────────────────────────────
-// A row's `DateChip` as the trigger of a Popover + DateChipEditor, so a due
-// or scheduled date is changed inline without leaving the list view.
-
-interface RowDateChipProps {
-  kind: DateKind
-  task: RowTask | null
-  date: string
-  closed: boolean
-  onDateChanged: (() => void) | undefined
-}
-
-function RowDateChipInner({
-  kind,
-  task,
-  date,
-  closed,
-  onDateChanged,
-}: RowDateChipProps): React.ReactElement {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const focusReturning = useRef(false)
-
-  const chipButton = (
-    <DateChip
-      kind={kind}
-      date={date}
-      closed={closed}
-      className={cn('two-line:touch-hit-below', kind === 'due' && 'agenda-results-due')}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={keepFromRow}
-      // The focus its editor hands back would open the chip's tooltip, over the title.
-      onFocus={(e) => {
-        if (focusReturning.current) e.preventDefault()
-        focusReturning.current = false
-      }}
-    />
-  )
-
-  return (
-    <Popover open={open} onOpenChange={setOpen} sheetTitle={t('dateChip.editDate')}>
-      <PopoverTrigger asChild>{chipButton}</PopoverTrigger>
-      {task && (
-        <PopoverContent
-          align="start"
-          className="w-64"
-          data-testid={`${kind}-date-popover`}
-          onCloseAutoFocus={() => {
-            focusReturning.current = true
-          }}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <DateChipEditor
-            task={task}
-            dateType={kind}
-            currentDate={date}
-            onSuccess={() => {
-              setOpen(false)
-              onDateChanged?.()
-            }}
-          />
-        </PopoverContent>
-      )}
-    </Popover>
-  )
-}
-
-const RowDateChip = memo(RowDateChipInner)
-RowDateChip.displayName = 'RowDateChip'
-
 /** The row's leading control: a task's checkbox, which writes its state from here. */
 function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string }) {
   if (!task?.todo_state) return null
@@ -146,69 +73,6 @@ function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string })
     />
   )
 }
-
-// ── Metadata chips ────────────────────────────────────────────────────
-// Rendered from typed primitive props so `React.memo` on `BlockListItem`
-// can shallow-compare them instead of always-fresh ReactNode references.
-
-interface RowMetadataProps {
-  task: RowTask | null
-  taskState: string | null | undefined
-  priority: string | null | undefined
-  dueDate: string | null | undefined
-  scheduledDate: string | null | undefined
-  onDateChanged: (() => void) | undefined
-  dependencyBlockId: string | undefined
-}
-
-/** The chips after the title, in a block's own order: priority, due, scheduled. */
-function RowMetadataInner({
-  task,
-  taskState,
-  priority,
-  dueDate,
-  scheduledDate,
-  onDateChanged,
-  dependencyBlockId,
-}: RowMetadataProps): React.ReactElement {
-  const closed = isClosedTaskState(taskState)
-  return (
-    <>
-      {priority && (
-        <PriorityBadge
-          priority={priority}
-          onCycle={task ? () => void cycleRowTaskPriority(task) : undefined}
-          className="two-line:touch-hit-below"
-        />
-      )}
-
-      {dueDate && (
-        <RowDateChip
-          kind="due"
-          task={task}
-          date={dueDate}
-          closed={closed}
-          onDateChanged={onDateChanged}
-        />
-      )}
-
-      {scheduledDate && (
-        <RowDateChip
-          kind="scheduled"
-          task={task}
-          date={scheduledDate}
-          closed={closed}
-          onDateChanged={onDateChanged}
-        />
-      )}
-
-      {dependencyBlockId && <DependencyIndicator blockId={dependencyBlockId} />}
-    </>
-  )
-}
-
-const RowMetadata = memo(RowMetadataInner)
-RowMetadata.displayName = 'RowMetadata'
 
 /** The row's calendar, on the date `reschedule` replaces: the due date before the scheduled one. */
 function RescheduleCalendar({
@@ -559,15 +423,15 @@ function BlockListItemInner({
         {richContent ?? emptyContentFallback ?? t('common.empty')}
       </span>
 
-      <RowMetadata
+      <TaskRowMarks
         task={task}
-        taskState={taskState}
+        closed={isClosedTaskState(taskState)}
         priority={priority}
         dueDate={dueDate === headingDate ? null : dueDate}
         scheduledDate={scheduledDate === headingDate ? null : scheduledDate}
         onDateChanged={onDateChanged}
-        dependencyBlockId={dependencyBlockId}
       />
+      {dependencyBlockId && <DependencyIndicator blockId={dependencyBlockId} />}
 
       {/* Reschedule button: on touch for every row that drags with a mouse; on a
           task with a date no chip shows, or none, for a mouse and the Agenda too.

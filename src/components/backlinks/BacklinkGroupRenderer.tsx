@@ -30,13 +30,16 @@ import {
 } from '@/components/common/CollapsibleGroupList'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
+import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
+import { ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
+import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -217,6 +220,8 @@ function BacklinkRowInner({
   // parent block. A drag that ends outside the children container lands its click
   // on the row, so the selection is checked as well as the target.
   const handleRowClick = (e: React.MouseEvent) => {
+    // A tap that closes a date's sheet reaches the row through React's tree.
+    if (!e.currentTarget.contains(e.target as Node)) return
     const children = childrenRef.current
     if (children) {
       if (e.target instanceof Node && children.contains(e.target)) return
@@ -239,6 +244,7 @@ function BacklinkRowInner({
       aria-current={isFocused ? true : undefined}
       className={cn(
         'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3',
+        hasTaskMarks(block) && 'two-line:items-start',
         isLast === undefined ? 'last:border-b-0' : isLast && 'border-b-0',
       )}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- li needs tabIndex for keyboard navigation
@@ -283,12 +289,24 @@ function BacklinkRowInner({
           onSetTodo={(_, state) => setRowTaskState(block, state)}
         />
       )}
-      <span
-        id={textId}
-        className="linked-reference-item-text text-block-sm flex-1 truncate bidi-plaintext"
-      >
-        {richContent}
-      </span>
+      <div className={ROW_BODY_CLASS}>
+        <span
+          id={textId}
+          className={cn(
+            ROW_TEXT_CLASS,
+            'linked-reference-item-text text-block-sm truncate bidi-plaintext',
+          )}
+        >
+          {richContent}
+        </span>
+        <TaskRowMarks
+          task={block}
+          closed={isClosedTaskState(block.todo_state)}
+          priority={block.priority}
+          dueDate={block.due_date}
+          scheduledDate={block.scheduled_date}
+        />
+      </div>
       {childrenExpanded && renderChildren && (
         <div ref={childrenRef} className="linked-reference-item-children basis-full">
           {renderChildren(block)}

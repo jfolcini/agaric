@@ -39,6 +39,13 @@ const listRowVariants = cva(
 )
 
 /**
+ * What follows a row's leading control: its text and its chips, which stand
+ * under the text where a row takes two lines.
+ */
+const ROW_BODY_CLASS = 'flex min-w-0 flex-1 items-center gap-2 two-line:flex-wrap two-line:gap-y-1'
+const ROW_TEXT_CLASS = 'min-w-0 two-line:basis-full'
+
+/**
  * The one card a list sits in. Goes on the scroll container, only while the list has rows.
  * It never clips: a row wider than the card (touch-sized actions at a narrow width) must
  * stay reachable, so the end rows round their own corners instead. While the cursor
@@ -76,4 +83,11 @@ const ListItem = ({
 }
 ListItem.displayName = 'ListItem'
 
-export { ListItem, listCardVariants, listHeaderVariants, listRowVariants }
+export {
+  ListItem,
+  listCardVariants,
+  listHeaderVariants,
+  listRowVariants,
+  ROW_BODY_CLASS,
+  ROW_TEXT_CLASS,
+}

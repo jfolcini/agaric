@@ -5,6 +5,8 @@
  * `task-rows-undo.spec.ts`.
  */
 
+import type { Locator } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
@@ -77,6 +79,31 @@ test('the Agenda checkbox ticks the task like a block @journal @editor', async (
     .toBe('DONE')
   // The click ticked in place: the journal is still showing the Agenda.
   await expect(page.getByTestId('agenda-view')).toBeVisible()
+})
+
+test('in a narrow window only a tag row with a date takes two lines @pages', async ({ page }) => {
+  await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', due: 0, tagIds: [SEED_IDS.TAG_IDEA] },
+    { content: 'Ask about the boiler', tagIds: [SEED_IDS.TAG_IDEA] },
+  ])
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  await page.setViewportSize({ width: 412, height: 900 })
+  const middle = async (part: Locator) => {
+    const box = await part.boundingBox()
+    if (!box) throw new Error('no box')
+    return box.y + box.height / 2
+  }
+  const row = (text: string) =>
+    page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: text })
+  const plain = row('Ask about the boiler')
+  const chevron = plain.getByRole('button').first()
+  const text = plain.locator('.linked-reference-item-text')
+  expect(Math.abs((await middle(text)) - (await middle(chevron)))).toBeLessThan(1)
+  const task = row(TASK)
+  expect(await middle(task.getByRole('button', { name: /Today/ }))).toBeGreaterThan(
+    (await middle(task.locator('.linked-reference-item-text'))) + 10,
+  )
 })
 
 for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
