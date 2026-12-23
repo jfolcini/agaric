@@ -17,7 +17,8 @@ export type ActionMenuRowType = 'recent' | 'page' | 'block'
  * and actions land.
  *
  * `rowKeysOpen` is false in `[[` mode, where Enter on the row inserts the link,
- * so the menu names no key for its two open actions.
+ * and where Enter opens in a new tab, so the menu names no key for its two open
+ * actions.
  */
 export function buildActionMenuActions(
   rowType: ActionMenuRowType,

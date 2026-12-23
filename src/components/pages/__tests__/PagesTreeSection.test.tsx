@@ -19,7 +19,7 @@ import { axe } from 'vitest-axe'
 import type { PageWithMetadataRow } from '@/lib/bindings'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
-import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { LIST_PAGES_WITH_METADATA_MAX } from '@/lib/safe-limit'
 
 // `PagesTreeSection` calls `commands` from `@/lib/bindings`
@@ -235,7 +235,7 @@ describe('PagesTreeSection', () => {
       onePage([makeRow('JAN', 'Notes/2026/January'), makeRow('Y2025', 'Notes/2025')]),
     )
     const opened: string[] = []
-    const onOpen = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const onOpen = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, onOpen)
     try {
       render(<PagesTreeSection pageId="PARENT" pageTitle="Notes" onNavigateToPage={vi.fn()} />)

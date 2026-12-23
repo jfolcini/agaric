@@ -146,14 +146,27 @@ vi.mock('@/lib/announcer', () => ({
 }))
 
 // Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
-// that exposes a button firing `onSelect`, so the page-title emoji-insert
-// handler can be driven deterministically.
+// of a button that picks and one that tells of the close, so the page-title
+// emoji-insert handler can be driven deterministically.
 vi.mock('@/components/EmojiPicker', () => ({
-  EmojiPickerDialog: ({ open, onSelect }: { open: boolean; onSelect: (char: string) => void }) =>
+  EmojiPickerDialog: ({
+    open,
+    onSelect,
+    onClosed,
+  }: {
+    open: boolean
+    onSelect: (char: string) => void
+    onClosed: () => void
+  }) =>
     open ? (
-      <button type="button" data-testid="mock-emoji-pick" onClick={() => onSelect('\u{1F680}')}>
-        pick
-      </button>
+      <>
+        <button type="button" data-testid="mock-emoji-pick" onClick={() => onSelect('\u{1F680}')}>
+          pick
+        </button>
+        <button type="button" data-testid="mock-emoji-closed" onClick={onClosed}>
+          closed
+        </button>
+      </>
     ) : null,
 }))
 
@@ -383,6 +396,35 @@ describe('PageHeader title editing', () => {
         baseText: null,
       })
     })
+  })
+
+  it('puts the caret behind a picked emoji in the title, where typing goes on', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
+    const titleEl = screen.getByRole('textbox', { name: /page title/i })
+    titleEl.focus()
+    window.getSelection()?.collapse(titleEl.firstChild, 2)
+
+    await choosePageAction(user, /insert emoji/i)
+    await user.click(screen.getByTestId('mock-emoji-pick'))
+    await user.click(screen.getByTestId('mock-emoji-closed'))
+
+    expect(titleEl).toHaveFocus()
+    const caret = window.getSelection()
+    expect(caret?.anchorNode).toBe(titleEl.firstChild)
+    expect(caret?.anchorOffset).toBe('No\u{1F680}'.length)
+  })
+
+  it('leaves the title alone when the picker closes without a pick', async () => {
+    const user = userEvent.setup()
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
+
+    await choosePageAction(user, /insert emoji/i)
+    await user.click(screen.getByTestId('mock-emoji-closed'))
+
+    expect(screen.getByRole('textbox', { name: /page title/i })).not.toHaveFocus()
   })
 
   it('reverts empty title on blur', async () => {

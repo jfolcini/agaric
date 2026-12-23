@@ -102,10 +102,6 @@ export const common: Record<string, string> = {
   'nav.back': 'Back',
   'nav.forward': 'Forward',
 
-  // Translators: tooltip of the "New Page" button when the Sidebar is shrunk to icons; keep the
-  // keyboard shortcut "(Ctrl+N)" as is.
-  'sidebar.newPageTooltip': 'New page (Ctrl+N)',
-
   // Translators: Sidebar footer sync button: label and tooltip when the device has no network
   // ("Offline", adjective), its default tooltip, and its tooltip while a sync runs.
   'sidebar.offline': 'Offline',
@@ -556,10 +552,9 @@ export const common: Record<string, string> = {
   'tabs.close': 'Close tab',
   'tabs.closeTab': 'Close tab: {{label}}',
 
-  // Translators: opening a page in a new editor tab: error toast when the shortcut is used with no
-  // page open, a menu item (block menu, right-click on a page link), and an Announcer message
-  // (spoken by the screen reader) when it opens; {{title}} = the page title.
-  'tabs.openInNewTabEmpty': 'No page to open in a new tab',
+  // Translators: opening a page in a new editor tab: a menu item (block menu, right-click on a page
+  // link), and an Announcer message (spoken by the screen reader) when it opens; {{title}} = the
+  // page title.
   'tabs.openInNewTab': 'Open in new tab',
   'tabs.openedInBackground': 'Opened {{title}} in a new tab',
 

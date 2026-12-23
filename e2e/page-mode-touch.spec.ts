@@ -245,6 +245,30 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
       .toBeLessThanOrEqual(barTop)
   })
 
+  test('the chips of the task being edited stay above the toolbar with the keyboard up', async ({
+    page,
+  }) => {
+    const lines = Array.from({ length: 23 }, (_, i) => `line ${i}`)
+    const last = (await seedPage(page, 'Touch chips', lines)).at(-1)
+    await ipc(page, 'set_due_date', { blockId: last, date: '2027-03-15' })
+    await openInPageMode(page, 'Touch chips', lines.length)
+    await blockText(page, last).tap()
+    await expect(toolbar(page)).toBeVisible()
+    const chips = page.locator(`${EDITOR} [data-page-block-id="${last}"] .block-metadata-row`)
+    const under = async () => {
+      const [row, bar] = await Promise.all([chips.boundingBox(), toolbar(page).boundingBox()])
+      if (row === null || bar === null) throw new Error('no layout box')
+      return Math.max(0, row.y + row.height - bar.y)
+    }
+
+    // The keyboard, as the webview sees it: a lower window.
+    await page.setViewportSize({ ...iPhone13.viewport, height: iPhone13.viewport.height - 300 })
+    await expect.poll(under).toBe(0)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and on,'.repeat(16))
+    await expect.poll(under).toBe(0)
+  })
+
   test('the toolbar shows while the text is edited, through its menus, and the quick-capture button otherwise', async ({
     page,
   }) => {
