@@ -523,6 +523,22 @@ describe('SearchPanel replace across pages', () => {
     expect(input).toHaveFocus()
   })
 
+  it('Ctrl+H from the search moves to Replace with once there is a text, not for a filter alone', async () => {
+    stubVault()
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+    const input = screen.getByRole('combobox', { name: t('search.searchLabel') })
+
+    await user.type(input, 'state:TODO')
+    await user.keyboard('{Control>}h{/Control}')
+    expect(screen.getByTestId('search-replace-bar')).toBeInTheDocument()
+    expect(input).toHaveFocus()
+
+    await user.type(input, ' needle')
+    await user.keyboard('{Control>}h{/Control}')
+    expect(screen.getByTestId('search-replace-input')).toHaveFocus()
+  })
+
   it('has no a11y violations with the preview and with the confirmation open', async () => {
     stubVault()
     const { user, run } = await openReplace('needle', 'pin')

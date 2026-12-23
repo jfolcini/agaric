@@ -386,7 +386,7 @@ function DaySectionInner({
                 {Object.entries(agendaCountsBySource[entry.dateStr] ?? {})
                   .filter(([source]) => !LISTED_SOURCES.has(source))
                   .map(([source, count]) => {
-                    const label = getSourceLabel(source)
+                    const label = getSourceLabel(source, t)
                     return (
                       <button
                         key={source}

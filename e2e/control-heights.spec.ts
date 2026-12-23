@@ -15,6 +15,8 @@ import {
   navigateToView,
   openSearchSheet,
   openSettingsTab,
+  pickTagAction,
+  tagField,
   test,
   waitForBoot,
 } from './helpers'
@@ -115,10 +117,9 @@ for (const profile of PROFILES) {
 
     test('an input is as tall as the buttons in its row', async ({ page }) => {
       await navigateToView(page, 'Tags')
-      const tagName = page.getByPlaceholder('New tag name...')
-      const addTag = page.getByRole('button', { name: 'Add tag' })
-      expect(await height(tagName), 'Tags input').toBe(36)
-      expect(await height(addTag), 'Add tag').toBe(36)
+      const tagSort = page.getByRole('combobox', { name: 'Sort order' })
+      expect(await height(tagField(page)), 'Tags field').toBe(36)
+      expect(await height(tagSort), 'Tags sort').toBe(36)
 
       await navigateToView(page, 'Pages')
       const header = page.locator('.page-browser-header')
@@ -140,9 +141,7 @@ for (const profile of PROFILES) {
     // The preview swatch is not a control: it takes the field's height, not a touch target.
     test('the custom colour swatch is as tall as its hex field', async ({ page }) => {
       await navigateToView(page, 'Tags')
-      const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-work') })
-      await row.hover()
-      await row.getByRole('button', { name: 'Set tag color', exact: true }).click()
+      await pickTagAction(page, 'work', 'Set tag color')
       const picker = page.getByRole('dialog', { name: 'Set tag color' })
       await picker.getByRole('button', { name: 'Custom color', exact: true }).click()
       const hex = picker.getByRole('textbox', { name: 'Hex color', exact: true })

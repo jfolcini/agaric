@@ -2261,8 +2261,8 @@ describe('SearchPanel', () => {
 
       // Now the fetching indicator with Searching label shows; typing is gone.
       const fetching = screen.getByTestId('search-fetching-indicator')
-      // The form has the one spinner: only a phone draws it in the field.
-      expect(fetching.closest('form')?.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1)
+      // The one spinner: only a phone draws it in the field.
+      expect(document.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1)
       expect(fetching).toBeInTheDocument()
       expect(fetching).toHaveTextContent(t('search.searching'))
       expect(screen.queryByTestId('search-typing-indicator')).not.toBeInTheDocument()

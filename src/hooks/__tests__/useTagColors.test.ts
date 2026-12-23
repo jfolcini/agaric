@@ -1,6 +1,6 @@
 /**
- * Tests for useTagColors: a colour lands in localStorage and state at once,
- * leaves the picker open, and follows to the `color` property best-effort.
+ * Tests for useTagColors: a colour lands in localStorage and state at once
+ * and follows to the `color` property best-effort.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -27,25 +27,22 @@ beforeEach(() => {
 })
 
 describe('useTagColors', () => {
-  it('starts from the stored colours with no picker open', () => {
+  it('starts from the stored colours', () => {
     localStorage.setItem('tag-colors', JSON.stringify({ T1: 'accent-rose' }))
 
     const { result } = renderHook(() => useTagColors())
 
     expect(result.current.tagColors).toEqual({ T1: 'accent-rose' })
-    expect(result.current.colorPickerOpen).toBeNull()
   })
 
-  it('setColor stores the colour, leaves the picker open and writes the property', async () => {
+  it('setColor stores the colour and writes the property', async () => {
     stubInvoke({ set_property: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag' })) })
     const { result } = renderHook(() => useTagColors())
-    act(() => result.current.setColorPickerOpen('T1'))
 
     await act(() => result.current.setColor('T1', 'accent-blue'))
 
     expect(getTagColors()).toEqual({ T1: 'accent-blue' })
     expect(result.current.tagColors).toEqual({ T1: 'accent-blue' })
-    expect(result.current.colorPickerOpen).toBe('T1')
     expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
       blockId: 'T1',
       key: 'color',
@@ -77,17 +74,15 @@ describe('useTagColors', () => {
     warn.mockRestore()
   })
 
-  it('clearColor drops the colour, leaves the picker open and deletes the property', async () => {
+  it('clearColor drops the colour and deletes the property', async () => {
     localStorage.setItem('tag-colors', JSON.stringify({ T1: 'accent-rose', T2: 'accent-blue' }))
     stubInvoke({ delete_property: () => withOps({ block_id: 'T1', key: 'color' }) })
     const { result } = renderHook(() => useTagColors())
-    act(() => result.current.setColorPickerOpen('T1'))
 
     await act(() => result.current.clearColor('T1'))
 
     expect(getTagColors()).toEqual({ T2: 'accent-blue' })
     expect(result.current.tagColors).toEqual({ T2: 'accent-blue' })
-    expect(result.current.colorPickerOpen).toBe('T1')
     expect(mockedInvoke).toHaveBeenCalledWith('delete_property', { blockId: 'T1', key: 'color' })
   })
 

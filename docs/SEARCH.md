@@ -267,7 +267,7 @@ Three toggles sit to the right of the search box, and your choices are remembere
 
 ## Replace across pages
 
-The replace toggle beside the search toggles, or `Ctrl+H` in the Search view, opens a replace row under the search box.
+The replace toggle beside the search toggles, or `Ctrl+H` in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
 While it is open, the search text is the literal text to find, with the case and whole-word toggles: operators and quotes in it are plain characters, except that one quoted phrase is found without its quotes.
 Filter chips still narrow where to look, and the search stays in the active space.
 Regex mode cannot replace.

@@ -1,14 +1,16 @@
-import { devices } from '@playwright/test'
-
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
+  chooseSelectOption,
+  createTagInView,
   expect,
   focusBlock,
   ipc,
   navigateToView,
   openPage,
+  pickTagAction,
   saveBlock,
+  tagField,
   test,
   waitForBoot,
 } from './helpers'
@@ -18,7 +20,7 @@ import {
  *
  * Covers:
  *  1. Tags view shows seed tags (work, personal, idea)
- *  2. Tag creation via the TagList inline form
+ *  2. Finding a tag in the field, and creating the name none has
  *  3. Tag deletion with confirmation dialog
  *  4. Tag insertion via @ picker in the block editor
  *  5. A tag colour kept by the tag's synced `color` property
@@ -60,39 +62,64 @@ test.describe('Tags view — seed tags @pages', () => {
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
   })
 
-  test('Tags view shows the create-tag form', async ({ page }) => {
+  test('anywhere on a row opens its tag, but on its ⋮', async ({ page }) => {
     await navigateToTags(page)
+    const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-idea') })
+    const box = await row.boundingBox()
+    if (!box) throw new Error('the row is not laid out')
+    const actions = page.getByRole('button', { name: 'Actions for idea', exact: true })
+    await actions.click()
+    await expect(page.getByRole('menu', { name: 'Actions for idea' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
 
-    // The "New tag name..." input and "Add tag" button should be visible
-    await expect(page.getByPlaceholder('New tag name...')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Add tag' })).toBeVisible()
-  })
-})
-
-// The Add button sat under the input at full width on a phone.
-test.describe('Tags view on a phone @pages @mobile', () => {
-  const pixel = devices['Pixel 7']
-  test.use({
-    viewport: { width: 412, height: 915 },
-    hasTouch: true,
-    isMobile: true,
-    userAgent: pixel.userAgent,
+    await page.mouse.click(box.x + box.width * 0.7, box.y + 3)
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('idea')
   })
 
-  test('the Add tag button sits on the name input row', async ({ page }) => {
-    await waitForBoot(page)
-    await navigateToView(page, 'Tags')
-    const input = page.getByPlaceholder('New tag name...')
-    const add = page.getByRole('button', { name: 'Add tag' })
-    await expect(add).toBeDisabled()
-    await input.fill('urgent')
-    await expect(add).toBeEnabled()
-    const [inputBox, addBox] = await Promise.all([input.boundingBox(), add.boundingBox()])
-    if (!inputBox || !addBox) throw new Error('the create form is not laid out')
-    expect(
-      Math.abs(addBox.y + addBox.height / 2 - (inputBox.y + inputBox.height / 2)),
-    ).toBeLessThanOrEqual(1)
-    expect(addBox.x).toBeGreaterThanOrEqual(inputBox.x + inputBox.width)
+  test('at 320 px a long name is cut, shows whole on hover, and leaves room for its ⋮', async ({
+    page,
+  }) => {
+    const name = `long-${'winding-'.repeat(11)}name`
+    await navigateToTags(page)
+    await createTagInView(page, name)
+    await page.setViewportSize({ width: 320, height: 700 })
+    const text = page.getByTestId(`tag-item-${name}`).locator('[data-slot="truncated-text"]')
+    await text.hover()
+    await expect(text).toHaveAttribute('title', name)
+
+    const actions = page.getByRole('button', { name: `Actions for ${name}`, exact: true })
+    await expect(actions).toBeInViewport({ ratio: 1 })
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Delete tag', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: /^Delete the tag/ })).toBeVisible()
+  })
+
+  test('the field finds a tag as you type, and sorts by use, kept on return', async ({ page }) => {
+    await navigateToTags(page)
+    const names = () =>
+      page
+        .getByTestId(/^tag-item-/)
+        .evaluateAll((els) =>
+          els.map((el) => el.getAttribute('data-testid')?.replace('tag-item-', '')),
+        )
+    await expect.poll(names).toEqual(['idea', 'personal', 'work'])
+
+    await tagField(page).fill('ERSON')
+    await expect.poll(names).toEqual(['personal'])
+    await tagField(page).fill('')
+
+    await chooseSelectOption(page, 'Sort order', 'Most used')
+    const uses = () =>
+      page
+        .locator('[data-testid^="tag-item-"] [data-slot="badge"] > span:last-child')
+        .evaluateAll((els) => els.map((el) => Number(el.textContent)))
+    const counts = await uses()
+    expect(new Set(counts).size).toBeGreaterThan(1)
+    expect(counts).toEqual(counts.toSorted((a, b) => b - a))
+    await navigateToView(page, 'Pages')
+    await navigateToTags(page)
+    await expect.poll(uses).toEqual(counts)
   })
 })
 
@@ -106,14 +133,18 @@ test.describe('Tag creation @pages', () => {
     await navigateToTags(page)
   })
 
-  test('creating a new tag adds it to the list', async ({ page }) => {
-    const input = page.getByPlaceholder('New tag name...')
-    await input.fill('urgent')
-    await page.getByRole('button', { name: 'Add tag' }).click()
+  test('a name no tag has is offered as a new tag, which is there on return', async ({ page }) => {
+    await createTagInView(page, 'urgent')
 
     // The new tag should appear in the list — query by stable data-testid so
     // the usage_count suffix in the button text does not confuse exact text match.
     await expect(page.getByTestId('tag-item-urgent')).toBeVisible()
+    await navigateToView(page, 'Pages')
+    await navigateToTags(page)
+    await expect(page.getByTestId('tag-item-urgent')).toBeVisible()
+    await tagField(page).fill('URGENT')
+    await expect(page.getByTestId('tag-item-urgent')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Create "#/ })).toHaveCount(0)
   })
 })
 
@@ -127,21 +158,8 @@ test.describe('Tag deletion @pages', () => {
     await navigateToTags(page)
   })
 
-  test('delete button opens confirmation dialog', async ({ page }) => {
-    // Each tag row is a <li data-slot="list-item"> with a "Delete tag" button inside.
-    // The component used to render a <div class="rounded-lg">; it was refactored to
-    // the shared <ListItem> primitive (which renders <li>), so the old `div.rounded-lg`
-    // selector no longer resolves.
-    const tagRow = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByRole('button', { name: 'Delete tag' }) })
-      .filter({ hasText: 'idea' })
-    await expect(tagRow).toBeVisible()
-    await tagRow.hover()
-
-    const deleteBtn = tagRow.getByRole('button', { name: 'Delete tag' })
-    await expect(deleteBtn).toBeVisible()
-    await deleteBtn.click()
+  test('Delete tag opens confirmation dialog', async ({ page }) => {
+    await pickTagAction(page, 'idea', 'Delete tag')
 
     // Confirmation dialog should appear
     await expect(page.getByText(/^Delete the tag “.+”\?$/)).toBeVisible()
@@ -150,13 +168,7 @@ test.describe('Tag deletion @pages', () => {
   })
 
   test('cancelling deletion keeps the tag', async ({ page }) => {
-    const tagRow = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByRole('button', { name: 'Delete tag' }) })
-      .filter({ hasText: 'idea' })
-    await expect(tagRow).toBeVisible()
-    await tagRow.hover()
-    await tagRow.getByRole('button', { name: 'Delete tag' }).click()
+    await pickTagAction(page, 'idea', 'Delete tag')
 
     // Click Cancel
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -166,13 +178,7 @@ test.describe('Tag deletion @pages', () => {
   })
 
   test('confirming deletion removes the tag from the list', async ({ page }) => {
-    const tagRow = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByRole('button', { name: 'Delete tag' }) })
-      .filter({ hasText: 'idea' })
-    await expect(tagRow).toBeVisible()
-    await tagRow.hover()
-    await tagRow.getByRole('button', { name: 'Delete tag' }).click()
+    await pickTagAction(page, 'idea', 'Delete tag')
 
     // Click Delete to confirm
     await page.getByRole('button', { name: 'Delete tag', exact: true }).click()
@@ -379,15 +385,11 @@ test.describe('Tag colour from the synced property (#6544) @pages', () => {
   test('keeps a tag colour with localStorage cleared, after leaving the view', async ({ page }) => {
     await waitForBoot(page)
     await navigateToTags(page)
-    const row = page
-      .locator('[data-slot="list-item"]')
-      .filter({ has: page.getByTestId('tag-item-idea') })
     const badge = page.getByTestId('tag-item-idea').locator('[data-slot="badge"]')
     const colour = () => badge.evaluate((el) => el.style.getPropertyValue('--tag-color'))
     const rose = 'var(--accent-rose, var(--accent-current))'
 
-    await row.hover()
-    await row.getByRole('button', { name: 'Set tag color' }).click()
+    await pickTagAction(page, 'idea', 'Set tag color')
     await activePopover(page).getByRole('radio', { name: 'Rose' }).click()
     await expect.poll(colour).toBe(rose)
 
