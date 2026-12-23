@@ -18,7 +18,7 @@ The gap #7631 left: saves of one block go out one at a time, so a second one can
 
 **Not covered.** macOS's `Cmd+Q` and the end of the desktop session end the process without asking the window. A second launch while the app is still saving is handed to it. Text typed in a dialog that has not been submitted was never saved by closing, and is not now. The maximized window was tried on X11 only.
 
-**Reds.** `e2e-tauri/keep-running.e2e.ts` holds the database's write lock while the app ends. On `main`'s binary closing lost both saves and *Quit* the queued one. Without the limit in `tray.rs` the last test fails. With `exit` in place of destroying the window, both tests of a queued save come back unmaximized; without keeping the state before *Quit* hides it, that one does; without the title's `pagehide`, the title test fails.
+**Reds.** `e2e-tauri/keep-running.e2e.ts` holds the database's write lock while the app ends. On `main`'s binary closing lost both saves and *Quit* the queued one. Without the limit in `tray.rs` the last test fails. It watches the window, not the process: the app's exit has its own wait for the database's upkeep (`compact_when_due`), which the lock the test holds can keep waiting. With `exit` in place of destroying the window, both tests of a queued save come back unmaximized; without keeping the state before *Quit* hides it, that one does; without the title's `pagehide`, the title test fails.
 
 **Existing assertions edited.** `useTray.test.ts` looked for the process plugin's `exit`; the page now tells the backend.
 

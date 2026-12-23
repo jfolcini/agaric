@@ -149,9 +149,9 @@ function launchAgain(): void {
     throw new Error(`the second launch did not hand over: ${status}`, { cause: error })
 }
 
-async function waitForNoApp(timeout = ACTION_TIMEOUT): Promise<void> {
+async function waitForNoApp(): Promise<void> {
   await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
-    timeout,
+    timeout: ACTION_TIMEOUT,
     timeoutMsg: 'the app is still running',
   })
 }
@@ -399,12 +399,19 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     const release = holdWriteLock()
     try {
       await addToBlock(line, 'a')
+      const win = xdotool('getactivewindow')
       pressChord('alt+F4')
-      // Before the frontend gives up on the save and its draft, about 30 s, and ends the app.
-      await waitForNoApp(20_000)
+      // The process stays while its database upkeep waits for the lock, so the
+      // window is watched. The frontend gives up on the save and its draft, and
+      // ends the app, only after about 30 s.
+      await browser.waitUntil(
+        () => Promise.resolve(spawnSync('xdotool', ['getwindowname', win]).status !== 0),
+        { timeout: 20_000, timeoutMsg: 'the window waits for the save without end' },
+      )
     } finally {
       release()
     }
+    await waitForNoApp()
     await browser.reloadSession()
     await waitForAppReady()
   })
