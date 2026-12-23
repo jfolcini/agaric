@@ -117,14 +117,9 @@ export const settings: Record<string, string> = {
     'When this is off, previews fetched before still show, and a link you paste or insert is still fetched once.',
 
   // Translators: Settings tab names (side rail; keep short). "Sync & devices" = syncing between
-  // your own paired devices; "Data" = import, export and edit history.
+  // your own paired devices; "Data" = import and export.
   'settings.tabSync': 'Sync & devices',
   'settings.tabData': 'Data',
-
-  // Translators: Settings › Data: row that opens the History view (the list of past edits, with
-  // revert): label, description, button.
-  // A way into the History view, which stays a full page; a row in
-  // Data.
 
   // Translators: Settings tab name (side rail; keep short): the integrity check and the status
   // of background tasks.
@@ -287,8 +282,8 @@ export const settings: Record<string, string> = {
   'notifications.settingsLoadFailed': 'Could not load reminder settings',
   'notifications.settingsSaveFailed': 'Could not save reminder settings',
 
-  // Translators: Settings › Tasks & reminders: OS permission section (the system's permission to
-  // show notifications): heading, description, button, and the toasts after asking.
+  // Translators: Settings › Tasks & reminders: heading over the test notification and, on Android,
+  // the request for the system's permission to show notifications, with the toasts after asking.
   'notifications.permissionLabel': 'Check notifications',
   'notifications.permissionDescription':
     'Android asks once whether Agaric may send you notifications.',
@@ -633,9 +628,6 @@ export const settings: Record<string, string> = {
   'settings.journalTemplateHelp': 'A new day in this space starts as a copy of this page.',
   'settings.journalTemplateNone': 'None',
   'settings.journalTemplateOpen': 'Open',
-  // Translators: Settings › General: the row whose button opens the Templates view, the list of
-  // the space's template pages.
-
   // Translators: Settings › General: "Journal date format" dropdown. Each option shows a pattern
   // and an example; the order of the parts is fixed (only month and weekday names follow the
   // app language), so keep that order.

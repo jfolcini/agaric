@@ -25,6 +25,7 @@ import {
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useExternalImageAllowlist, useExternalImagePolicy } from '@/hooks/useExternalImagePolicy'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { EMOJI_PICKER_ENABLED_KEY, TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { type ExternalImagePolicy, isExternalImagePolicy } from '@/lib/external-image-policy'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
@@ -33,6 +34,7 @@ import { PREFERENCES, usePreference } from '@/lib/preferences'
 
 export function EditorTab(): React.ReactElement {
   const { t } = useTranslation()
+  const keyboardHints = useKeyboardHints()
   const [emojiEnabled, setEmojiEnabled] = useLocalStoragePreference<boolean>(
     EMOJI_PICKER_ENABLED_KEY,
     true,
@@ -101,7 +103,7 @@ export function EditorTab(): React.ReactElement {
 
         {/* #912 — accessibility opt-out: turn off Tab-indent to restore Tab as
             the focus-navigation key. Block indent stays on Ctrl/Cmd+Shift+Arrow. */}
-        {!isMobilePlatform() && (
+        {keyboardHints && (
           <ToggleRow
             id="tab-indent-toggle"
             label={t('settings.editor.tabIndentLabel')}

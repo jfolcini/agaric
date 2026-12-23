@@ -31,6 +31,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BootFailure } from '@/lib/app-error'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
@@ -87,13 +88,36 @@ describe('useBootStore', () => {
     expect(useBootStore.getState().advice).toBeNull()
   })
 
-  it("keeps a refusal's own words as the advice", async () => {
-    const refusal = 'Do not uninstall Agaric.'
-    mockOutcome = { kind: 'hard-error', error: new Error(`Invalid operation: ${refusal}`) }
+  it.each(['Invalid operation', 'Snapshot error'])(
+    "keeps the words of a phone's start refused with '%s' as the advice",
+    async (kind) => {
+      const refusal = 'Do not uninstall Agaric.'
+      mockOutcome = { kind: 'hard-error', error: new BootFailure(`${kind}: ${refusal}`) }
+
+      await useBootStore.getState().boot()
+
+      expect(useBootStore.getState()).toMatchObject({ error: refusal, advice: refusal })
+    },
+  )
+
+  it("sends a phone's start that failed for a technical reason to the recent apps", async () => {
+    mockOutcome = { kind: 'hard-error', error: new BootFailure('Database error: malformed') }
 
     await useBootStore.getState().boot()
 
-    expect(useBootStore.getState()).toMatchObject({ error: refusal, advice: refusal })
+    expect(useBootStore.getState()).toMatchObject({
+      error: 'malformed',
+      advice: t('boot.failedToStartHintPhone'),
+    })
+  })
+
+  it('keeps the code that names the log line of a failure whose cause only the log holds', async () => {
+    const message = 'an internal error occurred (err: 01ABC)'
+    mockOutcome = { kind: 'hard-error', error: { kind: 'internal', message } }
+
+    await useBootStore.getState().boot()
+
+    expect(useBootStore.getState().error).toContain(message)
   })
 
   it('falls back to the generic boot.spacesLoadFailed copy for an unrecognized error value', async () => {

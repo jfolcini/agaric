@@ -12,6 +12,8 @@ export const common: Record<string, string> = {
   'boot.starting': 'Starting Agaric\u2026',
   'boot.failedToStart': "Agaric couldn't open your notes",
   'boot.failedToStartHint': 'They may still be fine. Try again, or go back to a daily snapshot.',
+  'boot.failedToStartHintPhone':
+    'They may still be fine. Remove Agaric from the recent apps and open it again.',
   // Translators: replaces "Starting Agaric…" on the same screen when the start takes more than a
   // few seconds, which happens after an update while the notes are backed up and converted.
   // Calm, and it must ask the person not to close the app.

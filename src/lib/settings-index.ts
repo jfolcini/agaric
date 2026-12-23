@@ -32,7 +32,7 @@ export interface SettingEntry {
   readonly keywordsKey?: string
   /** A phone or tablet has no such row. */
   readonly desktopOnly?: true
-  /** A row that has another name where no keyboard has shown itself (`useKeyboardHints`). */
+  /** Only where a keyboard has shown itself (`useKeyboardHints`), or only where none has. */
   readonly keyboardHints?: boolean
 }
 
@@ -120,7 +120,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     tab: 'editor',
     labelKey: 'settings.editor.tabIndentLabel',
-    desktopOnly: true,
+    keyboardHints: true,
   },
   {
     tab: 'editor',

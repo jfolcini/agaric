@@ -196,7 +196,7 @@ On desktop, closing the window quits Agaric unless *Keep running when I close th
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
-The same tab asks for the OS permission and sends a test notification.
+The same tab sends a test notification, and on Android asks for the permission to show them.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor

@@ -9,6 +9,8 @@ export const common: Record<string, string> = {
   'boot.failedToStart': 'Agaric n’a pas pu ouvrir vos notes',
   'boot.failedToStartHint':
     'Elles sont peut-être intactes. Réessayez, ou revenez à un instantané quotidien.',
+  'boot.failedToStartHintPhone':
+    'Elles sont peut-être intactes. Retirez Agaric des applications récentes, puis rouvrez-le.',
   'boot.preparingNotes':
     'Préparation de vos notes… Après une mise à jour, cela peut prendre quelques minutes. Gardez Agaric ouvert.',
   'boot.recoveredDrafts_one': '{{count}} brouillon non enregistré récupéré',

@@ -288,6 +288,11 @@ describe('KeyboardTab', () => {
     await user.type(search, ' arrow up ')
     expect(shown()).toEqual(['prevBlock'])
 
+    // As the keys are drawn, without the blanks they are stored with.
+    await user.clear(search)
+    await user.type(search, 'ctrl+shift')
+    expect(shown()).toEqual(['indentBlock'])
+
     await user.clear(search)
     await user.type(search, t('keyboard.category.editing'))
     expect(shown()).toEqual(['saveBlock', 'indentBlock'])

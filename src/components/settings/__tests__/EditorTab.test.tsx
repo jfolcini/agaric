@@ -15,11 +15,14 @@ vi.mock('@/lib/platform', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/platform')>()),
   isMobilePlatform: mockIsMobile,
 }))
+const { mockKeyboardHints } = vi.hoisted(() => ({ mockKeyboardHints: vi.fn(() => true) }))
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: mockKeyboardHints }))
 
 describe('EditorTab', () => {
   afterEach(() => {
     vi.clearAllMocks()
     mockIsMobile.mockReturnValue(false)
+    mockKeyboardHints.mockReturnValue(true)
     localStorage.clear()
   })
 
@@ -43,19 +46,21 @@ describe('EditorTab', () => {
     expect(screen.getByTestId('emoji-picker-toggle')).not.toBeChecked()
   })
 
-  it('leaves out Tab and the preview on hover on a phone, which has neither', () => {
-    const rows = () =>
-      [t('settings.editor.tabIndentLabel'), t('settings.editor.linkPreviewLabel')].filter(
-        (name) => screen.queryByRole('switch', { name }) !== null,
-      )
-    const { unmount } = render(<EditorTab />)
-    expect(rows()).toHaveLength(2)
-    unmount()
-    mockIsMobile.mockReturnValue(true)
+  it.each([
+    { mobile: false, keyboard: true, shown: ['tabIndent', 'linkPreview'] },
+    { mobile: true, keyboard: true, shown: ['tabIndent'] },
+    { mobile: true, keyboard: false, shown: [] },
+  ])('Tab needs a keyboard and the preview a pointer: %o', ({ mobile, keyboard, shown }) => {
+    mockIsMobile.mockReturnValue(mobile)
+    mockKeyboardHints.mockReturnValue(keyboard)
 
     render(<EditorTab />)
 
-    expect(rows()).toEqual([])
+    expect(
+      ['tabIndent', 'linkPreview'].filter(
+        (row) => screen.queryByRole('switch', { name: t(`settings.editor.${row}Label`) }) !== null,
+      ),
+    ).toEqual(shown)
     expect(screen.getByTestId('emoji-picker-toggle')).toBeInTheDocument()
   })
 
