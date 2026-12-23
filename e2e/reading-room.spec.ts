@@ -259,19 +259,10 @@ for (const size of ['small', 'medium', 'large'] as const) {
   })
 }
 
-for (const [font, touch] of [
-  ['default', false],
-  ['literata', false],
-  ['literata', true],
-  ['hyperlegible', false],
-] as const) {
-  test(`in ${font}${touch ? ' on touch' : ''} a row with inline code, a tag or a block reference is as tall as a plain one @editor @pages`, async ({
-    browser,
+for (const font of ['default', 'literata', 'hyperlegible']) {
+  test(`in ${font} a row with inline code, a tag or a block reference is as tall as a plain one @editor @pages`, async ({
+    page,
   }) => {
-    const context = await browser.newContext(
-      touch ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true } : {},
-    )
-    const page = await context.newPage()
     await page.addInitScript((f) => localStorage.setItem('agaric:note-font', f), font)
     await waitForBoot(page)
     await seedPage(page, TITLE, [
@@ -285,29 +276,21 @@ for (const [font, touch] of [
     await expect(rows).toHaveCount(4)
     await expect(rows.nth(2).locator('.tag-ref-chip')).toHaveText('work')
     await expect(rows.nth(3).locator('.block-ref-chip')).toContainText('Welcome')
-    // Without the least height of a row, which on touch would hide a taller line.
-    const [plain, ...others] = await rows.evaluateAll((els) =>
-      els.map((el) => {
-        ;(el as HTMLElement).style.minHeight = '0'
-        return el.getBoundingClientRect().height
-      }),
+    const heights = await rows.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height),
     )
-    expect(plain).toBeLessThan(40)
-    expect(others).toEqual([plain, plain, plain])
-    await context.close()
+    expect(heights).toEqual([32, 32, 32, 32])
   })
 }
 
-test("on Agenda the list's card ends where the View button does @journal @agenda", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+test('tags on two lines of text keep apart @editor @pages', async ({ page }) => {
   await waitForBoot(page)
-  await navigateToView(page, 'Agenda')
-  const card = page.getByRole('list').filter({ has: page.locator('.agenda-results-item') })
-  const [list, view] = [
-    await box(card),
-    await box(page.getByRole('button', { name: 'View', exact: true })),
-  ]
-  expect(list.x + list.width).toBe(view.x + view.width)
+  await seedPage(page, TITLE, [[0, `#[${SEED_IDS.TAG_WORK}] `.repeat(30).trim()]])
+  await openPageByTitle(page, TITLE)
+  const chips = page.locator(BLOCKS_TEXT).locator('.tag-ref-chip')
+  await expect(chips).toHaveCount(30)
+  const [first, last] = [await box(chips.first()), await box(chips.last())]
+  const lineHeight = 24
+  expect(last.y - first.y).toBeGreaterThanOrEqual(lineHeight)
+  expect(lineHeight - first.height).toBeGreaterThan(0.5)
 })

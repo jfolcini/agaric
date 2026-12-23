@@ -2435,9 +2435,9 @@ mark[data-highlight-color='purple'] {
 .tag-ref-chip {
   @apply inline-flex items-center rounded-sm bg-muted font-medium text-muted-foreground;
   font-size: 0.85em;
-  padding: 0.15em 0.5em;
+  padding: 0.1em 0.5em;
   /* More than the padding: a chip must not make its line taller, in Literata too. */
-  margin-block: -0.2em;
+  margin-block: -0.15em;
 }
 .tag-ref-chip:hover,
 .tag-ref-chip:active {
@@ -2448,9 +2448,9 @@ mark[data-highlight-color='purple'] {
 .block-ref-chip {
   @apply inline-flex items-center rounded-md bg-block-ref text-block-ref-foreground font-semibold;
   font-size: 0.85em;
-  padding: 0.15em 0.5em;
+  padding: 0.1em 0.5em;
   /* More than the padding: a chip must not make its line taller, in Literata too. */
-  margin-block: -0.2em;
+  margin-block: -0.15em;
   /* #4228 — the resolve-store title is capped to one line / 60 chars at the
      seed (`normalizeBlockRefTitle`, `@/lib/block-title`), but without an
      explicit bound here a long single line still grows the chip past its
@@ -2552,7 +2552,8 @@ mark[data-highlight-color='purple'] {
   @variant coarse {
     font-size: 0.9em;
     padding: 0.25em 0.75em;
-    margin-block: -0.35em;
+    /* These are taller than a line: without the room, chips on two lines overlap. */
+    margin-block: 0;
   }
 }
 
