@@ -24,7 +24,7 @@ const SCREENS = [
   { view: 'Agenda', words: /^No tasks found/ },
 ]
 
-test.describe('empty screens @settings @pages @agenda', () => {
+test.describe('empty screens @settings @pages @journal', () => {
   test('have a drawing in Spore print, in the ink and paper of the theme', async ({ page }) => {
     await openEmptySpace(page, 'spore')
     for (const { view, words } of SCREENS) {
