@@ -1,4 +1,4 @@
-# Session 5060 — a picture for every journal day
+# Session 5063 — a picture for every journal day
 
 Second of four PRs for #7594. In the Spore print look the Day view has a spore print at its top right, drawn from the date and coloured by the weekday.
 
