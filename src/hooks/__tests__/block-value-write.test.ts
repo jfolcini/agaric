@@ -378,7 +378,8 @@ describe('moveTasks', () => {
     )
   })
 
-  it('names no date when one of several was there already', async () => {
+  it('leaves out one of several that was there already', async () => {
+    task('TODO')
     await moveTasks(
       [
         { task: dated(BLOCK, DUE, null), fields: ['due_date'] },
@@ -386,7 +387,7 @@ describe('moveTasks', () => {
       ],
       DAY,
     )
-    expect(shown().message).toBe(`2 tasks moved to ${said}`)
+    expect(shown().message).toBe(`“Submit report” is due ${said}`)
   })
 
   it('writes and says nothing for a task that is there already', async () => {

@@ -354,19 +354,20 @@ function movedMessage(
  */
 export async function moveTasks(lifted: readonly PlacedTask[], day: string): Promise<void> {
   const to = day === NO_DATE ? null : day
+  const moving = lifted.filter((placed) => fieldsToMove(placed, to).length > 0)
+  if (moving.length === 0) return
   const moves = RESCHEDULE_FIELDS.map((field) => ({
     field,
     date: to,
-    ids: lifted.flatMap((placed) =>
+    ids: moving.flatMap((placed) =>
       fieldsToMove(placed, to).includes(field) ? [placed.task.id] : [],
     ),
   })).filter(({ ids }) => ids.length > 0)
-  if (moves.length === 0) return
   const [move, other] = moves
-  const moved = move && !other && move.ids.length === lifted.length ? move.field : null
+  const moved = move && !other ? move.field : null
   await undoableDates(
-    lifted.map(({ task }) => task),
+    moving.map(({ task }) => task),
     () => writeDates(moves),
-    () => movedMessage(lifted, to, moved),
+    () => movedMessage(moving, to, moved),
   )
 }

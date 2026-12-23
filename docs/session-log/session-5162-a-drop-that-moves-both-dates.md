@@ -6,6 +6,7 @@
 
 - With both moved, the toast names no date: "“Submit report” moved to Mon, Feb 1", as it already did for several tasks.
 - With the second refused, it is a failure toast that names the scheduled date, and its *Undo* takes back the due date, as *Move to today* does. The due date is written first, so the one refused after it is always the scheduled one: one text, not two.
+- A task dropped with others on the day it is on already is not counted: the toast and *Undo* are about the ones that moved (the review's finding).
 - `useBlockReschedule.ts` held no hook: it is `task-dates.ts`. The row menu asks `movedFields` which date it moves, in place of `movedDates` with an empty date.
 
 **Red first:** the seven cases in `block-value-write.test.ts` that name the new texts, before the change. Then `just falsify <file> <old> <new> -- <command>`, one break at a time.
@@ -14,7 +15,7 @@
 | --- | --- |
 | `block-value-write.ts`: the refusal is a plain toast | the five cases with the scheduled date refused |
 | `block-value-write.ts`: a second date that moved is not looked at | by both dates … says it moved to; names no date when a task moved both and the other its due one |
-| `block-value-write.ts`: nor a task that was there already | names no date when one of several was there already |
+| `block-value-write.ts`: a task that was there already is counted | leaves out one of several that was there already; writes and says nothing for a task that is there already |
 | `block-value-write.ts`: every task counts as refused | names the one task of several whose scheduled date was refused |
 | `task-dates.ts`: the refusal is not handed back | the cases with the scheduled date refused |
 | `BlockListItem.tsx`: the menu always says *Due today* | says no due date where it moves the scheduled one |
