@@ -649,15 +649,19 @@ export function PageHeader({
               onBlur={handleTitleBlur}
               onKeyDown={handleTitleKeyDown}
             />
-            {onEditModeChange && !onPhone && (
-              <EditModeSwitch
-                mode={editMode ?? 'blocks'}
-                onChange={onEditModeChange}
-                blocked={editModeBlocked}
-                canvas={canvasView}
-              />
+            {!onPhone && (
+              <div data-slot="title-actions" className="contents">
+                {onEditModeChange && (
+                  <EditModeSwitch
+                    mode={editMode ?? 'blocks'}
+                    onChange={onEditModeChange}
+                    blocked={editModeBlocked}
+                    canvas={canvasView}
+                  />
+                )}
+                {actionsInBar ? <PageActionsRoom /> : pageActions}
+              </div>
             )}
-            {actionsInBar ? <PageActionsRoom /> : pageActions}
           </div>
 
           {/* Breadcrumb for namespaced page titles. Consumes the

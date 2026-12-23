@@ -287,6 +287,13 @@ export const common: Record<string, string> = {
   'sidePane.close': 'Fechar o painel lateral',
   'sidePane.resize': 'Redimensionar o painel lateral',
   'sidePane.emptyPage': 'Esta página não tem blocos.',
+
+  'focusMode.exit': 'Sair do modo de foco',
+  'focusMode.enteredKeys': 'Modo de foco. Pressione {{escape}} ou {{toggle}} para sair.',
+  'focusMode.enteredTouch': 'Modo de foco. Saia com o botão no canto superior direito.',
+  'focusMode.left': 'Modo de foco desativado',
+  'focusMode.tooNarrow': 'A janela é estreita demais para o modo de foco',
+  'focusMode.wrongView': 'O modo de foco funciona em uma página e em Dia, Semana e Fluxo do diário',
   'tabs.untitled': 'Sem título',
   'tabs.tabList': 'Abas do editor',
   'tabs.switcher': 'Trocar de aba',

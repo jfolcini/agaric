@@ -501,13 +501,16 @@ describe('useLinkPreview', () => {
     })
     expect(result.current.url).toBe('https://example.com')
 
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      window.dispatchEvent(press)
     })
 
     expect(result.current.url).toBeNull()
     expect(result.current.anchorRect).toBeNull()
     expect(result.current.isLoading).toBe(false)
+    // The view under it leaves the press alone.
+    expect(press.defaultPrevented).toBe(true)
   })
 
   it('Escape with defaultPrevented=true does NOT dismiss the preview (additive behavior)', () => {

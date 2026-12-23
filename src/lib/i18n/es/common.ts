@@ -287,6 +287,14 @@ export const common: Record<string, string> = {
   'sidePane.close': 'Cerrar el panel lateral',
   'sidePane.resize': 'Cambiar el tamaño del panel lateral',
   'sidePane.emptyPage': 'Esta página no tiene bloques.',
+
+  'focusMode.exit': 'Salir del modo de concentración',
+  'focusMode.enteredKeys': 'Modo de concentración. Pulsa {{escape}} o {{toggle}} para salir.',
+  'focusMode.enteredTouch': 'Modo de concentración. Sal con el botón de arriba a la derecha.',
+  'focusMode.left': 'Modo de concentración desactivado',
+  'focusMode.tooNarrow': 'La ventana es demasiado estrecha para el modo de concentración',
+  'focusMode.wrongView':
+    'El modo de concentración funciona en una página y en Día, Semana y Flujo del diario',
   'tabs.untitled': 'Sin título',
   'tabs.tabList': 'Pestañas del editor',
   'tabs.switcher': 'Cambiar de pestaña',

@@ -3944,6 +3944,29 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── Focus mode (#7600) ───────────────────────────────────────
+ * The title, its tags and the notes: `display: none`, so neither Tab nor a screen reader reaches
+ * the rest. `QuickAccessBar` takes itself out. On touch the text's bar is pinned over the keyboard
+ * and stays. */
+[data-focus-mode] {
+  :is(
+    [data-slot='sidebar'],
+    [data-slot='app-header'],
+    [data-slot='tab-bar'],
+    [data-slot='title-actions'],
+    [data-slot='feature-page-header-actions'],
+    [data-slot='feature-page-header-kebab'],
+    [data-slot='below-notes'],
+    [data-view-toolbar]:not(:has([data-pinned]))
+  ) {
+    display: none !important;
+  }
+  /* What the pinned bar keeps clear of on its left. */
+  [data-slot='sidebar-inset'] {
+    --sidebar-cover: 0px !important;
+  }
+}
+
 /* ── Snippet match highlighting ─────────────────────────────
  *
  * `.search-result-mark` wraps each FTS5 match span inside the
