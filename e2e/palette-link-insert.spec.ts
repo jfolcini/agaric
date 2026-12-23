@@ -12,6 +12,7 @@ import {
   focusBlockById,
   ipc,
   openPage,
+  pageTitle,
   reopenTitled,
   selectEditorRange,
   settleBackend,
@@ -202,6 +203,52 @@ test.describe('a page link from the quick switcher @search @editor @pages', () =
     await pickLink(page)
     await expect.poll(() => storedBlocks(page, pageId)).toEqual([`Before see ${link}`])
   })
+
+  for (const { name, write, stored } of [
+    {
+      name: 'at the caret ahead of a property line',
+      write: async (page: Page) => {
+        await page.keyboard.press('End')
+        await page.keyboard.press('Shift+Enter')
+        await page.keyboard.type('status:: done', { delay: 30 })
+        await selectEditorRange(page, 'Before'.length, 'Before'.length)
+      },
+      stored: (link: string) => [`Before${link} now`],
+    },
+    {
+      name: 'at the end where the caret was in a property line',
+      write: async (page: Page) => {
+        await page.keyboard.press('End')
+        await page.keyboard.press('Shift+Enter')
+        await page.keyboard.type('status:: done', { delay: 30 })
+      },
+      stored: (link: string) => [`Before now${link}`],
+    },
+    {
+      name: 'at the end where the caret was in a second paragraph',
+      write: async (page: Page, editor: Locator) => {
+        await page.keyboard.press('End')
+        await editor.evaluate((el) =>
+          (
+            el as HTMLElement & { editor: { commands: { splitBlock: () => boolean } } }
+          ).editor.commands.splitBlock(),
+        )
+        await page.keyboard.type('more')
+      },
+      stored: (link: string) => [`Before now${link}`, 'more'],
+    },
+  ]) {
+    test(`goes ${name}, which leaving the block takes out of its text`, async ({ page }) => {
+      const { pageId, blockId, link } = await seedPage(page, 'Before now')
+      await openPage(page, TITLE)
+      await write(page, await focusBlockById(page, blockId))
+      await pickLink(page)
+
+      await expect(pageTitle(page)).toHaveText(TITLE)
+      await reopenTitled(page, TITLE)
+      expect(await storedBlocks(page, pageId)).toEqual(stored(link))
+    })
+  }
 
   test('is not written when Escape closes the palette, and the typed text is kept', async ({
     page,

@@ -432,6 +432,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'dans le titre',
   'palette.linkModeBadge': 'Lien vers une page — Enter pour insérer',
   'palette.noPageMatch': 'Aucune page nommée “{{query}}”. Tapez davantage pour affiner.',
+  'palette.linkNotInserted':
+    'Le lien vers «\u00A0{{title}}\u00A0» n’a pas été inséré\u00A0: le bloc prévu n’existe plus.',
   'palette.escalateLabel': 'Rechercher dans toutes les pages avec les options',
   'palette.groupMatchesLabel': 'Correspondances dans {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} autre dans cette page',
