@@ -40,7 +40,7 @@ export interface AddPropertyPopoverProps {
   /** Definitions to show in the picker. Already filtered by the parent. */
   definitions: PropertyDefinition[]
   /** The keys already there, which `definitions` leaves out: Enter on the name of one adds nothing. */
-  heldKeys?: readonly string[]
+  heldKeys: readonly string[]
   /**
    * Called with the definition the user picks, or the one they just created.
    * Creating answers a key the space already declares with its definition, so
@@ -190,7 +190,7 @@ export function AddPropertyPopover({
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing || typedKey === '') return
           const exact = filteredDefs.find((d) => foldForSearch(d.key) === typedKey)
-          if (!exact && heldKeys?.some((key) => foldForSearch(key) === typedKey)) return
+          if (!exact && heldKeys.some((key) => foldForSearch(key) === typedKey)) return
           const match = exact ?? filteredDefs[0]
           if (match === undefined) return
           // Or the key goes on to press the button the closing picker hands the focus to.
