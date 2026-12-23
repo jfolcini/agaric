@@ -9417,6 +9417,70 @@ async fn move_blocks_to_space_moves_the_graph_edges_5426() {
     );
 }
 
+/// A link written while its page is in another space than its target is
+/// declined; the page's move back must index it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn moving_a_page_back_links_what_was_written_while_it_was_away() {
+    const SPACE_A: &str = "MBS12_SPACE_A";
+    const SPACE_B: &str = "MBS12_SPACE_B";
+
+    async fn backlinks_in_a(pool: &SqlitePool, target: &BlockId) -> Vec<String> {
+        let scope = SpaceScope::Active(SpaceId::from_trusted(SPACE_A));
+        let mut ids: Vec<String> = get_backlinks_inner(pool, target.clone(), None, None, &scope)
+            .await
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|row| row.id.to_string())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    seed_space(&pool, SPACE_A).await;
+    seed_space(&pool, SPACE_B).await;
+    let create = async |space: &str, block_type: &str, content: String, parent: Option<BlockId>| {
+        create_block_inner_with_space(
+            &pool,
+            DEV,
+            &mat,
+            block_type.into(),
+            content,
+            parent,
+            None,
+            &SpaceScope::Active(SpaceId::from_trusted(space)),
+            None,
+        )
+        .await
+        .unwrap()
+        .id
+    };
+
+    let target = create(SPACE_A, "page", "T".into(), None).await;
+    let moving = create(SPACE_A, "page", "P".into(), None).await;
+    let link = format!("see [[{target}]]");
+    let before = create(SPACE_A, "content", link.clone(), Some(moving.clone())).await;
+    settle(&mat).await;
+    move_blocks_to_space_inner(&pool, DEV, &mat, vec![moving.clone()], SPACE_B.into(), &[])
+        .await
+        .unwrap();
+    settle(&mat).await;
+    // The page already holds the link, so a second one is accepted.
+    let away = create(SPACE_B, "content", link, Some(moving.clone())).await;
+    settle(&mat).await;
+
+    move_blocks_to_space_inner(&pool, DEV, &mat, vec![moving], SPACE_A.into(), &[])
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    let mut both = vec![before.to_string(), away.to_string()];
+    both.sort();
+    assert_eq!(backlinks_in_a(&pool, &target).await, both);
+}
+
 /// `block_tag_refs` drops a ref from a source in another space than
 /// its tag only when it indexes the source, so the tag's own `space` move must
 /// re-index the blocks that name it: moving the tag away drops the ref, moving

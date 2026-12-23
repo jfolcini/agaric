@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT u.source_id AS \"source_id!\" FROM block_links_unresolved u\n                         JOIN blocks s ON s.id = u.source_id\n                         JOIN blocks t ON t.id = u.target_id\n                        WHERE s.deleted_at IS NULL AND t.deleted_at IS NULL\n                          AND s.space_id = t.space_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "source_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_links_unresolved",
+            "name": "source_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a76fa59a09a8829611ea40e0e61d2a6f095f9b2bc16f418420c2df733f2b3de1"
+}
