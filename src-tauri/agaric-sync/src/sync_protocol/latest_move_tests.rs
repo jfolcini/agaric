@@ -56,9 +56,7 @@ fn holders(registry: &LoroEngineRegistry, id: &str) -> Vec<String> {
     spaces
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
-    let dir = TempDir::new().expect("tempdir");
+async fn pool_with_both_spaces(dir: &TempDir) -> SqlitePool {
     let pool = init_pool(&dir.path().join("latest_move.db"))
         .await
         .expect("init_pool");
@@ -74,6 +72,13 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
                 .expect("register the space");
         }
     }
+    pool
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
+    let dir = TempDir::new().expect("tempdir");
+    let pool = pool_with_both_spaces(&dir).await;
     let a = LoroEngineRegistry::new();
     for (space, moved_at, title) in [(EARLIER, 10, "moved first"), (LATER, 20, "moved last")] {
         let mut guard = a
@@ -148,5 +153,213 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
         );
     }
     assert_eq!(holders(&b, SETTLED), vec![LATER]);
+    assert_eq!(deferred(&pool).await, Vec::<String>::new(), "nothing waits");
+}
+
+/// A block B wrote under the page while A moved it, and one B dragged there.
+const ADDED: &str = "01HZ0000000000000000M0VEA3";
+const DRAGGED: &str = "01HZ0000000000000000M0VED4";
+
+async fn parent(pool: &SqlitePool, id: &str) -> Option<String> {
+    sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("the block's row")
+}
+
+/// B's own write of `id` under [`PAGE`]: the op, and the row it left.
+async fn placed_under_the_page(pool: &SqlitePool, id: &str, created: bool) {
+    use agaric_core::ulid::BlockId;
+    use agaric_store::op::{CreateBlockPayload, MoveBlockPayload, OpPayload};
+
+    let (block_id, page) = (BlockId::from_trusted(id), Some(BlockId::from_trusted(PAGE)));
+    let payload = if created {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
+             VALUES (?, 'content', 'added on B', ?, 2, ?, ?)",
+        )
+        .bind(id)
+        .bind(PAGE)
+        .bind(PAGE)
+        .bind(EARLIER)
+        .execute(pool)
+        .await
+        .expect("the new block's row");
+        OpPayload::CreateBlock(CreateBlockPayload {
+            block_id,
+            block_type: "content".into(),
+            parent_id: page,
+            position: Some(2),
+            index: None,
+            content: "added on B".into(),
+        })
+    } else {
+        sqlx::query("UPDATE blocks SET parent_id = ?, page_id = ? WHERE id = ?")
+            .bind(PAGE)
+            .bind(PAGE)
+            .bind(id)
+            .execute(pool)
+            .await
+            .expect("the dragged block's row");
+        OpPayload::MoveBlock(MoveBlockPayload {
+            block_id,
+            new_parent_id: page,
+            new_position: 1,
+            new_index: Some(0),
+            prior: None,
+        })
+    };
+    agaric_store::op_log::append_local_op_at(pool, "device-B", payload, 1)
+        .await
+        .expect("B's op");
+}
+
+/// A moves a page to another space. B, which has not heard, edits a block of
+/// it, writes a new one under it and drags a third there. The end of B's
+/// pull puts all three in the page's new space.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
+    let dir = TempDir::new().expect("tempdir");
+    let pool = pool_with_both_spaces(&dir).await;
+    let (from, to) = (SpaceId::from_trusted(EARLIER), SpaceId::from_trusted(LATER));
+    let a = LoroEngineRegistry::new();
+    {
+        let mut guard = a.for_space(&from, "device-A").expect("for_space");
+        let engine = guard.engine_mut();
+        for (id, block_type, content, under) in [
+            (PAGE, "page", "Plan", None),
+            (KID, "content", "as both had it", Some(PAGE)),
+            (SETTLED, "page", "Other", None),
+            (DRAGGED, "content", "dragged on B", Some(SETTLED)),
+        ] {
+            engine
+                .apply_create_block_at(id, block_type, content, under, usize::MAX)
+                .expect("create");
+        }
+    }
+    let b = LoroEngineRegistry::new();
+    pull(&pool, &b, &a, EARLIER).await;
+
+    {
+        let mut guard = b.for_space(&from, "device-B").expect("for_space");
+        let engine = guard.engine_mut();
+        engine
+            .apply_edit_via_diff_splice(KID, "edited on B")
+            .expect("edit");
+        engine
+            .apply_create_block_at(ADDED, "content", "added on B", Some(PAGE), usize::MAX)
+            .expect("create");
+        engine
+            .apply_move_block(DRAGGED, Some(PAGE), 0)
+            .expect("drag");
+    }
+    placed_under_the_page(&pool, ADDED, true).await;
+    placed_under_the_page(&pool, DRAGGED, false).await;
+    {
+        let mut guard = a.for_space(&to, "device-A").expect("for_space");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block_at(PAGE, "page", "Plan", None, usize::MAX)
+            .expect("create");
+        engine
+            .apply_create_block_at(KID, "content", "as both had it", Some(PAGE), usize::MAX)
+            .expect("create");
+        engine.stamp_moved_at(PAGE, 10).expect("stamp");
+    }
+    a.for_space(&from, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_purge_block(PAGE)
+        .expect("A's move took the page out of its old doc");
+
+    pull(&pool, &b, &a, LATER).await;
+    pull(&pool, &b, &a, EARLIER).await;
+    assert_eq!(
+        row(&pool, KID).await.0,
+        "as both had it",
+        "precondition: the import wrote the mover's text"
+    );
+    let swept = sweep_deferred_purges_if_last(&pool, &b, "device-B", None)
+        .await
+        .expect("the sweep");
+
+    for (id, text) in [
+        (KID, "edited on B"),
+        (ADDED, "added on B"),
+        (DRAGGED, "dragged on B"),
+    ] {
+        assert_eq!(
+            holders(&b, id),
+            vec![LATER],
+            "{id} is in the new space's doc"
+        );
+        assert_eq!(
+            row(&pool, id).await,
+            (text.to_owned(), Some(LATER.to_owned())),
+            "{id}'s row"
+        );
+        assert_eq!(parent(&pool, id).await.as_deref(), Some(PAGE), "{id}");
+    }
+    let mut changed: Vec<&str> = swept
+        .changed
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    changed.sort_unstable();
+    assert_eq!(changed, vec![ADDED, DRAGGED, KID], "the rows it rewrote");
+    assert_eq!(
+        swept.kept,
+        Vec::new(),
+        "nothing is left in the Trash to tell of"
+    );
+    assert_eq!(
+        swept.purged.len(),
+        1,
+        "the Trash page the new block waited in"
+    );
+    assert_eq!(holders(&b, swept.purged[0].as_str()), Vec::<String>::new());
+    assert_eq!(deferred(&pool).await, Vec::<String>::new(), "nothing waits");
+}
+
+/// A purged the page for good while B wrote a block under it. The block
+/// stays in the Trash, and the end of the pull is what names its page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_written_under_a_page_purged_for_good_stays_in_the_trash_7586() {
+    let dir = TempDir::new().expect("tempdir");
+    let pool = pool_with_both_spaces(&dir).await;
+    let from = SpaceId::from_trusted(EARLIER);
+    let a = LoroEngineRegistry::new();
+    a.for_space(&from, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_create_block_at(PAGE, "page", "Plan", None, usize::MAX)
+        .expect("create");
+    let b = LoroEngineRegistry::new();
+    pull(&pool, &b, &a, EARLIER).await;
+    b.for_space(&from, "device-B")
+        .expect("for_space")
+        .engine_mut()
+        .apply_create_block_at(ADDED, "content", "added on B", Some(PAGE), usize::MAX)
+        .expect("create");
+    placed_under_the_page(&pool, ADDED, true).await;
+    a.for_space(&from, "device-A")
+        .expect("for_space")
+        .engine_mut()
+        .apply_purge_block(PAGE)
+        .expect("purge");
+
+    pull(&pool, &b, &a, EARLIER).await;
+    let swept = sweep_deferred_purges_if_last(&pool, &b, "device-B", None)
+        .await
+        .expect("the sweep");
+
+    let titles: Vec<&str> = swept.kept.iter().map(|page| page.title.as_str()).collect();
+    assert_eq!(titles, vec!["Plan"], "the page its block waits under");
+    assert_eq!(holders(&b, ADDED), vec![EARLIER], "where it was kept");
+    assert_eq!(
+        parent(&pool, ADDED).await.as_deref(),
+        Some(swept.kept[0].page_id.as_str())
+    );
     assert_eq!(deferred(&pool).await, Vec::<String>::new(), "nothing waits");
 }

@@ -780,6 +780,39 @@ impl LoroEngineRegistry {
         })
     }
 
+    /// The latest of [`LoroEngine::latest_moved_at_under`] over the
+    /// registered engines. The caller must hold no engine guard.
+    pub fn latest_moved_at_under(&self, block_id: &str) -> Option<i64> {
+        let found = self.probe_engines(|engine| engine.latest_moved_at_under(block_id));
+        found.into_iter().map(|(_, at)| at).max()
+    }
+
+    /// What each registered engine answers to
+    /// [`LoroEngine::moves_a_purge_never_saw`]. The caller must hold no
+    /// engine guard.
+    pub fn moves_a_purge_never_saw(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Vec<(String, String)> {
+        self.probe_engines(|engine| Some(engine.moves_a_purge_never_saw(block_ids)))
+            .into_iter()
+            .flat_map(|(_, moved)| moved)
+            .collect()
+    }
+
+    /// What each registered engine answers to
+    /// [`LoroEngine::unseen_local_edits`], as `(block id, text)`. The caller
+    /// must hold no engine guard.
+    pub fn unseen_local_edits(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Vec<(String, String)> {
+        self.probe_engines(|engine| Some(engine.unseen_local_edits(block_ids)))
+            .into_iter()
+            .flat_map(|(_, edits)| edits)
+            .collect()
+    }
+
     /// The registered space and block whose engine holds an entry for
     /// `attachment_id`, for an attachment op whose row is gone. The
     /// caller must hold no engine guard.

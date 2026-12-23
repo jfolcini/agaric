@@ -3205,6 +3205,37 @@ async fn a_pull_that_keeps_local_text_says_so_over_quic_6561() {
     fx.shutdown();
 }
 
+/// #7586 over a real QUIC session: A moved the page to another space while B
+/// wrote a block on it. The block follows the page, so B's session has no
+/// kept text to report.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_pull_that_carries_local_text_to_a_moved_page_reports_nothing_kept_7586() {
+    use agaric_sync::sync_events::SyncEvent;
+
+    let fx = move_fixture().await;
+    let written = write_on_b(&fx, "written on B, never synced").await;
+    fx.move_on_a(&[&fx.page], &fx.new).await;
+
+    let (state, events) =
+        pull_over_quic_recording(&fx.pool_a, &fx.mat_a, &fx.pool_b, &fx.mat_b).await;
+
+    assert_eq!(state, agaric_sync::sync_protocol::SyncState::Complete);
+    let kept = events
+        .iter()
+        .filter(|event| matches!(event, SyncEvent::LocalTextKept { .. }))
+        .count();
+    assert_eq!(kept, 0, "nothing was left in the Trash");
+    let row: (Option<String>, Option<String>, Option<i64>) =
+        sqlx::query_as("SELECT parent_id, space_id, deleted_at FROM blocks WHERE id = ?")
+            .bind(written.as_str())
+            .fetch_one(&fx.pool_b)
+            .await
+            .unwrap();
+    let (page, new) = (fx.page.as_str().to_owned(), fx.new.as_str().to_owned());
+    assert_eq!(row, (Some(page), Some(new), None));
+    fx.shutdown();
+}
+
 /// A purged the page, and the pull that brought the purge to B never ended, so
 /// the page is still on B's screen. B writes a block on it and edits another.
 /// B's next completed pull purges the page, keeps both blocks in B's Trash

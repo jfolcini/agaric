@@ -9579,6 +9579,56 @@ async fn page_undo_of_move_blocks_to_space_renests_the_detached_page_5267() {
     mat.shutdown();
 }
 
+/// A nested page moved alone leaves its parent in the other space, so it
+/// enters the new one at the root (#7586); the undo puts it back under the
+/// parent its create recorded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_of_a_nested_page_s_own_move_puts_it_back_under_its_parent_7586() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let state = mat.loro_state();
+    let page = space_page(&pool, &mat).await;
+    let c = append_child(&pool, &mat, &page, "body").await;
+    let k = nested_page(&pool, &mat, &page, "K").await;
+    settle(&mat).await;
+    ensure_test_space_b(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_B_ID).await;
+
+    move_page_to(&pool, &mat, &k, TEST_SPACE_B_ID).await;
+    settle(&mat).await;
+    assert_eq!(
+        sql_placement(&pool, &k).await.0,
+        None,
+        "K's parent stayed in the other space: K is a root of its new one"
+    );
+    assert_eq!(
+        doc_placement(state, TEST_SPACE_B_ID, &k).0,
+        None,
+        "the new doc agrees"
+    );
+
+    undo_ops_inner(
+        &pool,
+        DEV,
+        &mat,
+        vec![newest_set_property_ref(&pool, &k).await],
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    assert_eq!(
+        live_children(&pool, &page).await,
+        [c.as_str(), k.as_str()],
+        "K is back under P at the slot its create recorded"
+    );
+    assert_eq!(
+        doc_placement(state, TEST_SPACE_ID, &k),
+        (Some(page.as_str().to_owned()), 2),
+        "the doc agrees"
+    );
+    mat.shutdown();
+}
+
 /// A detached page the user placed since keeps that placement: K
 /// was moved under another page Q, K2 to the root by an explicit move. Both
 /// latest placement ops point away from P, so the undo leaves them.

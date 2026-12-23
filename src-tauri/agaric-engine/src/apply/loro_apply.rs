@@ -495,18 +495,27 @@ async fn move_into_space_doc(
 ) -> Result<(), AppError> {
     let engines = (&state.registry, &state.revert);
     // Read before the prune takes the copy that carries it.
-    let last_move = state
-        .registry
-        .copies_of(p.block_id.as_str())
-        .into_iter()
-        .filter_map(|(_, at)| at)
-        .max();
+    let last_move = state.registry.latest_moved_at_under(p.block_id.as_str());
     let mut moved = false;
     for old_space in old_spaces.iter().filter(|old| *old != new_space) {
         prune_subtree_from_space_doc(conn, engines, device_id, p.block_id.as_str(), old_space)
             .await?;
         moved = true;
     }
+    // A block cannot hang under a block of another space's doc: it enters
+    // the new one at the root, as the nested pages it leaves behind stay in
+    // the old one.
+    let (block, space) = (p.block_id.as_str(), new_space.as_str());
+    let rerooted = sqlx::query!(
+        "UPDATE blocks SET parent_id = NULL \
+         WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
+        block,
+        space,
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        > 0;
     hydrate_page_subtree_into_engine(
         conn,
         engines,
@@ -517,6 +526,9 @@ async fn move_into_space_doc(
         replayed_at,
     )
     .await?;
+    if rerooted {
+        tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
+    }
     if moved {
         // Later than the move it follows whatever this device's clock
         // reads, so the newest copy is the one that wins.
@@ -533,6 +545,176 @@ async fn move_into_space_doc(
             .engine_mut()
             .stamp_moved_at(p.block_id.as_str(), at)?;
     }
+    Ok(())
+}
+
+/// What [`carry_kept_block_to_its_page`] did with a block.
+#[derive(Debug, PartialEq, Eq)]
+pub enum KeptBlock {
+    /// It is under no Trash page.
+    NotKept,
+    /// It stays under this Trash page: no other doc holds the block it was
+    /// written under, which was purged for good.
+    Stays(String),
+    /// It went to its page's doc. Names the Trash page when that emptied
+    /// and removed it.
+    Carried(Option<String>),
+}
+
+/// Take `block_id` out of the Trash page a synced purge left it under in
+/// `from`'s doc (`loro/engine/keep.rs`) and put it where this device wrote
+/// it: under the block its latest placement op names, in the doc that holds
+/// that block now. The purge was its page moving to another space, on a
+/// device that had not received the block.
+pub async fn carry_kept_block_to_its_page(
+    conn: &mut sqlx::SqliteConnection,
+    engines: EngineWrite<'_>,
+    device_id: &str,
+    block_id: &agaric_core::ulid::BlockId,
+    from: &agaric_store::space::SpaceId,
+) -> Result<KeptBlock, AppError> {
+    let (registry, revert) = engines;
+    let block = block_id.as_str();
+    let trash_page = registry.with_engine(from, device_id, |engine| {
+        let Some(parent) = engine.read_parent(block)? else {
+            return Ok(None);
+        };
+        let is_page = engine
+            .read_block(&parent)?
+            .is_some_and(|above| above.block_type == "page");
+        let trashed = is_page && engine.read_deleted_at(&parent)?.is_some();
+        Ok::<_, AppError>(trashed.then_some(parent))
+    })??;
+    let Some(trash_page) = trash_page else {
+        return Ok(KeptBlock::NotKept);
+    };
+    let Some(parent) = latest_recorded_parent(conn, block).await? else {
+        return Ok(KeptBlock::Stays(trash_page));
+    };
+    let Some(to) = registry
+        .spaces_containing(&parent)
+        .into_iter()
+        .find(|space| space != from)
+    else {
+        return Ok(KeptBlock::Stays(trash_page));
+    };
+    let trash_page_id = trash_page.as_str();
+    restore_rows_under(conn, block, &parent, trash_page_id).await?;
+    prune_subtree_from_space_doc(conn, engines, device_id, block, from).await?;
+    hydrate_page_subtree_into_engine(
+        conn,
+        engines,
+        device_id,
+        block_id,
+        &to,
+        SeedRank::Stamp,
+        None,
+    )
+    .await?;
+    agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
+    tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
+    let emptied = registry.with_engine(from, device_id, |engine| {
+        Ok::<_, AppError>(
+            engine
+                .children_ordered_block_ids(Some(trash_page_id))?
+                .is_empty(),
+        )
+    })??;
+    if emptied {
+        registry
+            .for_space_recording(from, device_id, revert)?
+            .engine_mut()
+            .apply_purge_block(trash_page_id)?;
+        crate::loro::projection::project_purge_blocks_to_sql(conn, &[trash_page_id]).await?;
+    }
+    Ok(KeptBlock::Carried(emptied.then_some(trash_page)))
+}
+
+/// The block the latest op that placed `block` put it under.
+async fn latest_recorded_parent(
+    conn: &mut sqlx::SqliteConnection,
+    block: &str,
+) -> Result<Option<String>, AppError> {
+    let placed = sqlx::query!(
+        r#"SELECT op_type AS "op_type!: String", payload AS "payload!: String" FROM op_log
+            WHERE block_id = ? AND op_type IN ('create_block', 'move_block')
+            ORDER BY created_at DESC, seq DESC, device_id DESC LIMIT 1"#,
+        block,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(placed) = placed else {
+        return Ok(None);
+    };
+    Ok(Some(recorded_slot(&placed.op_type, &placed.payload)?.0))
+}
+
+/// Seed `block_id`, which no doc holds, with the blocks under it, under
+/// `parent` in the doc that holds `parent`. Returns whether one does: a
+/// parent no doc holds was purged for good, and the block with it.
+pub async fn seed_block_under(
+    conn: &mut sqlx::SqliteConnection,
+    engines: EngineWrite<'_>,
+    device_id: &str,
+    block_id: &agaric_core::ulid::BlockId,
+    parent: &str,
+) -> Result<bool, AppError> {
+    let block = block_id.as_str();
+    let Some(to) = engines.0.spaces_containing(parent).into_iter().next() else {
+        return Ok(false);
+    };
+    sqlx::query!(
+        "UPDATE blocks SET parent_id = ? WHERE id = ?",
+        parent,
+        block
+    )
+    .execute(&mut *conn)
+    .await?;
+    hydrate_page_subtree_into_engine(
+        conn,
+        engines,
+        device_id,
+        block_id,
+        &to,
+        SeedRank::Stamp,
+        None,
+    )
+    .await?;
+    agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
+    tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
+    Ok(true)
+}
+
+/// `block`'s rows as a create under `parent` leaves them: live, and last
+/// among its children. Only what `trash_page`'s delete took comes back.
+async fn restore_rows_under(
+    conn: &mut sqlx::SqliteConnection,
+    block: &str,
+    parent: &str,
+    trash_page: &str,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "WITH RECURSIVE subtree(id, depth) AS ( \
+             SELECT id, 0 FROM blocks WHERE id = ?1 \
+             UNION ALL \
+             SELECT b.id, s.depth + 1 FROM blocks b \
+             JOIN subtree s ON b.parent_id = s.id WHERE s.depth < 100 \
+         ) \
+         UPDATE blocks SET deleted_at = NULL \
+          WHERE id IN (SELECT id FROM subtree) \
+            AND deleted_at IS (SELECT deleted_at FROM blocks WHERE id = ?2)",
+        block,
+        trash_page,
+    )
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query!(
+        "UPDATE blocks SET parent_id = ?, position = NULL WHERE id = ?",
+        parent,
+        block,
+    )
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -606,7 +788,8 @@ struct RecordedPlacement {
 /// every live root page of `space_id` whose latest placement op —
 /// `create_block` or `move_block`, local or a peer's audit row — put it under
 /// `page_id` or a live block of `page_id`'s group, at the slot that op
-/// recorded. A page placed elsewhere since (an explicit move to the root
+/// recorded. `page_id` itself, which its own move re-rooted, goes back under
+/// the live block of `space_id` its latest placement op names. A page placed elsewhere since (an explicit move to the root
 /// included) keeps that placement. Only the reverse path calls this: moving
 /// the page back by hand does not re-nest.
 pub async fn renest_pages_detached_by_space_move(
@@ -669,7 +852,9 @@ async fn recorded_placements_under(
               AND COALESCE(json_extract(payload, '$.parent_id'),
                            json_extract(payload, '$.new_parent_id'))
                   IN (SELECT id FROM blocks
-                       WHERE (id = ?2 OR page_id = ?2) AND deleted_at IS NULL)"#,
+                       WHERE deleted_at IS NULL
+                         AND CASE WHEN block_id = ?2 THEN space_id = ?1
+                                  ELSE id = ?2 OR page_id = ?2 END)"#,
         space,
         page,
     )

@@ -510,6 +510,12 @@ impl LoroEngine {
         }
         self.doc.commit();
     }
+    /// The latest move time `block_id` or a block under it carries here: what
+    /// the next move of it has to be later than.
+    pub fn latest_moved_at_under(&self, block_id: &str) -> Option<i64> {
+        let ids = self.collect_subtree_block_ids(self.node_for(block_id)?);
+        ids.iter().filter_map(|id| self.moved_at(id)).max()
+    }
     /// When the move that put `block_id` in this doc happened
     /// ([`Self::stamp_moved_at`]). `None` for a block the doc lacks and for
     /// one no stamped move brought.

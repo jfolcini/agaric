@@ -718,21 +718,24 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
         "the first move's time is the clock's: {first}"
     );
 
-    // The clock that stamped the page ran a day ahead of this one.
+    // A block under the page came with a move whose clock ran a day ahead
+    // of this one.
     let ahead = first + 86_400_000;
     state
         .registry
         .with_engine(&space2(), DEVICE_ID, |engine| {
-            engine.stamp_moved_at(PAGE_ID, ahead)
+            engine.stamp_moved_at(GRAND_ID, ahead)
         })
         .expect("engine")
         .expect("stamp");
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    assert_eq!(
-        moved_at(&space(), GRAND_ID),
-        Some(ahead + 1),
-        "one past the move it follows, read by a block under the page"
-    );
+    for id in [PAGE_ID, GRAND_ID] {
+        assert_eq!(
+            moved_at(&space(), id),
+            Some(ahead + 1),
+            "{id}: one past the latest move of any block that travels"
+        );
+    }
 }
 
 // --------------------------------------------------------------------------
@@ -1015,6 +1018,296 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
         .unwrap()
         .expect("K in S1 on the peer");
     assert_eq!(k.parent_id, None, "the peer sees K as a root of S1");
+}
+
+/// A page that moves from under a page that stays enters its new space at
+/// the root, in SQL as in the doc, and stops inheriting from the page it
+/// left.
+#[tokio::test]
+async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, space_id) \
+             VALUES (?, 'tag', 'label', NULL, 0, ?)",
+    )
+    .bind(TAG_ID)
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .unwrap();
+    apply(&pool, &state, create_op(NEST_Q, "page", None, "q")).await;
+    apply(&pool, &state, create_op(NEST_P, "page", Some(NEST_Q), "p")).await;
+    apply(
+        &pool,
+        &state,
+        create_op(NEST_C, "content", Some(NEST_P), "c"),
+    )
+    .await;
+    stamp(&pool, NEST_C, NEST_P, 1).await;
+    for id in [NEST_Q, NEST_P] {
+        apply(&pool, &state, set_space_op(id, Some(SPACE_ID))).await;
+    }
+    apply(
+        &pool,
+        &state,
+        OpPayload::AddTag(AddTagPayload {
+            block_id: BlockId::from_trusted(NEST_Q),
+            tag_id: BlockId::from_trusted(TAG_ID),
+        }),
+    )
+    .await;
+    assert_eq!(
+        inherited_rows(&pool, NEST_C).await,
+        1,
+        "precondition: C inherits Q's tag through P"
+    );
+
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE2_ID))).await;
+
+    assert_eq!(
+        sql_row(&pool, NEST_P).await,
+        (None, Some(1), Some(SPACE2_ID.to_string())),
+        "P: a root of S2"
+    );
+    let parent_in_s2 = state
+        .registry
+        .with_engine(&space2(), DEVICE_ID, |engine| engine.read_parent(NEST_P))
+        .expect("s2")
+        .expect("read");
+    assert_eq!(parent_in_s2, None, "and a root of S2's doc");
+    for id in [NEST_P, NEST_C] {
+        assert_eq!(
+            inherited_rows(&pool, id).await,
+            0,
+            "{id} left the page whose tag it inherited"
+        );
+    }
+}
+
+const TRASH_PAGE: &str = "01HZ0000000000000000KEPT5T";
+const KEPT: &str = "01HZ0000000000000000KEPT5B";
+
+/// S1's page with its child, as another device's move to S2 left them here:
+/// the page purged from S1's doc and seeded into S2's, its rows in S2.
+async fn page_another_device_moved(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_purge_block(PAGE_ID)
+        .expect("purge");
+    let mut guard = state.registry.for_space(&space2(), DEVICE_ID).expect("s2");
+    let engine = guard.engine_mut();
+    engine
+        .apply_create_block_at(PAGE_ID, "page", "page", None, usize::MAX)
+        .expect("page");
+    engine
+        .apply_create_block_at(CHILD_ID, "content", "child", Some(PAGE_ID), usize::MAX)
+        .expect("child");
+    sqlx::query("UPDATE blocks SET space_id = ? WHERE id IN (?, ?)")
+        .bind(SPACE2_ID)
+        .bind(PAGE_ID)
+        .bind(CHILD_ID)
+        .execute(pool)
+        .await
+        .expect("the import's rows");
+}
+
+async fn page_with_child_in_s1() -> (SqlitePool, TempDir, crate::loro::shared::LoroState) {
+    let (pool, dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    apply(
+        &pool,
+        &state,
+        create_op(CHILD_ID, "content", Some(PAGE_ID), "child"),
+    )
+    .await;
+    (pool, dir, state)
+}
+
+fn holders(state: &crate::loro::shared::LoroState, id: &str) -> Vec<SpaceId> {
+    state.registry.spaces_containing(id)
+}
+
+async fn carry_kept(
+    pool: &SqlitePool,
+    state: &crate::loro::shared::LoroState,
+) -> crate::apply::loro_apply::KeptBlock {
+    let mut conn = pool.acquire().await.expect("conn");
+    crate::apply::loro_apply::carry_kept_block_to_its_page(
+        &mut conn,
+        (&state.registry, &state.revert),
+        DEVICE_ID,
+        &BlockId::from_trusted(KEPT),
+        &space(),
+    )
+    .await
+    .expect("carry")
+}
+
+/// A block written here under a page another device moved waits under a
+/// Trash page in the old doc; the carry puts it under the page in the new
+/// one and removes the Trash page it emptied.
+#[tokio::test]
+async fn a_block_kept_from_a_purge_is_carried_to_the_doc_its_page_moved_to_7586() {
+    use crate::apply::loro_apply::KeptBlock;
+
+    let (pool, _dir, state) = page_with_child_in_s1().await;
+    apply(
+        &pool,
+        &state,
+        create_op(KEPT, "content", Some(PAGE_ID), "written here"),
+    )
+    .await;
+    assert_eq!(
+        carry_kept(&pool, &state).await,
+        KeptBlock::NotKept,
+        "a block under no Trash page stays where it is"
+    );
+    // What the import of the mover's purge left: the block under a deleted
+    // page in the old doc, its rows deleted with that page.
+    {
+        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block_at(TRASH_PAGE, "page", "page", None, usize::MAX)
+            .expect("trash page");
+        engine
+            .apply_move_block(KEPT, Some(TRASH_PAGE), 0)
+            .expect("keep");
+        engine.apply_delete_block(TRASH_PAGE, "5").expect("delete");
+    }
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, page_id, space_id, deleted_at) \
+         VALUES (?1, 'page', 'page', ?1, ?2, 5)",
+    )
+    .bind(TRASH_PAGE)
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .expect("trash page row");
+    sqlx::query("UPDATE blocks SET parent_id = ?, page_id = ?, deleted_at = 5 WHERE id = ?")
+        .bind(TRASH_PAGE)
+        .bind(TRASH_PAGE)
+        .bind(KEPT)
+        .execute(&pool)
+        .await
+        .expect("kept row");
+    assert_eq!(
+        carry_kept(&pool, &state).await,
+        KeptBlock::Stays(TRASH_PAGE.to_owned()),
+        "no other doc holds its page: the purge was for good"
+    );
+    page_another_device_moved(&pool, &state).await;
+    assert_eq!(
+        carry_kept(&pool, &state).await,
+        KeptBlock::Carried(Some(TRASH_PAGE.to_owned())),
+        "carried, and the Trash page it emptied is named"
+    );
+
+    assert_eq!(holders(&state, KEPT), vec![space2()]);
+    assert_eq!(holders(&state, TRASH_PAGE), Vec::<SpaceId>::new());
+    assert_eq!(
+        sql_row(&pool, KEPT).await,
+        (
+            Some(PAGE_ID.to_owned()),
+            Some(2),
+            Some(SPACE2_ID.to_owned())
+        ),
+        "under its page, after the child, in the new space"
+    );
+    let live: (Option<i64>, i64) = sqlx::query_as(
+        "SELECT (SELECT deleted_at FROM blocks WHERE id = ?), \
+                (SELECT COUNT(*) FROM blocks WHERE id = ?)",
+    )
+    .bind(KEPT)
+    .bind(TRASH_PAGE)
+    .fetch_one(&pool)
+    .await
+    .expect("rows");
+    assert_eq!(
+        live,
+        (None, 0),
+        "live again, and the Trash page's row is gone"
+    );
+}
+
+async fn carry_dragged(pool: &SqlitePool, state: &crate::loro::shared::LoroState) -> bool {
+    let mut conn = pool.acquire().await.expect("conn");
+    crate::apply::loro_apply::seed_block_under(
+        &mut conn,
+        (&state.registry, &state.revert),
+        DEVICE_ID,
+        &BlockId::from_trusted(KEPT),
+        PAGE_ID,
+    )
+    .await
+    .expect("carry")
+}
+
+/// A block this device dragged under a page another device moved is in no
+/// doc once the purge lands; it is seeded under the page where the page is.
+#[tokio::test]
+async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_7586() {
+    let (pool, _dir, state) = page_with_child_in_s1().await;
+    apply(&pool, &state, create_op(NEST_Q, "page", None, "q")).await;
+    apply(&pool, &state, set_space_op(NEST_Q, Some(SPACE_ID))).await;
+    apply(
+        &pool,
+        &state,
+        create_op(KEPT, "content", Some(NEST_Q), "dragged here"),
+    )
+    .await;
+    apply(
+        &pool,
+        &state,
+        OpPayload::MoveBlock(MoveBlockPayload {
+            block_id: BlockId::from_trusted(KEPT),
+            new_parent_id: Some(BlockId::from_trusted(PAGE_ID)),
+            new_position: 1,
+            new_index: Some(0),
+            prior: None,
+        }),
+    )
+    .await;
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_purge_block(PAGE_ID)
+        .expect("the mover's purge took the page and the block under it");
+    assert!(
+        !carry_dragged(&pool, &state).await,
+        "no doc holds the page: it was purged for good, and the block with it"
+    );
+    assert_eq!(holders(&state, KEPT), Vec::<SpaceId>::new());
+
+    page_another_device_moved(&pool, &state).await;
+    assert!(
+        carry_dragged(&pool, &state).await,
+        "the page is in S2's doc"
+    );
+
+    assert_eq!(holders(&state, KEPT), vec![space2()]);
+    let row = sql_row(&pool, KEPT).await;
+    assert_eq!(
+        (row.0.as_deref(), row.2.as_deref()),
+        (Some(PAGE_ID), Some(SPACE2_ID)),
+        "under the page, in its space"
+    );
+    let parent = state
+        .registry
+        .with_engine(&space2(), DEVICE_ID, |engine| engine.read_parent(KEPT))
+        .expect("s2")
+        .expect("read");
+    assert_eq!(parent.as_deref(), Some(PAGE_ID));
 }
 
 // --------------------------------------------------------------------------
