@@ -1822,6 +1822,8 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Android alone calls it, and there is no AlarmManager here to hand one to.
+  hand_over_reminders: () => [],
   // Mirrors `reminders::set_text`: refuses a blank (trimmed) string.
   set_reminder_text: (args) => {
     const a = args as { text?: { channelName?: unknown; dueToday?: unknown } }
@@ -1895,6 +1897,7 @@ export const propertiesHandlers = {
   | 'get_reminder_settings'
   | 'set_reminder_settings'
   | 'set_reminder_text'
+  | 'hand_over_reminders'
   | 'get_keep_running'
   | 'set_keep_running'
 >

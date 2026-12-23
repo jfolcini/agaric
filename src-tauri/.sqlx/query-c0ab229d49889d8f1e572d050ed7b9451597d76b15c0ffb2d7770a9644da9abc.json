@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO app_settings (key, value, updated_at)\n         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?\n         FROM json_each(?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c0ab229d49889d8f1e572d050ed7b9451597d76b15c0ffb2d7770a9644da9abc"
+}

@@ -140,6 +140,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'An fällige Aufgaben erinnern',
   'notifications.enableDescription':
     'Jede offene Aufgabe wird einmal an ihrem Fälligkeitsdatum zur unten angegebenen Erinnerungszeit gemeldet, solange Agaric läuft oder minimiert ist. Erinnerungen gelten pro Gerät.',
+  'notifications.enableDescriptionAndroid':
+    'Jede offene Aufgabe wird einmal an ihrem Fälligkeitsdatum etwa zur unten angegebenen Erinnerungszeit gemeldet, auch wenn Agaric geschlossen ist. Android kann eine Erinnerung bis zu einer Stunde später zustellen, im Energiesparmodus auch später. Änderungen von einem anderen Gerät zählen, sobald Agaric hier geöffnet wurde. Erinnerungen gelten pro Gerät.',
   'notifications.stopOnClose': 'Erinnerungen enden, wenn du Agaric schließt.',
   'notifications.keepRunning': 'Weiterlaufen lassen',
   'notifications.reminderTimeLabel': 'Erinnerungszeit',

@@ -138,6 +138,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Recordarme las tareas que vencen',
   'notifications.enableDescription':
     'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, a la hora de recordatorio indicada abajo, mientras Agaric está en ejecución o minimizado. Los recordatorios son por dispositivo.',
+  'notifications.enableDescriptionAndroid':
+    'Se avisa de cada tarea abierta una vez en su fecha de vencimiento, hacia la hora de recordatorio indicada abajo, aunque Agaric esté cerrado. Android puede entregar un recordatorio hasta una hora tarde, y más tarde con el ahorro de batería. Los cambios hechos en otro dispositivo cuentan después de abrir Agaric aquí. Los recordatorios son por dispositivo.',
   'notifications.stopOnClose': 'Los recordatorios se detienen al cerrar Agaric.',
   'notifications.keepRunning': 'Seguir en ejecución',
   'notifications.reminderTimeLabel': 'Hora del recordatorio',

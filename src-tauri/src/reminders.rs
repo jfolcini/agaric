@@ -2,7 +2,7 @@
 //! date, fired by a [`crate::maintenance::MaintenanceJob`] on the daemon's
 //! 60 s tick.
 //!
-//! Nothing is scheduled ahead of time. Every tick recomputes the answer from
+//! The tick schedules nothing ahead of time. It recomputes the answer from
 //! the database — open blocks whose `due_date` is today, minus the ones this
 //! device already notified — so an edited, completed, deleted or synced-in
 //! task needs no bookkeeping: the next tick simply computes a different set.
@@ -20,12 +20,20 @@
 //! detached thread parked per attempt (`commands::notifier`), and that is how
 //! a recovering daemon delivers a burst of stale copies.
 //!
-//! Only while the process runs, on Android as on desktop. A closed app fires
-//! nothing; a minimised or unfocused one does. Android's OS-scheduled alarms,
-//! lead offsets, a per-task `reminder` property and the catch-up digest are
+//! On desktop only while the process runs: a closed app fires nothing, a
+//! minimised or unfocused one does. On Android the tick announces while Agaric
+//! is on screen, and `AlarmManager` while it is not (#7613): each time the app
+//! starts, comes to the screen or leaves it, the web layer cancels the alarms
+//! that have not rung and [`hand_over`] answers with the ones to set. A task
+//! due today is only handed over when Agaric leaves the screen, so one finished
+//! in front of it cannot ring. A handed-over reminder gets its ledger row too,
+//! holding the alarm's time instead of `'1'`; the row goes when the alarm is
+//! cancelled before it rang.
+//!
+//! Lead offsets, a per-task `reminder` property and the catch-up digest are
 //! not built.
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use sqlx::SqlitePool;
@@ -33,6 +41,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use crate::commands::notifier::TaskNotification;
+use crate::db::CommandTx;
 use agaric_core::error::AppError;
 
 /// `app_settings` key: `'1'` when reminders fire, anything else off.
@@ -48,6 +57,10 @@ const LEDGER_RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
 const CHANNEL_NAME_KEY: &str = "reminders.channel_name";
 /// `app_settings` key: a reminder's body, in the UI language.
 const DUE_TODAY_KEY: &str = "reminders.due_today";
+/// How far ahead [`hand_over`] looks, and how many alarms it hands over at
+/// most, the nearest first. Android allows an app 500.
+const HAND_OVER_DAYS: u64 = 14;
+const HAND_OVER_MAX: i64 = 100;
 /// Reminder time used until the user picks one.
 const DEFAULT_TIME: &str = "09:00";
 /// The reminder channel's name until the frontend sends a translation.
@@ -275,15 +288,20 @@ pub async fn fire_due_reminders(
     let tasks = due_tasks(pool, today).await?;
     let mut fired = 0;
     for task in tasks {
-        let key = format!("{LEDGER_PREFIX}{}|{}", task.id, today.format("%Y-%m-%d"));
+        let key = ledger_key(&task.id, &today.format("%Y-%m-%d").to_string());
         let now_ms = crate::db::now_ms();
-        sqlx::query!(
-            "INSERT INTO app_settings (key, value, updated_at) VALUES (?, '1', ?)",
+        let claimed = sqlx::query!(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES (?, '1', ?)
+             ON CONFLICT(key) DO NOTHING",
             key,
             now_ms
         )
         .execute(pool)
         .await?;
+        // The tick and `hand_over` can both be here: whoever wrote the row announces.
+        if claimed.rows_affected() == 0 {
+            continue;
+        }
         let notification = TaskNotification {
             title: notification_title(task.content.as_deref()),
             body: Some(text.due_today.clone()),
@@ -313,6 +331,155 @@ async fn prune_ledger(pool: &SqlitePool) -> Result<(), AppError> {
         "DELETE FROM app_settings WHERE key LIKE ? AND updated_at < ?",
         pattern,
         cutoff
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The ledger key of `id`'s reminder for the due date `date`, `YYYY-MM-DD`.
+fn ledger_key(id: &str, date: &str) -> String {
+    format!("{LEDGER_PREFIX}{id}|{date}")
+}
+
+/// The number Android knows a reminder by. It comes from the ledger key, so an
+/// alarm still waiting can be matched to its row.
+fn notification_id(ledger_key: &str) -> i32 {
+    let hash = blake3::hash(ledger_key.as_bytes());
+    let [a, b, c, d, ..] = *hash.as_bytes();
+    i32::from_be_bytes([a, b, c, d])
+}
+
+/// When the reminder for the due date `date` is due, in epoch milliseconds.
+/// The later one when the clock shows the time twice that day, so it is never
+/// past while the tick still waits for it. `None` for a time the clock skips;
+/// the tick has that one.
+fn reminder_at(date: &str, time: NaiveTime) -> Option<i64> {
+    NaiveDate::parse_from_str(date, "%Y-%m-%d")
+        .ok()?
+        .and_time(time)
+        .and_local_timezone(Local)
+        .latest()
+        .map(|at| at.timestamp_millis())
+}
+
+/// A reminder for Android to announce by itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledReminder {
+    /// The number to give the notification.
+    pub id: i32,
+    pub title: String,
+    pub body: String,
+    /// When to announce it, in epoch milliseconds.
+    pub at: i64,
+}
+
+/// Android's half of the reminders: take back the ones that have not rung, and
+/// answer with the ones Android is to announce from now on.
+///
+/// `cancelled` are the numbers of the alarms the caller just cancelled, late
+/// ones included: Android rings up to an hour after the asked time. One whose
+/// time has passed is announced here at once, as the tick would.
+///
+/// The rows are written before the caller sets the alarms: like a dispatch that
+/// fails, an alarm that could not be set is a reminder lost, never a duplicate.
+pub async fn hand_over(
+    pool: &SqlitePool,
+    now: DateTime<Local>,
+    cancelled: &[i32],
+    on_screen: bool,
+    notify: &NotifyFn,
+) -> Result<Vec<ScheduledReminder>, AppError> {
+    let now_ms = now.timestamp_millis();
+    take_back(pool, now_ms, cancelled).await?;
+    fire_due_reminders(pool, now.naive_local(), notify).await?;
+
+    let settings = get_settings(pool).await?;
+    if !settings.enabled {
+        return Ok(Vec::new());
+    }
+    let time = parse_time(&settings.time)?;
+    let text = get_text(pool).await?;
+    let today = now.date_naive();
+    let from = if on_screen {
+        today + Days::new(1)
+    } else {
+        today
+    };
+    let from = from.format("%Y-%m-%d").to_string();
+    let to = (today + Days::new(HAND_OVER_DAYS))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let mut tx = CommandTx::begin_immediate(pool, "reminders_hand_over").await?;
+    let rows = sqlx::query!(
+        r#"SELECT id, content, due_date AS "due_date!" FROM blocks
+         WHERE deleted_at IS NULL
+           AND due_date BETWEEN ?1 AND ?2
+           AND (todo_state IS NULL OR todo_state NOT IN ('DONE', 'CANCELLED'))
+           AND NOT EXISTS (
+               SELECT 1 FROM app_settings
+               WHERE key = ?3 || blocks.id || '|' || blocks.due_date
+           )
+         ORDER BY due_date, id
+         LIMIT ?4"#,
+        from,
+        to,
+        LEDGER_PREFIX,
+        HAND_OVER_MAX,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let mut reminders = Vec::with_capacity(rows.len());
+    let mut ledger = Vec::with_capacity(rows.len());
+    for row in rows {
+        let Some(at) = reminder_at(&row.due_date, time) else {
+            continue;
+        };
+        let key = ledger_key(&row.id, &row.due_date);
+        reminders.push(ScheduledReminder {
+            id: notification_id(&key),
+            title: notification_title(row.content.as_deref()),
+            body: text.due_today.clone(),
+            at,
+        });
+        ledger.push((key, at.to_string()));
+    }
+    let ledger = serde_json::to_string(&ledger)?;
+    sqlx::query!(
+        "INSERT INTO app_settings (key, value, updated_at)
+         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?
+         FROM json_each(?)",
+        now_ms,
+        ledger,
+    )
+    .execute(&mut **tx)
+    .await?;
+    tx.commit_without_dispatch().await?;
+    Ok(reminders)
+}
+
+/// Delete the ledger rows of the handed-over reminders that did not ring: the
+/// `cancelled` ones, and any whose time is still to come.
+async fn take_back(pool: &SqlitePool, now_ms: i64, cancelled: &[i32]) -> Result<(), AppError> {
+    let pattern = format!("{LEDGER_PREFIX}%");
+    let rows = sqlx::query!(
+        r#"SELECT key, CAST(value AS INTEGER) AS "at!: i64" FROM app_settings
+         WHERE key LIKE ? AND value <> '1'"#,
+        pattern
+    )
+    .fetch_all(pool)
+    .await?;
+    let unrung: Vec<String> = rows
+        .into_iter()
+        .filter(|row| row.at > now_ms || cancelled.contains(&notification_id(&row.key)))
+        .map(|row| row.key)
+        .collect();
+    let unrung = serde_json::to_string(&unrung)?;
+    sqlx::query!(
+        "DELETE FROM app_settings WHERE key IN (SELECT value FROM json_each(?))",
+        unrung
     )
     .execute(pool)
     .await?;
@@ -686,6 +853,274 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(old, 0, "the row older than 30 days is gone");
+    }
+
+    fn local(date: &str, time: &str) -> DateTime<Local> {
+        day(date, time)
+            .and_local_timezone(Local)
+            .earliest()
+            .unwrap()
+    }
+
+    fn titles(reminders: &[ScheduledReminder]) -> Vec<&str> {
+        reminders.iter().map(|r| r.title.as_str()).collect()
+    }
+
+    fn ids(reminders: &[ScheduledReminder]) -> Vec<i32> {
+        reminders.iter().map(|r| r.id).collect()
+    }
+
+    async fn set_due(pool: &SqlitePool, id: &str, due: &str) {
+        sqlx::query("UPDATE blocks SET due_date = ? WHERE id = ?")
+            .bind(due)
+            .bind(id)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn hand_over_lists_the_open_tasks_of_the_next_fourteen_days() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        let todo = Some("TODO");
+        insert_task(&pool, "01LAST", "In 14 days", "2026-09-21", todo, false).await;
+        insert_task(&pool, "01TOMORROW", "Tomorrow", "2026-09-08", None, false).await;
+        insert_task(&pool, "01TODAY", "Today", TODAY, todo, false).await;
+        insert_task(&pool, "01FAR", "In 15 days", "2026-09-22", todo, false).await;
+        insert_task(&pool, "01PAST", "Yesterday", "2026-09-06", todo, false).await;
+        insert_task(&pool, "01DONE", "Done", "2026-09-08", Some("DONE"), false).await;
+        insert_task(&pool, "01OFF", "Off", TODAY, Some("CANCELLED"), false).await;
+        insert_task(&pool, "01TRASHED", "Trashed", "2026-09-08", todo, true).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+
+        let leaving = hand_over(&pool, local(TODAY, "08:59"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&leaving), ["Today", "Tomorrow", "In 14 days"]);
+        assert_eq!(
+            leaving.iter().map(|r| r.at).collect::<Vec<_>>(),
+            [TODAY, "2026-09-08", "2026-09-21"].map(|d| local(d, "09:00").timestamp_millis())
+        );
+        assert!(leaving.iter().all(|r| r.body == "Due today"));
+
+        let back = hand_over(&pool, local(TODAY, "08:59"), &ids(&leaving), true, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(
+            titles(&back),
+            ["Tomorrow", "In 14 days"],
+            "on screen, the tick has today's"
+        );
+        assert_eq!(ledger_count(&pool).await, 2, "one row per reminder out");
+        assert_eq!(sent.lock().unwrap().len(), 0, "nothing was due yet");
+    }
+
+    #[tokio::test]
+    async fn hand_over_takes_the_nearest_hundred() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        for n in 0..100 {
+            insert_task(&pool, &format!("02{n:03}"), "Near", TODAY, None, false).await;
+        }
+        insert_task(&pool, "01FAR", "Far", "2026-09-08", None, false).await;
+        let sink = recording_sink(&Arc::default());
+
+        let reminders = hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&reminders), ["Near"; 100]);
+        let mut distinct = ids(&reminders);
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), 100, "each reminder has a number of its own");
+    }
+
+    #[tokio::test]
+    async fn the_tick_does_not_repeat_a_handed_over_reminder() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+
+        let reminders = hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&reminders), ["Task"]);
+        for time in ["09:00", "10:30"] {
+            fire_due_reminders(&pool, day(TODAY, time), &*sink)
+                .await
+                .unwrap();
+        }
+        // It rang, so it is not among the cancelled ones.
+        let after = hand_over(&pool, local(TODAY, "11:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&after), [""; 0]);
+        assert_eq!(sent.lock().unwrap().len(), 0, "Android announced it");
+    }
+
+    #[tokio::test]
+    async fn a_late_alarm_taken_back_is_announced_at_once_and_once() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        insert_task(&pool, "01DONE", "Finished", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+
+        let waiting = ids(&hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap());
+        assert_eq!(waiting.len(), 2);
+        sqlx::query("UPDATE blocks SET todo_state = 'DONE' WHERE id = '01DONE'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let opened = hand_over(&pool, local(TODAY, "09:20"), &waiting, true, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&opened), [""; 0]);
+        assert_eq!(
+            sent.lock().unwrap().len(),
+            1,
+            "at once, not at the next tick"
+        );
+        let left = hand_over(&pool, local(TODAY, "09:21"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&left), [""; 0]);
+        fire_due_reminders(&pool, day(TODAY, "09:22"), &*sink)
+            .await
+            .unwrap();
+
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].title, "Task");
+    }
+
+    #[tokio::test]
+    async fn a_task_moved_after_it_was_handed_over_is_announced_on_its_new_date_once() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+
+        let first = hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+        set_due(&pool, "01TASK", "2026-09-08").await;
+        let second = hand_over(&pool, local(TODAY, "08:10"), &ids(&first), false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(
+            second.iter().map(|r| r.at).collect::<Vec<_>>(),
+            [local("2026-09-08", "09:00").timestamp_millis()]
+        );
+        assert_ne!(ids(&first), ids(&second));
+
+        for (date, time) in [(TODAY, "09:00"), ("2026-09-08", "09:00")] {
+            fire_due_reminders(&pool, day(date, time), &*sink)
+                .await
+                .unwrap();
+        }
+        assert_eq!(sent.lock().unwrap().len(), 0, "Android has tomorrow's");
+        assert_eq!(ledger_count(&pool).await, 1);
+    }
+
+    #[tokio::test]
+    async fn a_changed_time_or_text_counts_from_the_next_hand_over() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        let sink = recording_sink(&Arc::default());
+        let first = hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap();
+
+        enable(&pool, "18:30").await;
+        set_text(
+            &pool,
+            &ReminderText {
+                channel_name: "Recordatorios".to_string(),
+                due_today: "Vence hoy".to_string(),
+            },
+        )
+        .await
+        .unwrap();
+        // No number: a row whose alarm is gone does not keep the reminder back.
+        let second = hand_over(&pool, local(TODAY, "08:10"), &[], false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(
+            second,
+            [ScheduledReminder {
+                id: first[0].id,
+                title: "Task".to_string(),
+                body: "Vence hoy".to_string(),
+                at: local(TODAY, "18:30").timestamp_millis(),
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn turned_off_reminders_are_taken_back_and_none_handed_over() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+        let waiting = ids(&hand_over(&pool, local(TODAY, "08:00"), &[], false, &*sink)
+            .await
+            .unwrap());
+        assert_eq!(ledger_count(&pool).await, 1);
+        set_settings(&pool, &ReminderSettings::default())
+            .await
+            .unwrap();
+
+        let reminders = hand_over(&pool, local(TODAY, "08:30"), &waiting, false, &*sink)
+            .await
+            .unwrap();
+        assert_eq!(titles(&reminders), [""; 0]);
+        assert_eq!(ledger_count(&pool).await, 0);
+        assert_eq!(sent.lock().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_reminder_claimed_by_someone_else_is_not_announced() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        insert_task(&pool, "01A", "First", TODAY, Some("TODO"), false).await;
+        insert_task(&pool, "01B", "Second", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        // While the first is dispatched, another run claims the second.
+        let sink: Box<NotifyFn> = {
+            let (pool, sent) = (pool.clone(), Arc::clone(&sent));
+            Box::new(move |n| {
+                let (pool, sent) = (pool.clone(), Arc::clone(&sent));
+                boxed(async move {
+                    sent.lock().unwrap().push(n);
+                    sqlx::query(
+                        "INSERT INTO app_settings (key, value, updated_at)
+                         VALUES ('reminders.fired.01B|2026-09-07', '1', 0)",
+                    )
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                    Ok(())
+                })
+            })
+        };
+
+        let fired = fire_due_reminders(&pool, day(TODAY, "09:00"), &*sink)
+            .await
+            .unwrap();
+        assert_eq!(fired, 1);
+        assert_eq!(sent.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]

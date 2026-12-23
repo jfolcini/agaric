@@ -246,6 +246,8 @@ export const settings: Record<string, string> = {
     'Each open task is announced once on its due date, at the reminder time below, while Agaric is running or minimized. Reminders are per device.',
   // Translators: One line under that switch, while it is on and closing the window quits Agaric,
   // with a link that turns on "Keep running when I close the window".
+  'notifications.enableDescriptionAndroid':
+    'Each open task is announced once on its due date, around the reminder time below, even while Agaric is closed. Android may deliver a reminder up to an hour late, and later in battery saver. Changes made on another device count after Agaric has been opened here. Reminders are per device.',
   'notifications.stopOnClose': 'Reminders stop when you close Agaric.',
   'notifications.keepRunning': 'Keep running',
   'notifications.reminderTimeLabel': 'Reminder time',

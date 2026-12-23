@@ -41,6 +41,7 @@ import { useBottomSheetOpen } from '@/components/ui/sheet'
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { useAndroidBackButton } from '@/hooks/useAndroidBackButton'
+import { useAndroidReminders } from '@/hooks/useAndroidReminders'
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
 import { useAppDialogs } from '@/hooks/useAppDialogs'
@@ -459,6 +460,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // While the app is not on screen, Android announces the due tasks.
+  useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
   useTray()
   const { syncing, syncAll } = useSyncTrigger()
