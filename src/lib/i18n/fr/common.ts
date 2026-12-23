@@ -89,6 +89,14 @@ export const common: Record<string, string> = {
     '{{count}} élément de sa corbeille est supprimé avec lui. Cette action est irréversible.',
   'space.deleteConfirmTrashDescription_other':
     '{{count}} éléments de sa corbeille sont supprimés avec lui. Cette action est irréversible.',
+  'space.deleteConfirmViewsDescription_one':
+    'Il n’a aucune page. {{count}} vue enregistrée est supprimée avec lui. Cette action est irréversible.',
+  'space.deleteConfirmViewsDescription_other':
+    'Il n’a aucune page. {{count}} vues enregistrées sont supprimées avec lui. Cette action est irréversible.',
+  'space.deleteConfirmViewsTrashDescription_one':
+    '{{count}} vue enregistrée est supprimée avec lui. {{trash}}',
+  'space.deleteConfirmViewsTrashDescription_other':
+    '{{count}} vues enregistrées sont supprimées avec lui. {{trash}}',
   'space.deleteFailed': 'Échec de la suppression de l’espace',
   'space.renameFailed': 'Échec du renommage de l’espace',
   'space.accentFailed': 'Échec de la mise à jour de la couleur d’accentuation',

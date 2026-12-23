@@ -386,6 +386,41 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     ).toHaveValue('Personal')
   })
 
+  test('deleting a space that holds only saved views says how many go with it (#7696)', async ({
+    page,
+  }) => {
+    const payload = Buffer.from(JSON.stringify({ kind: 'query', spec: {} })).toString('base64url')
+    for (const content of ['Open tasks', 'This week']) {
+      const view = await ipc<string>(page, 'create_page_in_space', {
+        parentId: null,
+        content,
+        spaceId: SEED_IDS.SPACE_WORK,
+      })
+      await ipc(page, 'set_property', {
+        blockId: view,
+        key: 'saved_view',
+        value: {
+          value_text: `v1:${payload}`,
+          value_num: null,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        },
+      })
+    }
+    await settleBackend(page)
+
+    const panel = await openSpacesSettings(page)
+    const rows = panel.locator('[data-slot="space-manage-row"]')
+    await rows.nth(1).getByRole('button', { name: 'Delete space', exact: true }).click()
+    const dialog = activeAlertDialog(page)
+    await expect(dialog).toContainText(
+      "It has no pages. Its 2 saved views are deleted with it. You can't undo this.",
+    )
+    await dialog.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await expect(rows).toHaveCount(1)
+  })
+
   test('delete is blocked for a space holding pages and for the sole space, and deletes an empty one', async ({
     page,
   }) => {

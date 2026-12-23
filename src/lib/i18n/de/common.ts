@@ -90,6 +90,14 @@ export const common: Record<string, string> = {
     '{{count}} Element in seinem Papierkorb wird mitgelöscht. Das kann nicht rückgängig gemacht werden.',
   'space.deleteConfirmTrashDescription_other':
     '{{count}} Elemente in seinem Papierkorb werden mitgelöscht. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmViewsDescription_one':
+    'Er enthält keine Seiten. Seine {{count}} gespeicherte Ansicht wird mitgelöscht. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmViewsDescription_other':
+    'Er enthält keine Seiten. Seine {{count}} gespeicherten Ansichten werden mitgelöscht. Das kann nicht rückgängig gemacht werden.',
+  'space.deleteConfirmViewsTrashDescription_one':
+    'Seine {{count}} gespeicherte Ansicht wird mitgelöscht. {{trash}}',
+  'space.deleteConfirmViewsTrashDescription_other':
+    'Seine {{count}} gespeicherten Ansichten werden mitgelöscht. {{trash}}',
   'space.deleteFailed': 'Bereich konnte nicht gelöscht werden',
   'space.renameFailed': 'Bereich konnte nicht umbenannt werden',
   'space.accentFailed': 'Akzentfarbe konnte nicht aktualisiert werden',
