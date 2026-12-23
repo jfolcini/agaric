@@ -8,7 +8,7 @@
     "e2e/advanced-query-linked-from.spec.ts",
     "e2e/advanced-query-saved-views.spec.ts",
     "e2e/agenda-advanced.spec.ts",
-    "e2e/agenda-count-after-write.spec.ts",
+    "e2e/week-tasks-after-write.spec.ts",
     "e2e/agenda-filter-builder.spec.ts",
     "e2e/agenda-projected-repeat.spec.ts",
     "e2e/agenda-sort-group.spec.ts",

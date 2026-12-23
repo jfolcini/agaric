@@ -41,7 +41,7 @@ async function dragTo(task: Locator, target: Locator): Promise<void> {
 
 test.beforeEach(({ page }) => page.setViewportSize({ width: 1440, height: 1200 }))
 
-test('an undated task dragged to a day, then to the next, is there in the day too @journal @tasks', async ({
+test('an undated task dragged to a day, then to the next, is there in the day too @journal', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -67,7 +67,7 @@ test('an undated task dragged to a day, then to the next, is there in the day to
   ).toBeVisible()
 })
 
-test('a task planned for one day and due on another moves only the date it is dragged by @journal @tasks', async ({
+test('a task planned for one day and due on another moves only the date it is dragged by @journal', async ({
   page,
 }) => {
   await waitForBoot(page)

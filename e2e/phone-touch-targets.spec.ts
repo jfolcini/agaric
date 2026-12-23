@@ -258,17 +258,8 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
 
     await chooseMode(page, /^Stream/)
     const streamHeading = page.getByRole('button', { name: /^Go to daily view for/ }).first()
-    const due = today.getByRole('button', { name: /Due items?, click to view$/ })
-    // At 360 px this one wraps under the heading.
-    const scheduled = today.getByRole('button', { name: /Scheduled items?, click to view$/ })
-    for (const [el, name] of [
-      [streamHeading, 'stream heading'],
-      [due, 'due chip'],
-      [scheduled, 'scheduled chip'],
-    ] as const) {
-      await expect44(el, name)
-      await expectSmallBox(el, name)
-    }
+    await expect44(streamHeading, 'stream heading')
+    await expectSmallBox(streamHeading, 'stream heading')
 
     await chooseMode(page, /^Agenda/)
     const dateChip = page

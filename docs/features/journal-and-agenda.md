@@ -10,7 +10,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | Mode | What you see |
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
-| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
+| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages. |
 | **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two open tasks due or scheduled that day, a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
@@ -28,10 +28,13 @@ On a phone the top bar names the date instead.
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.
 
-In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips; finished and cancelled tasks are left out), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
-A saved day's header also has its bookmark and *Delete* buttons.
-A line down its left side marks today.
-On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
+In the Week and Stream views, the ⋮ at the right of a saved day's header holds *Bookmark* and *Move to Trash*, and a line down its left side marks today.
+
+In the Week view, a day lists the open tasks from other pages that are due or scheduled that day, under its own notes; a task with both dates is under both days.
+Its header counts the entries dated by any other date property, and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
+After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
+On desktop, dragging a task onto another day of the week moves the date it was listed by to that day.
+A task in the day's own notes moves its due date, or its scheduled date when it has only that.
 Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
@@ -124,7 +127,7 @@ The occurrences follow the task's repeat rule, its mode and its end ([Repeating 
 
 ## Date chips
 
-A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Week view's day headers.
+A due or a scheduled date is one chip with its own glyph wherever it shows: on a block and in a task row.
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
 On a finished or cancelled task the due date is neutral, however long past.
 
@@ -133,6 +136,7 @@ Its tooltip has the full date.
 A finished task shows the day itself once it is past.
 
 Today's page does not repeat today's date: a block's chip for today shows only while you edit the block, and a row under *Today* leaves it out, with a calendar button to change it.
+In the Week view a task leaves out the day it is listed under, from today on.
 
 ## Inline date editing
 

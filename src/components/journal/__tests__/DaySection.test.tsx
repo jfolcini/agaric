@@ -16,7 +16,7 @@
  * 12. Shows AddBlockButton when pageId exists
  * 13. Renders DuePanel, LinkedReferences, DonePanel in daily mode
  * 14. Does NOT render DuePanel/DonePanel in weekly mode
- * 15. Agenda count badges shown in weekly/monthly mode
+ * 15. The week counts the agenda dates it does not list as tasks
  * 16. Backlink count badge shown in weekly/monthly mode
  * 17. Count badge click calls goToDateAndPanel
  * 18. Count badge caps at 99+
@@ -575,63 +575,7 @@ describe('DaySection', () => {
     expect(screen.queryByTestId('linked-references')).not.toBeInTheDocument()
   })
 
-  // 15. Agenda count badges shown in weekly/monthly mode
-  it('renders agenda count badges in stream mode', () => {
-    const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
-    const agendaCountsBySource = {
-      '2025-06-15': { 'column:due_date': 3, 'column:scheduled_date': 2 },
-    }
-
-    render(
-      <DaySection
-        entry={entry}
-        mode="stream"
-        agendaCountsBySource={agendaCountsBySource}
-        onAddBlock={noop}
-      />,
-    )
-
-    // Use aria-labels for precise badge targeting (text queries match too broadly)
-    const dueBadge = screen.getByLabelText('3 Due items, click to view')
-    expect(dueBadge).toBeInTheDocument()
-    expect(dueBadge).toHaveTextContent(/3/)
-    expect(dueBadge).toHaveTextContent(/Due/)
-
-    const scheduledBadge = screen.getByLabelText('2 Scheduled items, click to view')
-    expect(scheduledBadge).toBeInTheDocument()
-    expect(scheduledBadge).toHaveTextContent(/2/)
-    expect(scheduledBadge).toHaveTextContent(/Scheduled/)
-  })
-
-  // A due or scheduled count is that date's own chip; a date
-  // property's count is not one of the two kinds.
-  it('draws a due and a scheduled count as their date chips, a property count as neither', () => {
-    const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
-    const agendaCountsBySource = {
-      '2025-06-15': { 'column:due_date': 3, 'column:scheduled_date': 2, 'property:deadline': 4 },
-    }
-
-    render(
-      <DaySection
-        entry={entry}
-        mode="stream"
-        agendaCountsBySource={agendaCountsBySource}
-        onAddBlock={noop}
-      />,
-    )
-
-    const due = screen.getByLabelText('3 Due items, click to view')
-    expect(due).toHaveAttribute('data-date-kind', 'due')
-    expect(due).toHaveClass('bg-date-due', 'text-date-due-foreground')
-    const scheduled = screen.getByLabelText('2 Scheduled items, click to view')
-    expect(scheduled).toHaveAttribute('data-date-kind', 'scheduled')
-    expect(scheduled).toHaveClass('bg-secondary', 'text-secondary-foreground')
-    const property = screen.getByLabelText('4 Deadline items, click to view')
-    expect(property).not.toHaveAttribute('data-date-kind')
-    expect(property).toHaveClass('bg-date-property', 'text-date-property-foreground')
-    expect(property).toHaveTextContent('4 Deadline')
-  })
-
+  // 15. A day counts the agenda's other dates
   it('counts no due or scheduled tasks in the week, which lists them (#7591)', () => {
     const entry = makeDayEntry({ dateStr: '2025-06-15' })
     render(
@@ -650,7 +594,9 @@ describe('DaySection', () => {
     )
     expect(screen.queryByLabelText('3 Due items, click to view')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('2 Scheduled items, click to view')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('4 Deadline items, click to view')).toBeInTheDocument()
+    const property = screen.getByLabelText('4 Deadline items, click to view')
+    expect(property).toHaveClass('bg-date-property', 'text-date-property-foreground')
+    expect(property).toHaveTextContent('4 Deadline')
   })
 
   it('puts the tasks from other pages under the notes, with a caption between them only where it has both (#7591)', () => {
@@ -684,22 +630,22 @@ describe('DaySection', () => {
   })
 
   // `journal.agendaCountBadge` interpolated {{count}} with no
-  // _one/_other plural forms, so a count of 1 showed "1 Due items, click to
+  // _one/_other plural forms, so a count of 1 showed "1 Deadline items, click to
   // view".
   it('uses singular wording in the agenda count badge accessible name for 1 item', () => {
     const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
-    const agendaCountsBySource = { '2025-06-15': { 'column:due_date': 1 } }
+    const agendaCountsBySource = { '2025-06-15': { 'property:deadline': 1 } }
 
     render(
       <DaySection
         entry={entry}
-        mode="stream"
+        mode="weekly"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
     )
 
-    expect(screen.getByLabelText('1 Due item, click to view')).toBeInTheDocument()
+    expect(screen.getByLabelText('1 Deadline item, click to view')).toBeInTheDocument()
   })
 
   // 16. Backlink count badge shown in weekly/monthly mode
@@ -750,19 +696,19 @@ describe('DaySection', () => {
       displayDate: 'Sun, Jun 15, 2025',
     })
     const agendaCountsBySource = {
-      '2025-06-15': { 'column:due_date': 3 },
+      '2025-06-15': { 'property:deadline': 3 },
     }
 
     render(
       <DaySection
         entry={entry}
-        mode="stream"
+        mode="weekly"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,
     )
 
-    const badge = screen.getByLabelText('3 Due items, click to view')
+    const badge = screen.getByLabelText('3 Deadline items, click to view')
     await user.click(badge)
 
     expect(goToDateAndPanelSpy).toHaveBeenCalledWith(entry.date, 'due')
@@ -795,13 +741,13 @@ describe('DaySection', () => {
   it('count badge caps at 99+', () => {
     const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
     const agendaCountsBySource = {
-      '2025-06-15': { 'column:due_date': 150 },
+      '2025-06-15': { 'property:deadline': 150 },
     }
 
     render(
       <DaySection
         entry={entry}
-        mode="stream"
+        mode="weekly"
         agendaCountsBySource={agendaCountsBySource}
         onAddBlock={noop}
       />,

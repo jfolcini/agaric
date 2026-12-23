@@ -18,7 +18,6 @@ import { COLUMN_FILL_CLASS } from '@/components/agenda/outline-row'
 import { LinkedReferences } from '@/components/backlinks/LinkedReferences'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
-import { DateChip, type DateKind } from '@/components/common/DateChip'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
@@ -43,11 +42,8 @@ import type { JournalMode } from '@/stores/journal'
 import { useJournalStore } from '@/stores/journal'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 
-/** The agenda sources that are a date kind of their own; any other is a date property. */
-const DATE_KIND_OF_SOURCE: Record<string, DateKind | undefined> = {
-  'column:due_date': 'due',
-  'column:scheduled_date': 'scheduled',
-}
+/** The agenda sources the week lists as tasks under each day, so counts none of. */
+const LISTED_SOURCES = new Set(['column:due_date', 'column:scheduled_date'])
 
 /** Stable empty-map defaults so optional count props don't re-create `{}` each render. */
 const EMPTY_COUNTS: Record<string, number> = {}
@@ -385,25 +381,10 @@ function DaySectionInner({
             {/* Count badges for weekly/monthly modes */}
             {mode !== 'daily' && mode !== 'agenda' && (
               <>
-                {Object.entries(agendaCountsBySource[entry.dateStr] ?? {}).map(
-                  ([source, count]) => {
-                    // A due or a scheduled count is that date's own chip.
-                    const kind = DATE_KIND_OF_SOURCE[source]
-                    // The week lists those tasks.
-                    if (kind && mode === 'weekly') return null
+                {Object.entries(agendaCountsBySource[entry.dateStr] ?? {})
+                  .filter(([source]) => !LISTED_SOURCES.has(source))
+                  .map(([source, count]) => {
                     const label = getSourceLabel(source)
-                    const text = `${count > 99 ? '99+' : count} ${label}`
-                    const props = {
-                      onClick: () => goToDateAndPanel(entry.date, 'due'),
-                      'aria-label': t('journal.agendaCountBadge', { count, label }),
-                    }
-                    if (kind) {
-                      return (
-                        <DateChip key={source} kind={kind} {...props}>
-                          {text}
-                        </DateChip>
-                      )
-                    }
                     return (
                       <button
                         key={source}
@@ -412,13 +393,13 @@ function DaySectionInner({
                           'touch-hit-area inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium leading-none focus-ring-visible hover:ring-1 hover:ring-ring',
                           getSourceColor(source).light,
                         )}
-                        {...props}
+                        onClick={() => goToDateAndPanel(entry.date, 'due')}
+                        aria-label={t('journal.agendaCountBadge', { count, label })}
                       >
-                        {text}
+                        {count > 99 ? '99+' : count} {label}
                       </button>
                     )
-                  },
-                )}
+                  })}
                 {entry.pageId && (backlinkCounts[entry.pageId] ?? 0) > 0 && (
                   <button
                     type="button"
