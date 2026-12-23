@@ -183,6 +183,13 @@ test('a click on a priority in the Agenda goes to the next, and Undo takes each 
   await undo(page, `“${TASK}” is priority 3`)
   await expect(row.getByTestId('priority-badge')).toHaveText('P2')
   expect(await priorityOf()).toBe('2')
+
+  // Stepped to none from the keyboard, the badge leaves the focus on its row.
+  await row.getByTestId('priority-badge').press('Enter')
+  await expect(row.getByTestId('priority-badge')).toHaveText('P3')
+  await row.getByTestId('priority-badge').press('Enter')
+  await expect(row.getByTestId('priority-badge')).toHaveCount(0)
+  await expect(row).toBeFocused()
 })
 
 test('a double-click ticks a task once, and Undo takes it back @journal', async ({ page }) => {

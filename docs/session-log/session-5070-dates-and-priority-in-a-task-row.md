@@ -1,4 +1,4 @@
-# Session 5064 — a task's date and priority change in its row, with Undo
+# Session 5070 — a task's date and priority change in its row, with Undo
 
 #7603, its first part. A row outside the page said nothing when its date changed and offered no way back, its priority was a drawing, and its right-click menu knew only *Open in new tab*.
 
@@ -15,6 +15,7 @@
 - On a phone the menu is a bottom sheet, opened by `contextmenu`, which Android sends for a hold. CDP touch does not, so the tour and the specs right-click there too.
 - The property drawer keeps its own patch of the page's store: page mode's store is in no registry, so the shared patch does not reach it.
 - The badge in a row is as wide on a phone as the one in a block, which moved the date of a row over the tag chip `phone-touch-targets.spec.ts` measures under it. That row keeps no date in the test now; the hit areas are what they were.
+- The step to no priority removes the badge the keyboard is on, and the focus fell to the page. The row takes it, as it does when its calendar closes (the review found it). The review also found the projected repeats with the old priority drawing beside the new one.
 - The page's own undo knows the change while the page is open (#7650), as for a tick (session 4966).
 
 **Red first:** `just falsify <file> <old> <new> -- npx vitest run <test>`, one break at a time.
@@ -25,7 +26,7 @@
 | `useBlockReschedule.ts`: the dates patched into every block of the page | puts the dates on the task in the page that shows it… |
 | `NewTabTarget.tsx`: the menu's keys not kept from the list; the sheet for a row without items | offers them above its page, and runs one from the keyboard…; without items, keeps the small menu… |
 | `BlockListItem.tsx`: the calendar's button only where it stood before; its close not giving the row the focus; a menu of an older read; any click in React's tree opens the row | Pick a date… opens the calendar…; the date test of `task-rows-undo.spec.ts`, on the bridge; goes by the state the list last read; a tap that closes a date's sheet… (`DayTaskList.test.tsx`) |
-| `PriorityBadge.tsx`: Space or every key taken from the list | its priority…, pressed with… |
+| `PriorityBadge.tsx`: Space or every key taken from the list; the focus dropped with the badge, or the row focused when the badge did not hold it | its priority…, pressed with…; its priority, stepped to none, leaves the focus on its row |
 | `DonePanel.tsx`: no priority, due date or scheduled date passed | shows each block's checkbox, ticked, and its priority and dates |
 
 Stryker over the changed lines of `block-value-write.ts`, `useBlockReschedule.ts`, `date-utils.ts`, `NewTabTarget.tsx`, `BlockListItem.tsx`, `PriorityBadge.tsx`, `DateChipEditor.tsx` and `RescheduleDropZone.tsx`, by a temporary module entry with `setup: true`. What survives: log and label texts, the two drag type names (both ends read the constant), the hold on page loads (`page-blocks.load-holds.test.ts` has it, outside that run), `keepFocusThatMovedOn` passed on in place of the sheet's own, and the stops on the calendar's events, which the row's own check makes a second line.

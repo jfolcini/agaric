@@ -393,10 +393,9 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // snapshot says what was written.
     ("create_space", HEADED_ID_KEY, &["space_id"], &[]),
     ("create_page_in_space", HEADED_ID_KEY, &["page_id"], &[]),
-    // The batch MOVER answers with a bare `i64` like the three
-    // counters above, so its single attribute names the scalar. The count is
-    // narrower than the input list: an id that no longer resolves to a live
-    // block is skipped, not refused.
+    // The batch MOVER answers with a bare `i64`, so its single attribute names
+    // the scalar. The count is narrower than the input list: an id that no
+    // longer resolves to a live block is skipped, not refused.
     ("move_blocks_to_space", HEADED_ID_KEY, &["moved"], &[]),
     // Answers `()`; `page_opens` is outside the snapshot, so a
     // `last-opened` query step observes it.

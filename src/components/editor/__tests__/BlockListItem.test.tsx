@@ -953,6 +953,24 @@ describe('BlockListItem — one task row (#7040)', () => {
     },
   )
 
+  it('its priority, stepped to none, leaves the focus on its row', () => {
+    const list = (priority: string | null) => (
+      <ul>
+        <BlockListItem {...defaultProps({ content: 'Ship it', blockId: 'BLOCK1', priority })} />
+      </ul>
+    )
+    const { rerender } = render(list('3'))
+    screen.getByTestId('priority-badge').focus()
+    rerender(list(null))
+    expect(screen.getByRole('listitem')).toHaveFocus()
+
+    // One that did not hold it, as after a click elsewhere, takes nothing.
+    rerender(list('3'))
+    screen.getByRole('listitem').blur()
+    rerender(list(null))
+    expect(document.body).toHaveFocus()
+  })
+
   it('its priority is no button on a row that names no block', () => {
     renderTask({ blockId: '' })
     expect(screen.getByTestId('priority-badge').tagName).toBe('SPAN')

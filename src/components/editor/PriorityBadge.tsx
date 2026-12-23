@@ -18,6 +18,13 @@ export function priorityLabel(priority: string): string {
   return `P${priority}`
 }
 
+/** The step to no priority removes the badge; in a list, the row it stood in takes its focus. */
+function focusRowOnRemoval(badge: HTMLButtonElement): () => void {
+  return () => {
+    if (document.activeElement === badge) badge.closest<HTMLElement>('li[tabindex]')?.focus()
+  }
+}
+
 export function PriorityBadge({
   priority,
   onCycle,
@@ -50,6 +57,7 @@ export function PriorityBadge({
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          ref={focusRowOnRemoval}
           type="button"
           className={cn(
             'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center',
