@@ -167,26 +167,26 @@ for (const [where, viewport] of [
   test(`grouped by page ${where}, a row under Today with no chip takes one line @journal @mobile`, async ({
     page,
   }) => {
+    // Set before the boot: a resize moves the panel, so the row could move while it is measured.
+    await page.setViewportSize(viewport)
     await page.addInitScript(() => localStorage.setItem('agaric:duePanel:groupBy', 'page'))
     await waitForBoot(page)
     await seedSearchBlocks(page, [{ content: 'Post the parcel', todo: 'TODO', due: 0 }])
     await leaveAndReturn(page)
-    await page.setViewportSize(viewport)
-    const panel = page.getByTestId('due-panel')
-    const row = panel.getByTestId('due-panel-item').filter({ hasText: 'Post the parcel' })
-    // In one step: the resize makes the list draw its rows anew, and one taken out measures 0.
-    const offLine = () =>
-      row.evaluate((node) => {
-        const [text, ...controls] = [
-          '.due-panel-item-text',
-          '[data-testid="task-marker"]',
-          '[data-testid="reschedule-btn"]',
-        ].map((part) => {
+    const row = page
+      .getByTestId('due-panel')
+      .getByTestId('due-panel-item')
+      .filter({ hasText: 'Post the parcel' })
+    const [text = NaN, marker, reschedule] = await row.evaluate((node) =>
+      ['.due-panel-item-text', '[data-testid="task-marker"]', '[data-testid="reschedule-btn"]'].map(
+        (part) => {
           const box = node.querySelector(part)?.getBoundingClientRect()
-          return box?.height ? box.top + box.height / 2 : Number.NaN
-        }) as [number, ...number[]]
-        return Math.max(...controls.map((control) => Math.abs(text - control)))
-      })
-    await expect.poll(offLine).toBeLessThanOrEqual(3)
+          return box === undefined ? NaN : box.top + box.height / 2
+        },
+      ),
+    )
+    for (const control of [marker, reschedule]) {
+      expect(Math.abs(text - (control ?? NaN))).toBeLessThanOrEqual(3)
+    }
   })
 }
