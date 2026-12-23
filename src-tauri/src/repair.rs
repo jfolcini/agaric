@@ -23,6 +23,9 @@
 //! The undeclared date move follows them: SQL only, in one statement, with
 //! an agenda rebuild when it moved a row.
 //!
+//! The one-shot sibling ranking runs last of the repairs, so it ranks what
+//! the others moved and hydrated: see `rank_siblings_once`.
+//!
 //! The one-shot #5074 agenda rewrite follows the repairs, whatever they
 //! found: `DESIRED_AGENDA_SQL` changed under rows already in `agenda_cache`
 //! and only a rebuild rewrites them. An `app_settings` marker retires it once
@@ -50,6 +53,7 @@ use agaric_engine::repair::journal_duplicates::repair_journal_duplicates;
 use agaric_engine::repair::orphans::repair_orphans;
 use agaric_engine::repair::page_aliases::repair_page_aliases;
 use agaric_engine::repair::property_definitions::repair_property_definitions;
+use agaric_engine::repair::sibling_order::rank_siblings_by_engine;
 
 pub mod name_collisions;
 
@@ -115,6 +119,15 @@ pub async fn repair_unreachable_content_at_boot(
             error = %e,
             "moving dates and refs to text failed — boot continues; the next boot retries it"
         );
+    }
+
+    match rank_siblings_once(pool, device_id, materializer).await {
+        Ok(Some(ranked)) => tracing::info!(ranked, "sibling order repair ran (#7559)"),
+        Ok(None) => {}
+        Err(e) => tracing::error!(
+            error = %e,
+            "sibling order repair failed — boot continues; the next boot retries it (#7559)"
+        ),
     }
 
     // Whatever the repairs found — a vault whose repairs find nothing is
@@ -289,13 +302,7 @@ async fn hydrate_engine_missing_blocks_once(
     device_id: &str,
     materializer: &Materializer,
 ) -> Result<Option<usize>, AppError> {
-    let done: Option<String> = sqlx::query_scalar!(
-        "SELECT value FROM app_settings WHERE key = ?",
-        ENGINE_MISSING_BLOCKS_MARKER,
-    )
-    .fetch_optional(pool)
-    .await?;
-    if done.is_some() {
+    if already_ran(pool, ENGINE_MISSING_BLOCKS_MARKER).await? {
         return Ok(None);
     }
     let state = materializer.loro_state();
@@ -313,17 +320,61 @@ async fn hydrate_engine_missing_blocks_once(
             "the hydrated engines were not persisted".to_owned(),
         ));
     }
+    mark_ran(pool, ENGINE_MISSING_BLOCKS_MARKER, &hydrated.to_string()).await?;
+    Ok(Some(hydrated))
+}
+
+/// `app_settings` key retiring [`rank_siblings_once`].
+const SIBLING_ORDER_MARKER: &str = "repair.sibling_order.v1";
+
+/// Give siblings the order of their space's engine, once
+/// ([`agaric_engine::repair::sibling_order`]). Returns how many blocks changed
+/// rank, or `None` when the marker says it already ran.
+///
+/// One-shot because it reads every block of every engine, and what it repairs
+/// can no longer arise. Drift that arises later is for the integrity check to
+/// report.
+async fn rank_siblings_once(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+) -> Result<Option<u64>, AppError> {
+    if already_ran(pool, SIBLING_ORDER_MARKER).await? {
+        return Ok(None);
+    }
+    let mut tx = CommandTx::begin_immediate(pool, "repair_sibling_order").await?;
+    let ranked = rank_siblings_by_engine(&mut tx, materializer.loro_state(), device_id).await?;
+    mark_ran(&mut **tx, SIBLING_ORDER_MARKER, &ranked.to_string()).await?;
+    tx.commit_and_dispatch(materializer).await?;
+    Ok(Some(ranked))
+}
+
+/// Whether the one-shot repair `marker` retires has run.
+async fn already_ran(pool: &SqlitePool, marker: &str) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar!("SELECT value FROM app_settings WHERE key = ?", marker)
+            .fetch_optional(pool)
+            .await?
+            .is_some(),
+    )
+}
+
+/// Retire the one-shot repair `marker` names, with the count it reported.
+async fn mark_ran(
+    executor: impl sqlx::SqliteExecutor<'_>,
+    marker: &str,
+    count: &str,
+) -> Result<(), AppError> {
     let now = crate::db::now_ms();
-    let count = hydrated.to_string();
     sqlx::query!(
         "INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)",
-        ENGINE_MISSING_BLOCKS_MARKER,
+        marker,
         count,
         now,
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
-    Ok(Some(hydrated))
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1244,6 +1295,115 @@ mod tests {
             None,
             "the engines were not saved, so the repair is not retired"
         );
+        mat.shutdown();
+    }
+
+    async fn children_in_sql(pool: &SqlitePool, parent: &str) -> Vec<String> {
+        sqlx::query_scalar("SELECT id FROM blocks WHERE parent_id = ? ORDER BY position, id")
+            .bind(parent)
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    /// The rows an import left before #7559: two purges had taken blocks from
+    /// between the first and middle children, and the import then wrote the
+    /// engine's rank to the last child, which SQL now lists before the middle one.
+    async fn swap_as_an_import_over_a_gap_did(pool: &SqlitePool, children: &[String]) {
+        for (child, position) in [(&children[1], 4), (&children[2], 3)] {
+            sqlx::query("UPDATE blocks SET position = ? WHERE id = ?")
+                .bind(position)
+                .bind(child)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    /// Siblings swapped before #7559 take the engine's order at boot, with
+    /// no op, and the gap that swapped them closes. Once: a swap that arises
+    /// later is for the integrity check to report.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn boot_gives_swapped_siblings_the_engines_order_once_7559() {
+        let (pool, _tmp) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let (space, parent, children) = vault_in_a_space(&pool, &mat).await;
+        // The definition backfill has nothing left to emit on the boots below.
+        run(&pool, DEV, &mat, Repair::PropertyDefinitions)
+            .await
+            .unwrap();
+        swap_as_an_import_over_a_gap_did(&pool, &children).await;
+        let swapped: Vec<(String, String)> = {
+            let mut keys = vec![
+                format!("{space} / {}", children[1]),
+                format!("{space} / {}", children[2]),
+            ];
+            keys.sort();
+            keys.into_iter()
+                .map(|key| ("engine.blocks.position".to_owned(), key))
+                .collect()
+        };
+        assert_eq!(
+            engine_divergences(&pool, &mat).await,
+            swapped,
+            "the fixture: the integrity check names both blocks"
+        );
+        let ops_before = op_log_rows(&pool).await;
+
+        repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
+
+        assert_eq!(children_in_sql(&pool, &parent).await, children);
+        assert_eq!(
+            engine_divergences(&pool, &mat).await,
+            Vec::<(String, String)>::new(),
+            "the engine and SQL agree"
+        );
+        let positions: Vec<i64> =
+            sqlx::query_scalar("SELECT position FROM blocks WHERE parent_id = ? ORDER BY position")
+                .bind(&parent)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(positions, [1, 2, 3], "no gap is left for the next import");
+        assert_eq!(op_log_rows(&pool).await, ops_before, "no op");
+
+        swap_as_an_import_over_a_gap_did(&pool, &children).await;
+        repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
+        assert_eq!(
+            engine_divergences(&pool, &mat).await,
+            swapped,
+            "it ran once"
+        );
+        mat.shutdown();
+    }
+
+    /// Ranks the commands wrote are the engine's, so the repair changes no
+    /// row and leaves no engine to save.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_vault_in_order_is_left_alone_7559() {
+        let (pool, _tmp) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        vault_in_a_space(&pool, &mat).await;
+        let state = mat.loro_state();
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &state.registry).await;
+        let before = (
+            op_log_rows(&pool).await,
+            sql_blocks(&pool).await,
+            state.registry.dirty_count(),
+        );
+
+        let ranked = rank_siblings_once(&pool, DEV, &mat).await.unwrap();
+
+        assert_eq!(ranked, Some(0));
+        assert_eq!(
+            (
+                op_log_rows(&pool).await,
+                sql_blocks(&pool).await,
+                state.registry.dirty_count(),
+            ),
+            before,
+        );
+        assert_eq!(rank_siblings_once(&pool, DEV, &mat).await.unwrap(), None);
         mat.shutdown();
     }
 }
