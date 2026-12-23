@@ -21,10 +21,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Modo de depuración',
   'settings.debugMode.description':
     'Muestra códigos de error técnicos en los mensajes de error de diálogos y paneles, como un emparejamiento fallido. Déjalo desactivado para el uso diario; actívalo para anotar el código al informar de un problema.',
-  'settings.showWelcomeTour.title': 'Volver a mostrar el recorrido de bienvenida',
+  'settings.showWelcomeTour.title': 'Volver a mostrar la bienvenida',
   'settings.showWelcomeTour.description':
-    'Vuelve a abrir la ventana de bienvenida del primer inicio, con la opción de crear las páginas de ejemplo.',
-  'settings.showWelcomeTour.button': 'Mostrar recorrido',
+    'Vuelve a abrir la ventana de bienvenida del primer inicio, con su página de ejemplo.',
+  'settings.showWelcomeTour.button': 'Mostrar bienvenida',
   'settings.tabGeneral': 'General',
   'settings.tabSpaces': 'Espacios',
   'settings.spaces.description':
@@ -408,7 +408,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.history': 'historial versiones deshacer',
   'settings.search.reportBug': 'comentarios problema error fallo',
-  'settings.search.welcomeTour': 'ayuda introducción tutorial',
+  'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',
   'settings.search.updates': 'versión nueva',
   'settings.search.status': 'integridad comprobar reparar problemas',
 }

@@ -77,7 +77,7 @@ export interface UseBlockResolveReturn {
    *     (`BlockTree`, a canvas's `useCardEditor`): `useJournalBlockCreation`
    *     (via `JournalPage`/`StreamView`), `JournalTemplateRow`, the New page
    *     dialog (`usePageCreation`), `TemplatesView` and `WelcomeModal`'s
-   *     `ensureSamplePage`. A paste's `[[Name]]` creates its page in the
+   *     `ensurePage`. A paste's `[[Name]]` creates its page in the
    *     backend's `paste_blocks`, which the paste reducer announces on the
    *     name-change bus. The journal mounts one BlockTree per day panel, so
    *     several caches coexist and there is no single one to register into.

@@ -113,7 +113,7 @@ describe('HelpTab', () => {
     expect(screen.getByRole('switch', { name: t('settings.debugMode.label') })).toBeChecked()
   })
 
-  it('Show tour clears the onboarding flag so the welcome window returns', async () => {
+  it('Show welcome clears the onboarding flag so the welcome window returns', async () => {
     markOnboardingDone()
     const user = userEvent.setup()
     render(<HelpTab onReportBugClick={vi.fn()} />)

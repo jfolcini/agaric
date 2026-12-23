@@ -18,27 +18,23 @@
 //
 // Usage: node scripts/android-e2e-persist.mjs
 
-import { execFileSync } from 'node:child_process'
-import { existsSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
-
+import {
+  ACTIVITY,
+  adb,
+  appOnTop,
+  fail,
+  KEYCODE_BACK,
+  KEYCODE_ESCAPE,
+  PKG,
+  pidOf,
+  sleep,
+  tap,
+  waitFor,
+} from './android-device.mjs'
 import { english } from './android-ui-labels.mjs'
 
-const PKG = 'com.agaric.app'
-const ACTIVITY = `${PKG}/${PKG}.MainActivity`
 /** `t('action.addBlock')`: on a fresh day it focuses the day's empty seed block. */
 const ADD_BLOCK = english('action.addBlock')
-/**
- * `t('welcome.getStarted')` and `t('gestures.coachmark.dismiss')`: a fresh install
- * opens on the modal welcome dialog and the next launch on the gesture coach-mark.
- */
-const FIRST_RUN_DISMISS = new Set([
-  english('welcome.getStarted'),
-  english('gestures.coachmark.dismiss'),
-])
-const DUMP_PATH = '/sdcard/agaric-e2e-persist.xml'
-const READY_TIMEOUT_MS = 40_000
-const POLL_MS = 750
 /**
  * Held between leaving the editor and the kill. The blur's save is an IPC with
  * nothing on screen to say it landed, and this also outlasts the draft
@@ -46,8 +42,6 @@ const POLL_MS = 750
  * so either save path has run.
  */
 const SETTLE_MS = 5000
-const KEYCODE_ESCAPE = '111'
-const KEYCODE_BACK = '4'
 /**
  * Back on the journal used to finish the activity and end the process, and a
  * launch inside that exit showed the app for a moment and then closed it. The
@@ -58,98 +52,6 @@ const MAX_BACKS = 5
 const BACK_SETTLE_MS = 300
 /** Longer than that exit took on a Pixel 8, so a dying process is gone by then. */
 const AFTER_RELAUNCH_MS = 5000
-
-function resolveAdb() {
-  const home = process.env['ANDROID_HOME']
-  const sdkAdb = home ? join(home, 'platform-tools', 'adb') : ''
-  return sdkAdb && existsSync(sdkAdb) ? sdkAdb : 'adb'
-}
-
-const ADB = resolveAdb()
-
-function adb(args, { allowFail = false } = {}) {
-  try {
-    return execFileSync(ADB, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  } catch (err) {
-    if (allowFail) return ''
-    const { stderr, message } = /** @type {Error & { stderr?: string }} */ (err)
-    throw new Error(`adb ${args.join(' ')} failed: ${stderr || message}`, { cause: err })
-  }
-}
-
-/** Sync write so the message lands before `process.exit` (see android-e2e-safe-area.mjs). */
-function fail(message, detail) {
-  adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
-  writeSync(2, `\n::error::${message}\n`)
-  if (detail) writeSync(2, `${detail}\n`)
-  process.exit(1)
-}
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/**
- * The app's on-screen nodes in a fresh `uiautomator dump`; other packages are
- * dropped, so a keyboard's suggestion strip echoing the marker cannot pass.
- * The previous dump is removed first, so a dump that fails reads as an empty
- * screen, which every caller treats as "not found", never as a stale pass.
- */
-function dumpNodes() {
-  adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
-  adb(['shell', 'uiautomator', 'dump', DUMP_PATH], { allowFail: true })
-  const xml = adb(['shell', 'cat', DUMP_PATH], { allowFail: true })
-  const nodes = []
-  for (const [tag] of xml.matchAll(/<node\b[^>]*>/g)) {
-    const attr = (name) => tag.match(new RegExp(`${name}="([^"]*)"`))?.[1] ?? ''
-    const b = /** @type {[string, string, string, string, string] | null} */ (
-      tag.match(/bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)
-    )
-    if (attr('package') !== PKG || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
-    nodes.push({
-      label: (attr('text') || attr('content-desc')).trim(),
-      x: Math.round((+b[1] + +b[3]) / 2),
-      y: Math.round((+b[2] + +b[4]) / 2),
-    })
-  }
-  return nodes
-}
-
-function tap(node) {
-  adb(['shell', 'input', 'tap', String(node.x), String(node.y)])
-}
-
-function screenText(nodes) {
-  const labels = nodes.map((n) => n.label).filter(Boolean)
-  return labels.length > 0
-    ? labels.slice(0, 12).join(' | ')
-    : `(no node of ${PKG} in the accessibility dump)`
-}
-
-/**
- * Poll until `found(nodes)` returns a node, tapping a first-run dialog
- * away on the way. Returns the node, or fails with what was on screen.
- */
-async function waitFor(what, found) {
-  const deadline = Date.now() + READY_TIMEOUT_MS
-  let nodes = []
-  while (Date.now() < deadline) {
-    nodes = dumpNodes()
-    const hit = found(nodes)
-    if (hit) return hit
-    const dismiss = nodes.find((n) => FIRST_RUN_DISMISS.has(n.label))
-    if (dismiss) tap(dismiss)
-    await sleep(POLL_MS)
-  }
-  fail(`${what} within ${READY_TIMEOUT_MS / 1000}s`, `  on screen: ${screenText(nodes)}`)
-}
-
-function pidOf() {
-  return adb(['shell', 'pidof', PKG], { allowFail: true }).trim()
-}
-
-function appOnTop() {
-  const activities = adb(['shell', 'dumpsys', 'activity', 'activities'], { allowFail: true })
-  return new RegExp(`ResumedActivity[:=].*${PKG.replaceAll('.', '\\.')}/`).test(activities)
-}
 
 async function main() {
   const marker = `agaricpersist${Date.now()}`
@@ -204,7 +106,6 @@ async function main() {
     )
   }
   await waitFor(`'${marker}' was not on screen after Back and a relaunch`, withMarker)
-  adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   console.log(`OK: the app opened again right after Back, in the same process`)
 }
 
