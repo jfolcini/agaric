@@ -96,7 +96,7 @@ export interface PageTaskActions {
   /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
   /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
-  setTask: (id: string, state: TodoState | null) => void
+  setTask: (id: string, state: TodoState | null) => void | Promise<void>
   /** Cycle block `id`'s priority, as block mode's badge does. */
   cyclePriority: (id: string) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
@@ -704,6 +704,8 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
   priority: 1001,
   addKeyboardShortcuts() {
     const { tasks } = this.options
+    // The tasks Enter made whose state waits for the save that makes the block.
+    const pending = new Set<string>()
     const setPriority =
       (level: '1' | '2' | '3') =>
       ({ editor }: { editor: Editor }): boolean => {
@@ -724,15 +726,21 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
         if (pickerOpen(state) || id === null) return false
         const block = state.selection.$from.node(1)
         // A marker typed in the block counts: it becomes the task as the caret leaves.
-        if (!(tasks.blockOf(id)?.todo_state ?? leadingTask(block))) return false
+        if (!(tasks.blockOf(id)?.todo_state ?? (pending.has(id) || leadingTask(block))))
+          return false
         if (serialize(blockDocJson(block)).trim() === '') {
-          tasks.setTask(id, null)
+          pending.delete(id)
+          void tasks.setTask(id, null)
           return true
         }
         const before = idsIn(state)
         if (!splitPageBlock(state, view.dispatch, view)) return false
         // Ids follow the text, so the block without one before is the one Enter made.
-        for (const made of idsIn(editor.state)) if (!before.has(made)) tasks.setTask(made, 'TODO')
+        for (const made of idsIn(editor.state)) {
+          if (before.has(made)) continue
+          pending.add(made)
+          void Promise.resolve(tasks.setTask(made, 'TODO')).finally(() => pending.delete(made))
+        }
         return true
       },
     }
