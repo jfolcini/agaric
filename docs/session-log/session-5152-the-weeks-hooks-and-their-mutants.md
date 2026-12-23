@@ -12,7 +12,7 @@ The scratch config skips log texts, `cn` class names, `t()` keys and empty depen
 
 - **Undo of a value written outside its page** (`block-value-write`). Nothing checked that the page keeps the step before the one taken back, that an Undo still works after the page lost its history, or that boards and inline queries read again.
 - **Paths no test took.** `/move` in the slash menu, the property drawer's key and *Move to page* in `useBlockDialogs`, the page title of a restored row in the Trash, the phone drawer closing with the other overlays, the label in a `[[Page|label]]` search of *Edit as Markdown*.
-- **The keyboard in a list whose focused row leaves it.** The hook that keeps it is tested where four lists call it themselves, but not in `useKeyboardNavigableList`, which the Due, Done, day and tag lists use.
+- **The keyboard in a list whose focused row leaves it.** The hook that keeps it is tested where four lists call it themselves, but not in `useKeyboardNavigableList`, which the Due, Done, day and tag lists use. The hook itself (`useKeepListFocus`) had no test of a row that leaves after a click on blank space, of a focus outside the list, or of the last row.
 - **Answers that come late.** A day whose read fails after it was left would mark the day shown as unread.
 - **Tests that could not fail.** The null-block test of `useDraftAutosave` asserted before the deletion it forbids could have run.
 - **An open canvas card.** Leaving the canvas saved its text either way, but nothing checked that the leave is one undo step.
@@ -21,7 +21,7 @@ The scratch config skips log texts, `cn` class names, `t()` keys and empty depen
 
 One line went away: on resume `useSyncTrigger` cleared a timer that `scheduleNext` clears itself.
 
-What stays alive changes nothing a user can see; each is in `mutation-accepted.tsv` with its reason. `useKeepListFocus` was left out, as another branch is changing it.
+What stays alive changes nothing a user can see; each is in `mutation-accepted.tsv` with its reason.
 
 ## Reds and suites
 

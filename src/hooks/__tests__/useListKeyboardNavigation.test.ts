@@ -19,6 +19,7 @@
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import {
   resolveNavOptions,
   useKeepListFocus,
@@ -976,7 +977,8 @@ describe('useRovingRowFocus', () => {
 })
 
 describe('useKeepListFocus', () => {
-  // The week as a list: a day with its note's blocks and its tasks, then *Overdue*.
+  // The week as a list: a day with its note's blocks and its tasks, then *Overdue*, and beside
+  // it what the page has more of.
   function mountWeek(focused: string) {
     const week = document.createElement('div')
     week.innerHTML = `
@@ -988,19 +990,30 @@ describe('useKeepListFocus', () => {
       <ul>
         <li id="heading"><button type="button"></button></li>
         <li tabindex="0" id="task-3"></li>
+        <li tabindex="0" id="task-4"></li>
+        <li id="last-heading"><button type="button"></button></li>
       </ul>`
+    document.body.innerHTML = `
+      <button type="button" id="menu"></button>
+      <ul><li tabindex="0" id="elsewhere"></li></ul>`
     document.body.append(week)
     const { rerender } = renderHook(() => useKeepListFocus({ current: week }))
-    week.querySelector<HTMLElement>(focused)?.focus()
-    expect(week.contains(document.activeElement)).toBe(true)
+    focus(focused)
     return {
       afterRemoving(removed: string) {
-        week.querySelector(removed)?.remove()
+        document.querySelector(removed)?.remove()
         rerender()
         return document.activeElement?.id
       },
     }
   }
+  function focus(selector: string) {
+    const el = document.querySelector<HTMLElement>(selector)
+    el?.focus()
+    expect(document.activeElement).toBe(el)
+  }
+  /** What `focusout` puts off has run. */
+  const settled = () => act(async () => {})
   afterEach(() => document.body.replaceChildren())
 
   it('gives the focus on in a list that sits in a note’s block, as a query’s results do', () => {
@@ -1021,14 +1034,91 @@ describe('useKeepListFocus', () => {
     ['a row', '#task-1', '#task-1', 'task-2'],
     ['a section with the heading it holds', '#overdue button', '#overdue', 'task-3'],
     ['a heading that is an item of the list', '#heading button', '#heading', 'task-3'],
-  ])('gives the focus of %s that left to the row after it', (_what, focused, removed, next) => {
-    expect(mountWeek(focused).afterRemoving(removed)).toBe(next)
-  })
+    ['the last row', '#task-4', '#task-4', 'task-3'],
+    ['a heading with no row after it', '#last-heading button', '#last-heading', 'task-4'],
+  ])(
+    'gives the focus of %s that left to the row after it, or else the last',
+    (_what, focused, removed, next) => {
+      expect(mountWeek(focused).afterRemoving(removed)).toBe(next)
+    },
+  )
 
   it.each([
     ['a note’s block', '#block'],
     ['the day with its note, as another week shows', '#day'],
   ])('leaves the focus alone when %s left with it', (_what, removed) => {
     expect(mountWeek('#block p').afterRemoving(removed)).toBe('')
+  })
+
+  // A browser fires `focusout` as it takes the row away; jsdom does not.
+  it('gives the focus on when the row left as it lost it', async () => {
+    const week = mountWeek('#task-1')
+    const row = document.querySelector<HTMLElement>('#task-1')
+    row?.blur()
+    row?.remove()
+    await settled()
+    expect(week.afterRemoving('#task-1')).toBe('task-2')
+  })
+
+  it('goes by the row the focus moved to last', async () => {
+    const week = mountWeek('#task-1')
+    focus('#task-3')
+    await settled()
+    expect(week.afterRemoving('#task-3')).toBe('task-4')
+  })
+
+  it('leaves the focus alone when a row leaves after a click on blank space', async () => {
+    const week = mountWeek('#task-1')
+    document.querySelector<HTMLElement>('#task-1')?.blur()
+    await settled()
+    expect(week.afterRemoving('#task-1')).toBe('')
+  })
+
+  it.each(['#menu', '#elsewhere'])(
+    'leaves the focus alone when %s, outside the list, had it and left',
+    async (outside) => {
+      const week = mountWeek('#task-1')
+      focus(outside)
+      document.querySelector<HTMLElement>(outside)?.blur()
+      document.querySelector(outside)?.remove()
+      await settled()
+      expect(week.afterRemoving(outside)).toBe('')
+    },
+  )
+
+  it('gives the focus to nothing when no row is left, or the list left with its last', () => {
+    const list = document.createElement('ul')
+    list.innerHTML = '<li tabindex="0" id="only"></li>'
+    document.body.append(list)
+    const ref: { current: HTMLElement | null } = { current: list }
+    const { rerender } = renderHook(() => useKeepListFocus(ref))
+    focus('#only')
+    list.replaceChildren()
+    rerender()
+    ref.current = null
+    rerender()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('hears a focus while its list is not there yet', () => {
+    document.body.innerHTML = '<ul><li tabindex="0" id="elsewhere"></li></ul>'
+    renderHook(() => useKeepListFocus({ current: null }))
+    focus('#elsewhere')
+  })
+
+  it('moves the focus without scrolling the list', () => {
+    const week = mountWeek('#task-1')
+    const next = document.querySelector<HTMLElement>('#task-2') as HTMLElement
+    const focused = vi.spyOn(next, 'focus')
+    week.afterRemoving('#task-1')
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
+  it('stops listening once unmounted', () => {
+    expect(
+      listenersLeftBy(document, () =>
+        renderHook(() => useKeepListFocus({ current: null })).unmount(),
+      ),
+    ).toEqual([])
   })
 })

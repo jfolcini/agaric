@@ -358,6 +358,8 @@ frontend	src/hooks/palette-commands.ts	StringLiteral	11	12	category: 'action',
 frontend	src/hooks/palette-commands.ts	StringLiteral	11	17	category: 'action',
 # palette-commands: an i18n key.
 frontend	src/hooks/palette-commands.ts	StringLiteral	11	1	labelKey: 'palette.cmdSwitchSpace',
+# useListKeyboardNavigation: each caller passes one ref for its life.
+frontend	src/hooks/useListKeyboardNavigation.ts	ArrayDeclaration	4	1	}, [listRef])
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
