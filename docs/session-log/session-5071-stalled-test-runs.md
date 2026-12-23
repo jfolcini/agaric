@@ -15,10 +15,10 @@ Measured on four cores, with CI's build of Chromium (160.0.8195.19):
 | Page | Without the switch | With it |
 |---|---|---|
 | slow tiles, scrolling, `WebAssembly.compile` beside it, 6 browsers | 17 of 19 stopped | 0 of 37 |
-| the same in one file, the script on #7697, a separate run | 11 of 19 | 0 of 36 |
-| that script, run by the reviewer on Chromium 159 | 8 of 62 | 0 of 72 |
 | the same, 3 browsers | 2 of 16 | 0 of 17 |
 | the same, 3 browsers, Chromium 159 | 2 of 16 | not run |
+| the script on #7697, 6 browsers | 11 of 19 | 0 of 36 |
+| that script, run by the reviewer on Chromium 159 | 8 of 62 | 0 of 72 |
 | the app: load, open the drawer, press Pages, 8 to 10 browsers | 2 of 1,090, and 3 more in a run cut short | 0 of 721 |
 
 The app's row is too rare to prove anything alone; the slow page is the proof. A stopped page used about 1% of a core, so it was stuck, not slow. No spec holds this: it needs minutes of full load, and it would test Chromium.
