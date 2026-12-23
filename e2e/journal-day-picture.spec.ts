@@ -1,0 +1,201 @@
+/**
+ * The Spore print look's picture of a journal day (#7594): where it stands at each
+ * width, that nothing can be hidden or caught by it, and that the palest note text
+ * keeps 4.5:1 over it on every weekday. The contrast is measured on the pixels, as
+ * the print's strength there is a mask's.
+ */
+
+import { devices, type Page } from '@playwright/test'
+
+import { expect, test, waitForBoot } from './helpers'
+
+// A Monday.
+const NOW = new Date('2026-11-23T10:00:00')
+
+const picture = (page: Page) => page.locator('[data-day-picture]')
+const canvas = (page: Page) => picture(page).locator('canvas')
+
+async function boxOf(page: Page, selector: string) {
+  const box = await page.locator(selector).first().boundingBox()
+  if (box === null) throw new Error(`not laid out: ${selector}`)
+  return box
+}
+
+async function openDay(page: Page) {
+  await page.clock.setFixedTime(NOW)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))
+  await waitForBoot(page)
+  await expect(canvas(page)).toBeVisible()
+}
+
+/**
+ * The least contrast of `--muted-foreground` with the ground inside `region`, each
+ * ground a patch as wide as a letter's stroke and the space beside it (6 px).
+ */
+async function leastContrast(
+  page: Page,
+  region: { x: number; y: number; width: number; height: number },
+  { hideText = true } = {},
+): Promise<number> {
+  const style = await page.addStyleTag({
+    content: hideText
+      ? `[data-slot='sidebar-inset'] * { visibility: hidden !important }
+         [data-day-picture], [data-day-picture] * { visibility: visible !important }`
+      : '/* as it is */',
+  })
+  const png = (await page.screenshot({ clip: region })).toString('base64')
+  await style.evaluate((el) => (el as HTMLElement).remove())
+  return page.evaluate(async (source) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${source}`
+    await image.decode()
+    const sheet = document.createElement('canvas')
+    sheet.width = image.width
+    sheet.height = image.height
+    const context = sheet.getContext('2d') as CanvasRenderingContext2D
+    const linear = (byte: number) =>
+      byte <= 10 ? byte / 255 / 12.92 : ((byte / 255 + 0.055) / 1.055) ** 2.4
+    const luminance = (data: Uint8ClampedArray, at: number) =>
+      0.2126 * linear(data[at] ?? 0) +
+      0.7152 * linear(data[at + 1] ?? 0) +
+      0.0722 * linear(data[at + 2] ?? 0)
+
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
+      '--muted-foreground',
+    )
+    context.fillRect(0, 0, 1, 1)
+    const ink = luminance(context.getImageData(0, 0, 1, 1).data, 0)
+
+    context.drawImage(image, 0, 0)
+    const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+    const patch = 6 * devicePixelRatio
+    let least = Number.POSITIVE_INFINITY
+    for (let top = 0; top + patch <= height; top += patch / 2) {
+      for (let left = 0; left + patch <= width; left += patch / 2) {
+        let ground = 0
+        for (let y = top; y < top + patch; y++) {
+          for (let x = left; x < left + patch; x++) ground += luminance(data, (y * width + x) * 4)
+        }
+        ground /= patch * patch
+        const [dim, bright] = ink < ground ? [ink, ground] : [ground, ink]
+        least = Math.min(least, (bright + 0.05) / (dim + 0.05))
+      }
+    }
+    return least
+  }, png)
+}
+
+// The browser is the suite's; a describe may not set it.
+const { defaultBrowserType: _browser, ...PIXEL_7 } = devices['Pixel 7']
+
+/** Where text can stand over the picture, in each of its places. */
+const PLACES = {
+  notes: {
+    use: { viewport: { width: 1240, height: 800 } },
+    region: async (page: Page) => {
+      const print = await boxOf(page, '[data-day-picture] canvas')
+      const title = await boxOf(page, '.journal-page-header')
+      return { ...print, width: title.x + title.width - print.x }
+    },
+  },
+  tasks: {
+    use: { viewport: { width: 1440, height: 900 } },
+    region: async (page: Page) => {
+      const print = await boxOf(page, '[data-day-picture] canvas')
+      const head = await boxOf(page, '[data-testid="day-tasks"] button')
+      return { ...print, y: head.y, height: print.y + print.height - head.y }
+    },
+  },
+  phone: {
+    use: PIXEL_7,
+    region: async (page: Page) => {
+      const print = await boxOf(page, '[data-day-picture] canvas')
+      // Below the bookmark's row: 1rem of padding, 44 px, and the gap to the first note.
+      return { ...print, y: print.y + 68, height: print.height - 68 }
+    },
+  },
+}
+
+for (const [place, { use, region }] of Object.entries(PLACES)) {
+  test.describe(`the day's picture, ${place} @journal @settings`, () => {
+    test.use({ ...use, deviceScaleFactor: 2 })
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`text over it is readable on every weekday, ${colorScheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme })
+        await openDay(page)
+        await expect(picture(page)).toHaveAttribute('data-day-picture', place)
+        for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+          await expect(canvas(page)).toBeVisible()
+          const least = await leastContrast(page, await region(page))
+          expect(least, day).toBeGreaterThanOrEqual(4.5)
+          // The print is there: the bare page is over 5.9.
+          expect(least, day).toBeLessThan(colorScheme === 'light' ? 6 : 7.4)
+          await page.getByRole('button', { name: 'Next day' }).click()
+        }
+      })
+    }
+  })
+}
+
+test.describe('the day’s picture @journal @settings', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('it is the day’s alone, takes no click and is not printed', async ({ page }) => {
+    await openDay(page)
+    const print = await boxOf(page, '[data-day-picture] canvas')
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest('[data-day-picture]') ?? null,
+        [print.x + print.width / 2, print.y + 20] as const,
+      ),
+    ).toBeNull()
+
+    // At full strength, too strong for text, from right under the top bar.
+    const top = { ...print, height: 60 }
+    expect(await leastContrast(page, top, { hideText: false })).toBeLessThan(4.5)
+
+    // The strip of the formatting toolbar does not cut it: the bare page is over 6.
+    await page.locator('.block-static').first().click()
+    const strip = await boxOf(page, '[data-view-toolbar] > div')
+    const across = { ...strip, x: print.x + print.width - 100, width: 100 }
+    await expect.poll(() => leastContrast(page, across, { hideText: false })).toBeLessThan(5.5)
+    await page.keyboard.press('Escape')
+
+    const image = () => canvas(page).evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+    const monday = await image()
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await expect.poll(image).not.toBe(monday)
+    await page.getByRole('button', { name: 'Previous day' }).click()
+    await expect.poll(image).toBe(monday)
+
+    await page.emulateMedia({ media: 'print' })
+    await expect(picture(page)).toBeHidden()
+    await page.emulateMedia({ media: 'screen' })
+    for (const mode of ['Weekly view', 'Monthly view', 'Continuous stream view', 'Agenda view']) {
+      await page.getByRole('tab', { name: mode }).click()
+      await expect(picture(page), mode).toHaveCount(0)
+    }
+  })
+
+  test('the fade follows the head of the tasks', async ({ page }) => {
+    await openDay(page)
+    const offset = async () => {
+      const head = await boxOf(page, '[data-testid="day-tasks"]')
+      const print = await boxOf(page, '[data-day-picture]')
+      const at = await picture(page).evaluate((el) => el.style.getPropertyValue('--tasks-head'))
+      return Math.round(head.y - print.y - Number.parseFloat(at))
+    }
+    const top = (await boxOf(page, '[data-testid="day-tasks"]')).y
+    expect(await offset()).toBe(0)
+    // A bar above the notes moves the column down.
+    await page.evaluate(() => {
+      const bar = document.createElement('div')
+      bar.style.cssText = 'height: 40px; flex: none'
+      document.querySelector('[data-slot="sidebar-inset"] > header')?.after(bar)
+    })
+    await expect.poll(async () => (await boxOf(page, '[data-testid="day-tasks"]')).y).toBe(top + 40)
+    await expect.poll(offset).toBe(0)
+  })
+})

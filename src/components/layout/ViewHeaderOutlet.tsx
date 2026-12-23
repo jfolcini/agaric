@@ -117,7 +117,7 @@ export function ViewHeaderOutletSlot({
     <div
       ref={refCallback}
       data-testid="view-header-outlet"
-      className={cn('shrink-0 bg-background empty:hidden', className)}
+      className={cn('shrink-0 empty:hidden', insideScroller && 'bg-background', className)}
     />
   )
 }
