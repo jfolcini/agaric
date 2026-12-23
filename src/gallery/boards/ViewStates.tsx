@@ -23,11 +23,7 @@ export function ViewStates(): ReactElement {
           icon={FileText}
           message="No pages yet"
           description="A page holds blocks about one thing."
-          action={
-            <Button size="sm" className="mt-4">
-              New page
-            </Button>
-          }
+          action={<Button size="sm">New page</Button>}
         />
       </div>
       <div className={listCardVariants()}>

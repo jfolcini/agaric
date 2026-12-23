@@ -356,7 +356,6 @@ export function BlockHistoryItem({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="mt-2"
                       data-testid={`block-history-diff-retry-${index}`}
                       onClick={handleRetryComparedDiff}
                     >

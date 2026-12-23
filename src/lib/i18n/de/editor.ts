@@ -82,7 +82,6 @@ export const editor: Record<string, string> = {
   'meeting.summaryTextLabel': 'Text der Zusammenfassung',
   'meeting.summaryFileLabel': 'Datei mit der Zusammenfassung',
   'meeting.create': 'Besprechung erstellen',
-  'meeting.creating': 'Wird erstellt…',
   'meeting.created': '"{{title}}" erstellt',
   'meeting.createFailed': 'Die Besprechung konnte nicht erstellt werden',
   'meeting.undoFailed': 'Die Besprechung konnte nicht rückgängig gemacht werden',

@@ -363,7 +363,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.createFirst': 'Crea tu primera página',
   'pageBrowser.untitled': 'Sin título',
   'pageBrowser.loadMore': 'Cargar más',
-  'pageBrowser.loading': 'Cargando...',
   'pageBrowser.deletePage': '¿Eliminar la página?',
   'pageBrowser.deleteDescription':
     'Esto eliminará definitivamente la página “{{name}}” y todos sus bloques hijos. Esta acción no se puede deshacer.',

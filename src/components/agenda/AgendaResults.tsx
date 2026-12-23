@@ -361,7 +361,7 @@ export function AgendaResults({
           icon={FilterX}
           message={t('agenda.noMatch')}
           action={
-            <Button variant="outline" size="sm" onClick={onClearFilters} className="mt-2">
+            <Button variant="outline" size="sm" onClick={onClearFilters}>
               {t('agenda.clearFilters')}
             </Button>
           }
@@ -590,7 +590,6 @@ export function AgendaResults({
               onLoadMore={onLoadMore}
               className="agenda-results-load-more mt-2"
               label={t('agenda.loadMore')}
-              loadingLabel={t('agenda.loading')}
               ariaLabel={t('agenda.loadMoreLabel')}
               ariaLoadingLabel={t('agenda.loadingMore')}
             />
@@ -611,7 +610,6 @@ export function AgendaResults({
             onLoadMore={projected.loadMore}
             className="mt-2"
             label={t('agenda.loadMore')}
-            loadingLabel={t('agenda.loading')}
             ariaLabel={t('agenda.loadMoreProjectedLabel')}
             ariaLoadingLabel={t('agenda.loadingMoreProjected')}
           />

@@ -22,7 +22,6 @@ import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { isNotFound, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -122,10 +121,11 @@ export function QuarantinedSyncCard(): React.ReactElement | null {
                 size="sm"
                 className="mt-1"
                 onClick={() => void retry(slot.id)}
+                loading={retryingId === slot.id}
                 disabled={retryingId !== null}
                 aria-label={t('sync.quarantineRetryLabel', { space })}
               >
-                {retryingId === slot.id ? <Spinner /> : <RotateCcw />}
+                <RotateCcw />
                 {t('sync.quarantineRetry')}
               </Button>
             </li>

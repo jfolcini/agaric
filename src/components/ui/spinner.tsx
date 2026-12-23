@@ -36,7 +36,7 @@ const spinnerVariants = cva('animate-spin', {
   },
 })
 
-type SpinnerProps = Omit<React.ComponentProps<typeof Loader2>, 'ref'> &
+type SpinnerProps = Omit<React.ComponentProps<typeof Loader2>, 'ref' | 'size'> &
   VariantProps<typeof spinnerVariants> & {
     ref?: React.Ref<SVGSVGElement>
     /**

@@ -92,21 +92,6 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
   useTagClickHandler: vi.fn(() => vi.fn()),
 }))
 
-vi.mock('@/components/ui/button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui/button')>()
-  return {
-    ...actual,
-    Button: ({
-      children,
-      ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-  }
-})
-
 const mockNavigateToPage = vi.fn()
 
 vi.mock('@/components/pages/PageLink', () => ({

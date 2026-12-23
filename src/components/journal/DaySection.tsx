@@ -542,16 +542,13 @@ function DaySectionInner({
               compact
               action={
                 <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-3 mx-auto flex items-center gap-1"
-                    onClick={handleAddFirstBlock}
-                  >
-                    <Plus className="h-4 w-4" />
+                  <Button variant="ghost" size="sm" onClick={handleAddFirstBlock}>
+                    <Plus />
                     {t('journal.addFirstBlock')}
                   </Button>
-                  <p className="text-xs text-muted-foreground mt-2">{t('journal.emptyHint')}</p>
+                  <p className="basis-full text-xs text-muted-foreground">
+                    {t('journal.emptyHint')}
+                  </p>
                 </>
               }
             />

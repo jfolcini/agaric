@@ -346,7 +346,7 @@ export function BlockListRenderer({
                 message={t('blockTree.emptyZoom')}
                 description={t('blockTree.emptyZoomHint')}
                 action={
-                  <Button type="button" variant="outline" className="mt-4" onClick={onExitZoom}>
+                  <Button type="button" variant="outline" onClick={onExitZoom}>
                     {t('blockZoom.exitZoom')}
                   </Button>
                 }

@@ -21,7 +21,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Spinner } from '@/components/ui/spinner'
 import { unwrap } from '@/lib/app-error'
 import { commands, type Integration } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -211,8 +210,7 @@ function GitLabServerForm({ initialHost }: { initialHost: string }): React.React
       <p id={hintId} className="text-xs text-muted-foreground">
         {t('integrations.gitlab.resaveHint')}
       </p>
-      <Button type="submit" size="sm" disabled={pending || host.trim() === ''} aria-busy={pending}>
-        {pending && <Spinner />}
+      <Button type="submit" size="sm" loading={pending} disabled={host.trim() === ''}>
         {t('integrations.gitlab.addServer')}
       </Button>
     </form>
