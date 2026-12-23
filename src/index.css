@@ -87,7 +87,7 @@
   --color-priority-high-foreground: var(--priority-high-foreground);
   --color-priority-normal: var(--priority-normal);
   --color-priority-normal-foreground: var(--priority-normal-foreground);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --color-op-move: var(--op-move);
   /* Date source colors */
   --color-date-due: var(--date-due);
@@ -126,7 +126,6 @@
   --color-block-ref-foreground: var(--block-ref-foreground);
   /* Page links and URLs: the hue of a block reference's text, so every reference reads as one kind */
   --color-link: var(--block-ref-foreground);
-  /* Repeat indicator */
   /* Star/favourite */
   --color-star: var(--star);
   /* Sync status */
@@ -270,7 +269,7 @@
      text-white). White reads on the light themes' darker green; the dark
      themes lift --task-done, so `.dark` gives them a dark glyph (#6528). */
   --task-done-foreground: oklch(1 0 0);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.5 0.17 303);
   /* Date source colors. The due amber is also what `dueDateColor` gives a date
    * due today, apart from the overdue red and the yellow search match (#7040). */
@@ -318,7 +317,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.925 0.028 215);
   --block-ref-foreground: oklch(0.43 0.075 222);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.655 0.184 86.047);
   /* Sync status */
@@ -441,8 +439,7 @@
   --status-pending: oklch(0.28 0.04 90);
   --status-pending-foreground: oklch(0.85 0.08 95);
   --priority-high: oklch(0.4 0.008 70);
-  /* Operation type colors: lifted off --background, or the badge is a hole in
-   * its row (#7040). */
+  /* History's Moved label, its text */
   --op-move: oklch(0.71 0.17 302);
   /* Date source colors */
   --date-due: oklch(0.31 0.055 55);
@@ -488,7 +485,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.04 215);
   --block-ref-foreground: oklch(0.81 0.085 212);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.85 0.2 86.047);
   /* Sync status */
@@ -563,7 +559,7 @@
   --status-pending: oklch(0.92 0.1 85);
   --status-pending-foreground: oklch(0.5 0.14 80);
   --priority-high: oklch(0.87 0.035 85);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.44 0.14 285);
   /* Date source colors */
   --date-due: oklch(0.93 0.06 80);
@@ -598,7 +594,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.9 0.06 295);
   --block-ref-foreground: oklch(0.44 0.14 285);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.6 0.14 80);
   /* Sync status */
@@ -647,7 +642,7 @@
   --status-pending: oklch(0.3 0.06 85);
   --status-pending-foreground: oklch(0.82 0.14 85);
   --priority-high: oklch(0.4 0.04 210);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 285);
   /* Date source colors */
   --date-due: oklch(0.32 0.06 72);
@@ -680,7 +675,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.06 295);
   --block-ref-foreground: oklch(0.76 0.14 285);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.7 0.15 80);
   /* Sync status */
@@ -739,7 +733,7 @@
   --status-pending: oklch(0.35 0.08 110);
   --status-pending-foreground: oklch(0.94 0.16 110);
   --priority-high: oklch(0.46 0.03 275);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.82 0.18 335);
   /* Date source colors */
   --date-due: oklch(0.38 0.08 70);
@@ -772,7 +766,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.37 0.08 335);
   --block-ref-foreground: oklch(0.82 0.18 335);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.94 0.16 110);
   /* Sync status */
@@ -819,7 +812,7 @@
   --status-pending: oklch(0.33 0.06 80);
   --status-pending-foreground: oklch(0.81 0.12 80);
   --priority-high: oklch(0.45 0.02 260);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 300);
   /* Date source colors */
   --date-due: oklch(0.36 0.06 60);
@@ -852,7 +845,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
   --block-ref-foreground: oklch(0.73 0.17 300);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */
@@ -2857,7 +2849,7 @@ pre code.hljs {
    * palette; the StatusBadge chips kept
    * their normal-contrast values. The result was that users in
    * high-contrast mode saw boosted accents but the same washed-out
-   * status / indicator surfaces as everyone else. Boost chroma and
+   * status surfaces as everyone else. Boost chroma and
    * push lightness toward the extremes (darker fg / lighter bg in light
    * mode, lighter fg / brighter bg in dark mode) — same `oklch()`
    * recipe as the accent block above, hue preserved so the semantic
