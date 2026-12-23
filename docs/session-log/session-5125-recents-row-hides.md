@@ -1,6 +1,6 @@
-# Session 5089 — The row of recent pages hides while you read
+# Session 5125 — The row of recent pages hides while you read
 
-Second of the three PRs of #7610, with PR 3 (#7610's tab and sidebar states) built before it and PR 1 (the title) after it: PR 1 changes `PageHeader.tsx`, which #7617 has until it is in.
+Second of the three PRs of #7610, built after its PR 3 (the tab and sidebar states) and before PR 1 (the title).
 
 The row slides under the top bar on the way down and comes back on the way up, and the text does not move. The page just left is in it, and a page opened in a background tab is once its tab is seen.
 
