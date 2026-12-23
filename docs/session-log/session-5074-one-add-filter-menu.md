@@ -1,4 +1,4 @@
-# Session 5067 — one Add filter menu
+# Session 5074 — one Add filter menu
 
 PR 6 of #7603. Pages, Query, Search, Graph, the Agenda and a page's references each had their own way to add a filter: a grouped popover, a list that wrote syntax, a *Select a dimension* form with *Cancel* and *Apply*, two selects and a button. All six now pass their rows to one component, `AddFilterMenu`: a row adds its filter at once or turns the menu into its own small form with an arrow back. It is a popover on a computer and a sheet on a phone, so the filters sheet of #7609 can open it as it is.
 
