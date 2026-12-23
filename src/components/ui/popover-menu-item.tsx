@@ -1,4 +1,5 @@
 import type { VariantProps } from 'class-variance-authority'
+import { Check } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type * as React from 'react'
 
@@ -9,9 +10,10 @@ import { cn } from '@/lib/utils'
 interface PopoverMenuItemBaseProps
   extends
     Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'>,
-    Omit<VariantProps<typeof menuRowVariants>, 'indent'> {
+    Omit<VariantProps<typeof menuRowVariants>, 'indent' | 'active'> {
   ref?: React.Ref<HTMLButtonElement>
-  active?: VariantProps<typeof menuRowVariants>['active']
+  /** The choice in force: heavier text, and a check at the row's end. */
+  checked?: boolean | undefined
 }
 
 /**
@@ -25,13 +27,14 @@ interface PopoverMenuItemBaseProps
  */
 type PopoverMenuItemProps = PopoverMenuItemBaseProps &
   (
-    | { asChild: true; disabled?: never }
+    | { asChild: true; disabled?: never; checked?: never }
     | { asChild?: false | undefined; disabled?: boolean | undefined }
   )
 
 const PopoverMenuItem = ({
   ref,
-  active,
+  tone,
+  checked = false,
   className,
   disabled,
   asChild = false,
@@ -55,11 +58,18 @@ const PopoverMenuItem = ({
     <Comp
       ref={ref}
       data-slot="popover-menu-item"
-      className={cn(menuRowVariants({ active }), className)}
+      className={cn(menuRowVariants({ tone, checked }), className)}
       {...buttonOnlyProps}
       {...props}
     >
-      {children}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {children}
+          {checked && <Check aria-hidden="true" className="ml-auto" />}
+        </>
+      )}
     </Comp>
   )
 }

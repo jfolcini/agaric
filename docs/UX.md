@@ -255,6 +255,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
+  Icon and label are 8 px apart by themselves, so a row's icon takes no class. `tone="destructive"` is the row that deletes; `checked` is the choice in force, with a check at its end. A line between groups is `Separator`.
   A row that opens a submenu ends in `MenuRowChevron`.
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.

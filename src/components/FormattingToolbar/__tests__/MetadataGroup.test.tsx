@@ -94,6 +94,19 @@ describe('renderCyclePriority activation contract', () => {
     expect(onAfterOverflowAction).toHaveBeenCalledTimes(1)
   })
 
+  it('ends the overflow row in a check once a priority is set', () => {
+    render(
+      renderCyclePriority({
+        mode: 'overflow',
+        t,
+        currentPriority: '1',
+        onAfterOverflowAction: vi.fn(),
+      }),
+    )
+    const row = screen.getByRole('button', { name: t('toolbar.cyclePriority') })
+    expect(row.lastElementChild).toHaveClass('lucide-check')
+  })
+
   it('has no a11y violations in either mode', async () => {
     const { container } = render(
       <div role="toolbar" aria-label={t('toolbar.formatting')}>

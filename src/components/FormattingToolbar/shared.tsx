@@ -15,11 +15,11 @@ import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar
 import {
   MARK_TOGGLE_SHORTCUT_IDS,
   toolbarActiveClass,
-  toolbarMenuRowClass,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Kbd } from '@/components/ui/kbd'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
@@ -149,22 +149,20 @@ export function renderConfigButton(
 
   if (mode === 'overflow') {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t(btn.label)}
         aria-pressed={btn.activeKey ? isActive : undefined}
         disabled={disabled}
-        className={cn(toolbarMenuRowClass, isActive && toolbarActiveClass)}
+        checked={isActive}
         {...toolbarPressHandlers(() => {
           btn.action()
           onAfterAction?.()
         })}
       >
-        <btn.icon className="mr-2" />
-        <span>{t(btn.label)}</span>
+        <btn.icon />
+        <span className="flex-1">{t(btn.label)}</span>
         <RowShortcut label={btn.label} />
-      </Button>
+      </PopoverMenuItem>
     )
   }
 
