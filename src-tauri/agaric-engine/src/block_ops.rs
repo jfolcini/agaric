@@ -1653,10 +1653,11 @@ mod check_property_write_tests {
     const NEAR: &str = "01HZ00000000000000000000B2";
     const FAR: &str = "01HZ00000000000000000000B3";
 
-    /// What a paste asks before its first write: a reference has to name a
-    /// block, alone or as any item of a list, and one of the block's own space.
+    /// What a paste asks before its first write: a reference, alone or as any
+    /// item of a list, is refused when it is no block id or names a block of
+    /// another space.
     #[tokio::test]
-    async fn a_reference_is_taken_only_to_a_block_of_the_same_space() {
+    async fn a_reference_to_another_space_or_to_no_id_is_refused() {
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         for id in [HERE, THERE, SOURCE, NEAR, FAR] {
             sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'page', '')")

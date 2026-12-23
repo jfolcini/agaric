@@ -6,7 +6,7 @@ The weekly mutation lanes read a few files only, so the PRs merged since `0d3fd1
 
 - `spaces.rs`: launch gives a new vault its spaces once, a loose page goes to the first live one and into its doc, and a seeded space deleted in its doc only is restored there once.
 - `handlers/attachments.rs`: the test that keeps a file whose row has not committed yet moves down from the app crate. It now holds a file 59 minutes old too, because `age_past_reap_window` reads the same constant as the sweep and so cannot tell what the constant is.
-- `block_ops.rs`: `check_property_write` refuses a reference to another space's block, or to no block.
+- `block_ops.rs`: `check_property_write` refuses a reference to another space's block, or one that is no block id.
 
 No product code changed and nothing was added to `mutation-accepted.tsv`.
 
@@ -21,4 +21,4 @@ cargo mutants --in-place --no-config --test-tool nextest --profile mutants --in-
   -- --max-fail=1:immediate
 ```
 
-On `main` that misses 26; here it misses the three recorded ones. `--max-fail` stops a killed mutant at its first red. With it, read which test failed in each log: every kill here is a failed assertion, none a timeout.
+On `main` that misses 26; here it misses the three recorded ones. `--max-fail` stops a killed mutant at its first red. With it, read which test failed in each log: every kill here is a panic in the test, none a build failure or a timeout.

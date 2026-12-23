@@ -674,14 +674,10 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
     );
 }
 
-// ============================================================================
-// A file whose row has not committed yet is not an orphan
-// ============================================================================
-
 /// #3519 relies on the NEXT pass collecting a quarantine file stranded by a
-/// crash or a failed restore. The wait does not hold it back: the `rename`
-/// into quarantine keeps the mtime of the orphan it shelters, and only a file
-/// already past the window is ever quarantined.
+/// crash or a failed restore. The reap window does not hold it back: the
+/// `rename` into quarantine keeps the mtime of the orphan it shelters, and only
+/// a file already past the window is ever quarantined.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_still_collects_stranded_quarantine_files_3325() {
     let (pool, dir) = test_pool().await;
