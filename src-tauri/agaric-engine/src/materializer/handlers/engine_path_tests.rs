@@ -296,6 +296,35 @@ async fn seed_block_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Lor
         .expect("set space_id");
 }
 
+/// A sync import writes the doc before the `blocks` row. An edit diffed against
+/// the row in between would take the peer's text out again.
+#[tokio::test]
+async fn an_edit_is_diffed_against_the_docs_text_not_the_rows() {
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let state = crate::loro::shared::LoroState::new();
+    seed_block_via_loro(&pool, &state).await;
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
+    state
+        .registry
+        .with_engine(&space, DEVICE_ID, |engine| {
+            engine.apply_edit_via_diff_splice(BLOCK_ID, "seed, and a peer's words")
+        })
+        .expect("engine")
+        .expect("import");
+
+    let mut conn = pool.acquire().await.expect("conn");
+    let text = crate::apply::loro_apply::engine_block_content(
+        &mut conn,
+        &state,
+        DEVICE_ID,
+        &BlockId::from_trusted(BLOCK_ID),
+    )
+    .await
+    .expect("read");
+
+    assert_eq!(text.as_deref(), Some("seed, and a peer's words"));
+}
+
 // -----------------------------------------------------------------
 // SetProperty
 // -----------------------------------------------------------------
@@ -578,6 +607,11 @@ async fn apply_op_tx_purge_block_engine_path() {
     let state = crate::loro::shared::LoroState::new();
 
     seed_block_via_loro(&pool, &state).await;
+    sqlx::query("INSERT INTO fts_blocks (block_id, stripped) VALUES (?, 'seed')")
+        .bind(BLOCK_ID)
+        .execute(&pool)
+        .await
+        .expect("index the block");
 
     let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::from_trusted(BLOCK_ID),
@@ -601,6 +635,11 @@ async fn apply_op_tx_purge_block_engine_path() {
         .await
         .expect("fetch count");
     assert_eq!(count.0, 0, "purge must remove the row");
+    let indexed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
+        .fetch_one(&pool)
+        .await
+        .expect("fetch fts count");
+    assert_eq!(indexed, 0, "the purged text leaves the search index");
 
     // Engine: block is gone.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
@@ -1714,5 +1753,19 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
     assert_eq!(
         sql_tombstones().await,
         [Some(50), Some(50), Some(50), Some(10)]
+    );
+
+    let purge = OpPayload::PurgeBlock(PurgeBlockPayload {
+        block_id: BlockId::from_trusted(A),
+        space_id: None,
+        descendants: Vec::new(),
+        page_id: None,
+    });
+    let purged = apply_at(purge, 60).await;
+    replay(purged).await;
+    assert_eq!(
+        [A, B, C, D].map(|id| booted.registry.spaces_containing(id).len()),
+        [0; 4],
+        "no row names a space any more, and the purge still finds the doc"
     );
 }
