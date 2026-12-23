@@ -72,7 +72,8 @@ export function DatetimeInput({
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-1">
         <Input
-          className="h-7 min-w-24 flex-1 text-xs"
+          size="sm"
+          className="min-w-24 flex-1"
           type="text"
           value={dateInput}
           placeholder={t('property.datePlaceholder')}
@@ -83,7 +84,8 @@ export function DatetimeInput({
           aria-label={t('property.datetimeDateLabel', { label: ariaLabel })}
         />
         <Input
-          className="h-7 w-auto shrink-0 text-xs"
+          size="sm"
+          className="w-auto shrink-0"
           type="time"
           value={time}
           readOnly={busy}

@@ -2,17 +2,21 @@
  * Every filter bar has one layout, phone and desktop: the active
  * chips on their own row, above the actions row that starts with Add filter,
  * Add filter shows the funnel, and the view's trailing controls end the row.
- * Each chip's × takes 24 px of a pointer (WCAG 2.5.8).
+ * Each chip's × takes 24 px of a pointer (WCAG 2.5.8). A small field in a filter
+ * or a property row is as high as the select or button beside it.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   chooseSelectOption,
   expect,
+  ipc,
   navigateToView,
   openPage,
   openPageMobile,
+  openPageProperties,
   test,
   waitForBoot,
 } from './helpers'
@@ -197,6 +201,39 @@ for (const phone of [false, true]) {
             .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`)
         })
         expect(misses, await control.evaluate((el) => el.outerHTML.slice(0, 80))).toEqual([])
+      }
+    })
+
+    const height = phone ? 36 : 28
+
+    test('References: a filter’s field is as high as the select beside it', async ({ page }) => {
+      await (phone ? openPageMobile : openPage)(page, 'Getting Started')
+      const references = page.getByTestId('linked-references')
+      const addFilter = references.getByRole('button', { name: 'Add filter', exact: true })
+      await addFilter.scrollIntoViewIfNeeded()
+      await addFilter.click()
+      await chooseSelectOption(page, 'Filter category', 'Contains')
+      const field = await references.getByLabel('Contains text').boundingBox()
+      const select = await references.getByLabel('Filter category').boundingBox()
+      expect([field?.height, select?.height]).toEqual([height, height])
+    })
+
+    test('Page properties: every value’s field is small with a mouse and a button high on touch', async ({
+      page,
+    }) => {
+      for (const [key, value] of Object.entries({
+        reviewer: { value_text: 'Ana' },
+        venue: { value_text: 'Room 4' },
+      })) {
+        await ipc(page, 'set_property', { blockId: SEED_IDS.PAGE_QUICK_NOTES, key, value })
+      }
+      await (phone ? openPageMobile : openPage)(page, 'Quick Notes')
+      const surface = await openPageProperties(page)
+      const fields = surface.locator('[data-slot="input"]')
+      await expect(fields).toHaveCount(2)
+      for (const field of await fields.all()) {
+        // The dialog zooms in, so the first reading can be short.
+        await expect.poll(async () => (await field.boundingBox())?.height).toBe(height)
       }
     })
 

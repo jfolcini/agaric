@@ -23,6 +23,12 @@ export function byDateThenPriority(dateOf: (row: BlockRow) => string) {
     dateOf(a).localeCompare(dateOf(b)) || priorityRank(a.priority) - priorityRank(b.priority)
 }
 
+/** Whether a task's due date, or the scheduled date of one without a due date, has passed. */
+export function isOverdue(task: BlockRow, today: string): boolean {
+  const deadline = task.due_date ?? task.scheduled_date
+  return deadline != null && deadline < today
+}
+
 interface BucketDates {
   /** The page's own date, today or later: the `today` bucket is that day's. */
   day: string
@@ -43,7 +49,7 @@ function placeOf(
   const { due_date: due, scheduled_date: scheduled } = task
   const deadline = due ?? scheduled
   if (deadline == null) return { bucket: 'noDate', date: '' }
-  if (deadline < today) return { bucket: 'overdue', date: deadline }
+  if (isOverdue(task, today)) return { bucket: 'overdue', date: deadline }
   // Planned for a day that has passed and due later: still to do, so it is today's.
   if (day === today && scheduled != null && scheduled < today) {
     return { bucket: 'today', date: scheduled }
@@ -85,6 +91,24 @@ export function bucketTasks(
   const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)
   for (const bucket of TASK_BUCKETS) buckets[bucket].sort(order)
   return buckets
+}
+
+/**
+ * The tasks of each day that has any, by priority. A task due on one day and
+ * scheduled on another is on both.
+ */
+export function tasksByDay(tasks: BlockRow[]): Map<string, BlockRow[]> {
+  const days = new Map<string, BlockRow[]>()
+  for (const task of tasks) {
+    for (const day of new Set([task.due_date, task.scheduled_date])) {
+      if (day == null) continue
+      const rows = days.get(day)
+      if (rows) rows.push(task)
+      else days.set(day, [task])
+    }
+  }
+  for (const [day, rows] of days) rows.sort(byDateThenPriority(() => day))
+  return days
 }
 
 /**

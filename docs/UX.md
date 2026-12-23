@@ -238,7 +238,11 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   `label` makes the text itself the trigger; `icon` is an ⓘ, or the glyph passed as `icon`, named by `ariaLabel`.
 - **`hover-reveal`** (utility, `src/index.css`) — a row's secondary control that a mouse finds by hovering the row (`group`): shown at rest on touch (`coarse`), otherwise revealed by hover or by keyboard focus in the row.
   A control that must show regardless (a set bookmark) leaves it off.
-- **SearchInput** (`src/components/ui/`) — input with built-in clear button.
+- **Button** (`src/components/ui/`) — `loading` while its action runs: it disables the button, marks it `aria-busy` and spins in the icon's place, or over the label when there is no icon, so the button keeps its width.
+  Leave the label as it is; never put a `Spinner` in a button by hand.
+- **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons.
+  A call site sets a width, never a height, padding or text size.
+- **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes.
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
@@ -263,6 +267,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
   The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
+  A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
 - **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
@@ -301,6 +306,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   AlertDialog auto-closes on action; Sheet needs explicit `onOpenChange(false)`.
 - **Empty / loading / error.**
   One empty pattern, `EmptyState`: icon, title, optional description and action (`compact` inside a panel).
+  It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
   Error states must include a way to retry or recover.

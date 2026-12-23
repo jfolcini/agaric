@@ -51,7 +51,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingRow } from '@/components/ui/setting-row'
-import { Spinner } from '@/components/ui/spinner'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { MIRROR_HELD_EVENT, MIRROR_INGESTED_EVENT } from '@/hooks/useMirrorIngestEvents'
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
@@ -284,24 +283,26 @@ export function MirrorSection(): React.ReactElement | null {
             <Button
               variant="outline"
               size="sm"
+              loading={pending === 'choose'}
               disabled={pending !== null}
               onClick={() => {
                 void run('choose')
               }}
             >
-              {pending === 'choose' ? <Spinner /> : <FolderOpen />}
+              <FolderOpen />
               {t('data.mirrorChooseButton')}
             </Button>
             {on && (
               <Button
                 variant="outline"
                 size="sm"
+                loading={pending === 'off'}
                 disabled={pending !== null}
                 onClick={() => {
                   void run('off')
                 }}
               >
-                {pending === 'off' ? <Spinner /> : <FolderX />}
+                <FolderX />
                 {t('data.mirrorTurnOffButton')}
               </Button>
             )}

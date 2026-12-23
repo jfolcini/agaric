@@ -19,6 +19,7 @@ import { Command as CommandPrimitive } from 'cmdk'
 import { Search } from 'lucide-react'
 import type * as React from 'react'
 
+import { SearchInput, type SearchInputProps } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 
 const Command = ({
@@ -53,6 +54,14 @@ const CommandInput = ({
   </div>
 )
 CommandInput.displayName = 'CommandInput'
+
+/** The input as a bordered `SearchInput`, for a list that stands on the page rather than in a popover. */
+const CommandSearchInput = (props: SearchInputProps): React.ReactElement => (
+  <CommandPrimitive.Input asChild value={props.value}>
+    <SearchInput searchIcon {...props} />
+  </CommandPrimitive.Input>
+)
+CommandSearchInput.displayName = 'CommandSearchInput'
 
 const CommandList = ({
   className,
@@ -128,5 +137,6 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSearchInput,
   CommandSeparator,
 }

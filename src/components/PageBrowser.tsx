@@ -143,13 +143,8 @@ function PageBrowserSettledEmptyState({
         journalPagesHidden ? t('pageBrowser.noPagesOutsideJournal') : t('pageBrowser.noPages')
       }
       action={
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-3 mx-auto flex items-center gap-1"
-          onClick={() => openNewPageDialog()}
-        >
-          <Plus className="h-4 w-4" />
+        <Button variant="ghost" size="sm" onClick={() => openNewPageDialog()}>
+          <Plus />
           {t('pageBrowser.createFirst')}
         </Button>
       }
@@ -792,7 +787,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
                     onLoadMore={loadMore}
                     className="page-browser-load-more mt-2"
                     label={t('pageBrowser.loadMore')}
-                    loadingLabel={t('pageBrowser.loading')}
                     loadedCount={pages.length}
                     totalCount={displayTotalCount}
                   />

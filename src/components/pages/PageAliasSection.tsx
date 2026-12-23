@@ -71,7 +71,8 @@ export function PageAliasSection({
           <Input
             ref={inputRef}
             type="text"
-            className="w-24 sm:w-32 coarse:w-full h-7 text-xs"
+            size="sm"
+            className="w-24 sm:w-32 coarse:w-full"
             placeholder={t('pageHeader.newAliasPlaceholder')}
             value={aliasInput}
             onChange={(e) => onAliasInputChange(e.target.value)}
