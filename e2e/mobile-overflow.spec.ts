@@ -321,8 +321,7 @@ for (const profile of PROFILES) {
       const pairBtn = page.locator('.device-pair-btn')
       await expect(pairBtn).toBeVisible()
 
-      // Drive the joiner path; the mock reveals the pinned peer after a couple
-      // of `list_peer_refs` polls (PAIRING_PEER_POLL_INTERVAL_MS = 2000).
+      // Drive the joiner path; the mock answers two seconds after *Pair*.
       await pairBtn.click()
       const sheet = activeSheet(page)
       await sheet.getByRole('button', { name: /have a code from the other device/i }).click()

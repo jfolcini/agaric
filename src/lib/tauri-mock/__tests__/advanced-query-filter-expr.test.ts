@@ -70,7 +70,6 @@ function rowWithPriority(rowId: string, priority: string | null): PageMetaRow {
     inboundLinkCount: 0,
     childBlockCount: 0,
     hasOutboundLink: false,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   }
 }
 

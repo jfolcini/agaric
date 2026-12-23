@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Split from the PageBrowser.test.tsx monolith. Concern: the
-// namespaced pages tree view.
+// pages in folders.
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -69,6 +69,8 @@ beforeEach(() => {
   // round-trip values through sessionStorage; isolate each test.
   sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
+  localStorage.removeItem('agaric:pages-folded:SPACE_TEST')
+  localStorage.removeItem('agaric:pages-folded:SPACE_OTHER')
   // Compound-filter chips now live in a module-global per-space store that
   // persists to localStorage; reset both the in-memory slice and the
   // persisted key so chips added in one test don't leak into the next.
@@ -119,8 +121,6 @@ describe('PageBrowser', () => {
 
       expect(await screen.findByText('First page')).toBeInTheDocument()
       expect(screen.getByText('Second page')).toBeInTheDocument()
-      // Should use flat list items (row role inside grid; tree-page
-      // wrappers are absent when no namespaces exist).
       const grid = screen.getByRole('grid')
       const listItems = within(grid)
         .getAllByRole('row')
@@ -262,12 +262,7 @@ describe('PageBrowser', () => {
       // Children should be visible initially
       expect(await screen.findByText('project-a')).toBeInTheDocument()
 
-      // Find the chevron toggle button (sibling of the name button)
-      const workName = screen.getByText('work')
-      const headerRow = workName.closest('.group') as HTMLElement
-      const buttons = within(headerRow).getAllByRole('button')
-      // First button is the chevron toggle
-      const chevronBtn = buttons[0] as HTMLElement
+      const chevronBtn = screen.getByRole('button', { name: 'Pages in work' })
       await user.click(chevronBtn)
 
       // Children should be hidden
@@ -281,7 +276,117 @@ describe('PageBrowser', () => {
       expect(screen.getByText('project-a')).toBeInTheDocument()
     })
 
-    it('tree leaf items have a delete button that triggers confirmation dialog', async () => {
+    it('remembers which folders are folded, per space', async () => {
+      const user = userEvent.setup()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([
+            makePage({ id: 'P1', content: 'work/project-a' }),
+            makePage({ id: 'P2', content: 'home/garden' }),
+          ]),
+      })
+      const { unmount } = render(<PageBrowser />)
+      await user.click(await screen.findByRole('button', { name: 'work' }))
+      expect(screen.queryByText('project-a')).not.toBeInTheDocument()
+      unmount()
+
+      const second = render(<PageBrowser />)
+      expect(await screen.findByText('garden')).toBeInTheDocument()
+      expect(screen.queryByText('project-a')).not.toBeInTheDocument()
+      second.unmount()
+
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
+      render(<PageBrowser />)
+      expect(await screen.findByText('project-a')).toBeInTheDocument()
+
+      // A switch with the list open: the fold is the new space's.
+      act(() => {
+        useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+      })
+      await waitFor(() => expect(screen.queryByText('project-a')).not.toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: 'work' }))
+      expect(screen.getByText('project-a')).toBeInTheDocument()
+      act(() => {
+        useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
+      })
+      await user.click(await screen.findByRole('button', { name: 'home' }))
+      act(() => {
+        useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+      })
+      expect(await screen.findByText('garden')).toBeInTheDocument()
+    })
+
+    it('reads no page index for a list with no folder in it', async () => {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([
+            makePage({ id: 'P1', content: 'one' }),
+            makePage({ id: 'P2', content: 'two' }),
+          ]),
+      })
+      render(<PageBrowser />)
+      await screen.findByText('two')
+      expect(mockedInvoke).not.toHaveBeenCalledWith('list_all_pages_in_space', expect.anything())
+    })
+
+    it('says how many pages a folder holds, over the whole space and not the pages listed', async () => {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () => pageList([makePage({ id: 'P1', content: 'work/a' })]),
+        list_all_pages_in_space: () =>
+          ['work', 'work/a', 'work/b', 'work/deep/c', 'workshop'].map((content, i) =>
+            makePage({ id: `P${i + 1}`, content }),
+          ),
+      })
+      render(<PageBrowser />)
+      expect(await screen.findByRole('button', { name: /^work\s*3 pages$/ })).toBeInTheDocument()
+    })
+
+    it('Enter on a folder folds it, and on a page in it opens the page', async () => {
+      const onPageSelect = vi.fn()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([makePage({ id: 'P1', content: 'work/project-a' })]),
+      })
+      render(<PageBrowser onPageSelect={onPageSelect} />)
+      await screen.findByText('project-a')
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      expect(screen.queryByText('project-a')).not.toBeInTheDocument()
+      expect(onPageSelect).not.toHaveBeenCalled()
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      fireEvent.keyDown(document, { key: 'ArrowDown' })
+      fireEvent.keyDown(document, { key: 'Enter' })
+      expect(onPageSelect.mock.calls).toEqual([['P1', 'work/project-a']])
+    })
+
+    it('a search opens a folded folder on its matches, and folds nothing', async () => {
+      const user = userEvent.setup()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([
+            makePage({ id: 'P1', content: 'work/project-a' }),
+            makePage({ id: 'P2', content: 'work/other' }),
+          ]),
+      })
+      render(<PageBrowser />)
+      const folder = await screen.findByRole('button', { name: 'work' })
+      await user.click(folder)
+      expect(screen.queryByText('project-a')).not.toBeInTheDocument()
+
+      await user.type(screen.getByPlaceholderText('Search pages...'), 'project')
+      const grid = screen.getByRole('grid')
+      expect(within(grid).getByText('project', { selector: 'mark' })).toBeInTheDocument()
+      expect(within(grid).getByRole('button', { name: 'work' })).toBeDisabled()
+      fireEvent.keyDown(document, { key: 'Enter' })
+      await user.clear(screen.getByPlaceholderText('Search pages...'))
+      expect(within(grid).getByRole('button', { name: 'work' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+    })
+
+    it('ticks, bookmarks and deletes a page in a folder from its row', async () => {
       const user = userEvent.setup()
       stubPageRowInvoke(mockedInvoke, {
         list_pages_with_metadata: () =>
@@ -290,38 +395,15 @@ describe('PageBrowser', () => {
             makePage({ id: 'P2', content: 'work/project-b' }),
           ]),
       })
-
       render(<PageBrowser />)
+      const row = (await screen.findByText('project-a')).closest('[role="row"]') as HTMLElement
+      expect(within(row).getByRole('button', { name: /bookmark page/i })).toBeInTheDocument()
+      await user.click(within(row).getByRole('checkbox'))
+      expect(within(row).getByRole('checkbox')).toBeChecked()
 
-      await screen.findByText('project-a')
-
-      // Find the delete button for project-a via aria-label
-      const deleteBtn = screen.getByRole('button', { name: 'Delete work/project-a' })
-      expect(deleteBtn).toBeInTheDocument()
-
-      await user.click(deleteBtn)
-
-      // Confirmation dialog should appear
-      expect(await screen.findByText(/^Move “.+” to the Trash\?$/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument()
-    })
-
-    it('tree leaf items render with a file icon', async () => {
-      stubPageRowInvoke(mockedInvoke, {
-        list_pages_with_metadata: () =>
-          pageList([makePage({ id: 'P1', content: 'work/project-a' })]),
-      })
-
-      render(<PageBrowser />)
-
-      await screen.findByText('project-a')
-
-      // The leaf item should contain an SVG icon (FileText from lucide-react)
-      const leafButton = screen.getByText('project-a').closest('button') as HTMLElement
-      const svg = leafButton.querySelector('svg')
-      expect(svg).toBeInTheDocument()
-      expect(svg?.classList.contains('h-4')).toBe(true)
-      expect(svg?.classList.contains('w-4')).toBe(true)
+      fireEvent.contextMenu(screen.getByText('project-a'))
+      await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+      expect(await screen.findByText('Move “work/project-a” to the Trash?')).toBeInTheDocument()
     })
   })
 })

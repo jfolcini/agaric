@@ -4,19 +4,24 @@
  * Lists the active space's saved queries, view pages that sync
  * (`src/lib/saved-views.ts`). Applying one parses its spec and hydrates the
  * builder store; saving stores the current query's (`serializeQuerySpec`);
- * rename retitles the view page, and delete moves it to the Trash.
+ * rename retitles the view page, and delete moves it to the Trash. *Copy as query
+ * block* copies a view as a `{{query …}}` line (`viewQueryBlock`).
  */
 
-import { Pencil } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import { Copy, Pencil } from 'lucide-react'
 import type React from 'react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { viewQueryBlock, type ViewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
+import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { renameSavedView, saveView } from '@/lib/saved-views'
@@ -36,6 +41,77 @@ export interface SavedViewsProps {
   spec: SavedQuerySpec
   /** Called once a view has loaded into the builder. */
   onLoad?: (() => void) | undefined
+}
+
+function notifyUnreadable(err: unknown, t: TFunction): void {
+  notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
+}
+
+/** The *Copy as query block* row, off with its reason for a view that fits in no block. */
+function CopyAsBlockItem({
+  view,
+  onDone,
+}: {
+  view: SavedQueryView
+  onDone: () => void
+}): React.ReactElement {
+  const { t, i18n } = useTranslation()
+  const labelId = useId()
+  const reasonId = useId()
+  // A view that cannot be read says so when pressed, as opening it does.
+  const read = useMemo((): { block: ViewQueryBlock | null } | { error: unknown } => {
+    try {
+      return { block: viewQueryBlock(view.spec) }
+    } catch (error) {
+      return { error }
+    }
+  }, [view.spec])
+  const fits = 'error' in read || read.block !== null
+
+  const handleCopy = async (): Promise<void> => {
+    if ('error' in read) {
+      onDone()
+      notifyUnreadable(read.error, t)
+      return
+    }
+    if (read.block === null) return
+    onDone()
+    const { line, leftOut } = read.block
+    try {
+      await writeText(line)
+      const parts = leftOut.map((part) => t(`advancedQuery.savedViews.part.${part}`))
+      notify.success(
+        parts.length === 0
+          ? t('advancedQuery.savedViews.copied')
+          : t('advancedQuery.savedViews.copiedPlain', {
+              parts: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
+            }),
+      )
+    } catch (err) {
+      logger.error('SavedViews', 'Failed to copy the view', { id: view.id }, err)
+      notify.error(t('advancedQuery.savedViews.copyFailed'))
+    }
+  }
+
+  return (
+    <PopoverMenuItem
+      className="aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
+      aria-labelledby={labelId}
+      aria-disabled={fits ? undefined : true}
+      aria-describedby={fits ? undefined : reasonId}
+      onClick={() => void handleCopy()}
+    >
+      <Copy aria-hidden="true" />
+      <span className="flex flex-col">
+        <span id={labelId}>{t('advancedQuery.savedViews.copyAsBlock')}</span>
+        {!fits && (
+          <span id={reasonId} className="text-xs">
+            {t('advancedQuery.savedViews.copyUnfit')}
+          </span>
+        )}
+      </span>
+    </PopoverMenuItem>
+  )
 }
 
 export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.ReactElement {
@@ -63,7 +139,7 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
       loadView(spaceKey, parseQuerySpec(view.spec))
       onLoad?.()
     } catch (err) {
-      notify.error(err instanceof Error ? err : t('advancedQuery.savedViews.loadError'))
+      notifyUnreadable(err, t)
     }
   }
 
@@ -116,15 +192,18 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
         onDelete={handleDelete}
         onSaveCurrentView={handleSave}
         renderViewActions={(view, close) => (
-          <PopoverMenuItem
-            onClick={() => {
-              close()
-              setRenameTarget(view)
-            }}
-          >
-            <Pencil aria-hidden="true" />
-            {t('advancedQuery.savedViews.rename')}
-          </PopoverMenuItem>
+          <>
+            <PopoverMenuItem
+              onClick={() => {
+                close()
+                setRenameTarget(view)
+              }}
+            >
+              <Pencil aria-hidden="true" />
+              {t('advancedQuery.savedViews.rename')}
+            </PopoverMenuItem>
+            <CopyAsBlockItem view={view} onDone={close} />
+          </>
         )}
       />
       <RenameDialog

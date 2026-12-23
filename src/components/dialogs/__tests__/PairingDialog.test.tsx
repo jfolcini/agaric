@@ -217,7 +217,7 @@ async function selectJoinerRole(user: ReturnType<typeof userEvent.setup>) {
 // Deliberately does NOT use `vi.runAllTimersAsync()` for these flushes
 // (unlike the single initial flush in e.g. the host countdown test): by the
 // second/third flush a repeating `setInterval` (the host countdown, then the
-// joiner's poll + wait countdown) is already active and never clears itself
+// joiner's wait countdown) is already active and never clears itself
 // within the flush, so `runAllTimersAsync` — which exhausts the timer queue
 // until it's empty — spins until Vitest's "10000 timers" infinite-loop guard
 // aborts it. `flushMicrotasks` only drains the native Promise microtask queue
@@ -233,7 +233,7 @@ async function flushMicrotasks() {
 }
 
 // Reaches the joiner's waiting state via `fireEvent` under FAKE timers, for
-// tests that go on to advance the poll/countdown intervals. This is NOT
+// tests that go on to advance the countdown interval. This is NOT
 // interchangeable with `enterWaitingState` below: `setInterval` handles
 // created while real timers are active stay bound to the real clock even
 // after a later `vi.useFakeTimers()` call — advancing fake time then does
@@ -244,7 +244,7 @@ async function flushMicrotasks() {
 // `waitFor`/`findBy` under fake timers, per the house rule above the
 // paste-focus-unmount test) and `flushMicrotasks()` in place of the
 // `findBy*` queries `enterWaitingState` uses.
-async function enterWaitingStateFake() {
+async function pressPairFake() {
   // Flush the host-mount init promises (start_pairing + list_peer_refs)
   // fired by the dialog-open effect.
   await flushMicrotasks()
@@ -260,10 +260,41 @@ async function enterWaitingStateFake() {
   fireEvent.change(inputs[3] as HTMLElement, { target: { value: 'hotel' } })
 
   fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
-  // Flush confirmPairing + the poll's immediate enable-triggered fetch.
+  // Flush confirmPairing.
   await flushMicrotasks()
+}
 
+async function enterWaitingStateFake() {
+  await pressPairFake()
   expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
+}
+
+/** For the surrounding describe: the page is in Tauri, so the dialog subscribes to backend events. */
+function insideTauri() {
+  let hadTauriInternals = false
+  beforeEach(() => {
+    mockListen.mockResolvedValue(vi.fn())
+    hadTauriInternals = '__TAURI_INTERNALS__' in window
+    if (!hadTauriInternals) {
+      Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true })
+    }
+  })
+  afterEach(() => {
+    if (!hadTauriInternals) {
+      Reflect.deleteProperty(window, '__TAURI_INTERNALS__')
+    }
+  })
+}
+
+/** Deliver `payload` through the handler the dialog registered for `event`. */
+async function emitToDialog(event: string, payload: unknown) {
+  const call = mockListen.mock.calls.find((c) => c[0] === event)
+  const handler = call?.[1] as ((e: { payload: unknown }) => void) | undefined
+  expect(handler, `the dialog must subscribe to ${event}`).toBeTypeOf('function')
+  await act(async () => {
+    handler?.({ payload })
+    await Promise.resolve()
+  })
 }
 
 /** How many times `invoke` was called with a given Tauri command name. */
@@ -1276,60 +1307,14 @@ describe('PairingDialog', () => {
     expect(screen.getByText('peer-abc-123...')).toBeInTheDocument()
   })
 
-  // `executePair`'s `call` no longer fetches `list_peer_refs`
-  // inline (that used to be the immediate post-confirm refresh this test
-  // was written against). It now only calls `confirm_pairing`, then hands
-  // off to the background poll for the TOFU-pin signal — so a transient
-  // `list_peer_refs` failure DURING that poll must not surface as an error
-  // banner or abort the wait; `usePollingQuery` swallows it and retries on
-  // the next tick, with the TTL as the ultimate backstop (see the
-  // `#3469 waiting/success/failure/timeout` describe block for that path).
-  it('a transient listPeerRefs polling failure while waiting does not surface an error or leave the waiting state', async () => {
-    let listCallCount = 0
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'list_peer_refs') {
-        listCallCount++
-        // First two calls are the host-mount/joiner-switch refreshes; the
-        // third is the authoritative baseline snapshot taken the instant
-        // the proof is armed. All three failing is the worst case — the
-        // wait still starts, with an explicitly unknown baseline.
-        if (listCallCount <= 3) throw new Error('transient db error')
-        return []
-      }
-      if (cmd === 'confirm_pairing') return undefined
-      return undefined
-    })
-
-    vi.useFakeTimers()
-    try {
-      render(<PairingDialog open onOpenChange={vi.fn()} />)
-      await enterWaitingStateFake()
-
-      // `toBeGreaterThanOrEqual(3)` was vacuous: that condition is
-      // already true the instant the waiting state shows (per the comment on
-      // `listCallCount <= 3`), so it never forced a later poll tick to
-      // actually happen. Capture a baseline here and require the count to
-      // move PAST it, which does force the wait to span a poll tick.
-      const baselineListCallCount = listCallCount
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2000)
-      })
-      expect(listCallCount).toBeGreaterThan(baselineListCallCount)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   // -----------------------------------------------------------------------
   // The four resolution paths out of the waiting state: render/
-  // announce, success (peer appears in peer_refs), failure (responder
+  // announce, success (the backend's paired event), failure (responder
   // rejects the proof), and timeout (TTL elapses with neither signal).
   // -----------------------------------------------------------------------
   describe('#3469 waiting/success/failure/timeout', () => {
     // Reaches the waiting state with userEvent under REAL timers — safe for
-    // tests that don't need to control the poll/countdown intervals
+    // tests that don't need to control the countdown interval
     // afterward, since userEvent + fake timers can deadlock (house rule
     // above the paste-focus-unmount test).
     async function enterWaitingState(user: ReturnType<typeof userEvent.setup>) {
@@ -1491,245 +1476,6 @@ describe('PairingDialog', () => {
       })
     })
 
-    it('resolves to success when a new peer appears in peer_refs, closing the dialog and toasting success', async () => {
-      const onOpenChange = vi.fn()
-      const newPeer = {
-        peer_id: 'peer-new-999',
-        last_hash: null,
-        last_sent_hash: null,
-        streamed_at: null,
-        synced_at: null,
-        reset_count: 0,
-        last_reset_at: null,
-        cert_hash: null,
-        device_name: null,
-      }
-      let listCallCount = 0
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_peer_refs') {
-          listCallCount++
-          // Calls 1-4 are the host-mount refresh, the joiner-switch
-          // refresh, the confirm-time baseline snapshot, and the immediate
-          // poll fired the instant waiting begins — all still empty. The
-          // peer only appears once we advance to the next 2s poll tick
-          // below, so this test genuinely exercises the polling loop and
-          // not just the initial fetch.
-          if (listCallCount <= 4) return []
-          return [newPeer]
-        }
-        if (cmd === 'confirm_pairing') return undefined
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { container } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await enterWaitingStateFake()
-
-        // Advance one poll interval tick (PAIRING_PEER_POLL_INTERVAL_MS =
-        // 2000ms in the component). advanceTimersByTimeAsync awaits the
-        // poll's internal `await queryFn()` promise between fake-timer
-        // firings — the plain sync advanceTimersByTime used for the
-        // purely-synchronous countdown ticks elsewhere in this file would
-        // not wait for that promise to settle.
-        // Waiting was announced; from here on, success is the toast's alone.
-        vi.mocked(announce).mockClear()
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-
-        expect(onOpenChange).toHaveBeenCalledWith(false)
-        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-        // The toast is a live region; a second announcement would double it.
-        expect(vi.mocked(announce)).not.toHaveBeenCalled()
-        expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
-
-        // axe-core's internal engine relies on real timers/promises — it
-        // hangs indefinitely under fake timers (observed: 20s test
-        // timeout). Switch back before running it.
-        vi.useRealTimers()
-        const results = await axe(container)
-        expect(results).toHaveNoViolations()
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    // The success signal is "a peer id appeared that was
-    // NOT in the baseline snapshot". If that baseline is taken from the
-    // dialog's `peers` React state, it is empty whenever the peer load that
-    // fills it failed — and then every ALREADY-paired peer on the device
-    // looks brand new to the first successful poll, producing exactly the
-    // false "Device paired successfully" this issue exists to remove. The
-    // baseline must be authoritative as of the moment the proof was armed,
-    // and when it cannot be read it must fail CLOSED (adopt the first poll
-    // as the baseline) rather than claim someone else's peer as this
-    // attempt's outcome.
-    it('does not claim success from pre-existing peers when the confirm-time peer snapshot fails', async () => {
-      const onOpenChange = vi.fn()
-      const existingPeer = {
-        peer_id: 'peer-already-paired-1',
-        last_hash: null,
-        last_sent_hash: null,
-        streamed_at: null,
-        synced_at: null,
-        reset_count: 0,
-        last_reset_at: null,
-        cert_hash: null,
-        device_name: null,
-      }
-      let listCallCount = 0
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_peer_refs') {
-          listCallCount++
-          // Every read up to and including the confirm-time baseline
-          // snapshot fails transiently, so the dialog reaches the waiting
-          // state with NO trustworthy knowledge of which peers it already
-          // had. From then on the reads recover and report the device's
-          // pre-existing peer.
-          if (listCallCount <= 3) throw new Error('transient db error')
-          return [existingPeer]
-        }
-        if (cmd === 'confirm_pairing') return undefined
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await enterWaitingStateFake()
-
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-
-        expect(toast.success).not.toHaveBeenCalledWith('Device paired successfully')
-        expect(onOpenChange).not.toHaveBeenCalledWith(false)
-        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    // #3469 (review) — `DeviceManagement` mounts `<PairingDialog>`
-    // unconditionally, so every piece of its state survives each
-    // open/close cycle, and `usePollingQuery`'s `enabled`-flip effect calls
-    // `setLoading(false)` but never `setData(null)`. Unpair-then-repair
-    // — the routine sync-troubleshooting path — walks straight into the gap
-    // between those two facts: at the instant the second wait begins, the
-    // poll still holds the FIRST attempt's peer list, while the fresh
-    // confirm-time baseline is correctly empty again because that peer was
-    // just deleted. Judged against each other, the old peer reads as "one
-    // that appeared after this attempt started" — instant false success,
-    // dialog closed, and the device the user just unpaired resurrected into
-    // the sidebar/StatusPanel. The baseline is not at fault; what was
-    // missing is that a poll result must be scoped to the wait it is being
-    // judged against, which is what the wait id stamped on it provides.
-    it('does not claim success from a previous attempt poll result when one mounted dialog pairs, unpairs, then pairs again', async () => {
-      const onOpenChange = vi.fn()
-      const pairedPeer = {
-        peer_id: 'peer-first-attempt-1',
-        last_hash: null,
-        last_sent_hash: null,
-        streamed_at: null,
-        synced_at: null,
-        reset_count: 0,
-        last_reset_at: null,
-        cert_hash: null,
-        device_name: null,
-      }
-      // Authoritative peer table: `list_peer_refs` reads it and
-      // `delete_peer_ref` empties it, so the second attempt's confirm-time
-      // baseline is genuinely empty exactly as it is after a real unpair.
-      let peerRows: (typeof pairedPeer)[] = []
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') return peerRows
-        if (cmd === 'confirm_pairing') return undefined
-        if (cmd === 'delete_peer_ref') {
-          peerRows = []
-          return undefined
-        }
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-
-        // 1. Pair for real. The resolving poll leaves the hook holding
-        //    `[pairedPeer]`, which nothing ever clears.
-        await enterWaitingStateFake()
-        peerRows = [pairedPeer]
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-        expect(onOpenChange).toHaveBeenCalledWith(false)
-
-        // 2. The close/reopen the parent drives. Same mount throughout —
-        //    this is the whole point of the test, so assert the dialog came
-        //    back rather than assuming it did.
-        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-        rerender(<PairingDialog open onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-        expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
-
-        // 3. Unpair the device through the dialog's own list.
-        expect(screen.getByText('peer-first-a...')).toBeInTheDocument()
-        fireEvent.click(screen.getAllByRole('button', { name: /Unpair/i })[0] as HTMLElement)
-        fireEvent.click(screen.getByRole('button', { name: 'Unpair' }))
-        await flushMicrotasks()
-        expect(mockedInvoke).toHaveBeenCalledWith('delete_peer_ref', {
-          peerId: 'peer-first-attempt-1',
-        })
-        expect(screen.queryByText('peer-first-a...')).not.toBeInTheDocument()
-
-        // 4. Pair again on that same mount. Everything below must be
-        //    attributable to THIS attempt, so clear the first one's traces.
-        onOpenChange.mockClear()
-        vi.mocked(toast.success).mockClear()
-        mockSyncStoreState.setPeers.mockClear()
-
-        fireEvent.click(
-          screen.getByRole('button', { name: /Have a code from the other device\?/i }),
-        )
-        await flushMicrotasks()
-        const inputs = screen.getAllByRole('textbox')
-        fireEvent.change(inputs[0] as HTMLElement, { target: { value: 'echo' } })
-        fireEvent.change(inputs[1] as HTMLElement, { target: { value: 'foxtrot' } })
-        fireEvent.change(inputs[2] as HTMLElement, { target: { value: 'golf' } })
-        fireEvent.change(inputs[3] as HTMLElement, { target: { value: 'hotel' } })
-        fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
-        await flushMicrotasks()
-
-        // Nothing has been observed since this wait began, so it must still
-        // be running. Without the wait id this assertion is already lost
-        // here: the success effect resolves on the commit that flips into
-        // 'waiting', before this attempt's own first fetch has resolved.
-        expect(toast.success).not.toHaveBeenCalled()
-        expect(onOpenChange).not.toHaveBeenCalled()
-        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
-        // ...and the device just unpaired must not be pushed back into the
-        // shared store the sidebar/StatusPanel read from (#1076 mirror).
-        expect(mockSyncStoreState.setPeers).not.toHaveBeenCalledWith(
-          expect.arrayContaining([expect.objectContaining({ peerId: 'peer-first-attempt-1' })]),
-        )
-
-        // Still waiting a full poll tick later: the empty result that does
-        // belong to this attempt reports nothing new, which is the truth.
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
-        expect(toast.success).not.toHaveBeenCalled()
-        expect(onOpenChange).not.toHaveBeenCalled()
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
     it('surfaces the proof-rejection failure with a retype path back to the entry form', async () => {
       mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'list_peer_refs') return []
@@ -1751,7 +1497,7 @@ describe('PairingDialog', () => {
           // event → `useSyncStore`) instead of a dedicated listener. The
           // mock store here is a plain object, not a real subscription,
           // so the component only observes this mutation on its NEXT
-          // render — force one via a poll/countdown tick.
+          // render — force one via a countdown tick.
           mockSyncStoreState.error = 'pairing passphrase proof required'
 
           await act(async () => {
@@ -1967,58 +1713,10 @@ describe('PairingDialog', () => {
       }
     })
 
-    // The issue's stated cause ("polling leaks on parent unmount")
-    // is misleading: `usePollingQuery` cleans up correctly on a genuine
-    // unmount. The real defect is that a parent-driven `open={false}` does
-    // NOT unmount this component — `if (!open) return null` sits after
-    // every hook, and `joinerPhase` is untouched by the close (only
-    // `handleCancel`, the success effect, and the open effect reset it) —
-    // so without gating the poll on `open` too, `list_peer_refs` keeps
-    // firing every `PAIRING_PEER_POLL_INTERVAL_MS` indefinitely on a
-    // closed dialog.
-    it('list_peer_refs polling stops once `open` flips to false, even though `joinerPhase` stays "waiting"', async () => {
-      let listCallCount = 0
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'list_peer_refs') {
-          listCallCount++
-          return []
-        }
-        if (cmd === 'confirm_pairing') return undefined
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { rerender } = render(<PairingDialog open onOpenChange={vi.fn()} />)
-        await enterWaitingStateFake()
-        // Sanity: polling is genuinely active before the close, so a flat
-        // "unchanged count" assertion below can't pass vacuously because
-        // nothing was ever polling in the first place.
-        expect(listCallCount).toBeGreaterThan(0)
-
-        // Parent-driven close WITHOUT unmounting — the documented
-        // "intentional escape hatch" (see `handleAttemptClose`'s comment
-        // in PairingDialog.tsx).
-        rerender(<PairingDialog open={false} onOpenChange={vi.fn()} />)
-        const countAtClose = listCallCount
-
-        // Advance well past one poll boundary
-        // (PAIRING_PEER_POLL_INTERVAL_MS = 2000ms).
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2500)
-        })
-
-        expect(listCallCount).toBe(countAtClose)
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    // The poll is only half of #3496. The wait countdown runs on the same
-    // `joinerPhase === 'waiting'` condition, and its timeout arm calls
-    // `announce(...)` — so an ungated countdown does not merely burn a
-    // timer, it speaks to a screen reader about a dialog that is no longer
-    // on screen, up to PAIRING_TIMEOUT_SECONDS after the user closed it.
+    // A parent-driven `open={false}` does not unmount this component and leaves
+    // `joinerPhase` at 'waiting', and the countdown's timeout arm calls
+    // `announce(...)`: ungated, it would speak to a screen reader about a dialog
+    // that is no longer on screen, up to PAIRING_TIMEOUT_SECONDS later (#3496).
     it('the wait countdown stops on a parent-driven close, so no timeout is announced to a closed dialog', async () => {
       mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'list_peer_refs') return []
@@ -2065,170 +1763,6 @@ describe('PairingDialog', () => {
   // done before it landed (#3620.3).
   // -----------------------------------------------------------------------
   describe('#3615/#3620 cancel only what you armed', () => {
-    const newPeer = {
-      peer_id: 'peer-new-999',
-      last_hash: null,
-      last_sent_hash: null,
-      streamed_at: null,
-      synced_at: null,
-      reset_count: 0,
-      last_reset_at: null,
-      cert_hash: null,
-      device_name: null,
-    }
-
-    // -------------------------------------------------------------------
-    // A SYMMETRIC pair. The joiner arm has held since #3610 (its
-    // poll-success effect disarms the ref); the host arm is the gap: the
-    // host had no success detection at all, so a completed pair left the
-    // ref armed and closing the dialog fired a `cancel_pairing` that owned
-    // nothing — racing whatever arms the marker next. Fixing only one arm
-    // of a symmetric pair is what created this bug; both are asserted.
-    // -------------------------------------------------------------------
-    // The row a joiner waits on is either new or one it already lists without
-    // a key (an interrupted pair): both are a pin.
-    it.each([
-      ['a new device', []],
-      ['a listed device with no key', [{ ...newPeer, endpoint_id: null }]],
-    ])(
-      'joiner: a completed pair with %s disarms the marker, so closing afterwards fires no cancel_pairing (#3615)',
-      async (_which, listedBefore) => {
-        const onOpenChange = vi.fn()
-        let peerRows: (typeof newPeer)[] = listedBefore
-        const pinned = { ...newPeer, endpoint_id: 'the-key-it-answered-with' }
-        mockedInvoke.mockImplementation(async (cmd: string) => {
-          if (cmd === 'start_pairing') return mockPairingInfo
-          if (cmd === 'list_peer_refs') return peerRows
-          return undefined
-        })
-
-        vi.useFakeTimers()
-        try {
-          const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-          await enterWaitingStateFake()
-
-          // The pair completes: the peer this device was waiting for is
-          // pinned and shows up in `list_peer_refs`.
-          peerRows = [pinned]
-          await act(async () => {
-            await vi.advanceTimersByTimeAsync(2000)
-          })
-          expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-
-          // One cancel so far: the host session torn down by the role switch.
-          const cancelsAfterPair = countInvokes('cancel_pairing')
-          expect(cancelsAfterPair).toBe(1)
-
-          rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
-          await flushMicrotasks()
-
-          // The marker did its job and is no longer this device's to tear
-          // down — the close must not fire a cancel that owns nothing.
-          expect(countInvokes('cancel_pairing')).toBe(cancelsAfterPair)
-        } finally {
-          vi.useRealTimers()
-        }
-      },
-    )
-
-    it('host: a completed pair disarms the marker, so closing afterwards fires no cancel_pairing (#3615)', async () => {
-      const onOpenChange = vi.fn()
-      let peerRows: (typeof newPeer)[] = []
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') return peerRows
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-        expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
-        expect(countInvokes('cancel_pairing')).toBe(0)
-
-        // The pair completes: the joiner's proof matched, this device
-        // pinned the peer, and it shows up in `list_peer_refs` — the same
-        // and only observable evidence the joiner resolves its wait on.
-        peerRows = [newPeer]
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-        expect(vi.mocked(announce)).not.toHaveBeenCalled()
-        expect(onOpenChange).toHaveBeenCalledWith(false)
-
-        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-
-        expect(countInvokes('cancel_pairing')).toBe(0)
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    // A device still listed here whose own side dropped the pairing: the list
-    // marks it, the user pairs again, and the session that revives the pair
-    // clears the mark. The row's id and pin never change.
-    const listedPeer = { ...newPeer, peer_id: 'peer-listed-1', endpoint_id: 'key-1' }
-
-    it('host: pairing again with a listed device that had unpaired this one reports success', async () => {
-      const onOpenChange = vi.fn()
-      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: 1_700_000_000_000 as number | null }]
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') return peerRows
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-        expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
-
-        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null }]
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-        expect(onOpenChange).toHaveBeenCalledWith(false)
-
-        // The peer was pinned already, so no bind consumed this device's
-        // window: the close still tears it down.
-        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-        expect(countInvokes('cancel_pairing')).toBe(1)
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    it('host: a listed device syncing in the background is not a pairing', async () => {
-      const onOpenChange = vi.fn()
-      let peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 1 }]
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') return peerRows
-        return undefined
-      })
-
-      vi.useFakeTimers()
-      try {
-        render(<PairingDialog open onOpenChange={onOpenChange} />)
-        await flushMicrotasks()
-
-        peerRows = [{ ...listedPeer, unpaired_by_peer_at_ms: null, synced_at: 2 }]
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(2000)
-        })
-        expect(toast.success).not.toHaveBeenCalled()
-        expect(onOpenChange).not.toHaveBeenCalled()
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
     // -------------------------------------------------------------------
     // The host's QR screen is a live pairing window, exactly as
     // the joiner's wait is. Since #3610 an Esc/backdrop close genuinely
@@ -2370,76 +1904,19 @@ describe('PairingDialog', () => {
         expect(countInvokes('cancel_pairing')).toBe(2)
       })
     })
-
-    // -------------------------------------------------------------------
-    // The host's arm and the host's baseline do NOT land
-    // together: `start_pairing` and the peer read race inside `initHost`'s
-    // `Promise.all`, and it is `start_pairing` resolving that sets
-    // `pairingInfo` and so arms the poll. If the poll may arm inside that
-    // window it runs with the PREVIOUS attempt's baseline (or, on first
-    // open, the initial empty set) under a wait id that still matches, and
-    // its very first result — the device's existing peers — reads as a
-    // brand-new pin. That is #3469's false success arriving on the host
-    // path, and it also disarms `backendArmedRef`, orphaning the real
-    // pairing window it was still holding.
-    //
-    // Both guards are asserted separately, because either one alone hides
-    // the other's absence: `!loading` stops the poll arming at all (the
-    // invoke-count assertion), and clearing the baseline to UNKNOWN makes
-    // any poll that does slip through fail closed (the toast assertion).
-    // -------------------------------------------------------------------
-    it('host: a slow init peer read cannot make an already-paired peer look like a fresh pair (#3615)', async () => {
-      const onOpenChange = vi.fn()
-      const existing = { ...newPeer, peer_id: 'peer-already-paired-000' }
-      let listCalls = 0
-      let resolveInitList: () => void = () => {}
-      mockedInvoke.mockImplementation(async (cmd: string) => {
-        if (cmd === 'start_pairing') return mockPairingInfo
-        if (cmd === 'list_peer_refs') {
-          listCalls += 1
-          if (listCalls === 1) {
-            // The read that establishes the host's baseline hangs while
-            // `start_pairing` — its `Promise.all` partner — resolves at once.
-            return new Promise((resolve) => {
-              resolveInitList = () => resolve([existing])
-            })
-          }
-          return [existing]
-        }
-        return undefined
-      })
-
-      render(<PairingDialog open onOpenChange={onOpenChange} />)
-      await flushMicrotasks()
-
-      // The window is armed and `pairingInfo` is set, but the baseline is
-      // still in flight — the poll must not have armed against it.
-      expect(countInvokes('list_peer_refs')).toBe(1)
-      // ...and nothing has paired, so the dialog must not claim otherwise.
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(onOpenChange).not.toHaveBeenCalledWith(false)
-
-      // Once the baseline lands the poll arms normally, and the peer that
-      // was in that baseline is still not a fresh pair.
-      resolveInitList()
-      await flushMicrotasks()
-      expect(screen.getByText('alpha bravo charlie delta')).toBeInTheDocument()
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    })
   })
 
   // -----------------------------------------------------------------------
-  // A re-pair: this device already holds a row for the other device, left
-  // unpinned (`endpoint_id: null`) by an earlier half-finished attempt.
-  // Completing the pair pins that row instead of adding one, so "a new peer
-  // id" never happens and the dialog used to wait out its whole TTL. Both
-  // roles judge the pair the same way, so both are asserted, and so is the
-  // other arm: a row pinned before the wait is no fresh pair.
+  // The backend's word that this device's window completed its pairing is the
+  // only thing the dialog calls a pairing, in either role. The rows cannot say
+  // it: pairing again with a healthy device leaves its row as it was, and a
+  // listed device can get its key while another one is being paired.
   // -----------------------------------------------------------------------
-  describe('re-pair: an unpinned row getting its key completes the pair', () => {
-    const halfPaired = {
-      peer_id: 'peer-half-paired',
+  describe('the paired event', () => {
+    insideTauri()
+
+    const listed = {
+      peer_id: 'peer-listed-1',
       last_hash: null,
       last_sent_hash: null,
       streamed_at: null,
@@ -2448,85 +1925,129 @@ describe('PairingDialog', () => {
       last_reset_at: null,
       cert_hash: null,
       device_name: null,
-      endpoint_id: null as string | null,
+      endpoint_id: 'the-key-it-answered-with' as string | null,
+      unpaired_by_peer_at_ms: null,
     }
-    const pinned = { ...halfPaired, endpoint_id: 'a'.repeat(64) }
-    const pinnedBefore = {
-      ...halfPaired,
-      peer_id: 'peer-pinned-before',
-      endpoint_id: 'b'.repeat(64),
-    }
+    const paired = { type: 'paired', remote_device_id: listed.peer_id }
 
-    // `enterWaitingStateFake` without its closing check: a false success fires
-    // on the poll's first fetch, and must surface in the test's own assertion.
     async function armWindow(role: 'host' | 'joiner') {
-      await flushMicrotasks()
-      if (role === 'host') return
-      fireEvent.click(screen.getByRole('button', { name: /Have a code from the other device\?/i }))
-      await flushMicrotasks()
-      const inputs = screen.getAllByRole('textbox')
-      for (const [i, word] of ['echo', 'foxtrot', 'golf', 'hotel'].entries()) {
-        fireEvent.change(inputs[i] as HTMLElement, { target: { value: word } })
-      }
-      fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
-      await flushMicrotasks()
+      if (role === 'joiner') await enterWaitingStateFake()
+      else await flushMicrotasks()
+      vi.mocked(announce).mockClear()
     }
 
     it.each(['host', 'joiner'] as const)(
-      '%s: a row unpinned before the wait and pinned during it closes the dialog as paired',
+      '%s: pairing again with a listed, healthy device closes the dialog as paired',
       async (role) => {
         const onOpenChange = vi.fn()
-        let peerRows = [halfPaired]
-        mockedInvoke.mockImplementation(async (cmd: string) => {
-          if (cmd === 'start_pairing') return mockPairingInfo
-          if (cmd === 'list_peer_refs') return peerRows
-          return undefined
-        })
+        // The same row before, during and after: only its sync time could move.
+        mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [listed] })
+        const { container, rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
+        await armWindow(role)
+        const cancelsBefore = countInvokes('cancel_pairing')
 
-        vi.useFakeTimers()
-        try {
-          render(<PairingDialog open onOpenChange={onOpenChange} />)
-          await armWindow(role)
-          expect(toast.success).not.toHaveBeenCalled()
+        await emitToDialog('sync:paired', paired)
 
-          peerRows = [pinned]
-          await act(async () => {
-            await vi.advanceTimersByTimeAsync(2000)
-          })
+        expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+        expect(onOpenChange).toHaveBeenCalledWith(false)
+        // The toast is a live region; a second announcement would double it.
+        expect(vi.mocked(announce)).not.toHaveBeenCalled()
+        // The spent code and the wait are gone before the parent closes it.
+        expect(screen.queryByText('alpha bravo charlie delta')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
+        expect(await axe(container)).toHaveNoViolations()
 
-          expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
-          expect(onOpenChange).toHaveBeenCalledWith(false)
-        } finally {
-          vi.useRealTimers()
-        }
+        // The pairing consumed the marker, so the close clears nothing: a
+        // cancel here would race whatever arms the marker next (#3615).
+        rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
+        await flushMicrotasks()
+        expect(countInvokes('cancel_pairing')).toBe(cancelsBefore)
       },
     )
+
+    it('puts the device it paired with into the shared peer list', async () => {
+      let rows: (typeof listed)[] = []
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return rows
+        return AMBIENT_INVOKES[cmd]
+      })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await armWindow('host')
+
+      rows = [listed]
+      await emitToDialog('sync:paired', paired)
+      await flushMicrotasks()
+
+      expect(mockSyncStoreState.setPeers).toHaveBeenLastCalledWith([
+        expect.objectContaining({ peerId: listed.peer_id }),
+      ])
+    })
 
     it.each(['host', 'joiner'] as const)(
-      '%s: a row already pinned before the wait is not a fresh pair',
+      '%s: a listed device getting its key in the background is not this pairing',
       async (role) => {
         const onOpenChange = vi.fn()
+        let rows = [{ ...listed, endpoint_id: null as string | null }]
         mockedInvoke.mockImplementation(async (cmd: string) => {
           if (cmd === 'start_pairing') return mockPairingInfo
-          if (cmd === 'list_peer_refs') return [pinnedBefore]
-          return undefined
+          if (cmd === 'list_peer_refs') return rows
+          return AMBIENT_INVOKES[cmd]
         })
 
         vi.useFakeTimers()
         try {
           render(<PairingDialog open onOpenChange={onOpenChange} />)
           await armWindow(role)
+
+          rows = [listed]
           await act(async () => {
-            await vi.advanceTimersByTimeAsync(2000)
+            await vi.advanceTimersByTimeAsync(10_000)
           })
 
           expect(toast.success).not.toHaveBeenCalled()
-          expect(onOpenChange).not.toHaveBeenCalledWith(false)
+          expect(onOpenChange).not.toHaveBeenCalled()
         } finally {
           vi.useRealTimers()
         }
       },
     )
+
+    it("joiner: a pairing that completes before confirm_pairing's reply is not waited for", async () => {
+      let reply: () => void = () => {}
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') return mockPairingInfo
+        if (cmd === 'list_peer_refs') return [listed]
+        if (cmd === 'confirm_pairing') return new Promise<void>((resolve) => (reply = resolve))
+        return AMBIENT_INVOKES[cmd]
+      })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await pressPairFake()
+      vi.mocked(announce).mockClear()
+      expect(countInvokes('confirm_pairing')).toBe(1)
+
+      await emitToDialog('sync:paired', paired)
+      reply()
+      await flushMicrotasks()
+
+      expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+      expect(vi.mocked(announce)).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
+    })
+
+    it('says nothing for a pairing that completes after the dialog closed', async () => {
+      mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })
+      const onOpenChange = vi.fn()
+      const { rerender } = render(<PairingDialog open onOpenChange={onOpenChange} />)
+      await armWindow('host')
+      rerender(<PairingDialog open={false} onOpenChange={onOpenChange} />)
+      await flushMicrotasks()
+
+      await emitToDialog('sync:paired', paired)
+
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
   })
 
   // -----------------------------------------------------------------------
@@ -3395,35 +2916,13 @@ describe('PairingDialog', () => {
   // the bare key and redden here.
   // -----------------------------------------------------------------------
   describe('#3852 OS network-block banner', () => {
-    /** Deliver a payload through the registered `sync:network_blocked` handler. */
-    async function emitNetworkBlock(payload: unknown) {
-      const call = mockListen.mock.calls.find((c) => c[0] === 'sync:network_blocked')
-      const handler = call?.[1] as ((e: { payload: unknown }) => void) | undefined
-      expect(handler, 'the dialog must subscribe to sync:network_blocked').toBeTypeOf('function')
-      await act(async () => {
-        handler?.({ payload })
-        await Promise.resolve()
-      })
-    }
-
-    let hadTauriInternals = false
+    insideTauri()
 
     beforeEach(() => {
-      mockListen.mockResolvedValue(vi.fn())
-      hadTauriInternals = '__TAURI_INTERNALS__' in window
-      if (!hadTauriInternals) {
-        Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true })
-      }
       // `get_os_network_block_status` answers "not blocked" through
       // `AMBIENT_INVOKES`, so these event-driven tests keep asserting on the
       // event alone.
       mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [] })
-    })
-
-    afterEach(() => {
-      if (!hadTauriInternals) {
-        Reflect.deleteProperty(window, '__TAURI_INTERNALS__')
-      }
     })
 
     it('renders the translated catalog string, not the daemon’s key and not English prose', async () => {
@@ -3433,7 +2932,10 @@ describe('PairingDialog', () => {
         expect(mockListen).toHaveBeenCalledWith('sync:network_blocked', expect.any(Function))
       })
 
-      await emitNetworkBlock({ blocked: true, reason_key: 'pairing.osNetworkBlocked' })
+      await emitToDialog('sync:network_blocked', {
+        blocked: true,
+        reason_key: 'pairing.osNetworkBlocked',
+      })
 
       const banner = await screen.findByTestId('pairing-network-blocked')
       // t('pairing.osNetworkBlocked') — the catalog entry, verbatim.
@@ -3452,10 +2954,13 @@ describe('PairingDialog', () => {
         expect(mockListen).toHaveBeenCalledWith('sync:network_blocked', expect.any(Function))
       })
 
-      await emitNetworkBlock({ blocked: true, reason_key: 'pairing.osNetworkBlocked' })
+      await emitToDialog('sync:network_blocked', {
+        blocked: true,
+        reason_key: 'pairing.osNetworkBlocked',
+      })
       expect(await screen.findByTestId('pairing-network-blocked')).toBeInTheDocument()
 
-      await emitNetworkBlock({ blocked: false, reason_key: null })
+      await emitToDialog('sync:network_blocked', { blocked: false, reason_key: null })
       await waitFor(() => {
         expect(screen.queryByTestId('pairing-network-blocked')).not.toBeInTheDocument()
       })
@@ -3485,7 +2990,10 @@ describe('PairingDialog', () => {
       })
       await waitFor(() => expect(countInvokes('get_os_network_block_status')).toBe(1))
 
-      await emitNetworkBlock({ blocked: true, reason_key: 'pairing.osNetworkBlocked' })
+      await emitToDialog('sync:network_blocked', {
+        blocked: true,
+        reason_key: 'pairing.osNetworkBlocked',
+      })
       expect(await screen.findByTestId('pairing-network-blocked')).toBeInTheDocument()
 
       rerender(<PairingDialog open={false} onOpenChange={vi.fn()} />)
@@ -3544,7 +3052,7 @@ describe('PairingDialog', () => {
       await screen.findByText('Pair device')
       expect(await screen.findByTestId('pairing-network-blocked')).toBeInTheDocument()
 
-      await emitNetworkBlock({ blocked: false, reason_key: null })
+      await emitToDialog('sync:network_blocked', { blocked: false, reason_key: null })
       await waitFor(() => {
         expect(screen.queryByTestId('pairing-network-blocked')).not.toBeInTheDocument()
       })

@@ -201,6 +201,34 @@ async fn no_space_creates_take_sql_only_fallback() {
     );
 }
 
+/// App health warns that a change may not reach the other devices for each op
+/// counted here. A property of a block no doc holds is one. The property that
+/// makes a block a space is not: the space's doc gets it right after, and
+/// creating a space would raise the warning.
+#[tokio::test]
+async fn a_property_no_doc_gets_is_counted_but_not_a_new_spaces_flag() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    create_no_space_subtree(&pool, &state).await;
+
+    for (key, counted) in [("note", 1), ("is_space", 0)] {
+        let before = super::sql_only_fallback::count();
+        let set = OpPayload::SetProperty(SetPropertyPayload {
+            block_id: BlockId::from_trusted(PAGE_ID),
+            key: key.into(),
+            value_text: Some("true".into()),
+            value_num: None,
+            value_date: None,
+            value_ref: None,
+            value_bool: None,
+            prior: None,
+            value_list: None,
+        });
+        apply(&pool, &state, set).await;
+        assert_eq!(super::sql_only_fallback::count() - before, counted, "{key}");
+    }
+}
+
 // --------------------------------------------------------------------------
 // 2. SetProperty(space) hydrates the whole subtree into the space engine.
 // --------------------------------------------------------------------------
@@ -252,6 +280,51 @@ async fn set_property_space_hydrates_subtree() {
     assert_eq!(
         engine.children_ordered_block_ids(Some(CHILD_ID)).unwrap(),
         vec![GRAND_ID.to_string()]
+    );
+}
+
+/// A space's own block and its properties enter its own doc, which is how a
+/// peer that receives the doc learns there is a space.
+#[tokio::test]
+async fn a_spaces_own_block_enters_its_own_doc_with_its_properties() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text, value_bool) \
+         VALUES (?1, 'is_space', 'true', NULL), (?1, 'pinned', NULL, 1), \
+                (?1, 'shared', NULL, 0)",
+    )
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .expect("properties");
+
+    let mut tx = pool.begin().await.expect("begin");
+    crate::apply::loro_apply::hydrate_space_block_into_own_engine(
+        &mut tx,
+        &state,
+        DEVICE_ID,
+        &space(),
+    )
+    .await
+    .expect("hydrate");
+    tx.commit().await.expect("commit");
+
+    let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
+    let engine = guard.engine_mut();
+    let block = engine.read_block(SPACE_ID).expect("read").expect("in doc");
+    assert_eq!(
+        (block.block_type.as_str(), block.content.as_str()),
+        ("tag", "space")
+    );
+    assert_eq!(
+        ["is_space", "pinned", "shared"]
+            .map(|key| engine.read_property_typed(SPACE_ID, key).expect("read")),
+        [
+            Some(PropertyValue::Str("true".to_owned())),
+            Some(PropertyValue::Bool(true)),
+            Some(PropertyValue::Bool(false)),
+        ]
     );
 }
 
@@ -1119,6 +1192,39 @@ async fn the_undo_of_a_nested_page_s_move_finds_its_recorded_parent_7586() {
     assert_eq!(parent_in_s1.as_deref(), Some(NEST_Q), "in S1's doc too");
 }
 
+/// The page its placement names is not in the doc: SQL must not hang the page
+/// under a parent the doc does not show.
+#[tokio::test]
+async fn the_undo_of_a_nested_page_s_move_leaves_it_a_root_without_its_parent() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    q_holding_p_holding_c(&pool, &state).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE2_ID))).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_purge_block(NEST_Q)
+        .expect("the doc loses Q");
+
+    let mut conn = pool.acquire().await.expect("conn");
+    crate::apply::loro_apply::renest_pages_detached_by_space_move(
+        &mut conn,
+        &state,
+        DEVICE_ID,
+        &BlockId::from_trusted(NEST_P),
+        &space(),
+    )
+    .await
+    .expect("re-nest");
+    drop(conn);
+
+    assert_eq!(sql_row(&pool, NEST_P).await.0, None);
+}
+
 const TRASH_PAGE: &str = "01HZ0000000000000000KEPT5T";
 const KEPT: &str = "01HZ0000000000000000KEPT5B";
 
@@ -1184,9 +1290,6 @@ async fn carry_kept(
     .expect("carry")
 }
 
-/// A block written here under a page another device moved waits under a
-/// Trash page in the old doc; the carry puts it under the page in the new
-/// one and removes the Trash page it emptied.
 /// The user trashed the page: its block sits under a deleted page, where the
 /// op log put it, and is no text a purge left behind.
 #[tokio::test]
@@ -1212,6 +1315,9 @@ async fn a_block_on_a_page_the_user_trashed_is_not_kept_text_7586() {
     );
 }
 
+/// A block written here under a page another device moved waits under a
+/// Trash page in the old doc; the carry puts it under the page in the new
+/// one and removes the Trash page it emptied.
 #[tokio::test]
 async fn a_block_kept_from_a_purge_is_carried_to_the_doc_its_page_moved_to_7586() {
     use crate::apply::loro_apply::KeptBlock;
@@ -1239,8 +1345,19 @@ async fn a_block_kept_from_a_purge_is_carried_to_the_doc_its_page_moved_to_7586(
         engine
             .apply_move_block(KEPT, Some(TRASH_PAGE), 0)
             .expect("keep");
-        engine.apply_delete_block(TRASH_PAGE, "5").expect("delete");
     }
+    assert_eq!(
+        carry_kept(&pool, &state).await,
+        KeptBlock::NotKept,
+        "a peer moved it to a live page: that is no purge's doing"
+    );
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_delete_block(TRASH_PAGE, "5")
+        .expect("delete");
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, page_id, space_id, deleted_at) \
          VALUES (?1, 'page', 'page', ?1, ?2, 5)",
@@ -1426,6 +1543,17 @@ async fn hydration_seeds_the_pages_aliases_into_each_space_it_enters_5387() {
         Some(vec!["plans".to_owned(), "Roadmap".to_owned()]),
         "S2's doc is seeded with every alias the page holds"
     );
+
+    let remove = OpPayload::RemovePageAlias(agaric_store::op::RemovePageAliasPayload {
+        page_id: BlockId::from_trusted(PAGE_ID),
+        alias: "plans".into(),
+    });
+    apply(&pool, &state, remove).await;
+    assert_eq!(
+        doc_aliases(&state, &space2()),
+        Some(vec!["Roadmap".to_owned()]),
+        "a removed alias leaves the doc, or the next peer brings it back"
+    );
 }
 
 // --------------------------------------------------------------------------
@@ -1514,6 +1642,64 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
             .expect("children"),
         shown,
         "the engine holds that order"
+    );
+}
+
+/// The repair of one lost block of a page is no licence for its neighbours: a
+/// sibling a sync import deferred stays out of the doc, and siblings SQL ranks
+/// apart from the doc end in the doc's order.
+#[tokio::test]
+async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_does() {
+    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
+
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
+    for (rank, id) in (1_i64..).zip(RANKED) {
+        apply(&pool, &state, create_op(id, "content", Some(PAGE_ID), id)).await;
+        stamp(&pool, id, PAGE_ID, rank).await;
+    }
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    for lost in [RANKED[3], RANKED[4]] {
+        state
+            .registry
+            .for_space(&space(), DEVICE_ID)
+            .expect("s1")
+            .engine_mut()
+            .apply_purge_block(lost)
+            .expect("the engine loses it");
+    }
+    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
+        .bind(RANKED[4])
+        .execute(&pool)
+        .await
+        .expect("an import defers R5");
+    sqlx::query("UPDATE blocks SET position = 3 - position WHERE id IN (?, ?)")
+        .bind(RANKED[0])
+        .bind(RANKED[1])
+        .execute(&pool)
+        .await
+        .expect("SQL swaps R1 and R2");
+
+    let mut tx = pool.begin().await.expect("begin");
+    let missing = hydrate_engine_missing_blocks(&mut tx, &state, DEVICE_ID)
+        .await
+        .expect("repair");
+    tx.commit().await.expect("commit");
+
+    assert_eq!(missing, 1, "R4");
+    let in_doc = state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .children_ordered_block_ids(Some(PAGE_ID))
+        .expect("children");
+    assert_eq!(in_doc, RANKED[..4], "R4 is back and R5 is not");
+    assert_eq!(
+        sql_children(&pool, PAGE_ID).await[..4],
+        RANKED[..4],
+        "SQL shows the doc's order"
     );
 }
 
@@ -1762,6 +1948,51 @@ async fn a_page_moved_away_and_back_brings_no_deleted_attachment_back_5608() {
         doc_attachments(&state, &space()),
         Some(vec![(KEEP.to_owned(), false), (GONE.to_owned(), true)]),
         "back in S1, the attachment deleted in S2 is a tombstone, not live"
+    );
+}
+
+/// Neither op names its block, so each finds its doc through the attachment.
+#[tokio::test]
+async fn a_renamed_and_a_deleted_attachment_reach_the_doc() {
+    const RENAMED: &str = "01HZ0000000000000000005608";
+    const GONE: &str = "01HZ0000000000000000005609";
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    create_no_space_subtree(&pool, &state).await;
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    apply(&pool, &state, add_attachment_op(RENAMED)).await;
+    apply(&pool, &state, add_attachment_op(GONE)).await;
+
+    let rename = OpPayload::RenameAttachment(agaric_store::op::RenameAttachmentPayload {
+        attachment_id: BlockId::from_trusted(RENAMED),
+        old_filename: format!("{RENAMED}.png"),
+        new_filename: "plan.png".into(),
+    });
+    apply(&pool, &state, rename).await;
+    let delete = OpPayload::DeleteAttachment(agaric_store::op::DeleteAttachmentPayload {
+        attachment_id: BlockId::from_trusted(GONE),
+        fs_path: format!("attachments/{GONE}"),
+        filename: format!("{GONE}.png"),
+    });
+    apply(&pool, &state, delete).await;
+
+    let entries: Vec<(String, bool)> = state
+        .registry
+        .with_engine(&space(), DEVICE_ID, |engine| {
+            engine.read_attachments(CHILD_ID)
+        })
+        .expect("s1")
+        .expect("read")
+        .expect("the block has attachments")
+        .into_iter()
+        .map(|entry| (entry.fields.filename, entry.deleted_at.is_some()))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("plan.png".to_owned(), false),
+            (format!("{GONE}.png"), true)
+        ]
     );
 }
 

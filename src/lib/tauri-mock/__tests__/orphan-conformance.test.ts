@@ -77,7 +77,6 @@ function toMetaRow(row: FixtureRow): PageMetaRow {
     inboundLinkCount: row.inboundLinkCount,
     childBlockCount: 0,
     hasOutboundLink: row.hasOutboundLink,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   }
 }
 

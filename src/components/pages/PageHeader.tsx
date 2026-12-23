@@ -35,9 +35,7 @@ import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
-import { unwrap, validationCode } from '@/lib/app-error'
 import { saveBlob } from '@/lib/attachment-utils'
-import { commands } from '@/lib/bindings'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
@@ -48,16 +46,14 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
-import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
-import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
+import { renameFailureKey, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 export interface PageHeaderProps {
@@ -79,18 +75,6 @@ export interface PageHeaderProps {
   canvasView?: EditModeSwitchProps['canvas']
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
-}
-
-/**
- * The message for each refusal of a rename that is the user's to resolve: a
- * title clash, a tag name holding whitespace, a page
- * renamed across a tag's path and a tag whose page cannot follow.
- */
-const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
-  [ValidationCode.DuplicatePageTitle]: 'pageHeader.renameDuplicateTitle',
-  [ValidationCode.TagNameWhitespace]: 'tags.nameHasWhitespace',
-  [ValidationCode.ReservedTagPageTitle]: 'tags.pageTitleReserved',
-  [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
 }
 
 /** A title typed in the header, for the page and space it was typed in. */
@@ -527,36 +511,16 @@ export function PageHeader({
     if (typed === null) return
     unsavedTitleRef.current = null
     const newTitle = typed.text.trim()
-    const recorded = holdUndo(typed.pageId)
     try {
       if (!newTitle || newTitle === typed.savedTitle) return
-      // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
-      const resp = unwrap(await commands.editBlock(typed.pageId, newTitle, null))
-      const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
-      useUndoStore.getState().onNewAction(typed.pageId, resp.op_refs, coalesceKey)
-      // One fan-out to every store that holds a title copy (tabs +
-      // recents + resolve); see `@/stores/page-rename`.
-      renamePage(typed.pageId, newTitle, typed.spaceId)
-      // A second op ref is the tag or page renamed with it.
-      if (resp.op_refs.length > 1) {
-        void renameTagPagePartner(resp.block_type, typed.savedTitle, newTitle, typed.spaceId)
-      }
+      const done = await savePageTitle(typed.pageId, typed.savedTitle, newTitle, typed.spaceId)
       notify.success(t('pageHeader.pageRenamed'))
-      void renameNested({
-        blockType: resp.block_type,
-        from: typed.savedTitle,
-        to: newTitle,
-        spaceId: typed.spaceId,
-        undo: { pageId: typed.pageId, coalesceKey },
-      })
+      void renameNested(done)
     } catch (err) {
       logger.error('PageHeader', 'Failed to rename page', { pageId: typed.pageId }, err)
-      // The refusals that are the user's to resolve are named.
-      const code = validationCode(err)
-      notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
+      notify.error(t(renameFailureKey(err)))
     } finally {
       setDraft((shown) => (shown === typed ? null : shown))
-      recorded()
     }
   }, [t])
 

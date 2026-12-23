@@ -26,6 +26,19 @@ export function holdUndo(pageId: string | null): () => void {
   }
 }
 
+/** `holdUndo` over all the writes of one action: an undo between two of them would take back half. */
+export async function holdUndoWhile(
+  pageId: string | null,
+  writes: () => Promise<void>,
+): Promise<void> {
+  const recorded = holdUndo(pageId)
+  try {
+    await writes()
+  } finally {
+    recorded()
+  }
+}
+
 /** The holds an undo or redo of `pageId` pressed now waits for. */
 export function undoHolds(pageId: string): readonly Promise<void>[] {
   return [...(held.get(pageId) ?? [])]

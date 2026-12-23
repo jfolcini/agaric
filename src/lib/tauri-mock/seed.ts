@@ -122,8 +122,7 @@ export const SEED_ISSUE_STATUSES: readonly IssueStatus[] = [
 // `src/lib/bindings.ts` for the field shape). A peer row lands here
 // some time AFTER `confirm_pairing` (mimicking the real TOFU-pin, which
 // happens on the first authenticated connection and never inside the
-// confirm call itself), so the joiner's post-confirm `list_peer_refs` poll
-// has something to observe under the mock instead of a static `[]`.
+// confirm call itself), with the `sync:paired` event the joiner waits on.
 // See the scope note above `confirm_pairing` in `handlers/sync.ts` for why
 // a wrong-passphrase / proof-rejection failure is deliberately NOT modeled
 // here — there is no peer transport in this single-process mock for a
@@ -173,19 +172,12 @@ export const appSettings = new Map<string, string>()
 export const syncQuarantine = new Map<number, QuarantinedSlot>()
 let quarantineIdCounter = 0
 
-// The "how much longer until the pinned peer shows up"
-// counter that keeps `confirm_pairing` from materializing a peer
-// synchronously. Held here rather than as a module-local in
-// `handlers/sync.ts` for one reason: `seedBlocks()` below must be able to
-// reset it along with every other mock store, so a leftover pending reveal
-// from one test can't leak a phantom peer into the next.
-//
-// `readsRemaining > 0` means "a confirm is in flight; materialize the peer
-// once this many further `list_peer_refs` reads have happened". Counting
-// READS rather than using a `setTimeout` is deliberate: a real timer
-// desyncs from Playwright's `page.clock`, so a spec that installs the fake
-// clock could never observe the reveal.
-export const pairingPeerReveal = { readsRemaining: 0 }
+// The timer a `confirm_pairing` leaves running until the other device "answers".
+// Held here so `seedBlocks()` stops it: a leftover one would pin a phantom peer
+// into the next session.
+export const pendingPairing = {
+  timer: undefined as ReturnType<typeof setTimeout> | undefined,
+}
 
 // The MCP server's runtime on/off flag, so `get_mcp_status` reports the
 // last `mcp_set_enabled` call. Held here so `seedBlocks()` resets it.
@@ -515,11 +507,11 @@ export function seedBlocks(): void {
   attachmentBytes.clear()
   linkMetadata.clear()
   integrations.clear()
-  // `peerRefs` and its pending-reveal counter reset too, or a peer pinned by
+  // `peerRefs` and the pending pairing reset too, or a peer pinned by
   // one seeded session would survive into the next one and every later
   // `list_peer_refs` would report a device this run never paired with.
   peerRefs.clear()
-  pairingPeerReveal.readsRemaining = 0
+  clearTimeout(pendingPairing.timer)
   mcpEnabled.on = false
   appSettings.clear()
   blockDrafts.clear()

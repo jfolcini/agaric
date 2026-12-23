@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { pageRow } from './domain'
+import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   expect,
@@ -83,7 +83,7 @@ test.describe('Trash: a deleted page’s tree, restored or purged (#5737) @pages
     await expectChain(page, CHAIN)
 
     await navigateToView(page, 'Pages')
-    await pageRow(page, 'Cascade page').getByRole('button', { name: 'Delete page' }).click()
+    await pickInPageMenu(page, 'Cascade page', 'Delete')
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

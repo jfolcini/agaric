@@ -7,11 +7,14 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
-import { parse } from '@/editor/markdown-serializer'
 import { useBlockStore } from '@/stores/blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
 
-/** Reopens the held block with its caret; null, changing nothing, when its text is not the held one. */
+/**
+ * Reopens the held block with its caret, at the end of the text when what held the caret is gone
+ * (leaving a block takes a property line or a second paragraph out of it). Null, changing nothing,
+ * when the block is gone.
+ */
 export type ReopenHeldCaret = () => Editor | null
 
 function storedText(blockId: string): string | undefined {
@@ -24,15 +27,19 @@ function storedText(blockId: string): string | undefined {
 }
 
 /**
- * A document but for its marks, which take no positions: the save moves a bold
- * run's trailing space out of the bold.
+ * Where position `pos` of `held` is in `now`; null when it is in what differs. A mark or a kind of
+ * block that changed before it counts, once the text changed too.
  */
-function unmarked(doc: PMNode): string {
-  const parts: string[] = []
-  doc.descendants((node, pos) => {
-    parts.push(node.text ?? `\n${pos} ${node.type.name} ${JSON.stringify(node.attrs)}\n`)
-  })
-  return parts.join('')
+function mapped(pos: number, held: PMNode, now: PMNode): number | null {
+  // Marks and the kind of block take no positions: the save moves a bold run's trailing space out
+  // of the bold, and a task's marker out of the text.
+  if (now.content.size === held.content.size && now.textContent === held.textContent) return pos
+  const start = held.content.findDiffStart(now.content)
+  const end = held.content.findDiffEnd(now.content)
+  if (start === null || end === null || pos <= start) return pos
+  // What the start matched, the end may have matched again.
+  const overlap = Math.max(0, start - Math.min(end.a, end.b))
+  return pos >= end.a + overlap ? pos + end.b - end.a : null
 }
 
 /** Null when no block's roving editor has the focus. */
@@ -42,14 +49,18 @@ export function holdCaret(): ReopenHeldCaret | null {
   if (!editor?.isFocused || !roving?.activeBlockId) return null
   const blockId = roving.activeBlockId
   const { from, to } = editor.state.selection
-  const held = unmarked(editor.state.doc)
+  const held = editor.state.doc
   return () => {
     const text = storedText(blockId)
     if (editor.isDestroyed || roving.activeBlockId !== null || text === undefined) return null
-    if (unmarked(editor.schema.nodeFromJSON(parse(text))) !== held) return null
     useBlockStore.getState().setFocused(blockId)
     roving.mount(blockId, text)
-    editor.commands.setTextSelection({ from, to })
+    const now = editor.state.doc
+    const start = mapped(from, held, now)
+    const end = mapped(to, held, now)
+    editor.commands.setTextSelection(
+      start === null || end === null ? now.content.size : { from: start, to: end },
+    )
     return editor
   }
 }

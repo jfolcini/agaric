@@ -9,7 +9,7 @@
  *  - Strips ASCII control characters (U+0000–U+001F, U+007F).
  *  - Trims leading/trailing whitespace.
  *  - Disallows empty names.
- *  - Caps length at MAX_RENAME_LENGTH (64) characters.
+ *  - Caps length at `maxLength`, MAX_RENAME_LENGTH (64) characters by default.
  * Errors are shown inline via aria-invalid + a `FieldError`.
  *
  * On a phone (`usePhoneLayout`) the dialog
@@ -29,6 +29,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 
 export const MAX_RENAME_LENGTH = 64
 
@@ -42,10 +43,13 @@ export function sanitizeRenameInput(raw: string): string {
 
 export type RenameValidationError = 'empty' | 'tooLong' | null
 
-export function validateRenameInput(raw: string): RenameValidationError {
+export function validateRenameInput(
+  raw: string,
+  maxLength: number | null = MAX_RENAME_LENGTH,
+): RenameValidationError {
   const cleaned = sanitizeRenameInput(raw)
   if (cleaned.length === 0) return 'empty'
-  if (cleaned.length > MAX_RENAME_LENGTH) return 'tooLong'
+  if (maxLength !== null && cleaned.length > maxLength) return 'tooLong'
   return null
 }
 
@@ -59,9 +63,11 @@ interface RenameDialogProps {
   placeholder?: string
   ariaLabel?: string
   className?: string
+  /** The longest name allowed; `null` for one of any length, as a page's title is. */
+  maxLength?: number | null
   /** A caller's own refusal of a cleaned name, shown like the built-in ones. */
   validate?: (name: string) => string | null
-  /** The dialog closed; a caller with no trigger puts focus back where it was. */
+  /** Where the focus goes when the dialog closes, if not back to what had it. */
   onCloseAutoFocus?: (event: Event) => void
 }
 
@@ -75,12 +81,14 @@ export function RenameDialog({
   placeholder,
   ariaLabel,
   className,
+  maxLength = MAX_RENAME_LENGTH,
   validate,
   onCloseAutoFocus,
 }: RenameDialogProps): React.ReactElement {
   const { t } = useTranslation()
   const [name, setName] = useState(currentName)
   const [touched, setTouched] = useState(false)
+  const returnFocus = useReturnFocus(open)
   const errorId = useId()
 
   // Reset when dialog opens with new name
@@ -92,7 +100,7 @@ export function RenameDialog({
     }
   }, [open, currentName])
 
-  const builtinError = validateRenameInput(name)
+  const builtinError = validateRenameInput(name, maxLength)
   const callerError = builtinError === null ? (validate?.(sanitizeRenameInput(name)) ?? null) : null
   const validationError = builtinError ?? callerError
   // Show inline error after the user has interacted with the input or
@@ -102,7 +110,7 @@ export function RenameDialog({
     builtinError === 'empty'
       ? t('rename.errorEmpty')
       : builtinError === 'tooLong'
-        ? t('rename.errorTooLong', { max: MAX_RENAME_LENGTH })
+        ? t('rename.errorTooLong', { max: maxLength })
         : callerError
 
   const handleSave = () => {
@@ -140,7 +148,7 @@ export function RenameDialog({
         aria-label={ariaLabel ?? t('device.deviceNameLabel')}
         aria-invalid={showError ? true : undefined}
         aria-describedby={showError ? errorId : undefined}
-        maxLength={MAX_RENAME_LENGTH * 2}
+        maxLength={maxLength === null ? undefined : maxLength * 2}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- rename dialog opens on demand; focus the name input on open so the user can edit/replace the name immediately
         autoFocus
       />
@@ -150,7 +158,7 @@ export function RenameDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content className={className} onCloseAutoFocus={onCloseAutoFocus}>
+      <Content className={className} onCloseAutoFocus={onCloseAutoFocus ?? returnFocus}>
         <Header>
           <Title>{title ?? t('rename.title')}</Title>
           <Description>{description ?? t('rename.deviceName')}</Description>

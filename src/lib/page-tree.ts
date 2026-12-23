@@ -102,3 +102,18 @@ export function buildPageTree(
 
   return root
 }
+
+/** How many of `pages` each folder holds, at any depth, by the folder's path. */
+export function countPagesByFolder(
+  pages: ReadonlyArray<{ content: string | null }>,
+): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>()
+  for (const { content } of pages) {
+    const title = content ?? ''
+    for (let slash = title.indexOf('/'); slash !== -1; slash = title.indexOf('/', slash + 1)) {
+      const path = title.slice(0, slash)
+      counts.set(path, (counts.get(path) ?? 0) + 1)
+    }
+  }
+  return counts
+}
