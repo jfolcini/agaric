@@ -1,3 +1,4 @@
+import { blockRow } from './domain'
 import { expect, test, waitForBoot } from './helpers'
 
 /**
@@ -77,37 +78,33 @@ test.describe('Task state changes in agenda @journal @editor', () => {
     await waitForBoot(page)
   })
 
-  test('clicking task checkbox cycles TODO to DOING', async ({ page }) => {
+  test('clicking task checkbox marks TODO as DONE', async ({ page }) => {
     // In daily view, the BlockTree renders blocks with task checkboxes.
     // BLOCK_DAILY_3 has todo_state = 'TODO', so it shows a task-checkbox-todo.
     const todoCheckbox = page.locator('[data-testid="task-checkbox-todo"]').first()
     await expect(todoCheckbox).toBeVisible({ timeout: 5000 })
 
-    // The parent button has aria-label "Task: TODO. Click to cycle."
-    const todoButton = page.locator('button[aria-label*="Task: TODO"]').first()
-    await expect(todoButton).toBeVisible()
+    const task = page
+      .locator('[data-testid="sortable-block"]')
+      .filter({ has: todoCheckbox })
+      .first()
+    const id = await task.getAttribute('data-block-id')
+    await task.getByRole('button', { name: 'Task: TODO. Click to complete.' }).click()
 
-    // Click the checkbox to cycle: TODO → DOING
-    await todoButton.click()
-
-    // After cycling, the checkbox should change to task-checkbox-doing
-    await expect(page.locator('[data-testid="task-checkbox-doing"]').first()).toBeVisible()
+    await expect(blockRow(page, id ?? '').getByTestId('task-checkbox-done')).toBeVisible()
   })
 
-  test('clicking task checkbox cycles DOING to DONE', async ({ page }) => {
+  test('clicking task checkbox marks DOING as DONE', async ({ page }) => {
     // BLOCK_DAILY_4 has todo_state = 'DOING'
     const doingButton = page.locator('button[aria-label*="Task: DOING"]').first()
     await expect(doingButton).toBeVisible({ timeout: 5000 })
 
-    // Click to cycle: DOING → DONE
     await doingButton.click()
 
     // Verify a new DONE checkbox appeared
     // (there's already one DONE block — BLOCK_DAILY_5 — so we check for at least 2)
     const doneCheckboxes = page.locator('[data-testid="task-checkbox-done"]')
-    await expect(doneCheckboxes.first()).toBeVisible()
-    const doneCount = await doneCheckboxes.count()
-    expect(doneCount).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => doneCheckboxes.count()).toBeGreaterThanOrEqual(2)
   })
 
   test('context menu Set as TODO sets task state on a plain block', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { stateMenu } from './domain'
 import { expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
@@ -20,7 +21,7 @@ test.describe('embedded task rows @editor', () => {
     await waitForBoot(page)
   })
 
-  test('ticking an embedded task marks it done on its own page', async ({ page }) => {
+  test('the checkbox of an embedded task sets the state on its own page', async ({ page }) => {
     await ipc(page, 'set_todo_state', { blockId: BLOCK_GS_3, state: 'DOING' })
     await ipc(page, 'set_priority', { blockId: BLOCK_GS_3, level: '1' })
     await ipc(page, 'edit_block', { blockId: BLOCK_QN_2, toText: `{{embed ((${BLOCK_GS_3}))}}` })
@@ -32,6 +33,11 @@ test.describe('embedded task rows @editor', () => {
 
     await row.getByTestId('task-marker').click()
     await expect(row.getByTestId('task-checkbox-done')).toBeVisible()
+    await row.getByTestId('task-marker').click()
+    await expect(row.getByTestId('task-checkbox-todo')).toBeVisible()
+    await row.getByTestId('task-marker').click({ button: 'right' })
+    await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).click()
+    await expect(row.getByTestId('task-checkbox-cancelled')).toBeVisible()
 
     await navigateToView(page, 'Pages')
     await page.locator('[data-page-item]').getByText('Getting Started', { exact: true }).click()
@@ -39,6 +45,6 @@ test.describe('embedded task rows @editor', () => {
     const source = page.locator('[data-testid="sortable-block"]').filter({
       has: page.locator(`[data-block-id="${BLOCK_GS_3}"]`),
     })
-    await expect(source.getByTestId('task-checkbox-done')).toBeVisible()
+    await expect(source.getByTestId('task-checkbox-cancelled')).toBeVisible()
   })
 })

@@ -447,7 +447,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Ninguna propiedad coincide con tu búsqueda',
   'propertiesView.taskCycleHelpLabel': 'Ayuda sobre el ciclo de tareas',
   'propertiesView.taskCycleHelpContent':
-    'Los estados de las tareas se alternan en un orden fijo: TODO → DOING → DONE → CANCELLED → ninguno. El orden coloca el estado final habitual (DONE) justo después de empezar el trabajo (DOING); CANCELLED es la vía de escape del final para abandonar sin completar.',
+    'Un clic en la casilla de una tarea la marca como DONE y reabre una que esté en DONE o CANCELLED. Haz clic derecho en la casilla, o mantenla pulsada en pantalla táctil, para elegir cualquier estado. Ctrl+Enter los recorre en un orden fijo: TODO → DOING → DONE → CANCELLED → ninguno. CANCELLED cierra una tarea sin completarla.',
   'properties.refPickerEmptyTitle': 'No se han encontrado páginas',
   'properties.refPickerEmptyDescription': 'Prueba con otro término de búsqueda.',
   'properties.createNewPageAction': 'Crear la página nueva "{{name}}"',
@@ -522,7 +522,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Columnas de los resultados',
   'filter.dimension.status.description':
     'Estado del flujo de la tarea — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Nivel de prioridad — de A (la más alta) a C',
+  'filter.dimension.priority.description': 'Nivel de prioridad — de 1 (la más alta) a 3',
   'filter.dimension.dueDate.description': 'Fecha de vencimiento estricta — vencida si ya ha pasado',
   'filter.dimension.scheduledDate.description':
     'Inicio programado flexible — no se considera vencida si ya ha pasado',
@@ -533,7 +533,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description':
     'Coincide con un par clave/valor de una propiedad personalizada',
 
-  'property.suggestedFrom': 'de #{{tag}}',
+  'property.suggestedFrom': 'De #{{tag}}',
   'tagProperties.title': 'Propiedades para bloques etiquetados',
   'tagProperties.description':
     'A los bloques con esta etiqueta se les ofrecen estas propiedades como filas vacías.',

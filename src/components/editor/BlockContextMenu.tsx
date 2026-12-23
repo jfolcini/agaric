@@ -22,6 +22,7 @@ import {
   CopyCheck,
   CopyPlus,
   ExternalLink,
+  FileOutput,
   Link2,
   ListTree,
   Merge,
@@ -192,7 +193,16 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
  */
 function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, moveArrangeGroupId } = ctx
-  const { onIndent, onDedent, onMoveUp, onMoveDown, onDuplicate, onMerge, onBatchMove } = actions
+  const {
+    onIndent,
+    onDedent,
+    onMoveUp,
+    onMoveDown,
+    onDuplicate,
+    onMerge,
+    onBatchMove,
+    onMoveToPage,
+  } = actions
   const disclosureLabel = t('contextMenu.moveArrange')
   const batchMove = (kind: SelectionMoveKind) =>
     onBatchMove && ((ids: string[]) => onBatchMove(ids, kind))
@@ -233,6 +243,15 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       icon: <MoveDown />,
       action: onMoveDown ? () => dispatch(onMoveDown, batchMove('down')) : undefined,
       shortcut: shortcutHint('moveBlockDown'),
+      indented: true,
+      disclosureId: moveArrangeGroupId,
+      disclosureLabel,
+    },
+    {
+      id: 'moveToPage',
+      label: t('contextMenu.moveToPage'),
+      icon: <FileOutput />,
+      action: onMoveToPage ? () => dispatch((id) => onMoveToPage([id]), onMoveToPage) : undefined,
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,

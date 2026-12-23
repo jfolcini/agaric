@@ -1453,6 +1453,15 @@ async fn try_reenqueue_apply_op(
             return Ok(ApplyOpSweepDisposition::SupersededByNewerOp { slot: slot.name() });
         }
     }
+    // A property op applies under the key its value lives under now, where a
+    // later write supersedes it as one under its own key does.
+    let (record, moved) = forwarded_property_op(read_pool, record).await?;
+    if let (true, Some(block_id), Some(slot)) =
+        (moved, record.block_id.as_deref(), WriteSlot::of(&record))
+        && slot_write_supersedes_op(read_pool, block_id, &record, &slot).await?
+    {
+        return Ok(ApplyOpSweepDisposition::SupersededByNewerOp { slot: slot.name() });
+    }
 
     // A replayed op comes back as one, so it keeps replay routing.
     let record = Arc::new(record);
@@ -1463,6 +1472,67 @@ async fn try_reenqueue_apply_op(
     };
     materializer.enqueue_foreground(task).await?;
     Ok(ApplyOpSweepDisposition::Enqueued)
+}
+
+/// `record` as it applies now, and whether that differs from what it logged.
+/// A `set_property` or `delete_property` parked across a rename or merge of
+/// its key would bring the old key back, and a select's value an option the
+/// rename took away: the key and the values follow the space's log since the
+/// op ([`crate::reverse::forward_property_key`]). The rename is not a gate:
+/// retiring the op would leave the engine without the value. Any other op, and
+/// a payload that does not parse, comes back as it is.
+async fn forwarded_property_op(
+    read_pool: &SqlitePool,
+    mut record: agaric_store::op_log::OpRecord,
+) -> Result<(agaric_store::op_log::OpRecord, bool), AppError> {
+    use agaric_store::op::{DeletePropertyPayload, PropertyList, SetPropertyPayload};
+    let after = (record.created_at, record.seq, record.device_id.as_str());
+    let forwarded = match record.op_type.as_str() {
+        "set_property" => {
+            let Ok(mut p) = serde_json::from_str::<SetPropertyPayload>(&record.payload) else {
+                return Ok((record, false));
+            };
+            let logged = p.clone();
+            let block_id = p.block_id.clone();
+            let list_items = p.value_list.iter_mut().flat_map(PropertyList::texts_mut);
+            let mut values: Vec<&mut String> = p.value_text.iter_mut().chain(list_items).collect();
+            let mut conn = read_pool.acquire().await?;
+            p.key = crate::reverse::forward_property_key(
+                &mut conn,
+                block_id.as_str(),
+                &logged.key,
+                &mut values,
+                after,
+            )
+            .await?;
+            (p != logged)
+                .then(|| serde_json::to_string(&p))
+                .transpose()?
+        }
+        "delete_property" => {
+            let Ok(mut p) = serde_json::from_str::<DeletePropertyPayload>(&record.payload) else {
+                return Ok((record, false));
+            };
+            let mut conn = read_pool.acquire().await?;
+            let key = crate::reverse::forward_property_key(
+                &mut conn,
+                p.block_id.as_str(),
+                &p.key,
+                &mut [],
+                after,
+            )
+            .await?;
+            let moved = key != p.key;
+            p.key = key;
+            moved.then(|| serde_json::to_string(&p)).transpose()?
+        }
+        _ => None,
+    };
+    let moved = forwarded.is_some();
+    if let Some(payload) = forwarded {
+        record.payload = payload;
+    }
+    Ok((record, moved))
 }
 
 /// Drain the due backlog in one tick; one 64-row batch per 60 s tick
@@ -4985,6 +5055,197 @@ mod tests {
              the gate is strict (#3294)"
         );
         mat.shutdown();
+    }
+
+    const FWD_SPACE: &str = "01HZ0000000000000000000FS1";
+    const FWD_BLOCK: &str = "01HZ0000000000000000000FB1";
+    const FWD_DEV: &str = "dev-forward";
+
+    /// A space, a block in it, and a `set_property(project = review)` at seq
+    /// 1 of [`FWD_DEV`]; returns the op's `created_at`.
+    async fn seed_parked_set_property(pool: &SqlitePool) -> i64 {
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
+            "INSERT INTO spaces (id) VALUES (?1)",
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES ('01HZ0000000000000000000FB1', 'page', 'X', '01HZ0000000000000000000FB1', ?1)",
+        ] {
+            sqlx::query(sql)
+                .bind(FWD_SPACE)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+        let t0 = agaric_store::db::now_ms() - 60_000;
+        let set = format!(
+            r#"{{"block_id":"{FWD_BLOCK}","key":"project","value_text":"review","value_num":null,"value_date":null,"value_ref":null,"value_bool":null}}"#
+        );
+        insert_sweep_op(pool, FWD_DEV, 1, "set_property", &set, FWD_BLOCK, t0).await;
+        t0
+    }
+
+    async fn log_key_rename(pool: &SqlitePool, seq: i64, at: i64, old: &str, new: &str) {
+        let rename = format!(r#"{{"space_id":"{FWD_SPACE}","old_key":"{old}","new_key":"{new}"}}"#);
+        insert_sweep_op(
+            pool,
+            FWD_DEV,
+            seq,
+            "rename_property_key",
+            &rename,
+            FWD_SPACE,
+            at,
+        )
+        .await;
+    }
+
+    async fn held_text(pool: &SqlitePool) -> Vec<(String, String)> {
+        sqlx::query_as(
+            "SELECT key, value_text FROM block_properties WHERE block_id = ? ORDER BY key",
+        )
+        .bind(FWD_BLOCK)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    async fn parked_record(pool: &SqlitePool, seq: i64) -> agaric_store::op_log::OpRecord {
+        sqlx::query_as(
+            "SELECT device_id, seq, parent_seqs, hash, op_type, payload, created_at, block_id \
+             FROM op_log WHERE device_id = ? AND seq = ?",
+        )
+        .bind(FWD_DEV)
+        .bind(seq)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// A `set_property` parked across a rename of its key lands under the new
+    /// key: under its own it would bring the renamed key back on this block.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_applies_a_parked_set_property_under_its_renamed_key() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let t0 = seed_parked_set_property(&pool).await;
+        log_key_rename(&pool, 2, t0 + 1000, "project", "area").await;
+        seed_apply_op_retry_row(&pool, FWD_DEV, 1).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(n, 1, "the rename is no gate: the op re-applies");
+        mat.flush_foreground().await.unwrap();
+
+        assert_eq!(
+            held_text(&pool).await,
+            vec![("area".to_owned(), "review".to_owned())],
+            "the value lands under the key the space renamed it to"
+        );
+        mat.shutdown();
+    }
+
+    /// A later write under the renamed key supersedes the parked op, as one
+    /// under its own key does.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_retires_a_parked_set_property_superseded_under_its_renamed_key() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let t0 = seed_parked_set_property(&pool).await;
+        log_key_rename(&pool, 2, t0 + 1000, "project", "area").await;
+        let later = format!(
+            r#"{{"block_id":"{FWD_BLOCK}","key":"area","value_text":"newer","value_num":null,"value_date":null,"value_ref":null,"value_bool":null}}"#
+        );
+        insert_sweep_op(
+            &pool,
+            FWD_DEV,
+            3,
+            "set_property",
+            &later,
+            FWD_BLOCK,
+            t0 + 2000,
+        )
+        .await;
+        seed_apply_op_retry_row(&pool, FWD_DEV, 1).await;
+
+        let n = sweep_once(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(n, 0, "the later write under the new key already won");
+        assert_eq!(pending_count(&pool).await.unwrap(), 0, "the row is retired");
+        mat.shutdown();
+    }
+
+    /// The forwarded op: the key through a rename, a select's value and a
+    /// list's items through an option rename of the key as walked so far, and
+    /// a delete's key alone.
+    #[tokio::test]
+    async fn a_parked_property_op_follows_key_and_option_renames() {
+        let (pool, _dir) = test_pool().await;
+        let t0 = seed_parked_set_property(&pool).await;
+        let list = format!(
+            r#"{{"block_id":"{FWD_BLOCK}","key":"project","value_text":null,"value_num":null,"value_date":null,"value_ref":null,"value_bool":null,"value_list":["draft","review"]}}"#
+        );
+        insert_sweep_op(&pool, FWD_DEV, 2, "set_property", &list, FWD_BLOCK, t0).await;
+        let delete = format!(r#"{{"block_id":"{FWD_BLOCK}","key":"project"}}"#);
+        insert_sweep_op(&pool, FWD_DEV, 3, "delete_property", &delete, FWD_BLOCK, t0).await;
+        log_key_rename(&pool, 4, t0 + 1000, "project", "area").await;
+        let option = format!(
+            r#"{{"space_id":"{FWD_SPACE}","key":"area","old_option":"review","new_option":"in_review"}}"#
+        );
+        insert_sweep_op(
+            &pool,
+            FWD_DEV,
+            5,
+            "rename_property_option",
+            &option,
+            FWD_SPACE,
+            t0 + 2000,
+        )
+        .await;
+
+        let mut forwarded = Vec::new();
+        for seq in 1..=3 {
+            let (record, moved) = forwarded_property_op(&pool, parked_record(&pool, seq).await)
+                .await
+                .unwrap();
+            assert!(moved, "seq {seq} moved to the renamed key");
+            forwarded.push(serde_json::from_str::<serde_json::Value>(&record.payload).unwrap());
+        }
+        assert_eq!(forwarded[0]["key"], "area");
+        assert_eq!(forwarded[0]["value_text"], "in_review");
+        assert_eq!(forwarded[1]["key"], "area");
+        assert_eq!(
+            forwarded[1]["value_list"],
+            serde_json::json!(["draft", "in_review"])
+        );
+        assert_eq!(
+            forwarded[2],
+            serde_json::json!({"block_id": FWD_BLOCK, "key": "area"})
+        );
+    }
+
+    /// With nothing to follow, and for an op or a payload it does not read,
+    /// the record comes back byte for byte.
+    #[tokio::test]
+    async fn an_op_with_nothing_to_follow_comes_back_as_logged() {
+        let (pool, _dir) = test_pool().await;
+        let t0 = seed_parked_set_property(&pool).await;
+        let delete = format!(r#"{{"block_id":"{FWD_BLOCK}","key":"project"}}"#);
+        insert_sweep_op(&pool, FWD_DEV, 2, "delete_property", &delete, FWD_BLOCK, t0).await;
+        insert_sweep_op(&pool, FWD_DEV, 3, "set_property", "{}", FWD_BLOCK, t0).await;
+        insert_sweep_op(&pool, FWD_DEV, 4, "delete_property", "{}", FWD_BLOCK, t0).await;
+        let tag = format!(r#"{{"block_id":"{FWD_BLOCK}","tag_id":"{FWD_SPACE}"}}"#);
+        insert_sweep_op(&pool, FWD_DEV, 5, "add_tag", &tag, FWD_BLOCK, t0).await;
+        // A rename of another key moves none of them.
+        log_key_rename(&pool, 6, t0 + 1000, "stage", "phase").await;
+
+        for seq in 1..=5 {
+            let logged = parked_record(&pool, seq).await;
+            let (record, moved) = forwarded_property_op(&pool, logged.clone()).await.unwrap();
+            assert!(!moved, "seq {seq} has nothing to follow");
+            assert_eq!(
+                record.payload, logged.payload,
+                "seq {seq} keeps its payload"
+            );
+        }
     }
 
     /// A stale `add_tag`

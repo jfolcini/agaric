@@ -4,9 +4,8 @@
 # ruleset instead, so we assert the set of *rule types* enforced on `main`.
 #
 # Expected ruleset shape (sorted). A personal-account repo has no merge queue;
-# the strict up-to-date-branch flag is off, and a PR whose files changed on
-# `main` since the commit its CI tested merges `main` in before it merges, with
-# the exceptions in `.github/AGENTS.md` § The gate:
+# the strict up-to-date-branch flag is off, and `.github/AGENTS.md` § The gate
+# says what a PR behind `main` needs before it merges:
 #   ["deletion", "non_fast_forward", "pull_request", "required_linear_history",
 #    "required_signatures", "required_status_checks"]
 #

@@ -34,7 +34,7 @@ import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { IndentDecrease, IndentIncrease, Trash2 } from 'lucide-react'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AttachmentList } from '@/components/attachments/AttachmentList'
@@ -73,6 +73,7 @@ import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { notify } from '@/lib/notify'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
@@ -83,8 +84,7 @@ export const INDENT_WIDTH = 24
 
 /**
  * The mobile swipe-gesture affordances (delete backdrop, indent/outdent
- * accents) plus the sr-only gesture description. Extracted to a pure
- * module-level component so the conditional backdrops don't inflate
+ * accents). Extracted to a pure module-level component so the conditional backdrops don't inflate
  * `SortableBlockInner`'s cyclomatic complexity. Each backdrop renders only when
  * its gesture is the active `gestureIntent`, exactly as before. All branches
  * are already gated on `isTouchDevice` by the caller, so this renders nothing
@@ -92,7 +92,6 @@ export const INDENT_WIDTH = 24
  */
 function SwipeAffordances({
   blockId,
-  swipeRowDescId,
   onDelete,
   onIndent,
   onDedent,
@@ -101,7 +100,6 @@ function SwipeAffordances({
   onReset,
 }: {
   blockId: string
-  swipeRowDescId: string
   onDelete?: ((blockId: string) => void) | undefined
   onIndent?: ((blockId: string) => void | Promise<void>) | undefined
   onDedent?: ((blockId: string) => void | Promise<void>) | undefined
@@ -112,13 +110,6 @@ function SwipeAffordances({
   const { t } = useTranslation()
   return (
     <>
-      {/* #1349: sr-only description target for the swipe gesture, referenced
-            by the row's `aria-describedby`. */}
-      {onDelete && (
-        <span id={swipeRowDescId} className="sr-only">
-          {t('block.swipeRowDescription')}
-        </span>
-      )}
       {/* ── Swipe-to-delete backdrop (mobile only) ──────────────── */}
       {/* progressive cue — the backdrop is a muted destructive
             tint while the gesture only reveals the action, then flips to
@@ -292,7 +283,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   listeners: DraggableSyntheticListeners
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
-  onToggleTodo?: ((blockId: string) => void | Promise<void>) | undefined
+  onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined
@@ -338,7 +329,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     listeners,
     onSelect,
     onToggleCollapse,
-    onToggleTodo,
+    onSetTodo,
     onOpenDatePicker,
     onTogglePriority,
     onShowProperties,
@@ -364,7 +355,8 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
   const chevronAtRowEnd = isPhone && depth === 0
-  const isClosedTask = todoState === 'DONE' || todoState === 'CANCELLED'
+  const isClosedTask = isClosedTaskState(todoState)
+  const textId = useId()
 
   return (
     <div
@@ -411,11 +403,17 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             multi-select checkbox renders here, and only while a selection is
             active. */}
         {isTouchDevice ? (
-          <BlockGutterControls blockId={blockId} isSelected={isSelected} onSelect={onSelect} />
+          <BlockGutterControls
+            blockId={blockId}
+            textId={textId}
+            isSelected={isSelected}
+            onSelect={onSelect}
+          />
         ) : (
           <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
             <BlockGutterControls
               blockId={blockId}
+              textId={textId}
               dragAttributes={attributes}
               dragListeners={listeners}
               isSelected={isSelected}
@@ -440,7 +438,12 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         )}
 
         {/* ── Inline controls — task checkbox, leading the block text ── */}
-        <BlockInlineControls blockId={blockId} todoState={todoState} onToggleTodo={onToggleTodo} />
+        <BlockInlineControls
+          blockId={blockId}
+          textId={textId}
+          todoState={todoState}
+          onSetTodo={onSetTodo}
+        />
 
         {/* ── Property edit popover / key rename ────────────────── */}
         <BlockPropertyEditor
@@ -480,6 +483,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           >
             <EditableBlock
               blockId={blockId}
+              textId={textId}
               content={content}
               isFocused={isFocused}
               rovingEditor={rovingEditor}
@@ -497,6 +501,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             blockId={blockId}
             priority={priority}
             onTogglePriority={onTogglePriority}
+            closed={isClosedTask}
             dueDate={dueDate}
             scheduledDate={scheduledDate}
             onOpenDatePicker={onOpenDatePicker}
@@ -601,7 +606,7 @@ function SortableBlockInner({
     onIndent,
     onDedent,
     onToggleCollapse,
-    onToggleTodo,
+    onSetTodo,
     onOpenDatePicker,
     onTogglePriority,
     onShowProperties,
@@ -782,8 +787,6 @@ function SortableBlockInner({
   const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
   const isBeingRead = useIsBlockBeingRead(blockId)
-  // Stable id for the sr-only swipe-gesture description (per block).
-  const swipeRowDescId = `swipe-row-desc-${blockId}`
 
   // Reschedule-by-drag, reachable from a real row. Only the
   // ROW ITSELF (this component's outer element, below) becomes a native
@@ -858,13 +861,6 @@ function SortableBlockInner({
       // pinning it to `false`).
       draggable={rescheduleDragEnabled || undefined}
       onDragStart={rescheduleDragEnabled ? handleRescheduleDragStart : undefined}
-      // B: describe the swipe-to-delete gesture for assistive tech.
-      // The swipe handlers only do anything on coarse pointers and only
-      // when a delete handler is wired up, so scope the description the same way.
-      // Reference an sr-only span via `aria-describedby` (the codebase's
-      // standard) rather than the raw `aria-description` attribute, whose
-      // screen-reader support is limited/inconsistent.
-      {...(isTouchDevice && onDelete ? { 'aria-describedby': swipeRowDescId } : {})}
       className={cn(
         'sortable-block group relative flex items-center gap-1 max-sm:items-start min-w-0',
         // Suppress the iOS/Android long-press text-selection
@@ -889,9 +885,11 @@ function SortableBlockInner({
           touchGestureClaimedRef.current = false
         }
         // On a phone a hold on a `((ref))` chip is the peek's: neither
-        // the menu nor the drag starts from it.
-        const chipHold = isPhone && isOnBlockRefChip(e.target)
-        if (!chipHold) handleTouchStart(e)
+        // the menu nor the drag starts from it. A hold on the checkbox opens its own menu.
+        const ownHold =
+          (isPhone && isOnBlockRefChip(e.target)) ||
+          (e.target as Element).closest('.task-marker') !== null
+        if (!ownHold) handleTouchStart(e)
         swipeHandlers.onTouchStart(e)
         // The row is the touch drag activator (dnd-kit TouchSensor: hold, then
         // move), sharing the long-press hook's delay and tolerance — one hold,
@@ -899,7 +897,7 @@ function SortableBlockInner({
         // `attributes` or keyboard listener: a keydown bubbling up from the
         // editor must not start a keyboard drag. Inside the mounted editor a
         // hold is the native text selection, so the drag stays out of it too.
-        if (isTouchDevice && !chipHold && !isInsideEditableText(e.target)) {
+        if (isTouchDevice && !ownHold && !isInsideEditableText(e.target)) {
           listeners?.['onTouchStart']?.(e)
         }
       }}
@@ -921,13 +919,12 @@ function SortableBlockInner({
       }}
       onContextMenu={handleContextMenu}
     >
-      {/* Mobile swipe affordances (sr-only description + delete/indent/outdent
-          backdrops). Gated on `isTouchDevice` here so the component renders
-          nothing on fine pointers; the per-gesture conditionals live inside it. */}
+      {/* Mobile swipe affordances (delete/indent/outdent backdrops). Gated on
+          `isTouchDevice` here so the component renders nothing on fine
+          pointers; the per-gesture conditionals live inside it. */}
       {isTouchDevice && (
         <SwipeAffordances
           blockId={blockId}
-          swipeRowDescId={swipeRowDescId}
           onDelete={onDelete && deleteWithUndo}
           onIndent={onIndent}
           onDedent={onDedent}
@@ -969,7 +966,7 @@ function SortableBlockInner({
         listeners={listeners}
         onSelect={onSelect}
         onToggleCollapse={onToggleCollapse}
-        onToggleTodo={onToggleTodo}
+        onSetTodo={onSetTodo}
         onOpenDatePicker={onOpenDatePicker}
         onTogglePriority={onTogglePriority}
         onShowProperties={onShowProperties}

@@ -19,12 +19,15 @@ interface OptimisticWriteDeps {
   set: StoreApi<PageBlockState>['setState']
   get: () => PageBlockState
   holdLoads: PageBlockState['holdLoads']
+  /** What the write waits for before it goes out, or `null`. */
+  inTurn: () => Promise<unknown> | null
 }
 
 export function createOptimisticWrite({
   set,
   get,
   holdLoads,
+  inTurn,
 }: OptimisticWriteDeps): PageBlockState['optimisticWrite'] {
   /**
    * Each block's last write in flight. A writer reads its block's slot or
@@ -89,6 +92,8 @@ export function createOptimisticWrite({
       const release = holdLoads()
       let answer: Answer
       try {
+        const turn = inTurn()
+        if (turn) await turn
         answer = await write.send()
       } catch (err) {
         // Loads go first: a rollback may load, and would wait on its own hold.

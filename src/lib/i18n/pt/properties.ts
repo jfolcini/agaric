@@ -445,7 +445,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Nenhuma propriedade corresponde à sua pesquisa',
   'propertiesView.taskCycleHelpLabel': 'Ajuda sobre o ciclo de tarefas',
   'propertiesView.taskCycleHelpContent':
-    'Os estados das tarefas alternam em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. A ordem coloca o estado final mais comum (DONE) logo depois que o trabalho começa (DOING); CANCELLED é a saída no fim, para abandonar sem concluir.',
+    'Um clique na caixa de uma tarefa a marca como DONE e reabre uma que esteja em DONE ou CANCELLED. Clique com o botão direito na caixa, ou mantenha-a pressionada na tela sensível ao toque, para escolher qualquer estado. Ctrl+Enter percorre os estados em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. CANCELLED fecha uma tarefa sem concluí-la.',
   'properties.refPickerEmptyTitle': 'Nenhuma página encontrada',
   'properties.refPickerEmptyDescription': 'Tente outro termo de pesquisa.',
   'properties.createNewPageAction': 'Criar nova página "{{name}}"',
@@ -519,7 +519,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.moveDown': 'Mover {{column}} para baixo',
   'queryResult.columns.automatic': 'Colunas a partir dos resultados',
   'filter.dimension.status.description': 'Estado do fluxo da tarefa — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Nível de prioridade — de A (mais alta) a C',
+  'filter.dimension.priority.description': 'Nível de prioridade — de 1 (mais alta) a 3',
   'filter.dimension.dueDate.description': 'Data de vencimento fixa — atrasada se já passou',
   'filter.dimension.scheduledDate.description':
     'Início agendado flexível — não fica atrasada se já passou',
@@ -530,7 +530,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description':
     'Corresponde a um par chave/valor de propriedade personalizada',
 
-  'property.suggestedFrom': 'de #{{tag}}',
+  'property.suggestedFrom': 'De #{{tag}}',
   'tagProperties.title': 'Propriedades para blocos etiquetados',
   'tagProperties.description':
     'Os blocos com esta etiqueta recebem estas propriedades como linhas vazias.',

@@ -23,6 +23,8 @@ The palette has no filter chips and no toggles.
 - **Typed query** lists matching pages, each with a few of its matching blocks; a *+N more in this page* pill opens the rest.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
   Close misspellings (`alfa` for *Alpha*) still rank well.
+- **No match**: *Create page "…"* offers the text as a new page.
+  When the text is the start of a word in a view's *Open …* command, that command comes first, so `trash` and `Enter` opens the Trash.
 - **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the row, `Esc` closes.
 - **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
 - **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
@@ -118,6 +120,7 @@ The case, whole-word and regex toggles belong to the search box alone.
 | `not-priority:VALUE` | The block's priority is not `VALUE`. | Keeps blocks with no priority. |
 | `due:RANGE` | The block's due date matches `RANGE` ([Date predicates](#date-predicates)). | |
 | `scheduled:RANGE` | The block's scheduled date matches `RANGE`. | A repeating task matches on its stored date, not on its future occurrences. |
+| `edited:RANGE` | The block itself last changed in `RANGE` ([Last edited](#last-edited)). | |
 | `prop:KEY=VALUE` | The block has property `KEY` with that value ([Property filter typing](#property-filter-typing)). | Repeats AND-combine. `prop:KEY=` matches any block with the key. |
 | `not-prop:KEY=VALUE` | The block does not have that property value. | |
 | `"phrase"` | The exact phrase. | A phrase under three characters is a [short term](#short-terms). |
@@ -131,7 +134,7 @@ This applies only to a query that holds the word `OR` (in any case); without one
 - **AND binds tighter than `OR`**: `state:TODO tag:#work OR tag:#home` is *(TODO and work) or home*.
 - **Parentheses group**: `state:TODO (tag:#work OR tag:#home)` is *TODO and (work or home)*.
   A parenthesis starts or ends a word, or is a word of its own; a value that starts or ends with one is quoted (`tag:#"a)"`), and a quote right before `)` closes (`(tag:#x OR tag:#"my tag")`).
-- **Inside one AND run nothing changes**: repeated `state:`, `priority:` and `path:` still OR, repeated `tag:` and `prop:` still AND, and each run takes one `due:` and one `scheduled:` (`due:today OR due:overdue` is fine).
+- **Inside one AND run nothing changes**: repeated `state:`, `priority:` and `path:` still OR, repeated `tag:` and `prop:` still AND, and each run takes one `due:`, one `scheduled:` and one `edited:` (`due:today OR due:overdue` is fine).
   `under:` and `tag:` may sit in different branches.
 - **Free text is one full-text expression**, with its own `OR` and `NOT`, AND-ed with the filters.
   An `OR` joins two words or two filters, never one of each: `meeting (tag:#work OR tag:#home)` searches *meeting* under either tag, while `meeting tag:#work OR tag:#home` turns *meeting* invalid.
@@ -156,11 +159,11 @@ There is no way to write a `"` inside a quoted value, so the Add filter forms re
 
 ### Autocomplete
 
-Typing `state:`, `priority:`, `due:`, `scheduled:`, `tag:`, `under:#`, `prop:`, `path:` or a `not-` form opens a list of values next to the cursor, narrowed by what you type.
+Typing `state:`, `priority:`, `due:`, `scheduled:`, `edited:`, `tag:`, `under:#`, `prop:`, `path:` or a `not-` form opens a list of values next to the cursor, narrowed by what you type.
 A bare `#tag` is not completed.
 Focus stays in the box, so typing keeps working; this also works in regex mode, outside the regex part of the query.
 
-Suggestions: task states, priorities and date keywords from their fixed lists; tag names as you type; the property keys used in the space, then the values used for that key (a select property's options first); for `path:`, your recent globs in this space.
+Suggestions: task states, priorities, date keywords and `edited:` windows from their fixed lists; tag names as you type; the property keys used in the space, then the values used for that key (a select property's options first); for `path:`, your recent globs in this space.
 
 - `↑` / `↓` move the highlight, wrapping at the ends.
 - `Enter` or `Tab` applies the highlighted value and adds a space; a click does the same.
@@ -178,6 +181,19 @@ On a phone the search sheet has no suggestions.
   Keywords are read on the day the search runs.
 - **A date**: `due:2026-05-17`.
 - **A comparison**: `<`, `<=`, `=`, `>=` or `>` before a date, as in `due:>=2026-01-01`.
+
+### Last edited
+
+`edited:` accepts:
+
+- **A window counted back from now**: `today` (the last 24 hours), `this-week` (the last 7 days), `this-month` (the last 30 days) or `older` (more than 30 days ago), the same windows as *Edited today* to *Edited long ago* in the Pages and Query views.
+  They are not calendar periods: `due:this-week` is the calendar week, `edited:this-week` the last seven days.
+- **A number of days**: `7d`, `90d`.
+- **A date**, a day in your device's time zone: `edited:2026-12-01`, or a comparison as in `edited:>=2026-12-01`.
+
+It reads the block's own last change; the Pages view's filter reads the last change anywhere on the page.
+An edit made on another device counts at the time it was made there.
+Old history is removed after 90 days, so a block with none left counts by the day it was created.
 
 ### Property filter typing
 
@@ -214,6 +230,8 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 | `scheduled:none state:TODO` | Open tasks with no schedule yet. |
 | `prop:status=blocked not-prop:area=archive` | Blocked items outside the archive area. |
 | `prop:assignee=` | Blocks with an `assignee` property. |
+| `tag:#meeting edited:7d` | Meeting blocks changed in the last seven days. |
+| `state:TODO edited:older` | Open tasks untouched for more than 30 days. |
 
 ### Behavioural error states
 
@@ -223,6 +241,7 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 - `foo:bar` (unknown prefix) → `unknown filter key 'foo:'`.
 - `due:tomorrowish` → `InvalidDateFilter: unknown date 'tomorrowish'`.
 - `due:>=2026-13-99` → `InvalidDateFilter: expected YYYY-MM-DD …`.
+- `edited:soon` → `InvalidDateFilter: unknown value 'soon': use today, this-week, …`.
 - `prop:status` (no `=`) → `prop: expected 'key=value'`.
 - `prop:=value` (empty key) → `prop: key cannot be empty`.
 

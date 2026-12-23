@@ -451,7 +451,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Aucune propriété ne correspond à votre recherche',
   'propertiesView.taskCycleHelpLabel': 'Aide sur le cycle des tâches',
   'propertiesView.taskCycleHelpContent':
-    'Les états de tâche se succèdent dans un ordre fixe\u00A0: TODO → DOING → DONE → CANCELLED → aucun. Cet ordre place l’état final le plus courant (DONE) juste après le début du travail (DOING)\u00A0; CANCELLED, à la fin, sert d’issue pour abandonner sans terminer.',
+    'Un clic sur la case d’une tâche la passe à DONE, et rouvre une tâche DONE ou CANCELLED. Faites un clic droit sur la case, ou maintenez-la appuyée sur un écran tactile, pour choisir n’importe quel état. Ctrl+Enter les parcourt dans un ordre fixe\u00A0: TODO → DOING → DONE → CANCELLED → aucun. CANCELLED ferme une tâche sans la terminer.',
   'properties.refPickerEmptyTitle': 'Aucune page trouvée',
   'properties.refPickerEmptyDescription': 'Essayez un autre terme de recherche.',
   'properties.createNewPageAction': 'Créer la page "{{name}}"',
@@ -526,7 +526,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Colonnes issues des résultats',
   'filter.dimension.status.description':
     'État de la tâche dans son cycle — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Niveau de priorité — de A (la plus haute) à C',
+  'filter.dimension.priority.description': 'Niveau de priorité — de 1 (la plus haute) à 3',
   'filter.dimension.dueDate.description': 'Date d’échéance ferme — en retard si elle est passée',
   'filter.dimension.scheduledDate.description':
     'Début planifié indicatif — pas en retard s’il est passé',
@@ -536,7 +536,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.tag.description': 'Trouve les blocs portant une étiquette (#tag) précise',
   'filter.dimension.property.description': 'Trouve une paire clé/valeur de propriété personnalisée',
 
-  'property.suggestedFrom': 'de #{{tag}}',
+  'property.suggestedFrom': 'De #{{tag}}',
   'tagProperties.title': 'Propriétés des blocs étiquetés',
   'tagProperties.description':
     'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette.',

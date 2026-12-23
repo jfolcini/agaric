@@ -1,0 +1,287 @@
+// ---------------------------------------------------------------------------
+// Real-backend *Keep running when I close the window*: the window manager's
+// close, a second launch, the tray icon's menu and the reminder job behind a
+// hidden window. The mock has no window, no process and no session bus.
+//
+// The window is closed as a person closes it, with openbox's Alt+F4 at the X
+// server. The tray icon is a D-Bus object, so no panel is needed to use it: the
+// spec reads the menu and presses its entries over the bus, as a panel does.
+//
+// The order is the app's own life: the case that ends the process with *Quit*
+// starts it again, and the one that closes it with the switch off goes last.
+//
+// Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
+// helpers.ts.
+// ---------------------------------------------------------------------------
+
+import { execFileSync, spawnSync } from 'node:child_process'
+
+import {
+  ACTION_TIMEOUT,
+  APP_BINARY,
+  NAV_TIMEOUT,
+  appEnvironment,
+  appPids,
+  blockStaticByMarker,
+  invoke,
+  isoDay,
+  navigateTo,
+  openNewPage,
+  openSettingsTab,
+  pressChord,
+  reopenPageByTitle,
+  runScopedMarker,
+  typeMarkerVerified,
+  waitForAppReady,
+} from './helpers'
+import {
+  hhmm,
+  notifications,
+  reminderMinute,
+  startNotifyMonitor,
+  stopNotifyMonitor,
+  waitForNotification,
+} from './notify-monitor'
+
+const PAGE = runScopedMarker('wdio-tray-page')
+const LAST_PAGE = runScopedMarker('wdio-tray-later')
+const LINE = runScopedMarker('wdio-tray-line')
+const TASK = runScopedMarker('wdio-tray-task')
+const LAST_LINE = runScopedMarker('wdio-tray-last')
+const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
+const SWITCH = '#keep-running-toggle'
+
+function theApp(): number {
+  const pids = appPids()
+  expect(pids).toHaveLength(1)
+  return pids[0] as number
+}
+
+function dbusSend(dest: string, path: string, ...call: string[]): string {
+  return execFileSync(
+    'dbus-send',
+    ['--session', '--print-reply', `--dest=${dest}`, path, ...call],
+    { encoding: 'utf8' },
+  )
+}
+
+/** The bus name of the app's tray icon, if it has one. */
+function trayIcon(): string | undefined {
+  const names = dbusSend(
+    'org.freedesktop.DBus',
+    '/org/freedesktop/DBus',
+    'org.freedesktop.DBus.ListNames',
+  )
+  return /org\.kde\.StatusNotifierItem-[\d-]+/.exec(names)?.[0]
+}
+
+/** The tray menu's entries: label to id. */
+function trayMenu(): Map<string, string> {
+  const layout = dbusSend(
+    trayIcon() ?? '',
+    '/MenuBar',
+    'com.canonical.dbusmenu.GetLayout',
+    'int32:0',
+    'int32:-1',
+    'array:string:label',
+  )
+  const entries = layout.matchAll(
+    /int32 (\d+)\s+array \[\s+dict entry\(\s+string "label"\s+variant\s+string "([^"]*)"/g,
+  )
+  return new Map([...entries].map((entry) => [entry[2] ?? '', entry[1] ?? '']))
+}
+
+function pressInTray(label: string): void {
+  const id = trayMenu().get(label)
+  if (id === undefined) throw new Error(`the tray menu has no ${label}`)
+  dbusSend(
+    trayIcon() ?? '',
+    '/MenuBar',
+    'com.canonical.dbusmenu.Event',
+    `int32:${id}`,
+    'string:clicked',
+    'variant:int32:0',
+    'uint32:0',
+  )
+}
+
+function xdotool(...args: string[]): string {
+  return execFileSync('xdotool', args, { encoding: 'utf8' }).trim()
+}
+
+/** Asked of X: a WebDriver call that lands while the page is being hidden is never answered. */
+async function waitForWindow(state: 'visible' | 'hidden'): Promise<void> {
+  await browser.waitUntil(
+    () => {
+      const { stdout } = spawnSync('xdotool', ['search', '--onlyvisible', '--name', 'Agaric$'], {
+        encoding: 'utf8',
+      })
+      return Promise.resolve((stdout.trim() !== '') === (state === 'visible'))
+    },
+    { timeout: ACTION_TIMEOUT, timeoutMsg: `the window never became ${state}` },
+  )
+}
+
+async function closeWindow(): Promise<void> {
+  pressChord('alt+F4')
+  await waitForWindow('hidden')
+}
+
+/** Start the app again as its launcher does; it hands over to the running one. */
+function launchAgain(): void {
+  const { status, error } = spawnSync(APP_BINARY, [], {
+    env: Object.fromEntries(appEnvironment()),
+    timeout: ACTION_TIMEOUT,
+  })
+  if (status !== 0)
+    throw new Error(`the second launch did not hand over: ${status}`, { cause: error })
+}
+
+async function waitForNoApp(): Promise<void> {
+  await browser.waitUntil(() => Promise.resolve(appPids().length === 0), {
+    timeout: ACTION_TIMEOUT,
+    timeoutMsg: 'the app is still running',
+  })
+}
+
+/** Press the switch and wait until the backend has stored `wanted`. */
+async function setSwitch(wanted: boolean): Promise<void> {
+  await openSettingsTab('general')
+  const toggle = $(SWITCH)
+  await toggle.waitForClickable({ timeout: ACTION_TIMEOUT })
+  expect(await toggle.getAttribute('aria-checked')).toBe(String(!wanted))
+  await toggle.click()
+  await toggle.waitForEnabled({ timeout: ACTION_TIMEOUT })
+  expect(await invoke('get_keep_running')).toBe(wanted)
+}
+
+describe('Agaric real-backend keep running with the window closed (#7622) @settings @journal @editor @boot', () => {
+  before(async () => {
+    await startNotifyMonitor()
+    await waitForAppReady()
+  })
+
+  after(() => {
+    stopNotifyMonitor()
+  })
+
+  it('makes no icon until the switch is on', async () => {
+    expect(trayIcon()).toBeUndefined()
+
+    await setSwitch(true)
+
+    expect([...trayMenu().keys()].filter(Boolean)).toEqual([
+      'Open Agaric',
+      'Quick capture',
+      'Today',
+      'Quit',
+    ])
+  })
+
+  it('hides on close and says so, and a second launch brings it back in the same process with the line being typed', async () => {
+    const pid = theApp()
+    const win = xdotool('getactivewindow')
+    // Away from where openbox puts a new window.
+    xdotool('windowmove', '--sync', win, '140', '90')
+    const place = xdotool('getwindowgeometry', win)
+    await openNewPage(PAGE)
+    await typeMarkerVerified(LINE)
+
+    await closeWindow()
+
+    await waitForNotification('Agaric keeps running')
+    launchAgain()
+    await waitForWindow('visible')
+    expect(theApp()).toBe(pid)
+    await browser.waitUntil(() => Promise.resolve(xdotool('getwindowgeometry', win) === place), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: `the window came back somewhere else than ${place}`,
+    })
+    expect(await $('[aria-label="Page title"]').getText()).toBe(PAGE)
+    await navigateTo('Journal')
+    await reopenPageByTitle(PAGE)
+    await blockStaticByMarker(LINE).waitForDisplayed({ timeout: NAV_TIMEOUT })
+  })
+
+  it('announces a task due now while the window is hidden', async () => {
+    await openNewPage(runScopedMarker('wdio-tray-task-page'))
+    await typeMarkerVerified(TASK)
+    const blockId = await browser.execute(
+      (sel: string) =>
+        document.querySelector(sel)?.closest('[data-block-id]')?.getAttribute('data-block-id'),
+      EDITOR,
+    )
+    await navigateTo('Journal')
+    const at = reminderMinute(new Date())
+    await invoke('set_reminder_settings', { settings: { enabled: true, time: hhmm(at) } })
+
+    await closeWindow()
+    await invoke('set_due_date', { blockId, date: isoDay(at) })
+    await waitForNotification(TASK)
+
+    await waitForWindow('hidden')
+    expect(notifications().filter((n) => n.summary === TASK)).toEqual([
+      { summary: TASK, body: 'Due today' },
+    ])
+  })
+
+  it('opens the window as it was from the tray, and today from another view', async () => {
+    pressInTray('Open Agaric')
+    await waitForWindow('visible')
+    await openSettingsTab('general')
+
+    await closeWindow()
+    pressInTray('Open Agaric')
+    await waitForWindow('visible')
+    await $(SWITCH).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+
+    await closeWindow()
+    pressInTray('Today')
+    await waitForWindow('visible')
+    await $('[data-testid="date-display"]').waitForDisplayed({ timeout: NAV_TIMEOUT })
+  })
+
+  it('opens Quick capture from the tray', async () => {
+    await closeWindow()
+    pressInTray('Quick capture')
+    await waitForWindow('visible')
+    const dialog = $('[role="dialog"]*=Quick capture')
+    await dialog.waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    await browser.keys(['Escape'])
+    await dialog.waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+  })
+
+  it('Quit ends the app and keeps the line being typed; the icon is back at the next start', async () => {
+    await openNewPage(LAST_PAGE)
+    await typeMarkerVerified(LAST_LINE)
+
+    pressInTray('Quit')
+    await waitForNoApp()
+
+    await browser.reloadSession()
+    await waitForAppReady()
+    await reopenPageByTitle(LAST_PAGE)
+    await blockStaticByMarker(LAST_LINE).waitForDisplayed({ timeout: NAV_TIMEOUT })
+    await browser.waitUntil(() => Promise.resolve(trayIcon() !== undefined), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the icon did not come back with the app',
+    })
+  })
+
+  it('with the switch off, the icon is gone and closing ends the process', async () => {
+    await setSwitch(false)
+    await browser.waitUntil(() => Promise.resolve(trayIcon() === undefined), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the icon outlived the switch',
+    })
+
+    pressChord('alt+F4')
+
+    await waitForNoApp()
+    // The suite's own last check needs a running app; the switch stayed off in it.
+    await browser.reloadSession()
+    await waitForAppReady()
+    expect(await invoke('get_keep_running')).toBe(false)
+    expect(trayIcon()).toBeUndefined()
+  })
+})

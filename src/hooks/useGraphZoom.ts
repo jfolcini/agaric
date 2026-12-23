@@ -44,8 +44,8 @@ export interface UseGraphZoomResult {
   ) => () => void
   zoomIn: () => void
   zoomOut: () => void
-  /** Zoom and pan so every node in `nodes` is in view. */
-  fitToView: (nodes: readonly SimulationNodeDatum[]) => void
+  /** Zoom and pan so every node in `nodes` is in view; returns the zoom it eases to. */
+  fitToView: (nodes: readonly SimulationNodeDatum[]) => ZoomTransform | null
   /** Pan, at the current scale, to centre `node` when it is off screen. */
   reveal: (node: SimulationNodeDatum) => void
 }
@@ -88,11 +88,17 @@ export function useGraphZoom(svgRef: React.RefObject<SVGSVGElement | null>): Use
   const fitToView = useCallback<UseGraphZoomResult['fitToView']>(
     (nodes) => {
       const svg = svgRef.current
-      if (!svg) return
+      if (!svg) return null
+      const target = fitTransform(
+        nodes,
+        svg.clientWidth || DEFAULT_WIDTH,
+        svg.clientHeight || DEFAULT_HEIGHT,
+      )
       zoomBehaviorRef.current?.transform(
         select(svg).transition().duration(reducedMotionDuration(ZOOM_FIT_DURATION_MS)),
-        fitTransform(nodes, svg.clientWidth || DEFAULT_WIDTH, svg.clientHeight || DEFAULT_HEIGHT),
+        target,
       )
+      return target
     },
     [svgRef],
   )

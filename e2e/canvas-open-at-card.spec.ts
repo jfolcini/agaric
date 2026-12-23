@@ -99,9 +99,10 @@ const selectedCard = (page: Page): Locator => page.getByRole('treeitem', { selec
 async function offCentre(page: Page, el: Locator): Promise<[dx: number, dy: number]> {
   const [a, b] = await Promise.all([el.boundingBox(), viewport(page).boundingBox()])
   if (a === null || b === null) throw new Error('no layout box')
+  // `+ 0` turns the `-0` a hair left of or above the centre rounds to into the `0` toEqual wants.
   return [
-    Math.round(a.x + a.width / 2 - (b.x + b.width / 2)),
-    Math.round(a.y + a.height / 2 - (b.y + b.height / 2)),
+    Math.round(a.x + a.width / 2 - (b.x + b.width / 2)) + 0,
+    Math.round(a.y + a.height / 2 - (b.y + b.height / 2)) + 0,
   ]
 }
 

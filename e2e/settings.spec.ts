@@ -2,6 +2,7 @@ import {
   expect,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   navigateToView,
   openSettingsTab,
   test,
@@ -332,6 +333,36 @@ test.describe('Settings panel @settings @pages', () => {
 test.describe('Settings › Tasks & reminders with notifications allowed @settings @journal', () => {
   // The browser's grant answers the plugin's permission check, as the OS does in the app.
   test.use({ permissions: ['notifications'] })
+
+  test('the line under the reminders switch turns keep running on, and General shows it on', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'Tasks & reminders')
+    const reminders = page.getByRole('switch', { name: 'Remind me about due tasks' })
+    const line = page.getByText('Reminders stop when you close Agaric.')
+    await expect(reminders).not.toBeChecked()
+    await expect(line).toHaveCount(0)
+
+    await reminders.click()
+    await expect(line).toBeVisible()
+    await page.getByRole('button', { name: 'Keep running', exact: true }).click()
+    await expect(line).toHaveCount(0)
+    await expect(reminders).toBeFocused()
+
+    await navigateToView(page, 'Journal')
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'General')
+    const keepRunning = page.getByRole('switch', { name: 'Keep running when I close the window' })
+    await expect(keepRunning).toBeChecked()
+    expect(await ipc<boolean>(page, 'get_keep_running', {})).toBe(true)
+    await keepRunning.click()
+    await expect.poll(() => ipc<boolean>(page, 'get_keep_running', {})).toBe(false)
+
+    await openSettingsTab(page, 'Tasks & reminders')
+    await expect(line).toBeVisible()
+  })
 
   test('Request permission and Send test notification report back, and the test reaches the notifier', async ({
     page,

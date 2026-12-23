@@ -161,6 +161,7 @@ export function useBlockSlashCommands({
   openPropertyDrawer,
   openVoiceNoteRecorder,
   openMeetingDialog,
+  openMoveToPage,
 }: UseBlockSlashCommandsParams): UseBlockSlashCommandsReturn {
   const template = useSlashCommandTemplate({ focusedBlockId, rootParentId, blocks, load, t })
   const handlers = useSlashHandlers()
@@ -200,6 +201,7 @@ export function useBlockSlashCommands({
     openPropertyDrawer,
     openVoiceNoteRecorder,
     openMeetingDialog,
+    openMoveToPage,
     tables,
   })
   useLayoutEffect(() => {
@@ -218,6 +220,7 @@ export function useBlockSlashCommands({
       openPropertyDrawer,
       openVoiceNoteRecorder,
       openMeetingDialog,
+      openMoveToPage,
       tables,
     }
   })

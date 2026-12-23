@@ -25,7 +25,7 @@
  * 15. A11y audit passes (axe)
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -56,9 +56,13 @@ vi.mock('@/lib/bindings', async () => {
 
 // Mock Calendar to capture onSelect for simulated date selection
 let mockCalendarOnSelect: ((day: Date | undefined) => void) | undefined
+let mockCalendarProps: { selected?: Date; defaultMonth?: Date; weekStartsOn?: number } | undefined
 vi.mock('@/components/ui/calendar', () => ({
-  Calendar: (props: { onSelect?: (day: Date | undefined) => void; 'data-testid'?: string }) => {
+  Calendar: (
+    props: { onSelect?: (day: Date | undefined) => void } & NonNullable<typeof mockCalendarProps>,
+  ) => {
     mockCalendarOnSelect = props.onSelect
+    mockCalendarProps = props
     return <div data-testid="mock-calendar">Calendar</div>
   },
 }))
@@ -140,6 +144,7 @@ import { BlockListItem, type BlockListItemProps } from '@/components/editor/Bloc
 import { announce } from '@/lib/announcer'
 import { formatCompactDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 
 const mockedAnnounce = vi.mocked(announce)
 
@@ -156,6 +161,8 @@ beforeEach(() => {
   mockSetDueDate.mockReset()
   mockSetScheduledDate.mockReset()
   mockCalendarOnSelect = undefined
+  mockCalendarProps = undefined
+  localStorage.clear()
 })
 
 describe('BlockListItem', () => {
@@ -745,6 +752,92 @@ describe('BlockListItem — reschedule button', () => {
   })
 })
 
+describe('BlockListItem — the calendar of an undated task', () => {
+  const renderRow = (overrides: Partial<BlockListItemProps>) =>
+    render(
+      <ul>
+        <BlockListItem {...defaultProps(overrides)} />
+      </ul>,
+    )
+
+  it('shows for a mouse on hover and keyboard focus', () => {
+    renderRow({ blockId: 'block-1', taskState: 'TODO' })
+    const button = screen.getByTestId('reschedule-btn')
+    expect(button).toHaveClass('hover-reveal')
+    expect(button).not.toHaveClass('not-coarse:hidden')
+  })
+
+  it.each([
+    ['a due date', { taskState: 'TODO', dueDate: '2025-06-15' }],
+    ['a scheduled date', { taskState: 'TODO', scheduledDate: '2025-06-15' }],
+    ['no task state', { taskState: null }],
+  ])('stays touch-only on a row with %s', (_name, overrides) => {
+    renderRow({ blockId: 'block-1', ...overrides })
+    expect(screen.getByTestId('reschedule-btn')).toHaveClass('not-coarse:hidden')
+  })
+
+  it('is there without drag, and dates the block and tells the list', async () => {
+    mockGetBlock.mockResolvedValue({
+      status: 'ok',
+      data: { id: 'block-1', due_date: null, scheduled_date: null },
+    })
+    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
+    const onDateChanged = vi.fn()
+    renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', onDateChanged })
+    expect(screen.getByRole('listitem')).toHaveAttribute('draggable', 'false')
+
+    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
+    act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
+    await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
+    expect(mockSetDueDate).toHaveBeenCalledWith('block-1', '2025-06-15')
+  })
+
+  it.each([
+    ['it has a due date', { dueDate: '2025-06-15' }],
+    ['it has a scheduled date', { scheduledDate: '2025-06-15' }],
+    ['it is no task', { taskState: null }],
+  ])('is absent from a row without drag when %s', (_name, overrides) => {
+    renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', ...overrides })
+    expect(screen.queryByTestId('reschedule-btn')).not.toBeInTheDocument()
+  })
+})
+
+describe('BlockListItem — what the calendar opens on', () => {
+  const calendarOf = async (overrides: Partial<BlockListItemProps>) => {
+    render(
+      <ul>
+        <BlockListItem {...defaultProps({ blockId: 'block-1', ...overrides })} />
+      </ul>,
+    )
+    await waitFor(() => expect(mockCalendarProps).toBeDefined())
+    return mockCalendarProps
+  }
+
+  it('starts the week as the setting says, on Monday unless set', async () => {
+    expect((await calendarOf({}))?.weekStartsOn).toBe(1)
+  })
+
+  it('starts the week on Sunday when set so', async () => {
+    localStorage.setItem('week-start-preference', '0')
+    expect((await calendarOf({}))?.weekStartsOn).toBe(0)
+  })
+
+  it.each([
+    ['the due date', { dueDate: '2025-06-15', scheduledDate: '2025-07-01' }, new Date(2025, 5, 15)],
+    ['the scheduled date', { scheduledDate: '2025-07-01' }, new Date(2025, 6, 1)],
+  ])('selects and shows %s', async (_name, dates, day) => {
+    const calendar = await calendarOf(dates)
+    expect(calendar?.selected).toEqual(day)
+    expect(calendar?.defaultMonth).toEqual(day)
+  })
+
+  it('selects nothing on an undated row', async () => {
+    const calendar = await calendarOf({})
+    expect(calendar?.selected).toBeUndefined()
+    expect(calendar).not.toHaveProperty('defaultMonth')
+  })
+})
+
 // ─── handleDateSelect ──────────────────────────────────────────────────────
 describe('BlockListItem — handleDateSelect', () => {
   it('calls getBlock then setDueDate on date selection (block has due_date)', async () => {
@@ -819,6 +912,7 @@ describe('BlockListItem — handleDateSelect', () => {
     await waitFor(() => {
       expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringContaining('2025-01-20'))
     })
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
@@ -850,6 +944,7 @@ describe('BlockListItem — handleDateSelect', () => {
       data: { id: 'block-1', due_date: '2025-01-01', scheduled_date: null },
     })
     mockSetDueDate.mockRejectedValue(new Error('set due failed'))
+    const logged = vi.spyOn(logger, 'error').mockReturnValue(undefined)
 
     render(
       <ul>
@@ -865,6 +960,13 @@ describe('BlockListItem — handleDateSelect', () => {
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to reschedule task')
     })
+    expect(logged).toHaveBeenLastCalledWith(
+      'BlockListItem',
+      expect.any(String),
+      { blockId: 'block-1', dateStr: '2025-01-05' },
+      expect.any(Error),
+    )
+    logged.mockRestore()
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
@@ -987,11 +1089,28 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(screen.queryByText('(3d overdue)')).not.toBeInTheDocument()
   })
 
+  it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {
+    const { container } = renderTask({ taskState, dueDate: '2000-01-01' })
+    expect(container.querySelector('[data-date-kind="due"]')).toHaveClass('bg-secondary')
+  })
+
   it('the reschedule button keeps its size, its 44 px target an invisible hit area', () => {
     renderTask()
     const button = screen.getByTestId('reschedule-btn')
     expect(button).toHaveClass('touch-hit-area')
     expect(button).not.toHaveClass('touch-target')
+  })
+
+  // The taps themselves: `e2e/phone-touch-targets.spec.ts`.
+  it('on a phone a date takes no tap on the title above it', () => {
+    const { container } = renderTask()
+    const due = container.querySelector('[data-date-kind="due"]')
+    const scheduled = container.querySelector('[data-date-kind="scheduled"]')
+    for (const control of [due, scheduled, screen.getByTestId('reschedule-btn')]) {
+      expect(control).toHaveClass('two-line:touch-hit-below')
+    }
+    expect(due).toHaveClass('agenda-results-due')
+    expect(scheduled).not.toHaveClass('agenda-results-due')
   })
 
   it('has no a11y violations as a full task row', async () => {

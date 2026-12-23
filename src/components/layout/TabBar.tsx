@@ -136,9 +136,15 @@ function SortableTab({
   onKeyDown,
   onClose,
 }: SortableTabProps): React.ReactElement {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id,
-  })
+  const { attributes, listeners, node, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id })
+
+  // Keyed on this tab becoming the active one, not on the active index: closing
+  // a tab to its left shifts that index, and the strip stays where it was.
+  useEffect(() => {
+    if (isActive) node.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [isActive, node])
+
   return (
     <button
       ref={(el) => {

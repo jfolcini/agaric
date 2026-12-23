@@ -36,6 +36,7 @@ import { listCardVariants } from '@/components/ui/list-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
+import { TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
 
 // Estimated row height in CSS px. A trash row is a `listRowVariants` row
@@ -147,7 +148,13 @@ export function TrashListView({
       onRetry={onRetryLoad}
       items={blocks}
       skeleton={<LoadingSkeleton count={2} height="h-14" className="trash-view-loading" />}
-      empty={<EmptyState icon={Trash2} message={t('trash.emptyMessage')} />}
+      empty={
+        <EmptyState
+          icon={Trash2}
+          message={t('trash.emptyMessage')}
+          description={t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
+        />
+      }
     >
       {() =>
         debouncedFilter && filteredBlocks.length === 0 ? (
@@ -184,7 +191,7 @@ export function TrashListView({
                 if (typeof ref === 'function') ref(node)
                 else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
               }}
-              viewportClassName="trash-view-scroll max-h-[calc(100dvh-260px)]"
+              viewportClassName="trash-view-scroll max-h-[max(12rem,calc(100dvh-296px))]"
               viewportProps={{
                 className: 'trash-view-list',
                 role: 'grid',

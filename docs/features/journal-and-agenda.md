@@ -11,7 +11,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
-| **Month** | A calendar grid; days with content carry coloured dots and a count, and clicking a day opens it. |
+| **Month** | A calendar grid; a day with a page carries a small grey square, one with dated entries or links coloured dots and a count, and clicking a day opens it. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -28,10 +28,11 @@ On a phone the top bar names the date instead.
 The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
 The Week and Stream views always edit in blocks.
 
-In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
+In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips; finished and cancelled tasks are left out), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
 A saved day's header also has its bookmark and *Delete* buttons.
 A line down its left side marks today.
 On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
+Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
@@ -62,6 +63,10 @@ On a touch screen, swiping left or right over the days changes the month.
 The Day view's *Tasks* panel lists the day's open tasks.
 It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
 
+Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
+There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
+In a narrower view both panels are under the notes.
+
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
   A task is under one tab at most.
 - **Overdue**: what is late today, on every page: its due date has passed, or its scheduled date when it has no due date.
@@ -73,7 +78,7 @@ It shows only when there are some, and leaves out tasks written on the day's own
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
 - **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today.
-- Each row is the Agenda's: the block's own checkbox (it steps the task's state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
+- Each row is the Agenda's: the block's own checkbox (a click marks the task DONE or opens it again, a right-click or a hold offers every state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
 ## Completed panel (Day view)
 
@@ -90,9 +95,9 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
-- **Task checkbox**: each row carries the block's own checkbox, which steps its state (TODO → DOING → DONE → CANCELLED → no state).
+- **Task checkbox**: each row carries the block's own checkbox: a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states.
 
-Grouping and sorting are kept per device.
+Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 
 ### Filter dimensions
 
@@ -122,11 +127,13 @@ The occurrences follow the task's repeat rule, its mode and its end ([Repeating 
 
 A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Week view's day headers.
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
+On a finished or cancelled task the due date is neutral, however long past.
 
 ## Inline date editing
 
 The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
 Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
+A task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks
 
@@ -141,22 +148,26 @@ Quick capture jots a note into today's journal of the active space without leavi
 Open it:
 
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
+- with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
 - with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
 - by sharing text from another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
 Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
+A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.
+Escape, the × and a click outside keep what you typed for the next time you open it; *Cancel* clears it.
 
 ## Reminders
 
 Agaric can send an OS notification for each open task on its due date.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
 Reminders fire on desktop and Android while Agaric is running, minimised included, never while it is closed.
+On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 The same tab asks for the OS permission and sends a test notification.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor
 
-Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none; the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).
+Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none, and a click on its checkbox marks it DONE or opens it again ([editor.md](editor.md#markdown-surface)); the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).

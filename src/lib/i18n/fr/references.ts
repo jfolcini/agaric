@@ -309,6 +309,7 @@ export const references: Record<string, string> = {
   'search.filterCategory.priority': 'Priorité',
   'search.filterCategory.due': 'Date d’échéance',
   'search.filterCategory.scheduled': 'Date planifiée',
+  'search.filterCategory.lastEdited': 'Dernière modification',
   'search.filterCategory.prop': 'Propriété',
   'search.filterCategoryTip': 'Tapez `tag:` ou `path:` directement pour ignorer ce menu',
   'search.removeFilter': 'Retirer le filtre {{token}}',
@@ -322,6 +323,8 @@ export const references: Record<string, string> = {
   'searchQuery.unknownPriority': "priorité inconnue\u00A0: '{{value}}'",
   'searchQuery.dateExpectedAfterOperator': "YYYY-MM-DD attendu après '{{op}}', reçu '{{rest}}'",
   'searchQuery.unknownDate': "date inconnue\u00A0: '{{value}}'",
+  'searchQuery.unknownEdited':
+    "valeur inconnue\u00A0: '{{value}}'. Utilisez today, this-week, this-month, older, un nombre de jours (7d) ou une date (2026-01-31, >=2026-01-01)",
   'searchQuery.propKeyValueRequired': '{{prefix}}\u00A0: forme key=value requise',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}\u00A0: 'key=value' attendu",
   'searchQuery.propKeyEmpty': '{{prefix}}\u00A0: la clé ne peut pas être vide',
@@ -357,6 +360,8 @@ export const references: Record<string, string> = {
   'search.filterHelper.dateOpLabel': 'Opérateur de comparaison',
   'search.filterHelper.dateValueLabel': 'Date',
   'search.filterHelper.dateInvalid': 'Saisissez une date valide (YYYY-MM-DD)',
+  'search.filterHelper.daysValueLabel': 'Nombre de jours',
+  'search.filterHelper.daysInvalid': 'Saisissez un nombre entier de jours, à partir de 1',
   'search.filterHelper.propKeyLabel': 'Clé de propriété',
   'search.filterHelper.propKeyPlaceholder': 'domaine',
   'search.filterHelper.propValueLabel': 'Valeur de la propriété',
@@ -413,8 +418,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 correspondance',
   'search.matchCountInGroupPlural': '{{count}} correspondances',
   'search.matchCountInGroupNameOnly': '1 correspondance (dans le nom)',
-  'search.groupCollapsedLabel': 'Afficher les correspondances dans {{pageTitle}}',
-  'search.groupExpandedLabel': 'Masquer les correspondances dans {{pageTitle}}',
   'search.helpButtonLabel': 'Aide sur la recherche',
   'search.help.description':
     'Notions de base\u00A0: recherche plein texte paginée dans les blocs et les pages.',
@@ -500,6 +503,7 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navigation',
   'palette.cmdGroupAction': 'Actions',
   'palette.cmdGoJournal': 'Ouvrir la vue Journal',
+  'palette.cmdGoAgenda': 'Ouvrir l’agenda',
   'palette.cmdGoPages': 'Ouvrir la vue Pages',
   'palette.cmdGoTags': 'Ouvrir la vue Étiquettes',
   'palette.cmdGoGraph': 'Ouvrir la vue Graphe',
@@ -571,6 +575,8 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.due':
     'Plage (today, this-week, overdue, …), date ISO ou forme de comparaison (>=2026-01-01).',
   'search.help.filter.cell.scheduled': 'Même forme que due:, mais sur scheduled_date.',
+  'search.help.filter.cell.edited':
+    'Dernière modification du bloc lui-même\u00A0: today, this-week, this-month (les dernières 24 heures, 7 et 30 jours, pas la semaine ni le mois du calendrier), older (avant cela), 7d, date ISO ou forme de comparaison (>=2026-01-01).',
   'search.help.filter.cell.prop':
     'Le bloc a la propriété KEY avec la valeur VALUE. Valeur vide = présence de la clé uniquement.',
   'search.help.filter.cell.notProp': 'Le bloc n’a PAS cette propriété/valeur.',

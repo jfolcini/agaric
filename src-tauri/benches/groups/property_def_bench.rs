@@ -488,9 +488,9 @@ fn bench_create_property_def_over_held_values(c: &mut Criterion) {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
         let pool = rt.block_on(fresh_pool(&dir, &format!("retype_create_{n}")));
-        // Held in `value_date`, as an undeclared key's date writes leave them,
-        // so the declaration is not refused over them.
-        rt.block_on(seed_holders(&pool, n, "value_date"));
+        // Days held as text, as an undeclared key's date writes leave them:
+        // the declaration takes them and moves each to `value_date`.
+        rt.block_on(seed_holders(&pool, n, "value_text"));
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
         let registry = &materializer.loro_state().registry;
         registry.install_engine(

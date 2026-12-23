@@ -266,24 +266,27 @@ test.describe('Graph view @graph @pages', () => {
   }
 
   /**
-   * The layout's first settle fits it to the view. Waits for that
-   * transform and for it to hold still, so a test zooms from where it landed.
+   * The layout is fitted at its first frame, and again when it settles. Waits
+   * for the nodes to hold still as well as the view, so a test zooms from the
+   * second fit.
    */
   async function fittedTransform(page: Page): Promise<string> {
     const g = page.locator('[data-testid="graph-svg"] > g').first()
-    let last: string | null = null
+    let last: (string | null)[] = []
     await expect
       .poll(
         async () => {
-          const now = await g.getAttribute('transform')
-          const still = now !== null && now === last
+          const now = await g.evaluate((el) =>
+            [el, ...el.querySelectorAll('g.node')].map((e) => e.getAttribute('transform')),
+          )
+          const still = now[0] !== null && now.join() === last.join()
           last = now
           return still
         },
         { intervals: [100], timeout: 30_000 },
       )
       .toBe(true)
-    return last ?? ''
+    return last[0] ?? ''
   }
 
   /** The labels of the nodes whose disc is not wholly inside the canvas. */

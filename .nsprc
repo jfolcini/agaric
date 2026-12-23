@@ -8,5 +8,35 @@
     "active": true,
     "notes": "GHSA-c859-jr93-m5j4 - minimatch.escape() output matches more or less than the literal input (moderate), affected range >=7.4.0 <=11.0.7. The 11.x copies are on 11.0.10; this entry covers minimatch 10.2.6, which has no patched 10.x release. Its consumers declare ^10 or ~10 even in their latest releases: @stryker-mutator/core (mutation testing) and mocha (the WebdriverIO test framework); and readdir-glob 3 under archiver 8 under webdriverio (readdir-glob 4 takes ^11, but archiver 8.0.0, its latest, declares ^3). Dev-only (`npm ls minimatch --omit=dev` is empty), and none of those packages calls minimatch.escape(), the only affected function. Drop this entry once nothing below it remains on minimatch 10.",
     "expiry": "2026-12-31"
+  },
+  "GHSA-42h4-gpjh-8xhf": {
+    "active": true,
+    "notes": "GHSA-42h4-gpjh-8xhf - domutils quadratic time in removeSubsets() on many or deeply nested nodes (high), affected range >=1.3.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
+  },
+  "GHSA-qx47-vpjg-465w": {
+    "active": true,
+    "notes": "GHSA-qx47-vpjg-465w - domutils quadratic time in find() and findAll() on deeply nested documents (moderate), affected range >=3.1.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
+  },
+  "GHSA-f3vc-4w2g-4762": {
+    "active": true,
+    "notes": "GHSA-f3vc-4w2g-4762 - domutils stack overflow in getText(), textContent() and innerText() on deeply nested documents (moderate), affected range >=1.1.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
+  },
+  "GHSA-5pwf-qwq7-cwxj": {
+    "active": true,
+    "notes": "GHSA-5pwf-qwq7-cwxj - domutils stack overflow in findOne(), existsOne() and getElementById() on deeply nested documents (moderate), affected range >=1.0.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
+  },
+  "GHSA-pvqx-4ghw-x6gp": {
+    "active": true,
+    "notes": "GHSA-pvqx-4ghw-x6gp - domutils quadratic time in compareDocumentPosition() and uniqueSort() on deeply nested nodes (moderate), affected range >=1.5.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, which loads it only in getHTML(), to parse the HTML of the page under test, this app's own. No untrusted document reaches it, and the worst case is a slow or failed test run. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
+  },
+  "GHSA-67qx-9g9r-35qr": {
+    "active": true,
+    "notes": "GHSA-67qx-9g9r-35qr - domutils memory exhaustion in getFeed() on a feed with nested items (high), affected range >=2.8.0 <=4.0.2. The fix, 4.1.0, has no 3.x backport, and cheerio 1.2.0, its latest release, declares ^3.2.2 and fails to load a document when 4.1.2 is forced on it. Dev-only (`npm ls domutils --omit=dev` is empty): cheerio comes in through webdriverio, the end-to-end test driver, and neither calls getFeed() or htmlparser2's parseFeed(), so no feed reaches it. Drop this entry once cheerio takes domutils 4.1.0 or later, or webdriverio no longer brings in cheerio.",
+    "expiry": "2027-03-22"
   }
 }

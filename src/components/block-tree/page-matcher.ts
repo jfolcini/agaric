@@ -538,6 +538,7 @@ async function mergeAliasPrefixMatches(matches: PickerItem[], q: string): Promis
         // site uses (see its docblock: whitespace-only titles, not just
         // `null`, and the localised placeholder, not the English literal).
         label: `${untitledOr(title)} (alias: ${alias})`,
+        title: title ?? '',
         isAlias: true,
         aliasText: alias,
       })
@@ -553,13 +554,14 @@ async function mergeAliasPrefixMatches(matches: PickerItem[], q: string): Promis
 
 /**
  * Appends (not prepends) a create-new-page option (`isCreate: true`) when the
- * query doesn't exactly match an existing page. Consumers render the option
+ * query doesn't exactly match an existing page's title or alias. Consumers render the option
  * label via `t('properties.createNewPageAction')` / `t('pageProperty.createButton')`.
  * Create comes last, as in the tag picker.
  */
 function appendCreatePageOptionIfNeeded(
   matches: PickerItem[],
   rows: readonly PageRow[],
+  aliasRows: readonly AliasRow[],
   query: string,
   q: string,
   pagesListRef: PagesListRef,
@@ -610,9 +612,11 @@ function appendCreatePageOptionIfNeeded(
   // blank row is named by the placeholder on both; a cold FTS row's raw
   // `''` is handled by its blank branch.
   const foldedPlaceholder = foldedUntitledPlaceholder()
+  // A page's alias is taken too: the backend refuses a page named like one.
   const exactMatch =
     qFolded !== '' &&
-    allSource.some((p) => foldedRowMatchText(p.title, foldedPlaceholder) === qFolded)
+    (allSource.some((p) => foldedRowMatchText(p.title, foldedPlaceholder) === qFolded) ||
+      aliasRows.some((row) => foldForSearch(row.alias) === qFolded))
   if (exactMatch) return
   matches.push({
     id: '__create__',
@@ -642,14 +646,14 @@ export interface PageMatches {
    * (where the picker drops the alias hit as a duplicate).
    */
   aliasRows: AliasRow[]
-  /** Alias hits first, then title hits, then a create item when no title matches exactly. */
+  /** Alias hits first, then title hits, then a create item when no title or alias matches exactly. */
   items: PickerItem[]
 }
 
 /**
  * Short queries are matched against the cached page list, longer ones by FTS
  * (supplemented from the cache); alias prefix hits are prepended and a create
- * item appended when no page title matches the query exactly.
+ * item appended when no page title or alias matches the query exactly.
  */
 export async function matchPages(query: string, cache: PageMatchCache): Promise<PageMatches> {
   // Strip trailing ]] so [[text]] resolves to "text", not "text]]"
@@ -662,6 +666,6 @@ export async function matchPages(query: string, cache: PageMatchCache): Promise<
   // `makePagePickerItem`'s leaf/breadcrumb split stays a DISPLAY concern.
   const items = rows.map((r) => makePagePickerItem(r.id, r.title))
   const aliasRows = await mergeAliasPrefixMatches(items, q)
-  appendCreatePageOptionIfNeeded(items, rows, query, q, cache.pagesListRef)
+  appendCreatePageOptionIfNeeded(items, rows, aliasRows, query, q, cache.pagesListRef)
   return { rows, aliasRows, items }
 }

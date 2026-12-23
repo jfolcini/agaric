@@ -61,7 +61,7 @@ const BlockTablePicker = lazy(() =>
 
 // `meeting` writes its link into a block from the backend, under the page's one
 // document, which would write its own copy of that block back over it.
-const NOT_IN_PAGE_MODE = new Set(['duplicate', 'template', 'meeting'])
+const NOT_IN_PAGE_MODE = new Set(['duplicate', 'move', 'template', 'meeting'])
 
 /** Block mode's menu for `query`, less what page mode does not offer. */
 export function searchPageSlashCommands(query: string): PickerItem[] {
@@ -145,8 +145,8 @@ export interface PageSlashCommandsOptions {
     UseBlockDatePickerReturn,
     'datePickerCursorPos' | 'openDatePickerFor' | 'setDatePickerOpen'
   >
-  /** Open block mode's property drawer on a block. */
-  openPropertyDrawer: (id: string) => void
+  /** Open block mode's property drawer on a block, with `key`'s field ready when one is named. */
+  openPropertyDrawer: (id: string, key?: string) => void
   /** Write the query block mode's builder saved for a block; resolves whether it did. */
   saveQuery: (id: string, expression: string) => Promise<boolean>
   /** Attach files to a block once a save has created it, as block mode's `/attach` does. */
@@ -209,6 +209,7 @@ export function usePageSlashCommands({
       openVoiceNoteRecorder: setVoiceBlockId,
       // Not offered in page mode (`NOT_IN_PAGE_MODE`).
       openMeetingDialog: () => {},
+      openMoveToPage: () => {},
       blockText: blockText(editor, id),
       attachFiles: (files) => attach(id, files),
       clearListStyle: () => clearListStyle(id),

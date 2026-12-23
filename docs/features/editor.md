@@ -58,12 +58,16 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
+  A list item's wrapped lines start under its text, past the bullet or number.
   Making a block a task takes its bullet or number off, and making a task bulleted or numbered takes its task state off; one page-level `Ctrl+Z` takes back the change with the kind it took off.
-  A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter`, the checkbox and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
+  A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
+  A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
+  Right-click it, hold it on touch, or press `Shift+F10` or the Menu key on it to pick any of the four states.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
+  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
   A cell holds text only.
   With the cursor in a table, the handles on a row's edge and a column's top open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
   *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations.
@@ -118,9 +122,10 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority or deletes them |
+| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority, moves them to another page or deletes them |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
+| Move to another page | *Move to page…* in the block menu, the batch toolbar or `/move`, in block mode. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the batch toolbar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
@@ -133,7 +138,7 @@ Due and scheduled dates are set from the toolbar's *Date* menu, the block menu, 
 
 A parent block folds with its chevron or `Ctrl+.`.
 A heading with content after it folds too: its fold hides everything up to the next heading of the same or a higher level, so a folded H1 hides its H2 sections.
-A folded heading moves, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
+A folded heading moves, also to another page, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
 On a phone a top-level parent's chevron sits at the end of its row.
 A folded bulleted block shows a ring around its bullet instead of a chevron until you point at it, and in block mode each nesting level's guide line drops from its parent's bullet.
@@ -218,9 +223,9 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into* and the task button act on every block the selection touches.
-  `/duplicate`, `/template` and `/meeting` are not offered.
+  `/duplicate`, `/move`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
-  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in*).
+  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Move to page…*).
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
@@ -267,12 +272,15 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
-- **Click** an image to open it in the full-screen viewer (zoom, pan, keyboard navigation).
+- **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
+  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image, or one that is a link, has no button.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it) for its bubble: *Edit alt text*, *Open image … in full screen* and *Remove image*.
-- **An attached image** (shown under the block, not written in its text) has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
+- **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
+  Alignment and caption belong to attached images: one in the text has neither.
+  A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   A link to it copied into another block still names the original.

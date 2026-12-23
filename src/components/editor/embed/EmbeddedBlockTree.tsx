@@ -37,7 +37,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useBlockProperties } from '@/components/block-tree/use-block-properties'
@@ -57,6 +57,7 @@ import { parseEmbedToken } from '@/lib/embed-token'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
+import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -141,7 +142,7 @@ function EmbeddedRowList({
   }, [rows, listStyles])
   // Inside the SOURCE page's provider: the tick writes through the store of
   // the page that owns the block, which mirrors it to every view of that page.
-  const { handleToggleTodo } = useBlockProperties()
+  const { handleSetTodo } = useBlockProperties()
 
   return (
     <ul className="embed-tree list-none m-0 p-0" data-testid="embed-tree">
@@ -167,7 +168,7 @@ function EmbeddedRowList({
               properties={blockProperties[row.id]}
               listStyle={listStyles.get(row.id) ?? 'none'}
               listOrdinal={ordinals.get(row.id)}
-              onToggleTodo={handleToggleTodo}
+              onSetTodo={handleSetTodo}
             />
           </li>
         )
@@ -187,7 +188,7 @@ function EmbeddedRow({
   properties,
   listStyle,
   listOrdinal,
-  onToggleTodo,
+  onSetTodo,
 }: {
   row: FlatBlock
   baseAriaLevel: number
@@ -196,7 +197,7 @@ function EmbeddedRow({
   properties: InlineProperty[] | undefined
   listStyle: ListStyle
   listOrdinal: number | undefined
-  onToggleTodo: (blockId: string) => Promise<void>
+  onSetTodo: (blockId: string, state: TodoState) => Promise<void>
 }): React.ReactElement {
   const { t } = useTranslation()
   const resolvers = useBlockResolvers()
@@ -274,7 +275,7 @@ function EmbeddedRow({
         properties={properties}
         listStyle={listStyle}
         listOrdinal={listOrdinal}
-        onToggleTodo={onToggleTodo}
+        onSetTodo={onSetTodo}
       >
         {richContent ?? (
           <span className="block-placeholder text-muted-foreground italic">
@@ -295,18 +296,19 @@ function EmbeddedRowBody({
   properties,
   listStyle,
   listOrdinal,
-  onToggleTodo,
+  onSetTodo,
   children,
 }: {
   row: FlatBlock
   properties: InlineProperty[] | undefined
   listStyle: ListStyle
   listOrdinal: number | undefined
-  onToggleTodo: (blockId: string) => Promise<void>
+  onSetTodo: (blockId: string, state: TodoState) => Promise<void>
   children: React.ReactNode
 }): React.ReactElement {
   const content = row.content ?? ''
   const task = row.todo_state || null
+  const textId = useId()
   const showsListMarker = listStyle !== 'none' && contentShowsListMarker(content)
   const filteredProperties = useMemo(
     () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
@@ -317,12 +319,17 @@ function EmbeddedRowBody({
       {task !== null && (
         // The tick changes no text and no structure, so it needs no unlock.
         <div className="flex min-h-block-line flex-shrink-0 items-center pl-1">
-          <TaskMarkerButton blockId={row.id} todoState={task} onToggleTodo={onToggleTodo} />
+          <TaskMarkerButton
+            blockId={row.id}
+            textId={textId}
+            todoState={task}
+            onSetTodo={onSetTodo}
+          />
         </div>
       )}
       <div className="min-w-0 flex-1">
         {/* Its text and marker take its own direction, as `StaticBlock`'s do (#7040). */}
-        <div dir="auto" className="px-3 py-1">
+        <div id={textId} dir="auto" className="embed-row-text px-3 py-1">
           {task === null && !showsListMarker && (
             <span className="embed-row-marker" aria-hidden="true" />
           )}
@@ -333,6 +340,7 @@ function EmbeddedRowBody({
           readOnly
           blockId={row.id}
           priority={row.priority}
+          closed={isClosedTaskState(task)}
           dueDate={row.due_date}
           scheduledDate={row.scheduled_date}
           properties={properties}

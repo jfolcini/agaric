@@ -112,6 +112,8 @@ describe('ValidationCode (#1061/#2251 shared contract)', () => {
       TagNameWhitespace: 'TagNameWhitespace',
       ReservedTagPageTitle: 'ReservedTagPageTitle',
       TagPageTitleTaken: 'TagPageTitleTaken',
+      MoveUnderItself: 'MoveUnderItself',
+      MoveTooDeep: 'MoveTooDeep',
     })
   })
 

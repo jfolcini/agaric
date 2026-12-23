@@ -1900,6 +1900,19 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
+        // One `app_settings` row again, answered as a bare `bool`.
+        "get_keep_running" => {
+            let on = agaric_lib::tray::keep_running(pool).await?;
+            RawResult {
+                rows: vec![format!(
+                    "keep_running#value={}",
+                    attr_value("value", Some(&json!(on)))
+                )],
+                has_more: None,
+                total_count: None,
+                next_cursor: None,
+            }
+        }
         "get_reminder_settings" => {
             let settings = agaric_lib::reminders::get_settings(pool).await?;
             // A bare struct with no id: the whole answer IS the single token,
@@ -3167,6 +3180,9 @@ mod reader_delegation_tests {
     // `query_scalar!` SELECT over `app_settings`
     // (`commands/sync_cmds.rs`). The row's writer is
     // `set_sync_relay_settings`, not a read arm. Writer set unchanged.
+    // #7622 wired `get_keep_running`: one `query_scalar!` SELECT over
+    // `app_settings` (`tray::keep_running`). The row's writer is
+    // `set_keep_running`, not a read arm. Writer set unchanged.
     // #3830 (peer refs) wired `list_peer_refs`: one `query_as!` SELECT over
     // `peer_refs` (`peer_refs::list_peer_refs`). The table's writers are the
     // pairing / sync-session paths and the peer commands, none a read arm.
@@ -3261,7 +3277,7 @@ mod reader_delegation_tests {
     // (`commands/tag_properties.rs`), the preview after a `blocks` and a
     // `property_definitions` lookup. The write it previews is
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 73;
+    const SWEPT_ARM_COUNT: usize = 74;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

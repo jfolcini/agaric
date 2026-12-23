@@ -6,10 +6,11 @@
  * text on the muted node fill and on the status tints, and muted-foreground or
  * status-foreground strokes on the page background. Notes and gantt task states
  * take the status tints, so they read apart from ordinary nodes in every theme.
+ * Pie slices, git branches and mind map or timeline sections cycle the accents.
  */
 
 /** The design tokens a diagram is painted with. */
-const DIAGRAM_TOKENS = {
+export const DIAGRAM_TOKENS = {
   background: '--background',
   fill: '--muted',
   text: '--foreground',
@@ -23,9 +24,19 @@ const DIAGRAM_TOKENS = {
   doneLine: '--status-done-foreground',
   crit: '--alert-error',
   critLine: '--alert-error-foreground',
+  blue: '--accent-blue',
+  orange: '--accent-orange',
+  emerald: '--accent-emerald',
+  violet: '--accent-violet',
+  amber: '--accent-amber',
+  rose: '--accent-rose',
+  slate: '--accent-slate',
 } as const
 
 export type DiagramColors = Record<keyof typeof DIAGRAM_TOKENS, string>
+
+/** Neighbours in this order sit far apart in hue. */
+const SERIES = ['blue', 'orange', 'emerald', 'violet', 'amber', 'rose', 'slate'] as const
 
 const toHex = (channels: ArrayLike<number>, from: number): string =>
   `#${Array.from({ length: 3 }, (_, i) => (channels[from + i] ?? 0).toString(16).padStart(2, '0')).join('')}`
@@ -99,7 +110,44 @@ export function mermaidThemeVariables(
     rowOdd: c.background,
     rowEven: c.fill,
     ...ganttVariables(c),
+    ...seriesVariables(c, darkMode),
   }
+}
+
+/** `share` of `a` over `b`, both `#rrggbb`. */
+function mix(a: string, share: number, b: string): string {
+  const channel = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
+  return toHex(
+    [0, 1, 2].map((i) => Math.round(channel(a, i) * share + channel(b, i) * (1 - share))),
+    0,
+  )
+}
+
+/** The line a branch is drawn with: an accent that shows on the page, then the plain line. */
+function seriesStroke(c: DiagramColors, darkMode: boolean, i: number): string {
+  const key = SERIES[i % (SERIES.length + 1)]
+  if (!key) return c.line
+  return darkMode ? c[key] : mix(c[key], 0.6, '#000000')
+}
+
+/** The base theme derives these from the node fill, which leaves slices alike and sections black. */
+function seriesVariables(c: DiagramColors, darkMode: boolean): Record<string, string> {
+  const vars: Record<string, string> = {
+    pieOpacity: '1',
+    pieStrokeColor: c.line,
+    pieOuterStrokeColor: c.line,
+    branchLabelColor: darkMode ? '#000000' : c.background,
+  }
+  for (let i = 0; i < 12; i++) {
+    // A tint faint enough for the text on it; the second round is fainter still.
+    const share = i < SERIES.length ? 0.3 : 0.15
+    const tint = mix(c[SERIES[i % SERIES.length] ?? 'blue'], share, c.background)
+    vars[`pie${i + 1}`] = tint
+    vars[`cScale${i}`] = tint
+    vars[`cScaleInv${i}`] = c.line
+  }
+  for (let i = 0; i < 8; i++) vars[`git${i}`] = seriesStroke(c, darkMode, i)
+  return vars
 }
 
 /** Gantt hard-codes greys, white and red the base theme never derives from the inputs. */
@@ -130,12 +178,19 @@ function ganttVariables(c: DiagramColors): Record<string, string> {
 
 /**
  * Rules for what no theme variable reaches. Class diagrams paint edge labels
- * on the node fill, and ER draws its zero markers with a literal white fill.
+ * on the node fill, ER draws its zero markers with a literal white fill, a mind
+ * map's edges take its sections' tints, and a pie's legend is outlined inline.
  */
-export function mermaidThemeCss(c: DiagramColors): string {
+export function mermaidThemeCss(c: DiagramColors, darkMode: boolean): string {
   return [
     `.labelBkg, .edgeLabel .label span { background-color: ${c.background}; }`,
     `.edgeLabel .label rect { fill: ${c.background}; }`,
     `.marker.er circle { fill: ${c.background}; }`,
+    `.legend rect { stroke: ${c.line} !important; }`,
+    // Mermaid numbers a mind map's branches from -1.
+    ...Array.from(
+      { length: 12 },
+      (_, i) => `.section-edge-${i - 1} { stroke: ${seriesStroke(c, darkMode, i)}; }`,
+    ),
   ].join('\n')
 }

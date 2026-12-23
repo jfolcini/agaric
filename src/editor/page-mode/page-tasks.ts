@@ -13,7 +13,8 @@
  * `ListMarkerDecoration` draws it, redrawn only when it changes. A query or
  * embed block draws block mode's `StaticBlock` after its text, the one or the
  * other shown as the caret is out of it or in it (`page-rendered.ts`). The checkbox
- * and the `cycleTaskState` key (Ctrl+Enter) cycle the state; the badge cycles the
+ * ticks the task, or sets the state picked in its menu, and the `cycleTaskState`
+ * key (Ctrl+Enter) cycles the state; the badge cycles the
  * priority and the `priority1`–`priority3` keys (Ctrl+Shift+1–3) set it; a
  * date chip opens block mode's date picker, and `openDatePicker`
  * (Ctrl+Shift+D) opens it to link a date at the caret; a property chip opens
@@ -69,6 +70,7 @@ import {
 import { blockIdOf } from '@/editor/token-ids'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
 import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockProperties'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
 import { t } from '@/lib/i18n'
@@ -76,7 +78,7 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
-import type { TodoState } from '@/lib/task-states'
+import { isClosedTaskState, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
   bumpFlushSeq,
@@ -86,9 +88,9 @@ import {
 
 /** What page mode does to a block's task, priority, dates and properties: block mode's commands. */
 export interface PageTaskActions {
-  /** Cycle block `id`'s task state, as block mode's checkbox does. */
+  /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
-  /** Set block `id`'s task state once it is saved, as Enter in a task does. */
+  /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
   setTask: (id: string, state: TodoState | null) => void
   /** Cycle block `id`'s priority, as block mode's badge does. */
   cyclePriority: (id: string) => void | Promise<void>
@@ -292,6 +294,8 @@ function gateOf(editor: Editor): ControlsGate {
   return gate
 }
 
+let nextTextId = 0
+
 /**
  * Block mode's component, outside the block's editable text: its box at
  * once, the component in it from `mount` on.
@@ -340,21 +344,25 @@ class Control<P extends BlockInlineControlsProps | PageBlockMetadataProps | Stat
 }
 
 interface Metadata {
+  closed: boolean
   priority: string | null
   dueDate: string | null
   scheduledDate: string | null
   properties: InlineProperty[]
   attachments: AttachmentRow[]
+  inlineImages: string[]
   refCount: number
 }
 
 const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   a !== null &&
+  a.closed === b.closed &&
   a.priority === b.priority &&
   a.dueDate === b.dueDate &&
   a.scheduledDate === b.scheduledDate &&
   arraysShallowEqual(a.properties, b.properties) &&
   attachmentRowsEqual(a.attachments, b.attachments) &&
+  a.inlineImages.join() === b.inlineImages.join() &&
   a.refCount === b.refCount
 
 /**
@@ -407,6 +415,8 @@ class PageBlockView implements NodeView {
     // the text's first strong letter; the controls carry their own.
     this.dom.dir = 'auto'
     this.contentDOM.className = 'page-block-content'
+    // Not the block's id: two panes can hold one page.
+    this.contentDOM.id = `page-block-text-${nextTextId++}`
     this.dom.append(this.contentDOM)
     this.gutter.show(foldIn(decorations))
     this.show()
@@ -464,13 +474,16 @@ class PageBlockView implements NodeView {
   private show(): void {
     const { id } = this
     const block = this.tasks.blockOf(id)
+    const attachments = this.tasks.attachmentsOf(id)
     this.showState(id, block?.todo_state ?? null)
     this.showMetadata(id, {
+      closed: isClosedTaskState(block?.todo_state),
       priority: block?.priority ?? null,
       dueDate: block?.due_date ?? null,
       scheduledDate: block?.scheduled_date ?? null,
       properties: this.tasks.propertiesOf(id),
-      attachments: this.tasks.attachmentsOf(id),
+      attachments,
+      inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
       refCount: this.tasks.refCountOf(id),
     })
   }
@@ -486,9 +499,10 @@ class PageBlockView implements NodeView {
     }
     this.dom.setAttribute('data-todo-state', state)
     const props: BlockInlineControlsProps = {
+      textId: this.contentDOM.id,
       blockId: id,
       todoState: state,
-      onToggleTodo: this.tasks.cycle,
+      onSetTodo: this.tasks.setTask,
     }
     let checkbox = this.checkbox
     if (checkbox === null) {
@@ -499,7 +513,7 @@ class PageBlockView implements NodeView {
     } else {
       checkbox.update(props)
     }
-    checkbox.label(t('block.todoCycleTip', { state }))
+    checkbox.label(t(taskMarkerNameKey(state), { state }))
   }
 
   /** Block mode's static block for `text`, a query or an embed, after the editable text; none for null. */
@@ -534,7 +548,16 @@ class PageBlockView implements NodeView {
   private showMetadata(id: string, metadata: Metadata): void {
     if (sameMetadata(this.shownMetadata, metadata)) return
     this.shownMetadata = metadata
-    const { priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
+    const {
+      closed,
+      priority,
+      dueDate,
+      scheduledDate,
+      properties,
+      attachments,
+      inlineImages,
+      refCount,
+    } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
     const filteredProperties = properties.filter(({ key }) => !isInternalPropertyKey(key))
@@ -555,12 +578,14 @@ class PageBlockView implements NodeView {
     }
     const props: PageBlockMetadataProps = {
       blockId: id,
+      closed,
       priority,
       dueDate,
       scheduledDate,
       properties,
       filteredProperties,
       attachments,
+      inlineImages,
       refCount,
       onOpenReferences: this.tasks.openReferences,
       onTogglePriority: this.tasks.cyclePriority,
@@ -599,6 +624,7 @@ class PageBlockView implements NodeView {
       return false
     }
     this.node = node
+    this.show()
     this.gutter.show(foldIn(decorations))
     if (!isCurrentBlock(decorations)) this.showRendered(renderedText(node))
     return true

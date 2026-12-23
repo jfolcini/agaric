@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HistoryEntry } from '@/lib/bindings'
 import {
   ALL_PAGES_HISTORY_ID,
+  deletedBlockId,
   getPayloadDisplayContent,
   getPayloadRawContent,
   getPropertyPayload,
@@ -27,6 +28,17 @@ function makeEntry(payload: string, opType = 'edit_block'): HistoryEntry {
     agent: null,
   }
 }
+
+describe('deletedBlockId', () => {
+  it.each([
+    ['delete_block', '{"block_id":"B1"}', 'B1'],
+    ['purge_block', '{"block_id":"B1"}', null],
+    ['delete_block', '{"block_id":7}', null],
+    ['delete_block', 'not json', null],
+  ])('of a %s op with payload %s is %j', (opType, payload, expected) => {
+    expect(deletedBlockId(makeEntry(payload, opType))).toBe(expected)
+  })
+})
 
 describe('getPayloadRawContent', () => {
   it('returns to_text without truncation', () => {

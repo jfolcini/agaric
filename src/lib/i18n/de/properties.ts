@@ -449,7 +449,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Keine Eigenschaften entsprechen deiner Suche',
   'propertiesView.taskCycleHelpLabel': 'Hilfe zum Aufgabenzyklus',
   'propertiesView.taskCycleHelpContent':
-    'Aufgabenstatus wechseln in fester Reihenfolge: TODO → DOING → DONE → CANCELLED → keiner. Die Reihenfolge setzt den üblichen Endzustand (DONE) direkt hinter den Arbeitsbeginn (DOING); CANCELLED ist am Ende der Notausgang, um ohne Abschluss aufzugeben.',
+    'Ein Klick auf das Kontrollkästchen einer Aufgabe setzt sie auf DONE und öffnet eine Aufgabe mit DONE oder CANCELLED wieder. Rechtsklick auf das Kästchen oder, bei Touch, Gedrückthalten bietet alle Status zur Wahl. Ctrl+Enter wechselt in fester Reihenfolge: TODO → DOING → DONE → CANCELLED → keiner. CANCELLED schließt eine Aufgabe, ohne sie zu erledigen.',
   'properties.refPickerEmptyTitle': 'Keine Seiten gefunden',
   'properties.refPickerEmptyDescription': 'Versuche einen anderen Suchbegriff.',
   'properties.createNewPageAction': 'Neue Seite "{{name}}" erstellen',
@@ -523,7 +523,7 @@ export const properties: Record<string, string> = {
   'queryResult.columns.moveDown': '{{column}} nach unten verschieben',
   'queryResult.columns.automatic': 'Spalten aus den Ergebnissen',
   'filter.dimension.status.description': 'Arbeitsstatus der Aufgabe — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Prioritätsstufe — A (höchste) bis C',
+  'filter.dimension.priority.description': 'Prioritätsstufe — 1 (höchste) bis 3',
   'filter.dimension.dueDate.description':
     'Festes Fälligkeitsdatum — überfällig, wenn überschritten',
   'filter.dimension.scheduledDate.description':
@@ -535,7 +535,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.property.description':
     'Ein bestimmtes Schlüssel/Wert-Paar einer eigenen Eigenschaft finden',
 
-  'property.suggestedFrom': 'von #{{tag}}',
+  'property.suggestedFrom': 'Von #{{tag}}',
   'tagProperties.title': 'Eigenschaften für getaggte Blöcke',
   'tagProperties.description':
     'Blöcken mit diesem Tag werden diese Eigenschaften als leere Zeilen angeboten.',

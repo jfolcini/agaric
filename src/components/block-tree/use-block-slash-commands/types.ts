@@ -46,15 +46,17 @@ export interface SlashCommandContext {
   /** Open the table size grid at the caret; it inserts the picked table. */
   openTablePicker: () => void
   /**
-   * Open the block property drawer for value entry. Used by the
+   * Open the block property drawer on `key`'s field. Used by the
    * `/assignee` · `/location` commands (and their `Custom…` presets) instead
    * of persisting an empty `value_text` the real backend rejects.
    */
-  openPropertyDrawer: (blockId: string) => void
+  openPropertyDrawer: (blockId: string, key?: string) => void
   /** Open the voice-note recorder (#5364); the recording attaches to `blockId`. */
   openVoiceNoteRecorder: (blockId: string) => void
   /** Open the *New meeting* dialog, linking the meeting from `blockId` (#5364). */
   openMeetingDialog: (blockId: string) => void
+  /** Open *Move to page…* for `blockId`. */
+  openMoveToPage: (blockId: string) => void
   /**
    * The block's text where the editor's document holds more than the block:
    * page mode's is the page, so a content command reads the block's

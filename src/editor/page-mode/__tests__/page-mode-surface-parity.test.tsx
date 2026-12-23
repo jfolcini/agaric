@@ -91,6 +91,7 @@ const PAGE_MODE_ONLY = new Set([
 /** The block menu's rows page mode leaves out, and why. */
 const MENU_NOT_IN_PAGE_MODE: Partial<Record<BlockMenuActionId, string>> = {
   zoomIn: 'page mode shows the whole page; it has no zoom',
+  moveToPage: 'page mode moves no blocks to another page yet (#7598)',
 }
 
 /**
@@ -116,6 +117,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   dedent: 'onDedent',
   moveUp: 'onMoveUp',
   moveDown: 'onMoveDown',
+  moveToPage: 'onMoveToPage',
   duplicate: 'onDuplicate',
   merge: 'onMerge',
   collapse: 'onToggleCollapse',

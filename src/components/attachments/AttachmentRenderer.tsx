@@ -274,13 +274,12 @@ function AttachmentImage({
   // otherwise we fall back to the filename.
   const altText = imageCaption.trim() || att.filename
 
-  // Persist the caption on blur. Empty caption clears the property via an
-  // empty string (kept simple — no delete needed, the load path treats an
-  // empty value as "no caption").
+  // Persist the caption on blur. An empty one deletes the property: the backend
+  // refuses an empty value.
   const handleCaptionBlur = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
       captionFocusedRef.current = false
-      const next = e.target.value
+      const next = e.target.value.trim() === '' ? '' : e.target.value
       const wasDirty = captionDirtyRef.current
       captionDirtyRef.current = false
       if (!wasDirty) {
@@ -293,15 +292,19 @@ function AttachmentImage({
       }
       if (next === imageCaption) return
       onImageCaptionChange(next)
-      commands
-        .setProperty(blockId, 'image_caption', {
-          value_text: next,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .then(unwrap)
+      const saved =
+        next === ''
+          ? commands.deleteProperty(blockId, 'image_caption').then(unwrap)
+          : commands
+              .setProperty(blockId, 'image_caption', {
+                value_text: next,
+                value_num: null,
+                value_date: null,
+                value_ref: null,
+                value_bool: null,
+              })
+              .then(unwrap)
+      saved
         .then(() => batchProperties?.invalidate(blockId))
         .catch((err) => {
           logger.warn('AttachmentRenderer', 'caption save failed', { blockId }, err)

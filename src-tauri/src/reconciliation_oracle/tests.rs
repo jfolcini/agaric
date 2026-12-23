@@ -5360,8 +5360,8 @@ async fn pp_set(
 }
 
 /// A user space whose blocks hold every form a property row takes, all
-/// written through the command path: typed values, a ref under a text key and
-/// a date under an undeclared key as the local apply stores them, a `stage`
+/// written through the command path: typed values, a ref under a text key,
+/// a date under an undeclared key, a `stage`
 /// key a type change re-projected from the engine (one value fits the new
 /// type, one does not), a ref whose block was purged, and a select whose
 /// options were edited.
@@ -5520,9 +5520,9 @@ async fn pp_drift(
 /// **#6206 rows.** Every form the command path writes agrees with the
 /// engine: a typed value in its own column, a date a type change moved to
 /// `value_date`, a value that does not fit kept in `value_text`, a ref under
-/// a text key and a date under an undeclared key in the slot the local write
-/// named, and no row for a ref whose block was purged. The import projection
-/// then writes the local slots as text, and that agrees too.
+/// a text key and a date under an undeclared key as text, and no row for a
+/// ref whose block was purged. The import projection then writes the same
+/// rows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn property_rows_reconcile_with_the_engine_in_every_form_6206() {
     let (pool, _dir, mat, v) = pp_vault().await;
@@ -5532,6 +5532,7 @@ async fn property_rows_reconcile_with_the_engine_in_every_form_6206() {
         "every row the command path wrote is one its engine value admits"
     );
     let target_ref = format!("value_ref {}", v.target);
+    let target_text = format!("value_text {:?}", v.target);
     assert_eq!(
         pp_cells(&pool, &v.typed).await,
         pp_want(&[
@@ -5548,11 +5549,11 @@ async fn property_rows_reconcile_with_the_engine_in_every_form_6206() {
     assert_eq!(
         pp_cells(&pool, &v.local).await,
         pp_want(&[
-            ("note", &target_ref),
-            ("owner", r#"value_date "2026-02-01""#),
+            ("note", &target_text),
+            ("owner", r#"value_text "2026-02-01""#),
             ("stage", r#"value_text "soon""#),
         ]),
-        "the local slots and the value that does not fit are where the check must admit them"
+        "the ref under a text key, the undeclared date and the value that does not fit are text"
     );
     assert_eq!(
         pp_cells(&pool, &v.dangling).await,
@@ -5595,21 +5596,17 @@ async fn property_rows_reconcile_with_the_engine_in_every_form_6206() {
     assert_eq!(
         pp_cells(&pool, &v.local).await,
         pp_want(&[
-            ("note", &format!("value_text {:?}", v.target)),
+            ("note", &target_text),
             ("owner", r#"value_text "2026-02-01""#),
             ("stage", r#"value_text "soon""#),
         ]),
-        "the import projection writes the local slots as text"
-    );
-    assert_eq!(
-        pp_drift(&pool, &mat, "engine.block_properties.row").await,
-        Vec::new(),
-        "the text slots the import projection writes are admitted too"
+        "the import projection writes the rows the command path wrote"
     );
     mat.shutdown();
 }
 
-/// **#6206 rows.** A row dropped, moved to another column, holding another
+/// **#6206 rows.** A row dropped, moved to another column, a date under an
+/// undeclared key and a ref under a text key among them, holding another
 /// value, or with no engine value behind it is each reported, keyed by ids,
 /// the property key and both values in expected / actual.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5633,6 +5630,16 @@ async fn each_property_row_drift_is_reported_by_column_and_value_6206() {
             "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'ghost', 'boo')",
             &v.local,
         ),
+        (
+            "UPDATE block_properties SET value_date = value_text, value_text = NULL \
+             WHERE block_id = ? AND key = 'owner'",
+            &v.local,
+        ),
+        (
+            "UPDATE block_properties SET value_ref = value_text, value_text = NULL \
+             WHERE block_id = ? AND key = 'note'",
+            &v.local,
+        ),
     ] {
         pr_exec(&pool, sql, &[block]).await;
     }
@@ -5643,6 +5650,8 @@ async fn each_property_row_drift_is_reported_by_column_and_value_6206() {
         .collect();
     let typed = format!("{} / {}", v.space, v.typed);
     let local = format!("{} / {}", v.space, v.local);
+    let note_text = format!(r#""note" (text): value_text {:?}"#, v.target);
+    let note_ref = format!(r#""note" (text): value_ref {}"#, v.target);
     // By block, then by property key, as the check reports them.
     let mut want: Vec<(String, String, String)> = [
         (
@@ -5664,6 +5673,12 @@ async fn each_property_row_drift_is_reported_by_column_and_value_6206() {
             &local,
             r#""ghost" (undeclared): no row"#,
             r#""ghost" (undeclared): value_text "boo""#,
+        ),
+        (&local, note_text.as_str(), note_ref.as_str()),
+        (
+            &local,
+            r#""owner" (undeclared): value_text "2026-02-01""#,
+            r#""owner" (undeclared): value_date "2026-02-01""#,
         ),
     ]
     .into_iter()
@@ -5721,6 +5736,9 @@ async fn each_property_definition_drift_is_reported_against_the_doc_6206() {
         "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
          VALUES (?, 'legacy', 'text', 'T')",
         r#"UPDATE property_definitions SET options = '["1h"]' WHERE space_id = ? AND key = 'effort'"#,
+        "UPDATE property_definitions SET multiple = 1 WHERE space_id = ? AND key = 'note'",
+        "UPDATE property_definitions SET description = 'how many' \
+         WHERE space_id = ? AND key = 'count'",
     ] {
         pr_exec(&pool, sql, &[&v.space]).await;
     }
@@ -5736,6 +5754,11 @@ async fn each_property_definition_drift_is_reported_against_the_doc_6206() {
         pp_drift(&pool, &mat, "engine.property_definitions.row").await,
         vec![
             owned(
+                r#""count": number"#,
+                r#""count": number described "how many""#,
+                ENGINE_PROPERTY_DEFINITIONS_OWNER,
+            ),
+            owned(
                 r#""effort": select ["1h","1d"]"#,
                 r#""effort": select ["1h"]"#,
                 ENGINE_PROPERTY_DEFINITIONS_OWNER,
@@ -5744,6 +5767,11 @@ async fn each_property_definition_drift_is_reported_against_the_doc_6206() {
                 r#""legacy": no definition (the doc's root does not declare it)"#,
                 r#""legacy": text"#,
                 ENGINE_PROPERTY_DEFINITIONS_SQL_ONLY_OWNER,
+            ),
+            owned(
+                r#""note": text"#,
+                r#""note": text list"#,
+                ENGINE_PROPERTY_DEFINITIONS_OWNER,
             ),
             owned(
                 r#""when": date"#,

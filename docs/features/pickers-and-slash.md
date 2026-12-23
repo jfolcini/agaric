@@ -27,7 +27,7 @@ The popup sits near the trigger and flips to stay on screen.
 - Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Page, tag, block and property results come from the active space only.
-- In `[[`, typing the start of a page's alias finds the page.
+- In `[[`, typing the start of a page's alias finds the page. A page's whole alias offers no *Create page*: the name is taken.
 
 ## Slash menu commands
 
@@ -46,13 +46,13 @@ Closing the date or emoji picker puts the caret back where it was.
 | **Dates** | DATE inserts a link to a day's page; DUE and SCHEDULED set the block's due or scheduled date; each opens the date picker |
 | **References** | LINK, TAG, BLOCK-REF insert a page link, tag or block reference through its picker; EMBED shows a block's or page's content inline, read-only until its header's *Edit this embed in place* toggle unlocks it ([tags-and-links.md](tags-and-links.md#embeds)); ATTACH a file; VOICE (where the device can record) records a voice note; MEETING adds a meeting page with its recording ([editor.md](editor.md#file-attachments)); EMOJI opens the emoji picker |
 | **Formatting** | BOLD, ITALIC, INLINE CODE, STRIKE, HIGHLIGHT |
-| **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), BULLET LIST, NUMBERED LIST, DIVIDER, TURN INTO, DUPLICATE. The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |
-| **Properties** | EFFORT, ASSIGNEE, LOCATION, each with presets; ASSIGNEE and LOCATION also offer *Custom…*, which opens the block's property drawer |
+| **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), BULLET LIST, NUMBERED LIST, DIVIDER, TURN INTO, DUPLICATE, MOVE (to another page, [editor.md](editor.md#block-operations)). The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |
+| **Properties** | EFFORT, ASSIGNEE, LOCATION, each with presets; ASSIGNEE and LOCATION also offer *Custom…*, which opens the block's property drawer on that field, as picking the plain command does |
 | **Templates** | TEMPLATE inserts a template page's children under the current block |
 | **Queries** | QUERY inserts a `{{query …}}` block through the visual query builder |
 | **Repeat** | REPEAT daily / weekly / monthly / yearly, the same from completion (`.+`) or catching up (`++`), REPEAT REMOVE, and an end: REPEAT UNTIL a date, REPEAT LIMIT 5 / 10 / 20, REPEAT LIMIT REMOVE. Other intervals (`+3d`) go in the `repeat` property. The modes are explained in [properties.md](properties.md#repeat-properties-recurring-tasks). |
 
-In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less DUPLICATE, TEMPLATE and MEETING.
+In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less DUPLICATE, MOVE, TEMPLATE and MEETING.
 There the footer's *Type / for commands* opens a sheet listing every command ([editor.md](editor.md#page-mode)).
 
 ## Emoji picker

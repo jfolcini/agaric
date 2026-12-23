@@ -32,6 +32,7 @@ vi.mock('d3-selection', () => ({
 vi.mock('d3-zoom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('d3-zoom')>()),
   zoom: vi.fn(() => ({
+    extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     scaleBy: vi.fn(),

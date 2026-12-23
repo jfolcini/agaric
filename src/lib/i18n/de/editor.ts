@@ -157,6 +157,8 @@ export const editor: Record<string, string> = {
   'slashCommand.description.divider': 'Block durch eine waagerechte Linie ersetzen.',
   'slashCommand.description.turn': '/turn eingeben, um den Typ des Blocks zu ändern.',
   'slashCommand.description.duplicate': 'Block mit allem, was darunter liegt, kopieren.',
+  'slashCommand.description.move':
+    'Block mit allem, was darunter liegt, auf eine andere Seite verschieben.',
   'slashCommand.description.query': 'Live-Liste passender Blöcke einfügen.',
   'slashCommand.description.embed': 'Ganzen Block oder ganze Seite in diesem Block anzeigen.',
   'slashCommand.description.attach': 'Datei an den Block anhängen.',

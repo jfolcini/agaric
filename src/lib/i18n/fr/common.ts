@@ -164,6 +164,7 @@ export const common: Record<string, string> = {
   'contextMenu.dedent': 'Diminuer le retrait',
   'contextMenu.moveUp': 'Déplacer vers le haut',
   'contextMenu.moveDown': 'Déplacer vers le bas',
+  'contextMenu.moveToPage': 'Déplacer vers une page…',
   'contextMenu.merge': 'Fusionner avec le précédent',
   'contextMenu.moveArrange': 'Déplacer et organiser',
   'contextMenu.collapse': 'Réduire',
@@ -602,6 +603,14 @@ export const common: Record<string, string> = {
     'La base de données de vos notes et le moteur de synchronisation contiennent des versions différentes de ces lignes. Une reconstruction ne corrige pas ce problème, et la synchronisation peut propager l’une ou l’autre version.',
   'integrity.groupEngineAction':
     'Copiez le rapport et signalez un bug avant de synchroniser à nouveau.',
+  'integrity.summaryRecords_one':
+    '{{count}} enregistrement de vos fichiers joints ou de vos espaces ne correspond pas à vos notes (une reconstruction ne corrige pas ce problème).',
+  'integrity.summaryRecords_other':
+    '{{count}} enregistrements de vos fichiers joints ou de vos espaces ne correspondent pas à vos notes (une reconstruction ne corrige pas ce problème).',
+  'integrity.groupRecordsTitle': 'Enregistrements qu’une reconstruction ne réécrit pas',
+  'integrity.groupRecordsDetail':
+    'L’application écrit son registre des fichiers joints et sa liste des espaces au fil de votre travail, au lieu de les construire à partir de vos notes, et ces lignes ne correspondent plus à vos notes. Reconstruire les caches ne les réécrit pas.',
+  'integrity.groupRecordsAction': 'Copiez le rapport et signalez un bug.',
   'integrity.summaryIds_one':
     '{{count}} bloc a un identifiant dans un format non standard (les actions groupées de la corbeille l’ignorent).',
   'integrity.summaryIds_other':
