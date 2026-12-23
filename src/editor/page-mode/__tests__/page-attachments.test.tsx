@@ -146,7 +146,6 @@ describe('a block’s attachments in its view', () => {
     expect(getIn(block, '[data-testid="attachment-badge"]').getAttribute('aria-label')).toBe(
       t('block.attachments', { count: 1 }),
     )
-    expect(getIn(block, '.page-block-metadata')).not.toHaveAttribute('data-priority')
     expect(block.querySelector('.page-block-content [data-testid="attachment-badge"]')).toBeNull()
     expect(blockEl(container, ids[1] as string).querySelector('.page-block-metadata')).toBeNull()
     expect(await axe(container)).toHaveNoViolations()

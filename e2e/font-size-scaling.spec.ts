@@ -35,7 +35,7 @@ const TEXT_PX = { small: 14, medium: 16, large: 18 } as const
 const MEDIUM = { text: 16, checkbox: 16, chipIcon: 14 } as const
 /** A table cell, a code block and a callout's label at Medium: `text-sm`. */
 const MEDIUM_SMALL_TEXT = 14
-/** At Medium: chip text (`text-xs`), a chip's height around it (its padding and border), a property chip's icon, and page mode's chip text. */
+/** At Medium: chip text (`text-xs`), a chip's height, a property chip's icon, and page mode's chip text. */
 const MEDIUM_CHIP = { text: 12, height: 20, propertyIcon: 10, pageText: 11 } as const
 /** The sidebar nav icon: the nav row's `size-4`, chrome, the same at every setting. */
 const SIDEBAR_ICON_PX = 16

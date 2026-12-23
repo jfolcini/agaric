@@ -1726,9 +1726,8 @@
 /* The priority badge and date chips sit under the text, lined up with it,
    muted and smaller than block mode's: text, not pills. Muted by the token, as
    a closed task is; the priority and an overdue or today date keep their colour
-   (`dueDateColor` gives a later date `bg-chip`). The badge keeps its line
-   box, which the empty row's height below counts on. A solid P1 keeps its fill:
-   its label is the page colour. */
+   (`dueDateColor` gives a later date `bg-chip`). A solid P1 keeps its fill: its
+   label is the page colour. */
 .page-mode-editor .page-block-metadata {
   @apply select-none;
 }
@@ -1737,14 +1736,19 @@
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip, .scheduled-chip, .repeat-indicator, .priority-badge > span) {
+  :is(
+    .due-date-chip,
+    .scheduled-chip,
+    .repeat-indicator,
+    .pdf-source-chip,
+    .priority-badge > span
+  ) {
   @apply bg-transparent px-0 font-normal;
   font-size: calc(var(--agaric-font-size, 1rem) * 0.6875);
-  line-height: calc(var(--agaric-font-size, 1rem) * 0.75);
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator) {
+  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator, .pdf-source-chip) {
   @apply text-muted-foreground;
 }
 .page-mode-editor .page-block-metadata .priority-badge > .bg-priority-urgent {
