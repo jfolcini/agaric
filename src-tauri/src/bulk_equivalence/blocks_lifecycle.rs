@@ -583,7 +583,7 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
     // THE CORE: the block is alive IN THE ENGINE, not just in SQL.
     //
     // #3834 (ancestor): nothing in either local command reached the engine for
-    // the chain — the `apply_op` → `dispatch_restore_ancestors` arm the code
+    // the chain — the `apply_op` → `dispatch_restored` arm the code
     // cited runs for a locally authored op only if boot replays it (the
     // snapshot pass moves the cursor past LOCAL ops), and by then the
     // chain is already live in SQL and the projection returns an empty chain).

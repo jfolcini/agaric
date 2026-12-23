@@ -1276,17 +1276,11 @@ function runSelfTest() {
   else fail('--workspace package selection', JSON.stringify(all))
 
   // 4. End-to-end: the REAL config, analysed against an invocation with no
-  //    `--workspace`, must report EVERY glob as moved out: each one lives in a
-  //    workspace member, and none of them in the root `agaric` package. This is
-  //    the guard's whole reason to exist, exercised through
-  //    `analyzeMutantsScope` rather than its helpers.
-  //
-  //    #4696 — the expected count is read from the config rather than pinned.
-  //    It was `=== 4` for the original four globs, so adding the `agaric-sync`
-  //    pair made the drifted case report 6 and failed this assertion. A
-  //    config-only PR does not run the `vitest` lane that owns
-  //    `check-mutants-scope.test.ts`, so that red would have landed on the next
-  //    PR touching `src/` instead of on the one that caused it.
+  //    `--workspace`, must report every glob outside the root `agaric` package
+  //    as moved out. This is the guard's whole reason to exist, exercised
+  //    through `analyzeMutantsScope` rather than its helpers. The expected count
+  //    is read from the config: a config-only PR may not run the `vitest` lane
+  //    that owns `check-mutants-scope.test.ts` (#4696).
   const drifted = analyzeMutantsScope({
     root: REPO_ROOT,
     overrideArgv: ['cargo', 'mutants', '--in-place'],
@@ -1294,7 +1288,7 @@ function runSelfTest() {
   const expectedDrifted = tomlStringArray(
     readFileSync(resolve(REPO_ROOT, CONFIG_PATH), 'utf8'),
     'examine_globs',
-  ).length
+  ).filter((glob) => !glob.startsWith('src/')).length
   if (
     drifted.problems.filter((p) => p.kind === 'glob-outside-examined-packages').length ===
     expectedDrifted

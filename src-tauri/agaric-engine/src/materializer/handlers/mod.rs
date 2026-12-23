@@ -59,10 +59,9 @@ pub use sql_only_fallback::count as sql_only_fallback_count;
 // would miss the cascade), then drive the cohort onto the per-space engine
 // before they commit. These paths never move the apply cursor.
 pub use apply::{
-    collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants,
-    dispatch_restore_ancestors, dispatch_restore_descendants, reindex_purge_referrers_fts,
-    reindex_restored_cohort_fts, reindex_restored_cohort_links, remove_deleted_cohort_fts,
-    seed_restored_cohort_repairs_tx,
+    collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants, dispatch_restored,
+    reindex_purge_referrers_fts, reindex_restored_cohort_fts, reindex_restored_cohort_links,
+    remove_deleted_cohort_fts, seed_restored_cohort_repairs_tx,
 };
 // The kernel runs an applied op's cohort fan-out in the op's transaction.
 pub(crate) use apply::dispatch_cohorts;

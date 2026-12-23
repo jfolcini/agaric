@@ -18,6 +18,7 @@ import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
+import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, type PageResponse, commands } from '@/lib/bindings'
@@ -68,7 +69,7 @@ interface HarnessProps {
   onOpenPage?: (pageId: string, title: string, blockId?: string) => void
 }
 
-/** Gate-mounts the dialog behind an opener, the way App does. */
+/** The dialog behind an opener, kept through its exit the way App keeps it. */
 function Harness({ initialTitle = '', onOpenPage = vi.fn() }: HarnessProps) {
   const [open, setOpen] = useState(false)
   return (
@@ -76,14 +77,14 @@ function Harness({ initialTitle = '', onOpenPage = vi.fn() }: HarnessProps) {
       <button type="button" onClick={() => setOpen(true)}>
         Opener
       </button>
-      {open && (
+      <LazyOverlay open={open} name="New page" nameKey="errorBoundary.section.newPage">
         <NewPageDialog
-          open
-          onOpenChange={(next) => setOpen(next)}
+          open={open}
+          onOpenChange={setOpen}
           initialTitle={initialTitle}
           onOpenPage={onOpenPage}
         />
-      )}
+      </LazyOverlay>
     </>
   )
 }
@@ -358,7 +359,7 @@ describe('NewPageDialog', () => {
     const { user } = await openDialog()
 
     await user.keyboard('{Escape}')
-    // Radix returns focus on the tick after the dialog unmounts.
+    // Focus returns a task after the close.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })

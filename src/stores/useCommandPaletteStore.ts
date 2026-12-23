@@ -24,7 +24,7 @@ export type PaletteMode =
 /**
  * A query per mode, so toggling modes is not destructive: `setQuery` writes
  * the flat `query` and its mode's slot, `setMode` restores from the slot, and
- * `close()` resets them.
+ * `open$()` resets them.
  */
 type QueryByMode = Record<PaletteMode, string>
 
@@ -42,8 +42,10 @@ function emptyQueryByMode(): QueryByMode {
 }
 
 interface CommandPaletteState {
-  /** Whether the palette dialog is mounted. */
+  /** Whether the palette is open; its dialog stays for its exit. */
   open: boolean
+  /** Whether the search sheet opened it, and shows it. */
+  inSheet: boolean
   /** Active mode. See `PaletteMode`. */
   mode: PaletteMode
   /** Current input string (mirrors `queryByMode[mode]`). */
@@ -71,7 +73,7 @@ interface CommandPaletteState {
 
   /** Open the palette in search mode. Captures the current focused element. */
   open$: () => void
-  /** Close the palette; clears `query`, `mode`, and `previousFocusedElement`. */
+  /** Close the palette. What it shows stays while it leaves; `open$` starts afresh. */
   close: () => void
   /** Set the input query string for the current mode. */
   setQuery: (q: string) => void
@@ -91,6 +93,7 @@ interface CommandPaletteState {
 
 export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => ({
   open: false,
+  inSheet: false,
   mode: 'search',
   query: '',
   queryByMode: emptyQueryByMode(),
@@ -129,16 +132,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   },
 
   close: () => {
-    set({
-      open: false,
-      mode: 'search',
-      query: '',
-      queryByMode: emptyQueryByMode(),
-      previousFocusedElement: null,
-      previousSelectionRange: null,
-      newTab: false,
-      reopenHeldCaret: null,
-    })
+    set({ open: false, inSheet: false })
   },
 
   setQuery: (q) => {

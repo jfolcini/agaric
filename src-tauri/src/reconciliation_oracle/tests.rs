@@ -235,6 +235,20 @@ async fn oracle_reports_both_blob_divergence_directions() {
     .expect("add");
     assert_reconciled(&pool, "healthy single attachment").await;
 
+    // The blob names a file no row references, so the GC unlinks the bytes.
+    // dynamic-sql: test-only fault injection (not a production query path).
+    sqlx::query("UPDATE attachment_blobs SET on_disk_path = 'attachments/ELSEWHERE'")
+        .execute(&pool)
+        .await
+        .expect("repoint the blob row");
+    let moved = reconciliation_failure(&pool, "moved-blob injection")
+        .await
+        .expect("oracle must report the path no row references");
+    assert!(
+        moved.contains("attachment_blobs.on_disk_path") && moved.contains("attachments/ELSEWHERE"),
+        "expected an on_disk_path divergence, got:\n{moved}"
+    );
+
     // Direction 1 — MISSING blob: a live row carries a hash with no blob row.
     // This is what a `persist_attachment` that forgot its INSERT produces.
     // dynamic-sql: test-only fault injection (not a production query path).
@@ -3555,25 +3569,41 @@ async fn tags_cache_reconciles_and_reports_a_stale_count_3345() {
         .expect("rebuild_tags_cache");
     assert_tags_cache_reconciled(&pool, "after production's own rebuild").await;
 
-    // Direction 1 — a drifted count.
+    // Direction 1 — a drifted column. The tag is in no space, and the
+    // `tags_cache.space_id` it drifts to is a registered one.
     // dynamic-sql: test-only fault injection.
-    sqlx::query("UPDATE tags_cache SET usage_count = 99 WHERE tag_id = ?")
+    sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+        .bind(TC_TAG_ZERO)
+        .execute(&pool)
+        .await
+        .expect("register a space");
+    for (column, wrong) in [
+        ("name", "renamed"),
+        ("usage_count", "99"),
+        ("space_id", TC_TAG_ZERO),
+    ] {
+        // dynamic-sql: test-only fault injection.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE tags_cache SET {column} = ? WHERE tag_id = ?"
+        )))
+        .bind(wrong)
         .bind(TC_TAG_USED)
         .execute(&pool)
         .await
-        .expect("drift the count");
-    let drift = tags_cache_reconciliation_failure(&pool, "count drifted")
-        .await
-        .expect("oracle must report the drifted count");
-    assert!(
-        drift.contains("tags_cache.usage_count") && drift.contains(TC_TAG_USED),
-        "expected a usage_count divergence naming the tag, got:\n{drift}"
-    );
+        .expect("drift the column");
+        let drift = tags_cache_reconciliation_failure(&pool, "column drifted")
+            .await
+            .expect("oracle must report the drifted column");
+        assert!(
+            drift.contains(&format!("tags_cache.{column}")) && drift.contains(TC_TAG_USED),
+            "expected a {column} divergence naming the tag, got:\n{drift}"
+        );
+        agaric_store::cache::rebuild_tags_cache(&pool)
+            .await
+            .expect("rebuild_tags_cache");
+    }
 
     // Direction 2 — a row the base rows do not justify.
-    agaric_store::cache::rebuild_tags_cache(&pool)
-        .await
-        .expect("rebuild_tags_cache");
     // dynamic-sql: test-only fault injection.
     sqlx::query(
         "INSERT INTO tags_cache (tag_id, name, usage_count, updated_at) \
@@ -3853,6 +3883,7 @@ const AG_TAG_D3: &str = "01AGTAGD333450000000000000";
 const AG_TAG_D4: &str = "01AGTAGD433450000000000000";
 const AG_TAG_DEAD: &str = "01AGTAGDEAD334500000000000";
 const AG_TAG_PLAIN: &str = "01AGTAGPN33450000000000000";
+const AG_TAG_SLASHED: &str = "01AGTAGPN33450000000000009";
 const AG_TAG_UPPER: &str = "01AGTAGPPR3345000000000000";
 
 /// `tc_insert_tag` hardcodes the tags_cache fixture's page as the parent, so
@@ -3934,6 +3965,7 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
     ag_insert_tag(&pool, AG_TAG_DEAD, "date/2026-03-08", Some(1)).await;
     // Not date-shaped → contributes nothing.
     ag_insert_tag(&pool, AG_TAG_PLAIN, "project", None).await;
+    ag_insert_tag(&pool, AG_TAG_SLASHED, "date/2026-03/15", None).await;
     // `LIKE 'date/%'` is ASCII case-insensitive, so this IS a date tag.
     ag_insert_tag(&pool, AG_TAG_UPPER, "DATE/2026-03-09", None).await;
 
@@ -3941,6 +3973,7 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
     tc_tag_edge(&pool, AG_TAGGED, AG_TAG_D3).await;
     tc_tag_edge(&pool, AG_TAGGED, AG_TAG_DEAD).await;
     tc_tag_edge(&pool, AG_TAGGED, AG_TAG_PLAIN).await;
+    tc_tag_edge(&pool, AG_TAGGED, AG_TAG_SLASHED).await;
     tc_tag_edge(&pool, AG_TAGGED, AG_TAG_UPPER).await;
 
     // PRECEDENCE — a tag and a due_date naming the SAME day. prio 1 beats 2, so
@@ -5515,6 +5548,58 @@ async fn pp_drift(
         .filter(|d| d.artefact == artefact)
         .map(|d| (d.key, d.expected, d.actual, d.owner))
         .collect()
+}
+
+/// The row an engine value admits, for the values the vault below does not
+/// hold: a string that a peer's older type left under a typed key, and a list
+/// under a ref key.
+#[tokio::test]
+async fn an_engine_value_admits_the_row_its_keys_type_gives_it() {
+    use agaric_store::op::{PropertyList, PropertyListItem as Item};
+
+    let (pool, _dir) = ag_fixture().await;
+    let blocks = dump_blocks(&pool).await.expect("dump");
+    let by_id: BTreeMap<&str, &BaseBlock> = blocks.iter().map(|b| (b.id.as_str(), b)).collect();
+    let text = |s: &str| PropertyValue::Str(s.to_owned());
+    let list = |items: &[Item]| PropertyValue::List(PropertyList(items.to_vec()));
+    let (held, gone) = (Item::Text(AG_PAGE.into()), Item::Text("GONE".into()));
+
+    for (value, value_type, admitted) in [
+        (text(" 12 "), "number", "value_num 12"),
+        (text("twelve"), "number", r#"value_text "twelve""#),
+        (text("true"), "boolean", "value_bool true"),
+        (text("yes"), "boolean", r#"value_text "yes""#),
+        (text("2026-05-06"), "date", r#"value_date "2026-05-06""#),
+        (text("2026-02-30"), "date", r#"value_text "2026-02-30""#),
+        (
+            text("2026-05-06T07:08Z"),
+            "datetime",
+            r#"value_date "2026-05-06T07:08Z""#,
+        ),
+        (
+            text("2026-05-06 at 7am"),
+            "datetime",
+            r#"value_text "2026-05-06 at 7am""#,
+        ),
+    ] {
+        let rows: Vec<String> = admissible_rows(&value, Some(value_type), &by_id)
+            .into_iter()
+            .map(|cell| cell.expect("a row").to_string())
+            .collect();
+        assert_eq!(rows, [admitted], "{value:?} under {value_type}");
+    }
+
+    let mixed = [held.clone(), gone, Item::Num(1.0)];
+    assert_eq!(
+        admissible_rows(&list(&mixed), Some("ref"), &by_id),
+        [Some(PropertyCell::List(PropertyList(vec![held])))],
+        "a ref list keeps the blocks that exist"
+    );
+    assert_eq!(
+        admissible_rows(&list(&mixed), Some("text"), &by_id),
+        [Some(PropertyCell::List(PropertyList(mixed.to_vec())))],
+        "any other list keeps every item"
+    );
 }
 
 /// **#6206 rows.** Every form the command path writes agrees with the

@@ -523,7 +523,7 @@ pub struct StatusInfo {
     pub sql_only_fallback_count: u64,
     /// #2031: process-global count of descendant fan-out
     /// skips that left the Loro engine potentially divergent from SQL.
-    /// Bumped whenever `super::handlers::apply::dispatch_restore_descendants`,
+    /// Bumped whenever `super::handlers::apply::dispatch_restored`,
     /// `super::handlers::apply::dispatch_delete_descendants` or — since
     /// #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
     /// divergence-leaving early-return: a malformed root payload, a
@@ -533,7 +533,7 @@ pub struct StatusInfo {
     /// divergence" signal for the fan-out paths, which otherwise heal only
     /// on full boot replay. A non-zero value means SQL
     /// deleted/restored/re-derived a cohort the engine did not mirror on
-    /// this run — pair with the `restore-cascade fanout` / `delete-cascade
+    /// this run — pair with the `restore fanout` / `delete-cascade
     /// fanout` / `un-sweep fanout` warn/trace lines for triage. Sourced from
     /// [`super::handlers::descendant_fanout_dropped::count`].
     pub descendant_fanout_dropped: u64,
