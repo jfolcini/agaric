@@ -214,7 +214,8 @@ export function DeviceManagement(): React.ReactElement {
       setSyncingPeerId(peer.peer_id)
       try {
         await executeSyncWithTimeout(async () => {
-          // Says nothing of a busy device: one this press reached can already be syncing with the next.
+          // Silent about a busy device: the first call wakes a round with every device,
+          // so a later one can be busy because of this very press.
           await startSyncReportingProgress(peer.peer_id)
         })
       } catch (err) {

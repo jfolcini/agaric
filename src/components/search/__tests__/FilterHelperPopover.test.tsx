@@ -86,10 +86,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// ---------------------------------------------------------------------------
-// I18n
-// ---------------------------------------------------------------------------
-
 // A journal page is titled by its date alone.
 describe('the path: example', () => {
   const findsJournalPages = (text: string) => {
@@ -111,6 +107,10 @@ describe('the path: example', () => {
     expect(findsJournalPages((await screen.findByText(/^path:/)).textContent)).toBe(true)
   })
 })
+
+// ---------------------------------------------------------------------------
+// I18n
+// ---------------------------------------------------------------------------
 
 describe('FilterHelperPopover — i18n', () => {
   it('renders the trigger and menu category labels via t()', async () => {

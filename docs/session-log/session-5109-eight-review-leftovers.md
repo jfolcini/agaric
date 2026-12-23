@@ -19,7 +19,7 @@ Eight small faults that the reviews of #7674, #7578, #7721, #7716, #7719, #7629,
 - *Overdue* and the group still differ on a block with a date and no task state: the group lists it, the filter does not. `neq` needs a state, and #720 pinned it on purpose.
 - The page's store outlives its view, so its own `rootParentId` cannot tell that the user has left. The hook holds the store on screen in a ref, as `use-block-zoom-empty-seed.ts` does. Only the focus waits on it: page mode unmounts the tree and still needs the block.
 - #7719 asked for `closest('li[tabindex], section')`. The *Overdue* heading of the Agenda is an `<li>` with no `tabindex`, so its focus would be lost with it, and a note block would fall through to its day's `<section>`. `useKeepListFocus` leaves out what sits in a `.block-tree` inside the list instead. Inside the list, because a query's results sit in a block themselves.
-- *Sync all* on the devices page stays silent about a busy device: it starts them one by one, and one it has just reached can already be syncing with the next.
+- *Sync all* on the devices page stays silent about a busy device: its first call wakes a round with every device, so a later one can be busy because of the same press.
 - 0.75, the figure in #7678, clears the muted and accent surfaces and not the canvas cards; amber still fails at 0.76.
 
 **Edited assertions:** the two *Overdue* payload tests in `agenda-filters.test.ts` expected two filters and now expect three, one per closed state. `search-help.spec.ts` and `settings-phone.spec.ts` pin the hint's new text.
