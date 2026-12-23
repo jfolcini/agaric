@@ -22,7 +22,7 @@ export function moveOver(target: Element): void {
 /** Press `source`, pass the activation distance and carry it over `target`. */
 export function dragToTarget(source: HTMLElement, target: Element): void {
   const at = centreOf(source)
-  fireEvent.pointerDown(source, { ...at, isPrimary: true, button: 0 })
+  fireEvent.pointerDown(source, { ...at, isPrimary: true, button: 0, pointerType: 'mouse' })
   fireEvent.pointerMove(document, { ...at, clientX: at.clientX + ACTIVATION_PX, isPrimary: true })
   moveOver(target)
 }

@@ -32,6 +32,7 @@ import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useToday } from '@/hooks/useToday'
 import { getDateLocale } from '@/lib/date-locale'
 import {
@@ -90,11 +91,14 @@ export function JournalControls(): React.ReactElement {
     })),
   )
   const [calendarOpen, setCalendarOpen] = useState(false)
-  // A dragged task opens the calendar for one drop. That reads its day on the same event, first.
+  const isTouch = useIsTouch()
+  // A dragged task opens the calendar for one drop. That reads its day on the same event, first:
+  // a finger's `pointerup` comes before the `touchend` that drops.
   const openForDrop = useDropHold(() => {
     if (calendarOpen) return
     setCalendarOpen(true)
-    document.addEventListener('pointerup', () => setCalendarOpen(false), { once: true })
+    const release = isTouch ? 'touchend' : 'pointerup'
+    document.addEventListener(release, () => setCalendarOpen(false), { once: true })
   })
   /** The day an arrow goes to, where a task can be dropped. */
   const dayAtStep = (days: number) =>

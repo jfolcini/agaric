@@ -2133,8 +2133,11 @@ describe('a drag to another day (#7616)', () => {
     })
   }
 
-  it('changes the dates of the task that are the day it left, and reorders nothing', () => {
-    const drag = lift('A')
+  it.each([
+    ['a mouse', 'pointerdown'],
+    ['a finger', 'touchstart'],
+  ])('by %s changes the dates that are the day it left, and reorders nothing', (_name, type) => {
+    const drag = lift('A', { type })
     dropOver(day(THU), drag, 'A', 'B')
     expect(moveTasks).toHaveBeenCalledExactlyOnceWith(
       [{ task: blocks[0], fields: ['due_date'] }],

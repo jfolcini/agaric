@@ -4,7 +4,8 @@
  * change the date of a task whose grip is let go over another day
  * (`useBlockDnD`). The days are `data-drop-date` elements (`useDropDay`).
  *
- * With a mouse only. From the keyboard a date is changed in its chip's editor.
+ * With a mouse, or a finger that holds the row first. From the keyboard a date is
+ * changed in its chip's editor.
  */
 
 import {
@@ -14,6 +15,7 @@ import {
   type DragStartEvent,
   useSensors,
 } from '@dnd-kit/core'
+import { getEventCoordinates } from '@dnd-kit/utilities'
 import type { ReactElement, ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,7 +26,6 @@ import { moveTasks } from '@/hooks/block-value-write'
 import { useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { dropDayAt, useDropDay } from '@/hooks/useDropDay'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { shownText } from '@/hooks/useUndoShortcuts'
 
@@ -51,7 +52,6 @@ function skipReleaseClick() {
 
 export function RescheduleDragSourceProvider({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation()
-  const isTouch = useIsTouch()
   const sensors = useSensors(usePointerDragSensor())
   // Kept from the start of the drag: a row that leaves the page meanwhile takes its data along.
   const [lifted, setLifted] = useState<Lifted | null>(null)
@@ -70,18 +70,20 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
   }
 
   return (
-    <RescheduleDragSourceContext.Provider value={!isTouch}>
+    <RescheduleDragSourceContext.Provider value>
       <DndContext
         sensors={sensors}
         autoScroll={false}
         accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
         onDragStart={({ active, activatorEvent }: DragStartEvent) => {
-          const press = activatorEvent as PointerEvent
+          const press = getEventCoordinates(activatorEvent)
+          if (!press) return
           setLifted({
             placed: active.data.current as PlacedTask,
-            from: dropDayAt({ x: press.clientX, y: press.clientY })?.dataset['dropDate'] ?? null,
-            left: press.clientX + 12,
-            top: press.clientY + 8,
+            from: dropDayAt(press)?.dataset['dropDate'] ?? null,
+            left: press.x + 12,
+            // Above a finger, which would hide it.
+            top: press.y + (activatorEvent.type === 'touchstart' ? -64 : 8),
           })
         }}
         onDragEnd={() => {

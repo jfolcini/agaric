@@ -5,8 +5,9 @@
  * links the page there (`page-drag.ts`); only where asked, since a draggable
  * element takes the press that would select its text. `items` stand above
  * "Open in new tab", or below it with `newTabFirst`; a phone shows them in a
- * bottom sheet. On a touch phone, which shows no tabs, an element without
- * `items` renders untouched.
+ * bottom sheet. On touch the release of a hold opens them, as in the notes,
+ * since moving on may drag the element. On a touch phone, which shows no tabs,
+ * an element without `items` renders untouched.
  */
 
 import { Slot } from 'radix-ui'
@@ -14,6 +15,7 @@ import type React from 'react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useBlockTouchLongPress } from '@/components/block-tree/use-block-touch-long-press'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -22,6 +24,7 @@ import {
 } from '@/components/ui/context-menu'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
@@ -67,6 +70,45 @@ function usePickedItem(): [pick: (item: TargetMenuItem) => void, run: () => void
   ]
 }
 
+/**
+ * Props that hold back an element's `contextmenu` while a finger is on it, and
+ * send it one when the finger lets go of a hold where it was.
+ */
+function useMenuOnRelease() {
+  const el = useRef<Element | null>(null)
+  const sending = useRef(false)
+  const press = useBlockTouchLongPress({
+    openContextMenu: (clientX, clientY) => {
+      sending.current = true
+      el.current?.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+      )
+      sending.current = false
+    },
+  })
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      el.current = e.currentTarget
+      const target = e.target as Element
+      // Not a touch in a sheet of the element's own, nor the hold of the checkbox, which has a menu.
+      if (e.currentTarget.contains(target) && !target.closest('.task-marker')) {
+        press.handleTouchStart(e)
+      }
+    },
+    onTouchMove: press.handleTouchMove,
+    onTouchEnd: press.handleTouchEnd,
+    onTouchCancel: press.handleTouchCancel,
+    onContextMenu: (e: React.MouseEvent) => {
+      el.current = e.currentTarget
+      if (!sending.current && e.currentTarget.contains(e.target as Node)) press.handleContextMenu(e)
+    },
+    // Radix counts a hold of its own from here.
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'touch') e.preventDefault()
+    },
+  }
+}
+
 export function NewTabTarget({
   pageId,
   title,
@@ -83,10 +125,14 @@ export function NewTabTarget({
   const openPage = open && (() => open(pageId, title))
   const newTab = openPage ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }] : NO_ITEMS
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
+  const isTouch = useIsTouch()
+  const menuOnRelease = useMenuOnRelease()
+  const target =
+    isTouch && items.length > 0 ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
       <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
-        {children}
+        {target}
       </SheetTarget>
     )
   }
@@ -107,7 +153,7 @@ export function NewTabTarget({
           onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
         })}
       >
-        {children}
+        {target}
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
@@ -120,7 +166,7 @@ export function NewTabTarget({
   )
 }
 
-/** A phone's form of the menu: a hold on the element opens it as a bottom sheet. */
+/** A phone's form of the menu, a bottom sheet. */
 function SheetTarget({
   rows,
   openPage,
@@ -139,18 +185,13 @@ function SheetTarget({
     <>
       <Slot.Root
         {...(openPage && delegatedMiddleClickProps(() => openPage))}
-        // Android sends this event for a hold, and a mouse for a right-click. One from a
-        // popover of the element's own arrives here through the React tree.
+        // One from a popover of the element's own arrives here through the React tree.
         onContextMenu={(e) => {
           if (e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return
           e.preventDefault()
           // The hold has selected the word under it.
           window.getSelection()?.removeAllRanges()
           setOpen(true)
-        }}
-        // The release of the hold is no tap.
-        onTouchEnd={(e) => {
-          if (open && e.cancelable) e.preventDefault()
         }}
       >
         {children}

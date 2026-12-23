@@ -18,6 +18,7 @@ import { axe } from 'vitest-axe'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { formatWeekRange } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
@@ -30,6 +31,8 @@ vi.mock('@/components/ui/calendar', () => ({
   Calendar: () => <div data-testid="mock-calendar">Calendar</div>,
 }))
 
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
+
 const mockedInvoke = vi.mocked(invoke)
 
 /** Count of `list_journal_pages_in_range` IPC round trips so far. */
@@ -39,6 +42,7 @@ function pageRangeFetchCount(): number {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(useIsTouch).mockReturnValue(false)
   resetAllShortcuts()
   __resetCalendarPageDatesForTests()
   useJournalStore.setState({
@@ -86,19 +90,28 @@ describe('a task dragged to the header (#7616)', () => {
     )
   })
 
-  it.each(['daily', 'agenda'] as const)(
-    'opens the calendar when held on its button in %s, until it is let go',
-    async (mode) => {
+  it.each([
+    ['daily', 'a mouse', 'pointerup'],
+    ['agenda', 'a mouse', 'pointerup'],
+    ['daily', 'a finger', 'touchend'],
+  ] as const)(
+    'opens the calendar when held on its button in %s by %s, until the %s that drops',
+    async (mode, _by, release) => {
+      vi.mocked(useIsTouch).mockReturnValue(release === 'touchend')
       useJournalStore.setState({ mode })
       render(<JournalControls />)
       await hold(screen.getByRole('button', { name: /open calendar picker/i }))
       expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
-      await act(async () => document.dispatchEvent(new Event('pointerup')) as never)
+      if (release === 'touchend') {
+        await act(async () => document.dispatchEvent(new Event('pointerup')) as never)
+        expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
+      }
+      await act(async () => document.dispatchEvent(new Event(release)) as never)
       await waitFor(() => expect(screen.queryByTestId('mock-calendar')).not.toBeInTheDocument())
 
       // Opened by a click, it stays through the next one.
       await userEvent.setup().click(screen.getByRole('button', { name: /open calendar picker/i }))
-      await act(async () => document.dispatchEvent(new Event('pointerup')) as never)
+      await act(async () => document.dispatchEvent(new Event(release)) as never)
       expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
     },
   )

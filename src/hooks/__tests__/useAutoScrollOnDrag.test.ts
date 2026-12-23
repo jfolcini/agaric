@@ -14,6 +14,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import {
   MAX_SPEED,
   SCROLL_ZONE,
@@ -482,8 +483,10 @@ describe('useAutoScrollUnderPointer', () => {
     if (inside) el.append(inside)
     return el
   }
-  function hold(on: Element | null, clientX: number, clientY: number): void {
-    document.elementFromPoint = () => on
+  /** Holds the pointer on `on`, with `behind` under it there. */
+  function hold(on: Element | null, clientX: number, clientY: number, behind?: Element): void {
+    putUnderPointer(on)
+    if (on && behind) document.elementsFromPoint = () => [on, behind]
     const { unmount } = renderHook(() => useAutoScrollUnderPointer(true))
     act(() => {
       document.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY }))
@@ -516,6 +519,18 @@ describe('useAutoScrollUnderPointer', () => {
     page.style.overflowX = 'scroll'
     hold(tabs, 800, 300)
     expect([tabs.scrollLeft, tabs.scrollTop, page.scrollLeft]).toEqual([MAX_SPEED, 0, 0])
+  })
+
+  it('scrolls the area behind a bar that lies over its edge, and not behind a calendar', () => {
+    const page = area(300)
+    hold(document.createElement('nav'), 400, 590, page)
+    expect(page.scrollTop).toBeGreaterThan(0)
+
+    const calendar = document.createElement('div')
+    calendar.setAttribute('role', 'dialog')
+    const behind = area(300)
+    hold(calendar, 400, 590, behind)
+    expect(behind.scrollTop).toBe(0)
   })
 
   it('has nothing to scroll with the pointer off the window', () => {

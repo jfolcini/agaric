@@ -1,7 +1,7 @@
 /** Whether a view lets its tasks be dragged to another day, and the rows it lifts. */
 
 import { useDraggable } from '@dnd-kit/core'
-import type { PointerEvent } from 'react'
+import type { DOMAttributes, SyntheticEvent } from 'react'
 import { createContext, useContext, useId } from 'react'
 
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
@@ -17,7 +17,8 @@ export function useRescheduleDragSourceEnabled(): boolean {
 /** Makes a row lift the task it lists, where a view takes it; without one, not. */
 export function useTaskDragSource(placed: PlacedTask | undefined): {
   setNodeRef: (node: HTMLElement | null) => void
-  onPointerDown: ((e: PointerEvent) => void) | undefined
+  /** What picks the row up: a press of the mouse, or the hold of a finger. */
+  pickUp: DOMAttributes<HTMLElement>
   isLifted: boolean
 } {
   const enabled = useRescheduleDragSourceEnabled() && placed !== undefined
@@ -30,12 +31,18 @@ export function useTaskDragSource(placed: PlacedTask | undefined): {
   })
   return {
     setNodeRef,
-    onPointerDown: listeners
-      ? (e) => {
-          // Not a press in a menu or an editor the row opened, which React bubbles here.
-          if (e.currentTarget.contains(e.target as Node)) listeners['onPointerDown']?.(e)
-        }
-      : undefined,
+    pickUp: Object.fromEntries(
+      Object.entries(listeners ?? {}).map(([event, start]) => [
+        event,
+        (e: SyntheticEvent) => {
+          const target = e.target as Element
+          // Not a press in a menu or an editor the row opened, which React bubbles here,
+          // nor the hold of the checkbox, which opens its menu.
+          const ownHold = e.type === 'touchstart' && target.closest('.task-marker')
+          if (e.currentTarget.contains(target) && !ownHold) start(e)
+        },
+      ]),
+    ),
     isLifted: isDragging,
   }
 }

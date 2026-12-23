@@ -1,7 +1,7 @@
 /** Tests for RescheduleDragSourceProvider: a list row dragged over days, here a week's task lists. */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -19,6 +19,7 @@ import { moveTasks } from '@/hooks/block-value-write'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 
 vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
@@ -213,13 +214,51 @@ describe('a task dragged to a day', () => {
     await letGo()
   })
 
-  it('stays put on touch', async () => {
-    vi.mocked(useIsTouch).mockReturnValue(true)
+  it('is lifted by its checkbox too, with a mouse', async () => {
     renderDays()
-    await carry(screen.getByText('Saturday'))
-    expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
+    const checkbox = row().querySelector<HTMLElement>('.task-marker') as HTMLElement
+    await carry(screen.getByText('Saturday'), checkbox)
+    expect(screen.getByTestId('task-drag-card')).toBeInTheDocument()
     await letGo()
-    expect(moveTasks).not.toHaveBeenCalled()
+  })
+
+  describe('held by a finger', () => {
+    const at = (clientX: number, clientY: number) => ({ touches: [{ clientX, clientY }] })
+    beforeEach(() => {
+      vi.mocked(useIsTouch).mockReturnValue(true)
+      vi.useFakeTimers()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    /** Holds `on` past the delay and carries it over Saturday, still held. */
+    async function holdAndCarry(on: HTMLElement): Promise<void> {
+      putUnderPointer(on)
+      await act(async () => fireEvent.touchStart(on, at(10, 20)))
+      await act(async () => vi.advanceTimersByTime(LONG_PRESS_DELAY))
+      putUnderPointer(screen.getByText('Saturday'))
+      await act(async () => {
+        fireEvent.touchMove(on, at(10, 90))
+        fireEvent.pointerMove(on, { clientX: 10, clientY: 90 })
+      })
+    }
+
+    it('goes to the day it is let go on', async () => {
+      renderDays()
+      await holdAndCarry(row())
+      expect(screen.getByTestId('task-drag-card')).toBeInTheDocument()
+      expect(zone(NEXT)).toHaveAttribute('data-drop-over')
+      await act(async () => fireEvent.touchEnd(row()))
+      expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
+    })
+
+    it('is not lifted by its checkbox, whose hold opens a menu', async () => {
+      renderDays()
+      const checkbox = row().querySelector<HTMLElement>('.task-marker') as HTMLElement
+      await holdAndCarry(checkbox)
+      expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
+      await act(async () => fireEvent.touchEnd(checkbox))
+      expect(moveTasks).not.toHaveBeenCalled()
+    })
   })
 
   it('says what is lifted by its shown text, and that a cancelled one went nowhere', async () => {
