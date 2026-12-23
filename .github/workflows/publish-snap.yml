@@ -38,8 +38,8 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    # LXD setup, the GNOME SDK snap and the pack; a guess until a dispatch run
-    # measures it.
+    # LXD setup, the GNOME SDK snap, the pack and the start take minutes; the
+    # rest is headroom.
     timeout-minutes: 45
     permissions:
       contents: read # check out; read the release and download its .deb
