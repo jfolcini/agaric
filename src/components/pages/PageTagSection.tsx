@@ -160,8 +160,11 @@ export function PageTagSection({
                 const typed = foldForSearch(tagQuery.trim())
                 if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
                 e.preventDefault()
-                const match =
-                  availableTags.find((tag) => foldForSearch(tag.name) === typed) ?? availableTags[0]
+                const named = (tag: TagEntry) => foldForSearch(tag.name) === typed
+                const exact = availableTags.find(named)
+                // The page has that tag, so the first match would be another one.
+                if (!exact && appliedTags.some(named)) return
+                const match = exact ?? availableTags[0]
                 if (match) onAddTag(match.id)
                 else onCreateTag()
               }}
