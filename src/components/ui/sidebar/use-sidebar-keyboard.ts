@@ -20,6 +20,8 @@ import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
  */
 
 export function useSidebarKeyboard(toggleSidebar: () => void): void {
+  // The current one at each press: Focus mode swaps it, and Ctrl+B may follow F11 at once.
+  const toggle = React.useEffectEvent(toggleSidebar)
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!matchesShortcutBinding(event, 'toggleSidebar')) return
@@ -31,9 +33,9 @@ export function useSidebarKeyboard(toggleSidebar: () => void): void {
         if (target.isContentEditable || target.getAttribute?.('contenteditable') === 'true') return
       }
       event.preventDefault()
-      toggleSidebar()
+      toggle()
     }
-    const handleToggleEvent = () => toggleSidebar()
+    const handleToggleEvent = () => toggle()
 
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener(TOGGLE_SIDEBAR_EVENT, handleToggleEvent)
@@ -41,5 +43,5 @@ export function useSidebarKeyboard(toggleSidebar: () => void): void {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener(TOGGLE_SIDEBAR_EVENT, handleToggleEvent)
     }
-  }, [toggleSidebar])
+  }, [])
 }

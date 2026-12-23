@@ -296,71 +296,72 @@ describe('edge cases', () => {
     expect(parseDate('2026-02-30')).toBeNull()
   })
 
-  // ---- last/this <weekday>, this week, end of week, next month/year, years ----
-  // "Today" is Fri 2026-04-10 unless a test moves it. Weeks are Monday to Sunday: parseDate is a pure
-  // string parser with no access to the week-start setting.
-  beforeEach(() => {
-    vi.setSystemTime(new Date(2026, 3, 10))
-  })
+  describe('last/this <weekday>, this week, end of week, next month/year, years', () => {
+    // "Today" is Fri 2026-04-10 unless a test moves it. Weeks are Monday to Sunday: parseDate is a pure
+    // string parser with no access to the week-start setting.
+    beforeEach(() => {
+      vi.setSystemTime(new Date(2026, 3, 10))
+    })
 
-  it('last <weekday> is the most recent one strictly before today', () => {
-    expect(parseDate('last friday')).toBe('2026-04-03')
-    expect(parseDate('last monday')).toBe('2026-04-06')
-    expect(parseDate('Last Saturday')).toBe('2026-04-04')
-    expect(parseDate('last sunday')).toBe('2026-04-05')
-  })
+    it('last <weekday> is the most recent one strictly before today', () => {
+      expect(parseDate('last friday')).toBe('2026-04-03')
+      expect(parseDate('last monday')).toBe('2026-04-06')
+      expect(parseDate('Last Saturday')).toBe('2026-04-04')
+      expect(parseDate('last sunday')).toBe('2026-04-05')
+    })
 
-  it('this <weekday> is today or the next one, never a past day', () => {
-    expect(parseDate('this friday')).toBe('2026-04-10')
-    expect(parseDate('this saturday')).toBe('2026-04-11')
-    expect(parseDate('this monday')).toBe('2026-04-13')
-  })
+    it('this <weekday> is today or the next one, never a past day', () => {
+      expect(parseDate('this friday')).toBe('2026-04-10')
+      expect(parseDate('this saturday')).toBe('2026-04-11')
+      expect(parseDate('this monday')).toBe('2026-04-13')
+    })
 
-  it('this week is today', () => {
-    expect(parseDate('this week')).toBe('2026-04-10')
-  })
+    it('this week is today', () => {
+      expect(parseDate('this week')).toBe('2026-04-10')
+    })
 
-  it('end of week is the coming Sunday, or today when today is Sunday', () => {
-    expect(parseDate('end of week')).toBe('2026-04-12')
-    vi.setSystemTime(new Date(2026, 3, 12))
-    expect(parseDate('end of week')).toBe('2026-04-12')
-    vi.setSystemTime(new Date(2026, 3, 13))
-    expect(parseDate('end of week')).toBe('2026-04-19')
-  })
+    it('end of week is the coming Sunday, or today when today is Sunday', () => {
+      expect(parseDate('end of week')).toBe('2026-04-12')
+      vi.setSystemTime(new Date(2026, 3, 12))
+      expect(parseDate('end of week')).toBe('2026-04-12')
+      vi.setSystemTime(new Date(2026, 3, 13))
+      expect(parseDate('end of week')).toBe('2026-04-19')
+    })
 
-  it('next month keeps the day', () => {
-    expect(parseDate('next month')).toBe('2026-05-10')
-  })
+    it('next month keeps the day', () => {
+      expect(parseDate('next month')).toBe('2026-05-10')
+    })
 
-  it('next month from Jan 31 clamps to the end of Feb', () => {
-    vi.setSystemTime(new Date(2026, 0, 31))
-    expect(parseDate('next month')).toBe('2026-02-28')
-  })
+    it('next month from Jan 31 clamps to the end of Feb', () => {
+      vi.setSystemTime(new Date(2026, 0, 31))
+      expect(parseDate('next month')).toBe('2026-02-28')
+    })
 
-  it('next year keeps month and day', () => {
-    expect(parseDate('next year')).toBe('2027-04-10')
-  })
+    it('next year keeps month and day', () => {
+      expect(parseDate('next year')).toBe('2027-04-10')
+    })
 
-  it('next year from Feb 29 clamps to Feb 28', () => {
-    vi.setSystemTime(new Date(2028, 1, 29))
-    expect(parseDate('next year')).toBe('2029-02-28')
-  })
+    it('next year from Feb 29 clamps to Feb 28', () => {
+      vi.setSystemTime(new Date(2028, 1, 29))
+      expect(parseDate('next year')).toBe('2029-02-28')
+    })
 
-  it('in N years / +Ny add whole years', () => {
-    expect(parseDate('in 2 years')).toBe('2028-04-10')
-    expect(parseDate('in 1 year')).toBe('2027-04-10')
-    expect(parseDate('+1y')).toBe('2027-04-10')
-    expect(parseDate('+3Y')).toBe('2029-04-10')
-  })
+    it('in N years / +Ny add whole years', () => {
+      expect(parseDate('in 2 years')).toBe('2028-04-10')
+      expect(parseDate('in 1 year')).toBe('2027-04-10')
+      expect(parseDate('+1y')).toBe('2027-04-10')
+      expect(parseDate('+3Y')).toBe('2029-04-10')
+    })
 
-  it('in N years from Feb 29 clamps in a non-leap target and keeps it in a leap one', () => {
-    vi.setSystemTime(new Date(2028, 1, 29))
-    expect(parseDate('+1y')).toBe('2029-02-28')
-    expect(parseDate('in 4 years')).toBe('2032-02-29')
-  })
+    it('in N years from Feb 29 clamps in a non-leap target and keeps it in a leap one', () => {
+      vi.setSystemTime(new Date(2028, 1, 29))
+      expect(parseDate('+1y')).toBe('2029-02-28')
+      expect(parseDate('in 4 years')).toBe('2032-02-29')
+    })
 
-  it('year overflow returns null', () => {
-    expect(parseDate('+99999999999y')).toBeNull()
-    expect(parseDate('in 99999999999 years')).toBeNull()
+    it('year overflow returns null', () => {
+      expect(parseDate('+99999999999y')).toBeNull()
+      expect(parseDate('in 99999999999 years')).toBeNull()
+    })
   })
 })

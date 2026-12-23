@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE below(id, ours, depth, position) AS (\n               SELECT CAST(?1 AS TEXT), 1, 0, 0\n               UNION ALL\n               SELECT b.id, b.parent_id IS (\n                          SELECT COALESCE(json_extract(o.payload, '$.new_parent_id'),\n                                          json_extract(o.payload, '$.parent_id'))\n                            FROM op_log o\n                           WHERE o.block_id = b.id AND o.is_replicated = 0\n                             AND o.origin <> ?2\n                             AND o.op_type IN ('create_block', 'move_block')\n                           ORDER BY o.created_at DESC, o.seq DESC LIMIT 1),\n                      below.depth + 1, b.position\n                 FROM blocks b JOIN below ON b.parent_id = below.id\n                WHERE below.ours AND b.deleted_at IS NULL AND below.depth < 100\n           )\n           SELECT id AS \"id!: String\" FROM below WHERE NOT ours ORDER BY depth, position, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a6f15518daa200742548e0a8b83e1b179e79a4ca79d3982399b596b9e6071abe"
+}

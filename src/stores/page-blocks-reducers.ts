@@ -25,6 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { i18n } from '@/lib/i18n'
@@ -1287,7 +1288,9 @@ export function createReducers({
         await get().load()
       } catch (err) {
         logger.error('page-blocks', 'Failed to duplicate block', { blockId }, err)
-        notify.error(i18n.t('blockTree.duplicateFailed'))
+        notify.error(i18n.t('blockTree.duplicateFailed'), {
+          description: formatErrorForDisplay(err),
+        })
       }
     },
 

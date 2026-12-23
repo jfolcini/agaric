@@ -155,26 +155,28 @@ function WeekList({
           </RescheduleDropZone>
         )
       })}
-      {lateElsewhere.length > 0 && (
-        <FoldedTasks
-          heading={t('duePanel.tabOverdue')}
-          className="text-alert-error-foreground"
-          action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
-          tasks={lateElsewhere}
-          titles={titles}
-          onNavigateToPage={onNavigateToPage}
-        />
-      )}
-      {anyTasks && (
-        <RescheduleDropZone dateStr={NO_DATE}>
+      <div data-slot="below-notes" className="space-y-6 empty:hidden">
+        {lateElsewhere.length > 0 && (
           <FoldedTasks
-            heading={t('duePanel.tabNoDate')}
-            tasks={noDate.filter(elsewhere)}
+            heading={t('duePanel.tabOverdue')}
+            className="text-alert-error-foreground"
+            action={<MoveToToday className="-me-3" tasks={lateElsewhere.map(({ task }) => task)} />}
+            tasks={lateElsewhere}
             titles={titles}
             onNavigateToPage={onNavigateToPage}
           />
-        </RescheduleDropZone>
-      )}
+        )}
+        {anyTasks && (
+          <RescheduleDropZone dateStr={NO_DATE}>
+            <FoldedTasks
+              heading={t('duePanel.tabNoDate')}
+              tasks={noDate.filter(elsewhere)}
+              titles={titles}
+              onNavigateToPage={onNavigateToPage}
+            />
+          </RescheduleDropZone>
+        )}
+      </div>
     </div>
   )
 }

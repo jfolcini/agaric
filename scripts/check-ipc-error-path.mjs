@@ -88,7 +88,7 @@
 //   5. `refuseInvoke(`                    — the shared helper that rejects
 //                                           named commands
 //
-// `throw new Error` is the most permissive of the five; in practice
+// `throw new Error` is the most permissive of these; in practice
 // every test file that uses it does so inside an async mock to
 // simulate IPC failure. The cost of a false-positive (a test that
 // throws for unrelated reasons but lacks a real rejection mock) is
@@ -255,7 +255,7 @@ function callsIpc(src) {
 }
 
 /**
- * True if the test file contains any of the five allowed
+ * True if the test file contains any of the allowed
  * rejection-coverage patterns. See the header for rationale on
  * the `throw new Error` permissive case.
  */

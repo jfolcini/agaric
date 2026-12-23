@@ -294,7 +294,7 @@ export function TabBar(): React.ReactElement | null {
     // Left edge matches the ViewHeaderOutletSlot rows below so the
     // chrome stack aligns vertically. The hairline is drawn twice, under the
     // caret and on the tablist, because each tab overlaps the tablist's own.
-    <div className="flex min-w-0 bg-muted/30">
+    <div data-slot="tab-bar" className="flex min-w-0 bg-muted/30">
       <div className="flex shrink-0 border-b border-border pl-(--pane-gutter) pt-1">
         <TabSwitcher
           tabs={tabs}

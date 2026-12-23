@@ -323,6 +323,8 @@ pub struct CommandTx {
     /// Op records this command commits without a dispatch, held so the commit
     /// raises their pages' `pages_cache.last_edited_ms` as it does `pending`'s.
     undispatched: Vec<agaric_store::op_log::OpRecord>,
+    /// See [`note_left_out`](Self::note_left_out).
+    left_out: Vec<agaric_engine::materializer::LeftOutValue>,
     /// Set to `true` the instant `self.inner.commit()` returns `Ok` inside
     /// [`commit_and_dispatch`](Self::commit_and_dispatch) or
     /// [`commit_without_dispatch`](Self::commit_without_dispatch). It is
@@ -380,6 +382,7 @@ impl CommandTx {
             inner: Some(inner),
             pending: Vec::new(),
             undispatched: Vec::new(),
+            left_out: Vec::new(),
             committed: false,
             label,
             revert: None,
@@ -487,6 +490,12 @@ impl CommandTx {
     /// raises its page's `pages_cache.last_edited_ms`.
     pub fn enqueue_without_dispatch(&mut self, record: agaric_store::op_log::OpRecord) {
         self.undispatched.push(record);
+    }
+
+    /// The values this command left out of what it copied from a template. [`commit_and_dispatch`](Self::commit_and_dispatch) tells the
+    /// user, so a rollback tells nothing.
+    pub fn note_left_out(&mut self, values: Vec<agaric_engine::materializer::LeftOutValue>) {
+        self.left_out.extend(values);
     }
 
     /// Queue an `edit_block` op record with a `block_type` hint for
@@ -627,6 +636,9 @@ impl CommandTx {
         let drained = std::mem::take(&mut self.pending);
         let count = drained.len();
         self.note_local_edit(materializer, count);
+        if !self.left_out.is_empty() {
+            materializer.note_left_out(&self.left_out);
+        }
         let ops: Vec<CommitOp<'_>> = drained.iter().map(PendingDispatch::commit_op).collect();
         materializer.dispatch_commit(&ops);
         for block_id in relinked {

@@ -439,15 +439,18 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       )}
 
       {isTagPage === true && (
-        <FeatureErrorBoundary name="TaggedItemsSection">
-          <TaggedItemsSection tagId={pageId} tagName={title} onNavigateToPage={onNavigateToPage} />
-        </FeatureErrorBoundary>
-      )}
-
-      {isTagPage === true && (
-        <FeatureErrorBoundary name="TagPropertiesSection">
-          <TagPropertiesSection tagId={pageId} />
-        </FeatureErrorBoundary>
+        <div data-slot="below-notes" className="contents">
+          <FeatureErrorBoundary name="TaggedItemsSection">
+            <TaggedItemsSection
+              tagId={pageId}
+              tagName={title}
+              onNavigateToPage={onNavigateToPage}
+            />
+          </FeatureErrorBoundary>
+          <FeatureErrorBoundary name="TagPropertiesSection">
+            <TagPropertiesSection tagId={pageId} />
+          </FeatureErrorBoundary>
+        </div>
       )}
 
       {sourceMode ? (
@@ -513,12 +516,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
 
       {/* Below a canvas there is nothing: it takes the height the view has left. */}
       {!canvasShown && (
-        <PageOutlineFooter
-          pageId={pageId}
-          pageTitle={title}
-          referencesTargetId={zoomedBlockId ?? pageId}
-          onNavigateToPage={onNavigateToPage}
-        />
+        <div data-slot="below-notes" className="contents">
+          <PageOutlineFooter
+            pageId={pageId}
+            pageTitle={title}
+            referencesTargetId={zoomedBlockId ?? pageId}
+            onNavigateToPage={onNavigateToPage}
+          />
+        </div>
       )}
 
       {/* Link preview tooltip — covers all external links in the page */}
