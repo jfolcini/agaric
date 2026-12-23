@@ -29,6 +29,12 @@ import { PREFERENCES, readPreference, removePreference, writePreference } from '
  */
 export const SHOW_WELCOME_EVENT = 'agaric:showWelcome'
 
+/**
+ * Dispatched on `window` by `WelcomeModal` each time it has closed, answered or
+ * not, so an Android shortcut that started the app can wait for it.
+ */
+export const WELCOME_CLOSED_EVENT = 'agaric:welcomeClosed'
+
 /** True once the user has dismissed the first-run welcome modal. */
 export function isOnboardingDone(): boolean {
   return readPreference(PREFERENCES.onboardingDone)
