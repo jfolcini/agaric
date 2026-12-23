@@ -32,6 +32,8 @@
 //! Failing seeds auto-save under `proptest-regressions/loro/` per
 //! proptest's default behaviour.
 
+use std::collections::{BTreeSet, HashMap};
+
 use proptest::prelude::*;
 
 use crate::loro::engine::{LoroEngine, PropertyValue};
@@ -340,13 +342,17 @@ fn resolve_op(
     }
 }
 
+/// The stamp of a delete whose stream does not compare it.
+const DELETED_AT: &str = "2025-01-15T12:00:00Z";
+
 /// Drive one op onto the engine. Mirrors the per-op-type dispatch arm
 /// in `merge::engine_apply`. Returns `Ok(())` on success; the proptest
 /// body asserts no errors fire (well-formed streams must always
-/// succeed against a fresh engine).
+/// succeed against a fresh engine). A `DeleteBlock` is stamped `deleted_at`.
 fn apply_to_engine(
     engine: &mut LoroEngine,
     op: &OpPayload,
+    deleted_at: &str,
 ) -> Result<(), agaric_core::error::AppError> {
     match op {
         OpPayload::CreateBlock(p) => {
@@ -364,7 +370,7 @@ fn apply_to_engine(
             engine.apply_edit_via_diff_splice(p.block_id.as_str(), &p.to_text)?;
         }
         OpPayload::DeleteBlock(p) => {
-            engine.apply_delete_block(p.block_id.as_str(), "2025-01-15T12:00:00Z")?;
+            engine.apply_delete_block(p.block_id.as_str(), deleted_at)?;
         }
         OpPayload::PurgeBlock(p) => {
             engine.apply_purge_block(p.block_id.as_str())?;
@@ -429,7 +435,7 @@ proptest! {
             };
             let Some(op) = resolve_op(&kind, &created, &[], &[]) else { continue };
 
-            apply_to_engine(&mut engine, &op).expect("apply create on fresh id");
+            apply_to_engine(&mut engine, &op, DELETED_AT).expect("apply create on fresh id");
 
             // Read-back equality: the engine must hold the just-created
             // block with the typed content.
@@ -512,14 +518,19 @@ proptest! {
         let mut created: Vec<String> = Vec::new();
         let mut deleted: Vec<String> = Vec::new();
         let mut purged: Vec<String> = Vec::new();
+        let mut tags: HashMap<String, BTreeSet<String>> = HashMap::new();
 
         for kind in &ops {
             let Some(op) = resolve_op(kind, &created, &deleted, &purged) else { continue };
 
+            // Each delete carries a stamp of its own, so a stamp read back
+            // is the one that delete gave.
+            let deleted_at = format!("2025-01-15T12:00:{:02}Z", deleted.len());
+
             // Headline assertion: well-formed ops must apply cleanly.
             // A failure here is an engine bug (or a resolver bug if
             // the op turned out to be ill-formed).
-            apply_to_engine(&mut engine, &op)
+            apply_to_engine(&mut engine, &op, &deleted_at)
                 .map_err(|e| TestCaseError::fail(format!("apply failed: {e}")))?;
 
             // Read-back assertions: verify the engine reflects the op's
@@ -584,6 +595,14 @@ proptest! {
                         "DeleteBlock: block {} must be marked deleted in engine",
                         p.block_id.as_str()
                     );
+                    let stored = engine
+                        .read_deleted_at(p.block_id.as_str())
+                        .map_err(|e| TestCaseError::fail(format!("read_deleted_at after delete failed: {e}")))?;
+                    prop_assert_eq!(
+                        stored,
+                        Some(deleted_at),
+                        "DeleteBlock must store the stamp it was given"
+                    );
                 }
                 OpPayload::PurgeBlock(p) => {
                     purged.push(p.block_id.as_str().to_string());
@@ -598,6 +617,44 @@ proptest! {
                         snap.is_none(),
                         "PurgeBlock: block {} must be absent from the engine after purge",
                         p.block_id.as_str()
+                    );
+                }
+                OpPayload::AddTag(p) => {
+                    let held: BTreeSet<String> = engine
+                        .read_tags(p.block_id.as_str())
+                        .map_err(|e| TestCaseError::fail(format!("read_tags after add failed: {e}")))?
+                        .into_iter()
+                        .collect();
+                    let model = tags.entry(p.block_id.as_str().to_string()).or_default();
+                    model.insert(p.tag_id.as_str().to_string());
+                    prop_assert!(
+                        held.contains(p.tag_id.as_str()),
+                        "AddTag must put the tag on the block: holds {:?}",
+                        held
+                    );
+                    // Two tag blocks of one normalized name share a slot,
+                    // so an add can displace another tag. It never brings
+                    // one back.
+                    prop_assert!(
+                        held.is_subset(model),
+                        "AddTag must add no other tag: holds {:?}, the stream gave {:?}",
+                        held,
+                        model
+                    );
+                    *model = held;
+                }
+                OpPayload::RemoveTag(p) => {
+                    let held: BTreeSet<String> = engine
+                        .read_tags(p.block_id.as_str())
+                        .map_err(|e| TestCaseError::fail(format!("read_tags after remove failed: {e}")))?
+                        .into_iter()
+                        .collect();
+                    let model = tags.entry(p.block_id.as_str().to_string()).or_default();
+                    model.remove(p.tag_id.as_str());
+                    prop_assert_eq!(
+                        &held,
+                        &*model,
+                        "RemoveTag must take that tag, and no other, off the block"
                     );
                 }
                 _ => {}
@@ -674,7 +731,7 @@ mod two_device {
             // legitimate rejection. (The `None` arm above already skips the
             // legitimate-Err cases: edit/move/delete on an absent or
             // deleted block, duplicate create.)
-            apply_to_engine(engine, &op)
+            apply_to_engine(engine, &op, DELETED_AT)
                 .map_err(|e| TestCaseError::fail(format!("apply_stream apply failed: {e}")))?;
 
             match &op {

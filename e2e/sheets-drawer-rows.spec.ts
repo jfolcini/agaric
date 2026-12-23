@@ -122,7 +122,7 @@ test.describe('Phone drawer footer @mobile @sync @settings', () => {
   }) => {
     await waitForBoot(page)
     const drawer = await openMobileSidebar(page)
-    const nav = drawer.getByRole('button', { name: 'Pages', exact: true })
+    const nav = drawer.getByRole('button', { name: 'Tags', exact: true })
     const settings = drawer.getByRole('button', { name: 'Settings', exact: true })
     const sync = drawer.getByRole('button', { name: 'Sync', exact: true })
 

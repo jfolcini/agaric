@@ -157,7 +157,7 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
   })
 
   test.describe('on a short screen, where the actions open under the finger', () => {
-    test.use({ viewport: { width: 390, height: 528 } })
+    test.use({ viewport: { width: 390, height: 450 } })
 
     test('the release presses none of them, and the last row scrolls clear of them', async ({
       page,
@@ -186,12 +186,11 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
       const boxes = {
         last: await pageRow(page, 'Quick Notes').boundingBox(),
         bar: await bar.boundingBox(),
-        capture: await page.getByTestId('quick-capture-fab').boundingBox(),
       }
-      if (boxes.last === null || boxes.bar === null || boxes.capture === null)
+      if (boxes.last === null || boxes.bar === null)
         throw new Error(`no box: ${JSON.stringify(boxes)}`)
       expect(boxes.last.y + boxes.last.height).toBeLessThanOrEqual(boxes.bar.y)
-      expect(boxes.bar.y + boxes.bar.height).toBeLessThanOrEqual(boxes.capture.y)
+      expect(boxes.bar.y + boxes.bar.height).toBe(450)
     })
   })
 

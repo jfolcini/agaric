@@ -103,6 +103,10 @@ export const block: Record<string, string> = {
   'block.taskReopen': 'Task: {{state}}. Click to open again.',
   'block.taskCompleteTip': '{{state}}. Click to complete (Ctrl+Enter for the next state)',
   'block.taskReopenTip': '{{state}}. Click to open again',
+  // The toast after a click on a task's checkbox outside its page; {{text}} is the task's first line.
+  'taskRow.done': 'Done: “{{text}}”',
+  'taskRow.reopened': 'Open again: “{{text}}”',
+  'taskRow.set': '{{text}}: {{state}}',
   'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',

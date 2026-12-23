@@ -57,14 +57,14 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
-  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface*.
+  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface* and, until one is picked, the look.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.
 - **Radius.**
   `rounded-sm / rounded-md / rounded-lg / rounded-xl` — match the surrounding context, don't introduce new radii; bare `rounded` is the same 4 px as `rounded-sm`, so use `rounded-sm`.
   Radius is a prominence tier (#1010): `sm` for small inline items (chips, badges, kbd, inline code, highlights, link chips, skeleton lines) and concentric inner items (select/command rows, swatches), `md` for tight/transient floating surfaces (popover, select, command, tooltip, dropdown/context menus, combobox), `lg` for in-flow cards (the default resting surface), `xl` for modals (dialog, alert-dialog).
   A sheet runs to the screen's edges and stays square, its bottom form included (#7040).
   A contained card must never read rounder than the modal over it.
-  Radius stays subtle: anything carrying text (button, input, chip, badge, filter pill, toggle, segmented control, row) takes `sm` (chips and badges, through `Badge`) or `md` (controls), never `rounded-full`; full rounding is only for things round by nature (dots, swatches, avatars, the switch, spinners, progress and scrollbar thumbs, the FAB, icon-only buttons floating over media).
+  Radius stays subtle: anything carrying text (button, input, chip, badge, filter pill, toggle, segmented control, row) takes `sm` (chips and badges, through `Badge`) or `md` (controls), never `rounded-full`; full rounding is only for things round by nature (dots, swatches, avatars, the switch, spinners, progress and scrollbar thumbs, the bottom bar's capture button, icon-only buttons floating over media).
   A border is one width all round: a side drawn thicker in the same colour reads as a glitch, not emphasis.
   Emphasis on one side is an accent bar, a border in its own colour with no border on the other sides, as callouts and embeds have, and that side's corners are square: a radius there bends the bar into a tapered crescent.
 - **Elevation.**
@@ -98,14 +98,20 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 - **One phone rule.**
   `usePhoneLayout` is true in a window under 768 px wide, or on a touch screen under 500 px tall (a phone in landscape; the screen's height, since the soft keyboard shrinks the viewport on Android).
-  It picks every phone surface: bottom sheet or dialog, bottom sheet or popover for a popover holding a field (`Popover`'s `sheetTitle`), menu sheet or dropdown, the drawer and, with `useIsTouch`, the phone header, so a narrow mouse window keeps its tab bar and shortcuts.
+  It picks every phone surface: bottom sheet or dialog, bottom sheet or popover for a popover holding a field (`Popover`'s `sheetTitle`), menu sheet or dropdown, the drawer and, with `useIsTouch`, the phone header and the bottom bar, so a narrow mouse window keeps its tab bar, its shortcuts and every view in the drawer.
   `useIsMobile` (width alone) only decides how much fits on a row; a touch-only affordance (hit areas, the pinned toolbar, a long press) keys on `useIsTouch` alone.
   Both hooks read their value on first render, so no frame of desktop layout precedes the switch.
 - **The platform decides touch** (`detectTouch`, `src/lib/touch.ts`).
   The desktop Tauri app is never touch, since WebKitGTK reports a coarse pointer for a mouse (#1236); the Android app always is; a plain browser is when its pointer is coarse and it has touch points.
   `useIsTouch` returns it, and CSS reads the same answer through `<html data-touch>` and the `coarse` variant (`coarse:` in a class, `@variant coarse` in `index.css`).
   Use it, not `@media (pointer: coarse)`.
-  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--fab-clearance` (the room a view keeps under the capture button).
+  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
+- **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
+  The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
+  It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
+  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height.
+  Tapping the lit cell scrolls the view to its top.
+  On a phone on its side it is 48 px of icons that slides away on a scroll down.
 - **`100dvh`, not `100vh`.**
   Mobile chrome makes `100vh` taller than the visible area.
 - **Safe-area insets** matter on mobile — use them for any bottom-pinned element, and read `var(--safe-area-bottom)` rather than `env(safe-area-inset-bottom)` directly.
@@ -122,7 +128,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The sidebar is the Sheet where `usePhoneLayout` is true.
   Opened from the header hamburger (`SidebarTrigger`) or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header.
   Distinct from desktop's `SidebarRail` (resize handle).
-  It holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); the other views open from the Pages header or the Trash.
+  A narrow mouse window's holds the daily surfaces and a lower group (New page, Journal, Agenda, Pages, Search, Tags, Bookmarks, then Graph and Trash, Sync, Settings; Agenda opens the journal in agenda mode); a touch phone's leaves out the four the bottom bar has; the other views open from the Pages header or the Trash.
   Sheet auto-closes on nav-item tap.
 
 ## Accessibility
@@ -265,7 +271,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.
 - **ToggleGroup** (`src/components/ui/`) — the segmented control for picking one of a few values (`type="single"`): a `radiogroup` whose arrow keys move the selection.
-  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do.
+  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do; its `description` is a line under the name.
   Its `sm` size is 28 px on a fine pointer, for a row of `xs` buttons and `sm` selects (the Incoming links controls); both sizes are 36 px on a coarse one.
   On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four segments fills the room its row leaves it, in equal segments; elsewhere segments hug their labels (#7155).
   A lone on/off choice is a `Switch`.
@@ -293,7 +299,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.
-- **Column widths** (`src/index.css`) — two: `max-w-reading` (736 px) for the page editor, the journal and Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
+- **Column widths** (`src/index.css`) — three: `max-w-reading` (about 84 characters a line at every *Note text size*: 574, 656 or 738 px) for the page editor, the journal and whatever follows the notes; `max-w-settings` (736 px, whatever the text size) for Settings (`settings-column` puts its panel on the page editor's axis, the tab rail to its left); `max-w-list` (960 px) for Pages, Tags, Templates, History, Trash, Search and Query.
   In a pane of 1200 px and more (`usePaneAtLeast`), the journal's Day keeps `--side-room` (408 px) free at the right for its tasks (`tasks-beside:`), and its title, formatting toolbar and notes centre in what is left.
   From 1328 px, its Week leaves the reading column for seven day columns and a 240 px task list (`WeekColumns`), as wide as the pane like Month's grid.
   Month and Graph run full width, as canvases.
@@ -311,7 +317,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Icons.**
   Lucide only.
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
-  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
+  In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, a warm ink in the Spore print look, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.

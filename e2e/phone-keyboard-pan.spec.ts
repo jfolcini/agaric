@@ -1,6 +1,7 @@
 import { type CDPSession, devices, type Page } from '@playwright/test'
 
 import {
+  caretAndToolbar,
   expect,
   focusBlock,
   focusBlockById,
@@ -63,15 +64,6 @@ function settled(page: Page): Promise<{ offsetTop: number; scrollTop: number }> 
         requestAnimationFrame(tick)
       }),
   )
-}
-
-/** The bottom of the caret, and the top of the toolbar pinned on the keyboard. */
-function caretAndToolbar(page: Page): Promise<{ caret: number; toolbar: number }> {
-  return page.evaluate(() => {
-    const caret = window.getSelection()?.getRangeAt(0).getBoundingClientRect().bottom
-    const bar = document.querySelector('[data-testid="formatting-toolbar"][data-pinned]')
-    return { caret: caret ?? Infinity, toolbar: bar?.getBoundingClientRect().top ?? -Infinity }
-  })
 }
 
 test.describe('a long page with the keyboard up (#6790) @mobile @editor @journal', () => {

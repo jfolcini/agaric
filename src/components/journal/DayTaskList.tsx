@@ -79,7 +79,8 @@ export function DayTaskList({
             scheduledDate={task.scheduled_date}
             placedBy={fields}
             {...(headingDate !== undefined && { headingDate })}
-            pageId={task.page_id === headingPageId ? null : task.page_id}
+            pageId={task.page_id}
+            hideBreadcrumb={task.page_id === headingPageId}
             pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
             className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
             testId="day-task"

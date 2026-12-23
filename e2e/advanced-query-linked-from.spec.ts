@@ -58,6 +58,6 @@ test('Linked from a page matches what a block on that page links to @search @pag
   await pop.getByRole('button', { name: 'Facet link source', exact: true }).click()
   await expect(root.getByRole('group', { name: /^linked from / })).toBeVisible()
 
-  const rows = page.getByRole('listbox', { name: 'Query results' }).getByRole('option')
+  const rows = page.getByRole('list', { name: 'Query results' }).getByRole('listitem')
   await expect(rows).toHaveText([/Zephyrine omega/])
 })

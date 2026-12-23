@@ -5,7 +5,9 @@
  * and a selection count badge. Context-specific action buttons are
  * passed as children.
  *
- * Used by HistorySelectionToolbar.
+ * Used by Pages, Trash and History. On a phone it stands at the foot of the
+ * screen, where the bottom bar gives it its place (`PhoneNavBar`): above the
+ * list it pushed the held row away from under the finger.
  *
  * Sub-fix 4: a desktop-only Shift+Click range-select hint is
  * appended to the right of the toolbar, mirroring the
@@ -18,7 +20,9 @@ import type React from 'react'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
 import { Badge } from '@/components/ui/badge'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
@@ -69,6 +73,24 @@ export function BatchActionToolbar({
       tabStop?.focus({ preventScroll: true })
     }
   }, [listRef])
+  const phoneLayout = usePhoneLayout()
+  usePinToolbar(phoneLayout)
+  // The actions wrap, so the bar is taller than the one it replaces. The scrollers' foot
+  // (`--phone-nav-h`) grows with it, and the last row still scrolls clear.
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current
+    if (!phoneLayout || toolbar === null) return
+    const root = document.documentElement.style
+    const fit = () =>
+      root.setProperty('--phone-nav-h', `calc(${toolbar.offsetHeight}px - var(--safe-area-bottom))`)
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(toolbar)
+    return () => {
+      observer.disconnect()
+      root.removeProperty('--phone-nav-h')
+    }
+  }, [phoneLayout])
   return (
     <div
       ref={toolbarRef}
@@ -78,7 +100,10 @@ export function BatchActionToolbar({
       // Wraps: a phone cannot fit the actions on one line, and the clipped
       // ones (Pages' Bookmark and Delete) were unreachable.
       className={cn(
-        'flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 p-3',
+        'flex flex-wrap items-center gap-3 p-3',
+        phoneLayout
+          ? 'fixed inset-x-0 bottom-0 z-30 m-0 border-t bg-background pb-[calc(--spacing(3)+var(--safe-area-bottom))]'
+          : 'rounded-lg border bg-muted/50',
         className,
       )}
     >

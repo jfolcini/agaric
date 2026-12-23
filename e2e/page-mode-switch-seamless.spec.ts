@@ -51,7 +51,7 @@ async function seedPage(page: Page): Promise<string[]> {
 }
 
 interface Frame {
-  /** Where block `id`'s row starts in the viewport, as drawn on screen; null when not drawn. */
+  /** Where block `id` starts in the viewport, below the room a heading keeps above it; null when not drawn. */
   top: number | null
   /** Rows of the page drawn on screen. */
   drawn: number
@@ -95,7 +95,7 @@ async function startSampling(page: Page, id: string): Promise<void> {
       )
       const swap = document.querySelector('[data-testid="mode-swap"]')
       w.__frames.push({
-        top: mine?.getBoundingClientRect().top ?? null,
+        top: (mine?.querySelector('.sortable-block') ?? mine)?.getBoundingClientRect().top ?? null,
         drawn: drawn.length,
         held: document.querySelector('[data-testid="mode-swap-outgoing"]') !== null,
         below: swap?.nextElementSibling?.getBoundingClientRect().top ?? null,

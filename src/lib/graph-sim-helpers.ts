@@ -38,11 +38,11 @@ const NODE_HOVER_GROWTH = 2
 const NODE_PRESS_SHRINK = 1
 // Edges are context: a hairline that ref_count only darkens a little.
 const EDGE_WIDTH = 1
-const EDGE_OPACITY_BASE = 0.2
+export const EDGE_OPACITY_BASE = 0.6
 const EDGE_OPACITY_STEP = 0.05
-const EDGE_OPACITY_MAX = 0.45
+const EDGE_OPACITY_MAX = 0.75
 const DIMMED_OPACITY = '0.15'
-const HIGHLIGHTED_EDGE_OPACITY = '0.8'
+const HIGHLIGHTED_EDGE_OPACITY = '1'
 const LABEL_TRUNCATE_LEN = 20
 export const ZOOM_BUTTON_DURATION_MS = 200
 export const ZOOM_FIT_DURATION_MS = 300

@@ -36,6 +36,11 @@ function rowId(row: Element): string | null {
   return row.getAttribute('data-page-block-id') ?? row.getAttribute('data-block-id')
 }
 
+/** Where a row's block starts: past the room a heading keeps above itself, which page mode's row leaves out. */
+function blockTop(row: Element): number {
+  return (row.querySelector('.sortable-block') ?? row).getBoundingClientRect().top
+}
+
 const scroller = (): HTMLElement | null => document.getElementById('main-content')
 
 /** The first block of the page not scrolled above the scroller's top; none without one. */
@@ -43,9 +48,9 @@ export function scrollPlace(): ScrollPlace | null {
   const at = scroller()?.getBoundingClientRect().top
   if (at === undefined) return null
   for (const row of document.querySelectorAll(`${ROWS.page}, ${ROWS.blocks}`)) {
-    const box = row.getBoundingClientRect()
     const blockId = rowId(row)
-    if (box.bottom > at && blockId !== null) return { blockId, top: box.top - at }
+    if (row.getBoundingClientRect().bottom > at && blockId !== null)
+      return { blockId, top: blockTop(row) - at }
   }
   return null
 }
@@ -58,5 +63,5 @@ export function restoreScrollPlace(place: ScrollPlace, mode: keyof typeof ROWS):
   const box = scroller()
   const row = [...document.querySelectorAll(ROWS[mode])].find((el) => rowId(el) === place.blockId)
   if (box === null || row === undefined) return
-  box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - place.top
+  box.scrollTop += blockTop(row) - box.getBoundingClientRect().top - place.top
 }

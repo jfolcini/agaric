@@ -195,7 +195,7 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     await expectAbsent(TEMPLATE_BLOCK, 'the template block before the capture')
 
     // 3. Capture into the missing day through the OS chord. The phone-width
-    //    FAB shows on a touch screen only, which this webview has not.
+    //    bottom bar shows on a touch screen only, which this webview has not.
     pressChord('ctrl+alt+n')
     const textarea = $('[data-testid="quick-capture-textarea"]')
     await textarea.waitForDisplayed({ timeout: ACTION_TIMEOUT })

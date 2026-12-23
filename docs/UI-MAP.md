@@ -11,7 +11,8 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | --- | --- | --- |
 | **AppShell** | Persistent chrome (sidebar + header + tab bar + scroll area) around the active view. | `App.tsx` |
 | **BootGate** | Loading / error overlay shown until the DB pool + materializer are ready. | `BootGate.tsx` |
-| **Sidebar** | Left-rail nav. Desktop = persistent collapsible (collapses to a 48 px icon rail). Mobile = Sheet overlay only, opened from the header hamburger. | `AppSidebar.tsx` |
+| **Sidebar** | Left-rail nav. Desktop = persistent collapsible (collapses to a 48 px icon rail). Mobile = Sheet overlay only, opened from the header hamburger. A touch tablet's has a Quick capture row. | `AppSidebar.tsx` |
+| **PhoneNavBar** | A touch phone's bar at the bottom: Journal, Agenda, Capture, Pages, Search. Hides while typing and gives its place to a pinned toolbar or a selection's actions. | `mobile/PhoneNavBar.tsx` |
 | **TabBar** | Hoisted tab strip above the view. Hidden on a touch phone and when only one tab is open. | `TabBar.tsx` |
 | **PageHeader** | Sticky title bar for the page-editor view (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
 | **ViewDispatcher** | Single source of truth for which view renders. Store-driven (no router). | `ViewDispatcher.tsx` |
@@ -33,7 +34,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **ConfirmDialog** | Unified confirm wrapper — async-aware, swaps to bottom Sheet on mobile. | `ConfirmDialog.tsx` |
 | **MenuPopoverContent** | Canonical popover content wrapper for menu-style popovers. Use over plain `PopoverContent` for any menu-shaped surface. | `ui/menu-popover-content.tsx` |
 | **Announcer** | Singleton `aria-live="polite"` region. See `docs/UX.md` § Accessibility for the coalescing rule. | `src/lib/announcer.ts` |
-| **Toaster** | sonner; bottom-right on desktop, at the bottom beside the capture button on a phone (at the top while a bottom sheet is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
+| **Toaster** | sonner; bottom-right on desktop, above the bottom bar on a phone (at the top while a bottom sheet is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
 | **`data-editor-portal`** | HTML attribute every overlay anchored from inside the editor must carry, so the roving editor's blur handler doesn't fire when you click into the overlay. | Read by `useEditorBlur` |
 
 ## Top-level shell
@@ -52,6 +53,7 @@ App
 │       ├── ViewHeaderOutletSlot (sticky page header outlet)
 │       └── ScrollArea
 │           └── ViewDispatcher → one of the Views below
+├── PhoneNavBar                  (bottom bar; touch phone only)
 ├── Suspense
 │   ├── KeyboardShortcuts        (lazy, ? hotkey)
 │   ├── WelcomeModal             (lazy, first-run)
@@ -144,7 +146,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 ## Mobile / a11y posture
 
 - **44 px touch floor** via `coarse:` classes on the `--touch-target` token (`coarse:min-h-(--touch-target)`, etc.). Enforced in `Button` variants and in every menu row (`menuRowVariants`). Inline indicators (task marker, priority badge) intentionally use the `max-sm:` viewport breakpoint instead — they compete with content for space and are not touch-primary affordances. Don't unify the two — tests assert both.
-- **Sidebar mobile model**: Sheet overlay only, no persistent rail, so the width goes to content. Opened by the header hamburger or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header. Sheet auto-closes on nav-item tap.
+- **Sidebar mobile model**: Sheet overlay only, no persistent rail, so the width goes to content. Opened by the header hamburger or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header. Sheet auto-closes on nav-item tap. On a touch phone Journal, Agenda, Pages and Search are in the bottom bar (`PhoneNavBar`) and not in the drawer.
 - **A phone's overlays are bottom sheets** (`usePhoneLayout`): a dialog through `useDialogOrSheet`, a popover holding a field through `Popover`'s `sheetTitle`, a menu through `MenuSheet`; a popover holding a small control (a swatch grid, a short list) stays anchored.
 - **ARIA, focus, announcer, reduced motion** — see `docs/UX.md` § Accessibility for the canonical rules. Notable here: roving tabindex (exactly one `tabindex=0` per group, arrows move it) is used in list-like chrome such as `QuickAccessBar` and `TabBar`; the block editor's mount/unmount-by-focus is a different pattern, the "roving editor".
 

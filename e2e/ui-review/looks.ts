@@ -85,17 +85,15 @@ export async function sizes(scene: Scene): Promise<void> {
 /**
  * Longer words (German) and accented, padded ones (the pseudo-locale), where a
  * label can be cut. The helpers find things by their English names, so this
- * scene opens Pages by its place in the sidebar.
+ * scene opens Pages by its place in the bottom bar or the sidebar.
  */
 export async function language({ page, layout, shot }: Scene): Promise<void> {
   await seedShowcase(page)
   await shot('journal-day', () => Promise.resolve())
   await shot('pages', async () => {
-    if (layout === 'phone') await page.getByTestId('mobile-sidebar-trigger').click()
-    const sidebar = page.locator(
-      layout === 'phone' ? '[data-mobile="true"]' : '[data-slot="sidebar"]',
-    )
-    await sidebar.locator('button:has(.lucide-file-text)').first().click()
+    const nav =
+      layout === 'phone' ? page.getByTestId('phone-nav-bar') : page.locator('[data-slot="sidebar"]')
+    await nav.locator('button:has(.lucide-file-text)').first().click()
     await expect(page.locator('[data-page-title]').first()).toBeVisible()
   })
 }

@@ -166,8 +166,8 @@ function stepMessage(step: HistoryStep, direction: Direction, text: string): str
   return text === '' ? what : translate('undo.named', { what, text })
 }
 
-/** The first line a block shows, as it reads on screen, shortened to fit the message. */
-function shownText(content: string): string {
+/** The first line a block shows, as it reads on screen, shortened to fit a message. */
+export function shownText(content: string): string {
   const { resolveTitle } = useResolveStore.getState()
   const lines = content.split('\n').map((line) => blockFindText(line, resolveTitle).trim())
   return clampText(lines.find((line) => line !== '') ?? '', 40)

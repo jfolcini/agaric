@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock } from '@/__tests__/fixtures'
-import { mockInvokeCommands, strictInvokeFallback } from '@/__tests__/helpers/invoke'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { mockInvokeCommands, strictInvokeFallback, stubInvoke } from '@/__tests__/helpers/invoke'
+import { toast } from '@/__tests__/mocks/sonner'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { unresolvedBlockLabel } from '@/lib/block-title'
@@ -199,6 +200,51 @@ describe('QueryResultTable', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sort by Status' }))
     expect(onColumnSort).toHaveBeenCalledWith('todo_state')
+  })
+
+  it('ticks a task in its content cell, and draws no checkbox for a block that is none', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: ({ blockId }) => ({
+        ...makeBlockRow({ id: blockId as string }),
+        op_refs: [],
+      }),
+      get_property: () => null,
+      get_block: ({ blockId }) => makeBlockRow({ id: blockId as string }),
+    })
+    const onNavigate = vi.fn()
+    const { container } = render(
+      <QueryResultTable
+        results={[
+          makeBlock({ id: 'A', content: 'Task A', todo_state: 'DOING', page_id: 'P1' }),
+          makeBlock({ id: 'B', content: 'A note', page_id: 'P1' }),
+        ]}
+        columns={defaultColumns}
+        pageTitles={new Map()}
+        sortKey={null}
+        sortDir="asc"
+        onColumnSort={vi.fn()}
+        onNavigate={onNavigate}
+      />,
+    )
+    const rows = screen.getAllByRole('row')
+    expect(within(rows[2] as HTMLElement).queryByTestId('task-marker')).toBeNull()
+    const checkbox = within(rows[1] as HTMLElement).getByTestId('task-marker')
+    expect(checkbox).toHaveAccessibleName(/DOING.*Task A$/)
+    expect(await axe(container)).toHaveNoViolations()
+
+    await userEvent.setup().click(checkbox)
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        i18n.t('taskRow.done', { text: 'Task A' }),
+        expect.anything(),
+      ),
+    )
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_todo_state', {
+      blockId: 'A',
+      state: 'DONE',
+      skipOccurrence: false,
+    })
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 
   it('triggers sort on Enter / Space when column header has keyboard focus', async () => {

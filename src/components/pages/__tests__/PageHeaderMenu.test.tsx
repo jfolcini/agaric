@@ -26,6 +26,7 @@ vi.mock('lucide-react', () => ({
     <svg data-testid="download-icon" {...props} />
   ),
   Printer: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="printer-icon" {...props} />,
+  Search: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="search-icon" {...props} />,
   ExternalLink: (props: React.SVGProps<SVGSVGElement>) => (
     <svg data-testid="external-link-icon" {...props} />
   ),
@@ -663,6 +664,17 @@ describe('PageHeaderMenu on a phone', () => {
     renderMenu({ kebabOpen: true, onAddTag })
     await user.click(screen.getByRole('menuitem', { name: /Add tag/ }))
     expect(onAddTag).toHaveBeenCalledTimes(1)
+  })
+
+  // The arrow keys walk the same rows the menu draws.
+  it('Find in page heads the View rows, in the arrow keys’ order too', async () => {
+    const user = userEvent.setup()
+    renderMenu({ kebabOpen: true, onFindInPage: vi.fn() })
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: /Add alias/ })).toHaveFocus())
+    await user.keyboard('{ArrowDown>4/}')
+    expect(screen.getByRole('menuitem', { name: t('findInPage.toolbarLabel') })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: t('pageHeader.openOutline') })).toHaveFocus()
   })
 
   it('Escape asks to close the sheet', async () => {
