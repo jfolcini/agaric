@@ -163,10 +163,10 @@ test.describe('page lists after a peer creates or renames pages (#5258) @sync @p
     })
     await peerSyncComplete(page, [dayPageId], 2)
 
-    // The day now resolves to the peer's page: its delete control appears and
+    // The day now resolves to the peer's page: its ⋮ appears and
     // the empty-day state, whose "Add block" ran the create-page path (journal
     // template included) against the existing page, is gone.
-    await expect(day.getByRole('button', { name: 'Delete page' })).toBeVisible()
+    await expect(day.getByRole('button', { name: /^Actions for/ })).toBeVisible()
     await expect(day.getByText('Nothing written on', { exact: false })).toHaveCount(0)
   })
 })

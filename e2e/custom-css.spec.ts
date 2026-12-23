@@ -15,6 +15,7 @@ import {
   openPage,
   openSettingsTab,
   test,
+  tokenColor,
   waitForBoot,
 } from './helpers'
 
@@ -91,6 +92,19 @@ test.describe('custom CSS @settings', () => {
       .click()
     await openPage(page, 'Projects')
     await expect(note).toHaveCSS('font-family', '"Sheet Sans"')
+  })
+
+  test('a stylesheet’s colours win over the accent picked in Settings', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('agaric:accent', 'accent-rose')
+      localStorage.setItem('agaric-custom-css', ':root { --primary: rgb(10, 120, 200); }')
+    })
+    await page.reload()
+    await openPage(page, 'Projects')
+    expect(await tokenColor(page, '--primary')).toBe(CUSTOM)
+    // What the sheet leaves alone still takes the accent.
+    expect(await tokenColor(page, '--icon')).toBe(await tokenColor(page, '--accent-ink'))
+    expect(await tokenColor(page, '--icon')).not.toBe(CUSTOM)
   })
 
   test('a stored stylesheet applies from boot, and not while switched off', async ({ page }) => {

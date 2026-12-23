@@ -235,37 +235,37 @@ export const common: Record<string, string> = {
   'sidebar.daysAgo': 'há {{count}} d',
   'welcome.title': 'Boas-vindas ao Agaric',
   'welcome.description':
-    'Um aplicativo de notas que funciona localmente para organizar suas ideias.',
-  'welcome.workflowSlash': 'Digite / para tarefas e datas',
-  'welcome.workflowSlashDesc':
-    'Abra o menu de comandos para adicionar tarefas, datas, títulos e muito mais.',
-  'welcome.workflowLinkTag': 'Digite [[ para vincular, @ para etiquetar',
-  'welcome.workflowLinkTagDesc': 'Conecte páginas com [[links]] e organize blocos com @etiquetas.',
-  'welcome.workflowFormat': 'Selecione texto para formatar',
-  'welcome.workflowFormatDesc':
-    'Marque qualquer texto para deixá-lo em negrito, itálico ou sublinhado.',
-  'welcome.workflowFormatTouch': 'Formate com a barra de ferramentas',
-  'welcome.workflowFormatDescTouch':
-    'Toque em um bloco e use a barra de ferramentas acima do teclado para deixar o texto em negrito, itálico ou sublinhado.',
-  'welcome.importNotes': 'Importar notas',
-  'welcome.pairDevice': 'Parear um dispositivo',
-  'welcome.pairComputer': 'Parear com seu computador',
-  'welcome.getStarted': 'Começar',
-  'welcome.createSamplePages': 'Criar páginas de exemplo',
-  'welcome.samplePagesCreated': 'Páginas de exemplo criadas!',
-  'welcome.samplePagesFailed': 'Não foi possível criar as páginas de exemplo',
-  'welcome.sampleGettingStartedTitle': 'Primeiros passos',
-  'welcome.sampleGettingStartedBody1':
-    'Boas-vindas ao Agaric! Este é um aplicativo de notas que funciona localmente.',
-  'welcome.sampleGettingStartedBody2':
-    'Cada página é feita de **blocos** — pequenos trechos de texto que você pode aninhar e reorganizar.',
-  'welcome.sampleGettingStartedBody3':
-    'Use a barra lateral para navegar entre páginas, o diário, etiquetas e muito mais.',
-  'welcome.sampleQuickTipsTitle': 'Dicas rápidas',
-  'welcome.sampleQuickTipsBody1': 'Pressione **?** para abrir a referência de atalhos de teclado.',
-  'welcome.sampleQuickTipsBody2': 'Use **Ctrl+N** para criar rapidamente uma nova página.',
-  'welcome.sampleQuickTipsBody3':
-    'Digite **/** para abrir o menu de comandos de barra e inserir datas, modelos e muito mais.',
+    'Notas, um diário e tarefas em um só lugar. Tudo fica nos seus dispositivos.',
+  'welcome.getStarted': 'Começar a escrever',
+  'welcome.examplePage': 'Explorar uma página de exemplo',
+  'welcome.examplePageDesc': 'Links, etiquetas e tarefas para experimentar.',
+  'welcome.importNotes': 'Trazer minhas notas',
+  'welcome.importNotesDesc':
+    'Do Obsidian, Logseq, Notion, Evernote, Joplin ou de arquivos Markdown.',
+  'welcome.pairDevice': 'Conectar meu outro dispositivo',
+  'welcome.pairComputer': 'Conectar ao meu computador',
+  'welcome.pairDesc': 'Mantenha os dois em dia.',
+  'welcome.examplePageFailed': 'Não foi possível criar a página de exemplo',
+  'welcome.examplePageTitle': 'Comece aqui',
+  'welcome.exampleIdeasTitle': 'Ideias',
+  'welcome.exampleIdeasLine': 'As linhas com link para cá aparecem mais abaixo.',
+  'welcome.exampleTagName': 'exemplo',
+  'welcome.exampleBlock': 'Esta linha é um bloco. Pressione Enter para criar outro.',
+  'welcome.exampleTask': 'Marque esta caixa.',
+  'welcome.exampleDue': 'Esta vence hoje. Clique na data para alterá-la.',
+  'welcome.exampleDueTouch': 'Esta vence hoje. Toque na data para alterá-la.',
+  'welcome.exampleUnder': 'Linhas podem ficar embaixo de outras linhas.',
+  'welcome.exampleIndent': 'Tab move uma linha para dentro, Shift+Tab a traz de volta.',
+  'welcome.exampleIndentTouch':
+    'Deslize para a direita para mover uma linha para dentro e para a esquerda para trazê-la de volta.',
+  'welcome.exampleSlash':
+    'Digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
+  'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
+  'welcome.exampleTags': 'Etiquetas reúnem linhas de toda parte: {{tag}}.',
+  'welcome.exampleUndo': 'Excluiu algo? Ctrl+Z traz de volta, e a lixeira também guarda.',
+  'welcome.exampleUndoTouch':
+    'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
+  'welcome.exampleDone': 'Terminou? Exclua esta página pelo menu ⋮ dela.',
   'sidebar.settings': 'Configurações',
   'recent.ariaLabel': 'Páginas visitadas recentemente',
   'recent.untitled': 'Sem título',
@@ -291,6 +291,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Para mover uma aba, pressione a barra de espaço para pegá-la, use as teclas de seta para a esquerda e para a direita para movê-la e pressione a barra de espaço novamente para soltá-la. Pressione Esc para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
+  'launcherShortcut.newNote': 'Nova nota',
   'gestures.coachmark.title': 'Gestos de toque',
   'gestures.coachmark.description':
     'O Agaric tem alguns gestos de toque ocultos. Aqui estão os essenciais.',
@@ -603,7 +604,7 @@ export const common: Record<string, string> = {
     '{{count}} blocos têm IDs em formato não padrão (as ações em massa da lixeira os ignoram).',
   'integrity.groupIdsTitle': 'Blocos com IDs em formato não padrão',
   'integrity.groupIdsDetail':
-    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
+    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar Lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
   'integrity.groupIdsAction':
     'Copie o relatório e registre um bug para que o reparo possa ser decidido.',
   'integrity.problem.idForm': 'IDs em formato não padrão',
@@ -647,6 +648,7 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'valores desatualizados',
   'integrity.problem.engineRows': 'linhas que só um dos lados tem',
   'integrity.problem.engineValues': 'valores que diferem do mecanismo de sincronização',
+  'integrity.problem.engineCopies': 'blocos que o mecanismo de sincronização tem mais de uma vez',
   'integrity.sampleExpected': 'Esperado: {{value}}',
   'integrity.sampleActual': 'Encontrado: {{value}}',
   'integrity.sampleIdForm': 'Encontrado: {{found}} (esperado {{expected}})',

@@ -134,6 +134,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'settings.zoomLabel',
     'status.syncError',
     'toolbar.emoji',
+    'welcome.exampleIdeasTitle',
   ],
   fr: [
     'advancedQuery.aggregate.op.max',

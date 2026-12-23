@@ -1398,7 +1398,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       await waitInOpenView(
         async () => {
           seen = await textOf(day)
-          const hasPage = await $(day).$('button[aria-label="Delete page"]').isExisting()
+          const hasPage = await $(day).$('button[aria-label^="Actions for"]').isExisting()
           return hasPage && !seen.includes('Nothing written on')
         },
         () => `the open week still shows ${date} without its page: ${seen}`,

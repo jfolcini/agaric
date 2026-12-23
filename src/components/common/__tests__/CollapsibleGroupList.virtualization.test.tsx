@@ -18,7 +18,7 @@
 
 import { render, screen } from '@testing-library/react'
 import type React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
@@ -28,7 +28,10 @@ import type { VirtualRowContext } from '@/components/common/VirtualizedBlockList
 
 /** Rows the virtualizer is allowed to lay out, out of `GROUP_SIZE`. */
 const WINDOW_SIZE = 12
-vi.mock('@tanstack/react-virtual', () => mockReactVirtual({ windowSize: 12 }))
+const { rowStart } = vi.hoisted(() => ({
+  rowStart: vi.fn<(index: number, packed: number) => number | null>(() => null),
+}))
+vi.mock('@tanstack/react-virtual', () => mockReactVirtual({ windowSize: 12, rowStart }))
 
 vi.mock('@/components/ui/chevron-toggle', () => ({
   ChevronToggle: ({ isExpanded }: { isExpanded: boolean }) => (
@@ -108,6 +111,11 @@ function renderList(props: RenderListProps) {
   }
 }
 
+afterEach(() => {
+  rowStart.mockReset()
+  rowStart.mockReturnValue(null)
+})
+
 describe('CollapsibleGroupList — #3316 item 3 windowing', () => {
   it('mounts only the virtual window of an expanded group, not all of its blocks', () => {
     renderList({ virtualizeRows: true, groups: [makeBigGroup('P1')] })
@@ -184,6 +192,18 @@ describe('CollapsibleGroupList — #3316 item 3 windowing', () => {
     expect(container.querySelectorAll('[data-backlink-item]')).toHaveLength(WINDOW_SIZE + 1)
     // …plus the out-of-window active row, mounted exactly once.
     expect(container.querySelectorAll(`[data-backlink-item="${lastId}"]`)).toHaveLength(1)
+  })
+
+  it('places the row outside the window at the offset the virtualizer has for it', () => {
+    // Every row above it measured 60 px, not the 36 px estimate.
+    rowStart.mockImplementation((index) => index * 60)
+    const group = makeBigGroup('P1')
+    const id = group.blocks[WINDOW_SIZE + 3]?.id as string
+
+    const { container } = renderList({ virtualizeRows: true, groups: [group], activeBlockId: id })
+
+    const row = container.querySelector<HTMLElement>(`[data-backlink-item="${id}"]`)
+    expect(row?.style.transform).toBe(`translateY(${(WINDOW_SIZE + 3) * 60}px)`)
   })
 
   it('does not double-mount the active row when it is already inside the window', () => {

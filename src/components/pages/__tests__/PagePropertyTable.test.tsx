@@ -516,7 +516,7 @@ describe('PagePropertyTable property editing', () => {
 
     // Confirmation dialog should appear
     await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author”?')).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
     })
 
     // Confirm deletion
@@ -1305,7 +1305,7 @@ describe('PagePropertyTable validation and confirmation', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author”?')).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('property.delete') })).toBeInTheDocument()
     })
@@ -1329,7 +1329,7 @@ describe('PagePropertyTable validation and confirmation', () => {
 
     // Dialog should be open
     await waitFor(() => {
-      expect(screen.getByText('Delete the property “Author”?')).toBeInTheDocument()
+      expect(screen.getByText('Delete the property “Author” from this page?')).toBeInTheDocument()
     })
 
     // deleteProperty should NOT have been called yet
@@ -1340,7 +1340,9 @@ describe('PagePropertyTable validation and confirmation', () => {
 
     // Dialog should be closed and deleteProperty still not called
     await waitFor(() => {
-      expect(screen.queryByText('Delete the property “Author”?')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Delete the property “Author” from this page?'),
+      ).not.toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
   })

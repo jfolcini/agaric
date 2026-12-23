@@ -383,7 +383,7 @@ export function PagePropertyTable({
         onOpenChange={(confirmOpen) => {
           if (!confirmOpen) setDeleteTarget(null)
         }}
-        titleKey="property.deleteConfirm"
+        titleKey="property.deleteFromPageConfirm"
         confirmKey="property.delete"
         values={{ name: formatPropertyName(deleteTarget ?? '') }}
         onConfirm={handleConfirmDelete}

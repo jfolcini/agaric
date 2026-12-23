@@ -56,6 +56,7 @@ fn deleting_a_missing_state_is_nothing_and_a_directory_in_its_place_an_error() {
     );
 }
 
+#[cfg(unix)] // the dangling link and the error kinds
 #[test]
 fn legacy_states_that_cannot_be_adopted_are_left_and_reported() {
     let data = TempDir::new().unwrap();

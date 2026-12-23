@@ -128,8 +128,10 @@ export async function commitInlineProperties(opts: {
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
   pageStore?: PageBlockStoreLike | undefined
   rootParentId: string | null
+  /** The space of the block's page, whose definitions apply. */
+  spaceId: string | null
 }): Promise<boolean> {
-  const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId } = opts
+  const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId, spaceId } = opts
   const columns: Partial<BlockColumns> = {}
   const strippedLines = new Set<number>()
   const opRefs: OpRef[] = []
@@ -137,8 +139,6 @@ export async function commitInlineProperties(opts: {
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
   // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
-  // The block is on a page of the active space, whose definitions apply.
-  const spaceId = useSpaceStore.getState().currentSpaceId
   let defs: Promise<PropertyDefinition[]> | undefined
   const resolveKey = async (typed: string) =>
     spaceId === null
@@ -330,7 +330,10 @@ async function tagIds(
       const scope = requireActiveScope(spaceId)
       const row = unwrap(await commands.createBlock('tag', name, null, null, scope, null))
       ids.set(key, row.id)
-      useResolveStore.getState().set(row.id, name, false)
+      // The cache files a title under the active space.
+      if (useSpaceStore.getState().currentSpaceId === spaceId) {
+        useResolveStore.getState().set(row.id, name, false)
+      }
       notifyTagAdded(row.id, name, spaceId)
     } catch (err) {
       logger.warn('unmount-flush', 'tag create failed, the tag stays text', { name }, err)
@@ -351,10 +354,11 @@ export async function commitTypedTags(opts: {
   textSaved: Promise<boolean> | void
   mySeq: number
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
+  /** The space of the block's page, whose tags these are. */
+  spaceId: string | null
 }): Promise<boolean> {
-  const { blockId, content, tags, textSaved, mySeq, edit } = opts
+  const { blockId, content, tags, textSaved, mySeq, edit, spaceId } = opts
   if (!(await saved(textSaved, blockId))) return false
-  const spaceId = useSpaceStore.getState().currentSpaceId
   if (spaceId === null) return true
   const current = () => readFlushSeq(blockId) === mySeq
   const ids = await tagIds(

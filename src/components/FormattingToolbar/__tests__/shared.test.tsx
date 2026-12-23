@@ -179,6 +179,17 @@ describe('renderConfigButton activation contract', () => {
     expect(onAfterAction).toHaveBeenCalledTimes(1)
   })
 
+  it('ends an overflow row in a check while its toggle is on', () => {
+    const config = makeConfig({ activeKey: 'on' })
+    const { rerender } = render(renderConfigButton(config, { on: true }, 'overflow', t))
+    const row = screen.getByRole('button', { name: t('toolbar.divider') })
+    expect(row).toHaveAttribute('aria-pressed', 'true')
+    expect(row.lastElementChild).toHaveClass('lucide-check')
+
+    rerender(renderConfigButton(config, { on: false }, 'overflow', t))
+    expect(row.querySelector('.lucide-check')).toBeNull()
+  })
+
   it('has no a11y violations in either mode', async () => {
     const { container } = render(
       <div role="toolbar" aria-label={t('toolbar.formatting')}>

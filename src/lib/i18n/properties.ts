@@ -254,13 +254,12 @@ export const properties: Record<string, string> = {
 
   // Translators: Builder buttons. "Remove {{kind}}" is the remove button of a nested group and
   // the screen-reader label of a condition's remove icon. The empty texts show in a group with no
-  // conditions; "Clear all" removes every condition.
+  // conditions.
   'advancedQuery.builder.addFilter': 'Add filter',
   'advancedQuery.builder.addGroup': 'Add group',
   'advancedQuery.builder.removeNode': 'Remove {{kind}}',
   'advancedQuery.builder.emptyGroupAnd': 'No conditions yet: every block matches',
   'advancedQuery.builder.emptyGroupOr': 'No conditions yet: no block matches',
-  'advancedQuery.builder.clearAll': 'Clear all',
 
   // Translators: Advanced Query view, "Saved views" (named queries saved in this space): heading,
   // "Save view" button (tooltip saveTitle) opening a name dialog (namePrompt), toasts, and the
@@ -380,8 +379,8 @@ export const properties: Record<string, string> = {
   'property.loadFailed': 'Failed to load properties',
 
   // Translators: Block property editing: error toasts, the screen-reader label of a property's
-  // remove button, the add button, and the delete confirmation dialog (title + body). In
-  // invalidBoolean, "true" and "false" are the literal values to type: keep them.
+  // remove button, the add button, and the titles of the delete confirmation dialog: deleteConfirm
+  // deletes the property itself, deleteFromPageConfirm only one page's value of it. In invalidBoolean, "true" and "false" are the literal values to type: keep them.
   'property.saveFailed': 'Failed to save property',
   'property.deleteFailed': 'Failed to delete property',
   'property.delete': 'Delete property',
@@ -390,6 +389,7 @@ export const properties: Record<string, string> = {
   'property.invalidBoolean': 'Invalid boolean value — use true or false',
   'property.invalidDatetime': 'Invalid date and time — use YYYY-MM-DD HH:MM',
   'property.deleteConfirm': 'Delete the property “{{name}}”?',
+  'property.deleteFromPageConfirm': 'Delete the property “{{name}}” from this page?',
   'property.createDefFailed': 'Failed to create property definition',
 
   // Translators: Display names of built-in block properties (field labels). "Due" / "Scheduled" =
@@ -819,6 +819,9 @@ export const properties: Record<string, string> = {
   // Translators: Filter pill screen-reader labels; {{summary}} = the pill text.
   'filter.remove': 'Remove filter {{summary}}',
   'filter.group': 'Filter: {{summary}}',
+  // Translators: The button after a row of filter chips, or of a query's conditions; it removes
+  // all of them.
+  'filter.clearAll': 'Clear all',
 
   // Translators: Linked references and search results: screen-reader label and tooltip of a page
   // group's chevron button.

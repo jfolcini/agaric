@@ -259,7 +259,7 @@ test.describe('Sync pairing flows @sync', () => {
     // appears in the device list" assertion this file's header used to
     // record as structurally unreachable.
     // Scoped to the row's own name element: an unscoped text match also
-    // hits the "Paired devices (1)" section heading.
+    // hits the "Paired devices 1" section heading.
     await expect(page.locator('[data-testid="settings-panel-sync"] .device-peer-name')).toHaveText(
       'Paired Device',
     )

@@ -6,6 +6,12 @@
 
 export const pages: Record<string, string> = {
   'journal.dayProperties': 'Propiedades…',
+  'journal.dayActions': 'Acciones de {{date}}',
+  'journal.dayBookmark': 'Añadir a marcadores',
+  'journal.dayRemoveBookmark': 'Quitar de marcadores',
+  'journal.dayMoveToTrash': 'Mover a la papelera',
+  'journal.dayTasks': 'Tareas de {{date}}',
+  'journal.fromOtherPages': 'De otras páginas',
   'journal.today': 'Hoy',
   'journal.dayTab': 'Día',
   'journal.weekTab': 'Semana',
@@ -576,8 +582,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.removeFilter': 'Quitar el filtro {{label}}',
   'pageBrowser.filter.aboutFilter': 'Acerca del filtro {{label}}',
   'pageBrowser.filter.manyFiltersWarning': 'Muchos filtros pueden ralentizar la vista.',
-  'pageBrowser.filter.clearAll': 'Borrar todo',
-  'pageBrowser.filter.clearAllLabel': 'Borrar todos los filtros',
   'pageBrowser.filter.sharedGroup': 'Filtros',
   'pageBrowser.filter.pagesGroup': 'Páginas',
   'pageBrowser.filter.facetTag': 'Etiqueta',

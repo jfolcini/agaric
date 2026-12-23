@@ -40,10 +40,10 @@ export const settings: Record<string, string> = {
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
   // Re-entry into the first-run welcome tour.
-  'settings.showWelcomeTour.title': 'Show the welcome tour again',
+  'settings.showWelcomeTour.title': 'Show the welcome again',
   'settings.showWelcomeTour.description':
-    'Re-open the first-run welcome window, including the option to create the sample pages.',
-  'settings.showWelcomeTour.button': 'Show tour',
+    'Open the first-run welcome window again, with its example page.',
+  'settings.showWelcomeTour.button': 'Show welcome',
 
   // Translators: Settings tab names, listed in the Settings side rail (a dropdown on phones);
   // keep them short. Spaces = separate workspaces such as Work and Personal.
@@ -159,6 +159,11 @@ export const settings: Record<string, string> = {
   // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
   // device's own font. The sample is shown in each font, in little room: two words.
   'settings.makeItYours': 'Make it yours',
+  'settings.accentLabel': 'Accent',
+  'settings.accentHelp':
+    'Buttons, icons, links and selected rows. When your system asks for more contrast, the theme’s own colors are used.',
+  'settings.accentDefault': 'Theme default',
+  'settings.accentSpace': 'Each space’s own',
   'settings.noteFontLabel': 'Note typeface',
   'settings.noteFontHelp':
     'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
@@ -403,8 +408,7 @@ export const settings: Record<string, string> = {
     'No agent activity yet. When an agent connects, tool calls appear here.',
 
   // Translators: Agent access: "Connections" section: heading, how many agents are connected now
-  // (None / one / {{count}} = 2 or more), the "Disconnect all" button, its toasts, and the
-  // confirmation dialog (title, body, confirm button).
+  // (None / one / {{count}} = 2 or more), the "Disconnect all" button and its toasts.
   'agentAccess.killSwitchLabel': 'Connections',
   'agentAccess.killSwitchDescriptionNone': 'No active connections.',
   'agentAccess.killSwitchDescription_one': '1 active connection.',
@@ -639,6 +643,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',
@@ -662,7 +667,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'backup copy restore',
   'settings.search.history': 'history versions undo',
   'settings.search.reportBug': 'feedback problem error crash',
-  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.welcomeTour': 'help introduction tutorial tour',
   'settings.search.updates': 'version upgrade release',
   'settings.search.status': 'integrity check repair problems',
 }

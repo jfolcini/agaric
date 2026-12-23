@@ -322,7 +322,9 @@ export function ConfirmDialog({
       >
         <Header>
           {/* A sheet has a close button in the corner a long question would run into. */}
-          <Title className={cn('leading-tight', parts.isMobile && 'pr-6')}>{title}</Title>
+          <Title className={cn('leading-tight wrap-anywhere', parts.isMobile && 'pr-6')}>
+            {title}
+          </Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}

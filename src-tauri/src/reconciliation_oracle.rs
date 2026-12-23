@@ -1842,6 +1842,9 @@ struct EngineView {
     /// Every space with an engine, including empty ones: a block SQL places
     /// in one of these must be in it.
     spaces: BTreeSet<String>,
+    /// Keyed by block id: the space of each doc node that carries it. One
+    /// entry for a block held once.
+    nodes: BTreeMap<String, Vec<String>>,
     /// Keyed by attachment id: the entries the docs' nodes hold, tombstones
     /// included.
     attachments: BTreeMap<String, EngineAttachmentEntry>,
@@ -1915,6 +1918,10 @@ fn read_engine_view(
         let space_id = space_id.as_str().to_owned();
         let (blocks, attachments, definitions) = read_engine_space(&bytes?)?;
         for (block_id, block) in blocks {
+            view.nodes
+                .entry(block_id.clone())
+                .or_default()
+                .push(space_id.clone());
             view.blocks.insert((space_id.clone(), block_id), block);
         }
         for (key, def) in definitions {
@@ -2008,6 +2015,38 @@ fn diff_engine_membership(
             expected: "a blocks row (the engine holds the node)".to_owned(),
             actual: "no row in blocks".to_owned(),
             owner: ENGINE_ROW_EXTRA_OWNER,
+        });
+    }
+}
+
+const ENGINE_COPIES_OWNER: &str = "two devices moved the block's page before they met: to \
+     one space, where each seeded a node of its own, or to two, where each doc kept its copy. A \
+     sync import that brings the second node merges the first kind, and the end of a pull \
+     keeps the copy moved last of the second (loro_sync::keep_latest_moves); a vault left this \
+     way by an older build shows one copy and syncs edits to whichever the device reads";
+
+/// A block more than one doc node carries: twice in one space's doc, or once
+/// in each of several. A block in `sync_deferred_purges` is left out, as in
+/// [`diff_engine_membership`]: the pull that recorded it settles it when it
+/// ends.
+fn diff_engine_copies(
+    view: &EngineView,
+    by_id: &BTreeMap<&str, &BaseBlock>,
+    out: &mut Vec<Divergence>,
+) {
+    for (block_id, spaces) in &view.nodes {
+        let awaiting = by_id
+            .get(block_id.as_str())
+            .is_some_and(|b| b.awaiting_purge);
+        if spaces.len() < 2 || awaiting {
+            continue;
+        }
+        out.push(Divergence {
+            artefact: "engine.blocks.copies",
+            key: block_id.clone(),
+            expected: "one node, in one space's doc".to_owned(),
+            actual: format!("a node in each of the docs of {}", spaces.join(", ")),
+            owner: ENGINE_COPIES_OWNER,
         });
     }
 }
@@ -2880,7 +2919,7 @@ fn diff_engine_properties(
 /// The engine side is read through the engine's own read API, the calls
 /// `db::recovery::engine::reproject_space_from_engine` makes; none of the projection
 /// writers it audits runs. Divergences come back membership first, then
-/// columns, attachments, tags, aliases, property rows and definitions, in a
+/// the blocks held more than once ([`diff_engine_copies`]), then columns, attachments, tags, aliases, property rows and definitions, in a
 /// stable order.
 pub fn reconcile_engine(
     state: &agaric_engine::loro::shared::LoroState,
@@ -2895,6 +2934,7 @@ pub fn reconcile_engine(
     let by_id: BTreeMap<&str, &BaseBlock> = blocks.iter().map(|b| (b.id.as_str(), b)).collect();
     let mut out = Vec::new();
     diff_engine_membership(&view, &by_id, &mut out);
+    diff_engine_copies(&view, &by_id, &mut out);
     diff_engine_columns(&view, &by_id, &mut out);
     diff_engine_attachments(&view, &by_id, attachments, &mut out);
     diff_engine_tags_and_aliases(&view, &by_id, block_tags, page_aliases, &mut out);

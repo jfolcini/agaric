@@ -22,6 +22,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { Switch } from '@/components/ui/switch'
 import type { McpStatus } from '@/lib/bindings'
 
@@ -97,7 +98,9 @@ export function McpStatusSection({
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-sm font-medium">{t('agentAccess.killSwitchLabel')}</h2>
+            <SectionHeading level={2} size="sub">
+              {t('agentAccess.killSwitchLabel')}
+            </SectionHeading>
             <p className="text-xs text-muted-foreground">
               {activeConnections === 0
                 ? t('agentAccess.killSwitchDescriptionNone')

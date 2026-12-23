@@ -68,10 +68,9 @@ describe('AgendaSortGroupControls', () => {
       t('agenda.sortState'),
       t('agenda.sortPage'),
     ])
-    expect(within(group).getByRole('button', { name: t('agenda.groupPriority') })).toHaveAttribute(
-      'aria-current',
-      'true',
-    )
+    const grouped = within(group).getByRole('button', { name: t('agenda.groupPriority') })
+    expect(grouped).toHaveAttribute('aria-current', 'true')
+    expect(grouped.lastElementChild).toHaveClass('ml-auto')
     expect(within(group).getByRole('button', { name: t('agenda.groupDate') })).not.toHaveAttribute(
       'aria-current',
     )

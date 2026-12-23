@@ -483,7 +483,10 @@ describe('DayPageEditor', () => {
       )
 
       const menu = await openMenu(user)
-      await user.click(within(menu).getByRole('menuitem', { name: t('pageHeader.deletePage') }))
+      const row = within(menu).getByRole('menuitem', { name: t('pageHeader.deletePage') })
+      expect(row).toHaveClass('hover:bg-destructive/10')
+      expect(row).not.toHaveClass('hover:bg-accent')
+      await user.click(row)
 
       await waitFor(() => {
         expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()

@@ -2725,7 +2725,7 @@ describe('SearchPanel', () => {
         expect(resultIds()).toEqual(['B_PROJECTS'])
       })
 
-      await user.click(screen.getByRole('button', { name: t('search.clearAll') }))
+      await user.click(screen.getByRole('button', { name: t('filter.clearAll') }))
 
       await waitFor(() => {
         expect(resultIds()).toEqual(['B_NOTES', 'B_PROJECTS'])

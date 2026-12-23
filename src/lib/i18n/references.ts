@@ -347,6 +347,13 @@ export const references: Record<string, string> = {
   // blocks that carry the tag. Section headings, a block list's aria-label ({{title}} = page
   // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
   // it is typed in a note, like "#book"), error.
+  'taggedItems.title': 'Title',
+  'taggedItems.alsoTagged': 'Also tagged {{n}}',
+  'taggedItems.new': 'New',
+  'taggedItems.newPage': 'New page with #{{name}}',
+  'taggedItems.pageTagged': '{{title}} was there already and now has #{{name}}',
+  'taggedItems.pageHadTag': '{{title}} already has #{{name}}',
+  'taggedItems.tagFailed': '{{title}} did not get #{{name}}. The page is there without it.',
   'taggedItems.pages': 'Pages',
   'taggedItems.blocks': 'Blocks',
   'taggedItems.blocksIn': 'Blocks in {{title}}',
@@ -508,11 +515,6 @@ export const references: Record<string, string> = {
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
   'backlink.selectTag': 'Select tag',
 
-  // Translators: References panel filter bar: button that removes every filter and the sort
-  // (aria-label, then visible text).
-  'backlink.clearAllLabel': 'Clear all filters and sort',
-  'backlink.clearAllButton': 'Clear all',
-
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
   // and the built-in fields. "Completed" = completion date.
@@ -586,9 +588,7 @@ export const references: Record<string, string> = {
   'search.statusNoResults': 'No results',
   'search.statusCleared': 'Search cleared',
 
-  // Translators: Search view filter chip row: link-style button at its end that removes every chip,
-  // and the row's screen-reader name.
-  'search.clearAll': 'Clear all',
+  // Translators: Search view filter chip row: its screen-reader name.
   'search.filtersActive': 'Filters active',
 
   // Inline filter syntax + helper popover.
@@ -728,9 +728,11 @@ export const references: Record<string, string> = {
   'search.searching': 'Searching\u2026',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
+  // deleted permanently; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
+  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Under a page (PageEditor): the small label heading its three reference sections

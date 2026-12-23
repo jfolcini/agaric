@@ -415,8 +415,10 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
     await expect(lower.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     await expect(toolbar(page)).toHaveCount(1)
     await toolbar(page).getByRole('button', { name: 'Make this a task', exact: true }).click()
-    await expect(lower.getByTestId('task-checkbox-todo')).toHaveCount(1)
-    await expect(upper.getByTestId('task-checkbox-todo')).toHaveCount(0)
+    // In the notes: a day lists its tasks from other pages too.
+    const ticks = (day: Locator) => day.getByTestId('block-tree').getByTestId('task-checkbox-todo')
+    await expect(ticks(lower)).toHaveCount(1)
+    await expect(ticks(upper)).toHaveCount(0)
   })
 
   test('the journal stream view shows one bar', async ({ page }) => {

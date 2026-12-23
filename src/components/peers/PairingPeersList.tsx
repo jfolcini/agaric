@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { Separator } from '@/components/ui/separator'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import type { PeerRef } from '@/lib/bindings'
@@ -54,7 +55,9 @@ export function PairingPeersList({
     <>
       <Separator className="my-4" />
       <div className="pairing-peers">
-        <h3 className="text-sm font-medium mb-2">{t('pairing.pairedDevicesTitle')}</h3>
+        <SectionHeading level={3} size="sub" className="mb-2">
+          {t('pairing.pairedDevicesTitle')}
+        </SectionHeading>
         <ScrollArea className="max-h-48">
           <div className="space-y-2">
             {sortedPeers.map((peer) => {

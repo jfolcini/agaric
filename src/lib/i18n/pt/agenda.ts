@@ -117,8 +117,6 @@ export const agenda: Record<string, string> = {
   'due.projected': 'Projetada',
   'donePanel.empty': 'Nenhum item concluído ainda.',
   'donePanel.noneYet': 'Nenhum item concluído ainda.',
-  'agendaFilter.clearAll': 'Limpar tudo',
-  'agendaFilter.clearAllLabel': 'Limpar todos os filtros',
   'datePicker.parsed': 'Interpretado:',
   'datePicker.pressEnter': 'pressione Enter para aplicar',
   'datePicker.dueTitle': 'Data de vencimento',

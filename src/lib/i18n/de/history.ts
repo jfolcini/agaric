@@ -209,7 +209,7 @@ export const history: Record<string, string> = {
   'history.restoreToHereTouchLabel': 'Zurückgehen',
   'history.restoreToTitle': 'Zum Stand vom {{timestamp}} zurückgehen?',
   'history.restoreToDescription':
-    'Jede spätere Änderung wird rückgängig gemacht, außer endgültig Gelöschtem. Auch das kannst du rückgängig machen.',
+    'Jede spätere Änderung wird rückgängig gemacht, außer endgültig Gelöschtem. Auch das Zurückgehen kannst du rückgängig machen.',
   'history.restoreSuccess_one': '{{count}} Operation erfolgreich zurückgesetzt',
   'history.restoreSuccess_other': '{{count}} Operationen erfolgreich zurückgesetzt',
   'history.restoreSkipped_one': '{{count}} nicht umkehrbare Operation wurde übersprungen',

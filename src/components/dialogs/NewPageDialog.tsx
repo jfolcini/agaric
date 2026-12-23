@@ -30,6 +30,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
   SelectContent,
@@ -347,9 +348,9 @@ export function NewPageDialog({
             under "already exists" when no other page is similar. */}
           {name !== '' && (existing === undefined || result.similar.length > 0) && (
             <section aria-labelledby={headingId} className="space-y-2">
-              <h3 id={headingId} className="text-sm font-medium">
+              <SectionHeading level={3} id={headingId} size="sub">
                 {t('newPageDialog.similarHeading')}
-              </h3>
+              </SectionHeading>
               {result.similar.length === 0 ? (
                 <EmptyState compact headingLevel="p" message={t('newPageDialog.noSimilar')} />
               ) : (

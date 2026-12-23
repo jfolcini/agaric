@@ -137,7 +137,6 @@ export const properties: Record<string, string> = {
     'Aucune condition pour l’instant\u00A0: tous les blocs correspondent',
   'advancedQuery.builder.emptyGroupOr':
     'Aucune condition pour l’instant\u00A0: aucun bloc ne correspond',
-  'advancedQuery.builder.clearAll': 'Tout effacer',
   'advancedQuery.savedViews.label': 'Vues enregistrées',
   'advancedQuery.savedViews.save': 'Enregistrer la vue',
   'advancedQuery.savedViews.saveTitle': 'Enregistrer la requête actuelle comme vue nommée',
@@ -228,6 +227,8 @@ export const properties: Record<string, string> = {
   'property.invalidBoolean': 'Valeur booléenne non valide — utilisez true ou false',
   'property.invalidDatetime': 'Date et heure non valides : utilisez AAAA-MM-JJ HH:MM',
   'property.deleteConfirm': 'Supprimer la propriété «\u00A0{{name}}\u00A0»\u00A0?',
+  'property.deleteFromPageConfirm':
+    'Supprimer la propriété «\u00A0{{name}}\u00A0» de cette page\u00A0?',
   'property.createDefFailed': 'Impossible de créer la définition de propriété',
   'property.dueDate': 'Échéance',
   'property.scheduledDate': 'Planifiée',
@@ -510,6 +511,7 @@ export const properties: Record<string, string> = {
   'filter.summary.sourcePageIsNot': 'page source n’est pas {{page}}',
   'filter.remove': 'Retirer le filtre {{summary}}',
   'filter.group': 'Filtre\u00A0: {{summary}}',
+  'filter.clearAll': 'Tout effacer',
   'group.collapseGroup': 'Réduire le groupe',
   'group.expandGroup': 'Développer le groupe',
   'list.rangeSelectHint': 'Astuce\u00A0: Shift+clic pour sélectionner une plage',

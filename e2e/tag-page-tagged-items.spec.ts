@@ -151,7 +151,9 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
 
     const line = page.getByText('Nothing has this tag yet. Write #idea in a note to use it.')
     await expect(line).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Pages', exact: true })).toHaveCount(0)
+    await expect(
+      page.getByRole('region', { name: 'Pages', exact: true }).getByRole('listitem'),
+    ).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Blocks', exact: true })).toHaveCount(0)
 
     // Written so in a note, it is on that note.
@@ -222,7 +224,9 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
     await openTag(page, 'idea')
     const blocks = page.getByRole('region', { name: 'Blocks', exact: true })
     await expect(blocks.locator('[data-backlink-item]')).toHaveText(['Ordinary'])
-    await expect(page.getByRole('region', { name: 'Pages', exact: true })).toHaveCount(0)
+    await expect(
+      page.getByRole('region', { name: 'Pages', exact: true }).getByRole('listitem'),
+    ).toHaveCount(0)
     await expect(page.getByText('Slot')).toHaveCount(0)
   })
 })

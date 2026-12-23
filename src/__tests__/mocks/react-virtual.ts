@@ -103,13 +103,14 @@ export function mockReactVirtual(options: MockReactVirtualOptions = {}) {
       const limit = win === null ? opts.count : Math.min(win, opts.count)
 
       let packed = 0
-      const items: VirtualItem[] = Array.from({ length: limit }, (_, index) => {
+      const measurementsCache: VirtualItem[] = Array.from({ length: opts.count }, (_, index) => {
         const size = opts.estimateSize(index)
         const start = rowStart?.(index, packed) ?? packed
         const item: VirtualItem = { index, key: index, start, size, end: start + size }
         packed += size
         return item
       })
+      const items = measurementsCache.slice(0, limit)
 
       // Honest spacer height: sum ALL rows' estimated sizes (not just the
       // windowed slice), unless the caller pinned a fixed total.
@@ -121,6 +122,7 @@ export function mockReactVirtual(options: MockReactVirtualOptions = {}) {
 
       return {
         getVirtualItems: () => items,
+        measurementsCache,
         getTotalSize: () => total,
         scrollToIndex,
         scrollToOffset,

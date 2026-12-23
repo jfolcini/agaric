@@ -432,7 +432,7 @@ test.describe('Page-centric agenda defaults @journal', () => {
     // Clear filters so undated DONE tasks surface — the whole point of
     // this test is verifying undated tasks are NOT hidden by the "no date"
     // filter, not that DONE shows by default.
-    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await page.getByRole('button', { name: 'Clear all', exact: true }).click()
 
     // Wait for results to load
     const items = page.getByTestId('agenda-results-item')

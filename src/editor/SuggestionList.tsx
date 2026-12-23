@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Kbd } from '@/components/ui/kbd'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -418,9 +419,7 @@ export const SuggestionList = ({
                 >
                   {group.category && (
                     <>
-                      {groupIdx > 0 && (
-                        <hr role="none" className="border-t border-border/50 my-1" />
-                      )}
+                      {groupIdx > 0 && <Separator className="my-1" />}
                       <div
                         role="none"
                         id={`${listboxId}-group-${groupIdx}`}

@@ -764,13 +764,6 @@ describe('BacklinkFilterBuilder', () => {
       const { container } = renderBuilder()
       expect(container.querySelector('ul[aria-label="Applied filters"]')).not.toBeInTheDocument()
     })
-
-    it('Clear all button has explicit aria-label (#331)', () => {
-      renderBuilder({
-        filters: [{ type: 'BlockType', block_type: 'page' }],
-      })
-      expect(screen.getByRole('button', { name: 'Clear all filters and sort' })).toBeInTheDocument()
-    })
   })
 
   describe('sort direction always visible (#333)', () => {

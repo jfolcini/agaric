@@ -148,7 +148,7 @@ install -Dm644 "$PROJECT_ROOT/packaging/appimagehub/io.github.jfolcini.Agaric.ap
 echo "  wrote $METAINFO_OUT"
 
 # 5. Repack the AppImage
-APPIMAGE_TOOL="${APPIMAGE_TOOL:-$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage}"
+APPIMAGE_TOOL="${APPIMAGE_TOOL:-$HOME/.cache/tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage}"
 APPIMAGE_DIR="$(dirname "$APPDIR")"
 VERSION=$(grep '"version"' "$PROJECT_ROOT/src-tauri/tauri.conf.json" | head -1 | sed 's/.*"\([0-9][^"]*\)".*/\1/')
 APPIMAGE_OUT="$APPIMAGE_DIR/Agaric_${VERSION}_amd64.AppImage"
@@ -166,7 +166,7 @@ else
     echo "ERROR: linuxdeploy-plugin-appimage not found at $APPIMAGE_TOOL (strict mode)" >&2
     echo "Install the tool first (either via 'cargo tauri build' which caches it," >&2
     echo "or by downloading a tagged release from" >&2
-    echo "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases into \$HOME/.cache/tauri/)." >&2
+    echo "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases)." >&2
     exit 1
   fi
   echo "WARNING: linuxdeploy-plugin-appimage not found at $APPIMAGE_TOOL"

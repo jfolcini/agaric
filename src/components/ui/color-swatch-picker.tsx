@@ -1,6 +1,7 @@
 /**
  * ColorSwatchPicker — a row of colour swatches, a "no colour" swatch, and a
- * custom colour behind a disclosure.
+ * custom colour behind a disclosure. `namedChoices` go before the swatches, in
+ * words, for what no single colour shows; one of them can stand for "no colour".
  *
  * The swatches are a Radix ToggleGroup, `type="single"`: a `radiogroup` of
  * `radio`s with roving focus. An arrow key moves focus only; Enter, Space or
@@ -72,27 +73,36 @@ interface CustomColorProps {
 /** The custom colour's props, all or none. */
 type CustomColorChoice = CustomColorProps | { [K in keyof CustomColorProps]?: undefined }
 
-export type ColorSwatchPickerProps = CustomColorChoice & {
-  swatches: readonly ColorSwatch[]
-  /**
-   * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
-   * matches no swatch and is not unset, such as several cards' different colours.
-   */
-  value: string | undefined
-  /** A swatch was picked. Not called for the swatch already picked. */
-  onValueChange: (value: string) => void
+interface ClearProps {
   /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
   onClear: () => void
   clearLabel: string
-  /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
-  tooltips?: boolean
-  'aria-label': string
-  className?: string
 }
+
+/** The "no colour" swatch's props, all or none. */
+type ClearChoice = ClearProps | { [K in keyof ClearProps]?: undefined }
+
+export type ColorSwatchPickerProps = CustomColorChoice &
+  ClearChoice & {
+    swatches: readonly ColorSwatch[]
+    namedChoices?: readonly { value: string; label: string }[]
+    /**
+     * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
+     * matches no swatch and is not unset, such as several cards' different colours.
+     */
+    value: string | undefined
+    /** A swatch was picked. Not called for the swatch already picked. */
+    onValueChange: (value: string) => void
+    /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
+    tooltips?: boolean
+    'aria-label': string
+    className?: string
+  }
 
 function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
   const {
     swatches,
+    namedChoices = [],
     value,
     onValueChange,
     onClear,
@@ -103,7 +113,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
   } = props
   return (
     <div data-slot="color-swatch-picker" className={cn('flex flex-col gap-2', className)}>
-      <div className="flex items-center gap-1 coarse:gap-2">
+      <div className="flex flex-wrap items-center gap-1 coarse:gap-2">
         <ToggleGroupPrimitive.Root
           type="single"
           aria-label={ariaLabel}
@@ -113,45 +123,64 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
           onValueChange={(next) => {
             if (next !== '') onValueChange(next)
           }}
-          className="flex items-center gap-1 coarse:gap-2"
+          className="flex flex-wrap items-center gap-1 coarse:gap-x-2 coarse:gap-y-4"
         >
-          {swatches.map((swatch) => {
-            const item = (
-              <ToggleGroupPrimitive.Item
-                key={swatch.value}
-                value={swatch.value}
-                aria-label={swatch.label}
-                className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
-              >
-                <span
-                  aria-hidden
-                  className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
-                  style={{ backgroundColor: swatch.color }}
-                />
-              </ToggleGroupPrimitive.Item>
-            )
-            if (!tooltips) return item
-            return (
-              <Tooltip key={swatch.value}>
-                <TooltipTrigger asChild>{item}</TooltipTrigger>
-                <TooltipContent>{swatch.label}</TooltipContent>
-              </Tooltip>
-            )
-          })}
+          {namedChoices.map((choice) => (
+            <ToggleGroupPrimitive.Item
+              key={choice.value}
+              value={choice.value}
+              className="inline-flex h-7 items-center rounded-full border px-3 text-xs transition-colors touch-hit-area focus-ring-visible hover:bg-accent aria-checked:border-foreground aria-checked:font-medium aria-checked:ring-1 aria-checked:ring-foreground"
+            >
+              {choice.label}
+            </ToggleGroupPrimitive.Item>
+          ))}
+          {/* Together on one line when the named choices fill the first. */}
+          <div className="flex items-center gap-1 coarse:gap-2">
+            {swatches.map((swatch) => {
+              const item = (
+                <ToggleGroupPrimitive.Item
+                  key={swatch.value}
+                  value={swatch.value}
+                  aria-label={swatch.label}
+                  className={cn(
+                    SWATCH_CLASSES,
+                    'hover:border-border aria-checked:border-foreground',
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
+                    style={{ backgroundColor: swatch.color }}
+                  />
+                </ToggleGroupPrimitive.Item>
+              )
+              if (!tooltips) return item
+              return (
+                <Tooltip key={swatch.value}>
+                  <TooltipTrigger asChild>{item}</TooltipTrigger>
+                  <TooltipContent>{swatch.label}</TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
         </ToggleGroupPrimitive.Root>
-        <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
-        <button
-          type="button"
-          aria-label={clearLabel}
-          disabled={value === undefined}
-          onClick={onClear}
-          className={cn(
-            SWATCH_CLASSES,
-            'text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
-          )}
-        >
-          <Ban aria-hidden className="size-4" />
-        </button>
+        {onClear !== undefined && (
+          <>
+            <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
+            <button
+              type="button"
+              aria-label={clearLabel}
+              disabled={value === undefined}
+              onClick={onClear}
+              className={cn(
+                SWATCH_CLASSES,
+                'text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
+              )}
+            >
+              <Ban aria-hidden className="size-4" />
+            </button>
+          </>
+        )}
       </div>
       {props.onCustomColor !== undefined && (
         <CustomDisclosure

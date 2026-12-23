@@ -119,9 +119,9 @@ test.describe('Block lists on a phone (#5928) @editor @journal @mobile', () => {
     // The seed has a journal page for today only, so the other six days are empty.
     const emptyDays = page.locator('section[id^="journal-"]', { hasText: 'Nothing written on' })
     await expect(emptyDays).toHaveCount(6)
-    // Tomorrow's due and scheduled counts leave the add button no room beside a
-    // wide date ("Wed, Dec 23, 2026"), so its row wraps on some dates.
-    for (const day of await emptyDays.filter({ hasNotText: 'Scheduled' }).all()) {
+    const taskless = emptyDays.filter({ hasNot: page.getByTestId('day-task') })
+    await expect(taskless.first()).toBeVisible()
+    for (const day of await taskless.all()) {
       await day.scrollIntoViewIfNeeded()
       await expect(day.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
       expect(await height(day), `${await day.getAttribute('id')} height, px`).toBeLessThanOrEqual(

@@ -914,6 +914,38 @@ describe('TagList', () => {
         )
       })
     })
+
+    it('drops the tag from the list when only its purge fails', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'half-deleted'), makeTag('T2', 'kept')], {
+        delete_block: () =>
+          withOps({
+            block_id: 'T1',
+            deleted_at: 1736899200000,
+            descendants_affected: 1,
+            affected_page_ids: [],
+          }),
+        purge_block: () => Promise.reject(new Error('Purge failed')),
+      })
+      const changes: NameChange[] = []
+      const unsubscribe = subscribeToNameChanges((change) => changes.push(change))
+      try {
+        render(<TagList />)
+        const tag = await screen.findByText('half-deleted')
+        await user.click(findTrashButton(tag.closest('li') as HTMLElement))
+        await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
+
+        await waitFor(() => expect(screen.queryByText('half-deleted')).not.toBeInTheDocument())
+        expect(screen.getByText('kept')).toBeInTheDocument()
+        expect(changes).toEqual([
+          { kind: 'removed', entity: 'tag', id: 'T1', spaceId: 'SPACE_TEST' },
+        ])
+        await waitFor(() => expect(mockedToastError).toHaveBeenCalledOnce())
+        expect(mockedToastError).toHaveBeenCalledWith(t('tags.purgeFailed'))
+      } finally {
+        unsubscribe()
+      }
+    })
   })
 
   // UX #10: Add Tag disabled state styling
