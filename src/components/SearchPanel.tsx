@@ -625,17 +625,12 @@ export function SearchPanel(): React.ReactElement {
     onRemove: handleRemoveFilter,
     onClearAll: handleClearAllFilters,
   }
-  const filterRow = (
-    <FilterChipRow
-      {...chipProps}
-      addFilter={
-        <FilterHelperPopover
-          onAddTag={handleAddTag}
-          onAddPathInclude={handleAddPathInclude}
-          onAddPathExclude={handleAddPathExclude}
-          onAddFilter={handleAddFilter}
-        />
-      }
+  const addFilterButton = (
+    <FilterHelperPopover
+      onAddTag={handleAddTag}
+      onAddPathInclude={handleAddPathInclude}
+      onAddPathExclude={handleAddPathExclude}
+      onAddFilter={handleAddFilter}
     />
   )
 
@@ -683,7 +678,15 @@ export function SearchPanel(): React.ReactElement {
                     onCheckedChange={(on) => setToggles({ ...toggles, [key]: on })}
                   />
                 ))}
-                {filterRow}
+                <FilterChipRow
+                  {...chipProps}
+                  // The switches are in the button's count.
+                  onClearAll={() => {
+                    handleClearAllFilters()
+                    setToggles(DEFAULT_SEARCH_TOGGLES)
+                  }}
+                  addFilter={addFilterButton}
+                />
               </FiltersSheet>
             ) : (
               <>
@@ -733,7 +736,10 @@ export function SearchPanel(): React.ReactElement {
       <SearchReplaceBar mode={replaceMode} replace={replace} />
 
       {/* chip row projected from the parsed AST. */}
-      {onPhone ? <FilterChipRow {...chipProps} line /> : filterRow}
+      <FilterChipRow
+        {...chipProps}
+        {...(onPhone ? { line: true } : { addFilter: addFilterButton })}
+      />
 
       {query === '' && recentPages.length > 0 && (
         // One list card with its own header row, its rows the results' shape.

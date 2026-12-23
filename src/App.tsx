@@ -818,14 +818,17 @@ function App() {
                 ) : (
                   <>
                     <HeaderBarSlot />
-                    {/* A phone's bar names the view. From `md` up the view's
+                    {/* A phone's bar names the view. Elsewhere the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
                         heading, so this stays a plain span (S3, #7040).
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
+                      className={cn(
+                        'font-medium max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!',
+                        !phoneLayout && 'hidden',
+                      )}
                       data-testid="header-label"
                     >
                       {headerLabel}

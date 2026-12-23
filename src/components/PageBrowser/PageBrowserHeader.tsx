@@ -32,7 +32,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SortOption } from '@/hooks/usePageBrowserSort'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -118,9 +117,8 @@ export function PageBrowserHeader({
   const setView = useNavigationStore((s) => s.setView)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isTouch = useIsTouch()
-  const isMobile = useIsMobile()
-  // Where the bottom bar's filled capture button shows, it is the one filled create.
   const phoneLayout = usePhoneLayout()
+  // Where the bottom bar's filled capture button shows, it is the one filled create.
   const captureButtonShown = isTouch && phoneLayout
   useRegisterPrimaryFocus(isTouch ? NO_PRIMARY_FOCUS : searchInputRef)
   // PageBrowser pagination UX + small muted text near
@@ -191,12 +189,12 @@ export function PageBrowserHeader({
     <Button
       variant={captureButtonShown ? 'outline' : 'default'}
       // On a phone it pairs with the sort button: the same box, glyph and fill.
-      className={cn(isMobile && 'ml-auto w-9 px-0 coarse:[&_svg]:size-5')}
+      className={cn(phoneLayout && 'ml-auto w-9 px-0 coarse:[&_svg]:size-5')}
       aria-label={t('pageBrowser.newPage')}
       onClick={() => openNewPageDialog()}
     >
       <Plus />
-      <span className={cn(isMobile && 'sr-only')}>{t('pageBrowser.newPage')}</span>
+      <span className={cn(phoneLayout && 'sr-only')}>{t('pageBrowser.newPage')}</span>
     </Button>
   )
   return (
@@ -208,11 +206,12 @@ export function PageBrowserHeader({
           instead of overflowing, and the search field keeps a width it can be
           typed in. A phone keeps one row: the search field shrinks, and the
           count, saved views and view buttons go. */}
-      <div className={cn('flex items-center gap-2', !isMobile && 'flex-wrap')}>
+      <div className={cn('flex items-center gap-2', !phoneLayout && 'flex-wrap')}>
         <SearchInput
           ref={searchInputRef}
-          searchIcon
-          wrapperClassName={cn('flex-1', isMobile ? 'min-w-0' : 'min-w-[12rem]')}
+          // A narrow phone's field has no room for it beside the text.
+          searchIcon={!phoneLayout}
+          wrapperClassName={cn('flex-1', phoneLayout ? 'min-w-0' : 'min-w-[12rem]')}
           value={filterText}
           onChange={(e) => onFilterTextChange(e.target.value)}
           placeholder={t('pageBrowser.searchPlaceholder')}
@@ -221,7 +220,7 @@ export function PageBrowserHeader({
         {filters}
         {showSortAndViews && (
           <>
-            {countLabel != null && !isMobile && (
+            {countLabel != null && !phoneLayout && (
               <span
                 className="text-xs text-muted-foreground whitespace-nowrap"
                 data-testid="page-browser-count"
@@ -236,16 +235,16 @@ export function PageBrowserHeader({
                     // An icon button on a phone, filled like the outlined New
                     // page beside it; the chevron goes with the label.
                     className={
-                      isMobile
+                      phoneLayout
                         ? 'w-9 justify-center bg-background px-0 dark:bg-input/30 [&>svg:last-child]:hidden'
                         : 'w-auto min-w-[7rem]'
                     }
                     aria-label={t('pageBrowser.sortLabel')}
                   >
-                    {isMobile && (
+                    {phoneLayout && (
                       <ArrowUpDown className="size-4 coarse:size-5" aria-hidden="true" />
                     )}
-                    <span className={cn(isMobile && 'sr-only')}>
+                    <span className={cn(phoneLayout && 'sr-only')}>
                       <SelectValue />
                     </span>
                   </SelectTrigger>
@@ -267,10 +266,10 @@ export function PageBrowserHeader({
         )}
         {/* With no pages there is no view to save, but the saved ones stay
             reachable: a filter that matches nothing is how you leave one. */}
-        {!isMobile && (showSortAndViews || savedViews.length > 0) && (
+        {!phoneLayout && (showSortAndViews || savedViews.length > 0) && (
           <SavedViewsDropdown {...savedViewsProps} canSaveCurrentView={showSortAndViews} />
         )}
-        {isMobile && (
+        {phoneLayout && (
           <SavedViewsDropdown
             {...savedViewsProps}
             canSaveCurrentView={showSortAndViews}
@@ -285,7 +284,7 @@ export function PageBrowserHeader({
       {/* The names show once the row has room for them (a container query,
           since the sidebar takes part of a tablet's width); below that the
           buttons are icons, their names visually hidden and in the tooltip. */}
-      {!isMobile && (
+      {!phoneLayout && (
         <div className="@container">
           <div className="flex items-center gap-1">
             {VIEW_BUTTONS.map(({ id: view, icon: Icon, labelKey }) => {

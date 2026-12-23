@@ -2689,7 +2689,7 @@ describe('App — opening a page with no known title', () => {
 // the shell label is never a heading, and it shows only below `md`, where the
 // view's title is visually hidden.
 describe('App shell label', () => {
-  it("is a plain span shown only on a phone, beside the view's own <h1>", async () => {
+  it("is a plain span hidden off a phone, beside the view's own <h1>", async () => {
     useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
 
     render(<App />)
@@ -2701,7 +2701,7 @@ describe('App shell label', () => {
     const headerLabel = screen.getByTestId('header-label')
     expect(headerLabel.tagName).toBe('SPAN')
     expect(headerLabel).toHaveTextContent(t('sidebar.pages'))
-    expect(headerLabel).toHaveClass('md:hidden')
+    expect(headerLabel).toHaveClass('hidden')
     expect(await screen.findByRole('heading', { level: 1, name: t('sidebar.pages') })).not.toBe(
       headerLabel,
     )

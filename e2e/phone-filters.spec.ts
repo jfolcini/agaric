@@ -72,6 +72,21 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await expect(pageRows(page)).toHaveCount(5)
   })
 
+  test('Pages and Search on its side: the row of controls is all there is', async ({ page }) => {
+    const outlet = page.getByTestId('view-header-outlet')
+    await navigateToView(page, 'Pages')
+    await expect(filtersButton(page)).toBeVisible()
+    const upright = (await outlet.boundingBox())?.height
+    await page.setViewportSize({ width: 915, height: 412 })
+    await expect.poll(async () => (await outlet.boundingBox())?.height).toBe(upright)
+    // The bar above it names the view, whose own title gives way.
+    await expect(page.getByTestId('header-label')).toHaveText('Pages')
+    await expect(page.getByTestId('header-label')).toBeVisible()
+    await navigateToView(page, 'Search')
+    await expect(page.getByPlaceholder('Search blocks...')).toBeVisible()
+    expect((await outlet.boundingBox())?.height).toBe(upright)
+  })
+
   test('Pages: added filters count and stand on one line under the row, which takes them away', async ({
     page,
   }) => {
@@ -105,7 +120,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 active')
 
     await openFiltersSheet(page)
-    await sheet.getByRole('button', { name: 'Clear all', exact: false }).tap()
+    await sheet.getByRole('button', { name: 'Clear all', exact: true }).tap()
     await closeSheet(sheet)
     await expect(chipLine(page)).toHaveCount(0)
     await expect(pageRows(page)).toHaveCount(6)
@@ -147,6 +162,13 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await expect(page.getByTestId('filter-chip-bar')).toHaveCSS('border-top-width', '0px')
     await expect(results).toHaveCount(1)
     await expect(results).toContainText('zebra stripes')
+
+    // Clear all takes away what the button counts.
+    await openFiltersSheet(page)
+    await sheet.getByRole('button', { name: 'Clear all', exact: true }).tap()
+    await closeSheet(sheet)
+    await expect(filtersButton(page)).toHaveAccessibleName('Filters')
+    await expect(results).toHaveCount(3)
   })
 
   test('Graph: the sheet has the journal switch, and an added filter is a chip', async ({
@@ -208,6 +230,19 @@ for (const [language, graph] of Object.entries(GRAPH)) {
       await cells.nth(3).tap()
       await expect(row.getByRole('textbox')).toBeVisible()
       await expect.poll(misfits(row), 'Pages').toEqual([])
+      // With its clear button the field still shows some of what is typed.
+      await row.getByRole('textbox').fill('Meetings')
+      const room = await row.getByRole('textbox').evaluate((el) => {
+        const { paddingLeft, paddingRight } = getComputedStyle(el)
+        return (
+          el.getBoundingClientRect().width -
+          Number.parseFloat(paddingLeft) -
+          Number.parseFloat(paddingRight)
+        )
+      })
+      expect(room).toBeGreaterThanOrEqual(36)
+      // Typing hides the bottom bar.
+      await row.getByRole('textbox').blur()
       await cells.nth(4).tap()
       await page.getByTestId('palette-escalation-footer').tap()
       await expect(row.getByRole('combobox')).toBeVisible()
