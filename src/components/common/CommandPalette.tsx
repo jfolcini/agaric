@@ -1094,6 +1094,7 @@ export function PaletteBody({
                     openNewPageDialog(trimmedQuery)
                   }}
                   data-testid="palette-create-page"
+                  className="gap-2"
                 >
                   <FilePlus2 aria-hidden className="size-4" />
                   {t('pageBrowser.createPageNamed', { name: trimmedQuery })}
