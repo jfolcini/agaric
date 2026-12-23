@@ -8,7 +8,7 @@ PR 11 of the design-system sweep (#7602).
 - The line where a dragged block lands is blue again. It took `--ring`, which became ink, and an ink line reads as a divider; block mode, page mode and the depth guides share `src/lib/drop-line.ts`. The dragged copy has the floating shadow and lands on the app's easing, without the overshoot.
 - *Empty trash* is an outline button: the red one is in the dialog it opens. The focus ring of *Switch tab* is drawn inside it, where the strip does not cover it. A select answers the pointer as an outline button does.
 
-Measured and left alone: the titles of Search, History and Pages are level with those of Tags, Trash, Graph and Settings already; the lines between toolbar groups are in the middle.
+Measured and left alone: the titles of Search, History and Pages are level with those of Tags, Trash and Templates already, at four window widths; the lines between toolbar groups are in the middle.
 
 Waiting for their files: the colour of selected text (`src/index.css`, #7593) and the phone's solid toolbar (#7609). The boxes' corners were done in #7633.
 
