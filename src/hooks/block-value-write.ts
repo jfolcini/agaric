@@ -391,3 +391,19 @@ export async function tagBlocks(
     },
   )
 }
+
+/** Take an attached tag off a block. */
+export async function untagBlock(
+  block: Pick<BlockRow, 'id' | 'page_id'>,
+  tagId: string,
+  name: string,
+): Promise<void> {
+  await undoableWrite(
+    block,
+    async () => ({ refs: unwrap(await commands.removeTag(block.id, tagId)).op_refs }),
+    {
+      done: () => t('blockContext.untagged', { tag: name }),
+      failed: t('blockContext.untagFailed'),
+    },
+  )
+}

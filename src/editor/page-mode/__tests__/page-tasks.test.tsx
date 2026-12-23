@@ -417,6 +417,25 @@ describe('the metadata row', () => {
     expect(tasks.openReferences).toHaveBeenCalledExactlyOnceWith(A)
   })
 
+  it('draws a block’s attached tags, and follows one added and one taken off', async () => {
+    const tasks = new FakeTasks()
+    useResolveStore.getState().set(B, 'work', false)
+    useResolveStore.getState().set(C, 'home', false)
+    const { container } = mount([[A, 0, 'pay rent']], tasks)
+    const names = () =>
+      [...blockEl(container, A).querySelectorAll('[data-variant="tag"]')].map((c) => c.textContent)
+    expect(names()).toEqual([])
+
+    for (const tags of [[B], [B, C], [C], []]) {
+      act(() => {
+        tasks.tags.set(A, tags)
+        tasks.changed()
+      })
+      await waitFor(() => expect(names()).toEqual(tags.map((id) => (id === B ? 'work' : 'home'))))
+    }
+    expect(blockEl(container, A).querySelector(ROW)).toBeNull()
+  })
+
   it('a new count read redraws the row', async () => {
     const tasks = new FakeTasks()
     const { container } = mount([[A, 0, 'quoted']], tasks)

@@ -3,6 +3,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip } from '@/components/common/DateChip'
+import { BlockTagChip } from '@/components/editor/BlockTagChip'
 import { PdfSourceChip } from '@/components/editor/PdfSourceChip'
 import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
@@ -65,6 +66,8 @@ export interface BlockMetadataRowProps {
    */
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   properties?: InlineProperty[] | undefined
+  /** The attached tags the text does not show (`useBlockTagChips`). */
+  tagIds: readonly string[]
   filteredProperties: InlineProperty[]
   /**
    * Max number of property chips to render inline before the `+N`
@@ -449,7 +452,7 @@ BlockInlineControls.displayName = 'BlockInlineControls'
 /**
  * Below-block metadata row: the interactive chips (priority badge, due /
  * scheduled date chips, repeat indicator, a PDF highlight's or comment's source chip,
- * property chips (+ overflow), the attachment badge and the reference count)
+ * the attached tags, property chips (+ overflow), the attachment badge and the reference count)
  * render on their own row under the block text, left-aligned with it. They stay fully
  * interactive (priority cycles, dates open pickers, chips edit, the source chip
  * opens the reader, attachments toggle) and ALWAYS visible at rest, since
@@ -467,6 +470,7 @@ export const BlockMetadataRow = React.memo(
     scheduledDate,
     onOpenDatePicker,
     properties,
+    tagIds,
     filteredProperties,
     maxInlineProperties,
     attachmentCount,
@@ -514,7 +518,7 @@ export const BlockMetadataRow = React.memo(
       Boolean(scheduledDate) ||
       repeatValue !== undefined ||
       pdfSource !== null ||
-      filteredProperties.length > 0 ||
+      tagIds.length + filteredProperties.length > 0 ||
       attachmentCount > 0 ||
       refCount > 0
 
@@ -558,6 +562,10 @@ export const BlockMetadataRow = React.memo(
         {repeatValue !== undefined && <RepeatIndicator repeatValue={repeatValue} />}
 
         {pdfSource && <PdfSourceChip attachmentId={pdfSource.attachmentId} page={pdfSource.page} />}
+
+        {tagIds.map((tagId) => (
+          <BlockTagChip key={tagId} blockId={blockId} tagId={tagId} readOnly={readOnly} />
+        ))}
 
         {filteredProperties.length > 0 && (
           <InlineProperties

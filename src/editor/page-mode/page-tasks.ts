@@ -131,6 +131,8 @@ export interface PageTaskSource extends PageTaskActions {
   attachmentsOf: (id: string) => AttachmentRow[]
   /** How many blocks reference block `id`. */
   refCountOf: (id: string) => number
+  /** The attached tags its text does not show. */
+  tagsOf: (id: string) => readonly string[]
   /** The day whose date chips only the caret's block shows (`RestingDayContext`), or `null`. */
   restingDayOf: () => string | null
   /** Show block `id`'s references, as its reference count does in block mode: zoomed there. */
@@ -359,6 +361,7 @@ interface Metadata {
   attachments: AttachmentRow[]
   inlineImages: string[]
   refCount: number
+  tagIds: readonly string[]
 }
 
 const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
@@ -370,7 +373,8 @@ const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   arraysShallowEqual(a.properties, b.properties) &&
   attachmentRowsEqual(a.attachments, b.attachments) &&
   a.inlineImages.join() === b.inlineImages.join() &&
-  a.refCount === b.refCount
+  a.refCount === b.refCount &&
+  a.tagIds.join() === b.tagIds.join()
 
 /**
  * A block as a node view: its text; before it, outside the editable text,
@@ -497,6 +501,7 @@ class PageBlockView implements NodeView {
       attachments,
       inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
       refCount: this.tasks.refCountOf(id),
+      tagIds: this.tasks.tagsOf(id),
     })
   }
 
@@ -569,6 +574,7 @@ class PageBlockView implements NodeView {
       attachments,
       inlineImages,
       refCount,
+      tagIds,
     } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
@@ -582,7 +588,8 @@ class PageBlockView implements NodeView {
       pdfSourceOf(properties) !== null ||
       filteredProperties.length > 0 ||
       attachments.length > 0 ||
-      refCount > 0
+      refCount > 0 ||
+      tagIds.length > 0
     if (!drawn) {
       this.metadata?.destroy()
       this.metadata = null
@@ -599,6 +606,7 @@ class PageBlockView implements NodeView {
       attachments,
       inlineImages,
       refCount,
+      tagIds,
       onOpenReferences: this.tasks.openReferences,
       onTogglePriority: this.tasks.cyclePriority,
       onOpenDatePicker: this.tasks.openDatePicker,

@@ -306,6 +306,8 @@ export const block: Record<string, string> = {
   'blockContext.tagged_one': '{{count}} bloc a l’étiquette #{{tag}}',
   'blockContext.tagged_other': '{{count}} blocs ont l’étiquette #{{tag}}',
   'blockContext.tagFailed': 'Impossible d’étiqueter les blocs',
+  'blockContext.untagged': 'Le bloc n’a plus l’étiquette #{{tag}}',
+  'blockContext.untagFailed': 'Impossible de retirer l’étiquette du bloc',
   'blockContext.delete': 'Supprimer',
   'blockContext.deleteConfirmTitle_one': 'Mettre {{count}} bloc à la corbeille\u00A0?',
   'blockContext.deleteConfirmTitle_other': 'Mettre {{count}} blocs à la corbeille\u00A0?',

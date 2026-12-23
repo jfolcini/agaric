@@ -97,6 +97,8 @@ function installBackend(): void {
           ]),
         ),
       // A task marked done is asked for its open dependencies.
+      list_block_tags_in_page: (args) =>
+        args['pageId'] === 'PAGE_S' ? [{ block_id: 'TASK1', tag_id: 'TAG_WORK' }] : [],
       get_property: () => null,
       set_todo_state: (args) => {
         const b = graph.get(args['blockId'] as string)
@@ -113,6 +115,7 @@ beforeEach(() => {
   localStorage.clear()
   useSpaceStore.setState({ currentSpaceId: SPACE })
   useResolveStore.getState().clearAllForSpace(SPACE)
+  useResolveStore.getState().set('TAG_WORK', 'work', false)
   graph = new Map(
     (
       [
@@ -187,6 +190,7 @@ describe('embedded row chrome', () => {
     expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20, 2099')
     expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19, 2099')
     expect(await within(task).findByTestId('property-chip')).toHaveTextContent('2h')
+    expect(await within(task).findByText('work')).toHaveAttribute('data-variant', 'tag')
 
     // A plain note carries none of it.
     const note = embeddedRow('NOTE1')

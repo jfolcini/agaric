@@ -342,6 +342,18 @@ async fn list_tags_for_block_returns_both_tags_then_one_after_removal() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn list_block_tags_in_page_rejects_an_empty_page_id() {
+    let (pool, _dir) = test_pool().await;
+    let err = list_block_tags_in_page_inner(&pool, &"".into())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Validation error: page_id must not be empty"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_tags_for_block_no_tags_returns_empty() {
     let (pool, _dir) = test_pool().await;
 

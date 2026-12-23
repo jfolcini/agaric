@@ -12,6 +12,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { PAGE_EDITOR, modeSwitch } from './page-mode'
 
 /**
  * Several blocks changed at once from the bar of a selection: the selection
@@ -72,6 +73,35 @@ test.describe('Selected blocks @editor @journal @pages', () => {
     expect(await tagsOf(page, [GS_1, GS_3])).toEqual([[TAG_WORK], [TAG_WORK]])
 
     await toast.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => tagsOf(page, [GS_1, GS_3])).toEqual([[], []])
+  })
+
+  test('a tag shows on their rows, and one taken off there stays off', async ({ page }) => {
+    await page
+      .getByTestId('batch-toolbar')
+      .getByRole('button', { name: 'Tag', exact: true })
+      .click()
+    await activePopover(page).getByRole('combobox').fill('work')
+    await activePopover(page).getByRole('option', { name: /^work/ }).click()
+    const chip = (id: string) => row(page, id).getByRole('button', { name: 'work', exact: true })
+    for (const id of [GS_1, GS_3]) await expect(chip(id)).toBeVisible()
+    await expect(chip(GS_2)).toHaveCount(0)
+
+    await row(page, GS_1).getByRole('button', { name: 'Remove tag work' }).click()
+    await expect(chip(GS_1)).toHaveCount(0)
+    await settleBackend(page)
+
+    await navigateToView(page, 'Journal')
+    await openPage(page, PAGE)
+    await expect(chip(GS_3)).toBeVisible()
+    await expect(chip(GS_1)).toHaveCount(0)
+    expect(await tagsOf(page, [GS_1, GS_3])).toEqual([[], [TAG_WORK]])
+
+    await modeSwitch(page, 'Page').click()
+    const inPageMode = page.locator(PAGE_EDITOR).getByRole('button', { name: 'Remove tag work' })
+    await expect(inPageMode).toHaveCount(1)
+    await inPageMode.click()
+    await expect(inPageMode).toHaveCount(0)
     await expect.poll(() => tagsOf(page, [GS_1, GS_3])).toEqual([[], []])
   })
 
