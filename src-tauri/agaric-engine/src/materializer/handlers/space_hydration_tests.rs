@@ -1020,6 +1020,35 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
     assert_eq!(k.parent_id, None, "the peer sees K as a root of S1");
 }
 
+/// Page Q, tagged, holding page P, which holds block C: all in S1.
+async fn q_holding_p_holding_c(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, space_id) \
+             VALUES (?, 'tag', 'label', NULL, 0, ?)",
+    )
+    .bind(TAG_ID)
+    .bind(SPACE_ID)
+    .execute(pool)
+    .await
+    .unwrap();
+    apply(pool, state, create_op(NEST_Q, "page", None, "q")).await;
+    apply(pool, state, create_op(NEST_P, "page", Some(NEST_Q), "p")).await;
+    apply(pool, state, create_op(NEST_C, "content", Some(NEST_P), "c")).await;
+    stamp(pool, NEST_C, NEST_P, 1).await;
+    for id in [NEST_Q, NEST_P] {
+        apply(pool, state, set_space_op(id, Some(SPACE_ID))).await;
+    }
+    apply(
+        pool,
+        state,
+        OpPayload::AddTag(AddTagPayload {
+            block_id: BlockId::from_trusted(NEST_Q),
+            tag_id: BlockId::from_trusted(TAG_ID),
+        }),
+    )
+    .await;
+}
+
 /// A page that moves from under a page that stays enters its new space at
 /// the root, in SQL as in the doc, and stops inheriting from the page it
 /// left.
@@ -1028,36 +1057,7 @@ async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, space_id) \
-             VALUES (?, 'tag', 'label', NULL, 0, ?)",
-    )
-    .bind(TAG_ID)
-    .bind(SPACE_ID)
-    .execute(&pool)
-    .await
-    .unwrap();
-    apply(&pool, &state, create_op(NEST_Q, "page", None, "q")).await;
-    apply(&pool, &state, create_op(NEST_P, "page", Some(NEST_Q), "p")).await;
-    apply(
-        &pool,
-        &state,
-        create_op(NEST_C, "content", Some(NEST_P), "c"),
-    )
-    .await;
-    stamp(&pool, NEST_C, NEST_P, 1).await;
-    for id in [NEST_Q, NEST_P] {
-        apply(&pool, &state, set_space_op(id, Some(SPACE_ID))).await;
-    }
-    apply(
-        &pool,
-        &state,
-        OpPayload::AddTag(AddTagPayload {
-            block_id: BlockId::from_trusted(NEST_Q),
-            tag_id: BlockId::from_trusted(TAG_ID),
-        }),
-    )
-    .await;
+    q_holding_p_holding_c(&pool, &state).await;
     assert_eq!(
         inherited_rows(&pool, NEST_C).await,
         1,
@@ -1084,6 +1084,39 @@ async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
             "{id} left the page whose tag it inherited"
         );
     }
+}
+
+/// Moved back by hand, the page stays a root. The undo of its move re-nests
+/// it under the page its latest placement op names.
+#[tokio::test]
+async fn the_undo_of_a_nested_page_s_move_finds_its_recorded_parent_7586() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    q_holding_p_holding_c(&pool, &state).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE2_ID))).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
+    assert_eq!(sql_row(&pool, NEST_P).await.0, None, "back in S1, a root");
+
+    let mut conn = pool.acquire().await.expect("conn");
+    crate::apply::loro_apply::renest_pages_detached_by_space_move(
+        &mut conn,
+        &state,
+        DEVICE_ID,
+        &BlockId::from_trusted(NEST_P),
+        &space(),
+    )
+    .await
+    .expect("re-nest");
+    drop(conn);
+
+    assert_eq!(sql_row(&pool, NEST_P).await.0.as_deref(), Some(NEST_Q));
+    let parent_in_s1 = state
+        .registry
+        .with_engine(&space(), DEVICE_ID, |engine| engine.read_parent(NEST_P))
+        .expect("s1")
+        .expect("read");
+    assert_eq!(parent_in_s1.as_deref(), Some(NEST_Q), "in S1's doc too");
 }
 
 const TRASH_PAGE: &str = "01HZ0000000000000000KEPT5T";

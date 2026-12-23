@@ -515,7 +515,7 @@ async fn move_into_space_doc(
     .execute(&mut *conn)
     .await?
     .rows_affected()
-        > 0;
+        == 1;
     hydrate_page_subtree_into_engine(
         conn,
         engines,
