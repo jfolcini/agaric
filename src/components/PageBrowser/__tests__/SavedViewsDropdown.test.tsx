@@ -34,7 +34,9 @@ function makeView(overrides: Partial<SavedPagesView> = {}): SavedPagesView {
   }
 }
 
-function makeProps(overrides: Partial<SavedViewsDropdownProps> = {}): SavedViewsDropdownProps {
+type Props = SavedViewsDropdownProps<SavedPagesView>
+
+function makeProps(overrides: Partial<Props> = {}): Props {
   return {
     views: [],
     activeView: null,

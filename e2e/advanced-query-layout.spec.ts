@@ -8,6 +8,7 @@
  */
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { openSavedViews, saveQueryView } from './domain'
 import {
   chooseSelectOption,
   expect,
@@ -55,12 +56,10 @@ async function loadWorkView(page: Page): Promise<void> {
   const pop = await pickFilterRow(page, 'Tag', rootGroup(page))
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
-  await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox').fill('Work blocks')
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await saveQueryView(page, 'Work blocks')
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
-  await page.getByRole('button', { name: 'Load "Work blocks"' }).click()
+  const menu = await openSavedViews(page)
+  await menu.getByRole('button', { name: 'Apply view Work blocks', exact: true }).click()
   await expect(resultList(page).getByRole('listitem')).toHaveCount(3)
 }
 
@@ -104,6 +103,18 @@ test.describe('on a phone @search @mobile @pages', () => {
     page,
   }) => {
     await resultsFirstJourney(page)
+  })
+
+  test('Saved views and Edit query fit a narrow screen in German, the longest', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await navigateToView(page, 'Advanced query')
+    await page.evaluate(() => localStorage.setItem('agaric-language', 'de'))
+    await page.reload()
+    for (const name of ['Gespeicherte Ansichten', 'Abfrage bearbeiten']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    }
   })
 
   test('the query form fits the screen, its add buttons in the form column', async ({ page }) => {

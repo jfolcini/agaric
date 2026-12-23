@@ -432,6 +432,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.saveCurrentView': 'Guardar la vista actual…',
   'pageBrowser.savedViews.apply': 'Aplicar la vista {{name}}',
   'pageBrowser.savedViews.delete': 'Eliminar la vista {{name}}',
+  'pageBrowser.savedViews.actions': 'Acciones de {{name}}',
+  'pageBrowser.savedViews.back': 'Volver a las vistas guardadas',
   'pageBrowser.savedViews.deleted': 'Vista "{{name}}" eliminada',
   'pageBrowser.savedViews.restored': 'Vista "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
@@ -442,7 +444,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.restoreFailed': 'No se ha podido restaurar la vista',
   'pageBrowser.savedViews.dialogTitle': 'Guardar la vista actual',
   'pageBrowser.savedViews.dialogDescription':
-    'Guarda el orden y los filtros actuales para que puedas volver a aplicarlos más tarde.',
+    'Guarda la vista actual para que puedas volver a ella más tarde.',
   'pageBrowser.savedViews.namePlaceholder': 'Nombre de la vista…',
   'pageBrowser.savedViews.nameLabel': 'Nombre',
   'pageBrowser.savedViews.nameEmpty': 'Escribe un nombre para esta vista',
