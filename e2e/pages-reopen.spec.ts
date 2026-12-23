@@ -9,6 +9,7 @@ import {
   installIpcRecorder,
   navigateToView,
   seedBulkPages,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -45,8 +46,12 @@ async function openFromPages(page: Page, title: string): Promise<void> {
   await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
 }
 
-/** Go back to Pages, once the view change has dispatched its IPC (the window title). */
+/**
+ * Go back to Pages, once the view change has dispatched its IPC (the window title).
+ * A write's `blocks:changed` lands first: after the list's fetch it would start another.
+ */
 async function returnToPages(page: Page): Promise<void> {
+  await settleBackend(page)
   await clearInvokeCalls(page)
   await navigateToView(page, 'Pages')
   await expect(grid(page)).toBeVisible()

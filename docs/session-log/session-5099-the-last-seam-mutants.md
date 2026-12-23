@@ -25,5 +25,8 @@ The three files are in `examine_globs`, which completes the list in #7587. At ab
 
 Ran: the engine and sync suites, the app tests for restore, undo and recovery, and clippy.
 
-CI went red once on `e2e/checkbox-typing.spec.ts`: it read a block from the backend before the block's
+CI went red on two specs that raced the real backend. `e2e/checkbox-typing.spec.ts`: it read a block from the backend before the block's
 create had landed, and a poll whose read throws fails at once. The read now answers `missing` until then.
+`e2e/pages-reopen.spec.ts` counted the list calls of a return to Pages while the write's `blocks:changed`
+was still on its way, and its arrival rightly started a second one. The return now waits for the backend
+to settle. With the materializer 100 ms slower the old spec failed 2 times of 5, the new one 0 of 25.
