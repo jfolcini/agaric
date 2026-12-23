@@ -303,6 +303,25 @@ describe('KeyboardTab', () => {
     expect(screen.getByText(t('keyboard.filterEmpty'))).toBeInTheDocument()
   })
 
+  it('a search keeps the shortcut being edited, with what is typed', async () => {
+    const user = userEvent.setup()
+    render(<KeyboardTab />)
+    await user.click(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.saveBlockAndClose') }),
+      }),
+    )
+    await user.type(screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding')), 'x')
+    const typed = screen.getByPlaceholderText<HTMLInputElement>(
+      t('keyboard.settings.typeNewBinding'),
+    ).value
+
+    await user.type(screen.getByRole('textbox', { name: t('keyboard.filterLabel') }), 'arrow up')
+
+    expect(screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))).toHaveValue(typed)
+    expect(screen.queryByText(t('keyboard.indentBlock'))).not.toBeInTheDocument()
+  })
+
   it('empty binding rejected (save disabled)', async () => {
     const user = userEvent.setup()
     render(<KeyboardTab />)

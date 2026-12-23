@@ -60,13 +60,13 @@ export function KeyboardTab(): React.ReactElement {
   const grouped = useMemo(() => {
     const map = new Map<string, (ShortcutBinding & { isCustom: boolean })[]>()
     for (const s of shortcuts) {
-      if (!shortcutMatches(s, filter, t)) continue
+      if (s.id !== editingId && !shortcutMatches(s, filter, t)) continue
       const existing = map.get(s.category) ?? []
       existing.push(s)
       map.set(s.category, existing)
     }
     return map
-  }, [shortcuts, filter, t])
+  }, [shortcuts, editingId, filter, t])
 
   // Same rationale as `shortcuts` above — computed plainly, not memoized. The
   // keys being typed count as set, so a taken key says so before it is saved.
