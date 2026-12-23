@@ -13,8 +13,6 @@ import { cn } from '@/lib/utils'
 
 interface DailyViewProps {
   entry: DayEntry
-  /** The tasks stand in a column beside the notes. */
-  tasksBeside?: boolean | undefined
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
   onAddBlock: (dateStr: string) => Promise<boolean>
   onPageDeleted?: ((dateStr: string) => void) | undefined
@@ -24,7 +22,6 @@ interface DailyViewProps {
 
 export function DailyView({
   entry,
-  tasksBeside = false,
   onNavigateToPage,
   onAddBlock,
   onPageDeleted,
@@ -54,7 +51,6 @@ export function DailyView({
       <DayPicture
         date={entry.dateStr}
         previewsTemplate={entry.pageId == null && templatePreview != null}
-        tasksBeside={tasksBeside}
       />
     </div>
   )

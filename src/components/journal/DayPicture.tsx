@@ -6,9 +6,10 @@
  */
 
 import type React from 'react'
-import { useLayoutEffect, useRef } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
+import { TasksBesideContext } from '@/components/agenda/ColumnScrollArea'
 import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
 import { useViewHeaderOutlet } from '@/components/layout/ViewHeaderOutlet'
 import { FONT_SIZE_PX, useFontSize } from '@/hooks/useFontSize'
@@ -55,13 +56,11 @@ function paint(draw: DrawDay, date: string, dark: boolean, place: Place): HTMLCa
 export function DayPicture({
   date,
   previewsTemplate,
-  tasksBeside,
 }: {
   /** `YYYY-MM-DD`. */
   date: string
   /** The template's preview fills the day: on a phone its text starts where the picture stands. */
   previewsTemplate: boolean
-  tasksBeside: boolean
 }): React.ReactElement | null {
   const { look, isDark } = useTheme()
   const isTouch = useIsTouch()
@@ -69,6 +68,7 @@ export function DayPicture({
   // The column is `--container-reading`: 41 times the note text size.
   const column = 41 * Number.parseInt(FONT_SIZE_PX[useFontSize().fontSize], 10)
   const besideNotes = usePaneAtLeast(column + 2 * FREE_BESIDE_NOTES)
+  const tasksBeside = useContext(TasksBesideContext)
   const draw = LOOKS[look].drawDay
   let place: Place | null = null
   if (isTouch && phoneLayout) place = previewsTemplate ? null : 'phone'

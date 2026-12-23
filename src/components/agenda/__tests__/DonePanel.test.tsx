@@ -316,8 +316,8 @@ describe('DonePanel', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  // 6. Shows source page breadcrumb from batchResolve
-  it('shows source page breadcrumb from batchResolve', async () => {
+  // 6. The page's heading names it, from batchResolve; its rows do not again
+  it('heads a page’s tasks with its title from batchResolve, and no row repeats it', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [makeBlock({ id: 'B1', parent_id: 'PAGE1', page_id: 'PAGE1' })],
       next_cursor: null,
@@ -330,8 +330,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    const page = await screen.findByText('My Page Title', { selector: '.done-panel-breadcrumb' })
-    expect(page).toBeInTheDocument()
+    // `findByText` throws on two.
+    expect(await screen.findByText('My Page Title')).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(1)
     expect(mockedBatchResolve).toHaveBeenCalledWith(['PAGE1'], {
       kind: 'active',
@@ -339,7 +339,7 @@ describe('DonePanel', () => {
     })
   })
 
-  it('shows a breadcrumb title the resolve store holds without calling batchResolve (#5439)', async () => {
+  it('shows a page title the resolve store holds without calling batchResolve (#5439)', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [makeBlock({ id: 'B1', parent_id: 'PAGE1', page_id: 'PAGE1' })],
       next_cursor: null,
@@ -350,8 +350,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    const page = await screen.findByText('Cached Title', { selector: '.done-panel-breadcrumb' })
-    expect(page).toBeInTheDocument()
+    // `findByText` throws on two.
+    expect(await screen.findByText('Cached Title')).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(0)
   })
 

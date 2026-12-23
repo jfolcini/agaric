@@ -935,17 +935,17 @@ describe('AgendaView', () => {
       expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-loading', 'false')
     })
 
-    // Default values from useAgendaPreferences (localStorage empty → 'page' / 'state')
+    // Default values from useAgendaPreferences (localStorage empty → 'date' / 'priority')
     expect(screen.getByTestId('agenda-sort-group-controls')).toHaveAttribute(
       'data-group-by',
-      'page',
+      'date',
     )
     expect(screen.getByTestId('agenda-sort-group-controls')).toHaveAttribute(
       'data-sort-by',
-      'state',
+      'priority',
     )
-    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-group-by', 'page')
-    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-sort-by', 'state')
+    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-group-by', 'date')
+    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-sort-by', 'priority')
   })
 
   // 12. Container has correct data-testid and class
