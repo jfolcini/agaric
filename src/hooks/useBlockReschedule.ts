@@ -6,6 +6,7 @@
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
 export const RESCHEDULE_FIELDS = ['due_date', 'scheduled_date'] as const
@@ -64,12 +65,18 @@ export async function rescheduleTask(
   for (const field of RESCHEDULE_FIELDS) {
     const date = dates[field]
     if (date === undefined) continue
-    const set = unwrap(
-      await commands.setPropertyBatch([task.id], field, date).finally(holdPageLoads()),
-    )
-    if (set.updated === 0) throw new Error(`no block ${task.id} to date`)
-    refs.push(...set.op_refs)
-    patchOwningPageStores(task.id, { [field]: date })
+    try {
+      const set = unwrap(
+        await commands.setPropertyBatch([task.id], field, date).finally(holdPageLoads()),
+      )
+      if (set.updated === 0) throw new Error(`no block ${task.id} to date`)
+      refs.push(...set.op_refs)
+      patchOwningPageStores(task.id, { [field]: date })
+    } catch (err) {
+      // The due date is written: its ops go back, so it can still be undone.
+      if (refs.length === 0) throw err
+      logger.warn('useBlockReschedule', 'the second date was not written', { id: task.id }, err)
+    }
   }
   return refs
 }

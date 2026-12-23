@@ -188,6 +188,22 @@ describe('setRowTaskDates', () => {
     expect(latestUndoEntry(PAGE)).toBeUndefined()
   })
 
+  it('with the second of two dates refused, the first can still be undone', async () => {
+    const row = task('TODO')
+    const answer = vi.mocked(invoke).getMockImplementation()
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      const { key } = (args ?? {}) as { key?: string }
+      if (command === 'set_property_batch' && key === 'scheduled_date') throw new Error('disk')
+      return answer?.(command, args)
+    })
+    expect(await setRowTaskDates(row, { due_date: TODAY, scheduled_date: TODAY })).toBe(true)
+    expect(read()).toMatchObject({ due_date: TODAY, scheduled_date: null })
+    const { message, undo } = shown()
+    expect(message).toBe('“Submit report” is due today')
+    undo()
+    await vi.waitFor(() => expect(read().due_date).toBeNull())
+  })
+
   it('says a refused write failed, and that it was not written', async () => {
     const before = task('TODO')
     refuseInvoke(vi.mocked(invoke), ['set_property_batch'])

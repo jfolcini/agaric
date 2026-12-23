@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
  * Display label for a priority level: `P{level}`, so a level from before the
  * levels were fixed, which can be any string, renders too.
  */
-export function priorityLabel(priority: string): string {
+function priorityLabel(priority: string): string {
   return `P${priority}`
 }
 
