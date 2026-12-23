@@ -20,6 +20,7 @@ import { useRowDragState } from '@/components/editor/use-row-drag-state'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
+import { DROP_LINE_CLASS, DROP_ROW_CLASS } from '@/lib/drop-line'
 import { isEditableTarget } from '@/lib/keyboard-config'
 import type { FlatBlock, Projection } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
@@ -190,7 +191,7 @@ function SortableBlockWrapperInner({
   // edge. The indent (marginLeft) is kept on both placements.
   const dropIndicator = showDropIndicator ? (
     <div
-      className="drop-indicator h-[5px] bg-ring rounded-full ring-2 ring-ring/20"
+      className={DROP_LINE_CLASS}
       style={{
         marginLeft: `calc(var(--indent-width) * ${dropIndicatorDepth} + var(--block-tree-task-shift) * ${projectedTasks})`,
       }}
@@ -252,9 +253,7 @@ function SortableBlockWrapperInner({
         // landing row reads as the target (Notion/Logseq idiom), not just the
         // 5px bar. Gated on the existing `showDropIndicator`, independent of
         // `isFocused`. Static class (no transition) — reduced-motion safe.
-        // Drop cues use the blue `--ring` family: an ink bar read as a
-        // divider.
-        showDropIndicator && 'bg-ring/5',
+        showDropIndicator && DROP_ROW_CLASS,
       )}
     >
       {/* #923 — drop indicator ABOVE the row when the drop lands before it. */}

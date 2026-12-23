@@ -137,6 +137,8 @@ describe('Select', () => {
   it('renders disabled state', () => {
     renderSelect({ disabled: true })
     expect(screen.getByRole('combobox')).toBeDisabled()
+    // It keeps its not-allowed pointer, so only an enabled one may answer a hover.
+    expect(screen.getByRole('combobox').className).not.toMatch(/(^|[\s:])(?<!enabled:)hover:/)
   })
 
   // -- Size variants ----------------------------------------------------------
