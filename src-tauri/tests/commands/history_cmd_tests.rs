@@ -705,14 +705,14 @@ async fn compute_block_vs_current_diff_bounds_by_created_at_not_bare_seq() {
 // `find_undo_group_inner` collapses the FE's growing-window
 // `list_page_history` re-fetch (executed after every Ctrl+Z) into a
 // single recursive-CTE query that returns the count of consecutive
-// same-device, within-window ops starting at the Nth-most-recent
-// undoable op for a page. The tests below cover the four boundary
+// same-device, within-window ops starting at the newest undoable op for a
+// page since a bound. The tests below cover the four boundary
 // conditions the FE previously implemented in JS:
 //   1. isolated op (no neighbors within window) → 1
 //   2. consecutive same-device ops within window → N
 //   3. device-id boundary stops the group at the head segment
 //   4. window-gap stops the group before the over-window op
-//   5. depth > 0 — group is computed starting at the (depth+1)-th op
+//   5. an op older than the bound is not in the group
 
 /// Helper: seed a page block plus a child block, then append `n`
 /// `EditBlock` ops on the child with the supplied `(device_id,
@@ -831,7 +831,7 @@ async fn find_undo_group_stops_at_device_boundary() {
     let mat = Materializer::new(pool.clone());
 
     // Newest first: dev1@400, dev1@300, dev2@200, dev1@100, dev1@0.
-    // Group at depth=0 = dev1@400, dev1@300 (then dev2 breaks).
+    // Group = dev1@400, dev1@300 (then dev2 breaks).
     let (page_id, _child_id) = seed_page_with_ops(
         &pool,
         &mat,
@@ -879,53 +879,56 @@ async fn find_undo_group_stops_at_window_gap() {
     );
 }
 
-/// `depth = 2` — group is computed starting at the 3rd-most-recent op.
+/// The start of the visit cuts the group: an op stamped exactly then is taken,
+/// an older one stays although it is inside the window, and what is left after
+/// that is nothing. The batch reverts what `find_undo_group` sizes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn find_undo_group_at_nonzero_depth() {
+async fn undo_page_group_takes_nothing_older_than_since() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-
-    // Newest first (offsets in ms):
-    //   rn=1: dev2@500   ← depth=0 seed (excluded for depth=2)
-    //   rn=2: dev2@400   ← depth=1 seed (excluded for depth=2)
-    //   rn=3: dev1@300   ← depth=2 seed
-    //   rn=4: dev1@200   ← Δ=100, in-window, same device → include
-    //   rn=5: dev1@100   ← Δ=100, in-window, same device → include
-    //   rn=6: dev1@0     ← Δ=100, in-window, same device → include
-    //   rn=7: DEV   (synthetic create_child) ← device differs → STOP
-    // Expected group at depth=2 = 4.
-    let (page_id, _child_id) = seed_page_with_ops(
+    let (page_id, child_id) = seed_page_with_ops(
         &pool,
         &mat,
-        &[
-            ("dev1", 0),
-            ("dev1", 100),
-            ("dev1", 200),
-            ("dev1", 300),
-            ("dev2", 400),
-            ("dev2", 500),
-        ],
+        &[("dev1", 0), ("dev1", 100), ("dev1", 200), ("dev1", 300)],
     )
     .await;
+    let edits: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT seq, created_at FROM op_log WHERE op_type = 'edit_block' ORDER BY seq DESC",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let since = edits[2].1;
 
-    let group = find_undo_group_inner(&pool, &page_id, 2, 500)
+    let size = find_undo_group_inner(&pool, &page_id, since, 500)
         .await
         .unwrap();
+    let undone = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), since, 500)
+        .await
+        .unwrap();
+    assert_eq!(size, 3);
     assert_eq!(
-        group, 4,
-        "depth=2 should seed at the 3rd-most-recent op and walk forward (older)"
+        undone.iter().map(|r| r.reversed_op.seq).collect::<Vec<_>>(),
+        edits[..3].iter().map(|(seq, _)| *seq).collect::<Vec<_>>()
     );
-}
+    mat.flush_background().await.unwrap();
+    let text = async || -> Option<String> {
+        sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+            .bind(&child_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(text().await.as_deref(), Some("edit-0"));
 
-/// Negative `depth` is rejected with a `Validation` error.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn find_undo_group_rejects_negative_depth() {
-    let (pool, _dir) = test_pool().await;
-    let result = find_undo_group_inner(&pool, "any-page", -1, 500).await;
-    assert!(
-        matches!(result, Err(AppError::Validation { message: ref m, .. }) if m.contains("depth")),
-        "expected Validation error for negative depth, got: {result:?}"
-    );
+    let size = find_undo_group_inner(&pool, &page_id, since, 500)
+        .await
+        .unwrap();
+    let undone = undo_page_group_inner(&pool, DEV, &mat, page_id, since, 500)
+        .await
+        .unwrap();
+    assert_eq!((size, undone.len()), (0, 0));
+    assert_eq!(text().await.as_deref(), Some("edit-0"));
 }
 
 /// Negative `window_ms` is rejected with a `Validation` error.
@@ -939,9 +942,7 @@ async fn find_undo_group_rejects_negative_window_ms() {
     );
 }
 
-/// Returns 0 when the seed depth exceeds the page's undoable-op count
-/// (no row at rn = depth+1). FE uses this signal to fall back to a
-/// single undo.
+/// Returns 0 when the page has no undoable op since the bound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn find_undo_group_returns_zero_when_seed_missing() {
     let (pool, _dir) = test_pool().await;
@@ -949,10 +950,10 @@ async fn find_undo_group_returns_zero_when_seed_missing() {
 
     let (page_id, _child_id) = seed_page_with_ops(&pool, &mat, &[("dev1", 0)]).await;
 
-    let group = find_undo_group_inner(&pool, &page_id, 999, 500)
+    let group = find_undo_group_inner(&pool, &page_id, i64::MAX, 500)
         .await
         .unwrap();
-    assert_eq!(group, 0, "depth beyond the page's op count should return 0");
+    assert_eq!(group, 0, "no op since the bound should return 0");
 }
 
 /// Reverse ops (undo/redo output) are NOT counted as undoable. Production
@@ -973,11 +974,11 @@ async fn find_undo_group_skips_reverse_ops() {
 
     // Insert a reverse op in the REAL production shape: a plain
     // `edit_block` op_type with `is_undo = 1`, authored by `dev2`, newer
-    // than both user edits. Without the `is_undo = 0` filter, depth=0
+    // than both user edits. Without the `is_undo = 0` filter, the group
     // would seed at THIS row (device=dev2) and the group would collapse
     // to 1 (the next op is dev1 → device break). With the filter, the
-    // reverse op is excluded; depth=0 seeds at the dev1@100 user edit and
-    // the group is 2.
+    // reverse op is excluded; the group seeds at the dev1@100 user edit and
+    // is 2.
     sqlx::query(
         "INSERT INTO op_log \
          (device_id, seq, parent_seqs, hash, op_type, payload, created_at, block_id, is_undo) \
@@ -1262,7 +1263,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                      )
                  )
              )
-               AND ol.is_undo = 0 AND ol.is_replicated = 0
+               AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
@@ -1277,7 +1278,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                        AND u.reverses_device_id = r.device_id AND u.reverses_seq = r.seq))
          ),
          walk(rn, device_id, seq, created_at, count_so_far) AS (
-             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = ?2
+             SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = 1
              UNION ALL
              SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
              FROM walk w
@@ -1334,7 +1335,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         .map(|(_, _, _, detail)| detail)
         .collect();
         for seek in [
-            "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
+            "SEARCH ol USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
             "SEARCH r USING INDEX idx_op_log_reverses \
              (reverses_device_id=? AND reverses_seq=?)",

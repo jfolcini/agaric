@@ -66,6 +66,7 @@ import { queryClient } from '@/lib/query-client'
 import { listBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
+import { shownTitle } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /** A glimpse of the page, not the page: the reader opens it for the rest. */
@@ -110,7 +111,7 @@ async function fetchPeekTarget(
     const resolved = unwrap(await commands.batchResolve([refId], scope))
     const row = resolved.find((r) => r.id === refId)
     if (!row) return { status: 'unresolved' }
-    const title = resolveStoreTitle(row.block_type, row.title)
+    const title = shownTitle(resolveStoreTitle(row.block_type, row.title))
     if (row.deleted) return { status: 'deleted', title }
     if (kind === 'page-link') {
       const children = unwrap(

@@ -33,7 +33,7 @@ import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
-import { refreshAfterUndoRedo } from '@/hooks/useUndoShortcuts'
+import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { saveBlob } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
@@ -158,6 +158,7 @@ export function PageHeader({
   // while the title is focused so the emoji picker can splice at the caret
   // even after focus moves to the dialog. Falls back to end-of-text.
   const titleCaretRef = useRef<number | null>(null)
+  const emojiPickedRef = useRef(false)
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
   const { push: pushEmojiRecent } = useEmojiRecents()
@@ -189,35 +190,15 @@ export function PageHeader({
     return pageState != null && pageState.redoStack.length > 0
   })
 
-  const createUndoRedoHandler = useCallback(
-    (action: 'undo' | 'redo') => () => {
-      setKebabOpen(false)
-      const successKey = action === 'undo' ? 'pageHeader.undone' : 'pageHeader.redone'
-      const errorKey = action === 'undo' ? 'pageHeader.undoFailed' : 'pageHeader.redoFailed'
-      const undoStore = useUndoStore.getState()
-      // Capture the active space HERE, in the click's own tick,
-      // rather than letting `renamePage` read it after the undo IPC,
-      // `load()` and `getBlock` have all awaited. A space switch during that
-      // window would otherwise label this page's rename with the space the
-      // user just moved TO. See `@/stores/page-rename`.
-      const spaceId = useSpaceStore.getState().currentSpaceId
-      undoStore[action](pageId)
-        .then(async (result) => {
-          if (result) {
-            notify(t(successKey), { duration: 1500 })
-            await refreshAfterUndoRedo(pageId, spaceId)
-          }
-        })
-        .catch((err: unknown) => {
-          logger.error('PageHeader', 'Undo/redo operation failed', { pageId }, err)
-          notify.error(t(errorKey))
-        })
-    },
-    [pageId, t],
-  )
+  const handlePageUndo = useCallback(() => {
+    setKebabOpen(false)
+    void performPageUndo(pageId)
+  }, [pageId])
 
-  const handlePageUndo = createUndoRedoHandler('undo')
-  const handlePageRedo = createUndoRedoHandler('redo')
+  const handlePageRedo = useCallback(() => {
+    setKebabOpen(false)
+    void performPageRedo(pageId)
+  }, [pageId])
 
   // --- Template metadata (extracted to `usePageTemplateMeta`) ---
   // The hook loads the three property-derived bits the kebab menu needs
@@ -360,10 +341,12 @@ export function PageHeader({
     navigation.setView('history')
   }, [pageId, editableTitle, title])
 
-  const handleKebabInsertEmoji = useCallback(() => {
+  const handleKebabInsertEmoji = () => {
+    // A dismissed picker hands focus back to what held it; the menu row is gone by then.
+    kebab.current?.focus()
     setEmojiPickerOpen(true)
     setKebabOpen(false)
-  }, [])
+  }
 
   // The outline sheet has no trigger of its own to return focus to.
   const focusKebabOnOutlineClose = (e: Event) => {
@@ -583,10 +566,20 @@ export function PageHeader({
       typeTitle(value)
       titleCaretRef.current = nextCaret
       if (titleRef.current) titleRef.current.textContent = value
+      emojiPickedRef.current = true
       void saveTitle()
     },
     [editableTitle, typeTitle, saveTitle, pushEmojiRecent],
   )
+
+  // Typing goes on behind the picked emoji.
+  const focusTitleAfterPick = () => {
+    const el = titleRef.current
+    if (!emojiPickedRef.current || !el) return
+    emojiPickedRef.current = false
+    el.focus()
+    window.getSelection()?.collapse(el.firstChild, titleCaretRef.current ?? 0)
+  }
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
@@ -790,6 +783,7 @@ export function PageHeader({
         open={emojiPickerOpen}
         onOpenChange={setEmojiPickerOpen}
         onSelect={handleTitleEmojiSelect}
+        onClosed={focusTitleAfterPick}
       />
     </>
   )

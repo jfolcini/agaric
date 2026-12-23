@@ -88,7 +88,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `[[#Heading]]` names a block of the current page.
   When no block matches, the link goes to the page, and `[[#Heading]]` stays text.
   An Obsidian `^name` anchor never matches, since import drops those markers.
-- **Block reference**: renders as a one-line chip with the target block's title.
+- **Block reference**: renders as a one-line chip with the first line of the target block, its formatting left out and the pages, tags and blocks it links by name.
   It shows no children and no live content; to show a block's content on another page, use an **embed** (below).
 - **Peek a block reference**: hover a `((…))` chip for a moment, or focus it and press **Alt + ↓**, and a popover shows the target's full content, a *space › page* breadcrumb, its reference count, and **Open** / **Copy reference**.
   The pointer can move into it, and **Escape** closes it and returns focus to the chip.
@@ -227,7 +227,7 @@ In a list, a task's state shows as its checkbox, drawn but not clickable.
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.
 The field fills the cell and the table keeps its place around it; several values, or a date with a time, open over the table, on a phone as a sheet.
-A toast offers Undo, and the block's own page can undo it too.
+A toast offers Undo, and so does the block's own page when it was already open.
 The content and page cells stay links, and keys the app keeps for itself are shown, not edited.
 
 ## Pitfalls to know

@@ -27,8 +27,8 @@ Every page belongs to exactly one space, and switching the active space changes 
   One exception: after the deleted space has been purged (90 days), a device that has never synced still brings its own empty *Personal* and *Work*; delete it again.
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).
 - **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space.
-  If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; undo brings them back ([Properties](properties.md)).
-  A move that would remove more values than one undo can restore is refused; move fewer pages at a time.
+  If the destination defines some of the page's properties differently, a dialog lists the values the move would remove and asks first; the page's history brings them back ([Properties](properties.md)).
+  A move that would remove more values than one revert can restore is refused; move fewer pages at a time.
   A page whose title or alias the destination already uses does not move.
   You stay in the current space; an old tab or recent entry for the moved page says *This page was moved to another space* and is removed.
 

@@ -104,7 +104,7 @@ Every tool call:
 
 - Is **logged to the activity feed** (see [Activity feed](#activity-feed)).
 - Is **revertable**: agent writes go through the same op log as yours, so the History view lists them (badged with the agent's name) and can revert them, as the feed's Undo does.
-  Page-level `Ctrl+Z` on a page an agent changed undoes its writes as it undoes yours.
+  Page-level `Ctrl+Z` undoes what an agent wrote while the page was open as it undoes your changes.
 
 ## Space scoping
 
