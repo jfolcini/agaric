@@ -79,9 +79,8 @@ function CellEditor({
 }): React.ReactElement {
   const { t } = useTranslation()
   const wrapperRef = useRef<HTMLDivElement>(null)
-  /** Closed by a commit or by Escape: the blur that follows writes nothing. */
+  /** Closed by Enter or Escape: the blur that follows writes nothing. */
   const settled = useRef(false)
-  const pressingEnter = useRef(false)
   const done = t('queryResult.cell.updated', { column: label })
   const valueLabel = t('pageProperty.valueLabel', { key: label })
   const current = readCurrentValue(prop)
@@ -95,10 +94,7 @@ function CellEditor({
   const commit = (value: string): void => {
     if (settled.current) return
     // Going from a date to its time writes the date and leaves the popover open.
-    if (inCell || pressingEnter.current) {
-      settled.current = true
-      onClose(true)
-    }
+    if (inCell) onClose(true)
     if (value === current) return
     if (prop.key === 'todo_state') {
       // `set_todo_state` stamps and recurs; `set_property` is for the other keys.
@@ -152,16 +148,15 @@ function CellEditor({
     <div
       ref={wrapperRef}
       className={inCell ? IN_CELL_CLASS : undefined}
-      onKeyDownCapture={(e) => {
-        pressingEnter.current = e.key === 'Enter'
-      }}
       onKeyDown={(e) => {
         // Enter commits a field, by blurring it, or picks a select's option,
         // which hands the focus back to the cell's button; unprevented, the same
         // key press would then press that button and open the cell again.
         if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) e.preventDefault()
-        if (e.key !== 'Escape') return
-        e.stopPropagation()
+        if (e.key === 'Escape') e.stopPropagation()
+        // Escape closes the editor; Enter, which a date with a time has written
+        // by now, closes that one, while a list stays open for its next item.
+        else if (e.key !== 'Enter' || inCell || multiple) return
         // From a list's page picker or options, Escape closes those alone.
         if (!inCell && !(e.target instanceof Node && e.currentTarget.contains(e.target))) return
         settled.current = true

@@ -189,7 +189,8 @@ describe('a query table cell against the mock backend', () => {
         name: t('queryResult.cell.set', { column: 'Owner' }),
       })[0] as HTMLElement,
     )
-    await user.click(await screen.findByRole('button', { name: 'Getting Started' }))
+    ;(await screen.findByRole('button', { name: 'Getting Started' })).focus()
+    await user.keyboard('{Enter}')
 
     expect(await editCell('Owner', 'Getting Started')).toBeInTheDocument()
     expect(writes()).toEqual(['set_property'])
@@ -373,6 +374,19 @@ describe('a query table cell against the mock backend', () => {
       expect(popover).not.toBeInTheDocument()
       expect(cell).toHaveFocus()
       expect(writes()).toEqual(['set_property', 'set_property'])
+    })
+
+    it('closes on Enter when the date was written on the way and the time is right', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.tab()
+      const day = before.replace('01-15', '01-20')
+      expect(await editCell('Lent', day)).toBeInTheDocument()
+      await user.keyboard('{Enter}')
+
+      await waitFor(() => expect(popover).not.toBeInTheDocument())
+      expect(await editCell('Lent', day)).toHaveFocus()
+      expect(writes()).toEqual(['set_property'])
     })
 
     it('keeps its value on Escape', async () => {

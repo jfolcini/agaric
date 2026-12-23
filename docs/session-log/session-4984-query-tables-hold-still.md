@@ -1,6 +1,6 @@
 # Session 4984 — Query tables hold still while a cell is edited, and show only the columns they need
 
-Set out to build PR 1 of #7612, on top of #7628, which makes query tables scroll sideways.
+Set out to build PR 1 of #7612, after #7628, which made query tables scroll sideways.
 
 **A cell opens over itself.** The editor lies over the `td` (`IN_CELL_CLASS` in `QueryTableCell.tsx`) and the value stays under it, invisible, so the cell keeps the size it had. Fixing the column widths instead would have needed a measurement on every open. Two editors do not fit a cell at all, a list's chips and a date with a time: they open in a `Popover`, on a phone a sheet named by the column.
 
