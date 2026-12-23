@@ -4,9 +4,9 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
@@ -26,77 +26,108 @@ const WORK = tagRow('01TAGWORK', 'work')
 const WORKOUT = tagRow('01TAGWORKOUT', 'workout')
 const WIKI = tagRow('01TAGWIKI', 'wiki')
 
-function stubTagSearch(handler: (prefix: string) => TagCacheRow[] | Promise<TagCacheRow[]>): void {
+function stubTags(tags: TagCacheRow[]): void {
   stubInvoke(mockedInvoke, {
-    list_tags_by_prefix: (args) => handler((args['prefix'] as string) ?? ''),
+    list_all_tags_in_space: ({ scope }) =>
+      (scope as { space_id: string }).space_id === 'SPACE_TEST' ? tags : [],
   })
-}
-
-/** Runs the 300 ms debounce out and lets the IPC promise chain settle. */
-async function settleSearch(): Promise<void> {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(300)
-  })
-}
-
-/** `fireEvent`, not `userEvent`: user-event's own waits hang on the fake clock. */
-function typeQuery(query: string): void {
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: query } })
 }
 
 function optionNames(): string[] {
   return screen.getAllByRole('option').map((o) => o.textContent ?? '')
 }
 
+/** Types `query` in the search of the list over `tags`, once those are listed. */
+async function search(tags: TagCacheRow[], query: string): Promise<void> {
+  stubTags(tags)
+  render(<TagSearchList onSelect={vi.fn()} />)
+  await screen.findAllByRole('option')
+  await userEvent.type(screen.getByRole('combobox'), query)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.useFakeTimers()
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
-  stubTagSearch((prefix) => [WIKI, WORK, WORKOUT].filter((tag) => tag.name.startsWith(prefix)))
-})
-
-afterEach(() => {
-  vi.useRealTimers()
+  stubTags([WIKI, WORK, WORKOUT])
 })
 
 describe('TagSearchList', () => {
-  it('lists the space tags once the debounce runs out, capped at the shared limit', async () => {
+  it("lists the active space's tags, read once however much is typed", async () => {
     render(<TagSearchList onSelect={vi.fn()} />)
-
     expect(screen.getByRole('combobox', { name: t('search.searchTags') })).toHaveFocus()
-    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(document.querySelector('.animate-spin')).toBeInTheDocument()
 
-    await settleSearch()
+    await waitFor(() => expect(optionNames()).toEqual(['wiki', 'work', 'workout']))
+    expect(document.querySelector('.animate-spin')).not.toBeInTheDocument()
 
-    expect(mockedInvoke).toHaveBeenCalledWith('list_tags_by_prefix', {
-      prefix: '',
-      limit: 50,
-      scope: { kind: 'active', space_id: 'SPACE_TEST' },
-    })
-    expect(optionNames()).toEqual(['wiki', 'work', 'workout'])
+    await userEvent.type(screen.getByRole('combobox'), 'wo')
+    expect(optionNames()).toEqual(['work', 'workout'])
+    expect(mockedInvoke).toHaveBeenCalledTimes(1)
   })
 
-  it('searches the typed prefix only after 300 ms of quiet', async () => {
-    render(<TagSearchList onSelect={vi.fn()} />)
-    await settleSearch()
-    mockedInvoke.mockClear()
+  it('finds any part of the name, those that start with the text first', async () => {
+    await search(
+      ['area/alpha', 'beta', 'project/alpha', 'z-alphabet', 'Alpha-team'].map((name) =>
+        tagRow(name, name),
+      ),
+      'alpha',
+    )
 
-    typeQuery('w')
-    typeQuery('wo')
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(299)
-    })
-    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(optionNames()).toEqual(['Alpha-team', 'area/alpha', 'project/alpha', 'z-alphabet'])
+  })
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1)
+  it('does not find a name that only holds the letters apart', async () => {
+    await search([WORK, tagRow('01TAGWARK', 'w-o-r-k')], 'work')
+
+    expect(optionNames()).toEqual(['work'])
+  })
+
+  it.each([
+    ['straße/süd', 'STRASSE'],
+    ['project/naïve', ' naive '],
+    ['ΟΔΟΣ', 'οδοσ'],
+  ])('folds %s and the typed "%s" alike', async (name, query) => {
+    await search([WORK, tagRow('01TAGFOLD', name)], query)
+
+    expect(optionNames()).toEqual([name])
+  })
+
+  it('says "none" where no name holds the text', async () => {
+    await search([WORK], 'x')
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
+  })
+
+  describe('a list longer than it shows', () => {
+    const numbered = (count: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const name = `t${String(i).padStart(3, '0')}`
+        return tagRow(name, name)
+      })
+
+    it('says that there are more, and shows them once the text narrows it', async () => {
+      stubTags(numbered(51))
+      const { container } = render(<TagSearchList onSelect={vi.fn()} />)
+      expect(await screen.findAllByRole('option')).toHaveLength(50)
+      expect(screen.getByText(t('search.moreTags'))).toBeInTheDocument()
+      expect(await axe(container)).toHaveNoViolations()
+
+      await userEvent.type(screen.getByRole('combobox'), '050')
+      expect(optionNames()).toEqual(['t050'])
+      expect(screen.queryByText(t('search.moreTags'))).not.toBeInTheDocument()
     })
-    expect(mockedInvoke).toHaveBeenCalledTimes(1)
-    expect(optionNames()).toEqual(['work', 'workout'])
+
+    it('says nothing where every tag is shown', async () => {
+      stubTags(numbered(50))
+      render(<TagSearchList onSelect={vi.fn()} />)
+
+      expect(await screen.findAllByRole('option')).toHaveLength(50)
+      expect(screen.queryByText(t('search.moreTags'))).not.toBeInTheDocument()
+    })
   })
 
   it('hands the picked row to onSelect', async () => {
-    vi.useRealTimers()
     const user = userEvent.setup()
     const onSelect = vi.fn()
     render(<TagSearchList onSelect={onSelect} />)
@@ -109,101 +140,63 @@ describe('TagSearchList', () => {
 
   it('marks the rows the caller reports as selected', async () => {
     render(<TagSearchList onSelect={vi.fn()} isSelected={(tag) => tag.name === 'work'} />)
-    await settleSearch()
 
-    expect(screen.getByRole('option', { name: 'work' })).toHaveAttribute('aria-checked', 'true')
+    expect(await screen.findByRole('option', { name: 'work' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
     expect(screen.getByRole('option', { name: 'wiki' })).toHaveAttribute('aria-checked', 'false')
   })
 
-  it('keeps the newest results when an older search resolves after it', async () => {
-    const pending = new Map<string, (rows: TagCacheRow[]) => void>()
-    stubTagSearch(
-      (prefix) =>
-        new Promise((resolve) => {
-          pending.set(prefix, resolve)
-        }),
-    )
+  it('shows the tags of the space it is now in', async () => {
     render(<TagSearchList onSelect={vi.fn()} />)
+    await screen.findByRole('option', { name: 'work' })
 
-    typeQuery('w')
-    await settleSearch()
-    typeQuery('wo')
-    await settleSearch()
-    expect([...pending.keys()]).toEqual(['w', 'wo'])
-
-    await act(async () => {
-      pending.get('wo')?.([WORK, WORKOUT])
-    })
-    // Capped at the limit, the older answer lacks rows the newer one has.
-    await act(async () => {
-      pending.get('w')?.([WIKI, WORK])
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
     })
 
-    expect(optionNames()).toEqual(['work', 'workout'])
-  })
-
-  it('drops the rows the typed text rules out before the new search answers', async () => {
-    render(<TagSearchList onSelect={vi.fn()} />)
-    const spinner = () => document.querySelector('.animate-spin')
-    expect(spinner()).toBeInTheDocument()
-    await settleSearch()
-    expect(spinner()).not.toBeInTheDocument()
-
-    typeQuery('WO ')
-    expect(optionNames()).toEqual(['work', 'workout'])
-    expect(spinner()).not.toBeInTheDocument()
-
-    typeQuery('x')
+    expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    expect(spinner()).toBeInTheDocument()
-    expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
-
-    await settleSearch()
-    expect(spinner()).not.toBeInTheDocument()
-    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
   })
 
-  it.each([
-    ['before', 0],
-    ['after', 300],
-  ])(
-    'does not report "none" when the answer to older text arrives %s the new search starts',
-    async (_when, wait) => {
-      const pending = new Map<string, (rows: TagCacheRow[]) => void>()
-      stubTagSearch((prefix) => new Promise((resolve) => pending.set(prefix, resolve)))
-      render(<TagSearchList onSelect={vi.fn()} />)
-      await settleSearch()
+  it('lists a tag made since it was last open', async () => {
+    const { unmount } = render(<TagSearchList onSelect={vi.fn()} />)
+    await screen.findByRole('option', { name: 'work' })
+    unmount()
+    stubTags([WIKI, WORK, WORKOUT, tagRow('01TAGNEW', 'yoga')])
 
-      typeQuery('wo')
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(wait)
-        pending.get('')?.([WIKI])
-      })
-
-      expect(screen.queryByText(t('search.noTagsFound'))).not.toBeInTheDocument()
-    },
-  )
-
-  it('logs a failed search and shows the empty state', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    stubTagSearch(() => Promise.reject(new Error('tag backend unavailable')))
     render(<TagSearchList onSelect={vi.fn()} />)
 
-    await settleSearch()
+    expect(await screen.findByRole('option', { name: 'yoga' })).toBeInTheDocument()
+  })
 
+  it('asks nothing with no active space', () => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    render(<TagSearchList onSelect={vi.fn()} />)
+
+    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
+    expect(mockedInvoke).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed read and shows the empty state', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    stubInvoke(mockedInvoke, {
+      list_all_tags_in_space: () => Promise.reject(new Error('tag backend unavailable')),
+    })
+    render(<TagSearchList onSelect={vi.fn()} />)
+
+    expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
     expect(warn).toHaveBeenCalledWith(
       'TagSearchList',
-      'tag search failed',
-      { prefix: '' },
+      'reading the tags failed',
+      { spaceId: 'SPACE_TEST' },
       expect.any(Error),
     )
-    expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
     warn.mockRestore()
   })
 
   it('has no axe violations with results listed', async () => {
-    vi.useRealTimers()
     const { container } = render(
       <TagSearchList onSelect={vi.fn()} isSelected={(tag) => tag.name === 'work'} />,
     )

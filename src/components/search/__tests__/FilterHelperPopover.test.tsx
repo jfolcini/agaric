@@ -21,10 +21,6 @@ import { t } from '@/lib/i18n'
 import { type FilterToken, parse, serialize, tokenSource } from '@/lib/search-query'
 import { useSpaceStore } from '@/stores/space'
 
-// `listTagsByPrefix` retired its hand-written wrapper; the popover
-// now calls `commands.listTagsByPrefix` directly and unwraps the `Result`
-// envelope, so the mock intercepts THAT and resolves the `{ status: 'ok',
-// data }` shape.
 const mockedListTags = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -32,7 +28,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      listTagsByPrefix: (...args: unknown[]) =>
+      listAllTagsInSpace: (...args: unknown[]) =>
         mockedListTags(...args).then((data: unknown) => ({ status: 'ok', data })),
       listPropertyKeys: async () => ({ status: 'ok', data: ['area'] }),
       listPropertyDefs: async () => ({

@@ -163,7 +163,7 @@ describe('GraphFilterBar', () => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
       vi.mocked(invoke).mockImplementation(
         mockInvokeCommands({
-          list_tags_by_prefix: () =>
+          list_all_tags_in_space: () =>
             ['Work', 'Home', 'Garden'].map((name) => ({
               tag_id: `tag-${name}`,
               name,

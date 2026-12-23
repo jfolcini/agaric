@@ -289,6 +289,7 @@ export const references: Record<string, string> = {
   'search.searchTags': 'Buscar etiquetas...',
   'search.searchPages': 'Buscar páginas...',
   'search.noTagsFound': 'No se han encontrado etiquetas',
+  'search.moreTags': 'Hay más etiquetas. Escribe más del nombre para encontrarlas.',
   'search.filterHelper.matchMode': 'Modo de coincidencia',
   'search.filterHelper.include': 'Incluir',
   'search.filterHelper.exclude': 'Excluir',

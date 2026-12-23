@@ -586,10 +586,11 @@ export const references: Record<string, string> = {
   'search.filterHelpKey': 'Press ? for help.',
 
   // Translators: Search › Add filter popover, tag and page pickers: search placeholders and empty
-  // results.
+  // results. moreTags: under a tag list that shows only the first 50 of the tags that match.
   'search.searchTags': 'Search tags...',
   'search.searchPages': 'Search pages...',
   'search.noTagsFound': 'No tags found',
+  'search.moreTags': 'There are more tags. Type more of the name to find them.',
 
   // Filter-helper popover navigation + path-entry strings.
   // Translators: Search › Add filter popover forms: "Back" returns to the category menu, "Add" adds
