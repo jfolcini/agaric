@@ -4,7 +4,7 @@
  * not one more filter chip; the filters stay chips.
  */
 
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import type React from 'react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -55,13 +55,11 @@ export function ChoiceList<T extends string>({
         {options.map((opt) => (
           <li key={opt.value}>
             <PopoverMenuItem
-              className="flex items-center justify-between"
-              active={opt.value === value}
+              checked={opt.value === value}
               aria-current={opt.value === value ? 'true' : undefined}
               onClick={() => onChange(opt.value)}
             >
               {t(opt.labelKey)}
-              {opt.value === value && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
             </PopoverMenuItem>
           </li>
         ))}

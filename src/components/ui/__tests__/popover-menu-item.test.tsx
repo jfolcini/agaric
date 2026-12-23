@@ -3,7 +3,6 @@
  *
  * Validates:
  *  - Renders children
- *  - Applies active styling when active=true
  *  - Ends a checked row in a check
  *  - Applies disabled styling when disabled=true
  *  - Calls onClick handler
@@ -22,13 +21,6 @@ describe('PopoverMenuItem', () => {
   it('renders children', () => {
     render(<PopoverMenuItem>Status</PopoverMenuItem>)
     expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument()
-  })
-
-  it('applies active styling when active=true', () => {
-    render(<PopoverMenuItem active>Active item</PopoverMenuItem>)
-    const btn = screen.getByRole('button', { name: 'Active item' })
-    expect(btn.className).toContain('bg-accent')
-    expect(btn.className).toContain('font-medium')
   })
 
   it('ends in a check, with heavier text, when checked', () => {

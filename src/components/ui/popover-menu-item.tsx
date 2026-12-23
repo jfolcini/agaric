@@ -10,9 +10,8 @@ import { cn } from '@/lib/utils'
 interface PopoverMenuItemBaseProps
   extends
     Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'>,
-    Omit<VariantProps<typeof menuRowVariants>, 'indent'> {
+    Omit<VariantProps<typeof menuRowVariants>, 'indent' | 'active'> {
   ref?: React.Ref<HTMLButtonElement>
-  active?: VariantProps<typeof menuRowVariants>['active']
   /** The choice in force: heavier text, and a check at the row's end. */
   checked?: boolean | undefined
 }
@@ -34,7 +33,6 @@ type PopoverMenuItemProps = PopoverMenuItemBaseProps &
 
 const PopoverMenuItem = ({
   ref,
-  active,
   tone,
   checked = false,
   className,
@@ -60,7 +58,7 @@ const PopoverMenuItem = ({
     <Comp
       ref={ref}
       data-slot="popover-menu-item"
-      className={cn(menuRowVariants({ active, tone, checked }), className)}
+      className={cn(menuRowVariants({ tone, checked }), className)}
       {...buttonOnlyProps}
       {...props}
     >

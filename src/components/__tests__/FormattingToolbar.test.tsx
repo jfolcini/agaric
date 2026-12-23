@@ -98,7 +98,6 @@ vi.mock('@/editor/toggle-code-block-safely', () => ({
   },
 }))
 
-// Mock Separator — Radix UI Separator needs browser APIs
 // Mock Tooltip primitives — Radix portals tooltip content lazily; render
 // The label inline so tests can assert on tooltip text, and whether a
 // press-and-hold opens it (`PopoverAnchor` overrides a trigger's `data-slot`).
