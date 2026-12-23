@@ -300,7 +300,7 @@ test('a repeating task moved to another day repeats from there @journal', async 
   await openNextWeek(page)
   await drag(page, row(day(page, MONDAY), 'Water the plants'), heading(page, THURSDAY))
   const moved = row(day(page, THURSDAY), 'Water the plants')
-  await moved.getByRole('button', { name: /^Task: TODO/ }).click()
+  await moved.getByRole('button', { name: / To do$/ }).click()
   await expect(moved).toHaveCount(0)
   await page.getByRole('button', { name: 'Next week' }).click()
   const [y, m, d] = THURSDAY.split('-').map(Number) as [number, number, number]
