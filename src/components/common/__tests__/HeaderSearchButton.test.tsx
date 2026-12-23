@@ -3,10 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { CommandPalette } from '@/components/common/CommandPalette'
+import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
+
+/** The palette as App shows it: open while the store says so. */
+function CommandPalette() {
+  return <Palette open={useCommandPaletteStore((state) => state.open)} />
+}
 
 // The palette runs its search over IPC; this test is about opening it, not its results.
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {

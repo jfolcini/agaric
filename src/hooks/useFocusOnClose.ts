@@ -1,0 +1,28 @@
+import { useEffect, useEffectEvent } from 'react'
+
+/** Whether nothing has the focus, or only an overlay that is playing its exit. */
+export function focusIsFree(): boolean {
+  const active = document.activeElement
+  return (
+    active === null ||
+    active === document.body ||
+    active.closest('[role="dialog"][data-state="closed"]') !== null
+  )
+}
+
+/**
+ * Calls `giveBack` as `open` turns false, unless the close moved the focus
+ * itself. Radix does so only once the exit has ended, and the keys pressed until
+ * then would go to the closing overlay. A task later, as Radix waits too: what
+ * the close opens takes its focus first.
+ */
+export function useFocusOnClose(open: boolean, giveBack: () => void): void {
+  const onClosed = useEffectEvent(() => {
+    if (focusIsFree()) giveBack()
+  })
+  useEffect(() => {
+    if (open) return
+    const id = setTimeout(onClosed)
+    return () => clearTimeout(id)
+  }, [open])
+}

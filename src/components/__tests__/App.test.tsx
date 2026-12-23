@@ -106,7 +106,8 @@ vi.mock('@/components/pages/PagePropertyTable', () => ({
 // each renders nothing while closed, so the real ones look the same
 // mounted or not.
 vi.mock('@/components/common/CommandPalette', () => ({
-  CommandPalette: () => <div data-testid="command-palette-stub" />,
+  CommandPalette: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="command-palette-stub" /> : null,
 }))
 // Wraps the real ViewDispatcher to capture the `onPageSelect` App hands it, so a test can
 // open a page the way a view does when it has no title for it.
@@ -1458,9 +1459,9 @@ describe('App', () => {
       expect(within(shortcutsTable).getByText(t('keyboard.category.journal'))).toBeInTheDocument()
     })
 
-    // The sheet is gate-mounted (`shortcutsOpen &&`) so its lazy
-    // chunk stays off the boot path; the `?` listener that opens it now
-    // lives in `useAppDialogs` (an unmounted sheet can't open itself).
+    // The sheet is mounted on its first opening, so its lazy chunk stays
+    // off the boot path; the `?` listener that opens it lives in
+    // `useAppDialogs` (an unmounted sheet can't open itself).
     it('keeps the sheet unmounted until opened, then opens via "?" (#754 gate)', async () => {
       render(<App />)
       await waitFor(() => {
@@ -1480,7 +1481,7 @@ describe('App', () => {
     // the first open renders without suspending. An open that suspends commits
     // the fallback, and React holds the overlay back 300 ms after it. The first
     // open in this file is the one that can suspend, so this test opens them first.
-    it('mounts the search overlays only while their store is open, and the first open does not suspend', async () => {
+    it('mounts each search overlay once its store is open, and the first open does not suspend', async () => {
       render(<App />)
       await waitFor(() => {
         expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
@@ -1519,9 +1520,30 @@ describe('App', () => {
         useCommandPaletteStore.getState().close()
         useInPageFindStore.getState().close()
       })
-      expect(screen.queryByTestId('search-sheet-stub')).not.toBeInTheDocument()
       expect(screen.queryByTestId('command-palette-stub')).not.toBeInTheDocument()
       expect(screen.queryByTestId('in-page-find-stub')).not.toBeInTheDocument()
+      // Kept, to play its exit.
+      expect(screen.getByTestId('search-sheet-stub')).toBeInTheDocument()
+    })
+
+    it('does not show the palette for the one the sheet opened, closed after the sheet', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+
+      act(() => {
+        useSearchSheetStore.getState().open$('all-pages')
+        useCommandPaletteStore.getState().open$()
+        useCommandPaletteStore.setState({ inSheet: true })
+      })
+      act(() => useSearchSheetStore.getState().close())
+      expect(screen.queryByTestId('command-palette-stub')).not.toBeInTheDocument()
+
+      act(() => {
+        useCommandPaletteStore.getState().close()
+        useCommandPaletteStore.getState().open$()
+      })
+      expect(screen.getByTestId('command-palette-stub')).toBeInTheDocument()
+      act(() => useCommandPaletteStore.getState().close())
     })
   })
 

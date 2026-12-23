@@ -13,7 +13,8 @@
  *   `agaric://capture?text=…` link holding its text.
  * `showNoPeersDialog` — sync-with-no-peers warning gate.
  * `shortcutsOpen` — keyboard-shortcuts reference sheet.
- * `newPage` — what the New page dialog was asked for; `null` = closed.
+ * `newPageOpen` + `newPage` — the New page dialog and what it was asked for,
+ *   kept while it closes.
  * `newMeetingOpen` — the New meeting dialog opened from the palette.
  *
  * Also installs the global `showShortcuts` keydown listener (default `?`)
@@ -70,7 +71,6 @@ export interface UseAppDialogsReturn {
   bugReportOpen: boolean
   setBugReportOpen: React.Dispatch<React.SetStateAction<boolean>>
   bugReportPrefill: BugReportEventDetail | null
-  setBugReportPrefill: React.Dispatch<React.SetStateAction<BugReportEventDetail | null>>
   // Quick-capture
   quickCaptureOpen: boolean
   /** Whether it has been open: from then on it stays mounted, holding its unsaved text. */
@@ -84,9 +84,10 @@ export interface UseAppDialogsReturn {
   // Shortcuts sheet
   shortcutsOpen: boolean
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>
-  // New page dialog: what it was asked for, `null` while closed
-  newPage: NewPageRequest | null
-  setNewPage: React.Dispatch<React.SetStateAction<NewPageRequest | null>>
+  // New page dialog and what it was last asked for
+  newPageOpen: boolean
+  setNewPageOpen: React.Dispatch<React.SetStateAction<boolean>>
+  newPage: NewPageRequest
   // New meeting dialog, linked from the day's journal
   newMeetingOpen: boolean
   setNewMeetingOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -107,7 +108,8 @@ export function useAppDialogs(): UseAppDialogsReturn {
   const [quickCapturePrefill, setQuickCapturePrefill] = useState<QuickCapturePrefill | null>(null)
   const [showNoPeersDialog, setShowNoPeersDialog] = useState<boolean>(false)
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false)
-  const [newPage, setNewPage] = useState<NewPageRequest | null>(null)
+  const [newPageOpen, setNewPageOpen] = useState<boolean>(false)
+  const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
   const [newMeetingOpen, setNewMeetingOpen] = useState<boolean>(false)
 
   // ── Bug-report event listener ────────────────────────────
@@ -165,7 +167,10 @@ export function useAppDialogs(): UseAppDialogsReturn {
 
   useEffect(() => {
     function handleOpenNewPageDialog(e: Event) {
-      openForTyping(() => setNewPage((e as CustomEvent<NewPageRequest>).detail))
+      openForTyping(() => {
+        setNewPage((e as CustomEvent<NewPageRequest>).detail)
+        setNewPageOpen(true)
+      })
     }
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, handleOpenNewPageDialog)
     return () => window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, handleOpenNewPageDialog)
@@ -219,7 +224,6 @@ export function useAppDialogs(): UseAppDialogsReturn {
     bugReportOpen,
     setBugReportOpen,
     bugReportPrefill,
-    setBugReportPrefill,
     quickCaptureOpen,
     quickCaptureOpened,
     setQuickCaptureOpen,
@@ -229,8 +233,9 @@ export function useAppDialogs(): UseAppDialogsReturn {
     setShowNoPeersDialog,
     shortcutsOpen,
     setShortcutsOpen,
+    newPageOpen,
+    setNewPageOpen,
     newPage,
-    setNewPage,
     newMeetingOpen,
     setNewMeetingOpen,
   }
