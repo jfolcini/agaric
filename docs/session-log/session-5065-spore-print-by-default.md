@@ -1,4 +1,4 @@
-# Session 5062 — Spore print by default
+# Session 5065 — Spore print by default
 
 Last of four PRs for #7594. A new install, and everybody who never picked a theme, starts in Spore print. Whoever had picked Light, Dark or another theme keeps it in Plain.
 
@@ -33,6 +33,8 @@ Last of four PRs for #7594. A new install, and everybody who never picked a them
 ## Edited assertions
 
 Tests that took Plain for granted now pick it first: the look and typeface cards (`AppearanceTab`, `settings-appearance.spec.ts`), the icon of an empty screen (`EmptyState`), the redraw of a diagram (`MermaidDiagram`) and the colour sent to Android (`useTheme`). `bundled-fonts.spec.ts` picks Inter as it picks the other faces, and its test of Inter alone is gone. Spore print's icons have an ink of their own, so in `theme-icons.spec.ts` its rows are with the palettes'. The corner of a list's card is 6 px (`list-rows-phone.spec.ts`), and the journal's heading row is told from the day's picture (`journal-day-heading.spec.ts`).
+
+`rtl-text.spec.ts` clicked one pixel left of a marker, on the middle of a space 4 px wide, so the machine's Hebrew font decided the result, in Plain too. It clicks the marker's own left half now.
 
 ## Review
 
