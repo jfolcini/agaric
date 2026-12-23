@@ -1,4 +1,4 @@
-# Session 5088 — undo after two merges into one key keeps each value
+# Session 5094 — undo after two merges into one key keeps each value
 
 The random test `renames_and_merges_interleaved_with_writes_undo_cleanly_5841` went red on PR #7709, which changes no property code: a new draw. On page 2, which held `k0 = s2` and `k1 = s3`: set `k2`, delete `k1`, merge `k0` into `k1`, delete the moved value, rename `k1` to `n0`, merge `k2` into `n0`, then undo all six, newest first. The page ended with `k0 = s3` alone: `s2` was gone and `s3` sat under the wrong key.
 
