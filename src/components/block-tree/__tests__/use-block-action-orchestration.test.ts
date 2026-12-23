@@ -93,6 +93,15 @@ type PageStoreState = ReturnType<typeof pageStore.getState>
  */
 const mountScoped = (blocks: readonly FlatBlock[]): MountedBlocks => blocks as MountedBlocks
 
+/** The editor holds a block stored as `stored`; unmounting gives `typed` and forgets `stored`. */
+function unmountsTo(params: OrchestrationParams, stored: string, typed: string | null): void {
+  params.rovingEditor.storedMarkdown = stored
+  params.rovingEditor.unmount = vi.fn(() => {
+    params.rovingEditor.storedMarkdown = ''
+    return typed
+  })
+}
+
 // A REAL per-page store: the remount baseline reads `blocksById` after
 // the flush, so a stub Map would pin the helper against itself rather than
 // against the store the split actually writes to.
@@ -1200,7 +1209,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     const edit = vi.fn<PageStoreState['edit']>(async () => true)
     pageStore.setState({ edit })
     const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta typed')
+    unmountsTo(params, 'Beta', 'Beta typed')
     let answer: (ok: boolean) => void = () => undefined
     params.mergeInto = vi.fn<OrchestrationParams['mergeInto']>(
       () =>
@@ -1223,7 +1232,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     expect(params.rovingEditor.mount).not.toHaveBeenCalledWith('B', 'Beta typed')
     expect(useBlockStore.getState().focusedBlockId).toBe('C')
-    expect(edit).toHaveBeenCalledExactlyOnceWith('B', 'Beta typed')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('B', 'Beta typed', { baseText: 'Beta' })
   })
 
   // ------------------------------------------------------------------------
@@ -1726,7 +1735,12 @@ describe('useBlockActionOrchestration handleMergeById', () => {
 
   it.each([
     { merge: 'lands', merged: true, typed: 'Beta typed', saves: [] },
-    { merge: 'fails', merged: false, typed: 'Beta typed', saves: [['B', 'Beta typed']] },
+    {
+      merge: 'fails',
+      merged: false,
+      typed: 'Beta typed',
+      saves: [['B', 'Beta typed', { baseText: 'Beta' }]],
+    },
     { merge: 'fails', merged: false, typed: null, saves: [] },
   ])(
     'leaves the user in the block they moved to while it ran when it $merge, and saves what they had typed: $saves',
@@ -1734,7 +1748,7 @@ describe('useBlockActionOrchestration handleMergeById', () => {
       const edit = vi.fn<PageStoreState['edit']>(async () => true)
       pageStore.setState({ edit })
       const params = makeDefaultParams()
-      params.rovingEditor.unmount = vi.fn(() => row.typed)
+      unmountsTo(params, 'Beta', row.typed)
       const answer = deferredMerge()
       params.mergeInto = answer.mergeInto
       const { result } = renderHook(() => useBlockActionOrchestration(params))
@@ -2139,21 +2153,22 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   // Rejoined halves need not read as the text they came from: a mark spanning
   // the caret closes in one and opens in the other.
   it.each([
-    { typed: 'hello world', saves: [['B', 'hello world']] },
-    { typed: null, saves: [] },
+    { typed: 'hello world', to: 'C', saves: [['B', 'hello world', { baseText: 'hello' }]] },
+    { typed: null, to: 'C', saves: [] },
+    { typed: 'hello world', to: 'B', saves: [] },
   ])(
-    'a splitOff that fails once the user moved on saves what they had typed: $typed',
-    async ({ typed, saves }) => {
+    'a splitOff that fails once the user moved on to $to saves the $typed they had typed, but not over B',
+    async ({ typed, to, saves }) => {
       const edit = vi.fn<PageStoreState['edit']>(async () => true)
       pageStore.setState({ edit })
       const params = makeDefaultParams()
       params.rovingEditor.getMarkdown = vi.fn(() => 'hello world')
       params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello', after: 'world' }))
-      params.rovingEditor.unmount = vi.fn(() => typed)
+      unmountsTo(params, 'hello', typed)
       params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => {
         // After Enter has moved the focus to the new block.
         await Promise.resolve()
-        useBlockStore.setState({ focusedBlockId: 'C' })
+        useBlockStore.setState({ focusedBlockId: to })
         return false
       })
       const { result } = renderHook(() => useBlockActionOrchestration(params))

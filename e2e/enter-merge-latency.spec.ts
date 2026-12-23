@@ -5,6 +5,7 @@ import {
   createPageFromPagesView,
   expect,
   getConsoleErrors,
+  ipc,
   navigateToView,
   reopenPage,
   selectEditorRange,
@@ -232,8 +233,17 @@ test.describe('a merge or Enter that saves slowly @editor', () => {
     await expectRows(page, newPage, ['onetwo', 'threexyz'])
   })
 
+  const failCommand = (page: Page, command: string) =>
+    page.evaluate(
+      (cmd) =>
+        (
+          window as unknown as { __injectMockError: (cmd: string, message: string) => void }
+        ).__injectMockError(cmd, 'disk full'),
+      command,
+    )
+
   for (const { by, command, start } of FAILED_AFTER_MOVING_ON) {
-    test(`${by} that fails once the user went to another block keeps what they had typed`, async ({
+    test(`${by} that fails once the user went to another block keeps what they and a peer had typed`, async ({
       page,
     }) => {
       await openThreeRows(page)
@@ -242,20 +252,37 @@ test.describe('a merge or Enter that saves slowly @editor', () => {
       await page.keyboard.press('End')
       await page.keyboard.type(' unsaved')
       await setMockLatency(page, 600)
-      await page.evaluate(
-        (cmd) =>
-          (
-            window as unknown as { __injectMockError: (cmd: string, message: string) => void }
-          ).__injectMockError(cmd, 'disk full'),
-        command,
-      )
+      await failCommand(page, command)
+      const id = await rows(page).nth(1).getAttribute('data-block-id')
       await start(page)
       await rows(page).filter({ hasText: 'three' }).click()
       // Only the refused command is late: the save it leads to is not in a race with the reopen.
       await setMockLatency(page, 0)
-      await expectRows(page, newPage, ['one', 'two unsaved', 'three'])
+      await ipc(page, 'edit_block', { blockId: id, toText: 'PEER two' })
+      await expectRows(page, newPage, ['one', 'PEER two unsaved', 'three'])
       expect(getConsoleErrors(page).join()).toContain('disk full')
       clearConsoleErrors(page)
     })
   }
+
+  test('an Enter that fails once the user went back to its block keeps what they typed there', async ({
+    page,
+  }) => {
+    await openThreeRows(page)
+    await rows(page).nth(1).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' unsaved')
+    await setMockLatency(page, 2000)
+    await failCommand(page, 'split_block')
+    await selectEditorRange(page, 3, 3)
+    await page.keyboard.press('Enter')
+    await rows(page).filter({ hasText: /^two$/ }).click()
+    await expect(editor(page)).toHaveText('two')
+    await page.keyboard.press('End')
+    await page.keyboard.type('XYZ')
+    await setMockLatency(page, 0)
+    await expect.poll(() => getConsoleErrors(page).join()).toContain('disk full')
+    clearConsoleErrors(page)
+    await expectRows(page, newPage, ['one', 'twoXYZ', 'three'])
+  })
 })

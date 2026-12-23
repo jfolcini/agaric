@@ -677,11 +677,14 @@ export function useBlockActionOrchestration({
     [pageStore],
   )
 
-  // The same once the user moved on: no editor shows the block, so save `text`
-  // as leaving it does. Null is text the user had not changed.
+  // The same once the user moved on: no editor shows the block, so save `text`.
+  // Null is text the user had not changed. `baseText`, what the block held when
+  // the editor took it, keeps an edit a peer made since. A block the user came
+  // back to is left alone: this would undo what they typed there since.
   const saveUnmounted = useCallback(
-    (blockId: string, text: string | null) => {
-      if (text !== null) void pageStore.getState().edit(blockId, text)
+    (blockId: string, text: string | null, baseText: string) => {
+      if (text === null || useBlockStore.getState().focusedBlockId === blockId) return
+      void pageStore.getState().edit(blockId, text, { baseText })
     },
     [pageStore],
   )
@@ -930,6 +933,7 @@ export function useBlockActionOrchestration({
 
     mergeInProgress.current = true
     try {
+      const baseText = rovingEditorRef.current.storedMarkdown
       const typed = rovingEditorRef.current.unmount()
       const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
 
@@ -962,7 +966,7 @@ export function useBlockActionOrchestration({
       // they merged away back with its text and what they typed at the join,
       // unless they have moved on.
       if (useBlockStore.getState().focusedBlockId !== prevBlock.id) {
-        saveUnmounted(focusedBlockId, typed)
+        saveUnmounted(focusedBlockId, typed, baseText)
         return
       }
       const edited = rovingEditorRef.current.unmount()
@@ -1006,6 +1010,7 @@ export function useBlockActionOrchestration({
 
       mergeInProgress.current = true
       try {
+        const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
           focusedBlockIdRef.current === blockId ? rovingEditorRef.current.unmount() : null
         const currentContent = editorContent ?? collapsedVisible[idx]?.content ?? ''
@@ -1019,7 +1024,7 @@ export function useBlockActionOrchestration({
           baseText: prevContent,
         })
         if (useBlockStore.getState().focusedBlockId !== focusedBefore) {
-          if (!merged) saveUnmounted(blockId, editorContent)
+          if (!merged) saveUnmounted(blockId, editorContent, baseText)
           return
         }
         if (!merged) {
@@ -1141,7 +1146,7 @@ export function useBlockActionOrchestration({
           // The store toasted and put the block back whole.
           if (leavesSourceEmpty) preserveEmptyBlockIds?.current.delete(focusedBlockId)
           if (useBlockStore.getState().focusedBlockId !== createdId) {
-            saveUnmounted(focusedBlockId, unsaved)
+            saveUnmounted(focusedBlockId, unsaved, baseText)
           }
           restoreSource((typed) =>
             typed === split.after ? savedContent : joinMergedContent(split.before, typed),
