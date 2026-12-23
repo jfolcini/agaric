@@ -107,8 +107,8 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
 /// process-global counter that `apply.rs` bumps from several sites
 /// reachable by the other tests in this binary. For why that read is
 /// still sound under `cargo nextest run` and NOT under concurrent plain
-/// `cargo test`, see `crate::loro::shared`'s module docs (the
-/// canonical statement); this file does not restate the mechanism.
+/// `cargo test`, see `crate::loro::shared`'s module docs (the canonical
+/// statement); this file does not restate the mechanism.
 fn fresh_loro_state() -> LoroState {
     // Per-test isolated state (no process global).
     LoroState::new()

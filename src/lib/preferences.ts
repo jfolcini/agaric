@@ -1611,10 +1611,10 @@ function parsePageSourceDraft(raw: string): PageSourceDraft {
 }
 
 /**
- * A draft with line ids but no dialect was written in the Source dialect
- *, whose plain line is a bullet's text: read as a Document
- * buffer, a save of it would restyle its blocks. It becomes a draft
- * of an earlier version, its text shown to copy from.
+ * A draft with line ids but no dialect was written in the Source dialect, whose
+ * plain line is a bullet's text: read as a Document buffer, a save of it would
+ * restyle its blocks. It becomes a draft of an earlier version, its text shown
+ * to copy from.
  */
 function migratePageSourceDraft(raw: string): string {
   const parsed: unknown = JSON.parse(raw)
