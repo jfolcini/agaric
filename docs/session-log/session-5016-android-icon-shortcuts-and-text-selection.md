@@ -12,6 +12,8 @@ Chromium opens the on-screen keyboard for a field the page focuses only once the
 
 The Android build rewrites the deep-link block of the tracked `AndroidManifest.xml` with trailing spaces. The whitespace hook strips them; do not commit the rewrite.
 
+`e2e-tauri/keep-running.e2e.ts` failed once in this PR's CI: *the window never became hidden*. The first key xdotool presses in an X session makes openbox release its shortcuts and take them again, and an `Alt+F4` in between went to the page. The spec now presses *Shift* first. Under load on one machine, 2 of 16 runs failed before and none of 45 after.
+
 Red first:
 
 - `npx vitest run src/hooks/__tests__/useAndroidShareTarget.test.tsx` on `main`'s hook: 10 failed, 7 passed.
