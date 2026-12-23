@@ -51,7 +51,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 import { makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { AgendaResults, type AgendaResultsProps } from '@/components/agenda/AgendaResults'
 import type { AgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -109,7 +109,7 @@ describe('AgendaResults projected occurrences', () => {
       expect(row).toHaveTextContent(t('duePanel.projectedBadge'))
       expect(row).toHaveTextContent('Water plants')
     }
-    expect(rows[1]).toHaveTextContent(formatCompactDate('2026-10-25'))
+    expect(rows[1]).toHaveTextContent(formatFullDate(new Date('2026-10-25T00:00')))
     // The committed count stays the committed tasks'.
     expect(screen.getByText(t('agenda.resultOne'))).toBeInTheDocument()
   })

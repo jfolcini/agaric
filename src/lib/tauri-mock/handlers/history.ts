@@ -491,12 +491,11 @@ export const historyHandlers = {
     // BOTH identity fields name the UNDO row this call was handed, not the
     // original op it re-applies: `redo_page_op_inner` reads `reversed_op_type`
     // off `undo_row.op_type` and answers `undo_ref`, and `UndoResult`'s own doc
-    // says "the original op for undo, the undo-op for redo". Naming the
-    // original would make the toast say "Redid create" where the backend says
-    // "Redid delete".
+    // says "the original op for undo, the undo-op for redo".
     return {
       reversed_op: { device_id: undoOp.device_id, seq: undoOp.seq },
       reversed_op_type: undoOp.op_type,
+      block_id: payloadBlockId(redoPayload) ?? null,
       new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
       new_op_type: redoOpType,
       is_redo: true,

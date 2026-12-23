@@ -172,7 +172,6 @@ const ROUTER_BACKLOG: readonly string[] = [
   'src/components/properties/__tests__/UnfitPropertyValues.test.tsx',
   'src/components/query/__tests__/QueryResult.test.tsx',
   'src/components/query/__tests__/QueryTableCell.test.tsx',
-  'src/components/settings/SpacesTab/__tests__/SpaceAccentPicker.test.tsx',
   'src/components/settings/SpacesTab/__tests__/SpaceDeleteButton.test.tsx',
   'src/components/settings/SpacesTab/__tests__/SpaceNameEditor.test.tsx',
   'src/components/settings/__tests__/AgentAccessTab.test.tsx',

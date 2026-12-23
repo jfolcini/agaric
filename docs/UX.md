@@ -172,6 +172,7 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
   The page level stops at the start of the visit to the page.
+  It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
 
@@ -281,6 +282,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.
 - **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block, in a task row and as a day's count in the Week headers.
+  It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
+  Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.

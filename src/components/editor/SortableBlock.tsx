@@ -34,7 +34,7 @@ import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { IndentDecrease, IndentIncrease, Trash2 } from 'lucide-react'
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { use, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AttachmentList } from '@/components/attachments/AttachmentList'
@@ -56,6 +56,7 @@ import {
   type BlockPropertyEditorProps,
 } from '@/components/editor/BlockPropertyEditor'
 import { EditableBlock } from '@/components/editor/EditableBlock'
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { UnsavedMark } from '@/components/editor/UnsavedMark'
 import { RESCHEDULE_DRAG_TYPE } from '@/components/journal/RescheduleDropZone'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -302,6 +303,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
  * is identical to the previous inline markup.
  */
 function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
+  const pageRestingDay = use(RestingDayContext)
   const {
     blockId,
     content,
@@ -352,6 +354,9 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     setRefSearch,
     valueType,
   } = props
+  // Tab reaches a row that is not being edited: it needs the chip to change its date.
+  const [keyboardInside, setKeyboardInside] = useState(false)
+  const restingDay = isFocused || keyboardInside ? null : pageRestingDay
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
   const chevronAtRowEnd = isPhone && depth === 0
@@ -368,6 +373,14 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         isSliding && 'swipe-content-sliding',
       )}
       data-testid="swipe-content"
+      onFocus={(e) => {
+        if (pageRestingDay && e.target.matches(':focus-visible')) setKeyboardInside(true)
+      }}
+      onBlur={(e) => {
+        // The date picker gives the focus back to the chip that opened it.
+        const stays = e.relatedTarget?.closest('[data-editor-portal]')
+        if (!stays && !e.currentTarget.contains(e.relatedTarget)) setKeyboardInside(false)
+      }}
       style={{
         transform: isSliding ? `translateX(${swipeTranslateX}px)` : undefined,
       }}
@@ -502,8 +515,8 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             priority={priority}
             onTogglePriority={onTogglePriority}
             closed={isClosedTask}
-            dueDate={dueDate}
-            scheduledDate={scheduledDate}
+            dueDate={dueDate === restingDay ? null : dueDate}
+            scheduledDate={scheduledDate === restingDay ? null : scheduledDate}
             onOpenDatePicker={onOpenDatePicker}
             properties={properties}
             filteredProperties={filteredProperties}

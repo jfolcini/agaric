@@ -11,7 +11,7 @@
  * `useSavedPagesViews`, passed in as props.
  */
 
-import { Bookmark, Check, Save, Trash2 } from 'lucide-react'
+import { Bookmark, Save, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -103,7 +103,7 @@ export function SavedViewsDropdown({
               return (
                 <li key={view.id} className="flex items-center gap-0.5">
                   <PopoverMenuItem
-                    active={isActive}
+                    checked={isActive}
                     aria-current={isActive ? 'true' : undefined}
                     className="flex-1 min-w-0"
                     onClick={() => {
@@ -112,11 +112,6 @@ export function SavedViewsDropdown({
                     }}
                     aria-label={t('pageBrowser.savedViews.apply', { name: view.name })}
                   >
-                    {isActive ? (
-                      <Check aria-hidden="true" />
-                    ) : (
-                      <span className="size-4 shrink-0 coarse:size-5" aria-hidden="true" />
-                    )}
                     <span className="truncate">{view.name}</span>
                   </PopoverMenuItem>
                   <Button

@@ -140,11 +140,11 @@
       "error": null,
       "name": "undo_batches",
       "returns": [
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3",
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
       ]
     },
     {
@@ -158,7 +158,9 @@
       "code": null,
       "error": null,
       "name": "undo_clear",
-      "returns": ["undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     }
   ],
   "name": "undo_property_batch",

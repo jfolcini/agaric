@@ -11,3 +11,5 @@ PR 8 of the design-system sweep (#7602).
 The picture's caption stays a line without a box, and Graph's own checkboxes wait for the PR that has that file.
 
 The picture tour lost *Pages › filter* now and then: on a desktop it pressed Escape twice without waiting, and the second went to a dialog that was still closing. It waits now, as it did on a phone.
+
+The review found four. A selection over two highlight colours showed the first as picked, so pressing that one did nothing: a colour is picked only when the whole selection has it. Pressing the picked colour closes the bubble's popover again. The two others were a stub the ratchet refuses and a translator's note about a string that is gone.

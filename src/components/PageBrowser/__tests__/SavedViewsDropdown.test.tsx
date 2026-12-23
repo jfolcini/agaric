@@ -90,6 +90,8 @@ describe('SavedViewsDropdown', () => {
     const applyOther = screen.getByRole('button', { name: 'Apply view Beta' })
     expect(applyActive).toHaveAttribute('aria-current', 'true')
     expect(applyOther).not.toHaveAttribute('aria-current')
+    expect(applyActive.lastElementChild).toHaveClass('lucide-check')
+    expect(applyOther.querySelector('svg')).toBeNull()
   })
 
   it('calls onApply and closes the popover when a view is clicked', async () => {

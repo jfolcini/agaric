@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SpaceRowEditor } from '@/components/settings/SpacesTab/SpaceRowEditor'
 import { t } from '@/lib/i18n'
 
@@ -46,7 +47,9 @@ describe('SpaceRowEditor accent colour', () => {
   })
 
   it('reports a recolour that fails, keeps the colour picked and refreshes nothing', async () => {
-    vi.mocked(invoke).mockRejectedValue(new Error('IPC offline'))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ set_property: () => Promise.reject(new Error('IPC offline')) }),
+    )
     const { onRefresh } = renderRow('accent-blue')
 
     await userEvent.setup().click(swatch('violet'))
