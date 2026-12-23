@@ -255,6 +255,19 @@ test.describe('Closing a window opened from a note @editor @pages', () => {
       await page.keyboard.type('beds')
       await expect(editor).toHaveText('Water the beds')
     })
+
+    test(`a click on empty space while ${name} is leaving ends the edit`, async ({ page }) => {
+      await runSlashCommand(page, query, option)
+      await expect(activeDialog(page).locator(':focus')).toHaveCount(1)
+
+      await holdExits(page)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.ProseMirror')).toBeFocused()
+      const main = await page.locator('#main-content').boundingBox()
+      if (!main) throw new Error('no main content')
+      await page.mouse.click(main.x + main.width / 2, main.y + main.height - 10)
+      await expect(page.locator('.ProseMirror')).toHaveCount(0)
+    })
   }
 
   test('a double click in the emoji picker inserts one emoji', async ({ page }) => {
