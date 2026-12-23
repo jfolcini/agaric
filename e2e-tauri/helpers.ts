@@ -80,7 +80,7 @@
 //     `[role="tab"]` buttons (the page menu's "Open in new tab" opens one), `[aria-label="Search blocks"]`,
 //     `[data-testid="search-results-count"]` reading "No results",
 //     `[data-testid="search-result-row-<id>"]`, `#journal-tab-daily` /
-//     `#journal-tab-weekly`, and a week DaySection's "Delete page".
+//     `#journal-tab-weekly`, and the "Actions for …" ⋮ of a day in Week.
 //   - `[data-testid="suggestion-item"]`     an item of the open `/` / `[[` /
 //     `#` / `::` picker (SuggestionList.tsx), `aria-selected` on the one Enter
 //     picks; the create item's id is `suggestion-__create__`.
