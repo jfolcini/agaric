@@ -105,7 +105,8 @@ export function QuickCaptureDialog({
         showKeyboard()
       })
     }
-  }, [open])
+    // A new `prefill` is a new request to type, also while the dialog is open.
+  }, [open, prefill])
 
   useEffect(() => {
     if (prefill === null) return

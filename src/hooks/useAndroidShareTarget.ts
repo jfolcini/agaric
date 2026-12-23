@@ -16,7 +16,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { capturePayloadForText, handleCapturePayload } from '@/hooks/useDeepLinkRouter'
-import { openQuickCapture } from '@/lib/overlay-events'
+import { CLOSE_ALL_OVERLAYS_EVENT, openQuickCapture } from '@/lib/overlay-events'
 import {
   setShortcutLabels,
   takePendingSharedText,
@@ -41,8 +41,9 @@ export function useAndroidShareTarget(setQuickCaptureOpen: (open: boolean) => vo
     const openShortcut = (): void => {
       const action = takePendingShortcut()
       if (action == null) return
-      // A sheet an earlier shortcut opened would cover this one. Closed, Quick
-      // Capture keeps its text.
+      // The menu, or a sheet an earlier shortcut opened, would cover this one.
+      // Closed, Quick Capture keeps its text.
+      window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
       useSearchSheetStore.getState().close()
       if (action !== 'capture') setQuickCaptureOpen(false)
       switch (action) {

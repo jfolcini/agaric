@@ -178,6 +178,9 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
 
     await comeBackWith(page, { action: 'today' })
     await expect(search).toHaveCount(0)
+    const menu = await openMobileSidebar(page)
+    await comeBackWith(page, { action: 'today' })
+    await expect(menu).toHaveCount(0)
     await expect(pageTitle(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
 

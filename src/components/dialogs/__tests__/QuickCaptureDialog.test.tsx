@@ -446,6 +446,11 @@ describe('QuickCaptureDialog — text left when it closes', () => {
     try {
       render(<Host />)
       await waitFor(() => expect(focused).toEqual([field()]))
+
+      // Asked for again while it is open, by a shortcut or a share.
+      field().blur()
+      fireEvent.click(screen.getByText('open the link'))
+      await waitFor(() => expect(focused).toEqual([field(), field()]))
     } finally {
       delete window.AgaricShareBridge
     }
