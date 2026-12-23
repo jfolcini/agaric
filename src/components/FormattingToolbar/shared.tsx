@@ -153,14 +153,14 @@ export function renderConfigButton(
         aria-label={t(btn.label)}
         aria-pressed={btn.activeKey ? isActive : undefined}
         disabled={disabled}
-        active={isActive}
+        checked={isActive}
         {...toolbarPressHandlers(() => {
           btn.action()
           onAfterAction?.()
         })}
       >
         <btn.icon />
-        <span>{t(btn.label)}</span>
+        <span className="flex-1">{t(btn.label)}</span>
         <RowShortcut label={btn.label} />
       </PopoverMenuItem>
     )

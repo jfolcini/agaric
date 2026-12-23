@@ -76,7 +76,7 @@ export function renderCyclePriority({
       <PopoverMenuItem
         aria-label={t('toolbar.cyclePriority')}
         aria-pressed={currentPriority != null}
-        active={currentPriority != null}
+        checked={currentPriority != null}
         {...toolbarPressHandlers(() => {
           onCycle()
           onAfterOverflowAction()
