@@ -11,7 +11,7 @@ mod tests;
 use agaric_store::op_log::OpRecord;
 #[cfg(test)]
 use consumer::process_single_foreground_task;
-pub use coordinator::{BackgroundEnqueueOutcome, Materializer};
+pub use coordinator::{BackgroundEnqueueOutcome, LeftOutValue, Materializer};
 #[cfg(test)]
 use dedup::dedup_tasks;
 // Test-only: lets the inbound-purge parity test build a local-purge oracle DB.

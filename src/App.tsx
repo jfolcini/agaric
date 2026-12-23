@@ -57,6 +57,7 @@ import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLanguage } from '@/hooks/useLanguage'
+import { useLeftOutNotices } from '@/hooks/useLeftOutNotices'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useMirrorIngestEvents } from '@/hooks/useMirrorIngestEvents'
 import { useMotionPreference } from '@/hooks/useMotionPreference'
@@ -574,6 +575,9 @@ function App() {
   // After a sync, this device renames a newer page it made that shares a
   // name with another page of its space (`Foo (2)`); say so.
   usePageRenameNotices()
+
+  // ── Template values a day or a meeting leaves out ───────────
+  useLeftOutNotices()
 
   // ── Desktop auto-update check (FEAT: updater wire-up) ─────────────
   // Fires at most once per 24 h to ask the Tauri updater plugin whether

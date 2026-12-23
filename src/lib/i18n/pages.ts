@@ -74,6 +74,14 @@ export const pages: Record<string, string> = {
   'journal.newTemplate': 'New journal template',
   'journal.templatePageTitle': 'Journal template',
 
+  // Translators: Toast (pop-up message) after a new journal day or meeting page was made from a
+  // template without a property value that its property no longer accepts, for example text where the property
+  // now holds a link. {{key}} = the property's name, {{value}} = the value; {{count}} = how many.
+  'journal.templateValuesLeftOut_one':
+    'Left out “{{key}}: {{value}}” from the template: the property no longer takes that value.',
+  'journal.templateValuesLeftOut_other':
+    'Left out {{count}} values from the template, such as “{{key}}: {{value}}”: their properties no longer take them.',
+
   // Translators: Journal header navigation: tooltips and aria-labels of the previous / next arrows
   // (which one depends on the current mode), the Today button's tooltip and aria-label, and the
   // date button that opens the calendar picker (read after the date, e.g.
