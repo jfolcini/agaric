@@ -110,7 +110,7 @@ export const pages: Record<string, string> = {
   'pageHeader.exportMenu': 'Exporter',
   'pageHeader.exportBack': 'Retour',
   'templates.description':
-    'Un modèle est une page que vous pouvez copier dans n’importe quelle autre page avec /template. Les espaces réservés ci-dessous sont remplis lors de son insertion.',
+    'Un modèle est une page dont vous pouvez partir pour créer une nouvelle page, ou que vous pouvez copier dans n’importe quelle autre page avec /template. Les espaces réservés ci-dessous sont remplis lors de son utilisation.',
   'templates.empty': 'Aucun modèle pour l’instant. Marquez une page comme modèle pour la voir ici.',
   'templates.search': 'Rechercher des modèles…',
   'templates.journalIndicator': 'Modèle de journal',
@@ -393,6 +393,8 @@ export const pages: Record<string, string> = {
     'Les pages au nom similaire sont listées ci-dessous, pour que vous puissiez en ouvrir une à la place.',
   'newPageDialog.inputLabel': 'Titre de la nouvelle page',
   'newPageDialog.placeholder': 'Sans titre',
+  'newPageDialog.startFrom': 'Partir de',
+  'newPageDialog.emptyPage': 'Page vide',
   'newPageDialog.parentPath': 'Dans {{path}}',
   'newPageDialog.similarHeading': 'Pages similaires',
   'newPageDialog.noSimilar': 'Aucune page similaire',

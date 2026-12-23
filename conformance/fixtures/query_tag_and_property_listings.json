@@ -263,7 +263,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 32,
+      "count": 33,
       "ops": [
         {
           "op_type": "add_tag"
@@ -319,6 +319,9 @@
         {
           "key": "kind",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
         },
         {
           "key": "due",
@@ -474,6 +477,12 @@
     ]
   },
   "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "define_due_a_date",
+      "returns": ["due#value_type=date#options=null#builtin=false"]
+    },
     {
       "code": null,
       "error": null,
@@ -789,6 +798,18 @@
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "key": "due",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "comment": "Declared, so the values set under it are dates: under a key with no definition a date is text.",
+      "name": "define_due_a_date",
+      "via": "command"
     },
     {
       "args": {

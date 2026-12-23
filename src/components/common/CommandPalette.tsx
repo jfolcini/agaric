@@ -1010,7 +1010,7 @@ export function PaletteBody({
                 t={t}
               />
             )}
-            {showNavigateCommands && (
+            {(showNavigateCommands || showNoResults) && (
               <CommandsModeBody navigateOnly onEscalate={escalate} onClose={onClose} t={t} />
             )}
             {showNoResults && (

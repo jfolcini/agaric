@@ -565,6 +565,7 @@ function PageModeDocument({
   const [clearLists] = useState(() => (ids: string[]) => actions.current.clearLists(ids))
   const { handleToggleTodo, handleSetTodo, handleTogglePriority } = useBlockProperties(clearLists)
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
+  const [drawerKey, setDrawerKey] = useState<string>()
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
   // Block mode's chip navigation: another page opens; a block of this page takes the cursor.
@@ -722,7 +723,10 @@ function PageModeDocument({
     pageStore,
     t: translate,
     datePicker,
-    openPropertyDrawer: setDrawerBlockId,
+    openPropertyDrawer: (id, key) => {
+      setDrawerBlockId(id)
+      setDrawerKey(key)
+    },
     saveQuery: (id, expression) => actions.current.saveQuery(id, expression),
     attach: (id, files) => actions.current.attachPicked(id, files),
     clearListStyle: (id) => actions.current.setListStyle(id, 'none'),
@@ -1365,10 +1369,12 @@ function PageModeDocument({
         <Suspense fallback={null}>
           <BlockPropertyDrawer
             blockId={drawerBlockId}
+            focusKey={drawerKey}
             open
             onOpenChange={(open) => {
               if (open) return
               setDrawerBlockId(null)
+              setDrawerKey(undefined)
               actions.current.propertiesEdited()
             }}
           />

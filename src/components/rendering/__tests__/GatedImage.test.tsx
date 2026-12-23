@@ -55,7 +55,7 @@ describe('GatedImage — local/data srcs always load', () => {
   })
 })
 
-describe('GatedImage — width and resize handle (#4712)', () => {
+describe('GatedImage — width and overlay (#4712)', () => {
   it('draws the <img> at the given width, and at its natural size without one', () => {
     const { rerender } = render(<GatedImage src="/c.png" alt="a cat" width={300} />)
     expect((screen.getByTestId('image-rendered') as HTMLImageElement).style.width).toBe('300px')
@@ -64,27 +64,32 @@ describe('GatedImage — width and resize handle (#4712)', () => {
     expect(screen.getByTestId('image-rendered').getAttribute('style')).toBeNull()
   })
 
-  it('draws the resize handle beside the real <img>', () => {
+  it('draws the overlay beside the real <img>, given what it loads', () => {
     render(
-      <GatedImage src="/c.png" alt="a cat" resizeHandle={<span data-testid="resize-handle" />} />,
+      <GatedImage
+        src="/c.png"
+        alt="a cat"
+        renderOverlay={(src) => <span data-testid="overlay">{src}</span>}
+      />,
     )
     const img = screen.getByTestId('image-rendered')
-    expect(screen.getByTestId('resize-handle').parentElement).toBe(img.parentElement)
+    expect(screen.getByTestId('overlay').parentElement).toBe(img.parentElement)
+    expect(screen.getByTestId('overlay')).toHaveTextContent('/c.png')
   })
 
-  it('puts no resize handle on a withheld or broken image', () => {
-    const handle = <span data-testid="resize-handle" />
+  it('puts no overlay on a withheld or broken image', () => {
+    const overlay = () => <span data-testid="overlay" />
     const { unmount } = render(
-      <GatedImage src="https://images.example.com/cat.png" alt="cat" resizeHandle={handle} />,
+      <GatedImage src="https://images.example.com/cat.png" alt="cat" renderOverlay={overlay} />,
     )
     expect(screen.getByTestId('image-external-blocked')).toBeTruthy()
-    expect(screen.queryByTestId('resize-handle')).toBeNull()
+    expect(screen.queryByTestId('overlay')).toBeNull()
     unmount()
 
-    render(<GatedImage src="/missing.png" alt="cat" resizeHandle={handle} />)
+    render(<GatedImage src="/missing.png" alt="cat" renderOverlay={overlay} />)
     fireEvent.error(screen.getByTestId('image-rendered'))
     expect(screen.getByTestId('image-broken')).toBeTruthy()
-    expect(screen.queryByTestId('resize-handle')).toBeNull()
+    expect(screen.queryByTestId('overlay')).toBeNull()
   })
 })
 

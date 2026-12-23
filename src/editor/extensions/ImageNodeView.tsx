@@ -56,8 +56,6 @@ export function ImageNodeView(props: NodeViewProps): React.ReactElement {
         src={src}
         alt={text}
         width={previewWidth ?? width}
-        // `block` drops the inline baseline gap, so the handle sits on the corner.
-        imgClassName="image-rendered block max-w-full"
         resizeHandle={
           <ImageResizeHandle
             label={t('editor.image.resize', { name: imageLabel(text, src) })}

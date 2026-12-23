@@ -227,6 +227,12 @@ test.describe('Rename and create invalidation @pages @graph @editor', () => {
       content: 'Ref holder',
       spaceId,
     })
+    await ipc(page, 'create_property_def', {
+      spaceId,
+      key: 'renamedref',
+      valueType: 'ref',
+      options: null,
+    })
     await ipc(page, 'set_property', {
       blockId: holder,
       key: 'renamedref',

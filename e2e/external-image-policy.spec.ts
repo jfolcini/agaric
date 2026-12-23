@@ -21,6 +21,8 @@ import {
   chooseSelectOption,
   expect,
   focusBlock,
+  focusBlockById,
+  ipc,
   navigateToView,
   openPage,
   openSettingsTab,
@@ -29,6 +31,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
 
 // A genuinely external host (never resolved — no <img> is mounted for it under
 // the default click policy, so nothing is fetched).
@@ -124,4 +127,74 @@ test.describe('external image policy — Settings › Editor select (#5733) @att
     await expect(block.getByTestId('image-external-domain')).toHaveText(EXTERNAL_HOST)
     await expect(block.getByTestId('image-external-blocked-note')).toBeVisible()
   })
+})
+
+test.describe('a withheld external image is never requested @attachments @settings @editor @pages @canvas', () => {
+  const content = `pic ![a cat](${EXTERNAL_URL}) done`
+
+  for (const policy of ['Ask each time (recommended)', 'Never load']) {
+    test(`${policy}: not by an editor opening or closing on it`, async ({ page }) => {
+      const requested: string[] = []
+      let step = ''
+      await page.route(EXTERNAL_URL, (route) => {
+        requested.push(step)
+        // Not answered: a cached image would hide the next step's request.
+        return route.abort()
+      })
+      await waitForBoot(page)
+      const { ids } = await seedPage(page, 'Withheld', [
+        [0, content],
+        [0, 'next'],
+      ])
+      const canvas = await seedPage(page, 'Picture board', [[0, content]])
+      await ipc(page, 'set_property', {
+        blockId: canvas.pageId,
+        key: 'canvas',
+        value: { value_text: 'true' },
+      })
+      await ipc(page, 'set_property', {
+        blockId: canvas.ids[0],
+        key: 'canvas_rect',
+        value: { value_text: '[0,0,240,120]' },
+      })
+      await setImagePolicy(page, policy)
+      await openPageByTitle(page, 'Withheld')
+      const main = page.locator('main')
+      const withheld = page.getByTestId('image-external-blocked')
+      await expect(withheld).toBeVisible()
+
+      step = 'a block takes focus'
+      await focusBlockById(page, ids[0] as string)
+      await expect(page.getByTestId('block-editor').locator(withheld)).toBeVisible()
+      step = 'the editor moves to the next block'
+      await focusBlockById(page, ids[1] as string)
+      await expect(withheld).toBeVisible()
+      step = 'the block is left'
+      await focusBlockById(page, ids[0] as string)
+      await saveBlock(page)
+      await expect(withheld).toBeVisible()
+
+      step = 'page mode opens'
+      await modeSwitch(page, 'Page').click()
+      await expect(page.locator(PAGE_EDITOR).locator(withheld)).toBeVisible()
+      step = 'page mode closes'
+      await modeSwitch(page, 'Blocks').click()
+      await expect(page.locator(PAGE_EDITOR)).toHaveCount(0)
+      await expect(withheld).toBeVisible()
+
+      step = 'the page is left while a block is edited'
+      await focusBlockById(page, ids[0] as string)
+      await openPageByTitle(page, 'Picture board')
+      const card = main.getByTestId('canvas-card')
+      await expect(card.locator(withheld)).toBeVisible()
+      step = 'a canvas card is edited'
+      await card.dblclick()
+      await expect(card.locator('.ProseMirror').locator(withheld)).toBeVisible()
+      step = 'the canvas is left while a card is edited'
+      await openPageByTitle(page, 'Withheld')
+      await expect(withheld).toBeVisible()
+
+      expect(requested).toEqual([])
+    })
+  }
 })

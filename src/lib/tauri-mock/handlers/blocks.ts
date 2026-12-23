@@ -47,6 +47,7 @@ import {
   renumberSiblings,
   restoreCohort,
   spaceRootGroup,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   taskLineOf,
@@ -1089,7 +1090,7 @@ function writeBatchTypedProperties(
       ...listField({ value_list: value.value_list ?? null }),
     }
     if (!properties.has(id)) properties.set(id, new Map())
-    properties.get(id)?.set(key, { block_id: id, key, ...fields })
+    properties.get(id)?.set(key, { block_id: id, key, ...storedPropertyFields(id, key, fields) })
     const op = pushOp('set_property', { block_id: id, key, ...fields })
     return { device_id: op.device_id, seq: op.seq }
   })

@@ -40,6 +40,7 @@ import {
   assertValidDateValue,
   assertValidListValue,
   assertValidReservedPropertyValue,
+  assertSelectOption,
   assertValidSetPropertyValue,
   definitionSpaceOf,
   isLiveSpace,
@@ -50,6 +51,7 @@ import {
   propertyDefinition,
   rejectNonSpaceHolder,
   returnEmptyPage,
+  storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
   refInclusiveTags,
@@ -65,6 +67,7 @@ import {
   refuseInternalKey,
   renamePropertyKey,
   renamePropertyOption,
+  retypeKey,
   validatePropertyDefShape,
 } from '@/lib/tauri-mock/property-keys'
 import {
@@ -110,6 +113,8 @@ const REMINDERS_TIME_KEY = 'reminders.time'
 /** The two `app_settings` keys `reminders::set_text` writes. */
 const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
 const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
+/** The `app_settings` key `tray::keep_running` reads; `'1'` = on. */
+const KEEP_RUNNING_KEY = 'tray.keep_running'
 
 /**
  * Reserved column-backed property keys and the block-row value channel
@@ -166,7 +171,7 @@ function writePropertyRow(
     value_date: null,
     value_ref: null,
     value_bool: null,
-    ...value,
+    ...storedPropertyFields(blockId, key, value),
   })
   return pushOp('set_property', {
     block_id: blockId,
@@ -368,7 +373,7 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
 /** `series_origin`: the first task of the series `blockId` belongs to. */
 function seriesOrigin(blockId: string): string {
   return (
-    (properties.get(blockId)?.get('repeat-origin')?.['value_ref'] as string | null | undefined) ??
+    (properties.get(blockId)?.get('repeat-origin')?.['value_text'] as string | null | undefined) ??
     blockId
   )
 }
@@ -401,7 +406,7 @@ function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
   return [...blocks.values()].find(
     (b) =>
       (b['id'] as string) > id &&
-      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_ref'] === originId &&
+      properties.get(b['id'] as string)?.get('repeat-origin')?.['value_text'] === originId &&
       (b['deleted_at'] == null || isClosedTaskState(b['todo_state'] as string | null)),
   )
 }
@@ -876,6 +881,7 @@ export const propertiesHandlers = {
     // block's space's definitions apply.
     const defSpace = definitionSpaceOf(blockId)
     assertValidSetPropertyValue(defSpace, key, v.valueText)
+    if (v.valueRef !== null) assertSelectOption(defSpace, key, v.valueRef)
     // `validate_set_property`: one value, or none to clear a reserved column.
     const valueCount = Object.values(v).filter((x) => x !== null).length
     if (valueCount > 1 || (valueCount === 0 && RESERVED_PROPERTY_COLUMN[key] === undefined)) {
@@ -1348,6 +1354,8 @@ export const propertiesHandlers = {
     }
     const op = pushPropertyDefOp(spaceId, key, def, null)
     spacePropertyDefs(spaceId).set(key, def)
+    // The days and block ids the key held as text become dates and refs.
+    retypeKey(spaceId, key, undefined)
     return { ...def, builtin: false, op_refs: [op] }
   },
 
@@ -1754,6 +1762,16 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Mirrors `tray::keep_running` / `set_keep_running` where the icon can be
+  // made; a browser has no tray to fail.
+  get_keep_running: () => appSettings.get(KEEP_RUNNING_KEY) === '1',
+
+  set_keep_running: (args) => {
+    const a = args as { enabled?: unknown }
+    appSettings.set(KEEP_RUNNING_KEY, a.enabled === true ? '1' : '0')
+    return undefined
+  },
+
   // ---------------------------------------------------------------------------
   // Draft autosave
   // ---------------------------------------------------------------------------
@@ -1804,4 +1822,6 @@ export const propertiesHandlers = {
   | 'get_reminder_settings'
   | 'set_reminder_settings'
   | 'set_reminder_text'
+  | 'get_keep_running'
+  | 'set_keep_running'
 >

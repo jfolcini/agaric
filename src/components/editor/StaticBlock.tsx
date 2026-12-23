@@ -15,7 +15,7 @@
  */
 
 import type React from 'react'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmbedContainer } from '@/components/editor/embed/EmbedContainer'
@@ -26,7 +26,9 @@ import { StaticBlockAttachments } from '@/components/editor/StaticBlockAttachmen
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
+import { parse } from '@/editor/markdown-serializer'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import { parseEmbedToken } from '@/lib/embed-token'
 
 export interface StaticBlockProps {
@@ -106,6 +108,10 @@ function StaticBlockInner({
   // Rows already held stay up while the batch refetches: any attachment write
   // anywhere refetches it, and unmounting would flash every image.
   const hasAttachments = attachments.length > 0
+  const inlineImages = useMemo(
+    () => (hasAttachments ? inlineImageIds(parse(content)) : []),
+    [hasAttachments, content],
+  )
 
   // The outer wrapper is a passive container — no role, no
   // tabIndex, no keyboard handler. Inner controls (rich-content link/tag
@@ -190,7 +196,13 @@ function StaticBlockInner({
           </span>
         )}
       </div>
-      {hasAttachments && <StaticBlockAttachments blockId={blockId} attachments={attachments} />}
+      {hasAttachments && (
+        <StaticBlockAttachments
+          blockId={blockId}
+          attachments={attachments}
+          inlineImages={inlineImages}
+        />
+      )}
     </>
   )
 }

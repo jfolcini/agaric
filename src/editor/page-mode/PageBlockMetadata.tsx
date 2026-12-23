@@ -29,6 +29,8 @@ export type PageBlockMetadataProps = Omit<
   'attachmentCount' | 'showAttachments' | 'onToggleAttachments' | 'onEditProp' | 'onEditKey'
 > & {
   attachments: AttachmentRow[]
+  /** The attachments the block's text draws as pictures (`inlineImageIds`). */
+  inlineImages: readonly string[]
   /** The chip editor closed: what it may have written is read again. */
   onEdited: () => void
   /** An attachment was deleted, renamed or replaced: the page's are read again. */
@@ -47,6 +49,7 @@ const asRow = ({ key, value }: { key: string; value: string }): PropertyRow => (
 
 export function PageBlockMetadata({
   attachments,
+  inlineImages,
   onEdited,
   onAttachmentsChanged,
   ...row
@@ -84,7 +87,11 @@ export function PageBlockMetadata({
     <BatchAttachmentsContext.Provider value={batchAttachments}>
       {attachments.length > 0 && (
         <BatchPropertiesContext.Provider value={batchProperties}>
-          <StaticBlockAttachments blockId={blockId} attachments={attachments} />
+          <StaticBlockAttachments
+            blockId={blockId}
+            attachments={attachments}
+            inlineImages={inlineImages}
+          />
         </BatchPropertiesContext.Provider>
       )}
       <BlockMetadataRow

@@ -991,11 +991,12 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navigate',
   'palette.cmdGroupAction': 'Actions',
 
-  // One entry per `NAV_ITEMS` destination (`nav-items.ts`), plus
+  // One entry per `NAV_ITEMS` destination (`nav-items.ts`), plus the Agenda and
   // the Settings › App health tab.
   // Translators: Command palette: navigation commands. "App health" is a Settings tab; "Query view"
   // is the advanced query builder; "…" means a further step follows.
   'palette.cmdGoJournal': 'Open Journal view',
+  'palette.cmdGoAgenda': 'Open Agenda',
   'palette.cmdGoPages': 'Open Pages view',
   'palette.cmdGoTags': 'Open Tags view',
   'palette.cmdGoGraph': 'Open Graph view',

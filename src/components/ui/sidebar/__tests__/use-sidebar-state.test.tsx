@@ -4,14 +4,14 @@
  * Validates:
  *  - Returns the initial state shape exposed by SidebarContext.
  *  - Controlled / uncontrolled `open` handoff via openProp / onOpenChange.
- *  - `setOpen` writes the `sidebar_state` cookie.
+ *  - `setOpen` is remembered on this device and read at the next mount.
  *  - `sidebarWidth` reads / clamps / writes via localStorage.
  *  - `toggleSidebar` flips desktop (`open`) state — mobile path is tested
  *    indirectly via the sidebar component tests.
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SIDEBAR_WIDTH_DEFAULT, useSidebarState } from '@/components/ui/sidebar/use-sidebar-state'
 
@@ -22,13 +22,7 @@ beforeEach(() => {
     configurable: true,
     writable: true,
   })
-  localStorage.removeItem('sidebar_width')
-  // Clear cookies set by previous tests.
-  document.cookie = 'sidebar_state=; path=/; max-age=0'
-})
-
-afterEach(() => {
-  localStorage.removeItem('sidebar_width')
+  localStorage.clear()
 })
 
 describe('useSidebarState', () => {
@@ -46,16 +40,20 @@ describe('useSidebarState', () => {
     expect(result.current.state).toBe('collapsed')
   })
 
-  it('setOpen toggles state and writes cookie (uncontrolled mode)', () => {
-    const { result } = renderHook(() => useSidebarState({ defaultOpen: true }))
-
+  it.each([
+    { defaultOpen: true, chosen: false, state: 'collapsed' },
+    { defaultOpen: false, chosen: true, state: 'expanded' },
+  ])('setOpen($chosen) outlives the mount, over defaultOpen=$defaultOpen', (c) => {
+    const first = renderHook(() => useSidebarState({ defaultOpen: c.defaultOpen }))
     act(() => {
-      result.current.setOpen(false)
+      first.result.current.setOpen(c.chosen)
     })
+    expect(first.result.current.state).toBe(c.state)
+    first.unmount()
 
-    expect(result.current.open).toBe(false)
-    expect(result.current.state).toBe('collapsed')
-    expect(document.cookie).toContain('sidebar_state=false')
+    const next = renderHook(() => useSidebarState({ defaultOpen: c.defaultOpen }))
+    expect(next.result.current.open).toBe(c.chosen)
+    expect(next.result.current.state).toBe(c.state)
   })
 
   it('controlled mode delegates to onOpenChange and does not write internal state', () => {
