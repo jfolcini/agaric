@@ -7,8 +7,10 @@ import {
   focusBlock,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   navigateToView,
   seedBulkPages,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -48,8 +50,13 @@ async function openFromPages(page: Page, title: string): Promise<void> {
   await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
 }
 
-/** Go back to Pages, once the view change has dispatched its IPC (the window title). */
+/**
+ * Go back to Pages, once the view change has dispatched its IPC (the window title).
+ * The backend settles first: it announces a new block only after its rebuild, and
+ * an event that lands on the open list fetches it a second time.
+ */
 async function returnToPages(page: Page): Promise<void> {
+  await settleBackend(page)
   await clearInvokeCalls(page)
   await navigateToView(page, 'Pages')
   await expect(grid(page)).toBeVisible()
@@ -98,7 +105,13 @@ test('returning to Pages after adding a block shows its new count @pages @editor
   await page.keyboard.press('Enter')
   await page.keyboard.type('One more')
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('block-static').getByText('One more')).toBeVisible()
+  const added = page.getByTestId('sortable-block').filter({ hasText: 'One more' })
+  await expect(added.getByTestId('block-static')).toBeVisible()
+  // The text shows before its write is stored, and the backend settles only what is.
+  const blockId = await added.getAttribute('data-block-id')
+  await expect
+    .poll(async () => (await ipc<{ content: string }>(page, 'get_block', { blockId })).content)
+    .toBe('One more')
   await returnToPages(page)
 
   await expect(blockCount(row)).toHaveText('3')
