@@ -125,3 +125,40 @@ test('a sidebar collapsed with Ctrl+B is collapsed at the next launch @settings'
   await waitForBoot(nextLaunch)
   await expect(sidebar(nextLaunch)).toHaveAttribute('data-state', 'collapsed')
 })
+
+test('the sidebar dragged as narrow as it goes still shows the name of every view whole, in every language @settings', async ({
+  page,
+}) => {
+  for (const language of ['en', 'de', 'es', 'fr', 'pt']) {
+    await page.addInitScript((l) => localStorage.setItem('agaric-language', l), language)
+    await page.goto('/')
+    const rail = page.locator('[data-slot="sidebar-rail"]')
+    await expect(rail).toBeVisible()
+    const box = await rail.boundingBox()
+    if (box === null) throw new Error('the sidebar rail has no layout box')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    // Not past the icon rail's width, where a drag folds the sidebar.
+    await page.mouse.move(60, box.y + box.height / 2, { steps: 6 })
+    await page.mouse.up()
+    await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+
+    const names = page.locator(
+      '[data-slot="sidebar-container"] [data-slot="sidebar-menu-button"] > span:first-of-type',
+    )
+    await expect(names).not.toHaveCount(0)
+    const cut = await names.evaluateAll((spans) =>
+      spans
+        .filter((span) => {
+          const button = span.closest('button')
+          if (button === null) throw new Error('a name outside its button')
+          return (
+            span.scrollWidth > span.clientWidth ||
+            span.getBoundingClientRect().right > button.getBoundingClientRect().right
+          )
+        })
+        .map((span) => span.textContent),
+    )
+    expect(cut, language).toEqual([])
+  }
+})

@@ -234,6 +234,8 @@ export function NewPageDialog({
     let cursorBlockId: string | undefined
     let firstBlockId: string | undefined
     if (page.isNew && template) {
+      // The lines belong to the visit that opening the page would only start after them.
+      useUndoStore.getState().beginVisit(page.id)
       try {
         ;[firstBlockId] = await insertTemplateBlocks(template.id, page.id, spaceId, {
           pageTitle: page.title,
