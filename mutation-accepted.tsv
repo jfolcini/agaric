@@ -239,9 +239,12 @@ frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	40	1	shownText(blocks?.get(
 # useTray: a catch that only logs.
 frontend	src/hooks/useTray.ts	BlockStatement	26	1	.catch((err: unknown) => {
 frontend	src/hooks/useTray.ts	BlockStatement	15	1	} catch (err) {
-# useScrolledUp: travel under the slop, none included, has returned above, so the two are never equal.
-frontend	src/hooks/useScrolledUp.ts	EqualityOperator	18	1	if (userActed || top < prev) setUp(top < prev)
-frontend	src/hooks/useScrolledUp.ts	EqualityOperator	36	1	if (userActed || top < prev) setUp(top < prev)
+# useScrolledUp: travel under the slop, none included, has no direction, so the two are never equal.
+frontend	src/hooks/useScrolledUp.ts	EqualityOperator	24	1	listener(el, turned ? (top < prev ? 'up' : 'down') : null, userActed)
+# useScrolledUp: a right click scrolls nothing, and what does scroll after it is heard itself.
+frontend	src/hooks/useScrolledUp.ts	EqualityOperator	47	1	else userActed = !(e instanceof MouseEvent && e.button > 2)
+# useScrolledUp: the one caller passes one ref for its life.
+frontend	src/hooks/useScrolledUp.ts	ArrayDeclaration	1	1	[row],
 # useScrolledUp: `passive` only promises the browser that the listener never cancels, which it does not.
 frontend	src/hooks/useScrolledUp.ts	BooleanLiteral	73	1	document.addEventListener('scroll', onScroll, { capture: true, passive: true })
 frontend	src/hooks/useScrolledUp.ts	BooleanLiteral	68	1	document.addEventListener(type, onInput, { capture: true, passive: true })

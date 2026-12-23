@@ -8,7 +8,7 @@
  */
 
 import type { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   blockId,
@@ -223,14 +223,9 @@ describe('dropTarget', () => {
 })
 
 describe('a drag', () => {
-  it('that holds still drops where the pointer is once a peer has added a block above', async () => {
-    const ed = build([
-      [A, 0, 'a'],
-      [B, 0, 'b'],
-      [C, 0, 'c'],
-    ])
+  /** Rows of 32 px, a block `tall` of 320, in what is else 1000 px high; `at` fires a pointer event. */
+  function overBoxes(ed: Editor) {
     const { view } = ed
-    // Rows of 32 px, the peer's of 320.
     const boxes = () => {
       let bottom = 0
       return [...view.dom.children].map((_, index) => {
@@ -246,14 +241,29 @@ describe('a drag', () => {
     })
     vi.spyOn(view, 'posAtCoords').mockImplementation(({ top }) => {
       const index = boxes().findIndex((box) => top < box.bottom)
-      return { pos: startOf(ed.state.doc, index) + 1, inside: -1 }
+      return index < 0 ? null : { pos: startOf(ed.state.doc, index) + 1, inside: -1 }
     })
-    const at = (type: string, target: EventTarget, clientY: number) =>
+    return (type: string, target: EventTarget, clientY: number) =>
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 10, clientY }))
+  }
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  const ROWS: Row[] = [
+    [A, 0, 'a'],
+    [B, 0, 'b'],
+    [C, 0, 'c'],
+  ]
+  const pressFirst = async (ed: Editor, at: ReturnType<typeof overBoxes>) => {
+    at('pointermove', ed.view.dom.children[0] as Element, 10)
+    await frame()
+    at('pointerdown', ed.view.dom.parentElement?.querySelector('[data-page-grip]') as Element, 10)
+  }
 
-    at('pointermove', view.dom.children[0] as Element, 10)
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    at('pointerdown', view.dom.parentElement?.querySelector('[data-page-grip]') as Element, 10)
+  it('that holds still drops where the pointer is once a peer has added a block above', async () => {
+    const ed = build(ROWS)
+    const { view } = ed
+    const at = overBoxes(ed)
+
+    await pressFirst(ed, at)
     // Over the lower half of the third row.
     at('pointermove', window, 85)
     const tall = ed.state.doc
@@ -263,5 +273,23 @@ describe('a drag', () => {
     at('pointerup', window, 85)
 
     expect(rowsOf(ed.state.doc).map(([, , text]) => text)).toEqual(['a', 'tall', 'b', 'c'])
+  })
+
+  it('held near the bottom edge scrolls the page down, and near the top back up', async () => {
+    const ed = build(ROWS)
+    const scroller = ed.view.dom.parentElement as HTMLElement
+    scroller.style.overflowY = 'auto'
+    document.body.append(scroller)
+    onTestFinished(() => {
+      scroller.remove()
+    })
+    const at = overBoxes(ed)
+
+    await pressFirst(ed, at)
+    at('pointermove', window, 990)
+    await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(20))
+    at('pointermove', window, 10)
+    await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(20))
+    at('pointerup', window, 10)
   })
 })

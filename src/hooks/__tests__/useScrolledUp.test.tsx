@@ -1,6 +1,6 @@
 /** The direction the view was last scrolled in, for a bar that slides away. */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -130,6 +130,9 @@ describe('useScrollPast', () => {
     expect(direction()).toBe('top')
     wheelTo('main', 45)
     expect(direction()).toBe('down')
+    // Jitter under the slop has no direction.
+    wheelTo('main', 47)
+    expect(direction()).toBe('down')
     wheelTo('main', 400)
     wheelTo('main', 392)
     expect(direction()).toBe('up')
@@ -154,8 +157,10 @@ describe('useScrollPast', () => {
   })
 
   it.each([
-    ['PageDown', 'down'],
-    [' ', 'down'],
+    ...['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].map((key) => [
+      key,
+      'down',
+    ]),
     // Enter in Find in page goes to a match.
     ['Enter', 'up'],
   ])('after the key %j a scroll down reads as %s', (key, expected) => {
@@ -171,5 +176,21 @@ describe('useScrollPast', () => {
     fireEvent.pointerDown(document.body, { button })
     scrollTo('main', 300)
     expect(direction()).toBe(expected)
+  })
+
+  // The row draws nothing in Settings, and the hook goes on listening.
+  it('is past a row that is not drawn at the first scroll', () => {
+    cleanup()
+    function NoRow() {
+      return (
+        <>
+          <output>{useScrollPast({ current: null })}</output>
+          <div id="main-content" data-testid="main" />
+        </>
+      )
+    }
+    render(<NoRow />)
+    wheelTo('main', 45)
+    expect(direction()).toBe('down')
   })
 })

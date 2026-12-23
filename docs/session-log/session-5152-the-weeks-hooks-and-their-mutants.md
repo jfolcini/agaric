@@ -16,6 +16,7 @@ The scratch config skips log texts, `cn` class names, `t()` keys and empty depen
 - **Answers that come late.** A day whose read fails after it was left would mark the day shown as unread.
 - **Tests that could not fail.** The null-block test of `useDraftAutosave` asserted before the deletion it forbids could have run.
 - **An open canvas card.** Leaving the canvas saved its text either way, but nothing checked that the leave is one undo step.
+- **Page mode's edge scroll.** No test dragged a block to the edge of the page, in any lane: the Playwright spec turns motion off.
 - **A drag over a scrolling week.** Nothing scrolled an inner list under a still pointer, which `useDropDay` hears only because its listener captures.
 - **Listeners left behind.** A new test helper, `listenersLeftBy`, says which ones a hook does not take off again.
 
