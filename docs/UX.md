@@ -308,7 +308,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.
   A list that is the view's content takes the card; a list nested inside another panel (the journal day's Due / Scheduled panels) keeps the rows without one.
   A virtualized list estimates the row it renders and passes no `gap`.
-- **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a page's tag or alias, a value of a list. Its × is a 24 px target.
+- **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a tag of a page or block, a page's alias, a value of a list. Its × is a 24 px target.
   With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
 - **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
 - **AddFilterMenu** (`src/components/filters/`) — the one *Add filter*: the button and its menu, a popover or a phone's bottom sheet.

@@ -277,13 +277,18 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
       }
       const top = async (locator: Locator): Promise<number> =>
         (await locator.boundingBox())?.y ?? Number.NaN
+      // Polled: both still move while the app takes in a new width.
+      const expectClear = (content: Locator) =>
+        expect
+          .poll(async () => (await top(content)) - (await barBottom()))
+          .toBeGreaterThanOrEqual(0)
 
       await seedPage(page, 'Room page', TEXTS)
       await openPage(page, 'Room page')
       // Navigation goes through the sidebar, which collapses below `md`.
       await page.setViewportSize({ width, height: 800 })
       await clickRow(page, 'bravo two')
-      expect(await barBottom()).toBeLessThanOrEqual(await top(rows(page).first()))
+      await expectClear(rows(page).first())
 
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
@@ -303,9 +308,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
         viewport.scrollTop = 0
       })
       await expect(toolbar(page)).toBeVisible()
-      expect(await barBottom()).toBeLessThanOrEqual(
-        await top(page.locator('section[id^="journal-"]').first()),
-      )
+      await expectClear(page.locator('section[id^="journal-"]').first())
     })
   }
 

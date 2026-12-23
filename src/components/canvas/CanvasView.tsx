@@ -9,8 +9,6 @@
 import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
 import {
-  lazy,
-  Suspense,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -42,6 +40,7 @@ import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { type OpenEditorRef, useCardEditor } from '@/components/canvas/useCardEditor'
 import { EmptyState } from '@/components/common/EmptyState'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
+import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Alert } from '@/components/ui/alert'
@@ -57,12 +56,6 @@ import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
 import { usePageBlockStore } from '@/stores/page-blocks'
-
-const EmojiPickerDialog = lazy(() =>
-  import('@/components/EmojiPicker/EmojiPickerDialog').then((m) => ({
-    default: m.EmojiPickerDialog,
-  })),
-)
 
 export interface CanvasViewProps {
   pageId: string
@@ -307,13 +300,11 @@ function CanvasSurface({
         />
       )}
       {pickingEmoji && (
-        <Suspense fallback={null}>
-          <EmojiPickerDialog
-            open
-            onOpenChange={setPickingEmoji}
-            onSelect={insertEmojiIntoActiveEditor}
-          />
-        </Suspense>
+        <EmojiPickerDialog
+          open
+          onOpenChange={setPickingEmoji}
+          onSelect={insertEmojiIntoActiveEditor}
+        />
       )}
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

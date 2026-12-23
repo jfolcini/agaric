@@ -468,6 +468,7 @@ const argBlockId = (args: Record<string, unknown>): string =>
 const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
   // The page's reference counts, read with the tree.
   count_backlinks_in_page: () => ({}),
+  list_block_tags_in_page: () => [],
   load_page_subtree: () => Promise.reject(new Error('test: load suppressed')),
   list_all_pages_in_space: () => [],
   list_all_tags_in_space: () => [],

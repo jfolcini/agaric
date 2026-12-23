@@ -76,6 +76,7 @@ function renderHighlightRow() {
           { key: 'pdf_page', value: '12' },
           { key: 'pdf_boxes', value: '[[1,2,3,4]]' },
         ]}
+        tagIds={[]}
         filteredProperties={[]}
         attachmentCount={0}
         showAttachments={false}
@@ -182,6 +183,7 @@ describe('PdfSourceChip (#6629)', () => {
       <BlockMetadataRow
         blockId="PLAIN"
         properties={[{ key: 'pdf_page', value: '12' }]}
+        tagIds={[]}
         filteredProperties={[]}
         attachmentCount={0}
         showAttachments={false}
