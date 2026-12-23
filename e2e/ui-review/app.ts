@@ -117,11 +117,18 @@ export async function dismiss(page: Page, layout: Layout, presses = 2): Promise<
     '[data-slot$="-overlay"][data-state="open"], [data-radix-popper-content-wrapper], [role="presentation"].inset-0',
   )
   for (let i = 0; i < presses; i++) {
+    const open = await layers.count()
     if (layout === 'desktop') {
       await page.keyboard.press('Escape')
+      // A layer that is still closing takes the next press too.
+      if (open > 0) {
+        await expect
+          .poll(() => layers.count(), { timeout: 1_500 })
+          .toBeLessThan(open)
+          .catch((err: unknown) => console.warn(`ui-review: dismiss: ${String(err)}`))
+      }
       continue
     }
-    const open = await layers.count()
     if (open === 0) return
     // A tap while the layer still slides in can miss: up to three.
     const closed = expect(async () => {

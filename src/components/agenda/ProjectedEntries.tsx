@@ -152,7 +152,7 @@ function ProjectedEntryRowInner({
       className={cn(
         // Override ListItem's `gap-3 rounded-lg px-3 py-2 hover:bg-accent/50` chrome
         // with the muted dashed-border "projected" shape via tailwind-merge.
-        'gap-2 rounded-md border border-dashed border-muted-foreground/20 bg-muted/30 pr-2 pl-[calc(var(--block-task-shift)-1px)] py-1.5 text-block-sm text-muted-foreground cursor-pointer hover:bg-muted/50 active:bg-muted/70',
+        'gap-2 rounded-md border border-dashed border-muted-foreground/20 bg-muted/30 pr-2 pl-[calc(var(--block-task-shift)-1px)] py-1.5 text-muted-foreground cursor-pointer hover:bg-muted/50 active:bg-muted/70',
         isFocused && 'list-cursor',
       )}
       onClick={navigate}
@@ -164,7 +164,7 @@ function ProjectedEntryRowInner({
     >
       {/* `truncate` would clip the chips' touch area (`tag-chip-row`) to the
           line; clipped sideways only, the text still ends in an ellipsis. */}
-      <span className="tag-chip-row min-w-0 flex-1 overflow-x-clip text-ellipsis whitespace-nowrap bidi-plaintext">
+      <span className="tag-chip-row text-block-sm min-w-0 flex-1 overflow-x-clip text-ellipsis whitespace-nowrap bidi-plaintext">
         {entry.block.content ? (
           <ProjectedEntryContent
             content={entry.block.content}
