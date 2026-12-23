@@ -1,14 +1,12 @@
 /**
- * GeneralTab — language, the startup view, week start, journal date format,
- * the journal stream's display switches, the space's journal template, the way
- * into the Templates view, and the desktop-only launch-on-login and
- * keep-running rows.
+ * GeneralTab — language, what Agaric opens on (the view, the space), the
+ * desktop-only launch-on-login and keep-running rows, then the journal: week
+ * start, date format, the stream's switches, the space's template.
  *
  * Each preference goes through its shared localStorage-backed hook; those two
  * rows own their state + IPC.
  */
 
-import { LayoutTemplate } from 'lucide-react'
 import type React from 'react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,8 +14,9 @@ import { useTranslation } from 'react-i18next'
 import { AutostartRow } from '@/components/settings/AutostartRow'
 import { JournalTemplateRow } from '@/components/settings/JournalTemplateRow'
 import { KeepRunningRow } from '@/components/settings/KeepRunningRow'
-import { Button } from '@/components/ui/button'
+import { OpenOnLaunchRow } from '@/components/settings/OpenOnLaunchRow'
 import { Card, CardContent } from '@/components/ui/card'
+import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
   SelectContent,
@@ -41,7 +40,6 @@ import {
   SUPPORTED_LOCALES,
 } from '@/lib/i18n/locales'
 import { PREFERENCES, STARTUP_VIEWS, type StartupView, usePreference } from '@/lib/preferences'
-import { useNavigationStore } from '@/stores/navigation'
 
 // Each journal date-format preset maps to an i18n label key.
 const JOURNAL_DATE_FORMAT_LABELS: Record<JournalDateFormat, string> = {
@@ -66,7 +64,6 @@ const SELECT_TRIGGER_WIDTH = 'sm:w-48'
 
 export function GeneralTab(): React.ReactElement {
   const { t } = useTranslation()
-  const setView = useNavigationStore((s) => s.setView)
   // The UI language. `system` follows the device; the other values
   // pin a locale.
   const { language, setLanguage } = useLanguage()
@@ -165,6 +162,16 @@ export function GeneralTab(): React.ReactElement {
           </Select>
         </SettingRow>
 
+        <OpenOnLaunchRow />
+
+        <AutostartRow />
+
+        <KeepRunningRow />
+
+        <SectionHeading level={2} size="sub">
+          {t('settings.journalHeading')}
+        </SectionHeading>
+
         <SettingRow label={t('settings.weekStartLabel')} controlId="week-start-select">
           <Select value={String(weekStartsOn)} onValueChange={handleWeekStartChange}>
             <SelectTrigger id="week-start-select" className={SELECT_TRIGGER_WIDTH}>
@@ -217,18 +224,6 @@ export function GeneralTab(): React.ReactElement {
         />
 
         <JournalTemplateRow />
-
-        {/* #7155 R21 — the Templates view left the sidebar; this row is its way in. */}
-        <SettingRow label={t('settings.templatesLabel')}>
-          <Button variant="outline" onClick={() => setView('templates')}>
-            <LayoutTemplate />
-            {t('settings.templatesOpen')}
-          </Button>
-        </SettingRow>
-
-        <AutostartRow />
-
-        <KeepRunningRow />
       </CardContent>
     </Card>
   )

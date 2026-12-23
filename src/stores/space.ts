@@ -12,7 +12,7 @@
 import { create } from 'zustand'
 import { persist, subscribeWithSelector } from 'zustand/middleware'
 
-import { unwrap } from '@/lib/app-error'
+import { BootFailure, unwrap } from '@/lib/app-error'
 import type { SpaceRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
@@ -52,7 +52,7 @@ async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
       // A start that failed never registers its state. A phone keeps the
       // window up with the reason, which this command answers from the start.
       const failure = unwrap(await commands.getBootFailure())
-      if (failure !== null) throw new Error(failure, { cause: err })
+      if (failure !== null) throw new BootFailure(failure, { cause: err })
       await new Promise((resolve) => setTimeout(resolve, BACKEND_START_RETRY_MS))
     }
   }

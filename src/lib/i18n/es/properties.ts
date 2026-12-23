@@ -260,6 +260,7 @@ export const properties: Record<string, string> = {
   'propertiesView.copyAction': 'Copiar a otro espacio…',
   'propertiesView.deleteAction': 'Eliminar propiedad',
   'propertiesView.builtIn': 'Predefinida',
+  'propertiesView.builtInHeading': 'Propiedades predefinidas',
   'propertiesView.definitionsIn': 'Definiciones en',
   'propertiesView.builtinDescription.todoState':
     'El estado de la tarea: TODO, DOING, DONE o CANCELLED. Un bloque con estado es una tarea, que la Agenda muestra.',

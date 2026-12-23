@@ -33,8 +33,8 @@
  * shouldn't pester the user — but they are NO LONGER swallowed: every
  * outcome (checking / up-to-date / available / error) is recorded in a
  * persisted status the Settings → Help card reads via `useUpdateStatus`,
- * so a silent boot failure now leaves a visible "Last check failed"
- * trace. The manual path additionally surfaces failures as a toast.
+ * so a silent boot failure leaves a visible line. The manual path
+ * additionally surfaces failures as a toast.
  */
 
 // Hoist `@tauri-apps/plugin-process` (used in performInstall) to the top
@@ -168,7 +168,7 @@ export function useUpdateStatus(): UpdateStatusValue {
  * browser/dev session without the Tauri runtime returns `undefined` rather
  * than throwing into the check flow.
  */
-async function resolveCurrentVersion(): Promise<string | undefined> {
+export async function resolveCurrentVersion(): Promise<string | undefined> {
   try {
     const { getVersion } = await import('@tauri-apps/api/app')
     return await getVersion()
@@ -335,12 +335,9 @@ async function runUpdateCheckInner(silentOnNoUpdate: boolean): Promise<void> {
   } catch (err) {
     // Capture the failure on the status card instead of swallowing it — a
     // silent boot-time failure is exactly what left users with no signal.
-    const message =
-      err instanceof Error ? formatErrorForDisplay(err) : i18n.t('help.updateInstallFailedToast')
     setUpdateStatus({
       ...currentStatus,
       status: 'error',
-      error: message,
       lastCheckedAt: new Date().toISOString(),
     })
     if (silentOnNoUpdate) {
@@ -349,7 +346,7 @@ async function runUpdateCheckInner(silentOnNoUpdate: boolean): Promise<void> {
       else logger.warn('updater', 'Update check failed (silent boot path)', undefined, err)
     } else {
       logger.error('updater', 'Update check failed (manual path)', undefined, err)
-      notify.error(message)
+      notify.error(i18n.t('help.updateCheckFailedLabel'))
     }
     return
   }

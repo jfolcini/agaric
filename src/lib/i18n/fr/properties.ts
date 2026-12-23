@@ -263,6 +263,7 @@ export const properties: Record<string, string> = {
   'propertiesView.copyAction': 'Copier dans un autre espace…',
   'propertiesView.deleteAction': 'Supprimer la propriété',
   'propertiesView.builtIn': 'Intégrée',
+  'propertiesView.builtInHeading': 'Propriétés intégrées',
   'propertiesView.definitionsIn': 'Définitions dans',
   'propertiesView.builtinDescription.todoState':
     'L’état de la tâche : TODO, DOING, DONE ou CANCELLED. Un bloc qui en a un est une tâche, que l’Agenda liste.',

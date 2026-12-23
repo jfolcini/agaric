@@ -541,6 +541,8 @@ test.describe('Property definitions view @editor', () => {
     await page.getByRole('tab', { name: 'Properties' }).click()
 
     const settingsPanel = page.locator('[data-testid="settings-panel-properties"]')
+    await expect(settingsPanel.getByTestId('builtin-lock-priority')).toHaveCount(0)
+    await settingsPanel.getByRole('button', { name: 'Built-in properties' }).click()
     for (const key of ['priority', 'todo_state', 'repeat']) {
       await expect(settingsPanel.getByTestId(`builtin-lock-${key}`)).toBeVisible()
       // `has` resolves inside each row, so it is rooted at the page.

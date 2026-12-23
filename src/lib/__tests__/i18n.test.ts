@@ -325,7 +325,7 @@ describe('interpolation', () => {
 
   it('interpolates {{error}} in pageBrowser.createFailed', () => {
     const result = i18n.t('pageBrowser.createFailed', { error: 'duplicate name' })
-    expect(result).toBe('Failed to create page: duplicate name')
+    expect(result).toBe("Couldn't create the page: duplicate name")
   })
 
   it('interpolates {{alias}} in pageHeader.removeAlias', () => {

@@ -683,8 +683,9 @@ export const pages: Record<string, string> = {
   // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
   // the create errors and "Loading spaces…" appear in the New page dialog. {{error}} = a raw
   // technical error message.
-  'pageBrowser.loadFailed': 'Failed to load pages',
-  'pageBrowser.createFailed': 'Failed to create page: {{error}}',
+  'pageBrowser.loadFailed': "Couldn't load your pages",
+  'pageBrowser.createFailed': "Couldn't create the page: {{error}}",
+  'pageBrowser.createBusy': "Couldn't create the page. Agaric is busy; try again in a moment.",
   'pageBrowser.duplicateName': 'A page with that name already exists.',
   'pageBrowser.deleteFailed': 'Failed to delete page: {{error}}',
   'pageBrowser.spaceNotReady': 'Loading spaces\u2026 try again in a moment',

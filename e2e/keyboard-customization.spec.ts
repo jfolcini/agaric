@@ -78,7 +78,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await expect(sidebar).not.toHaveAttribute('data-state', initialState ?? '')
   })
 
-  test('recording a binding already in use shows the inline conflict', async ({ page }) => {
+  test('a binding already in use says so before it is saved, and after', async ({ page }) => {
     await openKeyboardSettings(page)
     // "Create new page" (default Ctrl+N) and "Find in current page" (Ctrl+F)
     // are both wildcard, same-category bindings (catalog.ts:487-491,541-545)
@@ -88,13 +88,35 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
 
     await createRow.getByRole('button', { name: 'Edit shortcut for Create new page' }).click()
     await createRow.getByPlaceholder('Type new key binding...').fill('Ctrl + F')
+    await expect(createRow.getByText('Conflicts with: Find in current page')).toBeVisible()
     await createRow.getByRole('button', { name: 'Save', exact: true }).click()
 
+    await expect(createRow.getByText('Customized')).toBeVisible()
     await expect(createRow.getByText('Conflicts with: Find in current page')).toBeVisible()
 
     // The conflict is symmetric — the other row surfaces it too.
     const findRow = shortcutRow(page, 'Find in current page')
     await expect(findRow.getByText('Conflicts with: Create new page')).toBeVisible()
+  })
+
+  test('the search field finds a shortcut by its action and by its keys', async ({ page }) => {
+    await openKeyboardSettings(page)
+    const search = page.getByRole('textbox', { name: 'Filter shortcuts' })
+    const rows = page.getByTestId('keyboard-settings-tab').getByRole('button', {
+      name: /^Edit shortcut for /,
+    })
+
+    await search.fill('toggle sidebar')
+    await expect(rows).toHaveCount(1)
+    await expect(shortcutRow(page, 'Toggle sidebar')).toBeVisible()
+
+    await search.fill('ctrl + b')
+    await expect(shortcutRow(page, 'Toggle sidebar')).toBeVisible()
+    await expect(shortcutRow(page, 'Create new page')).toHaveCount(0)
+
+    await search.fill('no such shortcut')
+    await expect(rows).toHaveCount(0)
+    await expect(page.getByText('No shortcuts match your filter')).toBeVisible()
   })
 
   test('reset restores the default binding and it works again', async ({ page }) => {

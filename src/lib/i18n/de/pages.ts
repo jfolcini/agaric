@@ -390,8 +390,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.loadMore': 'Mehr laden',
   'pageBrowser.deleteSuccess': 'Seite gelöscht',
   'pageBrowser.deleteButton': 'Seite löschen',
-  'pageBrowser.loadFailed': 'Seiten konnten nicht geladen werden',
-  'pageBrowser.createFailed': 'Seite konnte nicht erstellt werden: {{error}}',
+  'pageBrowser.loadFailed': 'Deine Seiten konnten nicht geladen werden',
+  'pageBrowser.createFailed': 'Die Seite konnte nicht erstellt werden: {{error}}',
+  'pageBrowser.createBusy':
+    'Die Seite konnte nicht erstellt werden. Agaric ist gerade beschäftigt; versuche es gleich noch einmal.',
   'pageBrowser.duplicateName': 'Es gibt bereits eine Seite mit diesem Namen.',
   'pageBrowser.deleteFailed': 'Seite konnte nicht gelöscht werden: {{error}}',
   'pageBrowser.spaceNotReady': 'Bereiche werden geladen… versuche es gleich noch einmal',

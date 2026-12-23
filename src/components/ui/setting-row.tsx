@@ -7,15 +7,18 @@
  * description gets `settingDescriptionId(controlId)`; the caller puts
  * `aria-describedby={settingDescriptionId(controlId)}` on the control, because
  * only it knows which element inside `children` is the control.
+ *
+ * The description is one sentence; what more there is to know is `info`, behind an ⓘ.
  */
 
 import type * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { InfoPopover } from '@/components/ui/info-popover'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
-export interface SettingRowProps {
-  label: React.ReactNode
+interface SettingRowBaseProps {
   description?: React.ReactNode
   /** Id of the row's control; wires the label to it and ids the description. */
   controlId?: string
@@ -25,6 +28,13 @@ export interface SettingRowProps {
   className?: string
 }
 
+export type SettingRowProps = SettingRowBaseProps &
+  (
+    | { label: React.ReactNode; info?: undefined }
+    // The ⓘ is named after the label.
+    | { label: string; info: string | undefined }
+  )
+
 export function settingDescriptionId(controlId: string): string {
   return `${controlId}-description`
 }
@@ -32,11 +42,13 @@ export function settingDescriptionId(controlId: string): string {
 export function SettingRow({
   label,
   description,
+  info,
   controlId,
   children,
   stacked = false,
   className,
 }: SettingRowProps): React.ReactElement {
+  const { t } = useTranslation()
   return (
     <div
       data-slot="setting-row"
@@ -53,13 +65,22 @@ export function SettingRow({
       )}
     >
       <div className={cn('min-w-0 flex-1 space-y-1', !stacked && 'sm:basis-48')}>
-        {controlId ? (
-          <Label htmlFor={controlId} muted={false} className="block">
-            {label}
-          </Label>
-        ) : (
-          <p className="text-sm font-medium">{label}</p>
-        )}
+        <div className="flex items-center gap-1.5">
+          {controlId ? (
+            <Label htmlFor={controlId} muted={false} className="block">
+              {label}
+            </Label>
+          ) : (
+            <p className="text-sm font-medium">{label}</p>
+          )}
+          {info !== undefined && (
+            <InfoPopover
+              variant="icon"
+              ariaLabel={t('settings.moreAbout', { setting: label })}
+              content={info}
+            />
+          )}
+        </div>
         {description ? (
           <p
             id={controlId ? settingDescriptionId(controlId) : undefined}

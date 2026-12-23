@@ -66,7 +66,8 @@ export const errors: Record<string, string> = {
   'error.pasteBlocksFailed': 'No se han podido pegar los bloques',
   'error.settingsSaveFailed':
     'No se han podido guardar tus cambios en este dispositivo — puede que el almacenamiento local esté lleno',
-  'error.internal': 'Algo ha salido mal (err: {{id}})',
+  'error.internal': 'Algo ha salido mal.',
+  'error.copyDetails': 'Copiar detalles',
   'errorCode.invalidGlob': 'Ese patrón de nombre de página no es válido.',
   'errorCode.invalidRegex': 'Esa expresión regular no es válida.',
   'errorCode.invalidDateFilter':
