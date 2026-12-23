@@ -1,15 +1,16 @@
 /**
  * DayPicture — the look's picture of a journal day, behind the Day view: at the
- * pane's top right corner beside the notes, fading out behind the head of the tasks
+ * pane's right edge from the day's heading down, beside the notes, fading out behind the head of the tasks
  * column where that stands there, and small behind the day's first row on a phone,
  * where it scrolls away with it. Decoration: no clicks, not read aloud, not printed.
  */
 
 import type React from 'react'
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
+import { useViewHeaderOutlet } from '@/components/layout/ViewHeaderOutlet'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -50,10 +51,6 @@ function paint(draw: DrawDay, date: string, dark: boolean, place: Place): HTMLCa
   return canvas
 }
 
-// Read again after each commit, so it is found when it mounts with the day.
-const findPane = () => document.querySelector<HTMLElement>('[data-slot="sidebar-inset"]')
-const noSubscription = () => () => {}
-
 export function DayPicture({
   date,
   previewsTemplate,
@@ -75,12 +72,12 @@ export function DayPicture({
   else if (tasksBeside) place = 'tasks'
   else if (besideNotes) place = 'notes'
 
-  // The pane itself, over the bars and the scroller: beside the notes the picture
-  // starts above both and stays as the notes scroll.
-  const pane = useSyncExternalStore(noSubscription, findPane)
+  // The day's heading stands under the tabs and the recent pages and does not scroll:
+  // the picture starts with it.
+  const outlet = useViewHeaderOutlet()
 
   const boxRef = useRef<HTMLDivElement>(null)
-  const inPlace = place === 'phone' || pane != null
+  const inPlace = place === 'phone' || outlet != null
   useLayoutEffect(() => {
     const box = boxRef.current
     if (!inPlace || box == null || draw == null || place == null) return
@@ -103,8 +100,8 @@ export function DayPicture({
     return scheduleIdle(() => show(paint(draw, date, isDark, place)))
   }, [inPlace, draw, look, date, isDark, place])
 
-  // The fade follows the head of the tasks column, which moves with the bars above
-  // the notes. It is stuck where it starts, so a scroll does not move it.
+  // The fade follows the head of the tasks column, which stands lower under a taller
+  // heading. It is stuck where it starts, so a scroll does not move it.
   useLayoutEffect(() => {
     const box = boxRef.current
     const head = document.querySelector('[data-testid="day-tasks"]')
@@ -130,5 +127,5 @@ export function DayPicture({
       className="pointer-events-none absolute -z-1 animate-in fade-in-0 duration-slow print:hidden"
     />
   )
-  return place === 'phone' || pane == null ? box : createPortal(box, pane)
+  return place === 'phone' || outlet == null ? box : createPortal(box, outlet)
 }

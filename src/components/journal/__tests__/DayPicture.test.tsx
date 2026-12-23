@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { DayPicture } from '@/components/journal/DayPicture'
+import {
+  ViewHeaderOutletProvider,
+  ViewHeaderOutletSlot,
+} from '@/components/layout/ViewHeaderOutlet'
 import { __resetThemeStoreForTests } from '@/hooks/useTheme'
 import { drawSporePrint } from '@/lib/spore-print'
 
@@ -24,12 +28,17 @@ vi.mock('@/lib/spore-print', () => ({ drawSporePrint: vi.fn() }))
 const drawn = vi.mocked(drawSporePrint)
 const box = () => document.querySelector<HTMLElement>('[data-day-picture]')
 
-let pane: HTMLElement
+const outlet = () => document.querySelector('[data-testid="view-header-outlet"]')
+
+const inApp = (props: React.ComponentProps<typeof DayPicture>) => (
+  <ViewHeaderOutletProvider>
+    <ViewHeaderOutletSlot />
+    <DayPicture key={props.date} {...props} />
+  </ViewHeaderOutletProvider>
+)
 
 function show(date: string, props: Partial<React.ComponentProps<typeof DayPicture>> = {}) {
-  const view = render(
-    <DayPicture key={date} date={date} previewsTemplate={false} tasksBeside={false} {...props} />,
-  )
+  const view = render(inApp({ date, previewsTemplate: false, tasksBeside: false, ...props }))
   act(() => {
     vi.runAllTimers()
   })
@@ -47,25 +56,22 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     scale: vi.fn(),
   } as unknown as CanvasRenderingContext2D as never)
-  pane = document.createElement('main')
-  document.body.append(pane)
-  pane.dataset['slot'] = 'sidebar-inset'
 })
 
 afterEach(() => {
-  pane.remove()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
 describe('DayPicture (#7594)', () => {
-  it('stands in the pane beside the notes, drawn at two pixels to one after they paint', async () => {
-    render(<DayPicture date="2026-11-01" previewsTemplate={false} tasksBeside={false} />)
+  it('hangs from the day’s heading beside the notes, drawn at two pixels to one after they paint', async () => {
+    render(inApp({ date: '2026-11-01', previewsTemplate: false, tasksBeside: false }))
     expect(drawn).not.toHaveBeenCalled()
     act(() => {
       vi.runAllTimers()
     })
-    expect(box()?.parentElement).toBe(pane)
+    expect(outlet()).not.toBeNull()
+    expect(box()?.parentElement).toBe(outlet())
     expect(box()).toHaveAttribute('data-day-picture', 'notes')
     expect(box()).toHaveAttribute('aria-hidden', 'true')
     const canvas = box()?.querySelector('canvas')
@@ -73,7 +79,7 @@ describe('DayPicture (#7594)', () => {
     expect(drawn).toHaveBeenCalledTimes(1)
     expect(drawn.mock.calls[0]?.[1]).toMatchObject({ date: '2026-11-01', dark: false })
     vi.useRealTimers()
-    expect(await axe(pane)).toHaveNoViolations()
+    expect(await axe(document.body)).toHaveNoViolations()
   })
 
   it('needs 140 px free beside the notes', () => {

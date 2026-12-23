@@ -7,7 +7,7 @@
 
 import { devices, type Page } from '@playwright/test'
 
-import { expect, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
 
 // A Monday.
 const NOW = new Date('2026-11-23T10:00:00')
@@ -152,7 +152,7 @@ test.describe('the day’s picture @journal @settings', () => {
       ),
     ).toBeNull()
 
-    // At full strength, too strong for text, from right under the top bar.
+    // At full strength, too strong for text, from the day's heading down.
     const top = { ...print, height: 60 }
     expect(await leastContrast(page, top, { hideText: false })).toBeLessThan(4.5)
 
@@ -189,13 +189,32 @@ test.describe('the day’s picture @journal @settings', () => {
     }
     const top = (await boxOf(page, '[data-testid="day-tasks"]')).y
     expect(await offset()).toBe(0)
-    // A bar above the notes moves the column down.
+    // A taller heading moves the column down.
     await page.evaluate(() => {
-      const bar = document.createElement('div')
-      bar.style.cssText = 'height: 40px; flex: none'
-      document.querySelector('[data-slot="sidebar-inset"] > header')?.after(bar)
+      const more = document.createElement('div')
+      more.style.height = '40px'
+      document.querySelector('[data-testid="view-header-outlet"]')?.append(more)
     })
     await expect.poll(async () => (await boxOf(page, '[data-testid="day-tasks"]')).y).toBe(top + 40)
     await expect.poll(offset).toBe(0)
+  })
+
+  test('it starts under the recent pages and the tabs, whose labels stay clear of it', async ({
+    page,
+  }) => {
+    await openDay(page)
+    const startsUnder = async (selector: string) => {
+      await expect(canvas(page)).toBeVisible()
+      const bar = await boxOf(page, selector)
+      expect((await boxOf(page, '[data-day-picture] canvas')).y).toBe(bar.y + bar.height)
+    }
+    // The page still open is not among the recent ones.
+    await openPage(page, 'Getting Started')
+    await openPage(page, 'Projects')
+    await navigateToView(page, 'Journal')
+    await startsUnder('[data-testid="quick-access-bar"]')
+    await openPageInNewTab(page, 'Quick Notes')
+    await navigateToView(page, 'Journal')
+    await startsUnder('[role="tablist"][aria-label="Editor tabs"]')
   })
 })

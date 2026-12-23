@@ -6,9 +6,9 @@ Second of four PRs for #7594. In the Spore print look the Day view has a spore p
 
 - The drawing is a pure function of the date, `drawSporePrint`, and makes the canvas calls of the issue's recipe one for one. A look names its own in `LOOKS`; Plain's is `null`.
 - The picture is the lowest thing in the pane, so the pane gives up its own ground while there is one (it is the page's colour anyway), and so does the row over the notes. An `isolate` on the pane would trap the overlays inside it.
-- Beside the notes the picture stands in the pane, not in the scroller, and stays as the notes scroll. On a phone it scrolls away with the day's first row.
+- Beside the notes the picture hangs from the outlet of the day's heading, so it starts under the tabs and the recent pages, whichever show, and stays as the notes scroll. On a phone it scrolls away with the day's first row.
 - "At least 140 px free" is a pane of 1016 px: the notes' column is 736 px and centred.
-- The fade in front of the tasks is tied to the head of their column, `--tasks-head`, as the bars above the notes move it. The column sticks where it starts, so a scroll does not.
+- The fade in front of the tasks is tied to the head of their column, `--tasks-head`, as a taller heading moves it. The column sticks where it starts, so a scroll does not.
 - A day that shows its template's preview has no picture on a phone: the text starts where the print would be.
 
 ## Where the picture differs from the recipe
@@ -44,7 +44,17 @@ The issue asks for fewer grains over 100 ms. Tried: a third of the grains draws 
 | the pane's ground, the row's or the strip's put back | same | no print there: 6.2, or 7.6 in dark |
 | `print:hidden` dropped; the picture over the notes | same | visible on paper; it is what a click hits |
 | the pane's size not watched | same | the fade 40 px off |
+| hung from the page instead of the heading's outlet | `DayPicture.test.tsx` | another parent |
+| the outlet not `relative` | `journal-day-picture.spec.ts` | the print at 0, the bar ends at 85 |
 
 ## Edited assertion
 
 `ViewHeaderOutlet`: the row over the notes no longer paints `bg-background`; the one on a phone does.
+
+## Review
+
+An independent session re-ran 15 of the reds, all on the assertions named here.
+
+- With enough tabs open the print lay behind their labels, down to 2.54:1. Fixed: the picture starts under the bars.
+- The recent pages cut the top off the print. The same fix.
+- While a block is edited beside the notes, the toolbar's strip cuts the print's faint part. Kept, and said in the comment there: the strip has to hide the notes that scroll under it.

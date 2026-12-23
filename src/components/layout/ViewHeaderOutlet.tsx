@@ -90,7 +90,8 @@ interface ViewHeaderOutletSlotProps {
  *
  * Positioned above the <ScrollArea> in App.tsx so sticky is no longer needed —
  * the outlet itself sits outside the scroll container and naturally stays
- * visible while the view scrolls.
+ * visible while the view scrolls. There it is `relative` for the journal day's
+ * picture (`DayPicture`), which hangs from its top.
  */
 export function ViewHeaderOutletSlot({
   className,
@@ -117,7 +118,11 @@ export function ViewHeaderOutletSlot({
     <div
       ref={refCallback}
       data-testid="view-header-outlet"
-      className={cn('shrink-0 empty:hidden', insideScroller && 'bg-background', className)}
+      className={cn(
+        'shrink-0 empty:hidden',
+        insideScroller ? 'bg-background' : 'relative',
+        className,
+      )}
     />
   )
 }

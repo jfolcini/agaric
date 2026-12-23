@@ -1300,9 +1300,9 @@
 }
 [data-day-picture] {
   --under-text: rgb(0 0 0 / 0.2);
-  top: 3rem;
-  right: 0;
-  left: 0;
+  inset: 0 0 auto;
+  /* The hairline of what hangs in the heading's outlet. */
+  border: 0;
 }
 [data-day-picture] > canvas {
   margin-left: auto;
@@ -1318,8 +1318,9 @@
     #000 calc(var(--column-end) + 2rem)
   );
 }
-/* The strip of the formatting toolbar hides the notes that scroll under it; past them
- * it lets the picture through, or it cuts the print in two while a block is edited. */
+/* The strip of the formatting toolbar hides the notes that scroll under it, and the
+ * print's faint part with them; past them it lets the print through, or it would cut
+ * it in two while a block is edited. */
 [data-slot='sidebar-inset']:has([data-day-picture='notes']) [data-view-toolbar] > div {
   background: linear-gradient(
     to right,
