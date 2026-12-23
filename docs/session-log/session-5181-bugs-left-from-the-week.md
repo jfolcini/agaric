@@ -16,3 +16,11 @@ Refs #7651, #7532, #7714, #7577, #7582, #7633, #7685, #7594. Each was reproduced
 Two tests were green on `main` at first. A date under an undeclared property is kept as text, which is no agenda date, so the spec and the conformance fixture declare it; and Month's cell reads the same before its counts are in, so the spec waits for the day's name first.
 
 **Existing assertions edited.** `moveTasks` with both dates: it pinned the message that named one. `forced-colors`, "only the chosen view of the journal is marked": it asked for a bar in the page's own colour, and there is no bar now. The plan pin of the undo group (`history_cmd_tests`): the search for an undo's own undo has a new alias on the same index.
+
+**Independent review.** Three findings, none blocking; every red it re-ran failed as said above.
+
+| Finding | Disposition |
+|---|---|
+| A dated task on a template page is listed by Month and not in the agenda, so it still takes the dot of a dated line | noted on #7338: whether the day's lists show a template's tasks is the maintainer's to say, and Day and Week read the same list. It is so on `main` |
+| `verify_undo_targets_in_tx` looks one step past an undo | stays: only a toast's *Undo* asks it, so the toast would have to outlive two reverts in History, and the second inverse writes the text the block has |
+| An undo reverted twice, and the older revert reverted: the walk follows the newer one, and one Ctrl+Z does nothing | stays, as on `main`: it needs three reverts of one edit out of order |
