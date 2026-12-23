@@ -4,9 +4,10 @@
  * Reminders: the backend fires one OS notification per open task on its due
  * date, at the reminder time chosen here, while the app is running; Android
  * announces them itself while the app is not on screen
- * (`useAndroidReminders`), so its switch says something else. Both preferences are device-local and live in the backend's
- * `app_settings` (`commands.getReminderSettings` / `setReminderSettings`),
- * because the maintenance job that fires them reads them without the webview.
+ * (`useAndroidReminders`), so its switch says something else. Both preferences
+ * are device-local and live in the backend's `app_settings`
+ * (`commands.getReminderSettings` / `setReminderSettings`), because the
+ * maintenance job that fires them reads them without the webview.
  *
  * Affordances:
  *  - "Remind me about due tasks" — the master switch; off means nothing fires.
