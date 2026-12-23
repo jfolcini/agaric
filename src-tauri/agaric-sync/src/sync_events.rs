@@ -231,6 +231,11 @@ pub enum SyncEvent {
         /// "changed, count unknown".
         changed_blocks: Option<usize>,
     },
+    /// The pairing this device's window was open for completed, with this
+    /// device. No other session says so: one with a paired device, or with
+    /// another device while the window is open, moves the same `peer_refs`
+    /// columns.
+    Paired { remote_device_id: String },
 }
 
 impl SyncEvent {
@@ -310,6 +315,8 @@ pub const EVENT_SYNC_NETWORK_BLOCKED: &str = "sync:network_blocked";
 pub const EVENT_SYNC_EXPORT_REFUSED: &str = "sync:export_refused";
 /// Payload is [`SyncEvent::LocalTextKept`]. In `bindings.ts`, like the payload.
 pub const EVENT_SYNC_LOCAL_TEXT_KEPT: &str = "sync:local_text_kept";
+/// Payload is [`SyncEvent::Paired`]. In `bindings.ts`, like the payload.
+pub const EVENT_SYNC_PAIRED: &str = "sync:paired";
 
 // ---------------------------------------------------------------------------
 // mDNS status — backfill for the peers/device-management surface

@@ -33,6 +33,8 @@ Edits from different devices merge automatically, so there is no conflict dialog
    With no camera (a second desktop, say), press *Copy pairing code* on the first device and paste it into the first word box on the second; it works like a scan.
    The code contains the passphrase, so carry it privately.
 3. Press *Pair*; once the other device confirms, both show *Device paired successfully* and remember each other.
+   Pairing again with a device that is already listed says the same.
+   If that device runs an older version, the device that enters the code may instead report no response, although the two stay paired.
 4. The first sync starts at once and brings over the whole vault; later syncs send only what changed.
 
 While the pairing dialog is open the screen stays on, since Android cuts a sleeping app off the network.

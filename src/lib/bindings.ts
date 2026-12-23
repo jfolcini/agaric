@@ -1201,6 +1201,8 @@ export const EVENT_SYNC_ERROR = "sync:error" as const;
 
 export const EVENT_SYNC_LOCAL_TEXT_KEPT = "sync:local_text_kept" as const;
 
+export const EVENT_SYNC_PAIRED = "sync:paired" as const;
+
 export const TOMBSTONE_RETENTION_DAYS = 90 as const;
 
 /* Types */
@@ -5517,7 +5519,14 @@ reason_key: string | null } |
  *  As [`Self::Complete`]'s: `None` is the snapshot catch-up's
  *  "changed, count unknown".
  */
-changed_blocks: number | null };
+changed_blocks: number | null } | 
+/**
+ *  The pairing this device's window was open for completed, with this
+ *  device. No other session says so: one with a paired device, or with
+ *  another device while the window is open, moves the same `peer_refs`
+ *  columns.
+ */
+{ type: "paired"; remote_device_id: string };
 
 /**
  *  Streaming progress payload carried over the sync channel.

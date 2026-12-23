@@ -36,7 +36,19 @@ struct AfterTheDial {
     merged: bool,
     failures_booked: u32,
     dialer_events: Vec<SyncEvent>,
+    answerer_events: Vec<SyncEvent>,
     answerers_key: String,
+}
+
+/// The devices `events` say this one paired with.
+fn paired_with(events: &[SyncEvent]) -> Vec<&str> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            SyncEvent::Paired { remote_device_id } => Some(remote_device_id.as_str()),
+            _ => None,
+        })
+        .collect()
 }
 
 async fn answerer_holding_a_block(
@@ -131,13 +143,14 @@ async fn dial(devices: Devices) -> AfterTheDial {
     open_window(&dialer_pool, devices.dialer_window).await;
     open_window(&answerer_pool, devices.answerer_window).await;
 
+    let answerer_sink = Arc::new(RecordingEventSink::new());
     let answering = spawn_responder(
         &harness,
         answerer_pool.clone(),
         ANSWERER,
         answerer_mat.clone(),
         Arc::new(SyncScheduler::new()),
-        Arc::new(RecordingEventSink::new()),
+        answerer_sink.clone(),
         Arc::new(AtomicBool::new(false)),
     );
 
@@ -165,6 +178,7 @@ async fn dial(devices: Devices) -> AfterTheDial {
         merged: merged.is_some(),
         failures_booked,
         dialer_events,
+        answerer_events: answerer_sink.events(),
         answerers_key,
     };
     answerer_mat.shutdown();
@@ -205,15 +219,24 @@ async fn a_removed_device_that_still_lists_this_one_is_not_paired_again() {
             .filter(|event| matches!(event, SyncEvent::Error { .. }))
             .collect();
         assert!(errors.is_empty(), "and nothing is reported, got {errors:?}");
+        assert!(paired_with(&after.dialer_events).is_empty());
+        assert!(paired_with(&after.answerer_events).is_empty());
     }
 }
 
-/// One side removed the other and the two pair again. The side that still
-/// lists the other admits the dial on the key it holds, and says it was by
-/// proof because the passphrase offered is its own window's. Both end paired
-/// with both windows closed, whichever side dials.
+/// A pairing completes whatever the two devices already hold of each other:
+/// nothing, one row left by the side that did not remove the other, or both
+/// rows of a healthy pair. A side that lists the other admits the dial on the
+/// key it holds, and says it was by proof because the passphrase offered is its
+/// own window's. Both end paired with both windows closed, whichever side
+/// dials, and each says which device it paired with, once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn pairing_again_with_a_device_that_still_lists_this_one_completes() {
+async fn a_pairing_completes_and_says_so_on_both_devices() {
+    let neither_lists_the_other = Devices {
+        dialer_window: Some(PASSPHRASE),
+        answerer_window: Some(PASSPHRASE),
+        ..Devices::default()
+    };
     let dialer_removed_the_answerer = Devices {
         answerer_lists_dialer: true,
         dialer_window: Some(PASSPHRASE),
@@ -226,7 +249,15 @@ async fn pairing_again_with_a_device_that_still_lists_this_one_completes() {
         answerer_window: Some(PASSPHRASE),
         ..Devices::default()
     };
+    let healthy_pair = Devices {
+        answerer_lists_dialer: true,
+        dialer_lists_answerer: Some(Listed::Bound),
+        dialer_window: Some(PASSPHRASE),
+        answerer_window: Some(PASSPHRASE),
+    };
     for (devices, who) in [
+        (neither_lists_the_other, "a first pair"),
+        (healthy_pair, "a healthy pair, paired again"),
         (
             dialer_removed_the_answerer,
             "the side that removed the other dials",
@@ -249,12 +280,23 @@ async fn pairing_again_with_a_device_that_still_lists_this_one_completes() {
             !after.answerer_window_open,
             "{who}: the answerer's window closed"
         );
+        assert_eq!(
+            paired_with(&after.dialer_events),
+            [ANSWERER],
+            "{who}: the dialer says whom it paired with"
+        );
+        assert_eq!(
+            paired_with(&after.answerer_events),
+            [DIALER],
+            "{who}: the answerer says whom it paired with"
+        );
     }
 }
 
 /// A device listed here with no key yet answers on a key it already holds for
 /// this one, while a window is open for another device. Its key is bound as on
-/// any sync with a listed device, and the window stays open.
+/// any sync with a listed device, and the window stays open with no pairing
+/// announced.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn binding_a_listed_devices_key_leaves_another_devices_window_open() {
     let after = dial(Devices {
@@ -264,6 +306,11 @@ async fn binding_a_listed_devices_key_leaves_another_devices_window_open() {
         ..Devices::default()
     })
     .await;
+
+    assert!(
+        paired_with(&after.dialer_events).is_empty(),
+        "no pairing is announced for it"
+    );
 
     assert_eq!(after.dialers_row, Some(Some(after.answerers_key.clone())));
     assert!(after.merged, "a listed device syncs as ever");
@@ -299,7 +346,7 @@ async fn a_peer_that_predates_the_word_pairs_as_before() {
         };
         let answering = spawn_unprompted_responder(&harness, vec![reset, offers_nothing]);
 
-        dialer_dials(&harness, &pool, &materializer, &round).await;
+        let (events, _) = dialer_dials(&harness, &pool, &materializer, &round).await;
         tokio::time::timeout(std::time::Duration::from_secs(20), answering)
             .await
             .expect("the answerer finishes")
@@ -315,6 +362,7 @@ async fn a_peer_that_predates_the_word_pairs_as_before() {
             !peer_refs::is_pending_pairing(&pool).await.unwrap(),
             "listed {listed}: the bind closed the window"
         );
+        assert_eq!(paired_with(&events), [ANSWERER], "listed {listed}");
         materializer.shutdown();
     }
 }
