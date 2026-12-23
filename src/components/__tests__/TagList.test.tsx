@@ -488,7 +488,7 @@ describe('TagList', () => {
 
   // UX #1: Tag deletion confirmation dialog
   describe('delete confirmation dialog', () => {
-    it('shows AlertDialog when trash icon is clicked', async () => {
+    it('asks before Delete tag deletes', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'to-delete', 2)])
 
@@ -496,7 +496,6 @@ describe('TagList', () => {
 
       expect(await screen.findByText('to-delete')).toBeInTheDocument()
 
-      // Click the trash icon (ghost variant button, not the tag name button)
       const tagRow = screen.getByText('to-delete').closest('li') as HTMLElement
       await pickRowAction(user, tagRow, 'deleteTagLabel')
 
@@ -1210,7 +1209,7 @@ describe('TagList', () => {
 
   // Tag color picker
   describe('tag color picker', () => {
-    it('clicking color button opens popover with palette', async () => {
+    it('Set tag color shows the palette', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'my-tag')])
 

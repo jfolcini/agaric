@@ -62,7 +62,7 @@ test.describe('Tags view — seed tags @pages', () => {
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
   })
 
-  test('anywhere on a row opens its tag, but on its ⋯', async ({ page }) => {
+  test('anywhere on a row opens its tag, but on its ⋮', async ({ page }) => {
     await navigateToTags(page)
     const row = page.getByRole('listitem').filter({ has: page.getByTestId('tag-item-idea') })
     const box = await row.boundingBox()
@@ -75,6 +75,24 @@ test.describe('Tags view — seed tags @pages', () => {
 
     await page.mouse.click(box.x + box.width * 0.7, box.y + 3)
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('idea')
+  })
+
+  test('at 320 px a long name is cut, shows whole on hover, and leaves room for its ⋮', async ({
+    page,
+  }) => {
+    const name = `long-${'winding-'.repeat(11)}name`
+    await navigateToTags(page)
+    await createTagInView(page, name)
+    await page.setViewportSize({ width: 320, height: 700 })
+    const text = page.getByTestId(`tag-item-${name}`).locator('[data-slot="truncated-text"]')
+    await text.hover()
+    await expect(text).toHaveAttribute('title', name)
+
+    const actions = page.getByRole('button', { name: `Actions for ${name}`, exact: true })
+    await expect(actions).toBeInViewport({ ratio: 1 })
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Delete tag', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: /^Delete the tag/ })).toBeVisible()
   })
 
   test('the field finds a tag as you type, and sorts by use, kept on return', async ({ page }) => {

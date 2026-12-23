@@ -69,14 +69,16 @@ function statusText(t: TFunction, mode: SearchReplaceMode, replace: SearchReplac
 
 /** Renders nothing while the row is closed. */
 export function SearchReplaceBar({
+  inputRef,
   mode,
   replace,
-  hasQuery,
+  hasText,
 }: {
+  inputRef: React.Ref<HTMLInputElement>
   mode: SearchReplaceMode
   replace: SearchReplace
   /** There is a text to replace, so the row opens with the cursor in it. */
-  hasQuery: boolean
+  hasText: boolean
 }): React.ReactElement | null {
   const { t } = useTranslation()
   // What the dialog asks about, kept as it was when it opened: the preview reloads under it.
@@ -103,6 +105,7 @@ export function SearchReplaceBar({
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="search-replace-bar">
       <Input
+        ref={inputRef}
         type="text"
         value={mode.replacement}
         onChange={(e) => mode.setReplacement(e.target.value)}
@@ -116,7 +119,7 @@ export function SearchReplaceBar({
         aria-label={t('findInPage.replaceInputLabel')}
         data-testid="search-replace-input"
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- Opening the row is asking to type in it, as in the in-page find bar.
-        autoFocus={hasQuery}
+        autoFocus={hasText}
         className="sm:w-64"
       />
       <Button

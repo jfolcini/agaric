@@ -197,13 +197,26 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     await expect(page.getByTestId('search-replace-bar')).toBeVisible()
     await page.keyboard.type('needle')
     await expect(search).toHaveValue('needle')
-    await page.keyboard.press('Control+h')
-    await expect(page.getByTestId('search-replace-bar')).toHaveCount(0)
-
+    // The row is open, so this goes to it.
     await page.keyboard.press('Control+h')
     await page.keyboard.type('zorbex')
-    await expect(page.getByRole('textbox', { name: 'Replace with' })).toHaveValue('zorbex')
+    const replacement = page.getByRole('textbox', { name: 'Replace with' })
+    await expect(replacement).toHaveValue('zorbex')
     await expect(search).toHaveValue('needle')
+
+    // From the replacement it closes the row, and opens it again with the cursor in it.
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toHaveCount(0)
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Control+h')
+    await expect(replacement).toBeFocused()
+
+    // A filter alone is no text to replace.
+    await page.keyboard.press('Control+h')
+    await search.fill('state:TODO')
+    await page.keyboard.press('Control+h')
+    await expect(page.getByTestId('search-replace-bar')).toBeVisible()
+    await expect(search).toBeFocused()
   })
 
   // One list, one cursor: the Search results' list cursor.

@@ -295,7 +295,17 @@ export function SearchPanel(): React.ReactElement {
   // While the replace row is open, the search fetches the candidates
   // for the typed text and the list shows only the blocks a replace would change.
   const replaceMode = useSearchReplaceMode(debouncedAst, toggles)
-  const toggleReplace = (): void => replaceMode.toggle(() => searchInputRef.current?.focus())
+  const replaceInputRef = useRef<HTMLInputElement>(null)
+  const hasText = ast.freeText !== ''
+  const toggleReplace = (): void => {
+    const replaceInput = replaceInputRef.current
+    // Opened before there was a text to find: the cursor has yet to go to the replacement.
+    if (replaceInput && hasText && document.activeElement === searchInputRef.current) {
+      replaceInput.focus()
+      return
+    }
+    replaceMode.toggle(() => searchInputRef.current?.focus())
+  }
   const {
     results,
     candidates,
@@ -734,7 +744,12 @@ export function SearchPanel(): React.ReactElement {
         onStateChange={handleAutocompleteStateChange}
       />
 
-      <SearchReplaceBar mode={replaceMode} replace={replace} hasQuery={query !== ''} />
+      <SearchReplaceBar
+        inputRef={replaceInputRef}
+        mode={replaceMode}
+        replace={replace}
+        hasText={hasText}
+      />
 
       {/* chip row projected from the parsed AST. */}
       <FilterChipRow

@@ -2637,7 +2637,7 @@ export async function createTagInView(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: `Create "#${name}"`, exact: true }).click()
 }
 
-/** Picks an entry of the ⋯ on `name`'s row in the Tags view. */
+/** Picks an entry of the ⋮ on `name`'s row in the Tags view. */
 export async function pickTagAction(
   page: Page,
   name: string,

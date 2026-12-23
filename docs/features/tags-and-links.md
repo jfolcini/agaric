@@ -22,7 +22,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Managing tags**: the field of the Tags view finds a tag as you type, in any case and without its accents, and offers *Create "#name"* while no tag has exactly that name.
   `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
   The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
-  A row opens its tag; its ⋯ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+  A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
 - **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.
@@ -70,7 +70,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A tag's own page lists and counts only its exact tag.
 - **Tag colour** is stored on the tag, so it syncs to your other devices, survives a reinstall, and travels in a space export.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
-- **Rename**: *Rename tag* in the ⋯ of its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
+- **Rename**: *Rename tag* in the ⋮ of its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
   Every chip shows the new name at once.
   The tag and its notes rename together, so one Undo puts both back.
   When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.

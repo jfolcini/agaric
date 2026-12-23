@@ -664,7 +664,7 @@ export const references: Record<string, string> = {
   'backlink.filtersLabel': 'Backlink filters',
   'backlink.appliedFiltersLabel': 'Applied filters',
 
-  // Translators: Tags view, a tag row: the delete and rename entries of its ⋯ menu, the rename
+  // Translators: Tags view, a tag row: the delete and rename entries of its ⋮ menu, the rename
   // dialog input, the name of that menu ({{name}} = the tag), its color entry and the color picker's
   // preset group.
   'tagList.deleteTagLabel': 'Delete tag',

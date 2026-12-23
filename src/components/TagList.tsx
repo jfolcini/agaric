@@ -2,7 +2,7 @@
  * TagList — lists all tag blocks with create, rename & delete capability.
  *
  * One field finds a tag as you type and offers to create the name no tag has.
- * A row opens its tag; colour, rename and delete are in its ⋯ (`TagRowMenu`).
+ * A row opens its tag; colour, rename and delete are in its ⋮ (`TagRowMenu`).
  *
  * The list renders only the rows near the viewport, like the other
  * list views, so a vault with thousands of tags opens at the cost of a few
@@ -466,7 +466,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       <Tag className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <button
                         type="button"
-                        // Its `::after` is the row, all of which opens the tag but the ⋯ after it.
+                        // Its `::after` is the row, all of which opens the tag but the ⋮ after it.
                         className="min-w-0 cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible after:absolute after:inset-0"
                         onClick={() => onTagClick?.(tag.tag_id, tagName)}
                         data-testid={`tag-item-${tagName}`}
@@ -474,7 +474,8 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                         aria-label={`${label} ${tag.usage_count}`}
                       >
                         <Badge tone="tag" className="max-w-full" style={tagColorStyle(color)}>
-                          <TruncatedText>{label}</TruncatedText>
+                          {/* Above the row's `::after`, or the hover that shows a cut name never reaches it. */}
+                          <TruncatedText className="relative z-10">{label}</TruncatedText>
                           <span className="ml-1.5 shrink-0">{tag.usage_count}</span>
                         </Badge>
                       </button>
