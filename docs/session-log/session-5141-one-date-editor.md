@@ -26,3 +26,5 @@ Tests that typed into the old inline field now open the editor (`src/__tests__/h
 Review, all fixed: the query-table spec above; a *Clear* test that passed only after its neighbours had loaded the editor; a write when the day picked is the one a property already has (`DateField.test.tsx`, red first); an assertion on a test id that is gone; `journal.typeDateLabel`, a `_typos.toml` entry and a translators' note left behind.
 
 A flake met on the way, on `main` too: `BlockTree.test.tsx` opens the real query builder, whose tag search asks for tags once it has been open for 300 ms, so a slow run failed whichever test it was in. The shared stub answers now; a test held open past the debounce failed before and passes.
+
+A second one: in `e2e/task-rows-undo.spec.ts` the front toast could cover the older toast's *Undo*, since sonner spreads its stack only under the pointer (1 run in 12). The helper points at the stack first (36 of 36).
