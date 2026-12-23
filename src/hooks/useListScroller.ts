@@ -5,21 +5,20 @@
  * pane or the side pane.
  */
 
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 export function useListScroller(): {
   /** The list's `ref`. */
   setListEl: (el: HTMLElement | null) => void
-  scrollParentRef: RefObject<HTMLDivElement | null>
+  /** `null` until the list is drawn. */
+  scroller: HTMLDivElement | null
   /** From the top of the scroller's content to the list. */
   scrollMargin: number
 } {
   const [listEl, setListEl] = useState<HTMLElement | null>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
-  const scrollParentRef = useRef<HTMLDivElement | null>(null)
+  const scroller = listEl?.closest<HTMLDivElement>('[data-slot="scroll-area-viewport"]') ?? null
   useLayoutEffect(() => {
-    const scroller = listEl?.closest<HTMLDivElement>('[data-slot="scroll-area-viewport"]') ?? null
-    scrollParentRef.current = scroller
     if (listEl === null || scroller === null) return
     const measure = () =>
       setScrollMargin(
@@ -35,6 +34,6 @@ export function useListScroller(): {
     const observer = new ResizeObserver(measure)
     observer.observe(scroller.firstElementChild ?? scroller)
     return () => observer.disconnect()
-  }, [listEl])
-  return { setListEl, scrollParentRef, scrollMargin }
+  }, [listEl, scroller])
+  return { setListEl, scroller, scrollMargin }
 }
