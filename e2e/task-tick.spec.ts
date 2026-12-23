@@ -1,7 +1,8 @@
 /**
- * A task ticked by hand fills its box and draws its check mark (#7606); one that is already done when it is shown, or that
- * Undo and Redo change, has nothing moving. The animations are held at their
- * first frame, so nothing here depends on catching a tenth of a second.
+ * A task ticked by hand fills its box and draws its check mark (#7606); one that
+ * is already done when it is shown, or that Undo and Redo change, has nothing
+ * moving. The animations are held at their first frame, so nothing here depends
+ * on catching a tenth of a second.
  */
 
 import type { Locator, Page } from '@playwright/test'
