@@ -1,4 +1,4 @@
-# Session 5211 — The guide to a second brain with an agent
+# Session 5212 — The guide to a second brain with an agent
 
 `docs/guides/second-brain-with-an-agent.md`, one of the guides of #7792. The index and the other guides are another session's.
 
