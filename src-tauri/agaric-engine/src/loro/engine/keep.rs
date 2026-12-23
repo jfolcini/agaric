@@ -203,10 +203,11 @@ impl LoroEngine {
     }
 
     /// Of `block_ids`, those a purge here took from under a block a device
-    /// had moved them to, without having seen the move: each with the block
-    /// it was moved under. A purge wins over such a move (the block is not
-    /// kept), unless the purge was that block's page moving to another
-    /// space: the caller can tell.
+    /// had put them under, without having seen that: each with the block it
+    /// was put under. A purge wins over a move (the block is not kept),
+    /// unless the purge was that block's page moving to another space: the
+    /// caller can tell. A block this device created there is not asked
+    /// about: the import kept it.
     pub fn moves_a_purge_never_saw(&self, block_ids: &HashSet<&str>) -> Vec<(String, String)> {
         // Nearly every sweep asks for none, and the answer reads every node.
         if block_ids.is_empty() {
@@ -219,11 +220,9 @@ impl LoroEngine {
         };
         let mut moved = Vec::new();
         for node in tree.nodes() {
-            let placed = tree.get_last_move_id(&node);
-            let (Some(placed), Some(TreeParentId::Node(parent))) = (
-                placed.filter(|op| op.counter != node.counter || op.peer != node.peer),
-                tree.parent(node),
-            ) else {
+            let (Some(placed), Some(TreeParentId::Node(parent))) =
+                (tree.get_last_move_id(&node), tree.parent(node))
+            else {
                 continue;
             };
             let mut deleted = parent;
