@@ -360,3 +360,59 @@ test.describe('Settings › Tasks & reminders with notifications allowed @settin
     expect(calls[0]).toMatchObject({ notification: { title: 'Agaric test notification' } })
   })
 })
+
+test.describe('Finding a setting @settings', () => {
+  // Short enough that a row at the foot of its section starts off screen.
+  test.use({ viewport: { width: 1280, height: 480 } })
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await navigateToView(page, 'Settings')
+  })
+
+  test('"backup" and Enter land on the daily snapshot, tinted for a moment', async ({ page }) => {
+    const field = page.getByRole('combobox', { name: 'Find a setting' })
+    await field.fill('backup')
+    await expect(page.getByRole('option')).toHaveText('Daily snapshotData')
+    await field.press('Enter')
+
+    await expect(page.getByRole('heading', { name: 'Data', level: 2, exact: true })).toBeVisible()
+    const row = page
+      .getByTestId('settings-panel-data')
+      .locator('[data-slot="setting-row"]', { hasText: 'Daily snapshot' })
+    await expect(row).toBeFocused()
+    await expect(row).toBeInViewport({ ratio: 1 })
+    await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    // The focus stays on the row, so it still shows once the tint is gone.
+    await expect(row).toHaveCSS('outline-style', 'solid')
+    await expect(page.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  test('the last of many results is a scroll of the list away', async ({ page }) => {
+    // Tall enough for the rail to be pinned, so the page's own scroll does not move it.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openSettingsTab(page, 'Data')
+    await page.getByRole('combobox', { name: 'Find a setting' }).fill('a')
+    const list = page.getByRole('listbox', { name: 'Find a setting' })
+    const last = list.getByRole('option').last()
+    await expect(last).not.toBeInViewport()
+    await expect(list).toBeInViewport({ ratio: 1 })
+
+    await list.hover()
+    await page.mouse.wheel(0, 2000)
+    await expect(last).toBeInViewport({ ratio: 1 })
+  })
+
+  test('names what it did not find, and Clear brings the sections back', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Find a setting' }).fill('fnt')
+    await expect(page.getByText('No setting called “fnt”.')).toBeVisible()
+    await expect(page.getByRole('tablist', { name: 'Settings' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(page.getByRole('tablist', { name: 'Settings' })).toBeVisible()
+  })
+})
