@@ -101,9 +101,7 @@ const KeyboardShortcuts = lazyWithPreload(() =>
 const WelcomeModal = lazy(() =>
   import('@/components/pages/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
 )
-// First-run mobile gesture coach-mark. Lazy + self-gating on
-// `useShouldShowMobileChrome()` so the chunk is fetched only on
-// mobile/touch sessions; the component reads its own one-time flag.
+// Mounted once a phone's first line is written (`useWelcomeGate`).
 const GestureCoachMark = lazy(() =>
   import('@/components/mobile/GestureCoachMark').then((m) => ({ default: m.GestureCoachMark })),
 )
@@ -500,7 +498,7 @@ function App() {
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
-  const { show: showWelcome, remountKey: welcomeRemountKey } = useWelcomeGate()
+  const { show: showWelcome, remountKey: welcomeRemountKey, showGestures } = useWelcomeGate()
   const mainContentRef = useRef<HTMLDivElement | null>(null)
   // The scroll viewport as STATE (alongside the ref) so effects
   // that must re-run when the viewport mounts late (it only attaches
@@ -939,16 +937,7 @@ function App() {
           </Suspense>
         </FeatureErrorBoundary>
       )}
-      {/* #1422 — first-run mobile gesture coach-mark. Gated at the JSX
-          level on BOTH `!showWelcome` (so the two first-run overlays never
-          stack on a brand-new install — welcome shows first, the coach-mark
-          only once it's dismissed) AND `shouldShowMobileChrome` (so the
-          lazy chunk is fetched ONLY on mobile/touch sessions — without this
-          gate every desktop session that has finished onboarding would mount
-          the component and pull the chunk over the wire just to render null).
-          The component still self-gates on `useShouldShowMobileChrome()` and
-          its own one-time localStorage flag as defense-in-depth. */}
-      {!showWelcome && shouldShowMobileChrome && (
+      {showGestures && (
         <FeatureErrorBoundary
           name="Gesture coach-mark"
           nameKey="errorBoundary.section.gestureCoachMark"

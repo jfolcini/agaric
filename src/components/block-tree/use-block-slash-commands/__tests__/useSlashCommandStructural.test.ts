@@ -19,6 +19,7 @@ import { serialize } from '@/editor/markdown-serializer'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow } from '@/lib/bindings'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
+import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -807,6 +808,14 @@ describe('useSlashCommandStructural — editor inserts (link/tag/query/code/quot
     const { ctx, openEmojiPicker } = makeSyntheticCtx()
     await result.current.exact['emoji']?.(ctx, { id: 'emoji', label: 'Emoji' })
     expect(openEmojiPicker).toHaveBeenCalledOnce()
+  })
+
+  it('/help asks the app for the reference', async () => {
+    const opened = vi.fn()
+    window.addEventListener(SHOW_SHORTCUTS_EVENT, opened, { once: true })
+    const { result } = renderHook(() => useSlashCommandStructural())
+    await result.current.exact['help']?.(makeSyntheticCtx().ctx, { id: 'help', label: 'Help' })
+    expect(opened).toHaveBeenCalledOnce()
   })
 })
 

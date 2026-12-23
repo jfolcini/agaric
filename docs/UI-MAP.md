@@ -55,6 +55,7 @@ App
 ├── Suspense
 │   ├── KeyboardShortcuts        (lazy, ? hotkey)
 │   ├── WelcomeModal             (lazy, first-run)
+│   ├── GestureCoachMark         (lazy, touch, after the first line written)
 │   ├── BugReportDialog          (lazy)
 │   └── QuickCaptureDialog       (lazy, global hotkey)
 └── Toaster

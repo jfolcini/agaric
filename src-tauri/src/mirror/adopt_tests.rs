@@ -213,6 +213,32 @@ async fn an_edit_in_agaric_rewrites_only_its_lines_of_an_adopted_file() {
 }
 
 #[tokio::test]
+async fn an_edit_in_agaric_keeps_the_crlf_line_ends_of_an_adopted_file() {
+    let plan = PLAN.replace('\n', "\r\n");
+    let fx = Fx::new(&[("Projects/Plan.md", &plan)]).await;
+    let files = fx.import(&["Projects/Plan.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    let first = fx.first_block(&page).await;
+    edit_block_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        BlockId::from_trusted(&first),
+        "First step, done".into(),
+    )
+    .await
+    .unwrap();
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(
+        fx.files()["Projects/Plan.md"],
+        plan.replace("* First step\r\n", "- First step, done\r\n")
+    );
+}
+
+#[tokio::test]
 async fn a_renamed_page_renames_its_adopted_file_in_its_folder() {
     let fx = Fx::new(&[("Projects/Plan.md", PLAN)]).await;
     let files = fx.import(&["Projects/Plan.md"]).await;

@@ -27,7 +27,6 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { announce } from '@/lib/announcer'
 import type { BugReport } from '@/lib/bindings'
-import { markGestureCoachMarkSeen } from '@/lib/gesture-coachmark'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
@@ -2757,10 +2756,6 @@ describe('App — mobile sidebar trigger', () => {
 
   it('opens the sidebar Sheet when tapped', async () => {
     mockedUseIsMobile.mockReturnValue(true)
-    // A first-run mobile session opens the gesture coach-mark, a modal that
-    // (correctly) blocks the header until dismissed. Mark it seen so this
-    // test exercises the steady-state header rather than the overlay.
-    markGestureCoachMarkSeen()
     const user = userEvent.setup()
 
     render(<App />)

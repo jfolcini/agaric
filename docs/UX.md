@@ -178,7 +178,8 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
 
 Shortcuts are drawn by `Kbd` (`src/components/ui/kbd.tsx`) from the catalog's `Ctrl + Shift + F` format: one keycap per alternative, `⌘⇧F` on macOS and `Ctrl+Shift+F` elsewhere, arrows as glyphs.
 A menu row's hint is muted secondary text (`tone="muted"`), not a keycap (#7155).
-Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab, the Quick reference) shows on a fine pointer, and on a touch device only once `useKeyboardHints` has seen a hardware keyboard.
+Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab, the Quick reference's key tables) shows on a fine pointer, and on a touch device only once `useKeyboardHints` has seen a hardware keyboard.
+The two gestures nothing on screen shows, swiping a line and holding one, are told once, in `GestureCoachMark` (mounted by `useWelcomeGate`), once the caret has left the first line written, nothing is open over the view, no field has the focus and no line is held.
 A list's cursor paints only once a key has moved it, and focus the app moves on its own (a view's primary element, a sheet's filter, the welcome dialog's button) draws no ring (`focusVisible: false`); Tab does.
 
 To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys`, `category`, `description`, optional `condition`), wire the handler at the call site, add i18n labels under `shortcuts.*`, and add `aria-keyshortcuts` if the trigger is on a visible button.

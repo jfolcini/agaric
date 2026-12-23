@@ -1,146 +1,131 @@
 /**
- * Tests for GestureCoachMark — first-run mobile gesture coach-mark.
- *
- * The overlay surfaces Agaric's hidden touch gestures once, on the first
- * mobile/touch launch, then never again. Coverage:
- *  - Render gate: shows on mobile (`useShouldShowMobileChrome()` true),
- *    renders nothing on desktop (false).
- *  - Lists the three key gestures (swipe / long-press / FAB).
- *  - Dismissing sets the persisted "seen" flag.
- *  - One-time: with the flag set it does not re-render, and a remount
- *    after dismissal stays closed.
- *  - axe(container) a11y audit clean.
+ * Tests for GestureCoachMark, which `useWelcomeGate` mounts once the first line
+ * is written: what it says, when it opens, and that it is told once.
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { GestureCoachMark } from '@/components/mobile/GestureCoachMark'
-import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
-import { t } from '@/lib/i18n'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useBlockStore } from '@/stores/blocks'
 
-vi.mock('@/hooks/useShouldShowMobileChrome', () => ({
-  useShouldShowMobileChrome: vi.fn(() => true),
-}))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => true) }))
 
-const mockedUseShouldShowMobileChrome = vi.mocked(useShouldShowMobileChrome)
-
-// localStorage key persisted by `@/lib/gesture-coachmark`. Asserted by
-// value so a renamed key is caught here rather than silently passing.
+// Asserted by value, so a renamed key is caught here.
 const SEEN_KEY = 'agaric-gesture-coachmark-seen'
 
-const GESTURE_TITLE_KEYS = [
-  'gestures.swipe.title',
-  'gestures.longPress.title',
-  'gestures.quickCapture.title',
-] as const
+const queryCard = () => screen.queryByRole('dialog', { name: 'Two gestures worth knowing' })
+
+/** Give the sheet the time to come. */
+const wait = (): void =>
+  act(() => {
+    vi.advanceTimersByTime(5000)
+  })
+
+const renderCard = (behind?: ReactNode) => {
+  const view = render(
+    <>
+      {behind}
+      <GestureCoachMark />
+    </>,
+  )
+  wait()
+  return view
+}
+
+afterEach(() => vi.useRealTimers())
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  mockedUseShouldShowMobileChrome.mockReturnValue(true)
+  vi.useFakeTimers()
   localStorage.clear()
-})
-
-afterEach(() => {
-  localStorage.clear()
+  vi.mocked(usePhoneLayout).mockReturnValue(true)
+  useBlockStore.setState({ focusedBlockId: null })
 })
 
 describe('GestureCoachMark', () => {
-  it('renders the overlay on first mobile launch', () => {
-    render(<GestureCoachMark />)
-    expect(screen.getByTestId('gesture-coachmark')).toBeInTheDocument()
-    expect(screen.getByText(t('gestures.coachmark.title'))).toBeInTheDocument()
+  it('names the two gestures, and not the capture button, which is on screen', () => {
+    renderCard()
+
+    expect(queryCard()).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Swipe a lineSwipe right to indent, short-swipe left to outdent, or swipe further left to reveal delete.',
+      'Hold a lineHold a line, then drag to move it, or let go to open its menu.',
+    ])
   })
 
-  it('renders nothing on desktop (mobile chrome off)', () => {
-    mockedUseShouldShowMobileChrome.mockReturnValue(false)
-    render(<GestureCoachMark />)
-    expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
-    expect(screen.queryByText(t('gestures.coachmark.title'))).toBeNull()
+  it('is a bottom sheet on a phone and a dialog on a tablet', () => {
+    const phone = renderCard()
+    expect(queryCard()).toHaveAttribute('data-slot', 'sheet-content')
+    phone.unmount()
+
+    vi.mocked(usePhoneLayout).mockReturnValue(false)
+    renderCard()
+    expect(queryCard()).toHaveAttribute('data-slot', 'dialog-content')
   })
 
-  it('opens only when the mobile chrome turns on after a desktop-width boot', () => {
-    // Boot desktop-width: gate off, nothing renders and (critically) the
-    // open-state must NOT latch true at mount.
-    mockedUseShouldShowMobileChrome.mockReturnValue(false)
-    const { rerender } = render(<GestureCoachMark />)
-    expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
+  it('waits for the caret to leave the line, so nobody typing loses the keyboard', () => {
+    useBlockStore.setState({ focusedBlockId: 'B1' })
+    renderCard()
+    expect(queryCard()).not.toBeInTheDocument()
 
-    // Narrow to mobile mid-session: the chrome turns on, so the coach-mark
-    // surfaces once (genuine first mobile activation).
-    mockedUseShouldShowMobileChrome.mockReturnValue(true)
-    rerender(<GestureCoachMark />)
-    expect(screen.getByTestId('gesture-coachmark')).toBeInTheDocument()
+    act(() => useBlockStore.setState({ focusedBlockId: null }))
+    wait()
+    expect(queryCard()).toBeInTheDocument()
   })
 
-  it('does not reopen on a later mobile flip once dismissed', async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(<GestureCoachMark />)
+  it.each([
+    ['a dialog', <div key="d" role="alertdialog" aria-label="Search" />],
+    ['a menu', <div key="m" role="menu" />],
+    ['a line held', <div key="l" className="sortable-block-overlay" />],
+  ])('waits while there is %s', (_, overlay) => {
+    const { rerender } = renderCard(overlay)
+    expect(queryCard()).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: t('gestures.coachmark.dismiss') }))
-    await waitFor(() => {
-      expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
-    })
-
-    // Resize desktop then back to mobile: the seen flag keeps it closed.
-    mockedUseShouldShowMobileChrome.mockReturnValue(false)
-    rerender(<GestureCoachMark />)
-    mockedUseShouldShowMobileChrome.mockReturnValue(true)
-    rerender(<GestureCoachMark />)
-    expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
+    rerender(
+      <>
+        {null}
+        <GestureCoachMark />
+      </>,
+    )
+    wait()
+    expect(queryCard()).toBeInTheDocument()
   })
 
-  it('lists the three key gestures', () => {
-    render(<GestureCoachMark />)
-    for (const key of GESTURE_TITLE_KEYS) {
-      expect(screen.getByText(t(key))).toBeInTheDocument()
-    }
+  it('waits while a field has the focus', () => {
+    render(<input aria-label="Filter" />)
+    const field = screen.getByLabelText('Filter')
+    act(() => field.focus())
+    renderCard()
+    expect(queryCard()).not.toBeInTheDocument()
+
+    act(() => field.blur())
+    wait()
+    expect(queryCard()).toBeInTheDocument()
   })
 
-  it('dismissing sets the persisted seen flag and closes the overlay', async () => {
-    const user = userEvent.setup()
-    render(<GestureCoachMark />)
-
-    expect(localStorage.getItem(SEEN_KEY)).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: t('gestures.coachmark.dismiss') }))
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
-    })
+  it.each([
+    ['Got it', () => fireEvent.click(screen.getByRole('button', { name: 'Got it' }))],
+    ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+  ])('is over once %s closes it, also after another line', (_, close) => {
+    renderCard()
+    close()
+    wait()
+    expect(queryCard()).not.toBeInTheDocument()
     expect(localStorage.getItem(SEEN_KEY)).toBe('true')
-  })
 
-  it('does not render when the seen flag is already set', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
-    render(<GestureCoachMark />)
-    expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
-  })
-
-  it('stays dismissed across a remount once seen', async () => {
-    const user = userEvent.setup()
-    const { unmount } = render(<GestureCoachMark />)
-
-    await user.click(screen.getByRole('button', { name: t('gestures.coachmark.dismiss') }))
-    await waitFor(() => {
-      expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
-    })
-
-    unmount()
-    render(<GestureCoachMark />)
-    expect(screen.queryByTestId('gesture-coachmark')).toBeNull()
+    act(() => useBlockStore.setState({ focusedBlockId: 'B1' }))
+    act(() => useBlockStore.setState({ focusedBlockId: null }))
+    wait()
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('has no a11y violations', async () => {
-    const { container } = render(<GestureCoachMark />)
-    await waitFor(
-      async () => {
-        const results = await axe(container)
-        expect(results).toHaveNoViolations()
-      },
-      { timeout: 5000 },
-    )
+    const { baseElement } = renderCard()
+    expect(queryCard()).toBeInTheDocument()
+    vi.useRealTimers()
+    expect(await axe(baseElement)).toHaveNoViolations()
   })
 })

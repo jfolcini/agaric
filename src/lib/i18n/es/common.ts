@@ -291,19 +291,14 @@ export const common: Record<string, string> = {
     'Para mover una pestaña, pulsa la barra espaciadora para levantarla, usa las flechas izquierda y derecha para moverla y vuelve a pulsar la barra espaciadora para soltarla. Pulsa Escape para cancelar.',
   'quickCapture.fabLabel': 'Captura rápida',
   'launcherShortcut.newNote': 'Nueva nota',
-  'gestures.coachmark.title': 'Gestos táctiles',
-  'gestures.coachmark.description':
-    'Agaric tiene algunos gestos táctiles ocultos. Estos son los esenciales.',
+  'gestures.coachmark.title': 'Dos gestos que conviene conocer',
   'gestures.coachmark.dismiss': 'Entendido',
-  'gestures.swipe.title': 'Desliza un bloque',
+  'gestures.swipe.title': 'Desliza una línea',
   'gestures.swipe.desc':
     'Desliza a la derecha para aumentar la sangría, un poco a la izquierda para reducirla o más a la izquierda para mostrar Eliminar.',
-  'gestures.longPress.title': 'Mantén pulsado un bloque',
+  'gestures.longPress.title': 'Mantén pulsada una línea',
   'gestures.longPress.desc':
-    'Mantén pulsado un bloque y arrástralo para moverlo — o suéltalo para abrir su menú.',
-  'gestures.quickCapture.title': 'Botón de captura rápida',
-  'gestures.quickCapture.desc':
-    'Toca el botón flotante del lápiz para apuntar una nota en tu diario.',
+    'Mantén pulsada una línea y arrástrala para moverla, o suéltala para abrir su menú.',
   'dialog.cancel': 'Cancelar',
   'dialog.confirm': 'Confirmar',
   'data.importTitle': 'Importar',
@@ -659,6 +654,12 @@ export const common: Record<string, string> = {
   'integrity.rebuildButton': 'Reconstruir cachés',
   'integrity.rebuilt': 'Cachés reconstruidas',
   'integrity.rebuildFailed': 'No se han podido reconstruir las cachés',
+  'help.referenceTitle': 'Atajos y sintaxis',
+  'help.referenceDescription': 'Todos los atajos de teclado y lo que puedes escribir en una línea.',
+  'help.guideTitle': 'Guía de escritura',
+  'help.guideDescription': 'Lo que puedes escribir en una línea y en qué se convierte.',
+  'help.referenceButton': 'Abrir',
+  'help.referenceButtonLabel': 'Abrir {{name}}',
   'help.reportBugTitle': 'Informar de un error',
   'help.reportBugDescription':
     '¿Has encontrado un problema? Cuéntanos qué ha pasado y — si quieres — envíanos los registros recientes de tu dispositivo.',

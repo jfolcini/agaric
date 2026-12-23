@@ -40,9 +40,9 @@ export function markOnboardingDone(): void {
 }
 
 /**
- * Clear the dismissal so the welcome modal shows again, and signal every
- * live listener (the App shell's welcome gate) to re-mount it now — the
- * user asked for the tour, so waiting for the next launch is not the
+ * Clear the dismissal so the welcome modal shows again, and the gestures after
+ * it, and signal every live listener (the App shell's welcome gate) to re-mount
+ * it now — the user asked for it, so waiting for the next launch is not the
  * product behaviour.
  *
  * REMOVES the key rather than writing `false`: `PREFERENCES.onboardingDone`
@@ -53,6 +53,7 @@ export function markOnboardingDone(): void {
  */
 export function resetOnboarding(): void {
   removePreference(PREFERENCES.onboardingDone)
+  removePreference(PREFERENCES.gestureCoachmarkSeen)
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent(SHOW_WELCOME_EVENT))
 }
