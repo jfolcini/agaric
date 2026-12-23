@@ -111,26 +111,6 @@ pub async fn save_draft(
     Ok(())
 }
 
-/// Save a draft only if the content differs from the currently stored draft.
-///
-/// Returns `Ok(true)` if a write was performed, `Ok(false)` if skipped.
-/// This avoids unnecessary writes when the user hasn't changed anything
-/// since the last autosave tick.
-pub async fn save_draft_if_changed(
-    pool: &SqlitePool,
-    device_id: &str,
-    block_id: &str,
-    content: &str,
-) -> Result<bool, AppError> {
-    if let Some(existing) = get_draft(pool, block_id).await?
-        && existing.content == content
-    {
-        return Ok(false);
-    }
-    save_draft(pool, device_id, block_id, content, None).await?;
-    Ok(true)
-}
-
 /// Delete a draft row for the given block (if it exists).
 #[tracing::instrument(skip(pool), err)]
 pub async fn delete_draft(pool: &SqlitePool, block_id: &str) -> Result<(), AppError> {

@@ -999,6 +999,68 @@ fn a_ticked_repeat_with_no_date_makes_no_occurrence_and_warns() {
     });
 }
 
+/// Cancelling a repeating task trashes its open next occurrence, the last op
+/// of the save, and it counts against what one undo reverts.
+#[test]
+fn a_save_whose_ended_series_is_over_one_undo_of_ops_is_refused() {
+    Runtime::new().unwrap().block_on(async {
+        let fx = fixture().await;
+        let forest = [BlockSpec {
+            level: 0,
+            content: "water".to_string(),
+            todo_state: Some("TODO".to_string()),
+            priority: None,
+            scheduled_date: None,
+            due_date: Some("2026-10-05".to_string()),
+            list_style: None,
+            properties: BTreeMap::from([("repeat".to_string(), ("daily".to_string(), false))]),
+        }];
+        let ids = create_forest(&fx, &forest).await;
+        write_metadata(&fx.pool, &ids, &forest).await;
+        let open = get_page_buffer_inner(&fx.pool, &fx.page).await.unwrap();
+        let ticked = open.text.replace("- [ ] ", "- [x] ");
+        save(&fx, (ticked, open.line_ids), &open.source).await;
+        let done = get_page_buffer_inner(&fx.pool, &fx.page).await.unwrap();
+        let stamp = format!(" ✅ {}", chrono::Local::now().format("%Y-%m-%d"));
+        let cancelled = done.text.replace("- [x] ", "- [-] ").replace(&stamp, "");
+        let page = BlockId::from_string(&fx.page).unwrap();
+        // The ops of the save, `queued` ones before it included.
+        let ops_after = async |queued: usize| {
+            let mut tx = CommandTx::begin_immediate(&fx.pool, "test").await?;
+            tx.arm_engine_rollback(fx.materializer.loro_state());
+            for _ in 0..queued {
+                tx.enqueue_without_dispatch(crate::db::tests::fake_op_record(
+                    DEV,
+                    1,
+                    "create_block",
+                ));
+            }
+            let (tx, ..) = Box::pin(apply_page_source_in_tx(
+                tx,
+                DEV,
+                &fx.materializer,
+                &page,
+                cancelled.clone(),
+                done.source.clone(),
+                SourceSaveFlags {
+                    merge: false,
+                    line_ids: done.line_ids.clone(),
+                },
+            ))
+            .await?;
+            let ops = tx.pending_len();
+            tx.rollback().await?;
+            Ok::<usize, AppError>(ops)
+        };
+        let cap = agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
+        let room = cap - ops_after(0).await.unwrap();
+
+        assert_eq!(ops_after(room).await.unwrap(), cap);
+        let over = ops_after(room + 1).await;
+        assert!(matches!(over, Err(AppError::Validation { .. })), "{over:?}");
+    });
+}
+
 /// Obsidian's older singular front matter keys: a buffer's `alias:`
 /// is the page's alias and its `tag:` the page's tag, not text properties.
 #[test]

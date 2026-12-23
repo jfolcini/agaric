@@ -1,6 +1,5 @@
-//! Tests for the block draft writer — save, flush, delete, and conditional
-//! save.  Covers happy paths, edge cases (empty/unicode/large content), and
-//! the conditional-write optimisation in `save_draft_if_changed`.
+//! Tests for the block draft writer — save, flush and delete.  Covers happy
+//! paths and edge cases (empty/unicode/large content).
 
 use super::*;
 use agaric_store::db::ReadPool;
@@ -246,61 +245,6 @@ async fn save_draft_refreshes_updated_at_on_resave() {
         ts2 > ts1,
         "resave must refresh updated_at to the current time: {ts2} > {ts1}"
     );
-}
-
-// ── save_draft_if_changed ───────────────────────────────────────────
-
-#[tokio::test]
-async fn save_draft_if_changed_writes_when_no_prior_draft() {
-    let (pool, _dir) = test_pool().await;
-
-    let wrote = save_draft_if_changed(&pool, DEVICE, BLOCK_A, "hello")
-        .await
-        .unwrap();
-
-    assert!(wrote, "first write with no prior draft must execute");
-    assert!(
-        get_draft(&pool, BLOCK_A).await.unwrap().is_some(),
-        "draft row must exist after write"
-    );
-}
-
-#[tokio::test]
-async fn save_draft_if_changed_skips_identical_content() {
-    let (pool, _dir) = test_pool().await;
-
-    save_draft_if_changed(&pool, DEVICE, BLOCK_A, "hello")
-        .await
-        .unwrap();
-    let ts_before = get_draft(&pool, BLOCK_A).await.unwrap().unwrap().updated_at;
-
-    let wrote = save_draft_if_changed(&pool, DEVICE, BLOCK_A, "hello")
-        .await
-        .unwrap();
-
-    assert!(!wrote, "identical content must be skipped");
-    let ts_after = get_draft(&pool, BLOCK_A).await.unwrap().unwrap().updated_at;
-    assert_eq!(
-        ts_before, ts_after,
-        "timestamp must not change when write is skipped"
-    );
-}
-
-#[tokio::test]
-async fn save_draft_if_changed_writes_when_content_differs() {
-    let (pool, _dir) = test_pool().await;
-
-    save_draft_if_changed(&pool, DEVICE, BLOCK_A, "hello")
-        .await
-        .unwrap();
-
-    let wrote = save_draft_if_changed(&pool, DEVICE, BLOCK_A, "world")
-        .await
-        .unwrap();
-
-    assert!(wrote, "different content must trigger a write");
-    let d = get_draft(&pool, BLOCK_A).await.unwrap().unwrap();
-    assert_eq!(d.content, "world", "content must be updated to new value");
 }
 
 // ── delete_draft ────────────────────────────────────────────────────

@@ -3,13 +3,12 @@
 //!
 //! Benches:
 //!   1. `save_draft`            — single block autosave (INSERT OR REPLACE)
-//!   2. `save_draft_if_changed` — conditional autosave (skip if identical)
-//!   3. `flush_draft`           — convert draft to `edit_block` op on blur
-//!   4. Parameterised: steady-state cost with 10 / 100 / 1000 drafts in DB
+//!   2. `flush_draft`           — convert draft to `edit_block` op on blur
+//!   3. Parameterised: steady-state cost with 10 / 100 / 1000 drafts in DB
 
 use criterion::{BenchmarkId, Criterion, criterion_group};
 
-use agaric_engine::draft::{delete_draft, flush_draft, save_draft, save_draft_if_changed};
+use agaric_engine::draft::{delete_draft, flush_draft, save_draft};
 use agaric_lib::commands::create_block_inner;
 use agaric_lib::commands::list_drafts_inner;
 use agaric_lib::db::init_pool;
@@ -83,62 +82,6 @@ fn bench_save_draft(c: &mut Criterion) {
             let content = content.clone();
             async move {
                 save_draft(&pool, "dev-bench", &block_id, &content, None)
-                    .await
-                    .unwrap();
-            }
-        });
-    });
-
-    rt.block_on(async { mat.shutdown() });
-}
-
-// ===========================================================================
-// save_draft_if_changed — conditional write (skip when identical)
-// ===========================================================================
-
-fn bench_save_draft_if_changed_write(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let dir = TempDir::new().unwrap();
-    let pool = rt.block_on(fresh_pool(&dir, "sdc_write"));
-    let mat = rt.block_on(async { Materializer::new(pool.clone()) });
-    let block_id = rt.block_on(create_block(&pool, &mat));
-
-    let mut counter = 0u64;
-
-    c.bench_function("save_draft_if_changed_write", |b| {
-        b.to_async(&rt).iter(|| {
-            counter += 1;
-            let pool = pool.clone();
-            let block_id = block_id.clone();
-            let content = format!("version {counter} with some padding text here");
-            async move {
-                save_draft_if_changed(&pool, "dev-bench", &block_id, &content)
-                    .await
-                    .unwrap();
-            }
-        });
-    });
-
-    rt.block_on(async { mat.shutdown() });
-}
-
-fn bench_save_draft_if_changed_skip(c: &mut Criterion) {
-    let rt = Runtime::new().unwrap();
-    let dir = TempDir::new().unwrap();
-    let pool = rt.block_on(fresh_pool(&dir, "sdc_skip"));
-    let mat = rt.block_on(async { Materializer::new(pool.clone()) });
-    let block_id = rt.block_on(create_block(&pool, &mat));
-
-    let content = "identical content on every call";
-    rt.block_on(save_draft(&pool, "dev-bench", &block_id, content, None))
-        .unwrap();
-
-    c.bench_function("save_draft_if_changed_skip", |b| {
-        b.to_async(&rt).iter(|| {
-            let pool = pool.clone();
-            let block_id = block_id.clone();
-            async move {
-                save_draft_if_changed(&pool, "dev-bench", &block_id, content)
                     .await
                     .unwrap();
             }
@@ -366,12 +309,7 @@ fn bench_list_drafts(c: &mut Criterion) {
 // Harness
 // ===========================================================================
 
-criterion_group!(
-    save_benches,
-    bench_save_draft,
-    bench_save_draft_if_changed_write,
-    bench_save_draft_if_changed_skip,
-);
+criterion_group!(save_benches, bench_save_draft,);
 
 criterion_group!(flush_benches, bench_flush_draft,);
 
