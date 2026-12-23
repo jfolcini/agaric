@@ -424,7 +424,7 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks.map((b) => b.id)).not.toContain('A2')
   })
 
-  it('a day whose read fails after it was left says nothing of the day shown', async () => {
+  it('a failed read is said of the day shown, and not of one left before it failed', async () => {
     let failLeftDay!: (err: Error) => void
     mockedListBlocks.mockImplementationOnce(
       () => new Promise((_resolve, reject) => (failLeftDay = reject)),
@@ -443,6 +443,10 @@ describe('useDuePanelData', () => {
 
     await act(async () => failLeftDay(new Error('disk I/O error')))
     expect(result.current.readFailed).toBe(false)
+
+    mockedListBlocks.mockRejectedValueOnce(new Error('disk I/O error'))
+    rerender({ date: '2025-06-17' })
+    await waitFor(() => expect(result.current.readFailed).toBe(true))
   })
 
   it('filters out blocks with empty content', async () => {

@@ -147,6 +147,8 @@ describe('a tag with fields', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('action.loadMore') })).not.toBeInTheDocument()
     expect(toast.error).not.toHaveBeenCalled()
+    // The backend refuses a query without a space, which the mock answers.
+    expect(mockedInvoke.mock.calls.map(([cmd]) => cmd)).not.toContain('run_advanced_query')
   })
 
   it('does not take the fields of a tag that only starts alike', async () => {

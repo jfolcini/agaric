@@ -160,6 +160,7 @@ frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	48	1	if 
 frontend	src/editor/page-mode/page-drag.ts	StringLiteral	22	1	this.bar.className = `${DROP_LINE_CLASS} fixed z-50 pointer-events-none`
 # page-drag: tracking again from the same document finds the same drop, and with no drag there is no bar to place.
 frontend	src/editor/page-mode/page-drag.ts	ConditionalExpression	22	1	if (this.dragging && view.state.doc !== previous.doc) this.track()
+frontend	src/editor/page-mode/page-drag.ts	ConditionalExpression	5	1	if (this.dragging && view.state.doc !== previous.doc) this.track()
 frontend	src/editor/page-mode/page-drag.ts	LogicalOperator	5	1	if (this.dragging && view.state.doc !== previous.doc) this.track()
 # markdown-reveal: `markerBesideCaret` (`revealed-markers.ts`) reads any side but 'before' as 'after', and the type admits only the two; the side has no other reader here
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	27	1	: crossMarkerBeside(view, 'after') || enterTextblockOutsideMarkers(view, 1, side)
@@ -339,6 +340,22 @@ frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	32	1	const loads: Promis
 frontend	src/hooks/useUndoShortcuts.ts	EqualityOperator	29	1	if (target === undefined || press < nothingLeftPress || !stands()) return true
 # useDropDay: nothing stops a pointermove on its way to the document.
 frontend	src/hooks/useDropDay.ts	BooleanLiteral	53	1	document.addEventListener('pointermove', onPointer, true)
+# useGraphSimulation: dependency lists of callbacks that keep their identity.
+frontend	src/hooks/useGraphSimulation.ts	ArrayDeclaration	1	1	[fitNodesToView],
+# useListScroller: without a list there is no scroller around it either.
+frontend	src/hooks/useListScroller.ts	ConditionalExpression	5	1	if (listEl === null || scroller === null) return
+# useEditorBlur: a blur comes from an editor that is there.
+frontend	src/hooks/useEditorBlur.ts	OptionalChaining	15	1	prior.doc === rovingEditorRef.current.editor?.state.doc
+# palette-commands: not a `PaletteCommandCategory`, so the type check refuses it.
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	3	category: 'navigate',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	4	category: 'navigate',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	5	category: 'navigate',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	3	category: 'action',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	11	category: 'action',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	12	category: 'action',
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	17	category: 'action',
+# palette-commands: an i18n key.
+frontend	src/hooks/palette-commands.ts	StringLiteral	11	1	labelKey: 'palette.cmdSwitchSpace',
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
@@ -384,6 +401,8 @@ frontend	src/components/pages/use-tag-fields.ts	StringLiteral	38	1	queryKey: [..
 frontend	src/components/pages/use-tag-fields.ts	ConditionalExpression	5	1	if (parents.length === 0) return []
 # use-tag-fields: reads more than changed, with the same answer.
 frontend	src/components/pages/use-tag-fields.ts	ObjectLiteral	58	1	const refresh = () => void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
+# use-tagged-rows: with no next cursor there is no next page, whatever `hasMore` says.
+frontend	src/components/pages/use-tagged-rows.ts	BooleanLiteral	10	1	hasMore: false,
 # BlockPropertyEditor: a layout effect fills the ref before any save can read its first value
 frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const openRef = useRef({ editingProp, editingKey })
 # attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.

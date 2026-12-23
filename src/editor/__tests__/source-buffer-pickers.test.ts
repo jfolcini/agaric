@@ -136,7 +136,10 @@ describe('where the pickers open', () => {
     const searchPages = vi.fn(() => [])
     const ed = build([['- a', A]], SourceBufferPickers.configure({ searchPages }))
 
-    typeAtEnd(ed, 0, ' [[Quick')
+    // Nothing named yet: the pages it lists of itself.
+    typeAtEnd(ed, 0, ' [[')
+    await vi.waitFor(() => expect(searchPages).toHaveBeenLastCalledWith(''))
+    typeAtEnd(ed, 0, 'Quick')
     await vi.waitFor(() => expect(searchPages).toHaveBeenLastCalledWith('Quick'))
     typeAtEnd(ed, 0, ' Notes|shown')
     await vi.waitFor(() => expect(searchPages).toHaveBeenLastCalledWith('Quick Notes'))
