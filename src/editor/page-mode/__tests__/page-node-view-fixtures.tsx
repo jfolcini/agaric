@@ -41,6 +41,7 @@ export class FakeTasks implements PageTaskSource {
   readonly properties = new Map<string, InlineProperty[]>()
   readonly attachments = new PageAttachments({})
   readonly refCounts = new Map<string, number>()
+  restingDay: string | null = null
   private readonly listeners = new Set<() => void>()
 
   constructor() {
@@ -70,6 +71,7 @@ export class FakeTasks implements PageTaskSource {
   propertiesOf = (id: string) => this.properties.get(id) ?? []
   attachmentsOf = (id: string) => this.attachments.of(id)
   refCountOf = (id: string) => this.refCounts.get(id) ?? 0
+  restingDayOf = () => this.restingDay
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => {

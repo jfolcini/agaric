@@ -45,6 +45,7 @@ import {
   capitalized,
   dateFormatter,
   formatDate,
+  formatFullDate,
   formatJournalTitle,
   formatRelativeDay,
 } from '@/lib/date-utils'
@@ -83,7 +84,7 @@ export function DayHeader({
   return (
     <JournalHeader
       title={capitalized(dateFormatter({ weekday: 'long' }).format(date))}
-      titleLabel={capitalized(dateFormatter({ ...LONG_DATE, weekday: 'long' }).format(date))}
+      titleLabel={capitalized(formatFullDate(date))}
       subtitle={
         <>
           {Math.abs(offset) <= NEAR_DAYS && (

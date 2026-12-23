@@ -56,7 +56,7 @@ import { RENDERED } from '@/editor/page-mode/page-rendered'
 import { createSaveState } from '@/editor/page-mode/page-save'
 import { commitPageTask, leadingTask } from '@/editor/page-mode/page-tasks'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -251,6 +251,39 @@ describe('the metadata row', () => {
     return tasks
   }
 
+  it("on today's page a chip for today shows in the caret's block alone (#7590)", async () => {
+    const tasks = new FakeTasks()
+    tasks.restingDay = '2026-11-25'
+    tasks.setBlock(A, { due_date: '2026-11-25' })
+    tasks.setBlock(B, { due_date: '2026-11-25', scheduled_date: '2026-11-24' })
+    const { container, editor } = mount(
+      [
+        [A, 0, 'pay rent'],
+        [B, 0, 'call'],
+        [C, 0, 'plain'],
+      ],
+      tasks,
+    )
+    // No row at all where today was all it held; B's other date stays.
+    expect(blockEl(container, A).querySelector(ROW)).toBeNull()
+    expect(await findIn(blockEl(container, B), '.scheduled-chip')).toBeInstanceOf(HTMLElement)
+    expect(blockEl(container, B).querySelector('.due-date-chip')).toBeNull()
+
+    act(() => void editor.commands.focus(posIn(editor, 0, 0)))
+    expect(await findIn(blockEl(container, A), '.due-date-chip')).toBeInstanceOf(HTMLElement)
+    expect(blockEl(container, B).querySelector('.due-date-chip')).toBeNull()
+
+    act(() => void editor.commands.setTextSelection(posIn(editor, 2, 0)))
+    expect(blockEl(container, A).querySelector(ROW)).toBeNull()
+
+    // Past midnight the page is yesterday's.
+    act(() => {
+      tasks.restingDay = null
+      tasks.changed()
+    })
+    expect(await findIn(blockEl(container, A), '.due-date-chip')).toBeInstanceOf(HTMLElement)
+  })
+
   it('draws the badge, the date chips, the repeat rule and the property chips under the text, with no a11y violations', async () => {
     const { container } = mount(
       [
@@ -263,8 +296,8 @@ describe('the metadata row', () => {
     const block = blockEl(container, A)
     const badge = await findIn(block, BADGE)
     expect(badge.getAttribute('aria-label')).toBe(t('block.priorityCycle', { level: 'P1' }))
-    expect((await findIn(block, '.due-date-chip')).getAttribute('aria-label')).toBe(
-      t('block.dueDate', { date: formatCompactDate('2026-10-20') }),
+    expect((await findIn(block, '.due-date-chip')).getAttribute('aria-label')).toContain(
+      t('block.dueDate', { date: formatFullDate(new Date('2026-10-20T00:00')) }),
     )
     expect(await findIn(block, '.scheduled-chip')).toBeInstanceOf(HTMLElement)
     expect(
