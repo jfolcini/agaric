@@ -126,10 +126,10 @@ export function TagNotesSection({
           variant="ghost"
           // Hung by its padding, as `AddBlockButton` is, so its icon starts the text's edge.
           className="-ml-3.5 text-muted-foreground"
-          disabled={creating}
+          loading={creating}
           onClick={() => void addNotes()}
         >
-          {creating ? <Spinner /> : <Plus />}
+          <Plus />
           {t('tagNotes.add')}
         </Button>
       )}
