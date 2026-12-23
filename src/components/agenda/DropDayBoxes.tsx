@@ -14,7 +14,7 @@ export function DropDayBoxes<TGroup, TItem>({
   rows,
   measurements,
   dayOf,
-  offset = 0,
+  offset,
 }: {
   rows: readonly VirtualGroupedRow<TGroup, TItem>[]
   /** The virtualizer's `measurementsCache`: where every row is, drawn or not. */
@@ -22,7 +22,7 @@ export function DropDayBoxes<TGroup, TItem>({
   /** A group's `data-drop-date`; `null` for no day, `undefined` for one inside the group above it. */
   dayOf: (group: TGroup) => string | null | undefined
   /** What the virtualizer's places have above the list. */
-  offset?: number
+  offset: number
 }): React.ReactElement {
   const boxes: { day: string; start: number; end: number }[] = []
   let open: (typeof boxes)[number] | null = null

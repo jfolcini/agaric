@@ -89,7 +89,7 @@ It shows only when there are some, and leaves out tasks written on the day's own
 
 Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
 There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
-In a narrower view both panels are under the notes.
+In a narrower view both panels are under the notes, and scroll with them.
 
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
   A task is under one tab at most.
@@ -109,6 +109,8 @@ In a narrower view both panels are under the notes.
 A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
 
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
+- A finished or cancelled task is struck through and muted, as on its page.
+- Under a heading that names the page, a row does not name it again.
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
@@ -129,9 +131,13 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
 - **Status filter**: opens on TODO and DOING.
   Edit or remove the Status chip, or press *Clear all*, to see DONE and CANCELLED too.
   When no task matches, *Clear all filters* brings the default view back.
-- **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
-- **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
+- **Default grouping**: by date: *Overdue*, *Today*, *Tomorrow*, then each day.
+- **Default sort**: by priority, then by date.
+  The sort also orders the tasks inside each group.
 - **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states. The rest of the row: [Task rows](#task-rows).
+
+Grouped by page, tasks without a page collect in a "No page" group at the end.
+The list scrolls with the page.
 
 Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 

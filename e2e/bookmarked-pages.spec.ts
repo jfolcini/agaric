@@ -379,6 +379,42 @@ test.describe('Sidebar Bookmarks section @pages', () => {
     await expect(rows).toHaveText(['Quick Notes', 'Meetings'])
   })
 
+  test('the frame says where you are: at the bookmark, in Pages, or away from the open page', async ({
+    page,
+  }) => {
+    const current = page.locator('[data-slot="sidebar"] [aria-current]')
+    const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
+    await sidebarBookmarkRows(page).nth(1).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+    await expect(current).toHaveText(['Projects'])
+    // A page without a bookmark, in a second tab.
+    await openPagesView(page)
+    await page
+      .locator('.page-browser-item', { hasText: 'Getting Started' })
+      .click({ button: 'middle' })
+    await expect(tabs).toHaveCount(2)
+    await tabs.nth(1).click()
+    await expect(current).toHaveText(['Pages'])
+
+    const lineAndFill = () =>
+      tabs
+        .nth(1)
+        .evaluate((tab) => [
+          getComputedStyle(tab).borderTopColor,
+          getComputedStyle(tab).backgroundColor,
+        ])
+    const onPage = await lineAndFill()
+    await navigateToView(page, 'Tags')
+    await expect(current).toHaveText(['Tags'])
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+    const away = await lineAndFill()
+    expect(away).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+    expect(onPage).not.toContain('rgba(0, 0, 0, 0)')
+
+    await tabs.nth(1).click()
+    await expect.poll(lineAndFill).toEqual(onPage)
+  })
+
   test('the header folds the section away, and the next launch opens it folded', async ({
     page,
   }) => {

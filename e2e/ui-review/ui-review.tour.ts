@@ -185,6 +185,18 @@ const VIEW_SHOTS = {
       },
       'phone',
     ],
+    // Last, as the second tab stays.
+    [
+      'tabs',
+      async ({ page, layout }) => {
+        await goToPage(page, layout, ROADMAP)
+        const bookmarks = page.getByTestId('sidebar-bookmarks').getByRole('listitem')
+        await bookmarks.nth(1).click({ button: 'middle' })
+        await expect(page.getByRole('tablist', { name: 'Editor tabs' })).toBeVisible()
+      },
+      'desktop',
+    ],
+    ['tabs-away', view('Tags'), 'desktop'],
   ],
 } satisfies Record<View, readonly ViewShot[]>
 

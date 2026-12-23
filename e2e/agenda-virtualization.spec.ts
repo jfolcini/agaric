@@ -1,4 +1,4 @@
-import { expect, test, waitForBoot } from './helpers'
+import { expect, scrollerOf, test, waitForBoot } from './helpers'
 
 /**
  * `AgendaResults` virtualizes its list with `@tanstack/react-virtual`.
@@ -42,8 +42,10 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
     // The spacer <ul> is sized for ALL rows, so its height dwarfs the viewport.
     const list = page.locator('.agenda-results-list')
     const listHeight = await list.evaluate((el) => (el as HTMLElement).offsetHeight)
+    // The page scrolls it: a box inside the page would trap the wheel.
+    expect(await scrollerOf(list)).toBe('main-content')
     const viewportHeight = await page
-      .locator('.agenda-results-scroll')
+      .locator('#main-content')
       .evaluate((el) => (el as HTMLElement).clientHeight)
     expect(listHeight).toBeGreaterThan(viewportHeight)
 
@@ -65,8 +67,8 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
     // index is whatever the agenda's grouping puts ahead of it — assert on the
     // shift, not an absolute starting index.
 
-    // Scroll the virtualizer's viewport to the bottom.
-    const viewport = page.locator('.agenda-results-scroll')
+    // Scroll the page to the bottom.
+    const viewport = page.locator('#main-content')
     await viewport.evaluate((el) => {
       ;(el as HTMLElement).scrollTop = (el as HTMLElement).scrollHeight
     })
