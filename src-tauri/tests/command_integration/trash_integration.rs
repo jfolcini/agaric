@@ -499,7 +499,7 @@ async fn list_trash_with_cascade_deleted_page_returns_only_root_and_restores_des
 
     // Trash view returns only the root page.
     assign_all_to_test_space(&pool).await;
-    let trash = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into())
+    let trash = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
     assert_eq!(
@@ -538,7 +538,7 @@ async fn list_trash_with_cascade_deleted_page_returns_only_root_and_restores_des
     assert!(c2.deleted_at.is_none(), "child 2 must be alive");
 
     // Trash is now empty.
-    let trash2 = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into())
+    let trash2 = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
     assert!(
@@ -581,7 +581,7 @@ async fn purge_root_from_trash_removes_descendants() {
 
     // Roots-only list returns just the root.
     assign_all_to_test_space(&pool).await;
-    let trash = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into())
+    let trash = list_trash_inner(&pool, None, Some(10), TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
     assert_eq!(trash.items.len(), 1);

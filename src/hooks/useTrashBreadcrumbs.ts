@@ -22,7 +22,12 @@ import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
-export function useTrashBreadcrumbs(blocks: BlockRow[]): (block: BlockRow) => string | null {
+export function useTrashBreadcrumbs(blocks: BlockRow[]): {
+  /** The row's "from" line, or null when it has none. */
+  getPageLabel: (block: BlockRow) => string | null
+  /** The title of the page a restored block is back on, or null when unknown. */
+  getPageTitle: (block: BlockRow) => string | null
+} {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { t } = useTranslation()
   const [pageMap, setPageMap] = useState<Map<string, ResolvedBlock | null>>(new Map())
@@ -61,7 +66,7 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): (block: BlockRow) => st
     }
   }, [pageIds, currentSpaceId])
 
-  return useCallback(
+  const getPageLabel = useCallback(
     (block: BlockRow): string | null => {
       // A page is its own owning page: it was deleted from nowhere.
       if (!block.page_id || block.page_id === block.id) return null
@@ -76,4 +81,12 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): (block: BlockRow) => st
     },
     [pageMap, t],
   )
+  const getPageTitle = useCallback(
+    (block: BlockRow): string | null => {
+      if (block.page_id === null || block.page_id === block.id) return null
+      return pageMap.get(block.page_id)?.title ?? null
+    },
+    [pageMap],
+  )
+  return { getPageLabel, getPageTitle }
 }

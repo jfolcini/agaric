@@ -56,7 +56,9 @@ describe('useTrashBreadcrumbs', () => {
     ] satisfies ResolvedBlock[])
     const blocks: BlockRow[] = [makeBlock({ id: 'A', page_id: 'D' })]
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
-    await waitFor(() => expect(result.current(blocks[0] as BlockRow)).toBe('Wed, Nov 4, 2026'))
+    await waitFor(() =>
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe('Wed, Nov 4, 2026'),
+    )
   })
 
   it('dispatches nothing while there is no active space, then resolves once one hydrates', async () => {
@@ -69,14 +71,14 @@ describe('useTrashBreadcrumbs', () => {
     rerender()
 
     expect(mockedBatchResolve).not.toHaveBeenCalled()
-    expect(result.current(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
 
     // Hydration is the trigger: the same blocks resolve once a space is known.
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     })
     await waitFor(() => {
-      expect(result.current(blocks[0] as BlockRow)).toBe('Page One')
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe('Page One')
     })
     expect(mockedBatchResolve).toHaveBeenCalledWith(['P1'], { kind: 'active', space_id: 'SPACE_1' })
   })
@@ -85,7 +87,7 @@ describe('useTrashBreadcrumbs', () => {
     const blocks: BlockRow[] = [makeBlock({ id: 'A', page_id: null })]
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
-    expect(result.current(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
     expect(mockedBatchResolve).not.toHaveBeenCalled()
   })
 
@@ -99,10 +101,10 @@ describe('useTrashBreadcrumbs', () => {
 
     expect(mockedBatchResolve).toHaveBeenCalledWith(['P1'], { kind: 'active', space_id: 'SPACE_1' })
     // Before resolve flushes: page map empty, getPageLabel returns null.
-    expect(result.current(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
 
     await waitFor(() => {
-      expect(result.current(blocks[0] as BlockRow)).toBe('Project Alpha')
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe('Project Alpha')
     })
   })
 
@@ -113,7 +115,7 @@ describe('useTrashBreadcrumbs', () => {
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
     await waitFor(() => {
-      expect(result.current(blocks[0] as BlockRow)).toBe(t('trash.deletedPage'))
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(t('trash.deletedPage'))
     })
   })
 
@@ -127,7 +129,7 @@ describe('useTrashBreadcrumbs', () => {
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
     await waitFor(() => {
-      expect(result.current(blocks[0] as BlockRow)).toBe(
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(
         t('trash.deletedPageNamed', { page: 'Project Alpha' }),
       )
     })
@@ -143,9 +145,11 @@ describe('useTrashBreadcrumbs', () => {
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
     await waitFor(() => {
-      expect(result.current(child)).toBe(t('trash.deletedPageNamed', { page: 'Trip ideas' }))
+      expect(result.current.getPageLabel(child)).toBe(
+        t('trash.deletedPageNamed', { page: 'Trip ideas' }),
+      )
     })
-    expect(result.current(page)).toBe(null)
+    expect(result.current.getPageLabel(page)).toBe(null)
   })
 
   it('calls a live page without a title untitled, not deleted', async () => {
@@ -157,7 +161,7 @@ describe('useTrashBreadcrumbs', () => {
     const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
 
     await waitFor(() => {
-      expect(result.current(blocks[0] as BlockRow)).toBe(t('common.untitled'))
+      expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(t('common.untitled'))
     })
   })
 
@@ -187,7 +191,7 @@ describe('useTrashBreadcrumbs', () => {
     resolveFirst([{ id: 'P1', title: 'Stale First', block_type: 'page', deleted: false }])
 
     await waitFor(() => {
-      expect(result.current(next[0] as BlockRow)).toBe('Second Parent')
+      expect(result.current.getPageLabel(next[0] as BlockRow)).toBe('Second Parent')
     })
     expect(mockedBatchResolve).toHaveBeenCalledTimes(2)
   })
@@ -208,6 +212,6 @@ describe('useTrashBreadcrumbs', () => {
     })
 
     // Page never made it into the map → getPageLabel returns null.
-    expect(result.current(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
   })
 })

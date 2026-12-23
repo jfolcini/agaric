@@ -185,7 +185,7 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
 
     // A task.
     await select(page, 0)
-    await pressButton(page, 'Toggle TODO state')
+    await pressButton(page, 'Make this a task')
     await expect.poll(() => todo(page, ids[0])).toBe('TODO')
 
     // A table.

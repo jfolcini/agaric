@@ -73,7 +73,7 @@ async function seedSecondDay(page: Page): Promise<{ otherBlock: string; otherFir
   )
   const days = page.locator('section[id^="journal-2"]')
   const ids = await days.evaluateAll((els) => els.map((el) => el.id))
-  const emptyDay = days.filter({ hasText: 'No blocks for' }).first()
+  const emptyDay = days.filter({ hasText: 'Nothing written on' }).first()
   const otherId = (await emptyDay.getAttribute('id')) as string
   const otherDay = page.locator(`section[id="${otherId}"]`)
   // The click creates the day's page and seeds its first block.

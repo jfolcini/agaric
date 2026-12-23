@@ -26,7 +26,7 @@ export const pages: Record<string, string> = {
   'journal.streamView': 'Visualização em fluxo contínuo',
   'journal.agendaView': 'Visualização da agenda',
   'journal.streamReachedStart': 'Você chegou à data mais antiga do diário.',
-  'journal.noBlocks': 'Nenhum bloco em {{date}}.',
+  'journal.noBlocks': 'Nada escrito em {{date}}.',
   'journal.addFirstBlock': 'Adicione seu primeiro bloco',
   'journal.templatePreviewHint':
     'Clique para começar a escrever. O dia é salvo quando você fizer isso.',
@@ -119,8 +119,8 @@ export const pages: Record<string, string> = {
   'pageHeader.createTag': 'Criar "{{name}}"',
   'pageHeader.noMoreTags': 'Não há mais etiquetas',
   'pageHeader.pageActions': 'Ações da página',
-  'pageHeader.saveAsTemplate': 'Salvar como modelo',
-  'pageHeader.removeTemplate': 'Remover status de modelo',
+  'pageHeader.saveAsTemplate': 'Usar como modelo',
+  'pageHeader.removeTemplate': 'Parar de usar como modelo',
   'pageHeader.setJournalTemplate': 'Definir como modelo de diário',
   'pageHeader.removeJournalTemplate': 'Remover modelo de diário',
   'pageHeader.canvas': 'Quadro branco',
@@ -143,7 +143,7 @@ export const pages: Record<string, string> = {
     'Um modelo de página — inseri-lo adiciona os blocos deste conteúdo à página atual.',
   'templates.scopeInfoLabel': 'Sobre o tipo de modelo de {{name}}',
   'templates.navigateLabel': 'Abrir modelo {{name}}',
-  'templates.removeTemplateLabel': 'Remover status de modelo de {{name}}',
+  'templates.removeTemplateLabel': 'Parar de usar {{name}} como modelo',
   'templates.noSearchResults': 'Nenhum modelo corresponde à sua pesquisa.',
   'templates.noSearchResultsWithTotal':
     'Nenhum modelo corresponde à sua pesquisa ({{total}} modelos no total).',

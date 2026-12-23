@@ -30,7 +30,7 @@ export const agenda: Record<string, string> = {
   // Translators: Agenda tab of the Journal (the list of all your tasks, with filters): loading
   // text and empty states. "todo state" = a task keyword such as TODO or DONE set on a block.
   'agenda.loadingTasks': 'Loading tasks...',
-  'agenda.noTasks': 'No tasks found. Set a todo state on your blocks to see them here.',
+  'agenda.noTasks': 'No tasks yet. Type /todo in any block and it shows up here.',
   // Translators: Shown when the filters hide every task, above a "Clear all filters" button.
   'agenda.noMatch': 'No blocks match your filters.',
 
@@ -235,6 +235,6 @@ export const agenda: Record<string, string> = {
   // Translators: A Journal day that has no blocks yet: screen-reader-only text and the "+" button
   // that adds the first block (screen-reader label and tooltip); {{date}} = the day's title, a
   // date in the user's chosen format.
-  'agenda.day.empty': 'No blocks for {{date}}.',
+  'agenda.day.empty': 'Nothing written on {{date}}.',
   'agenda.day.addBlock': 'Add block',
 }

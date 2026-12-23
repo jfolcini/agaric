@@ -26,7 +26,7 @@ export const pages: Record<string, string> = {
   'journal.streamView': 'Vista de flujo continuo',
   'journal.agendaView': 'Vista de agenda',
   'journal.streamReachedStart': 'Has llegado a la fecha más antigua del diario.',
-  'journal.noBlocks': 'No hay bloques para {{date}}.',
+  'journal.noBlocks': 'Nada escrito el {{date}}.',
   'journal.addFirstBlock': 'Añade tu primer bloque',
   'journal.templatePreviewHint': 'Haz clic para empezar a escribir. El día se guarda al hacerlo.',
   'journal.emptyHint':
@@ -120,8 +120,8 @@ export const pages: Record<string, string> = {
   'pageHeader.createTag': 'Crear "{{name}}"',
   'pageHeader.noMoreTags': 'No hay más etiquetas',
   'pageHeader.pageActions': 'Acciones de la página',
-  'pageHeader.saveAsTemplate': 'Guardar como plantilla',
-  'pageHeader.removeTemplate': 'Quitar el estado de plantilla',
+  'pageHeader.saveAsTemplate': 'Usar como plantilla',
+  'pageHeader.removeTemplate': 'Dejar de usar como plantilla',
   'pageHeader.setJournalTemplate': 'Usar como plantilla del diario',
   'pageHeader.removeJournalTemplate': 'Quitar la plantilla del diario',
   'pageHeader.canvas': 'Lienzo',
@@ -144,7 +144,7 @@ export const pages: Record<string, string> = {
     'Una plantilla de página — al insertarla se añaden los bloques de este contenido a la página actual.',
   'templates.scopeInfoLabel': 'Acerca del tipo de plantilla de {{name}}',
   'templates.navigateLabel': 'Abrir la plantilla {{name}}',
-  'templates.removeTemplateLabel': 'Quitar el estado de plantilla de {{name}}',
+  'templates.removeTemplateLabel': 'Dejar de usar {{name}} como plantilla',
   'templates.noSearchResults': 'Ninguna plantilla coincide con tu búsqueda.',
   'templates.noSearchResultsWithTotal':
     'Ninguna plantilla coincide con tu búsqueda ({{total}} plantillas en total).',

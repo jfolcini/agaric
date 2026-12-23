@@ -314,6 +314,7 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages @ed
       cursor: null,
       limit: 100,
       scope: SCOPE,
+      includeEmpty: false,
     })
     expect(trashed.items.map((row) => row.content)).toEqual(['Alpha card'])
   })

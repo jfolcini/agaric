@@ -13,7 +13,8 @@ export const properties: Record<string, string> = {
   'query.column.scheduled': 'Geplant',
   'query.column.page': 'Seite',
   'query.propertyRequiresKey': 'Eigenschaftsabfrage erfordert den Parameter key:NAME',
-  'query.backlinksRequiresTarget': 'Backlink-Abfrage erfordert den Parameter target:ULID',
+  'query.backlinksRequiresTarget':
+    'Diese Abfrage braucht eine Seite: Gib target: ein und wähle eine aus',
   'query.unknownType': 'Unbekannter Abfragetyp: {{type}}',
   'query.expressionEmpty': 'Der Abfrageausdruck ist leer',
   'query.failed': 'Abfrage fehlgeschlagen',
@@ -515,13 +516,12 @@ export const properties: Record<string, string> = {
   'queryResult.columns.moveDown': '{{column}} nach unten verschieben',
   'queryResult.columns.automatic': 'Spalten aus den Ergebnissen',
   'filter.dimension.status.description': 'Arbeitsstatus der Aufgabe — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Prioritätsstufe — 1 (höchste) bis 3',
+  'filter.dimension.priority.description': 'P1 (höchste) bis P3',
   'filter.dimension.dueDate.description':
     'Festes Fälligkeitsdatum — überfällig, wenn überschritten',
   'filter.dimension.scheduledDate.description':
     'Geplanter Beginn ohne feste Bindung — nicht überfällig, wenn überschritten',
-  'filter.dimension.completedDate.description':
-    'Wann die Aufgabe als DONE oder CANCELLED markiert wurde',
+  'filter.dimension.completedDate.description': 'Wann die Aufgabe als erledigt markiert wurde',
   'filter.dimension.createdDate.description': 'Wann der Block erstellt wurde',
   'filter.dimension.tag.description': 'Blöcke mit einem bestimmten #tag finden',
   'filter.dimension.property.description':

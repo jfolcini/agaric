@@ -1371,7 +1371,8 @@ fn tool_desc_list_trash() -> ToolDescription {
         name: TOOL_LIST_TRASH.to_string(),
         description: "List the soft-deleted blocks of a space, newest deletion first, with \
                       cursor pagination. A block deleted with its parent is not listed: restoring \
-                      the parent restores it. Pass a row's id and deleted_at to restore_block."
+                      the parent restores it. Nor is one with no text, children, files, properties, \
+                      tags, task state, priority or dates. Pass a row's id and deleted_at to restore_block."
             .to_string(),
         input_schema: json!({
             "type": "object",
@@ -2160,7 +2161,14 @@ async fn handle_list_trash(pool: &SqlitePool, args: Value) -> Result<Value, AppE
     let args: ListTrashArgs = parse_args(TOOL_LIST_TRASH, args)?;
     let limit = validate_limit(TOOL_LIST_TRASH, args.limit, LIST_RESULT_CAP)?;
     let space_id = SpaceId::from_string(args.space_id)?;
-    let resp = list_trash_inner(pool, args.cursor, limit, space_id.as_str().to_owned()).await?;
+    let resp = list_trash_inner(
+        pool,
+        args.cursor,
+        limit,
+        space_id.as_str().to_owned(),
+        false,
+    )
+    .await?;
     to_tool_result(&resp)
 }
 

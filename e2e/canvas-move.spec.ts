@@ -281,6 +281,7 @@ test.describe('Canvas cards: select, move, delete (#7214) @canvas @pages @editor
       cursor: null,
       limit: 100,
       scope: SCOPE,
+      includeEmpty: false,
     })
     const contents = trashed.items.map((row) => row.content)
     expect(contents).toHaveLength(2)

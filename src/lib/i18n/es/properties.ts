@@ -13,7 +13,7 @@ export const properties: Record<string, string> = {
   'query.column.scheduled': 'Programada',
   'query.column.page': 'Página',
   'query.propertyRequiresKey': 'La consulta de propiedad requiere el parámetro key:NAME',
-  'query.backlinksRequiresTarget': 'La consulta de retroenlaces requiere el parámetro target:ULID',
+  'query.backlinksRequiresTarget': 'Esta consulta necesita una página: añade target: y elige una',
   'query.unknownType': 'Tipo de consulta desconocido: {{type}}',
   'query.expressionEmpty': 'La expresión de la consulta está vacía',
   'query.failed': 'La consulta ha fallado',
@@ -513,11 +513,11 @@ export const properties: Record<string, string> = {
   'queryResult.columns.automatic': 'Columnas de los resultados',
   'filter.dimension.status.description':
     'Estado del flujo de la tarea — TODO, DOING, DONE, CANCELLED',
-  'filter.dimension.priority.description': 'Nivel de prioridad — de 1 (la más alta) a 3',
+  'filter.dimension.priority.description': 'De P1 (la más alta) a P3',
   'filter.dimension.dueDate.description': 'Fecha de vencimiento estricta — vencida si ya ha pasado',
   'filter.dimension.scheduledDate.description':
     'Inicio programado flexible — no se considera vencida si ya ha pasado',
-  'filter.dimension.completedDate.description': 'Cuándo se marcó la tarea como DONE o CANCELLED',
+  'filter.dimension.completedDate.description': 'Cuándo se marcó la tarea como hecha',
   'filter.dimension.createdDate.description': 'Cuándo se creó el bloque',
   'filter.dimension.tag.description':
     'Coincide con los bloques que tienen una etiqueta (#tag) concreta',

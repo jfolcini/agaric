@@ -18,7 +18,7 @@ export const toolbar: Record<string, string> = {
   'toolbar.codeBlock': 'Codeblock',
   'toolbar.insertDate': 'Datum einfügen',
   'toolbar.dueDate': 'Fälligkeitsdatum',
-  'toolbar.todoToggle': 'TODO-Status umschalten',
+  'toolbar.todoToggle': 'Zur Aufgabe machen',
   'toolbar.heading': 'Überschrift',
   'toolbar.discard': 'Änderungen verwerfen',
   'toolbar.formatting': 'Formatierung',

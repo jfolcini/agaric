@@ -15,7 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -41,8 +41,6 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     error: null as string | null,
     peers: [] as Array<{ peer_id?: string; peerId?: string }>,
     lastSyncedAt: null as string | null,
-    opsReceived: 0,
-    opsSent: 0,
     exportRefusedSpaces: [] as string[],
   },
 }))
@@ -113,13 +111,68 @@ beforeEach(() => {
   mockSyncStoreState.error = null
   mockSyncStoreState.peers = []
   mockSyncStoreState.lastSyncedAt = null
-  mockSyncStoreState.opsReceived = 0
-  mockSyncStoreState.opsSent = 0
   mockSyncStoreState.exportRefusedSpaces = []
   useSpaceStore.setState({ availableSpaces: [] })
 })
 
+/** The counters are folded until asked for. */
+function openDetails() {
+  fireEvent.click(screen.getByRole('button', { name: `Expand ${t('status.details')}` }))
+}
+
 describe('StatusPanel', () => {
+  describe('the sentence', () => {
+    const quiet = { ...mockStatus, foreground_queue_depth: 0, background_queue_depth: 0 }
+
+    it.each([
+      ['Everything is up to date.', {}],
+      [
+        'Working through 12 changes.',
+        { foreground_queue_depth: 3, background_queue_depth: 5, retry_queue_pending: 4 },
+      ],
+      ['Working through 1 change.', { retry_queue_pending: 1 }],
+      [
+        '3 changes may not reach your other devices. Run the check.',
+        { foreground_queue_depth: 9, sql_only_fallback_count: 2, descendant_fanout_dropped: 1 },
+      ],
+    ])('says %j', async (sentence, counters) => {
+      stubInvoke({ get_status: () => ({ ...quiet, ...counters }) })
+      render(<StatusPanel />)
+      const said = await screen.findByTestId('status-sentence')
+      expect(said).toHaveTextContent(sentence)
+      expect(said).toHaveRole('status')
+    })
+
+    it('comes first, then the check, then the counters, folded', async () => {
+      stubInvoke({ get_status: () => mockStatus })
+      const { container } = render(<StatusPanel>the check</StatusPanel>)
+      await screen.findByTestId('status-sentence')
+      expect(container).toHaveTextContent(
+        /^Working through 10 changes\.the checkDetails for a bug report$/,
+      )
+    })
+
+    it.each([
+      ['an error', { fg_errors: 1 }, []],
+      ['a space held back', {}, ['SPACE_HOME']],
+    ])('leaves the word to the alert after %s', async (_what, counters, refused) => {
+      mockSyncStoreState.exportRefusedSpaces = refused
+      stubInvoke({ get_status: () => ({ ...quiet, ...counters }) })
+      render(<StatusPanel />)
+      await screen.findByRole('button', { name: `Expand ${t('status.details')}` })
+      expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
+    })
+
+    it('says beside an alert that changes may not reach other devices', async () => {
+      stubInvoke({ get_status: () => ({ ...quiet, bg_errors: 1, sql_only_fallback_count: 3 }) })
+      render(<StatusPanel />)
+      expect(await screen.findByTestId('status-sentence')).toHaveTextContent(
+        '3 changes may not reach your other devices. Run the check.',
+      )
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
+  })
+
   it('calls get_status on mount', async () => {
     stubInvoke({ get_status: () => mockStatus })
 
@@ -134,6 +187,9 @@ describe('StatusPanel', () => {
     stubInvoke({ get_status: () => mockStatus })
 
     render(<StatusPanel />)
+
+    await screen.findByTestId('status-sentence')
+    openDetails()
 
     expect(await screen.findByText('3')).toBeInTheDocument()
     expect(screen.getByText('7')).toBeInTheDocument()
@@ -160,18 +216,13 @@ describe('StatusPanel', () => {
 
     render(<StatusPanel />)
 
+    await screen.findByTestId('status-sentence')
+    openDetails()
+
     const card = async (label: string) =>
       within((await screen.findByText(label)).closest('.status-metric') as HTMLElement)
     expect((await card('Writes the sync engine missed')).getByText('5')).toBeInTheDocument()
     expect((await card('Cascades the sync engine missed')).getByText('2')).toBeInTheDocument()
-  })
-
-  it('renders the panel title', async () => {
-    stubInvoke({ get_status: () => mockStatus })
-
-    render(<StatusPanel />)
-
-    expect(await screen.findByText('Materializer status')).toBeInTheDocument()
   })
 
   it('leaves sync status to SyncStatusCard (#5629)', async () => {
@@ -179,7 +230,7 @@ describe('StatusPanel', () => {
     mockSyncStoreState.peers = [{ peer_id: 'P1' }]
     stubInvoke({ get_status: () => mockStatus })
     render(<StatusPanel />)
-    await screen.findByText('Materializer status')
+    await screen.findByTestId('status-sentence')
 
     expect(screen.queryByTestId('sync-panel-title')).not.toBeInTheDocument()
   })
@@ -191,7 +242,7 @@ describe('StatusPanel', () => {
 
     render(<StatusPanel />)
 
-    expect(await screen.findByText('Materializer status')).toBeInTheDocument()
+    expect(await screen.findByTestId('status-sentence')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
 
@@ -269,6 +320,7 @@ describe('StatusPanel', () => {
       await act(async () => {
         render(<StatusPanel />)
       })
+      openDetails()
 
       // Initial values
       expect(screen.getByText('3')).toBeInTheDocument()
@@ -291,6 +343,9 @@ describe('StatusPanel', () => {
 
     const { container } = render(<StatusPanel />)
 
+    await screen.findByTestId('status-sentence')
+    openDetails()
+
     await waitFor(async () => {
       const results = await axe(container)
       expect(results).toHaveNoViolations()
@@ -307,7 +362,7 @@ describe('StatusPanel', () => {
       expect(screen.getByText('Failed to load status')).toBeInTheDocument()
     })
     // Metrics should not render since status is still null
-    expect(screen.queryByText('Foreground queue')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
   })
 
   it('shows error alongside status when poll fails after initial success', async () => {
@@ -323,6 +378,7 @@ describe('StatusPanel', () => {
     await act(async () => {
       render(<StatusPanel />)
     })
+    openDetails()
 
     // Status metrics should be visible
     expect(screen.getByText('3')).toBeInTheDocument()
@@ -396,7 +452,7 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      await screen.findByText('Foreground queue')
+      await screen.findByTestId('status-sentence')
       expect(screen.queryByText(/foreground error/)).not.toBeInTheDocument()
       expect(screen.queryByText(/background error/)).not.toBeInTheDocument()
     })
@@ -409,7 +465,7 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      await screen.findByText('Foreground queue')
+      await screen.findByTestId('status-sentence')
       expect(screen.queryByText(/foreground error/)).not.toBeInTheDocument()
     })
 
@@ -486,7 +542,7 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      await screen.findByText('Foreground queue')
+      await screen.findByTestId('status-sentence')
       expect(screen.queryByTestId('status-panel-stale')).not.toBeInTheDocument()
     })
 
@@ -501,7 +557,7 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      await screen.findByText('Foreground queue')
+      await screen.findByTestId('status-sentence')
       expect(screen.queryByTestId('status-panel-stale')).not.toBeInTheDocument()
     })
 
@@ -516,7 +572,7 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
-      await screen.findByText('Foreground queue')
+      await screen.findByTestId('status-sentence')
       expect(screen.queryByTestId('status-panel-stale')).not.toBeInTheDocument()
     })
   })
@@ -535,6 +591,9 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
+      await screen.findByTestId('status-sentence')
+      openDetails()
+
       expect(await screen.findByText(/Peak: 15/)).toBeInTheDocument()
       expect(screen.getByText(/Peak: 22/)).toBeInTheDocument()
     })
@@ -545,6 +604,9 @@ describe('StatusPanel', () => {
       stubInvoke({ get_status: () => mockStatus })
 
       render(<StatusPanel />)
+
+      await screen.findByTestId('status-sentence')
+      openDetails()
 
       await screen.findByText('Foreground queue')
       const peaks = screen.getAllByText(/Peak: 0/)
@@ -571,6 +633,9 @@ describe('StatusPanel', () => {
 
       const { container } = render(<StatusPanel />)
 
+      await screen.findByTestId('status-sentence')
+      openDetails()
+
       await screen.findByText('Foreground queue')
       const metricCards = container.querySelectorAll('.status-metric')
       expect(metricCards).toHaveLength(6)
@@ -585,6 +650,9 @@ describe('StatusPanel', () => {
       stubInvoke({ get_status: () => mockStatus })
 
       const { container } = render(<StatusPanel />)
+
+      await screen.findByTestId('status-sentence')
+      openDetails()
 
       await screen.findByText('Foreground queue')
       const metricCards = container.querySelectorAll('.status-metric')
@@ -611,6 +679,9 @@ describe('StatusPanel', () => {
 
       const { container } = render(<StatusPanel />)
 
+      await screen.findByTestId('status-sentence')
+      openDetails()
+
       await screen.findByText('Foreground queue')
       const metricCards = container.querySelectorAll('.status-metric')
       expect(metricCards[0]?.className).toContain('border-status-pending')
@@ -627,6 +698,9 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
+      await screen.findByTestId('status-sentence')
+      openDetails()
+
       await user.click(await screen.findByRole('button', { name: 'Writes the sync engine missed' }))
 
       const info = await screen.findByRole('dialog', { name: 'Writes the sync engine missed' })
@@ -638,6 +712,9 @@ describe('StatusPanel', () => {
       stubInvoke({ get_status: () => mockStatus })
 
       render(<StatusPanel />)
+
+      await screen.findByTestId('status-sentence')
+      openDetails()
 
       const label = await screen.findByRole('button', { name: 'Foreground queue' })
       label.focus()
@@ -656,6 +733,9 @@ describe('StatusPanel', () => {
 
       render(<StatusPanel />)
 
+      await screen.findByTestId('status-sentence')
+      openDetails()
+
       await screen.findByRole('button', { name: 'Foreground queue' })
       const terms = screen.getAllByRole('term')
       expect(terms.map((term) => within(term).getByRole('button').textContent)).toEqual([
@@ -673,6 +753,9 @@ describe('StatusPanel', () => {
       stubInvoke({ get_status: () => mockStatus })
 
       const { container } = render(<StatusPanel />)
+
+      await screen.findByTestId('status-sentence')
+      openDetails()
 
       await user.click(await screen.findByRole('button', { name: 'Background queue' }))
       // The explanation is portalled out of the panel.
@@ -854,24 +937,19 @@ describe('StatusPanel', () => {
       it('shows nothing in App health while every space exports', async () => {
         stubInvoke({ get_status: () => mockStatus })
         render(<StatusPanel />)
-        await screen.findByText(t('status.foregroundQueueLabel'))
+        await screen.findByTestId('status-sentence')
         expect(screen.queryByTestId('export-refused-notice')).toBeNull()
       })
     })
 
-    it('shows sync metrics (peers count, ops received/sent)', async () => {
+    it('counts the paired devices', () => {
       mockSyncStoreState.peers = [{ peer_id: 'P1' }, { peer_id: 'P2' }]
-      mockSyncStoreState.state = 'syncing'
-      mockSyncStoreState.opsReceived = 99
-      mockSyncStoreState.opsSent = 17
       render(<SyncStatusCard />)
-      expect(screen.getByText('Peers')).toBeInTheDocument()
-      const peerCount = document.querySelector('.sync-peer-count')
-      expect(peerCount?.textContent).toBe('2')
-      const opsReceived = document.querySelector('.sync-ops-received')
-      expect(opsReceived?.textContent).toBe('99')
-      const opsSent = document.querySelector('.sync-ops-sent')
-      expect(opsSent?.textContent).toBe('17')
+      expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
+        'Peers',
+        'Last synced',
+      ])
+      expect(document.querySelector('.sync-peer-count')?.textContent).toBe('2')
     })
 
     it('shows "Syncing..." state label during active sync', async () => {
@@ -922,9 +1000,9 @@ describe('StatusPanel', () => {
       mockSyncStoreState.state = 'idle'
       const user = userEvent.setup()
       render(<SyncStatusCard />)
-      await user.click(screen.getByRole('button', { name: 'Ops received' }))
-      expect(await screen.findByRole('dialog', { name: 'Ops received' })).toHaveTextContent(
-        t('status.opsReceivedInfo'),
+      await user.click(screen.getByRole('button', { name: 'Last synced' }))
+      expect(await screen.findByRole('dialog', { name: 'Last synced' })).toHaveTextContent(
+        t('status.lastSyncedInfo'),
       )
     })
   })

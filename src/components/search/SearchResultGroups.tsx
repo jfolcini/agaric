@@ -208,7 +208,7 @@ export function SearchResultGroups({
             blocks={group.blocks}
             activeRowId={activeDescendantFor(group)}
             activeRowIndex={activeRowIndexFor(group)}
-            ariaLabel={title}
+            ariaLabel={t('palette.groupMatchesLabel', { pageTitle: title })}
             tabIndex={tabIndexFor(group)}
             dataTestId={`search-result-group-${group.page_id}`}
             onKeyDown={(e) => {

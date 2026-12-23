@@ -50,7 +50,7 @@ export const pages: Record<string, string> = {
   // it. {{date}} = a localized date like "Mon, Jun 17, 2026". In the hint, "/" is the key the user
   // types; journal templates are pages copied into each new day, chosen per space (a separate
   // collection of pages).
-  'journal.noBlocks': 'No blocks for {{date}}.',
+  'journal.noBlocks': 'Nothing written on {{date}}.',
   'journal.addFirstBlock': 'Add your first block',
   'journal.templatePreviewHint': 'Click to start writing. The day is saved once you do.',
   'journal.emptyHint': 'Type / for commands · journal templates configurable per space',
@@ -220,8 +220,8 @@ export const pages: Record<string, string> = {
   // checkable item that turns the page into a canvas (a board of cards) or back. The three "Add"
   // items add an alias, a tag or a property to this page.
   'pageHeader.pageActions': 'Page actions',
-  'pageHeader.saveAsTemplate': 'Save as template',
-  'pageHeader.removeTemplate': 'Remove template status',
+  'pageHeader.saveAsTemplate': 'Use as template',
+  'pageHeader.removeTemplate': 'Stop using as template',
   'pageHeader.setJournalTemplate': 'Set as journal template',
   'pageHeader.removeJournalTemplate': 'Remove journal template',
   'pageHeader.canvas': 'Canvas',
@@ -264,7 +264,7 @@ export const pages: Record<string, string> = {
     "A page template — inserting it adds this content's blocks to the current page.",
   'templates.scopeInfoLabel': 'About the template type of {{name}}',
   'templates.navigateLabel': 'Open template {{name}}',
-  'templates.removeTemplateLabel': 'Remove template status from {{name}}',
+  'templates.removeTemplateLabel': 'Stop using {{name}} as a template',
   'templates.noSearchResults': 'No templates match your search.',
   'templates.noSearchResultsWithTotal':
     'No templates match your search ({{total}} templates total).',

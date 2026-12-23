@@ -47,9 +47,10 @@ export const block: Record<string, string> = {
     'No voice is available to read aloud. Add one in your system’s speech or text-to-speech settings.',
   'readAloud.failed': 'Reading aloud stopped: the speech engine reported an error',
 
-  // Translators: Drag handle to the left of each block: screen-reader label and tooltip (keep the
-  // shortcut "Ctrl+Shift+↑/↓" as written).
-  'block.reorder': 'Reorder block (drag or use keyboard)',
+  // Translators: Drag handle to the left of each block: its screen-reader label, read before the
+  // block's own text ("Move Buy groceries"), and its tooltip (keep the shortcut "Ctrl+Shift+↑/↓" as
+  // written).
+  'block.reorder': 'Move',
   'block.reorderTip': 'Reorder — Ctrl+Shift+↑/↓',
   // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
   // exactly as is, in English.
@@ -94,13 +95,11 @@ export const block: Record<string, string> = {
   'block.swipe.indentHint': 'Indent',
   'block.swipe.outdentHint': 'Outdent',
 
-  // Translators: Task checkbox at the start of a task block and the priority badge next to it:
-  // screen-reader labels and tooltips. {{state}} = the task keyword (TODO, DOING, DONE,
+  // Translators: Task checkbox at the start of a task block (its tooltips) and the priority badge
+  // next to it (screen-reader label and tooltip). {{state}} = the task keyword (TODO, DOING, DONE,
   // CANCELLED, kept in English); "complete" = mark done, "open again" = set back to TODO.
   // taskStateMenu names the menu of the four states. {{level}} = "P1", "P2" or "P3"; "cycle" =
   // step to the next one.
-  'block.taskComplete': 'Task: {{state}}. Click to complete.',
-  'block.taskReopen': 'Task: {{state}}. Click to open again.',
   'block.taskCompleteTip': '{{state}}. Click to complete (Ctrl+Enter for the next state)',
   'block.taskReopenTip': '{{state}}. Click to open again',
   // The toast after a click on a task's checkbox outside its page; {{text}} is the task's first line.
@@ -286,13 +285,11 @@ export const block: Record<string, string> = {
   'status.importButton': 'Select .md files',
 
   // Translators: Settings › App health, StatusPanel: what each counter means, shown when its label
-  // is tapped. The materializer is the background work that keeps search, the agenda and counts up
-  // to date. "FTS" = the full-text search index; "operations"/"sync messages" = recorded changes;
-  // "peers" = your other paired devices; "sync engine" = the part that sends changes to them.
+  // is tapped. "Operations" = recorded changes; "peers" = your other paired devices; "sync engine" =
+  // the part that sends changes to them.
   'status.foregroundQueueInfo':
     'Operations waiting to be applied to the database. Should stay near zero.',
-  'status.backgroundQueueInfo':
-    'Cache rebuild and FTS indexing tasks. Non-critical, best-effort processing.',
+  'status.backgroundQueueInfo': 'Search, the agenda and counts still to be brought up to date.',
   'status.opsDispatchedInfo': 'Total operations processed since app start.',
   'status.backgroundDispatchedInfo': 'Total background cache tasks completed since app start.',
   'status.sqlOnlyFallbackInfo':
@@ -301,19 +298,22 @@ export const block: Record<string, string> = {
     'Deletes or restores of nested blocks the sync engine did not follow since app start. Should stay at zero; if not, run the integrity check.',
   'status.peerCountInfo': 'Number of paired devices',
   'status.lastSyncedInfo': 'Time since last successful sync',
-  'status.opsReceivedInfo':
-    'Total sync messages received from peers, one per synced space (resets on app restart)',
-  'status.opsSentInfo':
-    'Total sync messages sent to peers, one per synced space (resets on app restart)',
 
   // Translators: Toast after an import; {{totalBlocks}} = blocks imported, {{fileCount}} = files.
   'status.importedMessage': 'Imported {{totalBlocks}} blocks from {{fileCount}} file(s)',
 
-  // Translators: Settings › App health, StatusPanel, Materializer card (background work that
-  // keeps search, the agenda and counts up to date): card title, screen-reader loading label, and
-  // short counter labels. "Peak:" is followed by a number. "Ops" = operations (recorded changes).
-  'status.materializerStatusTitle': 'Materializer status',
+  // Translators: Settings › App health: the screen-reader loading label; the sentence at the top,
+  // which is one of upToDate, workingThrough ({{count}} = changes still to work through) and
+  // missedChanges ("the check" = the Run check button below it); and the heading that opens the
+  // counters, with their short labels. "Peak:" is followed by a number. "Ops" = recorded changes.
   'status.loadingLabel': 'Loading status',
+  'status.upToDate': 'Everything is up to date.',
+  'status.workingThrough_one': 'Working through {{count}} change.',
+  'status.workingThrough_other': 'Working through {{count}} changes.',
+  'status.missedChanges_one': '{{count}} change may not reach your other devices. Run the check.',
+  'status.missedChanges_other':
+    '{{count}} changes may not reach your other devices. Run the check.',
+  'status.details': 'Details for a bug report',
   'status.foregroundQueueLabel': 'Foreground queue',
   'status.peakLabel': 'Peak:',
   'status.backgroundQueueLabel': 'Background queue',
@@ -352,7 +352,7 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.
-  // "Peer(s)" = your other paired devices; "Ops" = operations (recorded changes).
+  // "Peer(s)" = your other paired devices.
   'status.syncStatusTitle': 'Sync status',
   'status.syncIdle': 'Idle',
   'status.syncSyncing': 'Syncing...',
@@ -363,8 +363,6 @@ export const block: Record<string, string> = {
   'status.peerLabel_one': 'Peer',
   'status.peerLabel_other': 'Peers',
   'status.lastSyncedLabel': 'Last synced',
-  'status.opsReceivedLabel': 'Ops received',
-  'status.opsSentLabel': 'Ops sent',
 
   // Translators: Progress message while files are being imported.
   'status.importingMessage': 'Importing...',

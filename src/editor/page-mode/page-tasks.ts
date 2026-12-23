@@ -78,7 +78,12 @@ import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
-import { isClosedTaskState, taskMarkerNameKey, type TodoState } from '@/lib/task-states'
+import {
+  isClosedTaskState,
+  isTodoState,
+  TASK_STATE_LABEL_KEYS,
+  type TodoState,
+} from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
   bumpFlushSeq,
@@ -520,7 +525,7 @@ class PageBlockView implements NodeView {
     } else {
       checkbox.update(props)
     }
-    checkbox.label(t(taskMarkerNameKey(state), { state }))
+    checkbox.label(isTodoState(state) ? t(TASK_STATE_LABEL_KEYS[state]) : state)
   }
 
   /** Block mode's static block for `text`, a query or an embed, after the editable text; none for null. */

@@ -148,9 +148,9 @@ async function openAppHealth(): Promise<void> {
 
 /**
  * Press Run check on a freshly mounted App health tab and wait for the clean
- * answer; resolves to the block count and date the backend rebuilt from.
+ * answer; resolves to the number of blocks it checked.
  */
-async function runIntegrityCheck(): Promise<{ blocks: number; date: string }> {
+async function runIntegrityCheck(): Promise<number> {
   const result = $(RESULT)
   await result.waitForExist({ timeout: NAV_TIMEOUT })
   expect(await result.getText()).toBe('')
@@ -169,10 +169,10 @@ async function runIntegrityCheck(): Promise<{ blocks: number; date: string }> {
     .catch(() => {
       throw new Error('the integrity check never reported')
     })
-  expect(text).toContain('Everything matches')
-  const match = /from (\d+) blocks? on (\d{4}-\d{2}-\d{2})/.exec(text)
+  expect(text).toContain('Everything is in order')
+  const match = /Checked (\d+) blocks?\./.exec(text)
   if (match === null) throw new Error(`the integrity result names no block count: ${text}`)
-  return { blocks: Number(match[1]), date: match[2] ?? '' }
+  return Number(match[1])
 }
 
 function launches(): Launch[] {
@@ -262,7 +262,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     await browser.waitUntil(
       async () =>
         (await taskMarker.isExisting()) &&
-        ((await taskMarker.getAttribute('aria-label')) ?? '').startsWith('Task: TODO'),
+        ((await taskMarker.getAttribute('aria-label')) ?? '').startsWith('To do'),
       { timeout: ACTION_TIMEOUT, timeoutMsg: 'the parent never became a TODO' },
     )
 
@@ -324,7 +324,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       [FIRST, '1'],
     ])
     for (const row of rows.filter((r) => r.marker === PARENT)) {
-      expect(row.task).toContain('Task: TODO')
+      expect(row.task).toContain('To do')
     }
     for (const row of rows.filter((r) => r.marker === FIRST)) {
       expect(row.code).toBe(true)
@@ -336,7 +336,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     await waitForAppReady()
     await navigateTo('Journal')
     await openAppHealth()
-    const check = await runIntegrityCheck()
+    const blocks = await runIntegrityCheck()
 
     const help = $('#settings-tab-help')
     await help.waitForClickable({ timeout: ACTION_TIMEOUT })
@@ -350,7 +350,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
         (selector: string) => document.querySelector(selector)?.textContent ?? '',
         PREVIEW,
       )
-    const section = `## Integrity check\n\nNo divergences — ${check.blocks} blocks scanned, ${check.date}.`
+    const section = `## Integrity check\n\nNo divergences — ${blocks} blocks scanned, `
     await browser
       .waitUntil(async () => (await previewText()).includes(section), { timeout: ACTION_TIMEOUT })
       .catch(async () => {

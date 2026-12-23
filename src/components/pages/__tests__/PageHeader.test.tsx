@@ -1954,7 +1954,7 @@ describe('PageHeader kebab menu (#639)', () => {
     })
   })
 
-  it('shows "Save as template" when page is not a template', async () => {
+  it('shows "Use as template" when page is not a template', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -1969,10 +1969,10 @@ describe('PageHeader kebab menu (#639)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Save as template/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Use as template/i)).toBeInTheDocument()
   })
 
-  it('shows "Remove template status" when page is a template', async () => {
+  it('shows "Stop using as template" when page is a template', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'list_blocks') return emptyPage
@@ -1996,7 +1996,7 @@ describe('PageHeader kebab menu (#639)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Remove template status/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Stop using as template/i)).toBeInTheDocument()
   })
 
   it('shows "Set as journal template" when page is not a journal template', async () => {
@@ -2059,7 +2059,7 @@ describe('PageHeader kebab menu (#639)', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Save as template/i))
+    await user.click(await screen.findByText(/Use as template/i))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('set_property', {
@@ -2354,7 +2354,7 @@ describe('PageHeader error paths', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Save as template/i))
+    await user.click(await screen.findByText(/Use as template/i))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to update template status')
@@ -2386,7 +2386,7 @@ describe('PageHeader error paths', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Remove template status/i))
+    await user.click(await screen.findByText(/Stop using as template/i))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith('Failed to update template status')

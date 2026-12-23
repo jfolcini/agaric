@@ -89,14 +89,14 @@ test.describe('Task state changes in agenda @journal @editor', () => {
       .filter({ has: todoCheckbox })
       .first()
     const id = await task.getAttribute('data-block-id')
-    await task.getByRole('button', { name: 'Task: TODO. Click to complete.' }).click()
+    await task.getByRole('button', { name: /To do$/ }).click()
 
     await expect(blockRow(page, id ?? '').getByTestId('task-checkbox-done')).toBeVisible()
   })
 
   test('clicking task checkbox marks DOING as DONE', async ({ page }) => {
     // BLOCK_DAILY_4 has todo_state = 'DOING'
-    const doingButton = page.locator('button[aria-label*="Task: DOING"]').first()
+    const doingButton = page.locator('button[aria-label="In progress"]').first()
     await expect(doingButton).toBeVisible({ timeout: 5000 })
 
     await doingButton.click()

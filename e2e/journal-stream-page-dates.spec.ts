@@ -3,7 +3,7 @@ import { expect, switchToSpace, test, waitForBoot } from './helpers'
 /**
  * A journal page created in Stream mode reaches the rest of the journal: Day
  * mode shows that day's block, and the date picker dots it. Before the fix
- * Stream kept the new page to itself, so Day mode showed "No blocks for" the
+ * Stream kept the new page to itself, so Day mode showed "Nothing written on" the
  * day and the picker had no dot until the page-dates cache's TTL ran out,
  * which the pinned clock never reaches.
  *
@@ -37,7 +37,7 @@ test('a page created in Stream shows in Day mode and in the date picker @pages @
   await page.getByRole('button', { name: 'Previous day' }).click()
   const day = page.locator(`section[id="journal-${YESTERDAY}"]`)
   await expect(day.locator('[data-testid="block-static"]')).toHaveText(['lichen tally'])
-  await expect(day.getByText('No blocks for')).toHaveCount(0)
+  await expect(day.getByText('Nothing written on')).toHaveCount(0)
 
   await page.getByRole('button', { name: /Open calendar picker$/ }).click()
   const picker = page.getByRole('dialog', { name: 'Date picker' })

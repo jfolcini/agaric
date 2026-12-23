@@ -399,7 +399,7 @@ expression: wire
       - to
     type: object
   name: list_journal
-- description: "List the soft-deleted blocks of a space, newest deletion first, with cursor pagination. A block deleted with its parent is not listed: restoring the parent restores it. Pass a row's id and deleted_at to restore_block."
+- description: "List the soft-deleted blocks of a space, newest deletion first, with cursor pagination. A block deleted with its parent is not listed: restoring the parent restores it. Nor is one with no text, children, files, properties, tags, task state, priority or dates. Pass a row's id and deleted_at to restore_block."
   inputSchema:
     additionalProperties: false
     properties:

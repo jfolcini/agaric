@@ -141,7 +141,7 @@ test('a TODO set from the block menu is still a task after navigating away and b
   await blockRow(page, GS_1).click({ button: 'right' })
   await activeMenu(page).getByRole('menuitem', { name: 'Set as TODO' }).click()
   const marker = blockRow(page, GS_1).getByTestId('task-marker')
-  await expect(marker).toHaveAttribute('aria-label', /^Task: TODO/)
+  await expect(marker).toHaveAttribute('aria-label', 'To do')
   await expect
     .poll(
       async () =>
@@ -152,7 +152,7 @@ test('a TODO set from the block menu is still a task after navigating away and b
   await reopenFromPages(page, 'Getting Started')
   await expect(blockRow(page, GS_1).getByTestId('task-marker')).toHaveAttribute(
     'aria-label',
-    /^Task: TODO/,
+    'To do',
   )
 })
 

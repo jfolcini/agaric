@@ -287,7 +287,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await expect(cards(page)).toHaveCount(2)
     // Turn into, the Task group, Insert query and Emoji: commands only an outline answers.
     const forBlocks = page.getByRole('button', {
-      name: /^(Turn into|Toggle TODO state|Cycle priority|Date|Properties|Insert query|Emoji)$/,
+      name: /^(Turn into|Make this a task|Cycle priority|Date|Properties|Insert query|Emoji)$/,
     })
 
     await card(page, 'Alpha card').dblclick()

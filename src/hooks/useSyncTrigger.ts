@@ -154,8 +154,6 @@ async function syncOnePeerWithToast(
           if (update.state !== 'error' || unanswered) {
             store.setState(mapBackendState(update.state))
           }
-          store.setOpsReceived(update.ops_received)
-          store.setOpsSent(update.ops_sent)
           if (update.state === 'complete') endSession('complete')
           if (update.state === 'error') endSession(unanswered ? 'failed' : 'reported')
         }
