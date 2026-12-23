@@ -7,6 +7,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   centerOf,
   expect,
@@ -257,3 +258,56 @@ for (const size of ['small', 'medium', 'large'] as const) {
     expect(new Set(middles).size).toBe(1)
   })
 }
+
+for (const [font, touch] of [
+  ['default', false],
+  ['literata', false],
+  ['literata', true],
+  ['hyperlegible', false],
+] as const) {
+  test(`in ${font}${touch ? ' on touch' : ''} a row with inline code, a tag or a block reference is as tall as a plain one @editor @pages`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext(
+      touch ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true } : {},
+    )
+    const page = await context.newPage()
+    await page.addInitScript((f) => localStorage.setItem('agaric:note-font', f), font)
+    await waitForBoot(page)
+    await seedPage(page, TITLE, [
+      [0, 'plain text'],
+      [0, 'some `code` here'],
+      [0, `tagged #[${SEED_IDS.TAG_WORK}] here`],
+      [0, `see ((${SEED_IDS.BLOCK_GS_1})) here`],
+    ])
+    await openPageByTitle(page, TITLE)
+    const rows = page.locator(BLOCKS_TEXT)
+    await expect(rows).toHaveCount(4)
+    await expect(rows.nth(2).locator('.tag-ref-chip')).toHaveText('work')
+    await expect(rows.nth(3).locator('.block-ref-chip')).toContainText('Welcome')
+    // Without the least height of a row, which on touch would hide a taller line.
+    const [plain, ...others] = await rows.evaluateAll((els) =>
+      els.map((el) => {
+        ;(el as HTMLElement).style.minHeight = '0'
+        return el.getBoundingClientRect().height
+      }),
+    )
+    expect(plain).toBeLessThan(40)
+    expect(others).toEqual([plain, plain, plain])
+    await context.close()
+  })
+}
+
+test("on Agenda the list's card ends where the View button does @journal @agenda", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await waitForBoot(page)
+  await navigateToView(page, 'Agenda')
+  const card = page.getByRole('list').filter({ has: page.locator('.agenda-results-item') })
+  const [list, view] = [
+    await box(card),
+    await box(page.getByRole('button', { name: 'View', exact: true })),
+  ]
+  expect(list.x + list.width).toBe(view.x + view.width)
+})

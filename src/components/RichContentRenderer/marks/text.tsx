@@ -180,7 +180,9 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
 
   if (hasCode) {
     content = (
-      <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
+      <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] leading-none font-mono">
+        {content}
+      </code>
     )
   }
   // Strike and highlight need a static-render branch, or the marks are

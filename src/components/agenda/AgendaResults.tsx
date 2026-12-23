@@ -560,6 +560,9 @@ export function AgendaResults({
             ) : (
               <ScrollArea
                 viewportRef={scrollParentRef}
+                // The scrollbar's room (`pr-2`) hangs in the page's margin, so the card ends
+                // where the controls above it do.
+                className="-me-2"
                 // pr-2 reserves room for ScrollArea's scrollbar (6 px, 8 px on touch) so a
                 // focused/selected row's full rounded border (the right side in
                 // particular) renders inside the viewport instead of being clipped
