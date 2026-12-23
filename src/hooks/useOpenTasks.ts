@@ -11,12 +11,16 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
+import { loadTemplatePages } from '@/lib/template-utils'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
 const OPEN_TASK_STATES = ['TODO', 'DOING']
 
-/** Every open task in the space, read page by page to the end. */
+/**
+ * Every open task in the space, read page by page to the end, less those of
+ * template pages, which the agenda leaves out too.
+ */
 async function listOpenTasks(spaceId: string, isStale: () => boolean): Promise<BlockRow[]> {
   const scope = requireActiveScope(spaceId)
   const items: BlockRow[] = []
@@ -45,7 +49,8 @@ async function listOpenTasks(spaceId: string, isStale: () => boolean): Promise<B
     items.push(...resp.items)
     cursor = resp.next_cursor
   } while (cursor != null)
-  return items
+  const templates = new Set((await loadTemplatePages(spaceId)).map((page) => page.id))
+  return items.filter((task) => !templates.has(task.page_id ?? ''))
 }
 
 interface OpenTasks {

@@ -25,6 +25,12 @@ const { mockedListBlocks, mockedBatchResolve, mockedQueryByProperty, mockedListP
     mockedQueryByProperty: vi.fn(),
     mockedListProjectedAgenda: vi.fn(),
   }))
+// The template pages are read by the same command; these tests queue the answers of the tasks.
+vi.mock('@/lib/template-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/template-utils')>()),
+  loadTemplatePages: vi.fn(async () => []),
+}))
+
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
