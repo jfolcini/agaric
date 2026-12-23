@@ -413,23 +413,13 @@ pub async fn apply_set_property_via_loro(
             // `apply_purge_block_via_loro` (which additionally runs the SQL
             // purge cascade): the SQL rows must SURVIVE — they now belong to
             // the new space — so only the OLD doc's CRDT membership is removed.
-            for old_space in old_spaces.iter().filter(|old| **old != new_space) {
-                prune_subtree_from_space_doc(
-                    conn,
-                    state,
-                    device_id,
-                    p.block_id.as_str(),
-                    old_space,
-                )
-                .await?;
-            }
-            hydrate_page_subtree_into_engine(
+            move_into_space_doc(
                 conn,
-                (&state.registry, &state.revert),
+                state,
                 device_id,
-                &p.block_id,
+                p,
+                &old_spaces,
                 &new_space,
-                SeedRank::Stamp,
                 replayed_at,
             )
             .await?;
@@ -490,6 +480,62 @@ pub async fn apply_set_property_via_loro(
     Ok(())
 }
 
+/// The engine half of a `space` op that resolved to `new_space`: take the
+/// block's subtree out of each other doc in `old_spaces`, seed it into the
+/// new one, and stamp the time of a move there
+/// ([`crate::loro::engine::LoroEngine::stamp_moved_at`]).
+async fn move_into_space_doc(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    p: &SetPropertyPayload,
+    old_spaces: &[agaric_store::space::SpaceId],
+    new_space: &agaric_store::space::SpaceId,
+    replayed_at: Option<i64>,
+) -> Result<(), AppError> {
+    let engines = (&state.registry, &state.revert);
+    // Read before the prune takes the copy that carries it.
+    let last_move = state
+        .registry
+        .copies_of(p.block_id.as_str())
+        .into_iter()
+        .filter_map(|(_, at)| at)
+        .max();
+    let mut moved = false;
+    for old_space in old_spaces.iter().filter(|old| *old != new_space) {
+        prune_subtree_from_space_doc(conn, engines, device_id, p.block_id.as_str(), old_space)
+            .await?;
+        moved = true;
+    }
+    hydrate_page_subtree_into_engine(
+        conn,
+        engines,
+        device_id,
+        &p.block_id,
+        new_space,
+        SeedRank::Stamp,
+        replayed_at,
+    )
+    .await?;
+    if moved {
+        // Later than the move it follows whatever this device's clock
+        // reads, so the newest copy is the one that wins.
+        let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
+        let at = match last_move {
+            Some(last) => now.max(last.checked_add(1).ok_or_else(|| {
+                AppError::validation("a page's move time is out of range".to_owned())
+            })?),
+            None => now,
+        };
+        state
+            .registry
+            .for_space_recording(new_space, device_id, &state.revert)?
+            .engine_mut()
+            .stamp_moved_at(p.block_id.as_str(), at)?;
+    }
+    Ok(())
+}
+
 /// Drop `block_id`'s subtree from `old_space`'s doc before it is seeded
 /// into its new one, so no block is a member of two docs. A nested
 /// page keeps its own space, so it and its subtree stay in this doc —
@@ -501,9 +547,9 @@ pub async fn apply_set_property_via_loro(
 /// dense rank in the same tx, exactly as the destination group is by the
 /// hydration that follows. A block absent from the old engine (projected
 /// SQL-only) has no group there to reproject.
-async fn prune_subtree_from_space_doc(
+pub async fn prune_subtree_from_space_doc(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    (registry, revert): EngineWrite<'_>,
     device_id: &str,
     block_id: &str,
     old_space: &agaric_store::space::SpaceId,
@@ -511,9 +557,7 @@ async fn prune_subtree_from_space_doc(
     use crate::loro::projection;
 
     let (detached, groups) = {
-        let mut guard = state
-            .registry
-            .for_space_recording(old_space, device_id, &state.revert)?;
+        let mut guard = registry.for_space_recording(old_space, device_id, revert)?;
         let engine = guard.engine_mut();
         let old_parent = engine.read_block(block_id)?.map(|s| s.parent_id);
         let detached = engine.detach_nested_pages(block_id)?;

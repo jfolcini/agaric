@@ -120,6 +120,11 @@ name: Scheduled deep checks
 #                    run, or the rebuilt map holds a spec the committed one
 #                    does not; the summary lists those specs. Commit the
 #                    artifact, or run `just e2e-coverage-map`. Weekly only.
+#   desktop-boot   — #7646: builds the Windows and the Intel Mac bundles as
+#                    `release.yml` does, starts each app and waits until its
+#                    web view has loaded; on Windows it also runs the tests
+#                    only Windows compiles. Nothing else builds or starts
+#                    either system before a release tag. Weekly only.
 #   report-scheduled-failures — #3359: the NOTIFICATION path for this whole
 #                    workflow. Every lane above is non-blocking, so before
 #                    this job a red lane was visible only to whoever opened
@@ -166,8 +171,8 @@ on:
         description: >-
           The lanes to run, comma-separated, out of clippy-clean, bench-smoke,
           bench-slo, mutants, mutants-frontend, fuzz, type-aware-lint,
-          android-launch, full-suite, stale-pins, e2e-coverage-map; `all` runs
-          the weekly set. A PR checking one change names only the lane it
+          android-launch, full-suite, stale-pins, e2e-coverage-map,
+          desktop-boot; `all` runs the weekly set. A PR checking one change names only the lane it
           touches: every lane at once holds most of the account's runners for
           hours.
 
@@ -260,6 +265,7 @@ jobs:
       full_suite: ${{ steps.pick.outputs.full_suite }}
       stale_pins: ${{ steps.pick.outputs.stale_pins }}
       e2e_coverage_map: ${{ steps.pick.outputs.e2e_coverage_map }}
+      desktop_boot: ${{ steps.pick.outputs.desktop_boot }}
     steps:
       - name: Resolve the lane selection
         id: pick
@@ -271,7 +277,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
-          known='clippy-clean bench-smoke bench-slo mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins e2e-coverage-map'
+          known='clippy-clean bench-smoke bench-slo mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins e2e-coverage-map desktop-boot'
           # A cron run has no `lanes` input; the cron that fired picks them.
           # An unknown cron fails rather than running every lane.
           case "$SCHEDULE" in
@@ -1068,9 +1074,8 @@ jobs:
       # the week's deliverable.
       fail-fast: false
       # Leaves PR gates their runners beside the other deep lanes still
-      # running; uncapped, the shards held the account's runners and queued
-      # every PR gate behind them, and at six they still held six of the
-      # twenty-job cap for hours.
+      # running; uncapped, the shards held the account's runners for hours and
+      # queued every PR gate behind them.
       max-parallel: 4
       matrix:
         # #3393 — the shard counts are DERIVED, not guessed. A shard's
@@ -3349,6 +3354,119 @@ jobs:
     if: needs.select-lanes.outputs.android_launch == 'true'
     uses: ./.github/workflows/android-launch-smoke.yml
 
+  # desktop-boot (#7646, the spike #4080 asked for) — Windows and the Intel Mac,
+  # which no other run builds before a release tag. The steps are
+  # `release.yml`'s `build-and-release` ones without its secrets and uploads. The
+  # Intel leg rather than the arm64 one: codesign refuses only the Intel app when
+  # its binaries are signed in the wrong order, which broke 1.0.11.
+  #
+  # Not covered: installing the bundles (the Windows leg starts the built
+  # executable, the Mac leg the bundled app), and an Intel processor (the runner
+  # is arm64, so Rosetta runs the app).
+  desktop-boot:
+    needs: select-lanes
+    if: needs.select-lanes.outputs.desktop_boot == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-2025-vs2026
+            target: x86_64-pc-windows-msvc
+            app: agaric.exe
+          - platform: macos-15
+            target: x86_64-apple-darwin
+            app: bundle/macos/Agaric.app/Contents/MacOS/agaric
+    runs-on: ${{ matrix.platform }}
+    # `release.yml`'s 90 for the build, and the Windows leg's test build.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read pins.txt
+        id: pins
+        shell: bash
+        run: bash scripts/pins.sh github-output
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: ${{ steps.pins.outputs.rust }}
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-auditable and cargo-nextest
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }},cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
+
+      - name: Embed the crate list in the binaries (cargo auditable)
+        shell: bash
+        run: |
+          p="$(command -v cargo-auditable)"
+          if [ "$RUNNER_OS" = Windows ]; then p="$(cygpath -w "$p")"; fi
+          echo "RUSTC_WORKSPACE_WRAPPER=$p" >> "$GITHUB_ENV"
+          echo 'CARGO_AUDITABLE_ORIG_ARGS={"offline":false,"locked":true,"frozen":false,"config":[]}' >> "$GITHUB_ENV"
+
+      - name: Install Node.js
+        uses: ./.github/actions/setup-node
+        with:
+          # A cache per system, read once a week, would cost the other lanes theirs.
+          package-manager-cache: false
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build the bundles
+        env:
+          TARGET: ${{ matrix.target }}
+          # For the `beforeBuildCommand`; `release.yml` says why.
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+        shell: bash
+        # `-v` shows what WiX, NSIS and codesign print when one of them fails.
+        run: npm run tauri -- build --target "$TARGET" -v
+
+      - name: Start the app and wait for the end of its boot
+        env:
+          APP: src-tauri/target/${{ matrix.target }}/release/${{ matrix.app }}
+          AGARIC_DATA_DIR: ${{ runner.temp }}/agaric-data
+          AGARIC_E2E_SANDBOX: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/$APP" > app.out 2>&1 &
+          pid=$!
+          fail() {
+            echo "::error::$1"
+            echo '--- stdout and stderr ---'
+            cat app.out
+            echo '--- log ---'
+            cat agaric-data/logs/agaric.log* || true
+            exit 1
+          }
+          # The end of the Rust boot, then the front end's own line, which only a
+          # running web view can send; its other outcome is the retry screen
+          # (`src/stores/boot.ts`).
+          for line in 'boot: space bootstrap, sweep and repairs done' 'boot resolved.*ready'; do
+            until grep -hs "$line" agaric-data/logs/agaric.log*; do
+              kill -0 "$pid" 2>/dev/null || fail "the app ended before it logged '$line'"
+              [ "$SECONDS" -lt 120 ] || fail "no '$line' in the log after 120 s"
+              sleep 1
+            done
+          done
+          sleep 20
+          kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
+          kill "$pid"
+
+      - name: Run the tests only Windows compiles
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        working-directory: src-tauri
+        # They are named after the system; nextest fails when the filter finds none.
+        run: cargo nextest run -p agaric -p agaric-sync --lib -E 'test(windows)'
+
   report-scheduled-failures:
     needs:
       # `select-lanes` included so the comment above stays true, and for a
@@ -3373,6 +3491,7 @@ jobs:
       - full-suite
       - stale-pins
       - e2e-coverage-map
+      - desktop-boot
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

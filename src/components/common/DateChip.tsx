@@ -1,6 +1,6 @@
 /**
  * DateChip — the one drawing of a due or a scheduled date: on a
- * block, in a task row and as a day's count in the Week headers.
+ * block and in a task row.
  *
  * Near today it says the day in a word, and how late an open task is; the full
  * date is in its tooltip and its name.
@@ -30,21 +30,14 @@ const KIND = {
   scheduled: { chipClass: 'scheduled-chip', labelKey: 'block.scheduledDate' },
 } as const satisfies Record<DateKind, { chipClass: string; labelKey: string }>
 
-const DUE_COLOR = 'bg-date-due text-date-due-foreground'
 const NEUTRAL = 'bg-secondary text-secondary-foreground'
 
-interface DateChipProps extends Omit<React.ComponentProps<'button'>, 'type'> {
+interface DateChipProps extends Omit<React.ComponentProps<'button'>, 'type' | 'children'> {
   kind: DateKind
   /** The day, YYYY-MM-DD: the chip's text, and what colours a due date. */
-  date?: string | undefined
+  date: string
   /** The date of a finished or cancelled task, which is never urgent or late. */
   closed?: boolean | undefined
-  /**
-   * Replaces the date as the chip's text (a count); name the button with
-   * `aria-label`. Without an `onClick` the chip is plain text and drops the
-   * other button props, `aria-label` included.
-   */
-  children?: React.ReactNode
 }
 
 /** What a chip says of `date`, seen from `today`. */
@@ -71,7 +64,6 @@ export function DateChip({
   kind,
   date,
   closed = false,
-  children,
   className,
   onClick,
   ...props
@@ -80,10 +72,9 @@ export function DateChip({
   const { chipClass, labelKey } = KIND[kind]
   const { t } = useTranslation()
   const today = useToday()
-  const said = date === undefined ? undefined : chipWords(date, today, closed, labelKey, t)
-  const overdue = kind === 'due' && said !== undefined && said.daysLate > 0
-  const color =
-    kind === 'scheduled' || closed ? NEUTRAL : date === undefined ? DUE_COLOR : dueDateColor(date)
+  const { text, label, name, daysLate } = chipWords(date, today, closed, labelKey, t)
+  const overdue = kind === 'due' && daysLate > 0
+  const color = kind === 'scheduled' || closed ? NEUTRAL : dueDateColor(date)
   const classes = cn(
     chipClass,
     'inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-block-chip font-medium leading-none tabular-nums select-none',
@@ -105,31 +96,26 @@ export function DateChip({
         'touch-hit-area cursor-pointer hover:ring-1 hover:ring-ring focus-ring-visible',
       )}
       data-date-kind={kind}
-      aria-label={said?.name}
+      aria-label={name}
       onClick={onClick}
       {...props}
     >
       {icon}
-      {children ?? <time dateTime={date}>{said?.text}</time>}
+      <time dateTime={date}>{text}</time>
     </button>
   ) : (
     <span className={classes} data-date-kind={kind}>
       {icon}
-      {children ?? (
-        <>
-          <time dateTime={date} aria-hidden="true">
-            {said?.text}
-          </time>
-          <span className="sr-only">{said?.name}</span>
-        </>
-      )}
+      <time dateTime={date} aria-hidden="true">
+        {text}
+      </time>
+      <span className="sr-only">{name}</span>
     </span>
   )
-  if (said === undefined) return chip
   return (
     <Tooltip>
       <TooltipTrigger asChild>{chip}</TooltipTrigger>
-      <TooltipContent>{said.label}</TooltipContent>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }

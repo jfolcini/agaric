@@ -1424,6 +1424,7 @@ describe('SearchPanel', () => {
     seedRecentPages([
       { pageId: 'P1', title: 'Page One', visitedAt: '2024-01-01T00:00:00.000Z' },
       { pageId: 'P2', title: 'Page Two', visitedAt: '2024-01-01T00:00:00.000Z' },
+      { pageId: 'P3', title: '2026-11-04', visitedAt: '2024-01-01T00:00:00.000Z' },
     ])
 
     render(<SearchPanel />)
@@ -1431,6 +1432,7 @@ describe('SearchPanel', () => {
     expect(screen.getByText(t('search.recentTitle'))).toBeInTheDocument()
     expect(screen.getByText('Page One')).toBeInTheDocument()
     expect(screen.getByText('Page Two')).toBeInTheDocument()
+    expect(screen.getByText('Wed, Nov 4, 2026')).toBeInTheDocument()
   })
 
   it('does not show recent section when the store is empty', () => {

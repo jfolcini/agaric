@@ -238,6 +238,17 @@ pub struct LoroEngineRegistry {
     seeded: Mutex<Vec<(SpaceId, Vec<u8>)>>,
 }
 
+/// The copy a block held by several space docs keeps
+/// ([`LoroEngineRegistry::copies_of`]): the one moved there last. A copy
+/// that carries a time beats one that carries none, and equal or missing
+/// times go to the lowest space id, so every device picks the same one.
+pub fn latest_move(copies: &[(SpaceId, Option<i64>)]) -> Option<&SpaceId> {
+    copies
+        .iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+        .map(|(space_id, _)| space_id)
+}
+
 impl LoroEngineRegistry {
     /// Construct an empty registry.  Engines are created lazily on
     /// first [`for_space`](Self::for_space) call.
@@ -729,6 +740,44 @@ impl LoroEngineRegistry {
             .into_iter()
             .map(|(space_id, ())| space_id)
             .collect()
+    }
+
+    /// Those of `block_ids` that more than one registered engine holds,
+    /// tombstoned or not. The caller must hold no engine guard.
+    pub fn held_by_several<'a>(&self, block_ids: &[&'a str]) -> Vec<&'a str> {
+        let mut holders = vec![0_usize; block_ids.len()];
+        let held_per_engine = self.probe_engines(|engine| {
+            Some(
+                block_ids
+                    .iter()
+                    .map(|id| engine.contains_block(id))
+                    .collect::<Vec<_>>(),
+            )
+        });
+        for (_, held) in held_per_engine {
+            for (count, held) in holders.iter_mut().zip(held) {
+                *count += usize::from(held);
+            }
+        }
+        block_ids
+            .iter()
+            .zip(holders)
+            .filter(|(_, count)| *count > 1)
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// The registered spaces whose engine holds `block_id`, each with the time
+    /// of the move that put it there ([`LoroEngine::moved_at`]), in arbitrary
+    /// order. More than one is a block two devices moved to different spaces
+    /// before they met; [`latest_move`] names the copy to keep. The caller
+    /// must hold no engine guard.
+    pub fn copies_of(&self, block_id: &str) -> Vec<(SpaceId, Option<i64>)> {
+        self.probe_engines(|engine| {
+            engine
+                .contains_block(block_id)
+                .then(|| engine.moved_at(block_id))
+        })
     }
 
     /// The registered space and block whose engine holds an entry for
@@ -1257,6 +1306,73 @@ mod tests {
             r.spaces_containing("BLOCK_NOWHERE").is_empty(),
             "no engine holds an unknown block"
         );
+    }
+
+    /// Each doc that holds a block, with the time of the move that put it
+    /// there, and which of several blocks more than one doc holds.
+    #[test]
+    fn copies_of_names_each_holding_doc_and_its_move_time_7586() {
+        let r = LoroEngineRegistry::new();
+        let a = SpaceId::from_trusted(SPACE_A);
+        let b = SpaceId::from_trusted(SPACE_B);
+        r.with_engine(&a, "device-1", |engine| {
+            engine
+                .apply_create_block("P", "page", "p", None, 0)
+                .unwrap();
+            engine
+                .apply_create_block("C", "content", "c", Some("P"), 0)
+                .unwrap();
+            engine.stamp_moved_at("P", 5).unwrap();
+        })
+        .unwrap();
+        r.with_engine(&b, "device-1", |engine| {
+            engine
+                .apply_create_block("P", "page", "p", None, 0)
+                .unwrap();
+            engine.apply_delete_block("P", "1").unwrap();
+            engine
+                .apply_create_block("Q", "page", "q", None, 1)
+                .unwrap();
+        })
+        .unwrap();
+
+        let mut copies = r.copies_of("P");
+        copies.sort();
+        assert_eq!(copies, vec![(a.clone(), Some(5)), (b.clone(), None)]);
+        assert_eq!(r.copies_of("C"), vec![(a, Some(5))]);
+        assert_eq!(r.copies_of("NOWHERE"), Vec::new());
+        assert_eq!(
+            r.held_by_several(&["C", "P", "Q", "NOWHERE"]),
+            vec!["P"],
+            "P is in both docs, tombstoned in one; the others in one or none"
+        );
+    }
+
+    #[test]
+    fn the_latest_move_wins_then_a_time_over_none_then_the_lowest_space_7586() {
+        let a = SpaceId::from_trusted(SPACE_A);
+        let b = SpaceId::from_trusted(SPACE_B);
+        let pick = |copies: &[(SpaceId, Option<i64>)]| latest_move(copies).cloned();
+        assert!(a < b, "the fixture's A is the lower space id");
+
+        for (at_a, at_b, winner, why) in [
+            (Some(2), Some(1), &a, "the later time"),
+            (Some(1), Some(2), &b, "the later time, in the higher space"),
+            (None, Some(0), &b, "a time over none"),
+            (Some(0), None, &a, "a time over none, in the lower space"),
+            (Some(3), Some(3), &a, "equal times: the lowest space"),
+            (None, None, &a, "no time: the lowest space"),
+        ] {
+            let copies = [(a.clone(), at_a), (b.clone(), at_b)];
+            assert_eq!(pick(&copies).as_ref(), Some(winner), "{why}");
+            let reversed = [(b.clone(), at_b), (a.clone(), at_a)];
+            assert_eq!(
+                pick(&reversed).as_ref(),
+                Some(winner),
+                "{why}, either order"
+            );
+        }
+        assert_eq!(pick(&[]), None, "no copy, no winner");
     }
 
     /// A registered engine's holders of the key, and none for a space

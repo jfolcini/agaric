@@ -77,6 +77,12 @@ describe('pageLinkText', () => {
       '[[New page|x]]',
     )
   })
+
+  it('is the date for a day that has no page yet, with the label typed', () => {
+    const day = { id: '__create_day__', label: 'Fri', title: '2026-12-25', isCreate: true }
+    expect(pageLinkText(day, 'fri')).toBe('[[2026-12-25]]')
+    expect(pageLinkText(day, 'fri|x')).toBe('[[2026-12-25|x]]')
+  })
 })
 
 describe('where the pickers open', () => {

@@ -154,6 +154,9 @@ export const history: Record<string, string> = {
     '{{count}} blocs (et les descendants mis à la corbeille avec eux) seront restaurés à leur emplacement d’origine.',
   'trash.batchRestoreConfirmTitle_one': 'Restaurer {{count}} élément\u00A0?',
   'trash.batchRestoreConfirmTitle_other': 'Restaurer {{count}} éléments\u00A0?',
+  'trash.editHistoryHint':
+    'Vous avez modifié quelque chose au lieu de le supprimer\u00A0? Retrouvez chaque modification.',
+  'trash.editHistoryButton': 'Historique des modifications',
   'trash.regionLabel': 'Corbeille',
   'trash.filterPlaceholder': 'Filtrer les éléments supprimés (contenu racine)...',
   'trash.showingCount': 'Éléments supprimés affichés\u00A0: {{filtered}} sur {{total}}',

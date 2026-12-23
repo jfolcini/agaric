@@ -6,7 +6,9 @@ import { unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { collectResolveIds } from '@/lib/block-refs'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { resolveTitles } from '@/stores/resolve-titles'
@@ -82,6 +84,8 @@ export function useOpenTasks(
         if (stale) return
         setRead(null)
         setFailed(true)
+        // The id of the day panel's own reads: one message when all of them fail.
+        notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
       })
     return () => {
       stale = true

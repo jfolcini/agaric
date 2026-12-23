@@ -5,6 +5,7 @@ import {
   activeDialog,
   activeMenu,
   activePopover,
+  navigateToView,
   selectEditorRange,
   touchSwipe,
 } from '../helpers'
@@ -194,4 +195,10 @@ export async function pageMenus({ page, layout, shot }: Scene): Promise<void> {
   await shot('query-table-list', () =>
     page.getByRole('button', { name: 'Edit People: Ana, Sam, Lee' }).click(),
   )
+  await dismiss(page, layout)
+  await shot('tag-table', async () => {
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-book').click()
+    await expect(page.getByTestId('tagged-table').getByText('Dune')).toBeVisible()
+  })
 }
