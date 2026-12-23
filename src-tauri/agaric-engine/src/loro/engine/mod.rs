@@ -181,8 +181,8 @@ const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 /// `content` at apply time), whose entry value is the `tag_id` ULID
 /// string (what SQL `block_tags.tag_id` needs). When the tag block is
 /// not present in this doc (cross-space
-/// tag, purged tag block, out-of-order replay) or its normalized name
-/// is empty, the key degrades to the raw `tag_id` — keys can't collide
+/// tag, purged tag block, out-of-order replay), is in the Trash, or its
+/// normalized name is empty, the key degrades to the raw `tag_id` — keys can't collide
 /// across the two namespaces because normalized names carry no ASCII
 /// uppercase while ULIDs minted by `agaric_core::ulid` are uppercase
 /// Crockford base32 (worst case on a freak collision: two same-key
@@ -4687,6 +4687,64 @@ mod tag_convergence_tests {
             tags,
             vec![TAG_X.to_string(), TAG_Y.to_string()],
             "Y keeps its key and X stays under its stale one"
+        );
+    }
+
+    /// A tag in the Trash does not hold its name: a new tag of that name
+    /// added to the same block takes the name key, and the trashed tag's
+    /// entry moves to its id instead of being written over (#7627).
+    #[test]
+    fn a_new_tag_under_a_trashed_tags_name_keeps_the_trashed_tag_on_the_block() {
+        let mut a = LoroEngine::with_peer_id("device-7627-a").expect("peer a");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "urgent", None, 1)
+            .expect("create the first urgent");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add it");
+        a.apply_delete_block(TAG_X, "1700000000000")
+            .expect("trash it");
+        a.apply_create_block(TAG_Y, "tag", "urgent", None, 2)
+            .expect("create the second urgent");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add it");
+
+        assert_eq!(
+            a.read_tags(BLOCK_A).expect("read tags"),
+            vec![TAG_X.to_string(), TAG_Y.to_string()],
+            "the block carries the trashed tag and the new one"
+        );
+    }
+
+    /// The trashed tag comes back: its entry returns to the name key at the
+    /// next add, and the tag that held the name, now in the Trash itself,
+    /// moves to its id. Neither is lost on the way.
+    #[test]
+    fn a_restored_tag_takes_its_name_back_from_a_tag_trashed_since() {
+        const TAG_Z: &str = "01HZ0000000000000000000T03";
+        let mut a = LoroEngine::with_peer_id("device-7627-b").expect("peer a");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "urgent", None, 1)
+            .expect("create the first urgent");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add it");
+        a.apply_delete_block(TAG_X, "1700000000000")
+            .expect("trash it");
+        a.apply_create_block(TAG_Y, "tag", "urgent", None, 2)
+            .expect("create the second urgent");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add it");
+
+        a.apply_delete_block(TAG_Y, "1700000000001")
+            .expect("trash the second");
+        a.apply_restore_block(TAG_X).expect("restore the first");
+        a.apply_create_block(TAG_Z, "tag", "later", None, 3)
+            .expect("create another tag");
+        a.apply_add_tag(BLOCK_A, TAG_Z)
+            .expect("add it: runs the re-key");
+
+        // `read_tags` lists in key order, and an id sorts before a name.
+        assert_eq!(
+            a.read_tags(BLOCK_A).expect("read tags"),
+            vec![TAG_Y.to_string(), TAG_Z.to_string(), TAG_X.to_string()],
+            "the trashed tag is under its id, the restored one under the name"
         );
     }
 }

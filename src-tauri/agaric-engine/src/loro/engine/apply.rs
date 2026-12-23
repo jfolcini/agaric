@@ -762,12 +762,18 @@ impl LoroEngine {
     /// association is stored: the tag block's normalized name
     /// ([`agaric_core::tag_norm::normalize_tag_name`] over its `content`),
     /// degrading to the raw `tag_id` when the tag block is absent from
-    /// this doc or its normalized name is empty. See the
+    /// this doc, is in the Trash, or its normalized name is empty. See the
     /// [`BLOCK_TAGS_ROOT`] docstring for the namespace-collision
     /// argument.
+    ///
+    /// A tag in the Trash does not hold its name: a new tag may take the
+    /// name, and added to the same block it would write over the trashed
+    /// tag's entry, which a restore then finds on the device that wrote it
+    /// (SQL kept the row) and on no other (#7627).
     pub(super) fn tag_map_key_for(&self, tag_id: &str) -> String {
         if let Some(node) = self.node_for(tag_id)
             && let Ok(meta) = self.tree().get_meta(node)
+            && matches!(read_deleted_at_meta(&meta, tag_id), Ok(None))
             && let Ok(name) = read_text(&meta, FIELD_CONTENT)
         {
             let key = agaric_core::tag_norm::normalize_tag_name(&name);
@@ -798,7 +804,9 @@ impl LoroEngine {
     /// insert). A key held by a tag that is itself moving away is free, so
     /// every stale key is deleted before any entry is written: a chain of
     /// renames moves whole. The degraded raw-id key is a tag's current key
-    /// while its block is unresolvable, so nothing moves off it.
+    /// while its block is unresolvable or in the Trash, so nothing moves off
+    /// it, and a trashed tag's entry moves onto it, off the name a new tag
+    /// may take.
     pub(super) fn rekey_stale_tag_entries(
         &self,
         block_id: &str,
