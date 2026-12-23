@@ -4631,9 +4631,9 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
 /// snapshot, with its child, under a parent deleted after it. SQL already
 /// holds the restore, so no row still carries the delete's timestamp and the
 /// parent is live; the engine must still get the child and the parent back.
-/// With `delete_again`, a later tail op deletes the block once more, so SQL no
-/// longer resolves its space when the restore's fan-out runs.
-async fn crash_tail_restore(delete_again: bool) {
+/// With `delete_again`, a later tail op deletes the block once more, or its
+/// parent with it, so SQL holds that delete when the restore replays.
+async fn crash_tail_restore(delete_again: Option<&str>) {
     use agaric_store::op::{DeleteBlockPayload, RestoreBlockPayload};
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
@@ -4673,13 +4673,14 @@ async fn crash_tail_restore(delete_again: bool) {
         deleted_at_ref: x_deleted_at,
     });
     apply_like_a_command(&pool, &session, device_id, restore).await;
-    let deleted_again_at = if delete_again {
-        let at = apply_like_a_command(&pool, &session, device_id, delete(X))
-            .await
-            .created_at;
-        Some(at.to_string())
-    } else {
-        None
+    let deleted_again_at = match delete_again {
+        Some(block) => Some(
+            apply_like_a_command(&pool, &session, device_id, delete(block))
+                .await
+                .created_at
+                .to_string(),
+        ),
+        None => None,
     };
     let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
     let session_sql = projected_rows(&pool).await;
@@ -4688,12 +4689,17 @@ async fn crash_tail_restore(delete_again: bool) {
 
     let booted = engine_blocks(&boot, device_id, SPACE, &ids);
     let deleted_at = |wanted: &str| booted.iter().find(|b| b.0 == wanted).unwrap().2.clone();
-    assert_eq!(deleted_at(P), None, "the restore brought the parent back");
+    let parent_deleted_at = deleted_again_at.clone().filter(|_| delete_again == Some(P));
+    assert_eq!(
+        deleted_at(P),
+        parent_deleted_at,
+        "the restore brought the parent back"
+    );
     for restored in [X, Y] {
         assert_eq!(
             deleted_at(restored),
             deleted_again_at,
-            "{restored} carries the restore and nothing older"
+            "{restored} carries the restore, the later delete, and nothing older"
         );
     }
     assert_eq!(
@@ -4710,12 +4716,20 @@ async fn crash_tail_restore(delete_again: bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn crash_tail_restore_of_a_block_deleted_before_the_snapshot_5647() {
-    crash_tail_restore(false).await;
+    crash_tail_restore(None).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn crash_tail_restore_then_delete_again_5647() {
-    crash_tail_restore(true).await;
+    crash_tail_restore(Some("T5647RX")).await;
+}
+
+/// The restore of the block un-deletes its parent, and the tail then deletes
+/// the parent with everything in it. The engine must get that delete for the
+/// block and its child too, or a peer shows them again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn crash_tail_restore_then_delete_of_the_parent() {
+    crash_tail_restore(Some("T5647RP")).await;
 }
 
 /// A page moved to another space in the replayed tail, and with

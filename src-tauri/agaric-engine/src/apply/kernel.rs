@@ -803,32 +803,32 @@ async fn apply_restore_block_op(
     // `apply_restore_block` is a no-op on an already-restored
     // block).
     let mut cohort = collect_restore_cohort(conn, &p).await?;
-    // On boot replay SQL may already hold this restore, so no row
-    // still carries `deleted_at_ref` and its ancestors are live. The engine
-    // still shows the state the restore first met, so both come from there,
-    // and the fan-out keeps the seed's own space: a later op may have
-    // tombstoned the seed again, and then it no longer resolves.
-    let mut engine_ancestors = None;
+    // On boot replay SQL may already hold this restore, so no row still
+    // carries `deleted_at_ref`. The engine still shows the state the restore
+    // first met, so the cohort and the ancestors come from there, and the
+    // fan-out keeps the seed's own space: a later op may have tombstoned the
+    // seed again, and then it no longer resolves. SQL is left alone: it holds
+    // that later delete too, and un-deleting its ancestors here would hide
+    // from the delete's replay the rows it stamped.
+    let ancestors;
     if replay
         && cohort.is_empty()
         && let Some(space) =
             agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id).await?
     {
-        let (descendants, ancestors) = engine_restore_cohort(state, &record.device_id, &space, &p)?;
-        cohort = descendants;
-        engine_ancestors = Some(ancestors);
+        (cohort, ancestors) = engine_restore_cohort(state, &record.device_id, &space, &p)?;
         effects.restore_space_id = Some(space);
+    } else {
+        // `apply_restore_block_via_loro` returns the contiguous
+        // soft-deleted ANCESTOR chain it un-deleted upward, so a restored block
+        // is never a live orphan. Surface it so the cohort fan-out drives
+        // the engine for the ancestors too — the engine apply above only
+        // touches the seed, so without this the ancestors stay tombstoned
+        // in the CRDT and the next reproject re-deletes them in SQL.
+        ancestors = apply_restore_block_via_loro(conn, state, &record.device_id, &p).await?;
     }
-    // `apply_restore_block_via_loro` returns the contiguous
-    // soft-deleted ANCESTOR chain it un-deleted upward, so a restored block
-    // is never a live orphan. Surface it so the cohort fan-out drives
-    // the engine for the ancestors too — the engine apply above only
-    // touches the seed, so without this the ancestors stay tombstoned
-    // in the CRDT and the next reproject re-deletes them in SQL.
-    let restored_ancestors =
-        apply_restore_block_via_loro(conn, state, &record.device_id, &p).await?;
     effects.restored_cohort = cohort;
-    effects.restored_ancestors = engine_ancestors.unwrap_or(restored_ancestors);
+    effects.restored_ancestors = ancestors;
     crate::materializer::seed_restored_cohort_repairs_tx(
         conn,
         &effects.restored_cohort,
