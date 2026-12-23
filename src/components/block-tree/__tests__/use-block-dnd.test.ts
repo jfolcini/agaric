@@ -2116,6 +2116,7 @@ describe('a drag to another day (#7616)', () => {
     const params = makeDefaultParams({
       blocks,
       collapsedVisible: blocks,
+      scrollContainerRef: { current: document.body },
       ...(selected && { selectedBlockIds: selected }),
     })
     const { result } = renderHook(() => useBlockDnD(params))
@@ -2235,6 +2236,7 @@ describe('a drag to another day (#7616)', () => {
       vi.mocked(useAutoScrollUnderPointer).mock.lastCall?.[0],
     ]
     const drag = lift('A')
+    expect(vi.mocked(useAutoScrollOnDrag).mock.lastCall?.[0]).toBe(drag.params.scrollContainerRef)
     expect(scrolling()).toEqual([false, true])
     end(drag)
     expect(scrolling()).toEqual([false, false])

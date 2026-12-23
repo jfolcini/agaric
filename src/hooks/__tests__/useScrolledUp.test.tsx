@@ -1,8 +1,9 @@
 /** The direction the view was last scrolled in, for a bar that slides away. */
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useScrolledUp } from '@/hooks/useScrolledUp'
 
 function Probe(): React.ReactElement {
@@ -27,9 +28,8 @@ function scrollTo(testId: string, top: number): void {
 
 const direction = () => screen.getByRole('status').textContent
 
-let unmount: () => void
 beforeEach(() => {
-  ;({ unmount } = render(<Probe />))
+  render(<Probe />)
 })
 
 describe('useScrolledUp', () => {
@@ -92,19 +92,6 @@ describe('useScrolledUp', () => {
   })
 
   it('stops listening once the bar is gone', () => {
-    unmount()
-    const removed = vi.spyOn(document, 'removeEventListener')
-    const added = vi.spyOn(document, 'addEventListener')
-    onTestFinished(() => {
-      vi.restoreAllMocks()
-    })
-    const listeners = (calls: typeof added.mock.calls) =>
-      calls.map(
-        ([type, , options]) => `${type} ${String((options as { capture?: boolean })?.capture)}`,
-      )
-
-    render(<Probe />).unmount()
-
-    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
+    expect(listenersLeftBy(document, () => render(<Probe />).unmount())).toEqual([])
   })
 })

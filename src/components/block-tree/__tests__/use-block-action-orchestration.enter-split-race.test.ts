@@ -43,7 +43,7 @@ import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
+import { latestUndoEntry, useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
@@ -372,6 +372,8 @@ describe('#5272 — a caret split is one split_block, all or nothing (#6531)', (
     expect(handle.mount).not.toHaveBeenCalled()
     // One Ctrl+Z for the whole split.
     expect(useUndoStore.getState().pages.get(PAGE_GETTING_STARTED)?.undoStack).toHaveLength(1)
+    // And the page no longer holds an undo back for it.
+    expect(latestUndoEntry(PAGE_GETTING_STARTED)).toBeDefined()
   })
 
   it('leaves no after-text sibling when shortening the source fails, and re-mounts the full text', async () => {

@@ -190,6 +190,14 @@ frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	28	1	if
 frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	53	1	if (first === undefined || rootParentId === null || currentSpaceId === null) return false
 # use-block-dnd: a drag's start sets it to true before any drop reads it, so its first value is never seen
 frontend	src/components/block-tree/use-block-dnd.ts	BooleanLiteral	48	1	const [dropSettles, setDropSettles] = useState(true)
+# use-block-action-orchestration: a page's store is the same for as long as its tree is mounted.
+frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclaration	1	5	[pageStore],
+# use-block-action-orchestration: `setFocused` is the store's, and `t` is the same in the one language there is.
+frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclaration	1	1	[setFocused, t],
+# use-block-action-orchestration: the block was found at `idx` just above; the `?.` is for the indexed type.
+frontend	src/components/block-tree/use-block-action-orchestration.ts	OptionalChaining	33	1	const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
+# use-block-dnd: a view gives its trees drop days or not for as long as it is mounted, and a new `handleFlush` comes only with another page.
+frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	1	1	[handleFlush, setFocused, takesTasks],
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
@@ -225,6 +233,25 @@ frontend	src/hooks/useDraftAutosave.ts	ArrayDeclaration	1	1	[editInFlight, readB
 frontend	src/hooks/useDraftAutosave.ts	ArrayDeclaration	4	1	}, [baseOf, isEditorEmpty, readBaseline, readLive, rovingEditorRef])
 # useKeepRunning: TanStack leaves queries out only for `active` and `inactive`, so any other word reads all, as `all` does.
 frontend	src/hooks/useKeepRunning.ts	StringLiteral	14	1	refetchType: 'all',
+# useJournalNavRows: the id is only a React key.
+frontend	src/hooks/useJournalNavRows.ts	StringLiteral	5	1	id: 'journal',
+frontend	src/hooks/useJournalNavRows.ts	StringLiteral	5	1	id: 'agenda',
+# useTyping: `isEditableTarget` has just said the element is there; the `?.` is for the type.
+frontend	src/hooks/useTyping.ts	OptionalChaining	32	1	return isEditableTarget(el) && el?.closest(selector) != null
+# useTyping: each caller passes the same selector for as long as it is mounted.
+frontend	src/hooks/useTyping.ts	ArrayDeclaration	4	1	}, [selector])
+# useGraphSimulation: a layout settles only while the graph is mounted, with its svg; the test is for the type.
+frontend	src/hooks/useGraphSimulation.ts	ConditionalExpression	39	1	const unmoved = earlyFit === null || (svg !== null && zoomTransform(svg) === earlyFit)
+# useGraphSimulation: all three are the same for as long as the graph is mounted.
+frontend	src/hooks/useGraphSimulation.ts	ArrayDeclaration	1	1	[svgRef, fitNodesToView, placeLabels],
+# useStarredPages: `{}` reads every query again, this one included: more reads, the same list.
+frontend	src/hooks/useStarredPages.ts	ObjectLiteral	36	1	void queryClient.invalidateQueries({ queryKey: key })
+# useQuerySorting: the list is read only once a column is sorted by, which makes another.
+frontend	src/hooks/useQuerySorting.ts	ArrayDeclaration	47	1	const NO_VALUES: (string | number | null)[] = []
+# useFirstBlocks: a block with no text links to nothing, whatever stands in for its text.
+frontend	src/hooks/useFirstBlocks.ts	StringLiteral	82	1	const refs = Object.values(rows).flatMap((row) => extractUlidRefs(row.content ?? ''))
+# useEditorBlur: a handle without an editor has no text, so nothing is written whichever way this goes.
+frontend	src/hooks/useEditorBlur.ts	ConditionalExpression	1	1	prior.doc !== undefined &&
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
@@ -264,6 +291,12 @@ frontend	src/components/agenda/task-buckets.ts	StringLiteral	56	1	if (deadline =
 frontend	src/components/agenda/task-buckets.ts	ArrayDeclaration	3	1	: []
 frontend	src/components/agenda/task-buckets.ts	StringLiteral	80	1	const deadlineOf = (task: BlockRow) => task.due_date ?? task.scheduled_date ?? ''
 frontend	src/components/agenda/task-buckets.ts	StringLiteral	7	1	() => '',
+# mermaid-theme: mermaid draws eight branches, git0 to git7, and reads no ninth.
+frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (let i = 0; i < 8; i++) vars[`git${i}`] = seriesStroke(c, darkMode, i)
+# mermaid-theme: mermaid takes twelve pie slices and twelve scale colours, so a thirteenth is never drawn.
+frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (let i = 0; i < 12; i++) {
+# mermaid-theme: the remainder is always inside the list, so the fallback is for the indexed type.
+frontend	src/components/rendering/mermaid-theme.ts	StringLiteral	49	1	const tint = mix(c[SERIES[i % SERIES.length] ?? 'blue'], share, c.background)
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it

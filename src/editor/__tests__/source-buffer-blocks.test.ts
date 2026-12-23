@@ -483,6 +483,21 @@ describe('a query from the builder', () => {
     ])
   })
 
+  it('leaves the next block of a list its own, numbered from 1 again', () => {
+    const ed = build([
+      ['1. a', A],
+      ['2. b', B],
+    ])
+
+    run(ed, insertQuery(block(ed, 0), QUERY))
+
+    expect(lines(ed).filter(([text]) => text !== '')).toEqual([
+      ['1. a', A],
+      [QUERY, null],
+      ['1. b', B],
+    ])
+  })
+
   it('changes nothing when only asked, or for a block no longer there', () => {
     const ed = build([['a', A]])
     const gone = { line: 5, end: 6, subtreeEnd: 6, id: null }
