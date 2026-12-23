@@ -1253,6 +1253,16 @@ pub async fn check_property_write(
 ) -> Result<(), AppError> {
     let ref_targets = ref_targets(&value, declaration);
     check_property_fields(key, value, declaration)?;
+    // Text a key held before it was made a `ref` one: written as a reference it
+    // names no block, so its row would be dropped without a word.
+    if let Some(text) = ref_targets
+        .iter()
+        .find(|target| BlockId::from_string(target.as_str()).is_err())
+    {
+        return Err(AppError::validation(format!(
+            "`{key}` holds the text '{text}' in place of a reference"
+        )));
+    }
     validate_ref_targets(conn, block_id, key, &ref_targets).await
 }
 

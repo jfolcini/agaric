@@ -472,6 +472,11 @@ async fn a_line_that_cannot_be_copied_leaves_the_occurrence_bare() {
                  SELECT id FROM blocks WHERE content = 'Elsewhere')
              WHERE key = 'about' AND block_id = ?",
         ),
+        (
+            "text a key held before it was made a reference",
+            "UPDATE block_properties SET value_ref = NULL, value_text = 'Bob'
+             WHERE key = 'about' AND block_id = ?",
+        ),
     ] {
         let v = Vault::new().await;
         v.written("- [ ] review 🔁 every week 📅 2025-06-15\n  - line\n")
