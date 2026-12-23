@@ -145,13 +145,52 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
     await expect(results.filter({ hasText: 'Untagged' })).toHaveCount(0)
   })
 
-  test('says so in each panel when nothing carries the tag', async ({ page }) => {
+  test('says in one line how to use a tag that nothing carries', async ({ page }) => {
     await waitForBoot(page)
     await openTag(page, 'idea')
 
-    await expect(page.getByText('No pages have this tag.')).toBeVisible()
-    await expect(page.getByText('No blocks have this tag.')).toBeVisible()
+    const line = page.getByText('Nothing has this tag yet. Write #idea in a note to use it.')
+    await expect(line).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Pages', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Blocks', exact: true })).toHaveCount(0)
+
+    // Written so in a note, it is on that note.
+    await openPage(page, 'Meetings')
+    const editor = await focusBlockById(page, SEED_IDS.BLOCK_MTG_1)
+    await editor.press('End')
+    await page.keyboard.type(' #idea ', { delay: 30 })
+    await expect(editor.getByTestId('tag-ref-chip')).toHaveCount(1)
+    await saveBlock(page)
+    await openTag(page, 'idea')
+    await expect(
+      page
+        .getByRole('region', { name: 'Blocks', exact: true })
+        .locator(`[data-backlink-item="${SEED_IDS.BLOCK_MTG_1}"]`),
+    ).toBeVisible()
+    await expect(line).toHaveCount(0)
   })
+
+  for (const { on, blockId } of [
+    { on: 'a page', blockId: SEED_IDS.PAGE_MEETINGS },
+    { on: 'blocks only', blockId: SEED_IDS.BLOCK_MTG_1 },
+  ])
+    test(`a tag on ${on} shows its first row near the top of the window`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await waitForBoot(page)
+      const tags = await ipc<{ tag_id: string; name: string }[]>(page, 'list_all_tags_in_space', {
+        scope: { kind: 'active', space_id: PERSONAL },
+      })
+      const idea = tags.find((t) => t.name === 'idea')?.tag_id
+      await ipc(page, 'add_tag', { blockId, tagId: idea })
+      await openTag(page, 'idea')
+
+      const row = page
+        .getByTestId('tagged-items')
+        .locator('[data-testid="tagged-page"] li, [data-backlink-item]')
+        .first()
+      // A list still loading stands above it until it turns out empty.
+      await expect.poll(async () => (await row.boundingBox())?.y).toBeLessThanOrEqual(300)
+    })
 
   test('the Tags list count leaves out a template page and its blocks, as the tag page does', async ({
     page,
@@ -183,7 +222,7 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
     await openTag(page, 'idea')
     const blocks = page.getByRole('region', { name: 'Blocks', exact: true })
     await expect(blocks.locator('[data-backlink-item]')).toHaveText(['Ordinary'])
-    await expect(page.getByText('No pages have this tag.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Pages', exact: true })).toHaveCount(0)
     await expect(page.getByText('Slot')).toHaveCount(0)
   })
 })
