@@ -3278,15 +3278,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/pins.mjs stale
 
-  # e2e-coverage-map — see the header. One job: its four Playwright runs (the
-  # mock lane and the bridge lane, two shards each) go one after the other, so
+  # e2e-coverage-map — see the header. One job: its six Playwright runs (the
+  # mock lane and the bridge lane, three shards each) go one after the other, so
   # the lane holds one runner. No rust-shared-key, as for the full-suite legs:
   # the cold bridge build is minutes on a weekly lane.
   e2e-coverage-map:
     needs: select-lanes
     if: needs.select-lanes.outputs.e2e_coverage_map == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     permissions:
       contents: read
     steps:

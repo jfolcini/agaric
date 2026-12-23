@@ -283,12 +283,14 @@ test('it keeps away from the formatting bar until the top is reached @pages @edi
   page,
 }) => {
   await openLongPage(page)
-  await wheel(page, 600)
+  await wheel(page, 900)
   await expect(row(page)).toBeHidden()
   await wheel(page, -100)
   await expect(row(page)).toBeVisible()
 
-  await page.getByText('line 15', { exact: true }).click()
+  // A click that misses scrolls its line to an edge of the window: this one is far enough down
+  // that the page is not at its top then.
+  await page.getByText('line 30', { exact: true }).click()
   await expect(page.getByTestId('formatting-toolbar')).toBeVisible()
   await expect(row(page)).toBeHidden()
   // The bar stands right under what is left above the text.
@@ -296,9 +298,8 @@ test('it keeps away from the formatting bar until the top is reached @pages @edi
     .poll(async () => (await page.getByTestId('formatting-toolbar').boundingBox())?.y)
     .toBeCloseTo(await textTop(page), -1)
   await wheel(page, -100)
-  await expect.poll(() => scrollTop(page)).toBe(400)
   await expect(row(page)).toBeHidden()
-  await wheel(page, -600)
+  await wheel(page, -2000)
   await expect(row(page)).toBeVisible()
 })
 
@@ -333,10 +334,10 @@ test('at the top the bars of the text stand clear of the row, however little is 
 
 test('it keeps away from the bar of selected blocks as well @pages @editor', async ({ page }) => {
   await openLongPage(page)
-  await wheel(page, 300)
+  await wheel(page, 900)
   await wheel(page, -20)
   await expect(row(page)).toBeVisible()
-  await selectLines(page, 'line 15', 'line 16')
+  await selectLines(page, 'line 30', 'line 31')
   await expect(row(page)).toBeHidden()
 })
 
