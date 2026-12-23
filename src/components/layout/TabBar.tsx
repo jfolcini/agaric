@@ -8,10 +8,9 @@
  * The strip is a recessed band that ends in a hairline. The active tab is
  * attached to the content below it: it takes the page background, covers the
  * hairline beneath itself, and carries a 2 px `tab-indicator` bar along its
- * square top edge, with no other border. In `page-editor` its label is
- * `text-foreground font-medium`; in any other view the same shape keeps
- * `text-muted-foreground`, because the tab is selected but its page is not
- * the one on screen. Inactive tabs are plain muted text on the strip.
+ * square top edge, with no other border. In any other view than its page it is
+ * the place to return to: it lies on the strip like the inactive tabs, plain
+ * muted text there, with its label in ink after a small dot.
  *
  * A caret button left of the strip opens `TabSwitcher`: every open tab under
  * a filter input, as Chrome's tab search. Clicking a tab only activates it.
@@ -66,7 +65,8 @@ const tabVariants = cva(
       state: {
         inactive: 'rounded-t-md border-t-transparent text-muted-foreground hover:bg-accent/50',
         editing: 'border-t-tab-indicator bg-background font-medium text-foreground',
-        elsewhere: 'border-t-tab-indicator bg-background text-muted-foreground',
+        elsewhere:
+          'rounded-t-md border-t-transparent text-foreground hover:bg-accent/50 before:size-1 before:shrink-0 before:rounded-full before:bg-muted-foreground forced-colors:before:bg-[CanvasText]',
       },
     },
   },

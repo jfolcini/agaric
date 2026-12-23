@@ -48,6 +48,7 @@ import {
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useJournalNavRows } from '@/hooks/useJournalNavRows'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
+import { useStarredPages } from '@/hooks/useStarredPages'
 import { useTrashCount } from '@/hooks/useTrashCount'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { getShortcutKeys } from '@/lib/keyboard-config'
@@ -57,11 +58,13 @@ import {
   SIDEBAR_LOWER_NAV_ITEMS,
   SIDEBAR_NAV_ITEMS,
 } from '@/lib/nav-items'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
 import type { View } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 /** The colour of the sync dot on the phone header's drawer button, shown once a device is paired. */
 export function syncDotClass(syncState: SyncState): string {
@@ -165,6 +168,16 @@ export interface AppSidebarProps {
   onSyncClick: () => void | Promise<void>
 }
 
+/** An open page is at its bookmark, or in Pages where the sidebar shows none for it. */
+function useOpenPageRow(currentView: View): { openPageId: string | undefined; activeNavId: View } {
+  const topPageId = useTabsStore((s) => selectPageStack(s).at(-1)?.pageId)
+  const { isStarred } = useStarredPages()
+  const [bookmarksCollapsed] = usePreference(PREFERENCES.bookmarksCollapsed)
+  if (currentView !== 'page-editor') return { openPageId: undefined, activeNavId: currentView }
+  const hasRow = topPageId !== undefined && isStarred(topPageId) && !bookmarksCollapsed
+  return { openPageId: topPageId, activeNavId: hasRow ? currentView : 'pages' }
+}
+
 function AppSidebarInner({
   currentView,
   onSelectView,
@@ -188,6 +201,7 @@ function AppSidebarInner({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { isMobile, setOpenMobile } = useSidebar()
   const isTouch = useIsTouch()
+  const { openPageId, activeNavId } = useOpenPageRow(currentView)
   const journalRows = useJournalNavRows(currentView, onSelectView)
   const now = useMinuteClock()
   const trashCount = useTrashCount()
@@ -282,7 +296,7 @@ function AppSidebarInner({
           renderMenuButton(row.id, row.icon, row.label, row.active, row.select),
         )
       : [
-          renderMenuButton(item.id, item.icon, t(item.labelKey), currentView === item.id, () =>
+          renderMenuButton(item.id, item.icon, t(item.labelKey), activeNavId === item.id, () =>
             onSelectView(item.id),
           ),
         ]
@@ -372,7 +386,7 @@ function AppSidebarInner({
           </SidebarGroup>
           {/* #4713 — the bookmarked pages, as a collapsible section. Below
               the fixed nav because its length varies with the bookmarks. */}
-          <BookmarksSection />
+          <BookmarksSection openPageId={openPageId} />
           {/* #7155 R21 — the views a day needs less often, at the foot of the list above Sync and
               Settings. In the scrolling list, not the footer, so a short drawer still shows the
               daily rows. */}

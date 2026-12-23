@@ -283,6 +283,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
+While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
 When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
