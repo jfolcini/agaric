@@ -122,7 +122,7 @@ A dedicated builder for queries too complex for the search box.
   Its *Copy as query block* puts the view on the clipboard as an [inline query block](tags-and-links.md#inline-query-blocks): pasted into an empty line of a page, it lists the blocks the view finds, live.
   The block is a plain list, and the toast names what the view had besides (its order, groups, summaries or board).
   It is a copy: changing or deleting the view later leaves it as it is.
-  The row is off for a view with both search words and conditions the search syntax cannot express, as no block holds both.
+  The row is off, and says why, for a view with both search words and conditions the search syntax cannot express, as no block holds both, and for one whose search words alone fit in no block (`[[Page]]`).
   Each is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search; a deleted one waits in the Trash.
 
 ## Trash
