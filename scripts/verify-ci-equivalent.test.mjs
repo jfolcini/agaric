@@ -99,8 +99,13 @@ void test('a classifier that fails, or omits a flag, runs every category', () =>
     const script = join(dir, 'scripts', 'verify-ci-equivalent.sh')
     copyFileSync(SCRIPT, script)
     const classifier = join(dir, 'scripts', 'classify-changes.sh')
-    writeFileSync(classifier, 'exit 1\n')
+    writeFileSync(classifier, 'echo "no such ref" >&2\nexit 1\n')
     assert.deepEqual(categories(['docs/BUILD.md'], script), ALL)
+    const failed = spawnSync('bash', [script, '--print-categories'], {
+      input: 'docs/BUILD.md',
+      encoding: 'utf8',
+    })
+    assert.match(failed.stderr, /no such ref/)
     writeFileSync(classifier, 'printf "docs=true\\nfrontend=false\\nci=false\\n"\n')
     assert.deepEqual(categories(['docs/BUILD.md'], script), ALL)
   } finally {

@@ -182,6 +182,7 @@ Pages marked as templates.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.
   In a journal day the dates are that day's, not today's, and day and month names are in English.
+  A journal day or a meeting is made without a value its property no longer takes, such as text under a property that holds a link now, and a message names it.
 - **Journal template**: the template page new daily pages in the space copy, nesting included.
   Set it from the page menu (*Set as journal template*) or Settings › General › *Journal template* — see [spaces.md](spaces.md).
 

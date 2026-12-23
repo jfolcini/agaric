@@ -12,7 +12,7 @@
 //! chunk in one transaction, advancing the cursor with it. If the same
 //! crash recurs mid-replay, the next boot picks up where this one stopped.
 //!
-//! Idempotency: every op handler in `materializer/handlers.rs::apply_op_tx`
+//! Idempotency: every op handler in `agaric_engine::apply::kernel::apply_op_tx`
 //! already uses `INSERT OR IGNORE` / UPSERT semantics, so re-applying an
 //! op that PARTIALLY succeeded (e.g., the apply landed but the cursor
 //! advance got rolled back by a crash before commit) is a no-op for

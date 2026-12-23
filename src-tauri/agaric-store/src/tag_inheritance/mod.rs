@@ -63,7 +63,7 @@ use agaric_core::error::AppError;
 // Helpers are `pub(crate)` because the documented single entry
 // point is `apply_op_tag_inheritance`. Pre-existing in-crate call-sites
 // (commands/blocks/crud.rs, commands/blocks/move_ops.rs, commands/tags.rs,
-// materializer/handlers.rs) continue to invoke specific helpers directly
+// agaric_engine::apply) continue to invoke specific helpers directly
 // via these re-exports.
 pub use incremental::{
     inherit_parent_tags, propagate_tag_to_descendants, recompute_subtree_inheritance,

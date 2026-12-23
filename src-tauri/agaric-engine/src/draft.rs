@@ -61,6 +61,15 @@ pub enum DraftWrite {
     Written { record: OpRecord, to_text: String },
 }
 
+/// The refusal of a draft of `len` bytes ([`DraftWrite::Oversized`]).
+#[must_use]
+pub fn oversized_draft(len: usize) -> AppError {
+    AppError::validation(format!(
+        "draft content {len} exceeds maximum {}",
+        crate::block_ops::MAX_CONTENT_LENGTH
+    ))
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------

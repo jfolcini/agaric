@@ -139,6 +139,16 @@ pub(super) struct PressureEpisodes {
     bg_shed: AtomicU64,
 }
 
+/// A property value of a template that a day or a meeting was made without,
+/// since its key no longer admits it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LeftOutValue {
+    pub key: String,
+    pub value: String,
+}
+
+type LeftOutHook = Box<dyn Fn(&[LeftOutValue]) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct Materializer {
     /// Set once during [`Self::build`] and never replaced. `OnceLock` removes
@@ -181,6 +191,8 @@ pub struct Materializer {
     pub(super) app_data_dir: Arc<OnceLock<PathBuf>>,
     /// See [`Self::on_local_commit`]. Empty in tests that wire none.
     local_commit_hook: Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>,
+    /// See [`Self::on_left_out`]. Empty in tests that wire none.
+    left_out_hook: Arc<OnceLock<LeftOutHook>>,
     /// See [`Self::change_feed`].
     pub(super) change_feed: Arc<super::ChangeFeed>,
     /// Per-space Loro engine state the apply path mutates.
@@ -514,6 +526,7 @@ impl Materializer {
             force_shed_after: std::sync::Arc::new(std::sync::atomic::AtomicI64::new(-1)),
             app_data_dir: Arc::new(OnceLock::new()),
             local_commit_hook: Arc::new(OnceLock::new()),
+            left_out_hook: Arc::new(OnceLock::new()),
             change_feed: Arc::default(),
             loro,
             // Driver task is spawned after `Self` is built (it needs a
@@ -611,6 +624,22 @@ impl Materializer {
     pub fn note_local_commit(&self) {
         if let Some(hook) = self.local_commit_hook.get() {
             hook();
+        }
+    }
+
+    /// Register what tells the user which values of a template a day or a
+    /// meeting was made without. Called once at startup; a second registration is
+    /// ignored and logged.
+    pub fn on_left_out(&self, hook: impl Fn(&[LeftOutValue]) + Send + Sync + 'static) {
+        if self.left_out_hook.set(Box::new(hook)).is_err() {
+            tracing::warn!("Materializer::on_left_out called twice — ignoring later hook");
+        }
+    }
+
+    /// Run the [`Self::on_left_out`] hook, if one is registered.
+    pub fn note_left_out(&self, values: &[LeftOutValue]) {
+        if let Some(hook) = self.left_out_hook.get() {
+            hook(values);
         }
     }
 

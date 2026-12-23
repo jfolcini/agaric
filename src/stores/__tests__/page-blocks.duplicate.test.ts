@@ -88,7 +88,9 @@ describe('page-blocks duplicateBlock (#5140 Phase 3a)', () => {
 
     await store.getState().duplicateBlock('A')
 
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.duplicateFailed'))
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.duplicateFailed'), {
+      description: 'backend refused the duplicate',
+    })
     expect(errorSpy).toHaveBeenCalledWith(
       'page-blocks',
       'Failed to duplicate block',

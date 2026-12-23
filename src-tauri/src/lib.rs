@@ -2186,6 +2186,7 @@ fn spawn_background_tasks(
     // One `blocks:changed` per burst of local commits, after their
     // background rebuilds.
     change_feed::spawn(&app, pools.read.clone(), materializer.clone());
+    commands::pages::emit_left_out_values(&app, materializer);
 
     // MaintenanceDaemon, wired with its full job
     // vector (wal_checkpoint_truncate, op_log_compact,
