@@ -55,7 +55,7 @@ Closing the date or emoji picker puts the caret back where it was.
 | **Queries** | QUERY inserts a `{{query …}}` block through the visual query builder |
 | **Repeat** | REPEAT daily / weekly / monthly / yearly, the same from completion (`.+`) or catching up (`++`), REPEAT REMOVE, and an end: REPEAT UNTIL a date, REPEAT LIMIT 5 / 10 / 20, REPEAT LIMIT REMOVE. Other intervals (`+3d`) go in the `repeat` property. The modes are explained in [properties.md](properties.md#repeat-properties-recurring-tasks). |
 
-In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less DUPLICATE, MOVE, TEMPLATE and MEETING.
+In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less DUPLICATE, TEMPLATE and MEETING.
 There the footer's *Type / for commands* opens a sheet listing every command ([editor.md](editor.md#page-mode)).
 
 ## Emoji picker

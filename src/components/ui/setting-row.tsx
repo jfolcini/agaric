@@ -43,7 +43,7 @@ export function SettingRow({
         // is its card's, which the sidebar and the Settings rail shrink.
         'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-2',
         // The row a search landed on (`useLandOnSetting`); the spread keeps its text in place.
-        'rounded-sm outline-hidden transition-[background-color,box-shadow] duration-500 data-landed:bg-accent data-landed:shadow-[0_0_0_0.5rem_var(--accent)]',
+        'focus-ring-visible rounded-sm transition-[background-color,box-shadow] duration-500 data-landed:bg-accent data-landed:shadow-[0_0_0_0.5rem_var(--accent)]',
         className,
       )}
     >
