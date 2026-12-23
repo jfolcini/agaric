@@ -615,6 +615,15 @@ describe('PageHeader title left while it is edited', () => {
     expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Typed', baseText: null }])
   })
 
+  it('saves the typed title when the app ends', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    await retypeTitle('Typed')
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(editBlockCalls()).toEqual([{ blockId: 'PAGE_1', toText: 'Typed', baseText: null }])
+  })
+
   it('announces the rename in the space the title was typed in', async () => {
     const changes: NameChange[] = []
     const unsubscribe = subscribeToNameChanges((change) => changes.push(change))

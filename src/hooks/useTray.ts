@@ -5,7 +5,7 @@
  * that the app is about to end.
  */
 
-import { exit } from '@tauri-apps/plugin-process'
+import { emit } from '@tauri-apps/api/event'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,6 +30,12 @@ type TrayEvent = 'hide' | 'capture' | 'today' | 'quit'
  */
 function saveTyping(): void {
   window.dispatchEvent(new Event('pagehide'))
+}
+
+function reportListening(listening: boolean): void {
+  emit('tray-listening', listening).catch((err: unknown) => {
+    logger.warn('useTray', 'reporting to the backend failed', { listening }, err)
+  })
 }
 
 export function useTray(): void {
@@ -58,31 +64,38 @@ export function useTray(): void {
     }
   }
 
-  useTauriEventListener<TrayEvent>('tray', ({ payload }) => {
-    switch (payload) {
-      case 'hide': {
-        saveTyping()
-        void explainHiding()
-        break
+  // The crash screen takes this hook down, and then nobody answers *Quit*.
+  useEffect(() => () => reportListening(false), [])
+
+  useTauriEventListener<TrayEvent>(
+    'tray',
+    ({ payload }) => {
+      switch (payload) {
+        case 'hide': {
+          saveTyping()
+          void explainHiding()
+          break
+        }
+        case 'quit': {
+          // The backend ends the app itself when this takes too long.
+          saveBeforeExit()
+            .then(() => emit('tray-saved'))
+            .catch((err: unknown) => {
+              logger.warn('useTray', 'saving before the end failed', undefined, err)
+            })
+          break
+        }
+        case 'capture': {
+          openQuickCapture('')
+          break
+        }
+        case 'today': {
+          useNavigationStore.getState().setView('journal')
+          useJournalStore.getState().navigateToDate(new Date(), 'daily')
+          break
+        }
       }
-      case 'quit': {
-        // The backend ends the app itself when this takes too long.
-        saveBeforeExit()
-          .then(() => exit(0))
-          .catch((err: unknown) => {
-            logger.warn('useTray', 'saving before the end failed', undefined, err)
-          })
-        break
-      }
-      case 'capture': {
-        openQuickCapture('')
-        break
-      }
-      case 'today': {
-        useNavigationStore.getState().setView('journal')
-        useJournalStore.getState().navigateToDate(new Date(), 'daily')
-        break
-      }
-    }
-  })
+    },
+    { onSubscribed: () => reportListening(true) },
+  )
 }

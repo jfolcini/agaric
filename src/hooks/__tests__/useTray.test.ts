@@ -39,11 +39,11 @@ vi.mock('@/lib/platform', async (original) => ({
   isMobilePlatform: vi.fn(() => false),
 }))
 
-const mockExit = vi.fn()
-vi.mock('@tauri-apps/plugin-process', () => ({ exit: (code: number) => mockExit(code) }))
-
 const listeners = new Map<string, (event: { payload: unknown }) => void>()
+/** What the page told the backend, in order. */
+let told: unknown[][]
 vi.mock('@tauri-apps/api/event', () => ({
+  emit: async (...event: unknown[]) => void told.push(event),
   listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
     listeners.set(name, handler)
     return () => listeners.delete(name)
@@ -63,6 +63,7 @@ beforeEach(() => {
   vi.mocked(isMobilePlatform).mockReturnValue(false)
   stored = false
   menu = undefined
+  told = []
   mockGet.mockImplementation(async () => ok(stored))
   mockSet.mockImplementation(async (enabled: boolean, text: TrayText) => {
     stored = enabled
@@ -172,16 +173,28 @@ describe('useTray events', () => {
 
     await send('quit')
     window.removeEventListener('pagehide', typed)
-    expect(mockExit).not.toHaveBeenCalled()
+    expect(told).toEqual([['tray-listening', true]])
 
     await act(async () => save.resolve())
-    expect(mockExit).toHaveBeenCalledExactlyOnceWith(0)
+    expect(told).toEqual([['tray-listening', true], ['tray-saved']])
+  })
+
+  it('says when nobody will answer any more, as on the crash screen', async () => {
+    const { unmount } = renderHook(() => useTray())
+    await waitFor(() => expect(told).toEqual([['tray-listening', true]]))
+
+    unmount()
+
+    expect(told).toEqual([
+      ['tray-listening', true],
+      ['tray-listening', false],
+    ])
   })
 
   it('stays open after the window hides', async () => {
     const send = await renderWithTray()
     await send('hide')
-    expect(mockExit).not.toHaveBeenCalled()
+    expect(told).toEqual([['tray-listening', true]])
   })
 
   it('explains the first hidden window, and only that one', async () => {

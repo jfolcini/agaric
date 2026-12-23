@@ -178,6 +178,21 @@ async function addToBlock(shown: string, key: string): Promise<void> {
   await blockStaticByMarker(`${shown}${key}`).waitForDisplayed({ timeout: ACTION_TIMEOUT })
 }
 
+/** Openbox draws no border around a maximized window, so it is as wide as the screen. */
+function isMaximized(): boolean {
+  const width = /WIDTH=(\d+)/.exec(
+    xdotool('getwindowgeometry', '--shell', xdotool('getactivewindow')),
+  )?.[1]
+  return width === xdotool('getdisplaygeometry').split(' ')[0]
+}
+
+async function waitForMaximized(): Promise<void> {
+  await browser.waitUntil(() => Promise.resolve(isMaximized()), {
+    timeout: ACTION_TIMEOUT,
+    timeoutMsg: 'the window is not maximized',
+  })
+}
+
 /** Leave every save unanswered until the returned function is called. */
 function holdWriteLock(): () => void {
   const vault = new DatabaseSync(join(appVaultDir(), 'notes.db'))
@@ -188,10 +203,13 @@ function holdWriteLock(): () => void {
 /**
  * On a new page `marker`, end the app by `end` with a save of its block
  * unanswered and a second one waiting for it, then start it again and wait for
- * the second one's text.
+ * the second one's text. The window is maximized, and comes back so.
  */
 async function expectQueuedSaveKept(marker: string, end: () => void): Promise<void> {
   const page = `${marker}-page`
+  // What a double click on a title bar calls.
+  if (!isMaximized()) await invoke('plugin:window|internal_toggle_maximize')
+  await waitForMaximized()
   await openNewPage(page)
   await typeMarkerVerified(marker)
   await reopenPageHolding(page, marker)
@@ -213,6 +231,7 @@ async function expectQueuedSaveKept(marker: string, end: () => void): Promise<vo
   await reopenPageByTitle(page)
   await blockStaticByMarker(marker).waitForDisplayed({ timeout: NAV_TIMEOUT })
   expect(await blockStaticByMarker(marker).getText()).toBe(`${marker}ab`)
+  await waitForMaximized()
 }
 
 describe('Agaric real-backend keep running with the window closed (#7622) @settings @journal @editor @boot', () => {
@@ -355,6 +374,20 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
 
   it('closing keeps a save that waits behind an unanswered one', async () => {
     await expectQueuedSaveKept(QUEUED_AT_CLOSE, () => pressChord('alt+F4'))
+  })
+
+  it('closing keeps a page title being typed', async () => {
+    const page = runScopedMarker('wdio-title')
+    await openNewPage(page)
+    await $('[aria-label="Page title"]').click()
+    await browser.keys(['End', 'Z'])
+
+    pressChord('alt+F4')
+    await waitForNoApp()
+
+    await browser.reloadSession()
+    await waitForAppReady()
+    await reopenPageByTitle(`${page}Z`)
   })
 
   it('closing ends the process though a save is never answered', async () => {
