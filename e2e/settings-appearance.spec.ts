@@ -197,6 +197,8 @@ test.describe('Settings › Appearance @settings @search', () => {
       .getByTestId('block-static')
     const style = (target: Locator, property: 'color' | 'fontFamily') =>
       target.evaluate((el, key) => getComputedStyle(el)[key], property)
+    await openAppearance(page)
+    await lookCard(page, 'Plain').click()
     await openPage(page, 'Projects')
     const lightInk = await style(note, 'color')
     expect(await style(note, 'fontFamily')).toMatch(/^"Inter Variable"/)
@@ -235,6 +237,11 @@ test.describe('Settings › Appearance @settings @search', () => {
     const note = page
       .locator('[data-testid="sortable-block"]', { hasText: 'Fix login bug' })
       .getByTestId('block-static')
+    const atFirst = await bodyBackground(page)
+    await openAppearance(page)
+    await expect(lookCard(page, 'Spore print')).toBeChecked()
+    await lookCard(page, 'Plain').click()
+    await expect.poll(() => bodyBackground(page)).not.toBe(atFirst)
     const plain = await bodyBackground(page)
     const star = () =>
       page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--star'))
@@ -246,7 +253,6 @@ test.describe('Settings › Appearance @settings @search', () => {
     const brown = await painted(page, 'oklch(0.205 0.012 60)')
     const ground = async () => painted(page, await bodyBackground(page))
     const ink = async () => painted(page, await note.evaluate((el) => getComputedStyle(el).color))
-    await openAppearance(page)
     await lookCard(page, 'Spore print').click()
     await expect.poll(ground).toEqual(cream)
     await expect(typefaceCard(page, 'Literata')).toBeChecked()
@@ -305,37 +311,103 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect.poll(() => bodyBackground(page)).toBe(plain)
   })
 
-  test('the theme, look and typeface are on the page when its first content is drawn', async ({
-    page,
-  }) => {
+  for (const [name, theme, ground, typeface] of [
+    ['a new install', null, 'oklch(0.205 0.012 60)', 'Literata Variable'],
+    ['Dracula', 'dracula', 'oklch(0.28 0.03 275)', 'Inter Variable'],
+  ] as const) {
+    test(`the theme, look and typeface are on the page when its first content is drawn, ${name}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.addInitScript((stored) => {
+        localStorage.removeItem('agaric:look')
+        if (stored === null) localStorage.removeItem('theme-preference')
+        else localStorage.setItem('theme-preference', stored)
+        // The root's first child is React's first content.
+        new MutationObserver((_, observer) => {
+          const root = document.getElementById('root')
+          if (!root?.hasChildNodes()) return
+          observer.disconnect()
+          const style = getComputedStyle(document.documentElement)
+          const face = style.getPropertyValue('--font-note')
+          Object.assign(window, {
+            __atFirstContent: {
+              background: getComputedStyle(document.body).backgroundColor,
+              face,
+              loaded: document.fonts.check(`1rem ${face}`),
+            },
+          })
+        }).observe(document, { childList: true, subtree: true })
+      }, theme)
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
+      const first = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __atFirstContent: { background: string; face: string; loaded: boolean }
+            }
+          ).__atFirstContent,
+      )
+      expect(first.face).toContain(typeface)
+      expect(first.loaded).toBe(true)
+      expect(await painted(page, first.background)).toEqual(await painted(page, ground))
+    })
+  }
+
+  for (const [colorScheme, ground] of [
+    ['light', 'oklch(0.972 0.014 88)'],
+    ['dark', 'oklch(0.205 0.012 60)'],
+  ] as const) {
+    test(`a new install is in Spore print from its first frame, ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.evaluate(() => localStorage.clear())
+      // The page is painted before its script runs: hold the script to see it.
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route(/\/assets\/index-.*\.js$/, async (route) => {
+        await held
+        await route.continue()
+      })
+      await page.reload({ waitUntil: 'commit' })
+      const shown = async () => painted(page, await bodyBackground(page))
+      const expected = await painted(page, ground)
+      await expect.poll(shown).toEqual(expected)
+      expect(await page.locator('#root > *').count()).toBe(0)
+
+      release()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
+        'font-family',
+        /^"Literata Variable"/,
+      )
+      expect(await shown()).toEqual(expected)
+      await expect(page.locator('html')).toHaveAttribute('data-look', 'spore')
+    })
+  }
+
+  test('a stored Dark starts in Plain with the storage full of folded images', async ({ page }) => {
     await page.addInitScript(() => {
+      localStorage.clear()
       localStorage.setItem('theme-preference', 'dark')
-      localStorage.setItem('agaric:look', 'spore')
-      // The root's first child is React's first content.
-      new MutationObserver((_, observer) => {
-        const root = document.getElementById('root')
-        if (!root?.hasChildNodes()) return
-        observer.disconnect()
-        const style = getComputedStyle(document.documentElement)
-        Object.assign(window, {
-          __atFirstContent: {
-            background: getComputedStyle(document.body).backgroundColor,
-            loaded: document.fonts.check(`1rem ${style.getPropertyValue('--font-note')}`),
-          },
-        })
-      }).observe(document, { childList: true, subtree: true })
+      // One folded image as an earlier version kept it, grown until nothing more fits.
+      let size = 0
+      for (let step = 2 ** 22; step >= 1; step /= 2) {
+        try {
+          const image = `data:image/png;base64,${'A'.repeat(size + step)}`
+          localStorage.setItem('image_collapsed', JSON.stringify([image]))
+          size += step
+        } catch {
+          // Too long: the length before it stays, and a smaller step is tried.
+        }
+      }
     })
     await page.reload()
     await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
-    const first = await page.evaluate(
-      () =>
-        (window as unknown as { __atFirstContent: { background: string; loaded: boolean } })
-          .__atFirstContent,
-    )
-    expect(first.loaded).toBe(true)
-    expect(await painted(page, first.background)).toEqual(
-      await painted(page, 'oklch(0.205 0.012 60)'),
-    )
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'plain')
   })
 
   test('a look leaves the last letter of a day’s name whole', async ({ page }) => {

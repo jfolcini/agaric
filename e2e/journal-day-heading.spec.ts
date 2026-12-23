@@ -107,7 +107,7 @@ test.describe('the journal’s titles @journal', () => {
   test('no line runs under the title, and the Agenda keeps the one under its filters', async ({
     page,
   }) => {
-    const row = page.getByTestId('view-header-outlet').locator('> *')
+    const row = page.getByTestId('view-header-outlet').locator('> :not([data-day-picture])')
     await expect(row).toHaveCSS('border-bottom-width', '0px')
     for (const tab of ['Weekly view', 'Monthly view']) {
       await openMode(page, tab)

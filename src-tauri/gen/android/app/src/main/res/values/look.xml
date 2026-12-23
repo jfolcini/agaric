@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ground of the default look (Spore print, src/index.css) behind the
+     splash and the system bars until the web layer paints its own (MainActivity's ThemeBridge).
+     `tauri android init` writes Theme.agaric; this style stands on it. -->
+<resources>
+    <color name="page">#FAF5EB</color>
+    <style name="Theme.agaric.Look">
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+</resources>

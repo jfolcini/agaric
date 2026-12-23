@@ -119,6 +119,11 @@ async function main() {
   // entries reaching the Rust log file.
   setLogBackendSink(logFrontend)
 
+  // Free the quota a v1 `image_collapsed` could have exhausted, before the
+  // first preference write of the session rather than whenever a page happens
+  // to render an image.
+  pruneImageCollapse()
+
   // Before the first paint, so the `coarse` CSS variant agrees with `useIsTouch`.
   syncTouchAttribute()
   syncPointerAttribute()
@@ -187,11 +192,6 @@ async function main() {
     setLocale(resolveLocale(readPreference(PREFERENCES.language))),
     loadNoteFace(),
   ])
-
-  // Free the quota a v1 `image_collapsed` could have exhausted, before the
-  // first preference write of the session rather than whenever a page happens
-  // to render an image.
-  pruneImageCollapse()
 
   // Links read the integrations list from the cache, so it loads once here.
   void prefetchIntegrations()

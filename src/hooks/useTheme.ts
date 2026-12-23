@@ -52,7 +52,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
-import type { Look } from '@/lib/preferences'
+import { type Look, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 export type ThemePreference =
   | 'light'
@@ -96,7 +96,7 @@ function isValidTheme(v: string | null): v is ThemePreference {
   return v !== null && (ALL_THEMES as readonly string[]).includes(v)
 }
 
-function readPreference(): ThemePreference {
+function readStoredTheme(): ThemePreference {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (isValidTheme(stored)) return stored
@@ -119,7 +119,7 @@ let localStorageBroken = false
 
 function getPreferenceSnapshot(): ThemePreference {
   if (localStorageBroken) return memoryPreference
-  return readPreference()
+  return readStoredTheme()
 }
 
 function getPreferenceServerSnapshot(): ThemePreference {
@@ -183,8 +183,18 @@ function applyTheme(resolved: ResolvedTheme, look: Look) {
   root.setAttribute('data-look', look)
 }
 
-/** Put the stored theme and look on `<html>`, before the first render (`main.tsx`). */
+/**
+ * Put the stored theme and look on `<html>`, before the first render (`main.tsx`).
+ *
+ * A device with no look yet gets one here, once, and keeps it: Plain if its person
+ * picked a theme before looks came, or they would find their Light or Dark changed,
+ * and Spore print otherwise. It is saved, or somebody new who later picks Dark would
+ * read as one of the first and drop to Plain.
+ */
 export function applyStoredTheme(): void {
+  if (readPreference(PREFERENCES.look) === 'default') {
+    writePreference(PREFERENCES.look, getPreferenceSnapshot() === 'auto' ? 'spore' : 'plain')
+  }
   const resolved = resolveTheme(getPreferenceSnapshot(), getSystemDark())
   applyTheme(resolved, shownLook(resolved, readLook()))
 }
