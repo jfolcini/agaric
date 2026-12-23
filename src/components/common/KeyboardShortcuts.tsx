@@ -23,6 +23,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
@@ -167,7 +168,7 @@ export function KeyboardShortcuts({
 
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
-  const returnFocus = useReturnFocus(open)
+  useFocusOnClose(open, useReturnFocus(open))
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- rebuild from localStorage when sheet opens
   const shortcutGroups = useMemo(() => buildShortcutGroups(), [open])
@@ -202,10 +203,8 @@ export function KeyboardShortcuts({
   )
 
   // The global `showShortcuts` keydown listener (default `?`) lives in
-  // `useAppDialogs` — App.tsx gate-mounts this lazy sheet on
-  // `shortcutsOpen`, so an in-sheet listener could never fire while the
-  // sheet is closed (it would not be mounted). Keeping a copy here would
-  // only add a redundant document listener while the sheet is open.
+  // `useAppDialogs`: App.tsx mounts this lazy sheet on its first opening, so
+  // a listener in here could not open it.
 
   // Close the sheet when the global "close all overlays" shortcut
   // fires (Escape by default). Radix already handles Escape when focus is
@@ -226,7 +225,6 @@ export function KeyboardShortcuts({
         className={phoneLayout ? undefined : 'sm:max-w-lg'}
         // `/help` opens it from a line, which keeps its editor and gets the caret back.
         data-editor-portal=""
-        onCloseAutoFocus={returnFocus}
         // The filter takes focus with no ring: the user did not put it there.
         onOpenAutoFocus={(e) => {
           if (!filterRef.current) return

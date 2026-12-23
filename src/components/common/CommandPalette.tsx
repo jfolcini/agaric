@@ -87,6 +87,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
@@ -125,13 +126,8 @@ import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPal
 /** Where a picked page opens: in the active tab, in a tab behind it, or in a new tab brought to the front. */
 type OpenIn = 'here' | 'behind' | 'new-tab'
 
-/**
- * Public component. Mounts nothing when the store flag is closed; the
- * lazy boundary in `App.tsx` is the rendering gate.
- */
-export function CommandPalette(): React.ReactElement | null {
+export function CommandPalette({ open }: { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
-  const open = useCommandPaletteStore((s) => s.open)
   const closeStore = useCommandPaletteStore((s) => s.close)
   const opener = useCommandPaletteStore((s) => s.previousFocusedElement)
   const reopenHeldCaret = useCommandPaletteStore((s) => s.reopenHeldCaret)
@@ -147,7 +143,12 @@ export function CommandPalette(): React.ReactElement | null {
   // `actionMenu` state changes.
   const actionMenuOpenRef = useRef(false)
 
-  if (!open) return null
+  // Opening the palette closed the block being edited, so that opens again.
+  useFocusOnClose(open, () => {
+    const editor = reopenHeldCaret?.()
+    if (editor) editor.commands.focus()
+    else opener?.focus()
+  })
 
   return (
     <Root open={open} onOpenChange={(o: boolean) => (o ? null : closeStore())}>
@@ -170,18 +171,6 @@ export function CommandPalette(): React.ReactElement | null {
         // Stop the dialog from auto-focusing its close button on open;
         // we want focus on the input.
         onOpenAutoFocus={(e: Event) => e.preventDefault()}
-        // Radix returns focus to a `Dialog.Trigger`, and the palette has none,
-        // so focus would drop to <body>. Restore the opener instead (`opener`
-        // is this render's value; `close()` clears the store), unless the
-        // close navigated and focus already landed somewhere. Opening the
-        // palette closed the block being edited, so that opens again.
-        onCloseAutoFocus={(e: Event) => {
-          e.preventDefault()
-          if (document.activeElement !== document.body) return
-          const editor = reopenHeldCaret?.()
-          if (editor) editor.commands.focus()
-          else opener?.focus()
-        }}
         // preventDefault when the action menu owns Escape; the menu's
         // own keydown handler will close itself, leaving the palette
         // open.
@@ -428,7 +417,8 @@ export function PaletteBody({
       // the in-flight response still passes `isCurrent` and silently updates
       // pages/blocks while the commands/tags/help body is shown, then flashes
       // as stale groups when the user toggles back to search. Palette close
-      // needs no equivalent: `CommandPalette` unmounts `PaletteBody` entirely.
+      // needs no equivalent: the palette leaves with what it shows, and
+      // `PaletteBody` unmounts then.
       searchGen.next()
       // oxlint-disable-next-line react/set-state-in-effect -- drops the search spinner when the palette leaves search mode, cancelling the in-flight `searchBlocksPartitioned` round-trip alongside `searchGen.next()`; see #4407
       setLoading(false)

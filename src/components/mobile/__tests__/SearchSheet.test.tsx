@@ -72,6 +72,7 @@ function resetStores() {
   })
   useCommandPaletteStore.setState({
     open: false,
+    inSheet: false,
     mode: 'search',
     query: '',
     pendingViewQuery: null,
@@ -274,7 +275,7 @@ describe('SearchSheet', () => {
     useSearchSheetStore.getState().open$('all-pages')
     render(<SearchSheet />)
     await waitFor(() => {
-      expect(useCommandPaletteStore.getState().open).toBe(true)
+      expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, inSheet: true })
     })
   })
 
@@ -542,6 +543,30 @@ describe('SearchSheet', () => {
         const firstCall = mockedSearchBlocksPartitioned.mock.calls[0]?.[0]
         expect(firstCall?.query).toBe('beta')
       })
+    } finally {
+      host.remove()
+    }
+  })
+
+  it('does not search again for the last text when the palette comes back with another', async () => {
+    const user = userEvent.setup()
+    const host = makeHost()
+    try {
+      useSearchSheetStore.getState().open$('all-pages')
+      render(<SearchSheet />)
+      const searched = () => mockedSearchBlocksPartitioned.mock.calls.map(([args]) => args.query)
+      await user.type(await screen.findByTestId('command-palette-input'), 'Milk')
+      await waitFor(() => expect(searched()).toContain('Milk'))
+      await user.click(screen.getByTestId('search-sheet-segment-in-page'))
+      const find = await screen.findByTestId('in-page-find-input')
+      await user.clear(find)
+      await user.type(find, 'Bread')
+      mockedSearchBlocksPartitioned.mockClear()
+
+      await user.click(screen.getByTestId('search-sheet-segment-all-pages'))
+
+      await waitFor(() => expect(searched()).toContain('Bread'))
+      expect(searched()).not.toContain('Milk')
     } finally {
       host.remove()
     }

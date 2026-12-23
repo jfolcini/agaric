@@ -50,6 +50,7 @@ import { SheetBody } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
@@ -107,6 +108,7 @@ export function QuickCaptureDialog({
     }
     // A new `prefill` is a new request to type, also while the dialog is open.
   }, [open, prefill])
+  useFocusOnClose(open)
 
   useEffect(() => {
     if (prefill === null) return
