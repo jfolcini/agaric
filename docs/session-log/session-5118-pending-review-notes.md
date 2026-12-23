@@ -1,4 +1,4 @@
-# Session 5097 — the pending review notes
+# Session 5118 — the pending review notes
 
 A sweep of #7338: every note checked against `main`, the ones that hold fixed in one PR.
 
@@ -12,5 +12,7 @@ Faults, each with a test seen red on `main`'s code:
 - **Duplicate** (#7597) lost text silently under a key made a reference since. It is refused, as the next occurrence of a repeating task is.
 - **Dates under a text key** (#7627) stayed in the date column when the boot repair ran, because the key was declared, though not as a date.
 - **CI's lanes** (#7668): a change to `scripts/in-jammy.sh` picked no desktop build. **The pre-push verify** (#7490) hid why the classifier failed.
+
+A flake met on the way: `the_tombstone_fan_out_skips_a_block_restored_since_its_projection_committed` failed 2 of 400 runs under load, as one poll could carry the import past its fan-out before the restore queued. It now holds both behind a gate, as the tag-refresh test beside it does: 0 of 1600.
 
 The rest is comments, docs and small simplifications. Inlining the task helpers of the split path (#7408) was tried and dropped: it takes `handleEnterSave` over the complexity limit.
