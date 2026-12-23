@@ -1,13 +1,11 @@
 /**
- * Data-driven column derivation for inline-query table mode.
+ * The values and the saved column choice of an inline query's table.
  *
  * The four reserved block fields (`todo_state`, `priority`, `due_date`,
- * `scheduled_date`) are read straight off `BlockRow` and shown as the fixed
- * `KNOWN_PROPERTY_KEYS` columns. Arbitrary *custom* properties live in the
- * separate `block_props` table and are not carried on `BlockRow`, so they are
- * fetched per result block via `getBatchProperties` and folded in here as
- * additional columns — the union of non-reserved keys present across the
- * displayed rows.
+ * `scheduled_date`) are read straight off `BlockRow`. Arbitrary *custom*
+ * properties live in the separate `block_props` table and are not carried on
+ * `BlockRow`, so they are fetched per result block via `getBatchProperties`
+ * and mapped here to display and sort values.
  */
 
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
@@ -21,8 +19,8 @@ import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
  * `priority` cannot collide with a structural / reserved column). */
 export const CUSTOM_COLUMN_PREFIX = 'prop:'
 
-/** Keys never surfaced as a custom column: the reserved block fields (already
- * shown as `KNOWN_PROPERTY_KEYS`), the app's bookkeeping keys, and the space
+/** Keys never surfaced as a custom column: the reserved block fields (columns
+ * of their own), the app's bookkeeping keys, and the space
  * membership. */
 export function isExcludedColumnKey(key: string): boolean {
   return APP_MANAGED_BUILTIN_KEYS.has(key) || isInternalPropertyKey(key)
@@ -45,27 +43,18 @@ export function propertyRowDisplay(row: PropertyRow): string | null {
   return null
 }
 
-/** The value a property row sorts by: a list its first item, as that
- * item shows alone; any other row its display value. */
-export function propertyRowSortValue(row: PropertyRow): string | null {
-  const first = row.value_list?.[0]
-  return first === undefined ? propertyRowDisplay(row) : String(first)
-}
-
 /** Build a per-block map of custom-property key → display value from a
  * `getBatchProperties` result, dropping reserved/internal keys and rows with
- * no displayable value; `value` gives the sort values instead
- * ([`propertyRowSortValue`]). */
+ * no displayable value. */
 export function buildCustomPropsMap(
   batch: Record<string, PropertyRow[]>,
-  value: (row: PropertyRow) => string | null = propertyRowDisplay,
 ): Map<string, Map<string, string>> {
   const byBlock = new Map<string, Map<string, string>>()
   for (const [blockId, rows] of Object.entries(batch)) {
     const props = new Map<string, string>()
     for (const row of rows) {
       if (isExcludedColumnKey(row.key)) continue
-      const display = value(row)
+      const display = propertyRowDisplay(row)
       if (display == null) continue
       props.set(row.key, display)
     }
@@ -74,44 +63,23 @@ export function buildCustomPropsMap(
   return byBlock
 }
 
-export interface CustomColumn {
-  key: string
-  label: string
-  propKey: string
-}
-
-/** Derive custom-property columns from the union of property keys present
- * across the displayed result blocks, sorted alphabetically for a stable
- * column order. */
-export function deriveCustomColumns(
-  results: BlockRow[],
-  customProps: Map<string, Map<string, string>>,
-): CustomColumn[] {
-  const keys = new Set<string>()
-  for (const block of results) {
-    const props = customProps.get(block.id)
-    if (!props) continue
-    for (const key of props.keys()) keys.add(key)
-  }
-  return [...keys]
-    .toSorted((a, b) => a.localeCompare(b))
-    .map((key) => ({ key: `${CUSTOM_COLUMN_PREFIX}${key}`, label: key, propKey: key }))
-}
-
-/** Resolve the sort/display value for any column key against a block. Custom
- * columns (prefixed) read from the side map; everything else reads the block
- * field. */
-export function columnValue(
+/** The value a block sorts by under a column: its own field, or its property,
+ * a number as one, a page by its title (`titleOf`, which answers any other
+ * text as it is), a list by its first item. */
+export function columnSortValue(
   block: BlockRow,
   columnKey: string,
-  customProps: Map<string, Map<string, string>>,
-): string | null {
-  if (columnKey === 'content') return block.content
-  if (columnKey.startsWith(CUSTOM_COLUMN_PREFIX)) {
-    const propKey = columnKey.slice(CUSTOM_COLUMN_PREFIX.length)
-    return customProps.get(block.id)?.get(propKey) ?? null
+  propertyRows: Record<string, PropertyRow[]>,
+  titleOf: (id: string) => string,
+): string | number | null {
+  if (!columnKey.startsWith(CUSTOM_COLUMN_PREFIX)) {
+    return (block[columnKey as keyof BlockRow] as string | null) ?? null
   }
-  return (block[columnKey as keyof BlockRow] as string | null) ?? null
+  const propKey = columnKey.slice(CUSTOM_COLUMN_PREFIX.length)
+  const row = propertyRows[block.id]?.find((r) => r.key === propKey)
+  if (!row) return null
+  const value = row.value_list?.[0] ?? row.value_num ?? propertyRowDisplay(row)
+  return typeof value === 'string' ? titleOf(value) : value
 }
 
 /** A text query names its columns as `columns:a,b`, beside `table:true`. */

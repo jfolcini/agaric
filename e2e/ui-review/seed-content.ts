@@ -243,6 +243,8 @@ export async function seedTasks(page: Page): Promise<void> {
     `collapsed_ids:${tasks}`,
     JSON.stringify([folded, heading]),
   ] as const)
+
+  await pageOf('A table of values', '{{query type:property key:estimate table:true}}')
   await seeded(page)
 }
 

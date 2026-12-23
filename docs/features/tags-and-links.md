@@ -203,7 +203,7 @@ Incoming links and Outgoing links also carry a **link kind** toggle, All / Page 
 An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
-Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far.
+Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
@@ -218,13 +218,15 @@ A token it cannot read (a misspelt state, a half-typed date, a tag the space doe
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
-A table takes its columns from the properties the loaded rows carry, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
+A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
-Content comes first and the page last either way.
+*Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
+Content comes first and the page last either way, with no page column when every row is a page itself.
 In a list, a task's state shows as its checkbox, drawn but not clickable.
 
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.
+The field fills the cell and the table keeps its place around it; several values, or a date with a time, open over the table, on a phone as a sheet.
 A toast offers Undo, and so does the block's own page when it was already open.
 The content and page cells stay links, and keys the app keeps for itself are shown, not edited.
 
