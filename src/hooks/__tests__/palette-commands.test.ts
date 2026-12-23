@@ -321,6 +321,7 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
 
   beforeEach(() => {
     useNavigationStore.setState({ currentView: 'pages', pendingSettingsTab: null })
+    useJournalStore.setState({ mode: 'daily' })
     useSpaceStore.setState({
       currentSpaceId: 'S1',
       availableSpaces: [space('S1', 'Personal'), space('S2', 'Work')],
@@ -329,6 +330,7 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
   afterEach(() => useSpaceStore.setState({ currentSpaceId: null, availableSpaces: [] }))
 
   it.each([
+    ['go-journal', 'daily'],
     ['go-agenda', 'agenda'],
     ['go-week', 'weekly'],
     ['go-month', 'monthly'],
@@ -337,6 +339,11 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
     run(id)
     expect(useNavigationStore.getState().currentView).toBe('journal')
     expect(useJournalStore.getState().mode).toBe(mode)
+  })
+
+  it('names the space and the Settings section a command goes to', () => {
+    expect(getPaletteCommand('switch-space-S2')?.labelName?.()).toBe('Work')
+    expect(getPaletteCommand('settings-appearance')?.labelName?.()).toBe('Appearance')
   })
 
   it('offers the other spaces, and running one switches to it', () => {
@@ -379,13 +386,14 @@ describe('commands for views, spaces and Settings sections (#7604)', () => {
   })
 
   it.each([
-    ['quick-capture', OPEN_QUICK_CAPTURE_EVENT],
-    ['sync-now', SYNC_NOW_EVENT],
-  ])('%s asks the app for it', (id, event) => {
-    const heard = vi.fn()
-    window.addEventListener(event, heard, { once: true })
+    ['quick-capture', OPEN_QUICK_CAPTURE_EVENT, ''],
+    ['sync-now', SYNC_NOW_EVENT, null],
+  ])('%s asks the app for it', (id, event, detail) => {
+    const heard: unknown[] = []
+    const listener = (e: Event) => heard.push((e as CustomEvent).detail)
+    window.addEventListener(event, listener, { once: true })
     run(id)
-    expect(heard).toHaveBeenCalledOnce()
+    expect(heard).toEqual([detail])
   })
 
   it('Bookmark this page says so when no page is on screen', () => {

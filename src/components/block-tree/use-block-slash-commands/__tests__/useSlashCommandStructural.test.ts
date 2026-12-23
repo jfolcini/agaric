@@ -497,7 +497,10 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## hello!')
   })
 
-  it('typing saved by leaving the block is kept when the command’s write is refused after', async () => {
+  it.each([
+    ['typing saved by leaving the block is kept', '## serialized!'],
+    ['the text before the command comes back in a block left as it was', 'serialized'],
+  ])('%s when the command’s write is refused after', async (_what, kept) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()
     // The editor holds text no commit has written yet: this file's serializer reads `serialized`.
@@ -521,13 +524,13 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     const running = result.current.exact['h2']?.(ctx, { id: 'h2', label: 'Heading 2' })
     await vi.waitFor(() => expect(written).toEqual(['## serialized']))
     ctx.rovingEditor.activeBlockId = null
-    const left = pageStore.getState().edit('BLOCK_1', '## serialized!')
+    const left = kept.endsWith('!') ? pageStore.getState().edit('BLOCK_1', kept) : undefined
     refuse()
     await Promise.all([running, left])
     await pageStore.getState().whenEditsSettle('BLOCK_1')
 
-    expect(written).toEqual(['## serialized', '## serialized!'])
-    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe('## serialized!')
+    expect(written).toEqual(['## serialized', kept])
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe(kept)
   })
 
   it('divider replaces content with `---`', async () => {
