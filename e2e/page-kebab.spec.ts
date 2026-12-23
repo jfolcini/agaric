@@ -4,7 +4,6 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activeDialog,
   expect,
   focusBlockById,
   openPage,
@@ -20,10 +19,9 @@ import {
 /**
  * The page header's Page actions menu (`PageHeaderMenu`). Undo and Redo
  * there drive the page-level undo store, which Ctrl+Z specs reach only through
- * the keyboard; Insert emoji opens the picker that writes into the page title
- * (`handleTitleEmojiSelect` in `PageHeader`). Both run against the mock and are
- * read back after reopening the page. Copy app link is read back from the
- * mock's clipboard, and Save as Markdown file from the downloaded file.
+ * the keyboard, and are read back after reopening the page. Copy app link is
+ * read back from the mock's clipboard, and Save as Markdown file from the
+ * downloaded file. Its icon rows are in `page-icon.spec.ts`.
  */
 
 // SEED_IDS.BLOCK_GS_1 / BLOCK_GS_3 and their seed text (src/lib/tauri-mock/seed.ts).
@@ -78,22 +76,6 @@ test.describe('Page actions menu @pages @editor', () => {
     await reopenPage(page, 'Getting Started')
     await expect(staticBlock(page, GS_1)).toHaveText('First edit')
     await expect(staticBlock(page, GS_3)).toHaveText(GS_3_TEXT)
-  })
-
-  test('Insert emoji appends the picked glyph to the page title', async ({ page }) => {
-    await waitForBoot(page)
-    await openPage(page, 'Quick Notes')
-    const title = page.getByLabel('Page title', { exact: true })
-
-    await pageAction(page, 'Insert emoji')
-    const picker = activeDialog(page)
-    await picker.getByRole('searchbox', { name: 'Search emoji', exact: true }).fill('rocket')
-    await picker.getByRole('gridcell', { name: 'rocket', exact: true }).click()
-    await expect(picker).toHaveCount(0)
-    await expect(title).toHaveText('Quick Notes🚀')
-
-    await reopenPage(page, 'Quick Notes🚀')
-    await expect(title).toHaveText('Quick Notes🚀')
   })
 
   test('Copy app link puts the page’s agaric:// link on the clipboard', async ({ page }) => {

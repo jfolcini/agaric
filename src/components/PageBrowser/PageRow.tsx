@@ -1,11 +1,12 @@
 /**
  * `PageRow`.
  *
- * Pages-view row for one page, the same at every depth: the title, then a
- * metadata column — inbound link count (`Link2`), child-block count (`List`),
- * relative modified time — then the select and bookmark controls. A page in a
- * folder starts one step further in per folder; one with pages under it has
- * the arrow that folds them before its title and their number after it.
+ * Pages-view row for one page, the same at every depth: the page's icon, if it
+ * has one, and the title, then a metadata column — inbound link count
+ * (`Link2`), child-block count (`List`), relative modified time — then the
+ * select and bookmark controls. A page in a folder starts one step further in
+ * per folder; one with pages under it has the arrow that folds them before its
+ * title and their number after it.
  * Each metadata value keeps a fixed slot, so the column holds still
  * from row to row, and names itself in a tooltip and to screen readers. The
  * counts' icons are SVG in `currentColor`, not text glyphs a system may draw as
@@ -24,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 import { DuplicateTitleCue } from '@/components/common/DuplicateTitleCue'
 import { HighlightMatch } from '@/components/common/HighlightMatch'
 import { NewTabTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import {
   FolderCount,
   FolderToggle,
@@ -366,6 +368,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             onBlur={prefetchIntent.cancel}
           >
             <span className="flex items-center gap-2 min-w-0">
+              <PageIcon pageId={pageId} />
               <TruncatedText
                 text={shownName}
                 className="page-browser-item-title"
