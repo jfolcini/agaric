@@ -1277,11 +1277,12 @@
     );
   mask-composite: intersect;
 }
-/* From the scroller's corner, past its padding; full above the first note alone,
- * which has the day's heading over it only where that is shown. */
+/* From the pane's corner, which on a phone's side is far past the centred column;
+ * full above the first note alone, which has the day's heading over it only where
+ * that is shown. */
 [data-day-picture='phone'] {
   top: calc(-1 * var(--pane-gutter));
-  right: calc(-1 * var(--pane-gutter));
+  right: calc((100% - 100vw + var(--safe-area-left) + var(--safe-area-right)) / 2);
   mask-image: linear-gradient(#000, var(--under-text) var(--pane-gutter));
 
   @media (width >= 48rem) {
