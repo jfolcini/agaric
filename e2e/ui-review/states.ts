@@ -227,11 +227,15 @@ export async function boot({ page, shot }: Scene): Promise<void> {
 }
 
 export async function firstRun({ page, layout, shot }: Scene): Promise<void> {
-  const start = page.getByRole('button', { name: 'Get started' })
-  await shot('welcome', () => expect(start).toBeVisible())
+  await shot('welcome', () =>
+    expect(page.getByRole('button', { name: 'Start writing' })).toBeVisible(),
+  )
+  await shot('example-page', async () => {
+    await page.getByRole('button', { name: /^Look around an example page/ }).click()
+    await expect(page.getByTestId('block-static')).toHaveCount(10)
+  })
   if (layout === 'desktop') return
   await shot('coach-mark', async () => {
-    await start.click()
     // The next start explains the gestures.
     await page.reload()
     await expect(page.getByRole('dialog', { name: 'Touch gestures' })).toBeVisible()

@@ -509,11 +509,6 @@ export const references: Record<string, string> = {
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
   'backlink.selectTag': 'Select tag',
 
-  // Translators: References panel filter bar: button that removes every filter and the sort
-  // (aria-label, then visible text).
-  'backlink.clearAllLabel': 'Clear all filters and sort',
-  'backlink.clearAllButton': 'Clear all',
-
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
   // and the built-in fields. "Completed" = completion date.
@@ -587,9 +582,7 @@ export const references: Record<string, string> = {
   'search.statusNoResults': 'No results',
   'search.statusCleared': 'Search cleared',
 
-  // Translators: Search view filter chip row: link-style button at its end that removes every chip,
-  // and the row's screen-reader name.
-  'search.clearAll': 'Clear all',
+  // Translators: Search view filter chip row: its screen-reader name.
   'search.filtersActive': 'Filters active',
 
   // Inline filter syntax + helper popover.
@@ -730,9 +723,11 @@ export const references: Record<string, string> = {
   'search.searching': 'Searching\u2026',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
+  // deleted permanently; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
+  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Under a page (PageEditor): the small label heading its three reference sections

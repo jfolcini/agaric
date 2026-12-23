@@ -20,6 +20,7 @@ import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
   SelectContent,
@@ -150,7 +151,9 @@ export function SetOnTaggedBlocks({
 
   return (
     <div className="space-y-2" data-testid="set-on-tagged-blocks">
-      <h3 className="text-sm font-medium">{t('tagProperties.setTitle')}</h3>
+      <SectionHeading level={3} size="sub">
+        {t('tagProperties.setTitle')}
+      </SectionHeading>
       <Select
         value={key}
         onValueChange={(next) => {

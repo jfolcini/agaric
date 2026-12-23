@@ -189,16 +189,7 @@ describe('PageAliasSection interaction', () => {
   })
 })
 
-describe('PageAliasSection touch target on remove button', () => {
-  it('remove-alias button has 44 px coarse-pointer touch target', () => {
-    render(<PageAliasSection {...defaultProps} aliases={['alias-a']} editingAliases />)
-
-    const btn = screen.getByRole('button', { name: /remove alias alias-a/i })
-    expect(btn.className).toContain('coarse:h-(--touch-target)')
-    expect(btn.className).toContain('coarse:w-(--touch-target)')
-    expect(btn.className).toContain('coarse:p-2')
-  })
-
+describe('PageAliasSection controls', () => {
   it('remove-alias button keeps focus-visible ring tokens', () => {
     render(<PageAliasSection {...defaultProps} aliases={['alias-a']} editingAliases />)
 

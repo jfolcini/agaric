@@ -6,7 +6,7 @@
  *   groups (Overdue included) and in the Agenda;
  * - a tag is tinted, a property is outlined, a type label is plain text;
  * - a due date and a scheduled date each carry one glyph and one token, on a
- *   block, in a row and in the Week headers.
+ *   block and in a row.
  *
  * Geometry and computed style, so it runs in a real layout engine.
  */
@@ -244,7 +244,7 @@ test.describe('One date chip (#7040 S2) @journal @editor', () => {
     await waitForBoot(page)
   })
 
-  test('due and scheduled each keep one glyph, and scheduled is neutral, on a block, in a row and in Week', async ({
+  test('due and scheduled each keep one glyph, and scheduled is neutral, on a block and in a row', async ({
     page,
   }) => {
     const glyph = (chip: Locator) => chip.locator('svg').first()
@@ -261,17 +261,6 @@ test.describe('One date chip (#7040 S2) @journal @editor', () => {
     // Colour is for urgency: a scheduled date wears a later due date's neutral.
     expect(rowScheduled, 'scheduled fill vs a due date tomorrow').toBe(
       await fill(row.locator('[data-date-kind="due"]')),
-    )
-
-    // The Week headers count each kind with the same chip.
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const today = page.locator('section[id="journal-2026-10-14"]')
-    const dueCount = today.getByRole('button', { name: /Due items?, click to view/ })
-    const scheduledCount = today.getByRole('button', { name: /Scheduled items?, click to view/ })
-    await expect(glyph(dueCount)).toHaveClass(/lucide-flag/)
-    await expect(glyph(scheduledCount)).toHaveClass(/lucide-calendar-clock/)
-    expect(await fill(scheduledCount), 'scheduled fill: Week header vs Agenda row').toBe(
-      rowScheduled,
     )
 
     // The block itself.
@@ -314,7 +303,7 @@ test.describe('Chip vocabulary (#7040 S7) @pages @editor @search', () => {
     // A tag: a fill, no outline, and the same chip in the page header as in the text.
     await openPage(page, 'Projects')
     const headerTag = page
-      .locator('[data-slot="badge"]')
+      .locator('[data-slot="filter-pill"]')
       .filter({ hasText: /^work$/ })
       .first()
     const tag = await paint(headerTag)

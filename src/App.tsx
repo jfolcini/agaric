@@ -496,7 +496,7 @@ function App() {
   // session: when onboarding is already done the modal (and its chunk)
   // never mounts; when it isn't, the modal owns its own open/dismiss
   // lifecycle after mount.
-  // The gate is STATE now, so Settings → "Show the welcome tour
+  // The gate is STATE now, so Settings → "Show the welcome
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
@@ -609,9 +609,9 @@ function App() {
   // CLI argument BEFORE the React listener registers).  No-op outside
   // Tauri.
   useDeepLinkRouter()
-  // Text shared from another Android app; after `useAppDialogs`, whose
-  // listener opens Quick Capture.
-  useAndroidShareTarget()
+  // Text from another Android app and the shortcuts behind the app's icon;
+  // after `useAppDialogs`, whose listener opens Quick Capture.
+  useAndroidShareTarget(setQuickCaptureOpen)
 
   // ── App-level keyboard shortcuts ────────────────
   // All five in-app keydown listeners (journal, global, space,

@@ -49,6 +49,7 @@ import { blockIdOf } from '@/editor/token-ids'
 import type { OpRef } from '@/lib/bindings'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
+import { useSpaceStore } from '@/stores/space'
 
 export interface SavedBlock {
   /** The node last written or read; `null` until a restored block is next compared. */
@@ -64,6 +65,8 @@ export interface PageTree {
 
 export interface PageSaveState {
   pageId: string
+  /** The space the page was opened in: the user can switch while a save runs. */
+  spaceId: string | null
   saved: Map<string, SavedBlock>
   tree: PageTree
   /** The `deleted_at` of each block page mode deleted, which `restore_block` asks for. */
@@ -159,6 +162,7 @@ export function createSaveState(
   })
   return {
     pageId,
+    spaceId: useSpaceStore.getState().currentSpaceId,
     saved,
     tree: treeFromRows(pageId, rows),
     deletedAt: new Map(),

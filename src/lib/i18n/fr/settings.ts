@@ -22,10 +22,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Mode débogage',
   'settings.debugMode.description':
     'Afficher les codes d’erreur techniques dans les messages d’erreur des boîtes de dialogue et des panneaux, par exemple après l’échec d’une association. Laissez cette option désactivée au quotidien\u00A0; activez-la pour relever le code lorsque vous signalez un problème.',
-  'settings.showWelcomeTour.title': 'Revoir la visite de bienvenue',
+  'settings.showWelcomeTour.title': 'Revoir la fenêtre de bienvenue',
   'settings.showWelcomeTour.description':
-    'Rouvrir la fenêtre de bienvenue du premier lancement, avec l’option de créer les pages d’exemple.',
-  'settings.showWelcomeTour.button': 'Lancer la visite',
+    'Rouvrir la fenêtre de bienvenue du premier lancement, avec sa page d’exemple.',
+  'settings.showWelcomeTour.button': 'Afficher',
   'settings.tabGeneral': 'Général',
   'settings.tabSpaces': 'Espaces',
   'settings.spaces.description':
@@ -414,7 +414,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'sauvegarde copie backup restaurer',
   'settings.search.history': 'historique versions annuler',
   'settings.search.reportBug': 'retour problème erreur plantage',
-  'settings.search.welcomeTour': 'aide introduction tutoriel',
+  'settings.search.welcomeTour': 'aide introduction tutoriel visite',
   'settings.search.updates': 'version nouvelle',
   'settings.search.status': 'intégrité vérification réparer problèmes',
 }

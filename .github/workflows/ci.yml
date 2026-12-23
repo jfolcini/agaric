@@ -77,11 +77,11 @@ jobs:
     uses: ./.github/workflows/_validate.yml
 
   # ---------------------------------------------------------------------------
-  # Linux smoke build. Catches Tauri-config drift early without burning
-  # macOS/Windows runner minutes (~10× the Linux cost) on every PR. The
-  # full desktop matrix is built only at release time by `release.yml`
-  # on tag push, which is the only place macOS/Windows artifacts must
-  # actually ship.
+  # Linux smoke build. Catches Tauri-config drift early. Windows and macOS are
+  # not built here because their builds are the slowest and each would hold one
+  # of the account's job slots, which every PR shares, for all of it. The
+  # weekly `desktop-boot` lane of `scheduled-deep-checks.yml` builds and starts
+  # them, and `release.yml` builds the full matrix on a tag.
   #
   # Path-gated on `validate.outputs.desktop == 'true'` (the classifier is
   # `scripts/classify-changes.sh`, run by `_validate.yml` and riding out as a
@@ -91,12 +91,9 @@ jobs:
   # build script, the bundling scripts, this workflow and its composites.
   # Ordinary Rust source is the suites' job; a `main` run builds every time.
   #
-  # If a Tauri / wry / cargo-tauri bump breaks a non-Linux target, the
-  # tag-push release will surface it — the solo maintainer tagging the
-  # release notices immediately and either patches forward or rolls
-  # back the bump. Multi-maintainer projects that want PR-time signal
-  # on non-Linux platforms can add a label-gated re-add or a scheduled
-  # nightly job (see the README for the rationale).
+  # A Tauri / wry / cargo-tauri bump that breaks a non-Linux target shows in
+  # that weekly lane; dispatch it on the bump's branch (`lanes=desktop-boot`)
+  # to know before the merge.
   #
   # `needs: [validate]` is a DELIBERATE fail-fast-vs-latency choice
   # (#819 (5)): the build consumes nothing from validate, so removing
@@ -113,8 +110,7 @@ jobs:
     # Observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
     timeout-minutes: 50
-    # release.yml's Linux runner, so a PR sees what the release build will.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,13 +119,10 @@ jobs:
       - name: Toolchain (apt, mold, Rust, Node, npm ci)
         uses: ./.github/actions/toolchain
         with:
-          # patchelf + libayatana-appindicator3-dev back the AppImage bundling step
-          # (linuxdeploy rewrites RPATH on the bundled .so files), and the
-          # GStreamer plugins are what the AppImage bundles for capture — matching
-          # release.yml's apt list so both workflows produce identical bundles.
-          bundle-deps: 'true'
-          # rust-cache's key does not name the runner image, so a key built on
-          # another Ubuntu release would restore objects linked against its glibc.
+          # Only scripts/in-jammy.sh compiles here, as in release.yml.
+          system-deps: 'false'
+          # Objects linked against jammy's glibc: rust-cache's key does not name
+          # the system they were built on, so no other job may share this one.
           rust-shared-key: rust-release-jammy
 
       - name: Read pins.txt
@@ -168,7 +161,7 @@ jobs:
         # not a `cargo install tauri-cli` compile on every Rust-cache miss
         # (#5853).
         id: tauri-build
-        run: npm run tauri -- build -v > tauri-build.log 2>&1
+        run: bash scripts/in-jammy.sh node_modules/.bin/tauri build -v > tauri-build.log 2>&1
 
       - name: Full bundler log (build failed)
         if: failure() && steps.tauri-build.outcome == 'failure'
@@ -190,7 +183,7 @@ jobs:
           # writes the .zsync the release uploads.
           LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
         run: |
-          bash scripts/fix-appimage-icons.sh
+          bash scripts/in-jammy.sh bash scripts/fix-appimage-icons.sh
           shopt -s nullglob
           zsyncs=(src-tauri/target/release/bundle/appimage/Agaric_*_amd64.AppImage.zsync)
           [ ${#zsyncs[@]} -eq 1 ] || { echo "::error::expected 1 AppImage .zsync, found ${#zsyncs[@]}: the repack writes it only when zsyncmake (apt package zsync) is installed and LDAI_UPDATE_INFORMATION is set."; exit 1; }

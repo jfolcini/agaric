@@ -72,11 +72,11 @@ test('a State grouping shows as a board whose cards open their page @search', as
   await openStateBoard(page)
 
   await expect(page.getByTestId('query-board-column').getByRole('heading')).toHaveText([
-    'TODO',
-    'DOING',
-    'DONE',
-    'CANCELLED',
-    'No value',
+    /^TODO \d+$/,
+    /^DOING \d+$/,
+    /^DONE \d+$/,
+    'CANCELLED 0',
+    /^No value \d+$/,
   ])
   await expect(cards(page, 'TODO').filter({ hasText: 'Board spec waiting' })).toHaveCount(1)
   await expect(cards(page, 'DONE').filter({ hasText: 'Board spec shipped' })).toHaveCount(1)

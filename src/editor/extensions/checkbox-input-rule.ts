@@ -85,6 +85,8 @@ export const CheckboxInputRule = Extension.create<CheckboxInputRuleOptions>({
         }
         const list = $from.node(-2)
         if (list?.type.name !== 'bulletList' || list.childCount !== 1) return null
+        // The one paragraph it becomes cannot hold a nested list.
+        if (listItem.childCount !== 1) return null
 
         const paragraphType = state.schema.nodes['paragraph']
         if (!paragraphType) return null

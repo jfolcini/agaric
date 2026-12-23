@@ -1000,9 +1000,10 @@ describe('blue-green links read on every ground (#7593)', () => {
         return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
       }),
     ]
-    const unreadable = grounds
-      .map(([bg, ground]) => `${bg} ${contrastRatio(link, ground).toFixed(2)}`)
-      .filter((row) => Number(row.split(' ').at(-1)) < AA_NORMAL)
+    const unreadable = grounds.flatMap(([bg, ground]) => {
+      const ratio = contrastRatio(link, ground)
+      return ratio < AA_NORMAL ? [`${bg} ${ratio.toFixed(2)}`] : []
+    })
     expect(unreadable).toEqual([])
   })
 

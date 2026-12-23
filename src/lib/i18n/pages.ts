@@ -13,6 +13,13 @@ export const pages: Record<string, string> = {
 
   // Translators: Journal day's "Page actions" menu: opens the day page's properties in a dialog.
   'journal.dayProperties': 'Properties…',
+  // Translators: the ⋮ menu of a day in the week and stream lists, and the tasks listed under a day.
+  'journal.dayActions': 'Actions for {{date}}',
+  'journal.dayBookmark': 'Bookmark',
+  'journal.dayRemoveBookmark': 'Remove bookmark',
+  'journal.dayMoveToTrash': 'Move to Trash',
+  'journal.dayTasks': 'Tasks for {{date}}',
+  'journal.fromOtherPages': 'From other pages',
 
   // Translators: Journal header: the view-mode tabs (on narrow screens, items of a mode menu and the
   // word on its button). Must be short, the tabs sit side by side. Day / Week / Month show one day,
@@ -1060,11 +1067,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.aboutFilter': 'About the {{label}} filter',
   'pageBrowser.filter.manyFiltersWarning': 'Many filters can slow the view.',
 
-  // Clear-all control on the chip row.
-  // Translators: Filter chip row: button that removes every filter (visible text and aria-label);
-  // then two section headings in the Add filter popover.
-  'pageBrowser.filter.clearAll': 'Clear all',
-  'pageBrowser.filter.clearAllLabel': 'Clear all filters',
+  // Translators: Two section headings in the Add filter popover.
   'pageBrowser.filter.sharedGroup': 'Filters',
   'pageBrowser.filter.pagesGroup': 'Pages',
 

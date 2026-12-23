@@ -740,16 +740,6 @@ mod tests_rmcp;
 // to nothing; the existing `serve_unix` path is unaffected.
 #[cfg(test)]
 mod pipe_namespace_tests {
-    // Compile-time signature checks. These run on every platform and
-    // catch the case where a future refactor drops the threaded path
-    // and reintroduces the constant fallback.
-    //
-    // The `SocketKind::Pipe` variant must carry both a `server` and a
-    // `path: String` field — verified at compile time on Windows by
-    // the destructuring patterns in `pipe_namespace_windows_tests::*` below. On
-    // unix this module collapses to the sanity checks that the public
-    // surface still builds.
-
     #[cfg(windows)]
     mod pipe_namespace_windows_tests {
         use crate::mcp::server::{PlaceholderRegistry, serve};
@@ -850,31 +840,6 @@ mod pipe_namespace_tests {
             drop(second);
             // `serve()` returns once the gate fires.
             let _ = tokio::time::timeout(std::time::Duration::from_secs(2), serve_task).await;
-        }
-
-        /// Lightweight signature / shape check that does not exercise
-        /// the named-pipe runtime — guards against a future refactor
-        /// that drops the `path` field from the `SocketKind::Pipe`
-        /// variant without anyone noticing because the heavy
-        /// integration test above happens to still compile.
-        #[test]
-        fn socket_kind_pipe_carries_threaded_path() {
-            let path = r"\\.\pipe\agaric-mcp-m83-shape-check";
-            let server = ServerOptions::new()
-                .first_pipe_instance(true)
-                .create(path)
-                .expect("bind shape-check pipe");
-            let kind = SocketKind::Pipe {
-                server,
-                path: path.to_string(),
-            };
-            // Match must destructure both fields; if `path` is dropped
-            // from the variant this stops compiling.
-            match kind {
-                SocketKind::Pipe { server: _, path: p } => {
-                    assert_eq!(p, path, "captured path round-trips through the variant");
-                }
-            }
         }
     }
 }

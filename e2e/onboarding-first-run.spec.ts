@@ -1,10 +1,10 @@
 /**
  * E2E — first-run Welcome modal: shown on a fresh vault, dismissed with
- * "Get started", and not shown on the next launch.
+ * "Start writing", and not shown on the next launch.
  *
  * In `e2e/` because the whole contract is frontend: the onboarding flag lives in
  * localStorage (`@/lib/onboarding`) and the App shell's `useWelcomeGate` reads it
- * once per launch. "Show tour again" from Settings › Help is covered by
+ * once per launch. "Show the welcome again" from Settings › About is covered by
  * `settings-help.spec.ts`.
  *
  * Runs on an iPhone 13 profile because there the gate's "no welcome" decision
@@ -16,7 +16,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, test, waitForBoot } from './helpers'
+import { blurEditors, expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -37,11 +37,11 @@ test('Welcome modal shows on first run, dismisses, and stays dismissed on the ne
 
   const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
   await expect(welcome).toBeVisible()
-  // Get started holds the focus, so Enter dismisses, but draws no ring before the user has acted.
-  const getStarted = welcome.getByRole('button', { name: 'Get started' })
-  await expect(getStarted).toBeFocused()
-  expect(await getStarted.evaluate((el) => el.matches(':focus-visible'))).toBe(false)
-  await getStarted.click()
+  // Start writing holds the focus, so Enter dismisses, but draws no ring before the user has acted.
+  const start = welcome.getByRole('button', { name: 'Start writing' })
+  await expect(start).toBeFocused()
+  expect(await start.evaluate((el) => el.matches(':focus-visible'))).toBe(false)
+  await start.click()
   await expect(welcome).toHaveCount(0)
 
   // Next launch: a fresh boot sharing this browser's storage.
@@ -79,13 +79,18 @@ async function typeAfterClosing(
   await expect(editor(page)).toBeFocused()
   await page.keyboard.type('Buy milk')
   await expect(editor(page)).toHaveText('Buy milk')
+
+  await blurEditors(page)
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
 }
 
-test("the first words typed after Get started land in today's block, on a phone @boot @mobile @journal", async ({
+test("the first words typed after Start writing land in today's block, on a phone @boot @mobile @journal", async ({
   page,
 }) => {
   await typeAfterClosing(page, (welcome) =>
-    welcome.getByRole('button', { name: 'Get started' }).click(),
+    welcome.getByRole('button', { name: 'Start writing' }).click(),
   )
 })
 
@@ -100,7 +105,7 @@ test.describe('on a desktop @boot @journal', () => {
   })
 
   const closings: ReadonlyArray<[string, (welcome: Locator) => Promise<void>]> = [
-    ['Get started', (welcome) => welcome.getByRole('button', { name: 'Get started' }).click()],
+    ['Start writing', (welcome) => welcome.getByRole('button', { name: 'Start writing' }).click()],
     ['Escape', (welcome) => welcome.page().keyboard.press('Escape')],
     ['the close button', (welcome) => welcome.getByRole('button', { name: 'Close' }).click()],
     [
@@ -145,6 +150,16 @@ test.describe('on a desktop @boot @journal', () => {
     await typeAfterClosing(page, async (welcome) => {
       await expect(editor(page)).toBeVisible()
       await welcome.page().keyboard.press('Escape')
+    })
+  })
+
+  test('Start writing in the welcome Settings opens puts the caret in today', async ({ page }) => {
+    await typeAfterClosing(page, async (welcome) => {
+      await welcome.getByRole('button', { name: 'Close' }).click()
+      await navigateToView(page, 'Settings')
+      await openSettingsTab(page, 'About')
+      await page.getByRole('button', { name: 'Show welcome', exact: true }).click()
+      await welcome.getByRole('button', { name: 'Start writing' }).click()
     })
   })
 

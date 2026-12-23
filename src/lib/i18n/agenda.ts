@@ -237,11 +237,6 @@ export const agenda: Record<string, string> = {
   'donePanel.empty': 'No completed items yet.',
   'donePanel.noneYet': 'No completed items yet.',
 
-  // Translators: Agenda filters: button that removes every filter chip (short), and its
-  // screen-reader label.
-  'agendaFilter.clearAll': 'Clear all',
-  'agendaFilter.clearAllLabel': 'Clear all filters',
-
   // Translators: Preview line under a date input: "Parsed: <the understood date> (press Enter to
   // apply)". The second part goes inside the parentheses, lower case.
   'datePicker.parsed': 'Parsed:',

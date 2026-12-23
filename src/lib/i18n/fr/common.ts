@@ -237,38 +237,38 @@ export const common: Record<string, string> = {
   'sidebar.daysAgo': 'il y a {{count}} j',
   'welcome.title': 'Bienvenue dans Agaric',
   'welcome.description':
-    'Une application de prise de notes qui fonctionne d’abord en local, pour organiser vos idées.',
-  'welcome.workflowSlash': 'Tapez / pour les tâches et les dates',
-  'welcome.workflowSlashDesc':
-    'Ouvrez le menu des commandes pour ajouter des tâches, des dates, des titres et plus encore.',
-  'welcome.workflowLinkTag': 'Tapez [[ pour lier, @ pour étiqueter',
-  'welcome.workflowLinkTagDesc':
-    'Reliez les pages avec des [[liens]] et organisez les blocs avec des @étiquettes.',
-  'welcome.workflowFormat': 'Sélectionnez du texte pour le mettre en forme',
-  'welcome.workflowFormatDesc':
-    'Sélectionnez n’importe quel texte pour le mettre en gras, en italique ou le souligner.',
-  'welcome.workflowFormatTouch': 'Mettez en forme avec la barre d’outils',
-  'welcome.workflowFormatDescTouch':
-    'Touchez un bloc, puis utilisez la barre d’outils au-dessus du clavier pour mettre le texte en gras, en italique ou le souligner.',
-  'welcome.importNotes': 'Importer des notes',
-  'welcome.pairDevice': 'Associer un appareil',
-  'welcome.pairComputer': 'Associer à votre ordinateur',
-  'welcome.getStarted': 'Commencer',
-  'welcome.createSamplePages': 'Créer des pages d’exemple',
-  'welcome.samplePagesCreated': 'Pages d’exemple créées\u00A0!',
-  'welcome.samplePagesFailed': 'Échec de la création des pages d’exemple',
-  'welcome.sampleGettingStartedTitle': 'Premiers pas',
-  'welcome.sampleGettingStartedBody1':
-    'Bienvenue dans Agaric\u00A0! C’est une application de prise de notes qui fonctionne d’abord en local.',
-  'welcome.sampleGettingStartedBody2':
-    'Chaque page est composée de **blocs** — de petits morceaux de texte que vous pouvez imbriquer et réorganiser.',
-  'welcome.sampleGettingStartedBody3':
-    'Utilisez la barre latérale pour naviguer entre les pages, le journal, les étiquettes et plus encore.',
-  'welcome.sampleQuickTipsTitle': 'Astuces',
-  'welcome.sampleQuickTipsBody1': 'Appuyez sur **?** pour ouvrir l’aide des raccourcis clavier.',
-  'welcome.sampleQuickTipsBody2': 'Utilisez **Ctrl+N** pour créer rapidement une nouvelle page.',
-  'welcome.sampleQuickTipsBody3':
-    'Tapez **/** pour ouvrir le menu des commandes slash et insérer des dates, des modèles et plus encore.',
+    'Vos notes, un journal quotidien et vos tâches au même endroit. Tout reste sur vos appareils.',
+  'welcome.getStarted': 'Commencer à écrire',
+  'welcome.examplePage': 'Découvrir une page d’exemple',
+  'welcome.examplePageDesc': 'Des liens, des étiquettes et des tâches à essayer.',
+  'welcome.importNotes': 'Apporter mes notes',
+  'welcome.importNotesDesc':
+    'Depuis Obsidian, Logseq, Notion, Evernote, Joplin ou des fichiers Markdown.',
+  'welcome.pairDevice': 'Connecter mon autre appareil',
+  'welcome.pairComputer': 'Connecter mon ordinateur',
+  'welcome.pairDesc': 'Gardez les deux à jour.',
+  'welcome.examplePageFailed': 'Échec de la création de la page d’exemple',
+  'welcome.examplePageTitle': 'Commencez ici',
+  'welcome.exampleIdeasTitle': 'Idées',
+  'welcome.exampleIdeasLine': 'Les lignes qui mènent ici sont listées plus bas.',
+  'welcome.exampleTagName': 'exemple',
+  'welcome.exampleBlock': 'Cette ligne est un bloc. Appuyez sur Enter pour en créer un autre.',
+  'welcome.exampleTask': 'Cochez cette case.',
+  'welcome.exampleDue': 'Celle-ci est à faire aujourd’hui. Cliquez sur la date pour la changer.',
+  'welcome.exampleDueTouch': 'Celle-ci est à faire aujourd’hui. Touchez la date pour la changer.',
+  'welcome.exampleUnder': 'Des lignes peuvent se placer sous d’autres lignes.',
+  'welcome.exampleIndent': 'Tab décale une ligne vers l’intérieur, Shift+Tab la ramène.',
+  'welcome.exampleIndentTouch':
+    'Balayez vers la droite pour décaler une ligne vers l’intérieur, vers la gauche pour la ramener.',
+  'welcome.exampleSlash':
+    'Tapez / pour ajouter ce que vous voulez\u00A0: un titre, un tableau, une photo.',
+  'welcome.exampleLink': 'Voici un lien\u00A0: {{ideas}}. Tapez [[ pour créer le vôtre.',
+  'welcome.exampleTags': 'Les étiquettes rassemblent des lignes de partout\u00A0: {{tag}}.',
+  'welcome.exampleUndo':
+    'Vous avez supprimé quelque chose\u00A0? Ctrl+Z le ramène, et la corbeille le garde aussi.',
+  'welcome.exampleUndoTouch':
+    'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
+  'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',
   'sidebar.settings': 'Paramètres',
   'recent.ariaLabel': 'Pages consultées récemment',
   'recent.untitled': 'Sans titre',
@@ -294,6 +294,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Pour déplacer un onglet, appuyez sur la barre d’espace pour le saisir, utilisez les flèches gauche et droite pour le déplacer, puis appuyez de nouveau sur la barre d’espace pour le déposer. Appuyez sur Échap pour annuler.',
   'quickCapture.fabLabel': 'Capture rapide',
+  'launcherShortcut.newNote': 'Nouvelle note',
   'gestures.coachmark.title': 'Gestes tactiles',
   'gestures.coachmark.description':
     'Agaric propose quelques gestes tactiles cachés. Voici l’essentiel.',
@@ -658,6 +659,8 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'valeurs obsolètes',
   'integrity.problem.engineRows': 'lignes présentes d’un seul côté',
   'integrity.problem.engineValues': 'valeurs différentes de celles du moteur de synchronisation',
+  'integrity.problem.engineCopies':
+    'blocs que le moteur de synchronisation contient plusieurs fois',
   'integrity.sampleExpected': 'Attendu\u00A0: {{value}}',
   'integrity.sampleActual': 'Trouvé\u00A0: {{value}}',
   'integrity.sampleIdForm': 'Trouvé\u00A0: {{found}} (au lieu de {{expected}})',
