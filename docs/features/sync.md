@@ -75,7 +75,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Background sync is quiet**.
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
-  *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead, except that a device that was not found is also named in a toast.
+  *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead, except that a toast names a device that was not found or, on *Sync now*, that is already syncing.
 - **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
   Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
   If the warning stays, restart Agaric.

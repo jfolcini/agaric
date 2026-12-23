@@ -90,7 +90,28 @@ describe('AddPropertyPopover', () => {
     const user = userEvent.setup()
     render(
       <AddPropertyPopover
+        heldKeys={[]}
         definitions={[makeDef('rate'), makeDef('date')]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    await user.type(screen.getByLabelText(t('pageProperty.searchLabel')), `${typed}{Enter}`)
+    expect(onAdd.mock.calls.map(([def]) => def.key)).toEqual(expected === null ? [] : [expected])
+  })
+
+  it.each([
+    ['nothing for the name of a property already there', 'Work', null],
+    ['the first match for part of its name', 'wor', 'homework'],
+    ['a definition of exactly that name before it', 'Café', 'café'],
+  ])('Enter adds %s', async (_what, typed, expected) => {
+    const onAdd = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <AddPropertyPopover
+        definitions={[makeDef('homework'), makeDef('café')]}
+        heldKeys={['work', 'cafe']}
         onAdd={onAdd}
         open
         onOpenChange={vi.fn()}
@@ -102,7 +123,15 @@ describe('AddPropertyPopover', () => {
 
   it('inherits the shared viewport cap in the phone sheet', () => {
     mockUsePhoneLayout.mockReturnValue(true)
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     const sheet = screen.getByRole('dialog', { name: 'Add property' })
     expect(sheet).toHaveClass('max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))]')
@@ -112,20 +141,36 @@ describe('AddPropertyPopover', () => {
   // The sheet body must not add its own top margin on top of the header gap.
   it.each([false, true])('search field sits directly under the header (phone=%s)', (phone) => {
     mockUsePhoneLayout.mockReturnValue(phone)
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     const search = screen.getByRole('textbox', { name: 'Search definitions' })
     expect(search.parentElement).not.toHaveClass('mt-4')
   })
 
   it('renders trigger button', () => {
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Add property' })).toBeInTheDocument()
   })
 
   it('shows definition list when opened', async () => {
     const defs = [makeDef('status', 'text'), makeDef('priority', 'number')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Property picker')).toBeInTheDocument()
@@ -137,7 +182,15 @@ describe('AddPropertyPopover', () => {
   it('filters definitions by search', async () => {
     const user = userEvent.setup()
     const defs = [makeDef('status', 'text'), makeDef('priority', 'number')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -155,7 +208,13 @@ describe('AddPropertyPopover', () => {
     const user = userEvent.setup()
     const status = makeDef('status', 'text')
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[status, makeDef('rating', 'number')]} onAdd={onAdd} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[status, makeDef('rating', 'number')]}
+        onAdd={onAdd}
+      />,
+    )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), 'stat{Enter}')
 
@@ -175,7 +234,13 @@ describe('AddPropertyPopover', () => {
   ])('takes no property on $typed', async ({ text, defs }) => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={defs.map((k) => makeDef(k, 'text'))} onAdd={onAdd} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs.map((k) => makeDef(k, 'text'))}
+        onAdd={onAdd}
+      />,
+    )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), text)
 
@@ -185,7 +250,7 @@ describe('AddPropertyPopover', () => {
 
   it('offers to create nothing for a search of spaces', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), '  ')
 
@@ -194,7 +259,13 @@ describe('AddPropertyPopover', () => {
 
   it('keeps the Enter it takes from the button the focus returns to', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[makeDef('status', 'text')]} onAdd={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[makeDef('status', 'text')]}
+        onAdd={vi.fn()}
+      />,
+    )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     const search = await screen.findByLabelText('Search definitions')
     await user.type(search, 'stat')
@@ -206,7 +277,9 @@ describe('AddPropertyPopover', () => {
   it('takes no property on the Enter that ends an input-method word', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[makeDef('status', 'text')]} onAdd={onAdd} />)
+    render(
+      <AddPropertyPopover heldKeys={[]} definitions={[makeDef('status', 'text')]} onAdd={onAdd} />,
+    )
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     const search = await screen.findByLabelText('Search definitions')
     await user.type(search, 'stat')
@@ -219,7 +292,15 @@ describe('AddPropertyPopover', () => {
   it('search matches accented property key via diacritic fold', async () => {
     const user = userEvent.setup()
     const defs = [makeDef('café-visits', 'number'), makeDef('priority', 'number')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     // `formatPropertyName('café-visits')` renders as `Café Visits`.
     await waitFor(() => {
@@ -241,7 +322,15 @@ describe('AddPropertyPopover', () => {
   it('does NOT show "Create new" suggestion when Unicode fold matches existing definition', async () => {
     const user = userEvent.setup()
     const defs = [makeDef('café-visits', 'number')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await user.type(screen.getByLabelText('Search definitions'), 'cafe-visits')
 
@@ -277,7 +366,15 @@ describe('AddPropertyPopover', () => {
     expect(TYPED_QUERY.codePointAt(3)).toBe(0x03c3)
     const user = userEvent.setup()
     const defs = [makeDef(STORED_KEY)]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     // Regular sigma (U+03C3) where the stored key ends in the
     // word-final form (U+03C2) — same word, different sigma glyph.
@@ -299,7 +396,15 @@ describe('AddPropertyPopover', () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
     const defs = [makeDef('status', 'text')]
-    render(<AddPropertyPopover definitions={defs} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByText('Status')).toBeInTheDocument()
@@ -320,7 +425,7 @@ describe('AddPropertyPopover', () => {
       const user = userEvent.setup()
       render(
         <>
-          <AddPropertyPopover definitions={[makeDef('context')]} onAdd={vi.fn()} />
+          <AddPropertyPopover heldKeys={[]} definitions={[makeDef('context')]} onAdd={vi.fn()} />
           <input aria-label="new value" />
         </>,
       )
@@ -357,7 +462,15 @@ describe('AddPropertyPopover', () => {
 
   it('shows "Create" button when search does not match', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -375,7 +488,15 @@ describe('AddPropertyPopover', () => {
     'offers no property under the name "%s", which the app keeps, and says so',
     async (name) => {
       const user = userEvent.setup()
-      render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+      render(
+        <AddPropertyPopover
+          heldKeys={[]}
+          definitions={[]}
+          onAdd={vi.fn()}
+          open
+          onOpenChange={vi.fn()}
+        />,
+      )
       const search = await screen.findByLabelText('Search definitions')
 
       await user.type(search, name)
@@ -394,7 +515,15 @@ describe('AddPropertyPopover', () => {
   // "Create new" label so users know what they get when clicking.
   it(' sub-fix 7 — surfaces the default "(text)" hint on the Create new button', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await user.type(screen.getByLabelText('Search definitions'), 'myfield')
 
@@ -409,7 +538,15 @@ describe('AddPropertyPopover', () => {
 
   it('shows type selector after clicking Create', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -432,7 +569,15 @@ describe('AddPropertyPopover', () => {
   // date/select/ref so users can create native boolean property defs.
   it('surfaces a "boolean" option in the value-type selector', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -451,6 +596,7 @@ describe('AddPropertyPopover', () => {
     const user = userEvent.setup()
     const { container } = render(
       <AddPropertyPopover
+        heldKeys={[]}
         definitions={[]}
         onAdd={vi.fn()}
         disabled
@@ -476,7 +622,13 @@ describe('AddPropertyPopover', () => {
   it('has no a11y violations with the create-definition select visible', async () => {
     const user = userEvent.setup()
     const { container } = render(
-      <AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />,
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
     )
 
     await waitFor(() => {
@@ -494,7 +646,15 @@ describe('AddPropertyPopover', () => {
   it('creates a definition with its key and type and adds it', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -521,7 +681,15 @@ describe('AddPropertyPopover', () => {
   it('creates a url definition', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByLabelText('Search definitions')).toBeInTheDocument()
@@ -539,7 +707,15 @@ describe('AddPropertyPopover', () => {
   it('creates a datetime definition', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await user.type(await screen.findByLabelText('Search definitions'), 'meeting')
     await user.click(screen.getByText(/Create "meeting"/))
@@ -557,7 +733,15 @@ describe('AddPropertyPopover', () => {
   it('creates a definition that holds several values', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
     await user.type(await screen.findByLabelText('Search definitions'), 'authors')
     await user.click(await screen.findByText(/Create "authors"/))
 
@@ -570,7 +754,15 @@ describe('AddPropertyPopover', () => {
   it('offers no several values for a boolean', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={onAdd}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
     await user.type(await screen.findByLabelText('Search definitions'), 'billable')
     await user.click(await screen.findByText(/Create "billable"/))
     await user.click(screen.getByRole('checkbox', { name: t('properties.holdsSeveralValues') }))
@@ -592,6 +784,7 @@ describe('AddPropertyPopover', () => {
     const seen: unknown[] = []
     render(
       <AddPropertyPopover
+        heldKeys={[]}
         definitions={[makeDef('status')]}
         onAdd={() => void seen.push(queryClient.getQueryData(key))}
       />,
@@ -609,7 +802,7 @@ describe('AddPropertyPopover', () => {
   it('creates nothing without an active space', async () => {
     const user = userEvent.setup()
     useSpaceStore.setState({ currentSpaceId: null })
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
@@ -623,7 +816,7 @@ describe('AddPropertyPopover', () => {
     const logged = vi.spyOn(logger, 'error')
     const failure = new Error('ipc down')
     stubInvoke(vi.mocked(invoke), { create_property_def: () => Promise.reject(failure) })
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} />)
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
@@ -647,7 +840,7 @@ describe('AddPropertyPopover', () => {
       create_property_def: () =>
         Promise.reject({ kind: 'validation', message: "'year' already holds text" }),
     })
-    render(<AddPropertyPopover definitions={[]} onAdd={onAdd} />)
+    render(<AddPropertyPopover heldKeys={[]} definitions={[]} onAdd={onAdd} />)
     await user.click(screen.getByRole('button', { name: 'Add property' }))
     await user.type(await screen.findByLabelText('Search definitions'), 'year')
     await user.click(await screen.findByText(/Create "year"/))
@@ -666,7 +859,15 @@ describe('AddPropertyPopover', () => {
 
   it('marks a definition that holds several values in the picker', async () => {
     const defs = [{ ...makeDef('authors', 'select'), multiple: true }]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     expect(
       await screen.findByText(t('properties.severalValuesType', { type: 'select' })),
@@ -675,7 +876,15 @@ describe('AddPropertyPopover', () => {
 
   it('displays formatted property names', async () => {
     const defs = [makeDef('created_at', 'date'), makeDef('my_custom_prop', 'text')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByText('Created At')).toBeInTheDocument()
@@ -685,7 +894,15 @@ describe('AddPropertyPopover', () => {
 
   it('shows type badges alongside definition names', async () => {
     const defs = [makeDef('status', 'text'), makeDef('count', 'number')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await waitFor(() => {
       expect(screen.getByText('text')).toBeInTheDocument()
@@ -696,7 +913,13 @@ describe('AddPropertyPopover', () => {
   it('has no a11y violations', async () => {
     const defs = [makeDef('status', 'text')]
     const { container } = render(
-      <AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />,
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
     )
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
@@ -707,7 +930,15 @@ describe('AddPropertyPopover', () => {
   // the focus-visible ring tokens from buttonVariants.
   it('definition rows render as Button primitives with focus-visible ring tokens', async () => {
     const defs = [makeDef('status', 'text')]
-    render(<AddPropertyPopover definitions={defs} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={defs}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     const row = await screen.findByRole('button', { name: /Status/ })
     expect(row.className).toContain('focus-ring-visible')
@@ -718,7 +949,15 @@ describe('AddPropertyPopover', () => {
   // WCAG AA); it should now use text-xs + text-muted-foreground.
   it('create-new-type-hint uses text-xs + text-muted-foreground (no opacity-70)', async () => {
     const user = userEvent.setup()
-    render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
 
     await user.type(screen.getByLabelText('Search definitions'), 'myfield')
     const hint = await screen.findByTestId('create-new-type-hint')

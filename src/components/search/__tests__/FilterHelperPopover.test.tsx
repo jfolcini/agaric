@@ -17,8 +17,11 @@ import {
   type FilterHelperPopoverProps,
 } from '@/components/search/FilterHelperPopover'
 import type { TagCacheRow } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { type FilterToken, parse, serialize, tokenSource } from '@/lib/search-query'
+import { pageGlobFilterMatches } from '@/lib/search-query/glob-validate'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedListTags = vi.hoisted(() => vi.fn())
@@ -77,6 +80,28 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+// A journal page is titled by its date alone.
+describe('the path: example', () => {
+  const findsJournalPages = (text: string) => {
+    const pattern = /path:([^\s,]+)/.exec(text)?.[1]
+    return pattern !== undefined && pageGlobFilterMatches(pattern, '2026-01-15', false)
+  }
+
+  // en-XA, the pseudo-locale, garbles its text on purpose.
+  const locales = SUPPORTED_LOCALES.filter((locale) => locale !== 'en-XA')
+  it.each(locales)('finds journal pages in the hint under the field in %s', async (l) => {
+    await loadLocale(l)
+    expect(findsJournalPages(i18n.getFixedT(l)('search.filterSyntaxIntro'))).toBe(true)
+  })
+
+  it('finds journal pages in the Add filter menu', async () => {
+    const user = userEvent.setup()
+    renderPopover()
+    await user.click(screen.getByRole('button', { name: t('filters.addFilter') }))
+    expect(findsJournalPages((await screen.findByText(/^path:/)).textContent)).toBe(true)
+  })
 })
 
 // ---------------------------------------------------------------------------

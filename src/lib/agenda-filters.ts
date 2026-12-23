@@ -22,6 +22,7 @@ import { formatDate, getDateRangeForFilter } from '@/lib/date-utils'
 import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { paginationLimit, type SafeLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
+import { isClosedTaskState, TASK_STATES } from '@/lib/task-states'
 
 /**
  * Per-page limit for agenda queries — pinned to `PageRequest::new`'s
@@ -354,18 +355,18 @@ export function unionRanges(
  *
  * - Range presets union into ONE span filter (exact: every preset
  *   contains today, see {@link unionRanges}).
- * - `Overdue` alone keeps the legacy pair `column < today AND
- *   todo_state != 'DONE'`.
+ * - `Overdue` alone is `column < today AND todo_state != ?`, once per
+ *   closed state ({@link isClosedTaskState}).
  * - `Overdue` + range presets: SQL fetches the superset
  *   `column < endExclusive` (every overdue date < today ≤ endExclusive);
  *   the residual `column >= start OR (todo_state IS NOT NULL AND
- *   todo_state != 'DONE')` is applied client-side per page via a
+ *   it is not closed)` is applied client-side per page via a
  *   {@link BlockPostFilter} because the backend cannot OR across
  *   columns. The explicit NOT-NULL arm mirrors the backend's reserved-
  *   column shape (`AND b.todo_state IS NOT NULL AND b.todo_state != ?`)
- *   so the union reproduces single-select Overdue EXACTLY — a bare JS
- *   `!== 'DONE'` would admit NULL-state blocks dated before the range
- *   start that Overdue-alone excludes.
+ *   so the union reproduces single-select Overdue EXACTLY — a bare
+ *   `!isClosedTaskState` would admit NULL-state blocks dated before the
+ *   range start that Overdue-alone excludes.
  */
 function appendFutureDateDimension(
   values: string[],
@@ -387,10 +388,20 @@ function appendFutureDateDimension(
     if (hasOverdue) {
       // Overdue alone — legacy encoding (excluding null-column blocks is
       // implicit: the backend adds `b.<col> IS NOT NULL` automatically).
-      out.propertyFilters.push(
-        { ...NO_VALUE, key: columnKey, operator: 'lt', valueDate: todayStr },
-        { ...NO_VALUE, key: 'todo_state', operator: 'neq', valueText: 'DONE' },
-      )
+      out.propertyFilters.push({
+        ...NO_VALUE,
+        key: columnKey,
+        operator: 'lt',
+        valueDate: todayStr,
+      })
+      for (const state of TASK_STATES.filter(isClosedTaskState)) {
+        out.propertyFilters.push({
+          ...NO_VALUE,
+          key: 'todo_state',
+          operator: 'neq',
+          valueText: state,
+        })
+      }
     }
     return
   }
@@ -421,9 +432,9 @@ function appendFutureDateDimension(
     const col = columnKey === 'due_date' ? block.due_date : block.scheduled_date
     if (col === null) return false
     // NULL todo_state fails the Overdue arm (mirrors the backend's
-    // `b.todo_state IS NOT NULL AND b.todo_state != 'DONE'` shape) but
+    // `b.todo_state IS NOT NULL AND b.todo_state != ?` shape) but
     // can still match the range arm.
-    return col >= start || (block.todo_state !== null && block.todo_state !== 'DONE')
+    return col >= start || (block.todo_state !== null && !isClosedTaskState(block.todo_state))
   })
 }
 

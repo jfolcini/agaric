@@ -1,6 +1,6 @@
 /**
  * A phone has one row of controls on Pages, Search and Graph (#7609): the
- * filters are in a sheet behind one button, which says how many are on. The
+ * filters are in a sheet behind one button, which says how many the user set. The
  * filters the user added also stand on one line under the row.
  */
 
@@ -49,9 +49,9 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await navigateToView(page, 'Pages')
     await expect(pageRows(page)).toHaveCount(5)
     expect((await pageRows(page).first().boundingBox())?.y).toBeLessThanOrEqual(140)
-    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 1 active')
-    await expect(filtersButton(page)).toHaveText('1')
-    // The filter that is on from the start is no chip: the user did not add it.
+    // The filter that is on from the start is no chip and does not count: the user did not add it.
+    await expect(filtersButton(page)).toHaveAccessibleName('Filters')
+    await expect(filtersButton(page)).toHaveText('')
     await expect(chipLine(page)).toHaveCount(0)
 
     const sheet = await openFiltersSheet(page)
@@ -97,11 +97,11 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await addPagesFilterInSheet(page, sheet, 'Empty page')
     await addPagesFilterInSheet(page, sheet, 'No inbound links')
     await closeSheet(sheet)
-    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 4 active')
+    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 active')
     // The button is as wide as its number asks.
     const right = (el: Element) => el.getBoundingClientRect().right
     const button = await filtersButton(page).evaluate(right)
-    expect(await filtersButton(page).getByText('4').evaluate(right)).toBeLessThan(button)
+    expect(await filtersButton(page).getByText('3').evaluate(right)).toBeLessThan(button)
 
     const chips = chipLine(page).locator('[data-slot="filter-pill"]')
     await expect(chips).toHaveText(['No links in or out', 'Empty page', 'No inbound links'])
@@ -117,7 +117,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     // The chip taken away is the one tapped, not the one before it in the whole list.
     await chips.last().getByRole('button').tap()
     await expect(chips).toHaveText(['No links in or out', 'Empty page'])
-    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 active')
+    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 2 active')
 
     await openFiltersSheet(page)
     await sheet.getByRole('button', { name: 'Clear all', exact: true }).tap()
@@ -177,7 +177,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await navigateToView(page, 'Graph')
     const nodes = page.locator('[data-testid="graph-svg"] g.node')
     await expect(nodes).toHaveCount(5)
-    await expect(filtersButton(page)).toHaveAccessibleName('Filters, 1 active')
+    await expect(filtersButton(page)).toHaveAccessibleName('Filters')
     await expect(chipLine(page)).toHaveCount(0)
 
     const sheet = await openFiltersSheet(page)

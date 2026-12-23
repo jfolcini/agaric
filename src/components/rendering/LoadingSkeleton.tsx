@@ -76,7 +76,11 @@ export function LoadingSkeleton({
   const rows = Array.from({ length: count })
   if (variant === 'list-row') {
     return (
-      <div className={listCardVariants({ className })} {...wrapperA11y} {...rest}>
+      <div
+        className={cn('appear-late', listCardVariants({ className }))}
+        {...wrapperA11y}
+        {...rest}
+      >
         {rows.map((_, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- static placeholder rows with no underlying data; index is the only available key
           <div key={i} className={listRowVariants({ interactive: false })}>

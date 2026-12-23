@@ -27,6 +27,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 export interface SearchInputProps extends Omit<React.ComponentProps<typeof Input>, 'onChange'> {
@@ -53,6 +54,8 @@ export interface SearchInputProps extends Omit<React.ComponentProps<typeof Input
   wrapperClassName?: string
   /** Draws a magnifier at the start of the field. */
   searchIcon?: boolean
+  /** Draws a spinner at the end of the field, before the clear button. The caller announces it. */
+  loading?: boolean
   ref?: React.Ref<HTMLInputElement>
 }
 
@@ -65,6 +68,7 @@ const SearchInput = ({
   wrapperClassName,
   clearAriaLabelKey = 'action.clear',
   searchIcon,
+  loading,
   ...props
 }: SearchInputProps) => {
   const { t } = useTranslation()
@@ -110,6 +114,7 @@ const SearchInput = ({
         className={cn(
           searchIcon && 'pl-9',
           hasValue && (props.size === 'sm' ? 'pr-7 coarse:pr-10' : 'pr-10'),
+          loading && 'pr-16',
           className,
         )}
         {...props}
@@ -119,6 +124,9 @@ const SearchInput = ({
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         />
+      )}
+      {loading && (
+        <Spinner className="pointer-events-none absolute top-1/2 right-10 -translate-y-1/2 text-muted-foreground" />
       )}
       {hasValue && (
         <button

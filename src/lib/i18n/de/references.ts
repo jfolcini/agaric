@@ -289,7 +289,7 @@ export const references: Record<string, string> = {
   'searchQuery.notBeforeFilter': 'NOT kann keinen Filter negieren; verwende seine not-Form',
   'searchQuery.emptyGroup': 'leere Klammern',
   'search.filterSyntaxIntro':
-    'Filtere mit tag:#name oder path:Journal/* oder verwende “Filter hinzufügen”.',
+    'Filtere mit tag:#name oder path:2026-01-* oder verwende “Filter hinzufügen”.',
   'search.filterHelpKey': 'Drücke ? für Hilfe.',
   'search.searchTags': 'Tags suchen...',
   'search.searchPages': 'Seiten suchen...',
