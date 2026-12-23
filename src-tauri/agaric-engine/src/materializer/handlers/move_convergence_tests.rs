@@ -934,13 +934,18 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
     insert_block_row(&pool, B, "content", Some(PA), 1, Some(PA), Some(SPACE_A)).await;
 
     settle_rebuilds(&pool).await;
-    let counts_before = cache_counts(&pool, PA).await;
+    let counts_settled = cache_counts(&pool, PA).await;
     let a_before = page_and_space(&pool, A).await;
+    // A count no recompute would write: the real one hides whether one ran.
+    sqlx::query("UPDATE pages_cache SET child_block_count = 40 WHERE page_id = ?")
+        .bind(PA)
+        .execute(&pool)
+        .await
+        .expect("plant a wrong count");
 
     // --- REMOTE same-parent reorder: A stays under PA, moves to slot 1 ---
     move_via_apply_op_tx(&pool, &state, A, Some(PA), 1).await;
 
-    // The early-out fired: no re-derive, no count recompute.
     assert_eq!(
         page_and_space(&pool, A).await,
         a_before,
@@ -948,14 +953,14 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
     );
     assert_eq!(
         cache_counts(&pool, PA).await,
-        counts_before,
-        "same-parent reorder leaves pages_cache counts unchanged"
+        (counts_settled.0, 40),
+        "a same-parent reorder recomputes no counts"
     );
     // And it agrees with the canonical rebuild (the skip was CORRECT).
     settle_rebuilds(&pool).await;
     assert_eq!(
         cache_counts(&pool, PA).await,
-        counts_before,
+        counts_settled,
         "counts still match canonical rebuild after a same-parent reorder"
     );
 }

@@ -66,6 +66,7 @@ vi.mock('@/components/pages/PagePropertyTable', () => ({
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { bookmarkInvokeHandlers } from '@/__tests__/helpers/bookmarks'
 import type { TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
@@ -429,8 +430,14 @@ describe('DayPageEditor', () => {
 
   describe('on a phone, the switch a row of the day’s Page actions menu', () => {
     let restore: () => void
+    let bookmarks: Map<string, number>
     beforeEach(() => {
       restore = asTouch(390)
+      bookmarks = new Map()
+      stubInvoke({
+        load_page_subtree: () => dayOf(2),
+        ...bookmarkInvokeHandlers(bookmarks),
+      })
     })
     afterEach(() => restore())
 
@@ -519,6 +526,23 @@ describe('DayPageEditor', () => {
       const sheet = await screen.findByRole('dialog', { name: t('pageProperty.propertiesButton') })
       expect(within(sheet).getByTestId('page-property-table')).toHaveAttribute('data-page-id', DAY)
       expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
+    })
+
+    // Under 400 px; from there up the top bar has the bookmark and CSS hides the row.
+    it('its first row bookmarks the day and then offers to take the bookmark off', async () => {
+      const user = userEvent.setup()
+      useSpaceStore.setState({ currentSpaceId: 'SPACE' })
+      renderDay()
+
+      const [bookmark] = within(await openMenu(user)).getAllByRole('menuitem')
+      expect(bookmark).toHaveTextContent(t('pageHeader.addBookmark'))
+      await user.click(bookmark as HTMLElement)
+      await waitFor(() => {
+        expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
+      })
+      const [remove] = within(await openMenu(user)).getAllByRole('menuitem')
+      expect(remove).toHaveTextContent(t('pageHeader.removeBookmark'))
+      expect([...bookmarks.keys()]).toEqual([DAY])
     })
 
     it('has no Delete page row without a delete to ask for', async () => {

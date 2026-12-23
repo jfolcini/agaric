@@ -12,6 +12,8 @@ import {
   format,
   isAfter,
   isBefore,
+  isSameMonth,
+  isSameYear,
   subDays,
   subMonths,
   subWeeks,
@@ -52,6 +54,9 @@ const JournalCalendarDropdown = lazy(() =>
 )
 
 const SHORT_DAY = { day: 'numeric', month: 'short' } as const
+
+/** The arrows: the one touch target under 44 px, and only on the narrowest phones. */
+const STEP = 'coarse:max-[360px]:w-9! coarse:max-[360px]:min-w-9!'
 
 const JOURNAL_MODES = ['daily', 'weekly', 'monthly', 'stream', 'agenda'] as const
 type JournalMode = (typeof JOURNAL_MODES)[number]
@@ -120,6 +125,26 @@ export function JournalControls(): React.ReactElement {
     return dateFormatter({ month: 'short', year: 'numeric' }).format(currentDate)
   }
 
+  /** The week's range where a touch phone has no room for it: its days, or two numeric dates. */
+  function getShortWeek(): { text: string; long: string; short: string } {
+    const { start, end } = getWeekRange(currentDate)
+    if (isSameMonth(start, end)) {
+      const text = `${start.getDate()}–${end.getDate()}`
+      return {
+        text,
+        long: 'coarse:max-[360px]:hidden',
+        short: 'hidden coarse:max-[360px]:inline',
+      }
+    }
+    const numeric = dateFormatter({ day: 'numeric', month: 'numeric' })
+    const text = `${numeric.format(start)}–${numeric.format(end)}`
+    // A range over two years names both of them, which no phone's bar has room for.
+    return isSameYear(start, end)
+      ? { text, long: 'coarse:max-[412px]:hidden', short: 'hidden coarse:max-[412px]:inline' }
+      : { text, long: 'coarse:max-sm:hidden', short: 'hidden coarse:max-sm:inline' }
+  }
+  const shortWeek = mode === 'weekly' ? getShortWeek() : null
+
   const onToday = useToday() === formatDate(currentDate) && mode === 'daily'
 
   const navLabels = {
@@ -161,11 +186,11 @@ export function JournalControls(): React.ReactElement {
   const todayShortcut = getShortcutKeys('goToToday')
 
   return (
-    // ONE row at every width: every child but the date chip is fixed-width,
-    // and the chip truncates, so overflow is structurally impossible rather
-    // than budgeted.
+    // ONE row at every width. A phone's has no slack: its 44 px targets stand edge to edge,
+    // and below 360 px the arrows and the date give way
+    // (`phone-top-bar.spec.ts` holds it in every language).
     <div
-      className="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1"
+      className="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1 coarse:max-sm:gap-0"
       data-testid="journal-header"
     >
       {/* Mode switcher: tabs from lg up; below it one menu button, because the
@@ -220,7 +245,7 @@ export function JournalControls(): React.ReactElement {
         onOpenChange={setCalendarOpen}
         sheetTitle={t('journal.datePickerLabel')}
       >
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 coarse:max-sm:gap-0">
           {/* Surface the current configurable bindings so users discover the
             shortcuts without opening the KeyboardShortcuts sheet. */}
           {!hidesDateNav && (
@@ -234,6 +259,7 @@ export function JournalControls(): React.ReactElement {
                 shortcut={previousShortcut}
                 onClick={goPrev}
                 disabled={!canGoPrev}
+                className={STEP}
               >
                 <ChevronLeft />
               </IconButton>
@@ -247,18 +273,24 @@ export function JournalControls(): React.ReactElement {
                 <Button
                   variant="ghost"
                   size="xs"
-                  // `shrink` (the Button base is `shrink-0`) makes the chip the
-                  // ONE elastic item on the row: every other control is a fixed
-                  // width, so whatever the viewport cannot afford comes out of
-                  // the date text, which truncates. That is what makes "no
-                  // horizontal overflow" structural instead of a pixel budget
-                  // that a longer locale string could blow.
+                  // `shrink` (the Button base is `shrink-0`): what the row cannot
+                  // afford comes out of the date's text, which truncates.
                   className="min-w-0 shrink gap-1 text-sm font-medium max-sm:px-0! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
                   aria-label={`${getFullDate()} · ${t('journal.openCalendar')}`}
                 >
                   <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
-                  <span className="truncate text-center lg:min-w-14" data-testid="date-display">
-                    {getShortDate()}
+                  <span
+                    className="truncate text-center coarse:max-[360px]:text-xs lg:min-w-14"
+                    data-testid="date-display"
+                  >
+                    {shortWeek ? (
+                      <>
+                        <span className={shortWeek.long}>{getShortDate()}</span>
+                        <span className={shortWeek.short}>{shortWeek.text}</span>
+                      </>
+                    ) : (
+                      getShortDate()
+                    )}
                   </span>
                 </Button>
               </PopoverTrigger>
@@ -271,6 +303,7 @@ export function JournalControls(): React.ReactElement {
                 shortcut={nextShortcut}
                 onClick={goNext}
                 disabled={!canGoNext}
+                className={STEP}
               >
                 <ChevronRight />
               </IconButton>

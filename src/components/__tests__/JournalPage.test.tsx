@@ -491,7 +491,7 @@ describe('JournalPage', () => {
         .formatRange(weekStart, weekEnd)
         .replaceAll(/\s*–\s*/g, '–')
 
-      expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)
+      expect(within(screen.getByTestId('date-display')).getByText(expectedRange)).toBeVisible()
     })
 
     it('renders BlockTree for days with pages in weekly view', async () => {
@@ -1210,7 +1210,7 @@ describe('JournalPage', () => {
         .replaceAll(/\s*–\s*/g, '–')
 
       await waitFor(() => {
-        expect(screen.getByTestId('date-display').textContent).toBe(expectedRange)
+        expect(within(screen.getByTestId('date-display')).getByText(expectedRange)).toBeVisible()
       })
     })
 
