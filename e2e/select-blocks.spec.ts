@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
+  focusBlockById,
   ipc,
   navigateToView,
   openPage,
@@ -103,6 +104,25 @@ test.describe('Selected blocks @editor @journal @pages', () => {
     await inPageMode.click()
     await expect(inPageMode).toHaveCount(0)
     await expect.poll(() => tagsOf(page, [GS_1, GS_3])).toEqual([[], []])
+  })
+
+  test('a tag taken off a block while writing in it leaves the caret there', async ({ page }) => {
+    await ipc(page, 'add_tag', { blockId: GS_1, tagId: TAG_WORK })
+    const editor = await focusBlockById(page, GS_1)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' before')
+    const remove = row(page, GS_1).getByRole('button', { name: 'Remove tag work' })
+    await remove.click()
+    await expect(remove).toHaveCount(0)
+    await page.keyboard.type(' after')
+    await expect(editor).toHaveText(/ before after$/)
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(
+        async () => (await ipc<{ content: string }>(page, 'get_block', { blockId: GS_1 })).content,
+      )
+      .toMatch(/ before after$/)
+    expect(await tagsOf(page, [GS_1])).toEqual([[]])
   })
 
   test('a click on a menu keeps the selection, and one beside the blocks ends it', async ({

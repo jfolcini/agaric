@@ -47,4 +47,13 @@ test.describe('embedded task rows @editor', () => {
     })
     await expect(source.getByTestId('task-checkbox-cancelled')).toBeVisible()
   })
+
+  test('a tag of an embedded block opens from its chip', async ({ page }) => {
+    await ipc(page, 'add_tag', { blockId: BLOCK_GS_3, tagId: SEED_IDS.TAG_WORK })
+    await ipc(page, 'edit_block', { blockId: BLOCK_QN_2, toText: `{{embed ((${BLOCK_GS_3}))}}` })
+
+    await openPage(page, 'Quick Notes')
+    await page.getByTestId('embed-container').getByRole('button', { name: 'work' }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('work')
+  })
 })

@@ -1,5 +1,5 @@
 {
-  "description": "#7603 — `list_block_tags_in_page`, the read behind the tag chips on a block's row. Page S1's blocks and the page itself carry tags, as does a block of page S6; one tagged block is deleted and so is one tag, and S5 holds a tag only in its text. The ops tag S3 before S2 and with the later tag first, so an answer in insertion order differs from the sorted one.",
+  "description": "#7603 — `list_block_tags_in_page`, the read behind the tag chips on a block's row. Page S1's blocks and the page itself carry tags, as does a block of page S6; one tagged block is deleted and so is one tag, and S5 holds a tag only in its text. The ops tag S3 before S2, so an answer in the order the blocks were tagged differs from the sorted one.",
   "expected": {
     "block_tags": [
       {

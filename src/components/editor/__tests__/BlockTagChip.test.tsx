@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +23,6 @@ import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import {
-  getPageStore,
   PageBlockStoreProvider,
   usePageBlockStore,
   usePageBlockStoreApi,
@@ -36,6 +35,8 @@ import { useUndoStore } from '@/stores/undo'
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
 const [ONE, TWO] = [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_2]
 const { TAG_WORK: WORK, TAG_PERSONAL: PERSONAL } = SEED_IDS
+
+const BOTH = [ONE, TWO]
 
 const noop = () => {}
 
@@ -58,14 +59,15 @@ function Row({ id, readOnly }: { id: string; readOnly: boolean }) {
   )
 }
 
-function Rows({ readOnly }: { readOnly: boolean }) {
+function Rows({ readOnly, ids = BOTH }: { readOnly: boolean; ids?: string[] }) {
   const store = usePageBlockStoreApi()
   useEffect(() => void store.getState().load(), [store])
   const blockTags = usePageBlockTags()
   return (
     <BlockTagsContext.Provider value={blockTags}>
-      <Row id={ONE} readOnly={readOnly} />
-      <Row id={TWO} readOnly={readOnly} />
+      {ids.map((id) => (
+        <Row key={id} id={id} readOnly={readOnly} />
+      ))}
     </BlockTagsContext.Provider>
   )
 }
@@ -133,14 +135,14 @@ describe('the tags attached to a page’s blocks', () => {
     expect(chipsOf(TWO)).toEqual(['job'])
   })
 
-  it('follow a load of the page alone, as an undo or an MCP write runs it, and stay meanwhile', async () => {
+  it('follow a change that no store wrote, as a sync brings one, and stay meanwhile', async () => {
     attach(ONE, WORK)
     renderPage()
     await waitFor(() => expect(chipsOf(ONE)).toEqual(['work']))
 
     attach(ONE, PERSONAL)
     const { held } = holdInvoke(vi.mocked(invoke), (cmd) => cmd === 'list_block_tags_in_page')
-    await act(async () => getPageStore(PAGE)?.getState().load())
+    act(() => recordGraphStructureChange())
     await waitFor(() => expect(held).toHaveLength(1))
     expect(chipsOf(ONE)).toEqual(['work'])
     await act(async () => held[0]?.())
@@ -170,8 +172,26 @@ describe('the tags attached to a page’s blocks', () => {
     unmount()
 
     attach(ONE, WORK)
+    recordGraphStructureChange()
     renderPage()
     await waitFor(() => expect(chipsOf(ONE)).toEqual(['work']))
+  })
+
+  it('are each page’s own where two are on screen, as in Week', async () => {
+    attach(ONE, WORK)
+    attach(SEED_IDS.BLOCK_QN_1, PERSONAL)
+    render(
+      <>
+        <PageBlockStoreProvider pageId={PAGE}>
+          <Rows readOnly={false} />
+        </PageBlockStoreProvider>
+        <PageBlockStoreProvider pageId={SEED_IDS.PAGE_QUICK_NOTES}>
+          <Rows readOnly={false} ids={[SEED_IDS.BLOCK_QN_1]} />
+        </PageBlockStoreProvider>
+      </>,
+    )
+    await waitFor(() => expect(chipsOf(ONE)).toEqual(['work']))
+    await waitFor(() => expect(chipsOf(SEED_IDS.BLOCK_QN_1)).toEqual(['personal']))
   })
 
   it('show none, with a warning, when the read fails', async () => {
@@ -246,10 +266,48 @@ describe('a tag chip on a block’s row', () => {
     expect(chipsOf(ONE)).toEqual(['work'])
   })
 
-  it('has no control in an embedded row', async () => {
+  it('only opens its tag in an embedded row, and does not click the row', async () => {
+    const navigateToPage = vi.fn()
+    useTabsStore.setState({ navigateToPage })
     attach(ONE, WORK)
-    renderPage(true)
-    await waitFor(() => expect(chipsOf(ONE)).toEqual(['work']))
-    expect(screen.queryAllByRole('button')).toEqual([])
+    const clickedRow = vi.fn()
+    document.body.addEventListener('click', clickedRow, { once: true })
+    const { container } = renderPage(true)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'work' }))
+    expect(clickedRow).not.toHaveBeenCalled()
+    document.body.removeEventListener('click', clickedRow)
+    expect(navigateToPage).toHaveBeenCalledExactlyOnceWith(WORK, 'work')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it.each([false, true])(
+    'takes its tag’s colour and the row’s size (embedded: %s)',
+    async (embedded) => {
+      attach(ONE, WORK)
+      renderPage(embedded)
+      await waitFor(() => expect(chipsOf(ONE)).toEqual(['work']))
+      const chip = () =>
+        screen.getByRole('region', { name: ONE }).querySelector<HTMLElement>('[data-variant="tag"]')
+      expect(chip()).toHaveClass('h-(--block-chip-height)', 'text-block-chip')
+      const plain = chip()?.getAttribute('style')
+
+      act(() => useResolveStore.setState({ tagColors: { [WORK]: 'red' } }))
+      const red = chip()?.getAttribute('style')
+      act(() => useResolveStore.setState({ tagColors: { [WORK]: 'blue' } }))
+      expect(new Set([plain, red, chip()?.getAttribute('style')]).size).toBe(3)
+    },
+  )
+
+  it('keeps the caret in the block being edited when it or its × is pressed', async () => {
+    attach(ONE, WORK)
+    renderPage()
+    const name = t('pageHeader.removeTag', { name: 'work' })
+    for (const button of [
+      await screen.findByRole('button', { name: 'work' }),
+      screen.getByRole('button', { name }),
+    ])
+      expect(fireEvent.mouseDown(button)).toBe(false)
   })
 })

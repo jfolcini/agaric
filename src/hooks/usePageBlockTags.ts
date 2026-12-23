@@ -3,11 +3,9 @@
  * in context, one `list_block_tags_in_page` read per page, whatever its size.
  * Only the blocks with a tag are in the map.
  *
- * Each load of the page reads them again: a tag added, removed or undone here,
- * an MCP write and a sync all reload it. The graph-structure counter covers a
- * tag deleted or restored elsewhere. Both are in the key, and
- * `placeholderData` keeps the old chips on screen while the next read runs, as
- * `useBlockRefCounts` does.
+ * The graph-structure counter in the key moves with every tag added, removed,
+ * undone or deleted, here, over MCP or by a sync; `placeholderData` keeps the
+ * old chips on screen while the next read runs. Both as in `useBlockRefCounts`.
  *
  * Block mode and an embed read it through {@link BlockTagsContext}; page mode
  * hands it to its node views (`PageModeEditor`).
@@ -26,15 +24,13 @@ import { usePageBlockStore } from '@/stores/page-blocks'
 export type BlockTags = Readonly<Record<string, readonly string[]>>
 
 const NONE: BlockTags = {}
-const NO_TAGS: readonly string[] = []
 
 export function usePageBlockTags(): BlockTags {
   const pageId = usePageBlockStore((s) => s.rootParentId)
-  const completedLoads = usePageBlockStore((s) => s.completedLoads)
   const { structureKey } = useGraphStructureEvents()
   const { data } = useQuery(
     {
-      queryKey: ['pageBlockTags', pageId, structureKey, completedLoads],
+      queryKey: ['pageBlockTags', pageId, structureKey],
       queryFn: async () => {
         try {
           const rows = unwrap(await commands.listBlockTagsInPage(pageId as string))
@@ -46,10 +42,8 @@ export function usePageBlockTags(): BlockTags {
           return NONE
         }
       },
-      enabled: Boolean(pageId) && completedLoads > 0,
+      enabled: Boolean(pageId),
       placeholderData: keepPreviousData,
-      // A page opened again counts its loads from the start, so its key may be an old one.
-      staleTime: 0,
     },
     queryClient,
   )
@@ -63,9 +57,7 @@ export function tagsBesideText(
   tagIds: readonly string[] | undefined,
   content: string,
 ): readonly string[] {
-  if (tagIds === undefined) return NO_TAGS
-  const beside = tagIds.filter((id) => !content.includes(`#[${id}]`))
-  return beside.length === 0 ? NO_TAGS : beside
+  return (tagIds ?? []).filter((id) => !content.includes(`#[${id}]`))
 }
 
 /** The tags `blockId`'s row shows as chips under its text. */
