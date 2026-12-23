@@ -246,17 +246,7 @@ export function useBlockMultiSelect({
     const ids = [
       ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
     ]
-    // Captured HERE, alongside `ids` and before the
-    // turn and the `removeMany` await below, not read fresh off the store after it. Same
-    // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
-    // prop above is for: a reload or navigation mid-flight can replace the
-    // store's rows before the delete answers, and the page-subset fan-out
-    // (below) classifies `ids` through this snapshot. A swapped-in store
-    // holds a different id space, so a stale lookup could only drop an id
-    // from that subset, never add a wrong one; `affected_page_ids` already
-    // reports every page the delete removed, and this snapshot only adds
-    // ids the backend SKIPPED (missing, or soft-deleted by a concurrent
-    // write), which were not live pages anyway.
+    // The rows as they are at the click: a reload while this waits its turn can replace them.
     const { blocks, blocksById } = pageStore.getState()
     deleting.current = true
     await inTurn(async () => {

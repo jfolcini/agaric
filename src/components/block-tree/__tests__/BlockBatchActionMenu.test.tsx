@@ -220,7 +220,7 @@ describe('BlockBatchActionMenu', () => {
 
   it('Tag adds the picked tag and closes its search', async () => {
     const tag = { tag_id: 'TAG_1', name: 'work', usage_count: 1, updated_at: '2026-01-01' }
-    stubInvoke(vi.mocked(invoke), { list_tags_by_prefix: () => [tag] })
+    stubInvoke(vi.mocked(invoke), { list_all_tags_in_space: () => [tag] })
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
     const user = userEvent.setup()
     const { props } = renderToolbar()
