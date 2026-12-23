@@ -199,6 +199,7 @@ export const common: Record<string, string> = {
   'contextMenu.selectionContentCopied': 'Selección copiada al portapapeles',
   'contextMenu.copyContentFailed': 'No se ha podido copiar el contenido',
   'contextMenu.actionFailed': 'No se ha podido realizar la acción',
+  'contextMenu.insertEmoji': 'Insertar emoji…',
   'contextMenu.turnInto': 'Convertir en',
   'contextMenu.turnIntoType.paragraph': 'Texto',
   'contextMenu.turnIntoType.h1': 'Encabezado 1',

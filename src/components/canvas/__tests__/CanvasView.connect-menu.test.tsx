@@ -149,6 +149,7 @@ describe('CanvasView Connect to…', () => {
         .map((b) => b.textContent),
     ).toEqual([
       t('canvas.editText'),
+      t('contextMenu.insertEmoji'),
       t('canvas.connectTo'),
       t('canvas.connections'),
       t('palette.actionCopyBlockLink'),

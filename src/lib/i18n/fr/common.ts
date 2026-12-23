@@ -200,6 +200,7 @@ export const common: Record<string, string> = {
   'contextMenu.selectionContentCopied': 'Sélection copiée dans le presse-papiers',
   'contextMenu.copyContentFailed': 'Impossible de copier le contenu',
   'contextMenu.actionFailed': 'Échec de l’action',
+  'contextMenu.insertEmoji': 'Insérer un emoji…',
   'contextMenu.turnInto': 'Transformer en',
   'contextMenu.turnIntoType.paragraph': 'Texte',
   'contextMenu.turnIntoType.h1': 'Titre 1',

@@ -187,6 +187,10 @@ export const pages: Record<string, string> = {
   'pageHeader.edit': 'Edit',
   'pageHeader.removeAlias': 'Remove alias {{alias}}',
 
+  // Translators: the page title's right-click menu.
+  'pageHeader.cut': 'Cut',
+  'pageHeader.copy': 'Copy',
+  'pageHeader.paste': 'Paste',
   // Translators: aria-label of the emoji button in the page's tag picker.
   'pageHeader.insertEmoji': 'Insert emoji',
 

@@ -407,6 +407,9 @@ export const common: Record<string, string> = {
   // Translators: generic error toast when a menu or toolbar action fails.
   'contextMenu.actionFailed': 'Action failed',
 
+  // Translators: block and page title menus, and a canvas card's: opens the emoji picker.
+  'contextMenu.insertEmoji': 'Insert emoji…',
+
   // Translators: "Turn into" submenu that changes a block's type (block context menu,
   // FormattingToolbar, Edit as Markdown toolbar), then the type names; "Text" = a plain paragraph.
   'contextMenu.turnInto': 'Turn into',

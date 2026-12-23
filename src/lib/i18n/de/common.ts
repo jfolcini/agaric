@@ -201,6 +201,7 @@ export const common: Record<string, string> = {
   'contextMenu.selectionContentCopied': 'Auswahl in die Zwischenablage kopiert',
   'contextMenu.copyContentFailed': 'Inhalt konnte nicht kopiert werden',
   'contextMenu.actionFailed': 'Aktion fehlgeschlagen',
+  'contextMenu.insertEmoji': 'Emoji einfügen…',
   'contextMenu.turnInto': 'Umwandeln in',
   'contextMenu.turnIntoType.paragraph': 'Absatz',
   'contextMenu.turnIntoType.h1': 'Überschrift 1',

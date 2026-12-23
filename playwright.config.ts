@@ -106,6 +106,7 @@ const REAL_BACKEND_SPECS = [
   'in-page-replace.spec.ts',
   'inline-image-1434.spec.ts',
   'inner-links.spec.ts',
+  'insert-emoji.spec.ts',
   'journal-add-block-reuses-empty.spec.ts',
   'journal-delete-page.spec.ts',
   'journal-month-words.spec.ts',

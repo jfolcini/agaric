@@ -87,6 +87,7 @@ import { Alert } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
+import type { TextPoint } from '@/editor/click-caret'
 import { pageFootnotes } from '@/editor/footnotes'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
@@ -811,6 +812,22 @@ export function BlockTree({
 
   // (`handleFlush`, read lazily by `useBlockNavigateToLink` via
   // `dispatch.flushRef`, is registered via `dispatch.on('flush', …)` below.)
+
+  // *Insert emoji…* from the block context menu: the picker inserts at the
+  // editor's caret, so a block that only shows its text is opened first, with
+  // the caret at the right-clicked place or its end.
+  const handleInsertEmoji = useCallback(
+    (blockId: string, at?: TextPoint) => {
+      if (rovingEditorRef.current?.activeBlockId !== blockId) {
+        handleFlush()
+        setFocused(blockId)
+        const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+        rovingEditorRef.current?.mount(blockId, content, { cursorPlacement: at ?? 'end' })
+      }
+      openEmojiPicker()
+    },
+    [handleFlush, setFocused, pageStore, openEmojiPicker],
+  )
 
   // "Turn into" from the block context menu: converts the right-clicked block
   // (which may differ from the focused block) by rewriting its markdown through
@@ -1544,6 +1561,7 @@ export function BlockTree({
     onShowHistory: handleShowHistory,
     onShowProperties: handleShowProperties,
     onOpenDatePicker: openDatePickerFor,
+    onInsertEmoji: handleInsertEmoji,
     onZoomIn: handleZoomIn,
     onSelect: handleSelect,
     onTurnInto: handleTurnInto,

@@ -14,7 +14,13 @@
  */
 
 import { getActiveEditor } from '@/editor/active-editor'
+import { parseEmbedToken } from '@/lib/embed-token'
 import { logger } from '@/lib/logger'
+
+/** Whether a block's menu offers an emoji: a query or an embed is its whole text, and one in it would break it. */
+export function takesEmoji(content: string): boolean {
+  return !content.startsWith('{{query ') && parseEmbedToken(content) === null
+}
 
 export function insertEmojiIntoActiveEditor(char: string): boolean {
   if (char.length === 0) return false

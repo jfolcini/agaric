@@ -178,9 +178,11 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
   BlockContextMenu: ({
     onClose,
     blockId,
+    actions,
   }: {
     onClose: () => void
     blockId: string
+    actions: BlockActions
     position: { x: number; y: number }
   }) => (
     <div data-testid="block-context-menu" role="menu" aria-label="Block actions">
@@ -188,6 +190,7 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
         Close
       </button>
       <span data-testid="context-menu-block-id">{blockId}</span>
+      {actions.onInsertEmoji && <span>Insert emoji</span>}
     </div>
   ),
 }))
@@ -319,6 +322,7 @@ vi.mock('@/components/block-tree/use-block-swipe-actions', () => ({
 import userEvent from '@testing-library/user-event'
 
 import { TestBlockActionsOverride } from '@/components/__tests__/_test-utils/TestBlockActionsOverride'
+import type { BlockActions } from '@/components/block-tree/use-block-actions'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { SortableBlock } from '@/components/editor/SortableBlock'
@@ -2047,6 +2051,24 @@ describe('SortableBlock long-press and context menu', () => {
     fireEvent.contextMenu(wrapper, { clientX: 50, clientY: 75 })
 
     expect(screen.getByTestId('context-menu-block-id')).toHaveTextContent('BLOCK_42')
+  })
+
+  it.each([
+    ['hello', true],
+    ['{{query tag:work}}', false],
+  ])('its menu on a block reading %j offers an emoji: %s', (content, offered) => {
+    const { container } = render(
+      <TestBlockActionsOverride actions={{ onInsertEmoji: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content={content}
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>,
+    )
+    fireEvent.contextMenu(container.querySelector('.sortable-block') as HTMLElement)
+    expect(screen.queryByText('Insert emoji') !== null).toBe(offered)
   })
 
   it('context menu closes when onClose callback is triggered', () => {
