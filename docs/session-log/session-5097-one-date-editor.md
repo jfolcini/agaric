@@ -12,3 +12,10 @@ Decisions and traps:
 - A property offers no *Clear*: the row's own X removes it, and the backend refuses a property with no value. A query's cell deletes the property, so it does.
 - An Escape pressed while a popover is still closing goes to that popover, not to the drawer under it. A spec waits for the editor to be gone first.
 - The date fields of filters, *New meeting* and the Pages batch bar are still the browser's own.
+
+Reds:
+
+- `e2e/date-editor.spec.ts` on `main`'s build: a row's editor has no calendar, a block's has no *Next week*, a property has no button to press.
+- `typed-day.test.ts`: `readDateField` cut to `typedDay` fails every new word; `typedDay` widened to take them fails the test that keeps "tom" a word for the palette.
+
+Tests that typed into the old inline field now open the editor (`src/__tests__/helpers/date-field.ts`); no assertion on what is written changed. `useDateInput.test.ts` went with the hook.
