@@ -45,6 +45,7 @@ test.describe('info cues on a phone @mobile @settings @editor @pages', () => {
     await waitForBoot(page)
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Properties')
+    await page.getByRole('button', { name: 'Built-in properties' }).click()
 
     const trigger = page.getByRole('button', { name: TASK_CYCLE })
     // `fingerTap` presses the point where the box is, so it must be on screen.
@@ -83,6 +84,7 @@ test.describe('info cues on desktop @settings @editor @pages', () => {
     await waitForBoot(page)
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Properties')
+    await page.getByRole('button', { name: 'Built-in properties' }).click()
 
     const trigger = page.getByRole('button', { name: TASK_CYCLE })
     await trigger.focus()

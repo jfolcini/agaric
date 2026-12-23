@@ -115,8 +115,9 @@ export function BlockDndOverlay({
           (R8 #407). A short drop-settle animation eases the ghost into place. */}
       <DragOverlay
         dropAnimation={settles ? dropSettleAnimation() : null}
-        // What is under the pointer names the day (`useDropDay`).
-        className="pointer-events-none"
+        // `pointer-events-none`: what is under the pointer names the day (`useDropDay`).
+        // `block-held`: Stream keeps the day this is in (`canEvictDay`).
+        className="block-held pointer-events-none"
       >
         {projected === null && liftedTasks.length > 0 ? (
           <TaskDragCard tasks={liftedTasks.map(({ task }) => task)} />

@@ -45,6 +45,12 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+const { mockIsMobile } = vi.hoisted(() => ({ mockIsMobile: vi.fn(() => false) }))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMobilePlatform: mockIsMobile,
+}))
+
 vi.mock('@/lib/logger', () => ({
   logger: {
     warn: vi.fn(),
@@ -108,6 +114,7 @@ describe('useLinkPreview', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    mockIsMobile.mockReturnValue(false)
     localStorage.clear()
   })
 
@@ -117,6 +124,24 @@ describe('useLinkPreview', () => {
     expect(result.current.metadata).toBeNull()
     expect(result.current.anchorRect).toBeNull()
     expect(result.current.isLoading).toBe(false)
+  })
+
+  it('asks for nothing on a phone, on a hold or on focus', async () => {
+    mockIsMobile.mockReturnValue(true)
+    const dom = makeContainer()
+    const link = createExternalLink()
+    dom.append(link)
+    const { result } = renderHook(() => useLinkPreview(dom))
+
+    await act(async () => {
+      link.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+
+    expect(result.current.url).toBeNull()
+    expect(mockGetLinkMetadata).not.toHaveBeenCalled()
+    expect(mockFetchLinkMetadata).not.toHaveBeenCalled()
   })
 
   it('returns null state when container is null', () => {

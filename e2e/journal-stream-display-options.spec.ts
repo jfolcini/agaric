@@ -1,7 +1,7 @@
 import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
 
 /**
- * Settings › General's two Stream switches: *hide empty days* leaves only
+ * Settings › General's two Stream switches: *Hide empty days in the stream* leaves only
  * today and the days that have a page, so the day after today is the last one
  * written; *day headers* opens each day with a title-sized date over a
  * separator.
@@ -38,7 +38,7 @@ test('Stream can hide empty days and set a header over a separator per day @jour
 
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'General')
-  await page.getByRole('switch', { name: 'Stream: hide empty days' }).click()
+  await page.getByRole('switch', { name: 'Hide empty days in the stream' }).click()
   await page.getByRole('switch', { name: 'Stream: day headers' }).click()
 
   await navigateToView(page, 'Journal')

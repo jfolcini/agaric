@@ -17,7 +17,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 
-Two switches in Settings › General shape Stream. *Stream: hide empty days* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
+Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
 The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
@@ -74,7 +74,9 @@ With a mouse, dragging a task changes its date. The day under the pointer is out
 | **Week** | A row of a list, or a task in the notes | A day, or *No date*, folded or open |
 | **Agenda**, grouped by date | A row | The heading or a row of a date, or *No date* |
 | **Day** | A row of *Tasks*, or a task in the notes | The tab or the heading of the day shown, *No date*, or the ‹ › arrows for the day before and after |
-| Each of them, and Stream | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
+| **Month**, where it lists tasks | A task's line in a day | Any day, those of the months beside it too |
+| **Stream** | A task in the notes | A day on screen |
+| Each of them | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
 
 A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
@@ -219,7 +221,7 @@ On desktop, closing the window quits Agaric unless *Keep running when I close th
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
-The same tab asks for the OS permission and sends a test notification.
+The same tab sends a test notification, and on Android asks for the permission to show them.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor

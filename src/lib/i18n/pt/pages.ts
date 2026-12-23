@@ -391,8 +391,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.loadMore': 'Carregar mais',
   'pageBrowser.deleteSuccess': 'Página excluída',
   'pageBrowser.deleteButton': 'Excluir página',
-  'pageBrowser.loadFailed': 'Não foi possível carregar as páginas',
+  'pageBrowser.loadFailed': 'Não foi possível carregar suas páginas',
   'pageBrowser.createFailed': 'Não foi possível criar a página: {{error}}',
+  'pageBrowser.createBusy':
+    'Não foi possível criar a página. O Agaric está ocupado; tente de novo em instantes.',
   'pageBrowser.duplicateName': 'Já existe uma página com esse nome.',
   'pageBrowser.deleteFailed': 'Não foi possível excluir a página: {{error}}',
   'pageBrowser.spaceNotReady': 'Carregando espaços… tente novamente em instantes',
@@ -434,6 +436,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.saveCurrentView': 'Salvar visualização atual…',
   'pageBrowser.savedViews.apply': 'Aplicar visualização {{name}}',
   'pageBrowser.savedViews.delete': 'Excluir visualização {{name}}',
+  'pageBrowser.savedViews.actions': 'Ações de {{name}}',
+  'pageBrowser.savedViews.back': 'Voltar às visualizações salvas',
   'pageBrowser.savedViews.deleted': 'Visualização "{{name}}" excluída',
   'pageBrowser.savedViews.restored': 'Visualização "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
@@ -444,7 +448,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.restoreFailed': 'Não foi possível restaurar a visualização',
   'pageBrowser.savedViews.dialogTitle': 'Salvar visualização atual',
   'pageBrowser.savedViews.dialogDescription':
-    'Salva a ordenação e os filtros atuais para que você possa reaplicá-los depois.',
+    'Salva a visualização atual para você voltar a ela depois.',
   'pageBrowser.savedViews.namePlaceholder': 'Nome da visualização…',
   'pageBrowser.savedViews.nameLabel': 'Nome',
   'pageBrowser.savedViews.nameEmpty': 'Digite um nome para esta visualização',

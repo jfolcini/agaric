@@ -22,7 +22,8 @@ export const settings: Record<string, string> = {
   // the toast quotes the label).
   'settings.keepRunning.label': 'Keep running when I close the window',
   'settings.keepRunning.description':
-    'Reminders, quick capture and sync go on, with an icon in the system tray. If you see no icon, start Agaric again to bring the window back.',
+    'Reminders, quick capture and sync go on, with an icon in the system tray.',
+  'settings.keepRunning.info': 'If you see no icon, start Agaric again to bring the window back.',
   'settings.keepRunning.failed':
     'Could not update the tray icon, so "Keep running when I close the window" was set back.',
   // Translators: The tray icon's menu (with "Quick capture" and "Today" between the two), then the
@@ -35,7 +36,7 @@ export const settings: Record<string, string> = {
   // Translators: Settings › About: the "Debug mode" switch row and its description.
   'settings.debugMode.label': 'Debug mode',
   'settings.debugMode.description':
-    'Show technical error codes in the error messages of dialogs and panels, such as a failed pairing. Keep this off for everyday use; turn it on to capture the code when reporting a problem.',
+    'Adds technical codes to error messages, for when you report a problem.',
 
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
@@ -53,7 +54,7 @@ export const settings: Record<string, string> = {
   // Translators: Settings › Spaces: intro text, then the "Open on launch" dropdown row (which
   // space the app opens in) and its first option, "Last used" (the space you were in last).
   'settings.spaces.description':
-    'Spaces keep separate contexts, such as work and personal, apart. Pages, journals, tags and links never cross between spaces. Switch spaces from the top of the sidebar.',
+    'Spaces keep notes such as work and personal apart; pages, tags and links never cross between them.',
   'settings.spaces.openOnLaunchLabel': 'Open on launch',
   'settings.spaces.openOnLaunchHelp':
     'The space this device opens in when Agaric starts. Last used keeps the space you were in.',
@@ -70,7 +71,7 @@ export const settings: Record<string, string> = {
   // words as the edit-mode switch in the page header. Ctrl+E is a key combination; keep it.
   'settings.editor.editModeLabel': 'Edit pages as',
   'settings.editor.editModeHelp':
-    'Blocks edits one block at a time; Page edits the whole page as one document. A page’s header switches the page on screen (Ctrl+E).',
+    'Edit one block at a time, or the whole page as one text; Ctrl+E switches the page on screen.',
   'settings.editor.editModeBlocks': 'Blocks',
   'settings.editor.editModePage': 'Page',
 
@@ -78,14 +79,17 @@ export const settings: Record<string, string> = {
   // it. ":" and ":joy" are characters the user types; keep them. Tab, Shift+Tab, Ctrl/Cmd and
   // Escape are keys.
   'settings.editor.emojiPickerLabel': 'Emoji picker',
-  'settings.editor.emojiPickerHelp':
-    'Type : followed by a shortcode (e.g. :joy) to insert an emoji inline. Turn off to type a literal colon with no popup.',
+  'settings.editor.emojiPickerHelp': 'Type : and a name, as in :joy, to insert an emoji.',
   'settings.editor.tabIndentLabel': 'Tab indents blocks',
   'settings.editor.tabIndentHelp':
-    'Tab and Shift+Tab indent and outdent blocks. Turn off to keep Tab for moving focus and indent with Ctrl/Cmd+Shift+Arrow instead. Press Escape to leave the editor.',
+    'Tab and Shift+Tab indent and outdent blocks, instead of moving the focus.',
+  'settings.editor.tabIndentInfo':
+    'When this is off, indent with Ctrl/Cmd+Shift+Arrow. Either way, Escape leaves the editor.',
   'settings.editor.revealMarkdownLabel': 'Show Markdown syntax around the cursor',
   'settings.editor.revealMarkdownHelp':
-    'When the cursor is in formatted text, a heading or a link, show its Markdown syntax; beside a page, tag or block-reference chip, show its brackets for reading only. Delete a marker to remove the formatting, lower a heading or unlink the text.',
+    'Shows the Markdown signs of formatted text, a heading or a link while the cursor is in it.',
+  'settings.editor.revealMarkdownInfo':
+    'Delete a sign to remove the formatting, lower a heading or unlink the text. Beside a page, a tag or a block reference, the brackets are there to read only.',
 
   // Translators: Settings › Editor: "External images" dropdown (images loaded from other
   // websites): label, description, its three options, the heading over remembered domains, and
@@ -95,7 +99,9 @@ export const settings: Record<string, string> = {
   // External-image load policy (privacy-first default: Click).
   'settings.editor.externalImageLabel': 'External images',
   'settings.editor.externalImageHelp':
-    'Loading an image from another website tells that site you opened the page. Choosing Load on a blocked image remembers its domain for next time. Local, pasted, and attachment images are never affected.',
+    'Loading an image from another website tells that site you opened the page.',
+  'settings.editor.externalImageInfo':
+    'Load on a blocked image remembers its website for next time. Images on this device, pasted or attached, are never affected.',
   'settings.editor.externalImageAlways': 'Always load',
   'settings.editor.externalImageClick': 'Ask each time (recommended)',
   'settings.editor.externalImageNever': 'Never load',
@@ -106,20 +112,14 @@ export const settings: Record<string, string> = {
   // web link, shown on hover).
   'settings.editor.linkPreviewLabel': 'Fetch link previews on hover',
   'settings.editor.linkPreviewHelp':
-    'Hovering or focusing an external link fetches its title and icon, which tells that site you have the link. When off, cached previews still show, and a link you paste or insert is still fetched once.',
+    'Pointing at a link fetches its title and icon, which tells that site you have it.',
+  'settings.editor.linkPreviewInfo':
+    'When this is off, previews fetched before still show, and a link you paste or insert is still fetched once.',
 
   // Translators: Settings tab names (side rail; keep short). "Sync & devices" = syncing between
-  // your own paired devices; "Data" = import, export and edit history.
+  // your own paired devices; "Data" = import and export.
   'settings.tabSync': 'Sync & devices',
   'settings.tabData': 'Data',
-
-  // Translators: Settings › Data: row that opens the History view (the list of past edits, with
-  // revert): label, description, button.
-  // A way into the History view, which stays a full page; a row in
-  // Data.
-  'settings.history.label': 'Browse and revert changes',
-  'settings.history.description': 'See past changes to your notes and undo the ones you want.',
-  'settings.history.openButton': 'Open edit history',
 
   // Translators: Settings tab name (side rail; keep short): the integrity check and the status
   // of background tasks.
@@ -195,8 +195,9 @@ export const settings: Record<string, string> = {
   // description, screen-reader label of the text box, and a button that opens the online list
   // of style tokens. Keep "agaric://settings/safe-mode" as written: it is an address to type.
   'settings.customCssLabel': 'Custom CSS',
-  'settings.customCssHelp':
-    'Your own stylesheet, applied after the app’s. Only the documented tokens are kept from release to release; selectors, class names and the page structure can change. If it hides the app, open agaric://settings/safe-mode to turn it off.',
+  'settings.customCssHelp': 'Your own stylesheet, applied after the app’s.',
+  'settings.customCssInfo':
+    'Only the documented tokens stay the same from release to release; selectors, class names and the page structure can change. If it hides the app, open agaric://settings/safe-mode to turn it off.',
   'settings.customCssTextLabel': 'Custom CSS stylesheet',
   'settings.customCssDocs': 'Token reference',
 
@@ -209,7 +210,7 @@ export const settings: Record<string, string> = {
   // "System" follows the device's reduced-motion setting; "Full", "Fast", "Off" are speeds.
   'settings.motionLabel': 'Animations',
   'settings.motionHelp':
-    'One knob for animation speed. System follows your OS reduced-motion setting, Fast makes everything snappier, and Off disables animations.',
+    'System follows your device’s reduced-motion setting, Fast is quicker, and Off stops animations.',
   'settings.motionSystem': 'System',
   'settings.motionFull': 'Full',
   'settings.motionFast': 'Fast',
@@ -218,8 +219,7 @@ export const settings: Record<string, string> = {
   // Translators: Settings › Appearance: "Tooltip delay" dropdown (how long to hover before a hint
   // bubble appears): label, description, options. "Default" = the standard delay.
   'settings.tooltipDelayLabel': 'Tooltip delay',
-  'settings.tooltipDelayHelp':
-    'How long to hover before a tooltip opens. Instant shows tooltips immediately; Fast shortens the wait; Default is the standard dwell.',
+  'settings.tooltipDelayHelp': 'How long to point at a button before its hint shows.',
   'settings.tooltipDelayInstant': 'Instant',
   'settings.tooltipDelayFast': 'Fast',
   'settings.tooltipDelayDefault': 'Default',
@@ -262,30 +262,31 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Tasks & reminders: intro text, the "Remind me about due tasks" switch
   // row, and the "Reminder time" row (a time-of-day input); each a label and its description.
-  'notifications.description':
-    'Get a native OS notification on the day a task is due, and send yourself a test to confirm they reach you.',
+  'notifications.description': 'Agaric tells you on the day a task is due.',
   'notifications.enableLabel': 'Remind me about due tasks',
   'notifications.enableDescription':
-    'Each open task is announced once on its due date, at the reminder time below, while Agaric is running or minimized. Reminders are per device.',
+    'Announces each open task once, on the day it is due, while Agaric runs on this device.',
   'notifications.enableDescriptionAndroid':
-    'Each open task is announced once on its due date, around the reminder time below, even while Agaric is closed. Android may deliver a reminder up to an hour late, and later in battery saver. Changes made on another device count after Agaric has been opened here. Reminders are per device.',
+    'Announces each open task once, on the day it is due, even while Agaric is closed.',
+  'notifications.enableInfoAndroid':
+    'Android may deliver a reminder up to an hour late, and later in battery saver. Changes made on another device count after Agaric has been opened here.',
   // Translators: One line under that switch, while it is on and closing the window quits Agaric,
   // with a link that turns on "Keep running when I close the window".
   'notifications.stopOnClose': 'Reminders stop when you close Agaric.',
   'notifications.keepRunning': 'Keep running',
   'notifications.reminderTimeLabel': 'Reminder time',
   'notifications.reminderTimeDescription':
-    'Local time at which a task due today is announced. Opening Agaric later in the day still announces it once.',
+    'When a task due today is announced; opening Agaric later that day still announces it once.',
 
   // Translators: Error toasts of the Tasks & reminders tab.
   'notifications.settingsLoadFailed': 'Could not load reminder settings',
   'notifications.settingsSaveFailed': 'Could not save reminder settings',
 
-  // Translators: Settings › Tasks & reminders: OS permission section (the system's permission to
-  // show notifications): heading, description, button, and the toasts after asking.
-  'notifications.permissionLabel': 'OS permission',
+  // Translators: Settings › Tasks & reminders: heading over the test notification and, on Android,
+  // the request for the system's permission to show notifications, with the toasts after asking.
+  'notifications.permissionLabel': 'Check notifications',
   'notifications.permissionDescription':
-    'On Android 13+ a one-time permission grant is required. On desktop the grant is automatic — use the test below to confirm.',
+    'Android asks once whether Agaric may send you notifications.',
   'notifications.requestPermissionButton': 'Request permission',
   'notifications.permissionGranted': 'Notification permission granted',
   'notifications.permissionDenied': 'Notification permission was not granted',
@@ -532,7 +533,7 @@ export const settings: Record<string, string> = {
   // "synced" = copied to the user's other devices. Pull requests (GitHub) and merge requests
   // (GitLab) are the two products' names for proposed code changes.
   'integrations.description':
-    'See the state of GitHub and GitLab issues, pull requests and merge requests next to their links. Tokens stay on this device and are never synced.',
+    'Shows the state of GitHub and GitLab issues and pull requests next to their links; tokens stay on this device.',
   'integrations.loadFailed': "Couldn't load your GitHub and GitLab connections",
 
   // Translators: Card headings in the GitHub & GitLab tab: product names, kept in every language.
@@ -552,7 +553,7 @@ export const settings: Record<string, string> = {
   // shows them), the Connect button, Replace token (opens the token form again) and its Save
   // button, and Disconnect with its confirmation dialog and toasts.
   'integrations.github.description':
-    'A read-only token is enough: a fine-grained token with read access to your repositories. To see "In progress", also give it read access to Projects.',
+    'A fine-grained token with read access to your repositories is enough; "In progress" also needs read access to Projects.',
   'integrations.github.connect': 'Connect',
   'integrations.github.replaceToken': 'Replace token',
   'integrations.github.saveToken': 'Save token',
@@ -567,7 +568,7 @@ export const settings: Record<string, string> = {
   // the user runs; "public projects" = ones anyone can see without signing in), and the list of
   // added servers: its empty state and the line under a server added without a token.
   'integrations.gitlab.description':
-    'Add gitlab.com or a self-hosted server. The token is optional: without one, only public projects show their state.',
+    'Add gitlab.com or your own server; without a token, only public projects show their state.',
   'integrations.gitlab.empty': 'No GitLab servers yet',
   'integrations.gitlab.emptyDescription':
     'Add one below to see the state of its issues and merge requests.',
@@ -609,6 +610,8 @@ export const settings: Record<string, string> = {
   // stream of days, or the agenda (labelled by `journal.agendaTab`).
   'settings.startupViewLabel': 'Open on startup',
   'settings.startupViewHelp': 'What Agaric shows when it starts on this device.',
+  'settings.journalHeading': 'Journal',
+  'settings.moreAbout': 'More about “{{setting}}”',
   'settings.startupViewLast': 'Where I left off',
   'settings.startupViewToday': "Today's journal",
   'settings.startupViewStream': 'Journal stream',
@@ -625,26 +628,21 @@ export const settings: Record<string, string> = {
   'settings.journalTemplateHelp': 'A new day in this space starts as a copy of this page.',
   'settings.journalTemplateNone': 'None',
   'settings.journalTemplateOpen': 'Open',
-  // Translators: Settings › General: the row whose button opens the Templates view, the list of
-  // the space's template pages.
-  'settings.templatesLabel': 'Template pages',
-  'settings.templatesOpen': 'Open templates',
-
   // Translators: Settings › General: "Journal date format" dropdown. Each option shows a pattern
   // and an example; the order of the parts is fixed (only month and weekday names follow the
   // app language), so keep that order.
   'settings.journalDateFormatLabel': 'Journal date format',
   'settings.journalDateFormatHelp':
-    'How journal titles are shown. Pages are always stored as YYYY-MM-DD, so changing this never affects existing journals.',
+    'How journal titles are shown; changing it never touches your pages.',
   'settings.journalDateFormatLocale': 'Localized (e.g. Wed, Jun 17 2026)',
   'settings.journalDateFormatIso': 'YYYY-MM-DD (e.g. 2026-06-17)',
   'settings.journalDateFormatLong': 'Month D, YYYY (e.g. June 17, 2026)',
   'settings.journalDateFormatSlash': 'DD/MM/YYYY (e.g. 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Ddd, Mmm D (e.g. Wed, Jun 17)',
   // Translators: Settings › General: two switches for the journal's Stream view.
-  'settings.streamHideEmptyDaysLabel': 'Stream: hide empty days',
+  'settings.streamHideEmptyDaysLabel': 'Hide empty days in the stream',
   'settings.streamHideEmptyDaysHelp':
-    'In the journal stream, skip the days with no journal page, so the day after today is the last one you wrote. Today always shows.',
+    'The stream skips the days with no journal page; today always shows.',
   'settings.streamDayHeadersLabel': 'Stream: day headers',
   'settings.streamDayHeadersHelp':
     'Open each day of the journal stream with a large date header and a line under it.',
@@ -685,8 +683,8 @@ export const settings: Record<string, string> = {
   'settings.search.import': 'import',
   'settings.search.export': 'export download zip',
   'settings.search.mirror': 'mirror markdown files',
+  'settings.search.mirrorFolder': 'mirror markdown files read changes back ask copy attachments',
   'settings.search.snapshot': 'backup copy restore',
-  'settings.search.history': 'history versions undo',
   'settings.search.reference': 'help keys keyboard markdown formatting guide manual cheat sheet',
   'settings.search.reportBug': 'feedback problem error crash',
   'settings.search.welcomeTour': 'help introduction tutorial tour',

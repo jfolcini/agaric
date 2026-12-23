@@ -395,8 +395,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.loadMore': 'Cargar más',
   'pageBrowser.deleteSuccess': 'Página eliminada',
   'pageBrowser.deleteButton': 'Eliminar página',
-  'pageBrowser.loadFailed': 'No se han podido cargar las páginas',
+  'pageBrowser.loadFailed': 'No se han podido cargar tus páginas',
   'pageBrowser.createFailed': 'No se ha podido crear la página: {{error}}',
+  'pageBrowser.createBusy':
+    'No se ha podido crear la página. Agaric está ocupado; inténtalo de nuevo en un momento.',
   'pageBrowser.duplicateName': 'Ya existe una página con ese nombre.',
   'pageBrowser.deleteFailed': 'No se ha podido eliminar la página: {{error}}',
   'pageBrowser.spaceNotReady': 'Cargando espacios… inténtalo de nuevo en un momento',
@@ -438,6 +440,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.saveCurrentView': 'Guardar la vista actual…',
   'pageBrowser.savedViews.apply': 'Aplicar la vista {{name}}',
   'pageBrowser.savedViews.delete': 'Eliminar la vista {{name}}',
+  'pageBrowser.savedViews.actions': 'Acciones de {{name}}',
+  'pageBrowser.savedViews.back': 'Volver a las vistas guardadas',
   'pageBrowser.savedViews.deleted': 'Vista "{{name}}" eliminada',
   'pageBrowser.savedViews.restored': 'Vista "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
@@ -448,7 +452,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.restoreFailed': 'No se ha podido restaurar la vista',
   'pageBrowser.savedViews.dialogTitle': 'Guardar la vista actual',
   'pageBrowser.savedViews.dialogDescription':
-    'Guarda el orden y los filtros actuales para que puedas volver a aplicarlos más tarde.',
+    'Guarda la vista actual para que puedas volver a ella más tarde.',
   'pageBrowser.savedViews.namePlaceholder': 'Nombre de la vista…',
   'pageBrowser.savedViews.nameLabel': 'Nombre',
   'pageBrowser.savedViews.nameEmpty': 'Escribe un nombre para esta vista',

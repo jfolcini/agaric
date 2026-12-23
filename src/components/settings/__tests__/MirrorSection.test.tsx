@@ -331,31 +331,16 @@ describe('MirrorSection', () => {
     expect((await storedStatus()).folder).toBeNull()
   })
 
-  it('a folder chosen with reading back unticked is mirrored without reading back', async () => {
-    const user = userEvent.setup()
-    await renderLoaded()
-    const toggle = screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })
-    expect(toggle).toBeChecked()
-
-    await user.click(toggle)
-    await user.click(screen.getByRole('button', { name: t('data.mirrorChooseButton') }))
-
-    expect(await screen.findByText(PICKED)).toBeInTheDocument()
-    const stored = await storedStatus()
-    expect(stored.folder).toBe(PICKED)
-    expect(stored.read_back).toBe(false)
-    expect(screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })).not.toBeChecked()
-  })
-
-  it('with the mirror off, the stored reading back shows and goes with the folder chosen', async () => {
+  it('with the mirror off, no switch shows, and the stored reading back goes with the folder chosen', async () => {
     readBack = false
     const user = userEvent.setup()
     await renderLoaded()
-    expect(screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })).not.toBeChecked()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: t('data.mirrorChooseButton') }))
 
     expect(await screen.findByText(PICKED)).toBeInTheDocument()
+    expect(screen.getAllByRole('switch')).toHaveLength(3)
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_mirror_folder', {
       path: PICKED,
       readBack: false,
@@ -399,7 +384,7 @@ describe('MirrorSection', () => {
     await user.click(screen.getByRole('button', { name: t('data.mirrorTurnOffButton') }))
 
     expect(await screen.findByText(t('data.mirrorOff'))).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: t('data.mirrorReadBackLabel') })).not.toBeChecked()
+    expect((await storedStatus()).read_back).toBe(false)
   })
 
   it('choosing a folder while mirroring with reading back off keeps it off', async () => {
@@ -507,6 +492,7 @@ describe('MirrorSection', () => {
   })
 
   it('a copy switch the backend refuses says why and stays as it was', async () => {
+    folder = PICKED
     const refused: AppError = { kind: 'io', message: 'disk full' }
     vi.mocked(invoke).mockImplementation((cmd: string) =>
       cmd === 'set_mirror_copy_files' ? Promise.reject(refused) : Promise.resolve(status()),
@@ -552,6 +538,7 @@ describe('MirrorSection', () => {
   })
 
   it('an ask switch the backend refuses says why and stays as it was', async () => {
+    folder = PICKED
     const refused: AppError = { kind: 'io', message: 'disk full' }
     vi.mocked(invoke).mockImplementation((cmd: string) =>
       cmd === 'set_mirror_ask_mass_change' ? Promise.reject(refused) : Promise.resolve(status()),

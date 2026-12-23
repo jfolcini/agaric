@@ -197,6 +197,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     await waitForBoot(page)
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Properties')
+    await page.getByRole('button', { name: 'Built-in properties' }).click()
     await expect44(page.getByRole('button', { name: 'Task cycle help' }), 'Task cycle help')
   })
 })

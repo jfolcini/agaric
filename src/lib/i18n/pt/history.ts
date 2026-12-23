@@ -194,11 +194,8 @@ export const history: Record<string, string> = {
   'redo.op.renameAttachment': 'Renomeação de anexo refeita',
   'redo.op.addPageAlias': 'Alteração de alias refeita',
   'redo.op.removePageAlias': 'Alteração de alias refeita',
-  'history.errorServer':
-    'O backend local retornou um erro ao buscar o histórico. Tente novamente ou reinicie o aplicativo se o problema persistir.',
-  'history.errorUnknown':
-    'Algo inesperado deu errado ao carregar o histórico. Tente novamente e verifique os logs se o problema persistir.',
-  'history.loadFailed': 'Não foi possível carregar o histórico',
+  'history.loadFailed':
+    'Não foi possível carregar o histórico. Tente de novo ou reinicie o Agaric.',
   'history.revertFailed': 'Não foi possível reverter as operações',
   'history.restoreUndoFailed': 'Não foi possível desfazer a restauração',
   'history.restoreUndone': 'Restauração desfeita',

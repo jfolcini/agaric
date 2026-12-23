@@ -286,6 +286,9 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Its `sm` size is 28 px on a fine pointer, for a row of `xs` buttons and `sm` selects (the Incoming links controls); both sizes are 36 px on a coarse one.
   On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four segments fills the room its row leaves it, in equal segments; elsewhere segments hug their labels (#7155).
   A lone on/off choice is a `Switch`.
+- **SettingRow** / **ToggleRow** (`src/components/ui/`) — one setting: its label, a description and its control.
+  The description is one sentence of about 15 words that says what changes for you; anything more goes in `info`, behind an ⓘ.
+  A setting that does nothing on this device is not rendered, and its row in `src/lib/settings-index.ts` is `desktopOnly`.
 - **SectionHeading** (`src/components/ui/`) — the title of a part of a view, a dialog or a settings panel: `size="section"` (16 px) or `"sub"` (14 px), with an optional `count` and an `action` at the end of its row.
   `level` is its place in the outline, not its look.
   The header of a list stays `listHeaderVariants` or `SectionGroupHeader`, which takes an `action` too.
