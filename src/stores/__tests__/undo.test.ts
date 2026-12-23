@@ -89,7 +89,7 @@ function makeUndoResult(
     new_op_ref: { device_id: deviceId, seq: newSeq },
     new_op_type: 'edit_block',
     reversed_op_type: 'edit_block',
-    block_id: null,
+    block_id: null as string | null,
     is_redo: overrides.isRedo ?? false,
   }
 }
@@ -152,8 +152,10 @@ describe('useUndoStore', () => {
     })
 
     it('multi-op group: ONE IPC reverts the whole group and applies the response', async () => {
-      // Newest-first group of 3 (seqs 3,2,1).
-      const group = makeGroup(3, 3, 'dev1')
+      // Newest-first group of 3 (seqs 3,2,1): two saves of one block, and one of another.
+      const group = makeGroup(3, 3, 'dev1').map((op, i) =>
+        Object.assign(op, { block_id: i < 2 ? 'A' : 'B' }),
+      )
       mockedUndoPageGroup.mockResolvedValueOnce(ok(group))
 
       const returned = await useUndoStore.getState().undo('page1')
@@ -162,6 +164,11 @@ describe('useUndoStore', () => {
       expect(mockedUndoPageGroup).toHaveBeenCalledTimes(1)
       // undo() returns the newest reverted op.
       expect(returned).toMatchObject(group[0] as object)
+      expect(returned).toMatchObject({
+        changeType: 'edit_block',
+        blockIds: ['A', 'B'],
+        changeCount: 2,
+      })
 
       const pageState = useUndoStore.getState().pages.get('page1')
       expect(pageState?.redoStack).toHaveLength(3)
@@ -432,6 +439,23 @@ describe('useUndoStore', () => {
       expect(pageState?.redoGroupSizes).toEqual([2])
       const summed = (pageState?.redoGroupSizes ?? []).reduce((s, n) => s + n, 0)
       expect(summed).toBeLessThanOrEqual(pageState?.redoStack.length ?? 0)
+    })
+
+    it('a redo whose stack was reset meanwhile leaves no size behind for the ops it lost', async () => {
+      mockedUndoPageGroup.mockResolvedValueOnce(ok(makeGroup(2, 2, 'dev1')))
+      await useUndoStore.getState().undo('page1')
+      mockedRedoPageOp.mockImplementationOnce(async () => {
+        useUndoStore.getState().reanchorAfterRemoteOps('page1')
+        return ok(makeUndoResult({ isRedo: true }))
+      })
+
+      await useUndoStore.getState().redo('page1')
+
+      expect(mockedRedoPageOp).toHaveBeenCalledOnce()
+      expect(useUndoStore.getState().pages.get('page1')).toMatchObject({
+        redoStack: [],
+        redoGroupSizes: [],
+      })
     })
 
     // Redo carried the SAME wedge #3353 fixed on the undo path.
@@ -1484,6 +1508,24 @@ describe('useUndoStore', () => {
         )
         await useUndoStore.getState().undo('page1')
         expect(mockedUndoOp).toHaveBeenLastCalledWith(ref(7))
+      })
+
+      it.each([
+        ['a created block, which comes back by a restore', 'create_block', 'restore_block'],
+        ['an edit', 'edit_block', 'edit_block'],
+      ])('names the change made by hand: %s', async (_name, made, redoneAs) => {
+        const step = (seq: number, reversed_op_type: string, new_op_type: string) =>
+          ok({ ...makeUndoResult({ deviceId: 'dev1', seq }), reversed_op_type, new_op_type })
+        useUndoStore.getState().onNewAction('page1', [ref(5)])
+        mockedUndoOp.mockResolvedValueOnce(step(5, made, 'delete_block'))
+        mockedRedoPageOp.mockResolvedValueOnce(step(6, 'delete_block', redoneAs))
+        mockedUndoOp.mockResolvedValueOnce(step(7, redoneAs, 'delete_block'))
+
+        const { undo, redo } = useUndoStore.getState()
+        const steps = [await undo('page1'), await redo('page1'), await undo('page1')]
+        expect(steps).toEqual(
+          [made, made, made].map((t) => expect.objectContaining({ changeType: t })),
+        )
       })
 
       it('a group redo collects every redone op ref into ONE coalesced undo entry', async () => {

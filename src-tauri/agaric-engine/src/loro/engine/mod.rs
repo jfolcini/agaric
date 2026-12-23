@@ -271,7 +271,11 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// `6` = adds the per-space `property_definitions` root; `7` = a
 /// property slot may hold a list value and a definition may be `multiple`;
 /// `8` = a property definition may be `datetime`; `9` = a
-/// property definition may carry a `description`.
+/// property definition may carry a `description`; `10` = the doc is
+/// unchanged, but a space move stamps `FIELD_MOVED_AT` and the copy moved
+/// last is the one kept (#7586): the move of a build that stamps nothing
+/// would lose to an older copy that carries a stamp, and the page be purged
+/// everywhere.
 /// Each bump makes the sync handshake turn away a peer that would carry state
 /// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via
@@ -286,8 +290,9 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// A bump ships with a migration in the same commit: an older build skips a
 /// snapshot it cannot read and its next save overwrites it, so the migration
 /// makes such a build refuse the vault at the migration check instead of
-/// opening it.
-pub const ENGINE_FORMAT_VERSION: u32 = 9;
+/// opening it. `10` added none: the release before it ends at migration 0139
+/// and three later ones were already in.
+pub const ENGINE_FORMAT_VERSION: u32 = 10;
 /// Key under [`ENGINE_META_ROOT`] recording the engine format version a doc was
 /// written under. Stored as a Loro `I64`. Absent ⇒ an unstamped export;
 /// such docs are *accepted* — see

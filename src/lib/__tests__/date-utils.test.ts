@@ -11,6 +11,7 @@ import {
   formatCompactDate,
   formatDate,
   formatDateDisplay,
+  formatFullDate,
   formatJournalTitle,
   formatNearDay,
   formatRelativeDay,
@@ -346,6 +347,10 @@ describe('capitalized (#7590)', () => {
     await i18n.changeLanguage('tr')
     expect(capitalized('ilk')).toBe('İlk')
   })
+})
+
+it('writes a day in full, its weekday first', () => {
+  expect(formatFullDate(new Date(2026, 10, 25))).toBe('Wednesday, November 25, 2026')
 })
 
 describe('dateFormatter (#7590)', () => {

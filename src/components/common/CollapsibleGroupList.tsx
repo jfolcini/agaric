@@ -12,6 +12,7 @@ import type React from 'react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import {
   VirtualizedBlockList,
   type VirtualRowContext,
@@ -212,16 +213,19 @@ function CollapsibleGroupListInner<G extends GroupItem>({
           display.breadcrumb === undefined ? displayPageTitle(display.label) : display.label
         const toggleLabel = isExpanded ? t('group.collapseGroup') : t('group.expandGroup')
         const titleText = (
-          <span className="flex min-w-0 flex-col">
-            <TruncatedText>{label}</TruncatedText>
-            {display.breadcrumb !== undefined && (
-              <TruncatedText
-                className="text-xs font-normal text-muted-foreground"
-                data-testid="group-header-breadcrumb"
-              >
-                {display.breadcrumb}
-              </TruncatedText>
-            )}
+          <span className="flex min-w-0 items-center gap-2">
+            <PageIcon pageId={group.page_id} />
+            <span className="flex min-w-0 flex-col">
+              <TruncatedText>{label}</TruncatedText>
+              {display.breadcrumb !== undefined && (
+                <TruncatedText
+                  className="text-xs font-normal text-muted-foreground"
+                  data-testid="group-header-breadcrumb"
+                >
+                  {display.breadcrumb}
+                </TruncatedText>
+              )}
+            </span>
           </span>
         )
         return (

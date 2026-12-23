@@ -65,7 +65,7 @@ describe('QueryBuilderModal', () => {
       mockInvokeCommands({
         ...propertyHandlers({ effort: 'number', status: 'text' }),
         list_all_pages_in_space: () => [makePageHeading({ id: ROADMAP_ID, content: 'Roadmap' })],
-        list_tags_by_prefix: () =>
+        list_all_tags_in_space: () =>
           ['work', 'project', 'deep work'].map((name) => ({
             tag_id: `TAG_${name}`,
             name,

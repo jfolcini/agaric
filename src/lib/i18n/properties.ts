@@ -276,7 +276,7 @@ export const properties: Record<string, string> = {
   // a {{query …}} line to paste into a page. copied / copiedPlain are the toasts after it;
   // {{parts}} = what the view has and the pasted list has not, joined with "and": the part.*
   // words (order = its sort, summaries = its totals, counts and averages, board = the columns view), lowercase in English.
-  // copyUnfit is the second line of the row when it is off.
+  // copyUnfit / copyUnfitWords are the second line of the row when it is off; the second for a view with search words alone.
   'advancedQuery.savedViews.copyAsBlock': 'Copy as query block',
   'advancedQuery.savedViews.copied': 'Copied. Paste it into an empty line.',
   'advancedQuery.savedViews.copiedPlain': 'Copied as a plain list, without its {{parts}}',
@@ -285,6 +285,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.part.summaries': 'summaries',
   'advancedQuery.savedViews.part.board': 'board',
   'advancedQuery.savedViews.copyUnfit': 'Search words and these conditions do not fit in one block',
+  'advancedQuery.savedViews.copyUnfitWords': 'These search words do not fit in a block',
   'advancedQuery.savedViews.copyFailed': 'Could not copy the view',
 
   // Translators: Build Query dialog, Operator dropdown: description shown beside each math symbol

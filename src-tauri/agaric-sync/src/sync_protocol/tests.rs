@@ -954,6 +954,57 @@ async fn an_engine_format_mismatch_is_explained_on_both_sides_naming_the_older_6
     }
 }
 
+/// Release 1.0.12 is on engine format 9 and puts no time on a space move, so
+/// its move would lose to an older copy that carries one (#7586): it is turned
+/// away, and named as the device to update.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_last_release_without_move_times_is_turned_away_7586() {
+    use crate::sync_events::{RecordingEventSink, SyncErrorCode, SyncEvent};
+    use std::sync::Arc;
+
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let sink = Arc::new(RecordingEventSink::new());
+    let mut responder = SyncOrchestrator::new(pool, "responder-dev".into(), Arc::new(mat.clone()))
+        .with_event_sink(Box::new(sink.clone()));
+
+    let answer = responder
+        .handle_message(SyncMessage::HeadExchange {
+            heads: vec![],
+            loro_vvs: vec![],
+            engine_format_version: 9,
+            op_log_replication: false,
+            op_log_batch_chunked: false,
+            pairing_proof: None,
+            device_name: None,
+            sender_device_id: None,
+        })
+        .await
+        .expect("a refusal is an answer, not a dispatch error");
+
+    assert!(
+        matches!(answer, Some(SyncMessage::Error { .. })),
+        "the answer is the refusal frame, got {answer:?}"
+    );
+    let refusals: Vec<_> = sink
+        .events()
+        .into_iter()
+        .filter_map(|event| match event {
+            SyncEvent::Error {
+                code,
+                peer_is_older,
+                ..
+            } => Some((code, peer_is_older)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        refusals,
+        [(Some(SyncErrorCode::EngineFormatMismatch), Some(true))]
+    );
+    mat.shutdown();
+}
+
 /// Back-compat: `engine_format_version == 0` (a legacy peer predating the
 /// field) is ACCEPTED and falls through to the normal head-exchange path, and a
 /// matching version is accepted too. Mirrors

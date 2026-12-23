@@ -1174,3 +1174,76 @@ async fn a_ref_value_naming_a_block_is_written_and_imported_as_its_id_6277() {
         Some(block.as_str())
     );
 }
+
+/// The text a page's `icon` property holds.
+async fn icon(pool: &SqlitePool, page: &str) -> Option<String> {
+    sqlx::query_scalar(
+        "SELECT value_text FROM block_properties WHERE block_id = ? AND key = 'icon'",
+    )
+    .bind(page)
+    .fetch_optional(pool)
+    .await
+    .unwrap()
+}
+
+/// A page's icon is in the export's front matter and comes back from it, a
+/// keycap too, whose first character is YAML's comment sign or its alias.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_icon_is_exported_in_the_front_matter_and_imported_from_it() {
+    for (emoji, line) in [
+        ("\u{1f333}", "icon: \u{1f333}\n"),
+        ("#\u{fe0f}\u{20e3}", "icon: \"#\u{fe0f}\u{20e3}\"\n"),
+        ("*\u{fe0f}\u{20e3}", "icon: \"*\u{fe0f}\u{20e3}\"\n"),
+    ] {
+        let (pool, dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = dup_page(&pool, &mat, "Garden").await;
+        set_text(&pool, &mat, &page, "icon", emoji).await;
+        settle(&mat).await;
+        let md = export_page_markdown_inner(&pool, page.as_str())
+            .await
+            .unwrap();
+        assert!(md.contains(line), "{md}");
+
+        let result = import_markdown_inner(
+            &pool,
+            DEV,
+            &mat,
+            dir.path(),
+            md,
+            Some("Copy.md".into()),
+            TEST_SPACE_ID.into(),
+            None,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+
+        assert_eq!(result.warnings, Vec::<String>::new());
+        assert_eq!(icon(&pool, &result.page_id).await.as_deref(), Some(emoji));
+    }
+}
+
+/// The buffer shows the icon, so a save keeps, changes and deletes it like a
+/// property of the user's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_buffer_shows_the_icon_and_a_save_writes_it() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let (page, _) = front_matter_page(&pool, &mat).await;
+    set_text(&pool, &mat, &page, "icon", "\u{1f333}").await;
+    settle(&mat).await;
+
+    for (from, to, held) in [
+        ("stage: open\n", "stage: done\n", Some("\u{1f333}")),
+        ("icon: \u{1f333}\n", "icon: \u{1f98a}\n", Some("\u{1f98a}")),
+        ("icon: \u{1f98a}\n", "", None),
+    ] {
+        let base = page_source(&pool, &page).await;
+        save_source(&pool, &mat, &page, &with(&base, from, to), &base)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        assert_eq!(icon(&pool, page.as_str()).await.as_deref(), held, "{to}");
+    }
+}

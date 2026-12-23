@@ -14,7 +14,11 @@ import type React from 'react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { viewQueryBlock, type ViewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
+import {
+  viewQueryBlock,
+  type ViewQueryBlock,
+  type ViewUnfit,
+} from '@/components/AdvancedQuery/view-query-block'
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
@@ -59,14 +63,14 @@ function CopyAsBlockItem({
   const labelId = useId()
   const reasonId = useId()
   // A view that cannot be read says so when pressed, as opening it does.
-  const read = useMemo((): { block: ViewQueryBlock | null } | { error: unknown } => {
+  const read = useMemo((): { block: ViewQueryBlock | ViewUnfit } | { error: unknown } => {
     try {
       return { block: viewQueryBlock(view.spec) }
     } catch (error) {
       return { error }
     }
   }, [view.spec])
-  const fits = 'error' in read || read.block !== null
+  const unfit = 'block' in read && typeof read.block === 'string' ? read.block : null
 
   const handleCopy = async (): Promise<void> => {
     if ('error' in read) {
@@ -74,7 +78,7 @@ function CopyAsBlockItem({
       notifyUnreadable(read.error, t)
       return
     }
-    if (read.block === null) return
+    if (typeof read.block === 'string') return
     onDone()
     const { line, leftOut } = read.block
     try {
@@ -97,16 +101,16 @@ function CopyAsBlockItem({
     <PopoverMenuItem
       className="aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
       aria-labelledby={labelId}
-      aria-disabled={fits ? undefined : true}
-      aria-describedby={fits ? undefined : reasonId}
+      aria-disabled={unfit === null ? undefined : true}
+      aria-describedby={unfit === null ? undefined : reasonId}
       onClick={() => void handleCopy()}
     >
       <Copy aria-hidden="true" />
       <span className="flex flex-col">
         <span id={labelId}>{t('advancedQuery.savedViews.copyAsBlock')}</span>
-        {!fits && (
+        {unfit !== null && (
           <span id={reasonId} className="text-xs">
-            {t('advancedQuery.savedViews.copyUnfit')}
+            {t(`advancedQuery.savedViews.${unfit}`)}
           </span>
         )}
       </span>

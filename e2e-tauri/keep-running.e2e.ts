@@ -117,6 +117,17 @@ function pressInTray(label: string): void {
   )
 }
 
+/** A left click on the icon, as a panel reports it. */
+function clickTrayIcon(): void {
+  dbusSend(
+    trayIcon() ?? '',
+    '/StatusNotifierItem',
+    'org.kde.StatusNotifierItem.Activate',
+    'int32:0',
+    'int32:0',
+  )
+}
+
 function xdotool(...args: string[]): string {
   return execFileSync('xdotool', args, { encoding: 'utf8' }).trim()
 }
@@ -314,7 +325,7 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await openSettingsTab('general')
 
     await closeWindow()
-    pressInTray('Open Agaric')
+    clickTrayIcon()
     await waitForWindow('visible')
     await $(SWITCH).waitForDisplayed({ timeout: ACTION_TIMEOUT })
 

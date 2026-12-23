@@ -575,9 +575,8 @@ describe('WelcomeModal', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // The closeOverlays shortcut (Escape by default) dispatches a
-  // window CustomEvent that WelcomeModal listens for. Verifies the modal
-  // dismisses, marks onboarding done, and stays dismissed on re-render.
+  // An Android icon shortcut and the closeOverlays key dispatch a window
+  // CustomEvent that WelcomeModal listens for.
   describe('closeOverlays event', () => {
     it('dispatching agaric:closeAllOverlays closes the modal', async () => {
       render(<WelcomeModal />)
@@ -592,15 +591,29 @@ describe('WelcomeModal', () => {
       })
     })
 
-    it('dispatching agaric:closeAllOverlays marks onboarding done', async () => {
-      render(<WelcomeModal />)
-
-      expect(localStorage.getItem('agaric-onboarding-done')).toBeNull()
+    it('agaric:closeAllOverlays closes it for now: the next start shows it again (#7665)', async () => {
+      const { unmount } = render(<WelcomeModal />)
       window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
-
       await waitFor(() => {
-        expect(localStorage.getItem('agaric-onboarding-done')).toBe('true')
+        expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
       })
+      unmount()
+
+      render(<WelcomeModal />)
+      expect(screen.getByText('Welcome to Agaric')).toBeInTheDocument()
+    })
+
+    it('Escape closes it for good', async () => {
+      const user = userEvent.setup()
+      const { unmount } = render(<WelcomeModal />)
+      await user.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
+      })
+      unmount()
+
+      render(<WelcomeModal />)
+      expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
     })
 
     it('does not throw when event fires while modal is already closed', () => {

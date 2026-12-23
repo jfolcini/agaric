@@ -7,6 +7,7 @@ import {
   focusBlock,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   navigateToView,
   seedBulkPages,
   settleBackend,
@@ -103,7 +104,13 @@ test('returning to Pages after adding a block shows its new count @pages @editor
   await page.keyboard.press('Enter')
   await page.keyboard.type('One more')
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('block-static').getByText('One more')).toBeVisible()
+  const added = page.getByTestId('sortable-block').filter({ hasText: 'One more' })
+  await expect(added.getByTestId('block-static')).toBeVisible()
+  // The text shows before its write is stored, and the backend settles only what is.
+  const blockId = await added.getAttribute('data-block-id')
+  await expect
+    .poll(async () => (await ipc<{ content: string }>(page, 'get_block', { blockId })).content)
+    .toBe('One more')
   await returnToPages(page)
 
   await expect(blockCount(row)).toHaveText('3')

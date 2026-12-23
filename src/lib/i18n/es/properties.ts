@@ -150,6 +150,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.part.board': 'tablero',
   'advancedQuery.savedViews.copyUnfit':
     'Las palabras de búsqueda y estas condiciones no caben en un mismo bloque',
+  'advancedQuery.savedViews.copyUnfitWords': 'Estas palabras de búsqueda no caben en un bloque',
   'advancedQuery.savedViews.copyFailed': 'No se ha podido copiar la vista',
   'query.operator.eqDesc': 'igual a',
   'query.operator.neqDesc': 'distinto de',

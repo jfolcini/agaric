@@ -69,9 +69,13 @@ describe('extractUlidRefs', () => {
     expect(extractUlidRefs('plain text content')).toHaveLength(0)
   })
 
-  it('extracts the id of a table cell link, whose label pipe is escaped', () => {
-    expect(extractUlidRefs('| [[01ABCDEFGHJKLMNPQRSTUVWXYZ\\|label]] | x |')).toEqual([
-      '01ABCDEFGHJKLMNPQRSTUVWXYZ',
-    ])
+  it.each([
+    ['a labelled link', 'See [[01ABCDEFGHJKLMNPQRSTUVWXYZ|label]]'],
+    [
+      'a table cell link, whose label pipe is escaped',
+      '| [[01ABCDEFGHJKLMNPQRSTUVWXYZ\\|label]] | x |',
+    ],
+  ])('extracts the id of %s', (_name, content) => {
+    expect(extractUlidRefs(content)).toEqual(['01ABCDEFGHJKLMNPQRSTUVWXYZ'])
   })
 })

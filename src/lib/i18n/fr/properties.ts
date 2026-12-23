@@ -153,6 +153,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.part.board': 'kanban',
   'advancedQuery.savedViews.copyUnfit':
     'Les mots recherchés et ces conditions ne tiennent pas dans un seul bloc',
+  'advancedQuery.savedViews.copyUnfitWords': 'Ces mots recherchés ne tiennent pas dans un bloc',
   'advancedQuery.savedViews.copyFailed': 'Impossible de copier la vue',
   'query.operator.eqDesc': 'égal à',
   'query.operator.neqDesc': 'différent de',

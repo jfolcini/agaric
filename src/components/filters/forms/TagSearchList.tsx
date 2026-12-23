@@ -1,13 +1,16 @@
 /**
  * TagSearchList — the inline tag search every filter surface shares: a cmdk
- * input and list over the debounced `listTagsByPrefix` IPC. Callers own the
- * shell around it (a popover, a step flow) and pick which field of the row
- * they store: agenda filters take the name, `FilterPrimitive` surfaces the id.
+ * input and list over the space's tags, which it reads once and searches
+ * itself, as the `#` picker does. Callers own the shell around it (a popover, a
+ * step flow) and pick which field of the row they store: agenda filters take
+ * the name, `FilterPrimitive` surfaces the id.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
+import { matchSorter, rankings } from 'match-sorter'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -18,15 +21,45 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
-import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { unwrap } from '@/lib/app-error'
 import { commands, type TagCacheRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
+import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
+
+/** The tags of the active space; an open reads them again. */
+function useSpaceTags(): { tags: TagCacheRow[]; loading: boolean } {
+  const spaceId = useSpaceStore((s) => s.currentSpaceId)
+  const { data = [], isLoading } = useQuery(
+    {
+      queryKey: ['tagSearch', spaceId],
+      staleTime: 0,
+      enabled: spaceId !== null,
+      queryFn: async (): Promise<TagCacheRow[]> => {
+        try {
+          return unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? '')))
+        } catch (err) {
+          logger.warn('TagSearchList', 'reading the tags failed', { spaceId }, err)
+          throw err
+        }
+      },
+    },
+    queryClient,
+  )
+  return { tags: data, loading: isLoading }
+}
+
+/** The tags whose name holds `typed`, those it starts first. */
+function searchTags(tags: TagCacheRow[], typed: string): TagCacheRow[] {
+  return matchSorter(tags, foldForSearch(typed.trim()), {
+    keys: [(tag) => foldForSearch(tag.name)],
+    threshold: rankings.CONTAINS,
+  })
+}
 
 export function TagSearchList({
   onSelect,
@@ -40,60 +73,21 @@ export function TagSearchList({
 }): React.ReactElement {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const [rows, setRows] = useState<TagCacheRow[]>([])
-  const [loading, setLoading] = useState(true)
-  // Two searches can resolve out of order; only the latest may write.
-  const latestRequest = useRef(0)
-
-  const search = useDebouncedCallback((prefix) => {
-    const request = ++latestRequest.current
-    const isLatest = () => request === latestRequest.current
-    const spaceId = useSpaceStore.getState().currentSpaceId
-    if (spaceId == null) {
-      setRows([])
-      setLoading(false)
-      return
-    }
-    commands
-      .listTagsByPrefix(prefix, PAGINATION_LIMIT, requireActiveScope(spaceId))
-      .then(unwrap)
-      .then((found) => {
-        if (isLatest()) setRows(found)
-      })
-      .catch((err: unknown) => {
-        logger.warn('TagSearchList', 'tag search failed', { prefix }, err)
-        if (isLatest()) setRows([])
-      })
-      .finally(() => {
-        if (isLatest()) setLoading(false)
-      })
-  }, 300)
-
-  useEffect(() => {
-    search.schedule(query.trim())
-  }, [query, search])
-
-  // The rows answer the last search; the typed text can already rule some out.
-  const typedPrefix = foldForSearch(query.trim())
-  const matching = rows.filter((tag) => foldForSearch(tag.name).startsWith(typedPrefix))
+  const { tags, loading } = useSpaceTags()
+  const matching = searchTags(tags, query)
 
   return (
     <Command shouldFilter={false} label={t('search.searchTags')}>
       <CommandInput
         value={query}
-        onValueChange={(value) => {
-          setQuery(value)
-          setLoading(true)
-          // An answer to the older text no longer settles the list.
-          latestRequest.current++
-        }}
+        onValueChange={setQuery}
         placeholder={t('search.searchTags')}
         aria-label={t('search.searchTags')}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list mounts only once the user opened a tag filter, so the search box is where they are about to type
         autoFocus={autoFocus}
       />
       <CommandList aria-busy={loading}>
-        {matching.length === 0 && loading && (
+        {loading && (
           <div className="p-2">
             <Spinner className="mx-auto text-muted-foreground" />
           </div>
@@ -101,7 +95,7 @@ export function TagSearchList({
         {matching.length === 0 && !loading && (
           <CommandEmpty>{t('search.noTagsFound')}</CommandEmpty>
         )}
-        {matching.map((tag) => {
+        {matching.slice(0, PAGINATION_LIMIT).map((tag) => {
           const selected = isSelected?.(tag) ?? false
           return (
             <CommandItem
@@ -119,6 +113,11 @@ export function TagSearchList({
           )
         })}
       </CommandList>
+      {matching.length > PAGINATION_LIMIT && (
+        <output className="border-t px-3 py-2 text-xs text-muted-foreground">
+          {t('search.moreTags')}
+        </output>
+      )}
     </Command>
   )
 }

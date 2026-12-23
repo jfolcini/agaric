@@ -882,6 +882,111 @@ mod tests {
         (pool, tmp)
     }
 
+    /// A new vault's first launch: Personal and Work are made once, and a page
+    /// with no space goes to the first live one, which the doc then holds too.
+    #[tokio::test]
+    async fn a_new_vault_gets_its_spaces_once_and_a_loose_page_the_first_live_one() {
+        let (pool, _tmp) = agaric_store::test_support::test_pool().await;
+        let state = LoroState::new();
+        let mut records = Vec::new();
+        let pages = ["01HZ0000000000000000000PG1", "01HZ0000000000000000000PG2"];
+        for id in pages {
+            sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'page', 'P')")
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        assert!(!has_a_space(&pool).await.unwrap(), "a new vault has none");
+
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        let loose = pages_without_space(&mut tx).await.unwrap();
+        assert_eq!(loose, pages);
+        let placed =
+            migrate_pages_to_default_space(&mut tx, &state, DEV, &loose, &mut records).await;
+        assert_eq!(placed.unwrap(), 0, "no live space to put them in");
+        for launch in 1..=2 {
+            for (id, name) in [(SPACE_WORK_ULID, "Work"), (SPACE_PERSONAL_ULID, "Personal")] {
+                let created = ensure_space_block(&mut tx, DEV, id, name, &mut records)
+                    .await
+                    .unwrap();
+                assert_eq!(created, launch == 1, "{name}, launch {launch}");
+                ensure_is_space_property(&mut tx, &state, DEV, id, &mut records)
+                    .await
+                    .unwrap();
+            }
+        }
+        assert_eq!(records.len(), 4, "a block and its flag, for each space");
+        let placed =
+            migrate_pages_to_default_space(&mut tx, &state, DEV, &loose, &mut records).await;
+        assert_eq!(placed.unwrap(), 2);
+        assert_eq!(pages_without_space(&mut tx).await.unwrap(), [""; 0]);
+        sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+            .bind(SPACE_PERSONAL_ULID)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let next = default_space(&mut tx).await.unwrap();
+        assert_eq!(next.as_deref(), Some(SPACE_WORK_ULID), "Personal deleted");
+        tx.commit().await.unwrap();
+
+        assert!(has_a_space(&pool).await.unwrap());
+        let personal = agaric_store::space::SpaceId::from_trusted(SPACE_PERSONAL_ULID);
+        for id in pages {
+            let space: Option<String> =
+                sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
+                    .bind(id)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(space.as_deref(), Some(SPACE_PERSONAL_ULID), "{id}");
+            let held = state
+                .registry
+                .with_engine(&personal, DEV, |engine| engine.contains_block(id));
+            assert!(held.unwrap(), "Personal's doc holds {id}");
+        }
+    }
+
+    /// An older launch brought a deleted Personal back in SQL only: its doc
+    /// follows, once. Work, live in both, is left alone.
+    #[tokio::test]
+    async fn a_seeded_space_deleted_in_its_doc_only_is_restored_there_once() {
+        let (pool, _tmp) = fresh_pool().await;
+        let state = LoroState::new();
+        let personal = agaric_store::space::SpaceId::from_trusted(SPACE_PERSONAL_ULID);
+        let deleted_in_doc = || {
+            state
+                .registry
+                .with_engine(&personal, DEV, |e| e.read_deleted_at(SPACE_PERSONAL_ULID))
+                .unwrap()
+                .unwrap()
+        };
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        give_seeded_spaces_their_doc(&mut tx, &state, DEV)
+            .await
+            .unwrap();
+        state
+            .registry
+            .with_engine(&personal, DEV, |e| {
+                e.apply_delete_block(SPACE_PERSONAL_ULID, "5")
+            })
+            .unwrap()
+            .expect("the doc holds Personal's block");
+        assert_eq!(deleted_in_doc().as_deref(), Some("5"));
+
+        let mut records = Vec::new();
+        for _launch in 1..=2 {
+            restore_seeded_spaces_deleted_in_their_doc_only(&mut tx, &state, DEV, &mut records)
+                .await
+                .unwrap();
+            assert_eq!(deleted_in_doc(), None, "live in the doc again");
+        }
+        tx.commit().await.unwrap();
+
+        let restored: Vec<_> = records.iter().map(|r| r.block_id.as_deref()).collect();
+        assert_eq!(restored, [Some(SPACE_PERSONAL_ULID)]);
+    }
+
     #[tokio::test]
     async fn orphan_tag_assigned_to_personal_when_no_references() {
         let (pool, _tmp) = fresh_pool().await;

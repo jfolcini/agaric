@@ -265,9 +265,10 @@ export const WORST_TITLE =
 
 /** What a layout breaks on: long words, many tags, wide tables, long lists. */
 export async function seedWorstCase(page: Page): Promise<void> {
-  const { at, tag, block, blocks, pageOf, task } = writer(page)
+  const { at, tag, block, blocks, pageOf, prop, task } = writer(page)
   await at('2026-11-22T09:00:00Z')
   const worst = await pageOf(WORST_TITLE)
+  await prop(worst, 'icon', '🗄️')
   const many: string[] = [TAG_WORK, TAG_PERSONAL]
   for (let i = 1; i <= 38; i++) many.push(await tag(`archive/batch-${i}`))
   for (const tagId of many) await ipc(page, 'add_tag', { blockId: worst, tagId })

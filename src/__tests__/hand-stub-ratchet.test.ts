@@ -216,15 +216,18 @@ const testSources = (): Array<[string, string]> => {
   const files = walkFiles('src', (name) => /\.test\.tsx?$/.test(name))
   // Fail closed: a walk that found nothing would pass both ratchets vacuously.
   expect(files.length, 'the walk over src/ found no test files').toBeGreaterThan(0)
-  return files.map((f) => [f, stripComments(readFileSync(f, 'utf8'))])
+  return files
+    .map((f): [string, string] => [f, readFileSync(f, 'utf8')])
+    .filter(([, source]) => source.includes('vi.mocked(invoke)'))
+    .map(([f, source]) => [f, stripComments(source)])
 }
 
 describe('#4668 hand-stubbed invoke ratchet', () => {
+  const sources = testSources()
+
   it('the set of files handing invoke a literal only shrinks', () => {
     const live = new Set(
-      testSources()
-        .filter(([, source]) => callsInvokeMock(source, STUB_CALL))
-        .map(([f]) => f),
+      sources.filter(([, source]) => callsInvokeMock(source, STUB_CALL)).map(([f]) => f),
     )
     const baseline = new Set(DELIBERATE_EXCEPTIONS)
 
@@ -249,9 +252,7 @@ describe('#4668 hand-stubbed invoke ratchet', () => {
 
   it('the set of files routing invoke by hand only shrinks (#7458)', () => {
     const live = new Set(
-      testSources()
-        .filter(([, source]) => callsInvokeMock(source, ROUTER_CALL))
-        .map(([f]) => f),
+      sources.filter(([, source]) => callsInvokeMock(source, ROUTER_CALL)).map(([f]) => f),
     )
     // Fail closed: a detector that matches nothing reports every entry stale,
     // but an empty backlog would then pass. Retire this case with the backlog.
