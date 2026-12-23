@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { ResultCard } from '@/components/common/ResultCard'
 import { FiltersSheet } from '@/components/filters/FiltersSheet'
 import { SearchHelpDialog } from '@/components/help/SearchHelpDialog'
@@ -765,6 +766,7 @@ export function SearchPanel(): React.ReactElement {
                     // pointer before the click.
                     onMouseDown={(e) => e.preventDefault()}
                   >
+                    <PageIcon pageId={page.id} />
                     {displayPageTitle(page.title)}
                   </button>
                 </NewTabTarget>

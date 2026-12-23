@@ -108,14 +108,14 @@ function CountDots({
 }
 
 function TaskLine({ placed, text, late }: MonthTask): React.ReactElement {
-  const { setNodeRef, onPointerDown, isLifted } = useTaskDragSource(placed)
+  const { setNodeRef, pickUp, isLifted } = useTaskDragSource(placed)
   return (
     <div
       ref={setNodeRef}
       data-lifted={isLifted || undefined}
       // On its parts: a dimmed day sets the opacity of the line itself.
       className="flex items-center gap-1 px-1 text-xs data-lifted:*:opacity-50"
-      onPointerDown={onPointerDown}
+      {...pickUp}
     >
       <span className="shrink-0" aria-hidden="true">
         <TaskCheckbox state={placed.task.todo_state} />

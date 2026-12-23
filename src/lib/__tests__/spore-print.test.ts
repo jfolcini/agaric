@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { describe, expect, it } from 'vitest'
 
 import { type DayPicture, drawSporePrint } from '@/lib/spore-print'
@@ -33,6 +35,16 @@ function calls(picture: Partial<DayPicture>): string[] {
 const colorOf = (log: string[]) => /oklch\([^)]*\)/.exec(log.at(-2) ?? '')?.[0]
 
 describe('drawSporePrint', () => {
+  // A past day keeps the picture it had: a change here gives every day in the journal another one.
+  it('draws the picture a day has always had', () => {
+    const shape = calls({ radius: 40 })
+      .join('\n')
+      .replace(/-?\d+\.\d+(?:e-?\d+)?/g, (n) => Number(n).toFixed(6))
+    expect(createHash('sha256').update(shape).digest('hex')).toBe(
+      'e38572898a4cc2f0abf1c85044d3bf81607b43c65265d256ebf652719be74eae',
+    )
+  })
+
   it('draws one date the same every time, and the next day another', () => {
     const wednesday = calls({})
     expect(wednesday.length).toBeGreaterThan(10_000)

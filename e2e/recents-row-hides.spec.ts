@@ -95,7 +95,8 @@ function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: bo
   return text.evaluate(async (el) => {
     const scroller = document.getElementById('main-content')
     const pane = scroller?.parentElement
-    const over = document.querySelector('[data-testid="view-header-outlet"]')
+    const header = document.querySelector('[data-testid="view-header-outlet"]')
+    const over = scroller?.contains(header) ? document.querySelector('[data-recents]') : header
     if (!scroller || !pane || !over) throw new Error('no scroller')
     const places = new Set<number>()
     let gap = 0
@@ -120,11 +121,16 @@ function textTop(page: Page): Promise<number> {
   })
 }
 
-/** What stands above the text: the room between it and the view's header, and the bar over that. */
+/**
+ * What stands above the text: the room between the top bar and the view's header, and between
+ * that and the text. A page's header is part of its text.
+ */
 async function above(page: Page): Promise<{ overHeader: number; overText: number }> {
   const header = await page.getByTestId('view-header-outlet').boundingBox()
   const over = await bar(page).boundingBox()
   if (!header || !over) throw new Error('no header')
+  if ((await main(page).getByTestId('view-header-outlet').count()) > 0)
+    return { overHeader: (await textTop(page)) - Math.round(over.y + over.height), overText: 0 }
   return {
     overHeader: Math.round(header.y - over.y - over.height),
     overText: (await textTop(page)) - Math.round(header.y + header.height),
@@ -266,10 +272,11 @@ test('hidden, it is not a stop for Tab; with the keyboard on it, it stays @pages
 
   await page.keyboard.press('Shift+Tab')
   await expect(row(page)).toBeHidden()
+  await runAxe(page)
+  // Past the row, to the page's title, which comes back on the screen for it.
   await page.keyboard.press('Tab')
   await expect(chip(page)).not.toBeFocused()
-  await expect(row(page)).toBeHidden()
-  await runAxe(page)
+  await expect(page.locator('#main-content :focus')).toBeInViewport()
 })
 
 test('it keeps away from the formatting bar until the top is reached @pages @editor', async ({

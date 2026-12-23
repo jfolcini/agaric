@@ -597,6 +597,12 @@ export function PaletteBody({
         onClose()
         return
       }
+      // Never away from a block being edited: a link into it was asked for.
+      if (reopenHeldCaret !== null) {
+        notify.error(t('palette.linkNotInserted', { title: pageTitle }))
+        onClose()
+        return
+      }
       // Cold-open `[[page]]` (no editor focus when Cmd+K fired): fall through
       // to plain page navigation so the selection still does something, as
       // `useCommandPaletteStore` documents.

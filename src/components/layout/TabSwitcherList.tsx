@@ -11,6 +11,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import {
   Command,
   CommandEmpty,
@@ -46,7 +47,8 @@ export function TabSwitcherList({
     const matches = title.toLowerCase().includes(needle) || fullPath.toLowerCase().includes(needle)
     // A tab shows only its leaf, so the switcher names the parents too.
     const parentPath = getPageDisplayName(fullPath, 'leaf-with-breadcrumb').breadcrumb
-    return matches ? [{ tab, index, title, parentPath }] : []
+    const pageId = tab.pageStack.at(-1)?.pageId
+    return matches ? [{ tab, index, title, parentPath, pageId }] : []
   })
 
   return (
@@ -66,7 +68,7 @@ export function TabSwitcherList({
       />
       <CommandList>
         <CommandEmpty>{t('tabs.switcherNoMatch')}</CommandEmpty>
-        {rows.map(({ tab, index, title, parentPath }) => (
+        {rows.map(({ tab, index, title, parentPath, pageId }) => (
           <CommandItem
             key={tab.id}
             value={tab.id}
@@ -81,6 +83,7 @@ export function TabSwitcherList({
                 </>
               ) : null}
             </span>
+            {pageId && <PageIcon pageId={pageId} />}
             <span className="flex min-w-0 flex-1 flex-col">
               <TruncatedText>{title}</TruncatedText>
               {parentPath !== undefined && (

@@ -5,11 +5,12 @@
  * fail after it; each action still reports its own failure.
  */
 
+import { AlertCircle } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ALERT_ICONS, alertVariants } from '@/components/ui/alert'
+import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { STORAGE_FAILURE_EVENT, type StorageFailureKind } from '@/lib/app-error'
 import { cn } from '@/lib/utils'
@@ -34,7 +35,6 @@ export function StorageFailureBanner(): React.ReactElement | null {
   }, [])
 
   if (kinds.length === 0) return null
-  const Icon = ALERT_ICONS.error
   return (
     <div
       role="alert"
@@ -43,7 +43,7 @@ export function StorageFailureBanner(): React.ReactElement | null {
     >
       {kinds.map((kind) => (
         <div key={kind} className="flex items-center gap-2 py-2">
-          <Icon className="size-4 shrink-0" aria-hidden="true" />
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1">{t(MESSAGE_KEY[kind])}</p>
           <Button
             variant="alert"

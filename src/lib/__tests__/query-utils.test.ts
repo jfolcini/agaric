@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
+import { OPERATOR_SYMBOLS, parseQueryExpression, takesBuiltQuery } from '@/lib/query-utils'
 
 describe('parseQueryExpression', () => {
   it('parses tag query', () => {
@@ -264,6 +264,20 @@ describe('parseQueryExpression', () => {
       tagFilters: [],
     })
     expect(`property:${result.params['property']}`).toBe('property:key=')
+  })
+})
+
+describe('takesBuiltQuery', () => {
+  it.each([
+    ['', true],
+    ['  ', true],
+    ['{{query tag:book}}', true],
+    [' {{query tag:book}} ', true],
+    ['Read this', false],
+    ['See {{query tag:book}}', false],
+    ['{{query tag:book}} and more', false],
+  ])('%j: %s', (text, takes) => {
+    expect(takesBuiltQuery(text)).toBe(takes)
   })
 })
 

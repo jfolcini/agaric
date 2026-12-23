@@ -1415,6 +1415,51 @@ async fn replay_inbox_row_drops_forked_slot_792() {
     }
 }
 
+/// The batch the boot walk replays drops the same two slots, a forked one and
+/// one whose base this doc lacks, and counts them: each is off the inbox.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_replayed_batch_counts_the_slots_its_gate_drops() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let mut before_reset = LoroEngine::with_peer_id("device-F").expect("before the reset");
+    for (at, id) in [BLOCK_C, BLOCK_E].into_iter().enumerate() {
+        before_reset
+            .apply_create_block(
+                id,
+                "content",
+                "before the reset",
+                None,
+                at.try_into().unwrap(),
+            )
+            .expect("create");
+    }
+    let registry = LoroEngineRegistry::new();
+    registry
+        .for_space(&space, "device-F")
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block(BLOCK_D, "content", "after the reset", None, 0)
+        .expect("create");
+
+    let mut slots = Vec::new();
+    for bytes in [
+        before_reset.export_snapshot().expect("export"),
+        orphaned_child_blob_pair_3213().1,
+    ] {
+        slots.push(InboxSlot {
+            id: seed_slot(&pool, space.as_str(), &bytes).await,
+            bytes,
+            tombstone_purged: Vec::new(),
+        });
+    }
+    let outcome = replay_inbox_batch(&pool, &registry, "device-F", space.as_str(), slots)
+        .await
+        .expect("replay");
+
+    assert_eq!(outcome.replayed, 2);
+    assert_eq!(inbox_count_3213(&pool).await, 0);
+}
+
 // -----------------------------------------------------------------
 // `from_vv` reachability check + snapshot-fallback
 // -----------------------------------------------------------------
@@ -7653,6 +7698,220 @@ async fn apply_remote_keeps_a_ref_to_a_block_the_same_import_brings_6232() {
     );
 }
 
+/// Send all `from` holds of `space` to the device `pool` and `to` belong to.
+async fn send_space(
+    pool: &SqlitePool,
+    from: &LoroEngineRegistry,
+    to: &LoroEngineRegistry,
+    space: &SpaceId,
+) {
+    let bytes = from
+        .for_space(space, "device-A")
+        .expect("for_space A")
+        .engine_mut()
+        .export_snapshot()
+        .expect("export");
+    let msg = LoroSyncMessage::Snapshot {
+        protocol_version: LORO_SYNC_PROTOCOL_VERSION,
+        space_id: space.clone(),
+        bytes,
+    };
+    apply_remote(pool, to, "device-B", msg)
+        .await
+        .expect("apply_remote");
+}
+
+/// A vault that knows two spaces, whose docs arrive one after the other.
+async fn two_space_pool() -> (SqlitePool, TempDir, [SpaceId; 2]) {
+    let (pool, dir) = fresh_pool().await;
+    let spaces = [SPACE_A, "01HZ00000000000000000000S2"].map(SpaceId::from_trusted);
+    for sql in [
+        "INSERT INTO blocks (id, block_type, content, page_id) \
+         VALUES (?1, 'page', 'A', ?1), (?2, 'page', 'B', ?2)",
+        "INSERT INTO spaces (id) VALUES (?1), (?2)",
+    ] {
+        sqlx::query(sql)
+            .bind(spaces[0].as_str())
+            .bind(spaces[1].as_str())
+            .execute(&pool)
+            .await
+            .expect("register the spaces");
+    }
+    (pool, dir, spaces)
+}
+
+/// A block tagged with, and naming in a ref, a tag of another space, whose doc
+/// arrives second. The first import has no row for either to point at; the
+/// second brings the tag, and both appear.
+#[tokio::test]
+async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
+    let (pool, _dir, [first, second]) = two_space_pool().await;
+    let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+    {
+        let mut guard = a.for_space(&first, "device-A").expect("first");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_A, "content", "tagged", None, 0)
+            .expect("create");
+        engine.apply_add_tag(BLOCK_A, BLOCK_B).expect("tag");
+        let ref_def = agaric_store::op::PropertyDefState {
+            value_type: "ref".into(),
+            options: None,
+            multiple: false,
+            description: None,
+        };
+        engine
+            .apply_set_property_def("link", Some(&ref_def))
+            .expect("declare link as a ref");
+        engine
+            .apply_set_property(BLOCK_A, "link", Some(BLOCK_B))
+            .expect("ref");
+    }
+    a.for_space(&second, "device-A")
+        .expect("second")
+        .engine_mut()
+        .apply_create_block(BLOCK_B, "tag", "urgent", None, 0)
+        .expect("create");
+    let edges = async || {
+        sqlx::query_as::<_, (i64, i64)>(
+            "SELECT (SELECT COUNT(*) FROM block_tags WHERE tag_id = ?1), \
+                    (SELECT COUNT(*) FROM block_properties WHERE value_ref = ?1)",
+        )
+        .bind(BLOCK_B)
+        .fetch_one(&pool)
+        .await
+        .expect("edges")
+    };
+
+    send_space(&pool, &a, &b, &first).await;
+    assert_eq!(edges().await, (0, 0), "no row to point at yet");
+    send_space(&pool, &a, &b, &second).await;
+    assert_eq!(edges().await, (1, 1));
+}
+
+/// A page moved to another space loses its tag there. Its new doc arrives
+/// before the old one's purge, so for a while two docs hold the page and one of
+/// them has the tag. A new line on the page is no reason to read that one.
+#[tokio::test]
+async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
+    let (pool, _dir, [first, second]) = two_space_pool().await;
+    let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+    let tags = async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM block_tags WHERE block_id = ?")
+            .bind(BLOCK_A)
+            .fetch_one(&pool)
+            .await
+            .expect("tags")
+    };
+    {
+        let mut guard = a.for_space(&first, "device-A").expect("first");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_B, "tag", "urgent", None, 0)
+            .expect("create the tag");
+        engine
+            .apply_create_block(BLOCK_A, "page", "Plan", None, 1)
+            .expect("create the page");
+        engine.apply_add_tag(BLOCK_A, BLOCK_B).expect("tag it");
+    }
+    send_space(&pool, &a, &b, &first).await;
+    assert_eq!(tags().await, 1);
+
+    {
+        let mut guard = a.for_space(&second, "device-A").expect("second");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_A, "page", "Plan", None, 0)
+            .expect("the page, moved and untagged");
+        engine
+            .apply_create_block(BLOCK_C, "content", "a new line", Some(BLOCK_A), 0)
+            .expect("create a line");
+    }
+    a.for_space(&first, "device-A")
+        .expect("first")
+        .engine_mut()
+        .apply_purge_block(BLOCK_A)
+        .expect("the old doc loses the page");
+
+    send_space(&pool, &a, &b, &second).await;
+    assert_eq!(tags().await, 0);
+    send_space(&pool, &a, &b, &first).await;
+    assert_eq!(tags().await, 0);
+}
+
+/// A space's own block registers the space, in the doc it shares with the
+/// space's pages. A page projected ahead of it would land in no space.
+#[tokio::test]
+async fn a_new_spaces_pages_land_in_it_whatever_the_docs_order() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+    {
+        let mut guard = a.for_space(&space, "device-A").expect("for_space");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_A, "page", "Plan", None, 0)
+            .expect("create the page");
+        engine
+            .apply_create_block(SPACE_A, "page", "Work", None, 1)
+            .expect("create the space's block");
+        engine
+            .apply_set_property(SPACE_A, "is_space", Some("true"))
+            .expect("flag it");
+    }
+
+    send_space(&pool, &a, &b, &space).await;
+
+    let space_of_page: Option<String> =
+        sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
+            .bind(BLOCK_A)
+            .fetch_one(&pool)
+            .await
+            .expect("the page's row");
+    assert_eq!(space_of_page.as_deref(), Some(SPACE_A));
+}
+
+/// No op log holds the ops that keep a block from a peer's purge. While they
+/// are not saved, the import fails and its slot stays for the next boot.
+#[tokio::test]
+async fn an_import_that_cannot_save_what_it_kept_keeps_its_slot() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+    engine_create(&a, &space, BLOCK_A, None);
+    push_space_a(&pool, &a, &b).await;
+    let from_vv = engine_vv(&b, &space);
+    engine_create(&b, &space, BLOCK_B, Some(BLOCK_A));
+    sql_insert_block(&pool, BLOCK_B, Some(BLOCK_A), None).await;
+    let bytes = {
+        let mut guard = a.for_space(&space, "device-A").expect("for_space");
+        let engine = guard.engine_mut();
+        engine.apply_purge_block(BLOCK_A).expect("purge");
+        engine.export_update_since(&from_vv).expect("export")
+    };
+    sqlx::query(
+        "CREATE TRIGGER refuse_snapshots BEFORE INSERT ON loro_doc_state \
+         BEGIN SELECT RAISE(ABORT, 'no snapshot today'); END",
+    )
+    .execute(&pool)
+    .await
+    .expect("install the trigger");
+
+    let outcome = apply_remote(
+        &pool,
+        &b,
+        "device-B",
+        update_msg_3213(&space, from_vv, bytes),
+    )
+    .await;
+
+    assert!(
+        matches!(&outcome, Err(AppError::Snapshot(why)) if why.contains("kept from a purge")),
+        "got {outcome:?}"
+    );
+    assert_eq!(inbox_count_3213(&pool).await, 1);
+}
+
 // ======================================================================
 // Each engine write a sync session makes saves its delta: the
 // `loro_doc_delta` oracle rebuilds the engine from its saved rows.
@@ -8316,9 +8575,12 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
         .expect("A trashes the parent");
     let (bytes, slot) = pending_update(&pool, &registry_a, &registry_b, &space).await;
 
-    // Polled first, the import takes the write lock for its projection. The
-    // restore then queues behind it and is handed the lock at the commit,
-    // ahead of the fan-out the import asks for next.
+    // Both queue behind a held write lock, the import first. Its projection
+    // takes the lock, and the restore is handed it at the commit, ahead of the
+    // fan-out the import asks for next.
+    let held = agaric_store::db::begin_immediate_logged(&pool, "test_hold")
+        .await
+        .expect("hold the write lock");
     let import = import_on_b(&pool, &registry_b, &space, &bytes, slot);
     let restore = async {
         let mut local = agaric_store::db::begin_immediate_logged(&pool, "test_local_restore")
@@ -8344,6 +8606,10 @@ async fn the_tombstone_fan_out_skips_a_block_restored_since_its_projection_commi
             .expect("and its cohort in SQL");
         local.commit().await.expect("commit the local restore");
     };
+    tokio::pin!(import, restore);
+    assert!((&mut import).now_or_never().is_none());
+    assert!((&mut restore).now_or_never().is_none());
+    drop(held);
     tokio::join!(import, restore);
 
     assert_eq!(
@@ -8575,4 +8841,65 @@ async fn a_pull_that_owes_no_tag_refresh_leaves_an_owed_one_owed() {
         "precondition: the pull projected"
     );
     assert_eq!(tag_rebuilds_owed(&pool).await, 1);
+}
+
+/// A vault the previous release wrote: each device's saved snapshot carries
+/// the engine format before this one. Two devices on this build open it and
+/// sync.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_devices_open_and_sync_a_vault_of_the_previous_engine_format() {
+    use agaric_engine::loro::engine::ENGINE_FORMAT_VERSION;
+    let current = i64::from(ENGINE_FORMAT_VERSION);
+    let space = SpaceId::from_trusted(SPACE_A);
+    let mut devices = Vec::new();
+    for (device, own_block) in [("device-A", BLOCK_A), ("device-B", BLOCK_B)] {
+        let (pool, dir) = fresh_pool().await;
+        let mut engine = LoroEngine::with_peer_id(device).expect("engine");
+        engine
+            .apply_create_block(own_block, "content", device, None, 0)
+            .expect("create");
+        sqlx::query(
+            "INSERT INTO loro_doc_state \
+             (space_id, snapshot, updated_at, op_count, applied_through_seq) \
+             VALUES (?, ?, 0, 0, 0)",
+        )
+        .bind(SPACE_A)
+        .bind(
+            engine
+                .export_snapshot_as_format(current - 1)
+                .expect("export"),
+        )
+        .execute(&pool)
+        .await
+        .expect("seed the snapshot");
+        let registry = LoroEngineRegistry::new();
+        agaric_engine::loro::snapshot::rehydrate_registry(&pool, &registry, device)
+            .await
+            .expect("this build opens a vault of the previous format");
+        devices.push((pool, registry, device, dir));
+    }
+
+    for (from, to) in [(0, 1), (1, 0)] {
+        let vv = devices[to].1.loro_vv(&space);
+        let (pool, registry, device, _) = &devices[from];
+        let msg = prepare_outgoing_for_pool(pool, registry, &space, device, vv.as_deref())
+            .await
+            .expect("prepare")
+            .expect("a consistent space exports");
+        let (pool, registry, device, _) = &devices[to];
+        apply_remote(pool, registry, device, msg)
+            .await
+            .expect("apply");
+    }
+
+    for (_, registry, device, _) in &devices {
+        for (id, text) in [(BLOCK_A, "device-A"), (BLOCK_B, "device-B")] {
+            let held = registry
+                .with_engine(&space, device, |engine| engine.read_block(id))
+                .expect("engine")
+                .expect("read")
+                .map(|block| block.content);
+            assert_eq!(held.as_deref(), Some(text), "{device} holds {id}");
+        }
+    }
 }

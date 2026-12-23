@@ -150,6 +150,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.part.board': 'Board',
   'advancedQuery.savedViews.copyUnfit':
     'Suchwörter und diese Bedingungen passen nicht in einen Block',
+  'advancedQuery.savedViews.copyUnfitWords': 'Diese Suchwörter passen nicht in einen Block',
   'advancedQuery.savedViews.copyFailed': 'Die Ansicht konnte nicht kopiert werden',
   'query.operator.eqDesc': 'gleich',
   'query.operator.neqDesc': 'ungleich',

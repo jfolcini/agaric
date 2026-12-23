@@ -287,6 +287,7 @@ export const references: Record<string, string> = {
   'search.searchTags': 'Pesquisar etiquetas...',
   'search.searchPages': 'Pesquisar páginas...',
   'search.noTagsFound': 'Nenhuma etiqueta encontrada',
+  'search.moreTags': 'Há mais etiquetas. Digite mais do nome para encontrá-las.',
   'search.filterHelper.matchMode': 'Modo de correspondência',
   'search.filterHelper.include': 'Incluir',
   'search.filterHelper.exclude': 'Excluir',
@@ -424,6 +425,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'no título',
   'palette.linkModeBadge': 'Vinculando a uma página — Enter insere',
   'palette.noPageMatch': 'Nenhuma página chamada “{{query}}”. Digite mais para refinar.',
+  'palette.linkNotInserted':
+    'O link para “{{title}}” não foi inserido: o bloco de destino não existe mais.',
   'palette.escalateLabel': 'Pesquisar em todas as páginas com os modos de pesquisa',
   'palette.groupMatchesLabel': 'Ocorrências em {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} a mais nesta página',

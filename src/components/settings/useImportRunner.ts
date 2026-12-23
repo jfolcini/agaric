@@ -630,5 +630,4 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
 /** Forget the import and every question. */
 export function __resetImportRunnerForTests(): void {
   current = IDLE
-  cancelRequested = false
 }

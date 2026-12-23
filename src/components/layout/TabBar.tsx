@@ -35,6 +35,7 @@ import type React from 'react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { reorderAccessibility, useReorderSensors } from '@/components/layout/reorder-dnd'
 import type { TabSwitcherListProps } from '@/components/layout/TabSwitcherList'
 import { IconButton } from '@/components/ui/icon-button'
@@ -112,6 +113,7 @@ function TabSwitcher({ onActivate, ...listProps }: TabSwitcherListProps): React.
 
 interface SortableTabProps {
   id: string
+  pageId: string | undefined
   isActive: boolean
   state: 'inactive' | 'editing' | 'elsewhere'
   fullPath: string
@@ -128,6 +130,7 @@ interface SortableTabProps {
  */
 function SortableTab({
   id,
+  pageId,
   isActive,
   state,
   fullPath,
@@ -173,6 +176,7 @@ function SortableTab({
         if (!isDragging && !e.defaultPrevented) onKeyDown(e)
       }}
     >
+      {pageId && <PageIcon pageId={pageId} />}
       <TruncatedText text={fullPath}>{label}</TruncatedText>
       <span
         data-tab-close=""
@@ -330,6 +334,7 @@ export function TabBar(): React.ReactElement | null {
                   <SortableTab
                     key={tab.id}
                     id={tab.id}
+                    pageId={tab.pageStack.at(-1)?.pageId}
                     isActive={i === activeTabIndex}
                     state={tabState(i)}
                     fullPath={fullPath}

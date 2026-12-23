@@ -4802,6 +4802,78 @@ async fn daemon_branch_b_local_change_triggers_sync_attempt() {
     mat.shutdown();
 }
 
+/// A press on a paired peer the daemon has no address for is dialled by nobody,
+/// so nothing reported on its channel and it waited out the frontend's minute
+/// (#7629). It is told `not_found` once it has waited as long as a dial takes; a
+/// peer with an address is dialled, and told what that dial found.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_sync_with_a_peer_that_has_no_address_is_answered_not_found() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let scheduler = Arc::new(SyncScheduler::new().with_connect_timeout(UNANSWERED_DIAL_BUDGET));
+    let base = Arc::new(RecordingEventSink::new());
+    let base_dyn: Arc<dyn SyncEventSink> = base.clone();
+    peer_refs::upsert_peer_ref(&pool, "NOWHERE").await.unwrap();
+    seed_unreachable_peer(&pool, "SILENT", true).await;
+    let daemon = SyncDaemon::start(
+        pool.clone(),
+        "PRESSED_DEV".into(),
+        std::sync::Arc::new(mat.clone()),
+        scheduler.clone(),
+        SecretKey::generate(),
+        base_dyn,
+        Arc::new(AtomicBool::new(false)),
+    )
+    .await
+    .unwrap();
+
+    let press = |peer_id: &str| {
+        let channel = Arc::new(RecordingEventSink::new());
+        let channel_sink: Arc<dyn SyncEventSink> = channel.clone();
+        scheduler.register_channel(peer_id, Box::new(move |_base| channel_sink));
+        channel
+    };
+    let nowhere = press("NOWHERE");
+    let silent = press("SILENT");
+    scheduler.notify_change();
+    let states = |channel: &RecordingEventSink| -> Vec<String> {
+        channel
+            .events()
+            .into_iter()
+            .map(|event| match event {
+                SyncEvent::Progress { state, .. } => state,
+                SyncEvent::Error { .. } => "error".to_owned(),
+                other => panic!("unexpected {other:?}"),
+            })
+            .collect()
+    };
+    wait_for(
+        || !nowhere.events().is_empty() && states(&silent).contains(&"error".to_owned()),
+        BRANCH_DISPATCH_DEADLINE,
+        "both presses answered",
+    )
+    .await;
+
+    assert_eq!(states(&nowhere), vec!["not_found"]);
+    assert_eq!(states(&silent), vec!["connecting", "error"]);
+    assert!(
+        !base
+            .events()
+            .iter()
+            .any(|event| matches!(event, SyncEvent::Progress { .. } | SyncEvent::Error { .. })),
+        "the answers are the presses' alone, got {:?}",
+        base.events()
+    );
+    assert_eq!(
+        scheduler.failure_count("NOWHERE"),
+        0,
+        "nothing was dialled, so nothing failed"
+    );
+
+    daemon.shutdown();
+    mat.shutdown();
+}
+
 /// Smoke test: Branch B must dispatch ALL paired peers, not just
 /// the first one. Before peers were dispatched concurrently the loop was
 /// `for peer_ref in &refs { ... .await; }`, so a hypothetical regression that dropped peers 2+ from
@@ -15708,6 +15780,8 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
 mod endpoint_follows_network;
 
 mod rewound_device_6524;
+
+mod refused_file_7570;
 
 mod relayed_first_pair_7414;
 

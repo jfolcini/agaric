@@ -201,17 +201,15 @@ export function WelcomeModal() {
     [handleDismiss],
   )
 
-  // Close the modal when the global "close all overlays" shortcut
-  // fires. Treat this as a dismissal (same as clicking outside the Radix
-  // Dialog) so the onboarding flag is set and the modal does not re-open
-  // on the next launch.
+  // Close for now, and come back at the next start: an Android shortcut behind
+  // the app's icon asks for this, and its user has not answered the welcome. So
+  // does the `closeOverlays` key, but Escape, its default, reaches the dialog
+  // first and dismisses it for good.
   useEffect(() => {
-    function handleClose() {
-      handleDismiss()
-    }
-    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, handleClose)
-    return () => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, handleClose)
-  }, [handleDismiss])
+    const closeForNow = () => setOpen(false)
+    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeForNow)
+    return () => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeForNow)
+  }, [])
 
   // Retry indirection: the failure toast's action has to re-run the very
   // callback that produced it, so it reads the latest one out of a ref
@@ -316,7 +314,9 @@ export function WelcomeModal() {
           // An editor that opened behind the welcome was refused the focus, so it is
           // still open and the store already names its block.
           document
-            .querySelector<HTMLElement>('[data-testid="block-editor"] [contenteditable="true"]')
+            .querySelector<HTMLElement>(
+              `[data-testid="block-editor"][data-block-id="${blockId}"] [contenteditable="true"]`,
+            )
             ?.focus()
         }}
       >

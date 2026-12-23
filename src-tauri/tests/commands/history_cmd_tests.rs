@@ -933,9 +933,10 @@ async fn undo_page_group_takes_nothing_older_than_since() {
 
 /// Negative `window_ms` is rejected with a `Validation` error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn find_undo_group_rejects_negative_window_ms() {
+async fn undo_page_group_rejects_negative_window_ms() {
     let (pool, _dir) = test_pool().await;
-    let result = find_undo_group_inner(&pool, "any-page", 0, -1).await;
+    let mat = Materializer::new(pool.clone());
+    let result = undo_page_group_inner(&pool, DEV, &mat, "any-page".into(), 0, -1).await;
     assert!(
         matches!(result, Err(AppError::Validation { message: ref m, .. }) if m.contains("window_ms")),
         "expected Validation error for negative window_ms, got: {result:?}"

@@ -175,6 +175,10 @@ pub struct SyncOrchestrator {
     /// When set, the orchestrator validates that the remote device_id
     /// received in HeadExchange matches this expected peer identity.
     expected_remote_id: Option<String>,
+    /// The peer's offers this device refused, carried for the file phase that
+    /// follows this machine. Empty until [`Self::with_refused_offers`] hands in
+    /// the record the daemon keeps across sessions.
+    refused_offers: Arc<crate::sync_files::RefusedOffers>,
     /// The handshake-authenticated endpoint id of a peer whose device
     /// id this session could only take from its **advertised heads** — i.e. a
     /// responder session admitted on the pairing passphrase proof, where the daemon
@@ -276,6 +280,7 @@ impl SyncOrchestrator {
             pending_loro_messages: VecDeque::new(),
             remote_device_id: None,
             expected_remote_id: None,
+            refused_offers: Arc::default(),
             unverified_claim_endpoint_id: None,
             preexisting_peer_ids: std::collections::BTreeSet::new(),
             peer_paired_at_start: false,
@@ -361,6 +366,13 @@ impl SyncOrchestrator {
         self.session.remote_device_id = peer_id.clone();
         self.remote_device_id = Some(peer_id.clone());
         self.expected_remote_id = Some(peer_id);
+        self
+    }
+
+    /// Hand in the record of this peer's refused offers that outlives the
+    /// session, so its file phase does not ask for them again.
+    pub fn with_refused_offers(mut self, refused: Arc<crate::sync_files::RefusedOffers>) -> Self {
+        self.refused_offers = refused;
         self
     }
 
@@ -2171,6 +2183,11 @@ impl SyncOrchestrator {
     /// harness without `with_expected_remote_id`).
     pub fn expected_remote_id(&self) -> Option<&str> {
         self.expected_remote_id.as_deref()
+    }
+
+    /// The peer's refused offers, for the file phase.
+    pub fn refused_offers(&self) -> &crate::sync_files::RefusedOffers {
+        &self.refused_offers
     }
 
     /// Whether this session was marked [`Self::with_paired_peer`].

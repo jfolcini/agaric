@@ -609,13 +609,13 @@ export const editor: Record<string, string> = {
   'imageAlign.right': 'Align right',
   'imageAlign.saveFailed': 'Could not save image alignment',
 
-  // Translators: emoji picker dialog, opened by the /emoji command and from a page title or tag
+  // Translators: emoji picker dialog, opened by the /emoji command, for a page's icon and from a tag
   // name. title is its heading; dialogDescription is screen-reader only; …Row, grid and
   // categories are aria-labels; frequentlyUsed is the heading over the most-used emoji;
   // loadFailed shows with a retry button.
   // Emoji picker dialog (browse grid)
   'emojiPicker.title': 'Insert emoji',
-  'emojiPicker.dialogDescription': 'Search and pick an emoji to insert.',
+  'emojiPicker.dialogDescription': 'Search and pick an emoji.',
   // Translators: placeholder and aria-label of the search field.
   'emojiPicker.search': 'Search emoji',
   'emojiPicker.grid': 'Emoji',

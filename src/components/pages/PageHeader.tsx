@@ -11,9 +11,13 @@ import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
-import { EmojiPickerDialog } from '@/components/EmojiPicker'
+import {
+  PageActions,
+  PageActionsRoom,
+  PageBar,
+  usePageActionsPlace,
+} from '@/components/layout/PageBar'
 import { ViewHeader } from '@/components/layout/ViewHeader'
-import { PhonePageBar } from '@/components/mobile/PhonePageBar'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
@@ -22,17 +26,16 @@ import { PageOutline } from '@/components/pages/PageOutline'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { PageTagSection } from '@/components/pages/PageTagSection'
 import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
+import { PageTitleIcon } from '@/components/pages/PageTitleIcon'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { useBlockTags } from '@/hooks/useBlockTags'
-import { useEmojiRecents } from '@/hooks/useEmojiRecents'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
+import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { saveBlob } from '@/lib/attachment-utils'
@@ -40,12 +43,12 @@ import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
+import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
@@ -64,8 +67,8 @@ export interface PageHeaderProps {
   /** The page-actions kebab, so focus can return to it. */
   kebabRef?: React.RefObject<HTMLButtonElement | null> | undefined
   /**
-   * The page's editing mode; the Blocks | Page switch (on a phone, a *Page actions* item, so the
-   * header fits one row) and its shortcut need `onEditModeChange`.
+   * The page's editing mode; the Blocks | Page switch (a *Page actions* item too on a phone, where
+   * the header has one row, and while the title is off the screen) and its shortcut need `onEditModeChange`.
    */
   editMode?: EditMode | undefined
   onEditModeChange?: ((mode: EditMode) => void) | undefined
@@ -102,9 +105,6 @@ export function PageHeader({
   const { t } = useTranslation()
   const ownKebabRef = useRef<HTMLButtonElement>(null)
   const kebab = kebabRef ?? ownKebabRef
-  const isTouch = useIsTouch()
-  const phoneLayout = usePhoneLayout()
-  const onPhone = isTouch && phoneLayout
   useEditModeShortcut(editMode ?? 'blocks', onEditModeChange, canvasView)
 
   // --- Page-delete flow (Part A) ---
@@ -142,14 +142,9 @@ export function PageHeader({
   const unsavedTitleRef = useRef<TitleDraft | null>(null)
   const typedTitle = draft?.pageId === pageId ? draft : null
   const editableTitle = typedTitle?.text ?? title
-  // Caret offset (JS string index) within the title's plain text, captured
-  // while the title is focused so the emoji picker can splice at the caret
-  // even after focus moves to the dialog. Falls back to end-of-text.
-  const titleCaretRef = useRef<number | null>(null)
-  const emojiPickedRef = useRef(false)
-  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
+  const hasIcon = usePageIcon(pageId) !== undefined
+  const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
-  const { push: pushEmojiRecent } = useEmojiRecents()
   const [tagQuery, setTagQuery] = useState('')
   const [showTagPicker, setShowTagPicker] = useState(false)
   const [forceTagSection, setForceTagSection] = useState(false)
@@ -167,6 +162,15 @@ export function PageHeader({
   // Delete-dialog state lives in `usePageDeleteAction` (see top of the
   // component).
   const [kebabOpen, setKebabOpen] = useState(false)
+  const actionsPlace = usePageActionsPlace(titleRow)
+  const { onPhone, inBar: actionsInBar, hold: holdActions } = actionsPlace
+  const handleKebabOpenChange = useCallback(
+    (open: boolean) => {
+      setKebabOpen(open)
+      if (open) holdActions(true)
+    },
+    [holdActions],
+  )
   const [propertiesOpen, setPropertiesOpen] = useState(false)
   const propertyCount = (usePageProperties(pageId).data ?? []).filter((p) =>
     isListedPropertyKey(p.key),
@@ -303,9 +307,11 @@ export function PageHeader({
   }, [startEditingAliases])
 
   const handleKebabAddTag = useCallback(() => {
+    // The picker opens beside the tags, which scroll away; on a phone it is a sheet.
+    if (!onPhone) scrollViewToTop()
     setForceTagSection(true)
     setKebabOpen(false)
-  }, [])
+  }, [onPhone])
 
   const handleKebabOpenProperties = useCallback(() => {
     setPropertiesOpen(true)
@@ -335,11 +341,16 @@ export function PageHeader({
     navigation.setView('history')
   }, [pageId, editableTitle, title])
 
-  const handleKebabInsertEmoji = () => {
-    // A dismissed picker hands focus back to what held it; the menu row is gone by then.
+  const handleKebabSetIcon = () => {
+    // The picker hands focus back to what held it; the menu row is gone by then.
     kebab.current?.focus()
-    setEmojiPickerOpen(true)
+    setIconPickerOpen(true)
     setKebabOpen(false)
+  }
+
+  const handleKebabRemoveIcon = () => {
+    setKebabOpen(false)
+    void setPageIcon(pageId, null)
   }
 
   // The outline sheet has no trigger of its own to return focus to.
@@ -378,7 +389,7 @@ export function PageHeader({
     [onToggleCanvas],
   )
 
-  // A phone's menu offers the canvas of a canvas page shown as its outline.
+  // The menu in the bar offers the canvas of a canvas page shown as its outline.
   const menuCanvasView = useMemo(
     () =>
       canvasView && {
@@ -455,28 +466,6 @@ export function PageHeader({
     }
   }, [title, typedTitle])
 
-  // Read the caret offset within the title contentEditable as a plain-text
-  // index. In edit mode the title is a single text node, so the collapsed
-  // selection's `startOffset` is the JS string index; returns null when the
-  // selection is outside the title or unavailable.
-  const readTitleCaret = useCallback((): number | null => {
-    const el = titleRef.current
-    if (!el) return null
-    const sel = window.getSelection()
-    if (!sel || sel.rangeCount === 0) return null
-    const range = sel.getRangeAt(0)
-    if (!el.contains(range.startContainer)) return null
-    return range.startOffset
-  }, [])
-
-  // Only overwrite the stored caret when a live offset is readable — on blur
-  // the selection is gone (`readTitleCaret` → null) and we must keep the last
-  // in-edit caret so a subsequent emoji insert lands where the user left off.
-  const captureTitleCaret = useCallback(() => {
-    const caret = readTitleCaret()
-    if (caret !== null) titleCaretRef.current = caret
-  }, [readTitleCaret])
-
   const typeTitle = useCallback(
     (text: string) => {
       const typed: TitleDraft = {
@@ -495,14 +484,9 @@ export function PageHeader({
   const handleTitleInput = useCallback(
     (e: React.InputEvent<HTMLDivElement>) => {
       typeTitle(e.currentTarget.textContent ?? '')
-      captureTitleCaret()
     },
-    [typeTitle, captureTitleCaret],
+    [typeTitle],
   )
-
-  const handleTitleKeyUp = useCallback(() => {
-    captureTitleCaret()
-  }, [captureTitleCaret])
 
   // Saves the typed title to the page it was typed for, then drops it, so an
   // empty, unchanged or refused one gives way to the page's title.
@@ -528,40 +512,8 @@ export function PageHeader({
   useEffect(() => () => void saveTitle(), [pageId, saveTitle])
 
   const handleTitleBlur = useCallback(() => {
-    captureTitleCaret()
     void saveTitle()
-  }, [saveTitle, captureTitleCaret])
-
-  // Insert a picked emoji into the title at the last-known caret (or append)
-  // and persist immediately — the title contentEditable has already blurred
-  // (the picker button stole focus), so there is no blur to save on.
-  const handleTitleEmojiSelect = useCallback(
-    (char: string) => {
-      pushEmojiRecent(char)
-      const caret = titleCaretRef.current
-      const { value, caret: nextCaret } = spliceEmojiIntoText(
-        editableTitle,
-        char,
-        caret ?? editableTitle.length,
-        caret ?? editableTitle.length,
-      )
-      typeTitle(value)
-      titleCaretRef.current = nextCaret
-      if (titleRef.current) titleRef.current.textContent = value
-      emojiPickedRef.current = true
-      void saveTitle()
-    },
-    [editableTitle, typeTitle, saveTitle, pushEmojiRecent],
-  )
-
-  // Typing goes on behind the picked emoji.
-  const focusTitleAfterPick = () => {
-    const el = titleRef.current
-    if (!emojiPickedRef.current || !el) return
-    emojiPickedRef.current = false
-    el.focus()
-    window.getSelection()?.collapse(el.firstChild, titleCaretRef.current ?? 0)
-  }
+  }, [saveTitle])
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
@@ -614,7 +566,7 @@ export function PageHeader({
   }, [tagQuery, handleCreateTag])
 
   const pageActions = (
-    <>
+    <PageActions place={actionsPlace} menuOpen={kebabOpen}>
       <PageBookmarkButton pageId={pageId} />
       <PageHeaderMenu
         canRedo={canRedo}
@@ -627,8 +579,12 @@ export function PageHeader({
         onOpenOutline={handleKebabOpenOutline}
         onFindInPage={onPhone ? handleKebabFindInPage : undefined}
         onShowInGraph={handleKebabShowInGraph}
-        onInsertEmoji={handleKebabInsertEmoji}
-        onKebabOpenChange={setKebabOpen}
+        hasIcon={hasIcon}
+        onSetIcon={handleKebabSetIcon}
+        onRemoveIcon={handleKebabRemoveIcon}
+        onKebabOpenChange={handleKebabOpenChange}
+        align={actionsInBar ? 'start' : 'end'}
+        onClosed={() => holdActions(false)}
         onAddAlias={handleKebabAddAlias}
         onAddTag={handleKebabAddTag}
         onOpenProperties={handleKebabOpenProperties}
@@ -643,9 +599,9 @@ export function PageHeader({
         onCopyAppLink={() => void handleCopyAppLink()}
         onEditSource={handleEditSource}
         editMode={editMode}
-        onEditModeChange={onPhone ? handleMenuEditModeChange : undefined}
+        onEditModeChange={actionsInBar ? handleMenuEditModeChange : undefined}
         editModeBlocked={editModeBlocked}
-        canvasView={onPhone ? menuCanvasView : undefined}
+        canvasView={actionsInBar ? menuCanvasView : undefined}
         kebabRef={kebab}
         onDeleteRequest={handleRequestDelete}
         onOpenInNewTab={handleOpenInNewTab}
@@ -653,27 +609,30 @@ export function PageHeader({
         moveTargets={moveTargets}
         onMoveToSpace={(targetSpaceId) => void handleMoveToSpace(targetSpaceId)}
       />
-    </>
+    </PageActions>
   )
 
   return (
     <>
-      {onPhone && (
-        <PhonePageBar name={title} titleElement={titleRow}>
-          {pageActions}
-        </PhonePageBar>
-      )}
+      <PageBar pageId={pageId} name={editableTitle} titleShown={actionsPlace.titleShown}>
+        {actionsInBar && pageActions}
+      </PageBar>
       <ViewHeader>
         {/* Capped and centred like `.page-editor`, so the title and its
             actions line up with the column below the outlet. */}
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.
-              On a phone the title alone: `PhonePageBar` has the star and the
+              On a phone the title alone: `PageBar` has the star and the
               kebab, and the kebab the switch. If the title is wider than the
               row, the controls wrap right-aligned below it; the title keeps
               its minimum width (`PageTitleEditor`). */}
           <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
+            <PageTitleIcon
+              pageId={pageId}
+              pickerOpen={iconPickerOpen}
+              onPickerOpenChange={setIconPickerOpen}
+            />
             <PageTitleEditor
               title={typedTitle?.renderedTitle ?? title}
               editableTitle={editableTitle}
@@ -681,7 +640,6 @@ export function PageHeader({
               onInput={handleTitleInput}
               onBlur={handleTitleBlur}
               onKeyDown={handleTitleKeyDown}
-              onKeyUp={handleTitleKeyUp}
             />
             {!onPhone && (
               <div data-slot="title-actions" className="contents">
@@ -693,7 +651,7 @@ export function PageHeader({
                     canvas={canvasView}
                   />
                 )}
-                {pageActions}
+                {actionsInBar ? <PageActionsRoom /> : pageActions}
               </div>
             )}
           </div>
@@ -766,17 +724,6 @@ export function PageHeader({
         open={outlineOpen}
         onOpenChange={setOutlineOpen}
         onCloseAutoFocus={focusKebabOnOutlineClose}
-      />
-
-      {/* #286 — page-title emoji picker. The title contentEditable blurs
-          (saving any pending edit) before the picker opens, so this inserts
-          the chosen emoji at the last-known title caret and persists. Shared
-          dialog primitive (#319). */}
-      <EmojiPickerDialog
-        open={emojiPickerOpen}
-        onOpenChange={setEmojiPickerOpen}
-        onSelect={handleTitleEmojiSelect}
-        onClosed={focusTitleAfterPick}
       />
     </>
   )

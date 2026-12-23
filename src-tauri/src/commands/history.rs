@@ -2571,7 +2571,6 @@ pub async fn redo_page_op_inner(
 ///
 /// # Errors
 ///
-/// * `AppError::Validation` — `window_ms < 0`.
 /// * Database errors propagated from sqlx.
 ///
 /// The FE sizes and reverts a group in one `undo_page_group` call, so
@@ -2585,12 +2584,6 @@ pub async fn find_undo_group_inner(
     since: i64,
     window_ms: i64,
 ) -> Result<i32, AppError> {
-    if window_ms < 0 {
-        return Err(AppError::validation(
-            "window_ms must be non-negative".into(),
-        ));
-    }
-
     // Two-stage CTE:
     //   1. `page_blocks` — page subtree (matches `list_page_history`).
     //   2. `ordered_ops` — undoable ops for those blocks, numbered newest-first.
@@ -2657,7 +2650,7 @@ pub async fn find_undo_group_inner(
 /// Split out of `find_undo_group_inner` so that function stays under the
 /// line budget without an `#[expect(clippy::too_many_lines)]`: the
 /// query is ~65 of its lines and has no other caller, so lifting it costs
-/// nothing and the guards above it read on one screen.
+/// nothing.
 #[cfg(any(test, feature = "test-util"))]
 async fn undo_group_size(
     pool: &SqlitePool,

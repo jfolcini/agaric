@@ -154,31 +154,6 @@ vi.mock('@/lib/announcer', () => ({
   announce: vi.fn(),
 }))
 
-// Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
-// of a button that picks and one that tells of the close, so the page-title
-// emoji-insert handler can be driven deterministically.
-vi.mock('@/components/EmojiPicker', () => ({
-  EmojiPickerDialog: ({
-    open,
-    onSelect,
-    onClosed,
-  }: {
-    open: boolean
-    onSelect: (char: string) => void
-    onClosed: () => void
-  }) =>
-    open ? (
-      <>
-        <button type="button" data-testid="mock-emoji-pick" onClick={() => onSelect('\u{1F680}')}>
-          pick
-        </button>
-        <button type="button" data-testid="mock-emoji-closed" onClick={onClosed}>
-          closed
-        </button>
-      </>
-    ) : null,
-}))
-
 import { toast } from 'sonner'
 
 import { announce } from '@/lib/announcer'
@@ -220,7 +195,7 @@ beforeEach(() => {
     if (cmd === 'list_property_defs')
       return { items: [], next_cursor: null, has_more: false, total_count: null }
     if (cmd === 'get_page_aliases') return []
-    // The star reads the space's bookmarks: none.
+    // The space's bookmarks and page icons: none.
     if (cmd === 'query_by_property') return emptyPage
     // `delete_block` used to fall through to `null` here, which was
     // enough while `usePageDeleteAction` discarded the reply. It now READS the
@@ -376,64 +351,6 @@ describe('PageHeader title editing', () => {
       await undone
     })
     expect(undos()).toHaveLength(1)
-  })
-
-  it('offers Insert emoji in the page-actions menu', async () => {
-    const user = userEvent.setup()
-    setupTagMock([])
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
-
-    expect(screen.queryByRole('button', { name: /insert emoji/i })).toBeNull()
-    await user.click(screen.getByRole('button', { name: /page actions/i }))
-    expect(await screen.findByRole('menuitem', { name: /insert emoji/i })).toBeInTheDocument()
-  })
-
-  it('appends a picked emoji to the title and persists via edit_block', async () => {
-    const user = userEvent.setup()
-    setupTagMock([])
-
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
-
-    // No caret captured (title never focused) → handler appends at end.
-    await choosePageAction(user, /insert emoji/i)
-    await user.click(screen.getByTestId('mock-emoji-pick'))
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
-        blockId: 'PAGE_1',
-        toText: 'Notes\u{1F680}',
-        baseText: null,
-      })
-    })
-  })
-
-  it('puts the caret behind a picked emoji in the title, where typing goes on', async () => {
-    const user = userEvent.setup()
-    setupTagMock([])
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
-    const titleEl = screen.getByRole('textbox', { name: /page title/i })
-    titleEl.focus()
-    window.getSelection()?.collapse(titleEl.firstChild, 2)
-
-    await choosePageAction(user, /insert emoji/i)
-    await user.click(screen.getByTestId('mock-emoji-pick'))
-    await user.click(screen.getByTestId('mock-emoji-closed'))
-
-    expect(titleEl).toHaveFocus()
-    const caret = window.getSelection()
-    expect(caret?.anchorNode).toBe(titleEl.firstChild)
-    expect(caret?.anchorOffset).toBe('No\u{1F680}'.length)
-  })
-
-  it('leaves the title alone when the picker closes without a pick', async () => {
-    const user = userEvent.setup()
-    setupTagMock([])
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Notes" />)
-
-    await choosePageAction(user, /insert emoji/i)
-    await user.click(screen.getByTestId('mock-emoji-closed'))
-
-    expect(screen.getByRole('textbox', { name: /page title/i })).not.toHaveFocus()
   })
 
   it('reverts empty title on blur', async () => {
@@ -745,20 +662,6 @@ describe('PageHeader title left while it is edited', () => {
     fireEvent.blur(field)
 
     await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('pageHeader.pageRenamed'))
-  })
-
-  it('adds a picked emoji to the title of the page now in the header', async () => {
-    const { rerender } = renderPageHeader(<PageHeader pageId="PAGE_1" title="First" />)
-    rerender(wrapped(<PageHeader pageId="PAGE_2" title="Second" />))
-
-    await choosePageAction(userEvent.setup(), /insert emoji/i)
-    await userEvent.click(screen.getByTestId('mock-emoji-pick'))
-
-    await waitFor(() =>
-      expect(editBlockCalls()).toEqual([
-        { blockId: 'PAGE_2', toText: 'Second\u{1F680}', baseText: null },
-      ]),
-    )
   })
 
   it('keeps the typed title until its save answers', async () => {

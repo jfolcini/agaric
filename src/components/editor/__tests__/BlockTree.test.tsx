@@ -470,6 +470,8 @@ const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
   load_page_subtree: () => Promise.reject(new Error('test: load suppressed')),
   list_all_pages_in_space: () => [],
   list_all_tags_in_space: () => [],
+  // The query builder's tag list, once it has been open for the search's debounce.
+  list_tags_by_prefix: () => [],
   list_blocks: () => emptyPage,
   list_page_aliases_by_prefix: () => [],
   list_attachments: () => [],
@@ -4286,7 +4288,14 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
       }),
       undo_ops: (args) => {
         undone(args['ops'])
-        return []
+        return (args['ops'] as (typeof editRef)[]).map((ref) => ({
+          reversed_op: ref,
+          reversed_op_type: 'edit_block',
+          block_id: 'b1',
+          new_op_ref: { ...ref, seq: ref.seq + 10 },
+          new_op_type: 'edit_block',
+          is_redo: false,
+        }))
       },
     })
     useUndoStore.setState({ pages: new Map() })
@@ -6435,17 +6444,27 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         truncatedTotal,
       })
       useBlockStore.setState({ focusedBlockId: 'B' })
-      renderBlockTree()
+      const { unmount } = renderBlockTree()
       await act(async () => {
         useCommandPaletteStore.getState().open$()
         useBlockStore.setState({ focusedBlockId: null })
       })
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
+      return unmount
     }
     const closePalette = () => act(async () => useCommandPaletteStore.getState().close())
 
     it('is deleted once the palette closes', async () => {
       await leaveForPalette()
+      await closePalette()
+      await waitFor(() => {
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      })
+    })
+
+    it('is deleted when the palette opened another page, which unmounts this one first', async () => {
+      const unmount = await leaveForPalette()
+      unmount()
       await closePalette()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })

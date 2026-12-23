@@ -94,13 +94,14 @@ BootGate
     SidePane
   SearchOverlays
   PhoneNavBar             (bottom bar; touch phone only)
-  KeyboardShortcuts, WelcomeModal, BugReportDialog,
-  QuickCaptureDialog, NewPageDialog, MeetingDialog, …  (lazy)
+  KeyboardShortcuts, QuickCaptureDialog, NewPageDialog
+  WelcomeModal, BugReportDialog, MeetingDialog, …  (lazy)
   AppToaster
 ```
 
-`ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
-`HeaderBarSlot` is the same for a phone's top bar: `HeaderBar` portals a Settings section's, a page's or a day's controls into it, so their state stays with the view.
+`ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers outside the `ScrollArea` so they stay pinned.
+An open page's (`PageHeader`), and every view's on a touch phone, goes to a second slot inside the `ScrollArea` instead and scrolls away.
+`HeaderBarSlot` is the same for the top bar: `HeaderBar` portals a page's name and controls into it (`PageBar`), and on a phone a Settings section's or a day's, so their state stays with the view.
 
 `QuickAccessBar` slides under the header bar as the reader scrolls down, and takes the outlet with it. The scroller always begins a row's height higher, behind them, with as much more room at its top, and its pane, which ends where they do, cuts it off, so the text and the scrollbar keep their place. `useScrollPast` says where the reader is (`data-recents`), and `src/index.css` does the rest. What sticks in the scroller stands clear of the row: a bar of the text at `--recents-foot`, where the row ends at that moment, a column beside the text at `--recents-h`, so that it keeps still. Both are 0 where there is no row.
 

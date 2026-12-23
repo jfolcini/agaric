@@ -14,6 +14,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import {
   MAX_SPEED,
   SCROLL_ZONE,
@@ -77,7 +78,7 @@ function makeContainer(rect: Partial<DOMRect> = {}) {
 }
 
 function firePointerMove(clientY: number) {
-  const event = new PointerEvent('pointermove', { clientY })
+  const event = new PointerEvent('pointermove', { isPrimary: true, clientY })
   document.dispatchEvent(event)
 }
 
@@ -231,14 +232,18 @@ describe('useAutoScrollOnDrag', () => {
 
     // 20px from the right edge, at a y inside the top zone.
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 780, clientY: 110 }))
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { isPrimary: true, clientX: 780, clientY: 110 }),
+      )
     })
     act(() => flushRAF(1))
     expect(container.scrollLeft).toBe(300 + (30 / SCROLL_ZONE) * MAX_SPEED)
 
     // 10px from the left edge.
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 110 }))
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { isPrimary: true, clientX: 10, clientY: 110 }),
+      )
     })
     act(() => flushRAF(1))
     expect(container.scrollLeft).toBe(
@@ -482,11 +487,13 @@ describe('useAutoScrollUnderPointer', () => {
     if (inside) el.append(inside)
     return el
   }
-  function hold(on: Element | null, clientX: number, clientY: number): void {
-    document.elementFromPoint = () => on
+  /** Holds the pointer on `on`, with `behind` under it there. */
+  function hold(on: Element | null, clientX: number, clientY: number, behind?: Element): void {
+    putUnderPointer(on)
+    if (on && behind) document.elementsFromPoint = () => [on, behind]
     const { unmount } = renderHook(() => useAutoScrollUnderPointer(true))
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY }))
+      document.dispatchEvent(new PointerEvent('pointermove', { isPrimary: true, clientX, clientY }))
       flushRAF()
     })
     unmount()
@@ -497,6 +504,17 @@ describe('useAutoScrollUnderPointer', () => {
     const page = area(300, inner)
     hold(inner, 400, 600)
     expect([inner.scrollTop, page.scrollTop]).toEqual([MAX_SPEED, 0])
+  })
+
+  it('does not follow a second finger', () => {
+    const page = area(300)
+    putUnderPointer(page)
+    renderHook(() => useAutoScrollUnderPointer(true))
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 600 }))
+      flushRAF()
+    })
+    expect(page.scrollTop).toBe(0)
   })
 
   it('starts below what covers the top, and is at full speed over it', () => {
@@ -536,6 +554,18 @@ describe('useAutoScrollUnderPointer', () => {
     page.style.overflowX = 'scroll'
     hold(tabs, 800, 300)
     expect([tabs.scrollLeft, tabs.scrollTop, page.scrollLeft]).toEqual([MAX_SPEED, 0, 0])
+  })
+
+  it('scrolls the area behind a bar that lies over its edge, and not behind a calendar', () => {
+    const page = area(300)
+    hold(document.createElement('nav'), 400, 590, page)
+    expect(page.scrollTop).toBeGreaterThan(0)
+
+    const calendar = document.createElement('div')
+    calendar.setAttribute('role', 'dialog')
+    const behind = area(300)
+    hold(calendar, 400, 590, behind)
+    expect(behind.scrollTop).toBe(0)
   })
 
   it('has nothing to scroll with the pointer off the window', () => {

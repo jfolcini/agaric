@@ -406,6 +406,8 @@ function AppSidebarInner({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
+              // The one row that leaves the drawer open, so a tap does not mark it.
+              onClickCapture={undefined}
               // `aria-disabled`, not `disabled`, and still hoverable: a disabled button takes
               // no hover or focus, so the offline / syncing tooltip could never show.
               className="aria-disabled:pointer-events-auto aria-disabled:cursor-default"

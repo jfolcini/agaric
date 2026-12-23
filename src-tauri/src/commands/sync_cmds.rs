@@ -355,7 +355,8 @@ pub async fn cancel_pairing_inner(
 /// failure. A peer the daemon is mid-session with returns "in_progress": that
 /// session is the sync asked for, so it is not a failure either. A session the
 /// peer starts between this probe and the daemon's dial gets the same answer as
-/// the one update on `progress` (`try_sync_with_peer`).
+/// the one update on `progress` (`try_sync_with_peer`), and a peer that is
+/// away gets "not_found" there.
 ///
 /// It takes a pool because the daemon keys its per-peer lock on the peer's
 /// bound `endpoint_id`, which only `peer_refs` knows; the key comes from

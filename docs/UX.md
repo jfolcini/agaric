@@ -74,7 +74,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Animation.**
   `var(--duration-fast | --duration-normal | --duration-moderate)` for durations, and `--duration-icon` for a button icon's move; `var(--ease-out | --ease-in-out)` for easings.
   Reduced-motion overrides apply globally.
-  The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal`, so the Animations setting reaches all of them.
+  The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal` (and a `transition-*` without a curve `--ease-out`), so the Animations setting reaches all of them.
   An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`.
 - **Indent width.**
   `var(--indent-width)` — narrower in a phone's window (under `md`, the phone rule's width).
@@ -115,6 +115,9 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   A week over two years is numeric on every phone.
   *Today* never goes.
   On a phone on its side the bar hides while a block is typed in.
+- **One place for a page's bookmark and ⋮** (`PageBar`, #7610).
+  They stand beside the title, or in the top bar while the title is off the screen, never in both.
+  A change of place mounts them anew, so it waits while their menu is open or the keyboard is on them.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
@@ -133,6 +136,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
+  A task row with a menu does the same through `NewTabTarget`.
 - **`onPointerDown`, never `onMouse*`.**
   Mouse events don't fire on touch.
   Toolbar/popover handlers must also `e.preventDefault()` so focus stays in the editor.
@@ -413,7 +417,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A property's name is a plain muted label, never a bordered chip, and a date field at rest reads as the date chips do ("Nov 25"), showing the ISO date to edit on focus.
   Blur-to-save semantics; add via `AddPropertyPopover`.
 - **Kebab menu.**
-  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, emoji), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then an *Export* submenu (copy link, Markdown, save file, print) that opens in place on a desktop and drills in on a phone's sheet, and Delete alone at the bottom.
+  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, icon), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then an *Export* submenu (copy link, Markdown, save file, print) that opens in place on a desktop and drills in on a phone's sheet, and Delete alone at the bottom.
   Don't sprinkle these actions elsewhere.
 - **GraphView.** d3-force in a Web Worker (fallback to main thread).
   Keyboard nav + reduced-motion checks both honoured.

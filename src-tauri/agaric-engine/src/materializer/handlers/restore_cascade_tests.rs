@@ -107,8 +107,8 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
 /// process-global counter that `apply.rs` bumps from several sites
 /// reachable by the other tests in this binary. For why that read is
 /// still sound under `cargo nextest run` and NOT under concurrent plain
-/// `cargo test`, see `crate::loro::shared`'s module docs (the
-/// canonical statement); this file does not restate the mechanism.
+/// `cargo test`, see `crate::loro::shared`'s module docs (the canonical
+/// statement); this file does not restate the mechanism.
 fn fresh_loro_state() -> LoroState {
     // Per-test isolated state (no process global).
     LoroState::new()
@@ -254,7 +254,7 @@ async fn dispatch_restored_empty_list_is_noop() {
 
     // Empty descendant list — no engine mutations expected.
     let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restored(&mut conn, &root, &[], None, &state).await;
+    super::dispatch_restored(&mut conn, &root, &[], &[], None, &state).await;
 
     // Engine state unchanged: every block is still deleted (we
     // seeded them deleted in seed_engine_with_deleted_subtree).
@@ -303,7 +303,7 @@ async fn dispatch_restored_parse_failure_bumps_divergence_metric() {
     };
 
     // Non-empty cohort so the empty-list fast path is not taken.
-    let cohort = [PAGE_ID, CHILD_1];
+    let cohort = [PAGE_ID, CHILD_1].map(str::to_owned);
 
     // Sample the process-global counter as a delta rather than an absolute:
     // it is monotonic, and under plain `cargo test` (one process, tests on
@@ -312,7 +312,7 @@ async fn dispatch_restored_parse_failure_bumps_divergence_metric() {
     // between the two reads.
     let before = super::descendant_fanout_dropped::count();
     let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restored(&mut conn, &root, &cohort, None, &state).await;
+    super::dispatch_restored(&mut conn, &root, &cohort, &[], None, &state).await;
     let after = super::descendant_fanout_dropped::count();
 
     assert_eq!(

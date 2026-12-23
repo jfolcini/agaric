@@ -130,7 +130,13 @@ async function barWatch(page: Page): Promise<{ missed: number; same: boolean }> 
   })
 }
 
-/** The main scroller's top edge, under the view header. */
+/** The foot of the open page's header, which scrolls with its text. */
+const pageHeaderFoot = async (page: Page): Promise<number> => {
+  const box = await page.getByTestId('view-header-outlet').boundingBox()
+  return box ? box.y + box.height : Number.NaN
+}
+
+/** The main scroller's top edge. */
 function scrollportTop(page: Page): Promise<number> {
   return page.evaluate(
     () =>
@@ -242,7 +248,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
     await openPage(page, 'Moving page')
     await clickRow(page, 'alpha one')
     await expect(toolbar(page)).toBeVisible()
-    expect((await toolbar(page).boundingBox())?.y).toBe(await scrollportTop(page))
+    expect((await toolbar(page).boundingBox())?.y).toBe(await pageHeaderFoot(page))
 
     await watchBar(page)
     await clickRow(page, 'bravo two')
@@ -449,10 +455,12 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
       .boundingBox()
     expect(bar && lastButton && lastButton.x + lastButton.width <= bar.x + bar.width).toBe(true)
     expect(bar && bar.x + bar.width <= 480).toBe(true)
-    expect(bar?.y).toBe(await scrollportTop(page))
+    expect(bar?.y).toBe(await pageHeaderFoot(page))
   })
 
-  test('page mode pins its bar flush under the view header too', async ({ page }) => {
+  test('page mode pins its bar flush under the top bar once the title is away', async ({
+    page,
+  }) => {
     await seedPage(
       page,
       'Long page',
