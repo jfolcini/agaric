@@ -10,16 +10,24 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
+import {
+  answerInvokeFromMock,
+  holdInvoke,
+  mockInvokeCommands,
+  refuseInvoke,
+} from '@/__tests__/helpers/invoke'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { invalidateNameCaches, notifyPageRenamed } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
+import { validationRejection } from '@/lib/tauri-mock/handlers/shared'
 import { blocks, makeBlock, properties, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+
+type InvokeFallback = (command: string, args?: unknown) => Promise<unknown>
 
 const QN = SEED_IDS.PAGE_QUICK_NOTES
 const PROJ = SEED_IDS.PAGE_PROJECTS
@@ -237,12 +245,15 @@ describe('setPageIcon', () => {
 
   it('says why the backend refused an icon, as for a space that declared `icon` a select', async () => {
     await mountIcons()
-    const reason = "'🌱' is not in allowed options: home, work"
-    const answer = vi.mocked(invoke).getMockImplementation()
-    vi.mocked(invoke).mockImplementation((cmd, args) =>
-      cmd === 'set_property'
-        ? Promise.reject({ kind: 'validation', message: `Validation error: ${reason}` })
-        : (answer?.(cmd, args) ?? Promise.resolve(null)),
+    const reason = "Property 'icon' value '🌱' is not in allowed options: home, work"
+    const refuse = async (): Promise<never> => {
+      throw validationRejection(reason)
+    }
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands(
+        { set_property: refuse },
+        { fallback: vi.mocked(invoke).getMockImplementation() as InvokeFallback },
+      ),
     )
 
     await act(async () => setPageIcon(QN, '🌱'))
