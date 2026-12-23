@@ -119,11 +119,12 @@ test('[[ takes a day in words for that journal day, with a page of its own or no
   await saveBlock(page, 'Escape')
 
   await reopenPage(page, GETTING_STARTED)
-  const saved = staticBlock(page, GS_1).getByTestId('block-link-chip')
-  await expect(saved).toHaveText([/^\w{3}, \w{3} \d/, /^\w{3}, \w{3} \d/])
-  const { content } = await ipc<{ content: string }>(page, 'get_block', { blockId: GS_1 })
-  const ids = [...content.matchAll(/\[\[(\w{26})/g)].map((match) => match[1])
-  expect(new Set(ids).size).toBe(1)
+  await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveCount(2)
+  const read = (blockId: string) => ipc<{ content: string }>(page, 'get_block', { blockId })
+  const linked = [...(await read(GS_1)).content.matchAll(/\[\[(\w{26})/g)].map(([, id]) => id)
+  expect(linked).toHaveLength(2)
+  expect(linked[0]).toBe(linked[1])
+  expect((await read(linked[0] as string)).content).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 })
 
 test.describe('slash reference commands open their picker @editor', () => {

@@ -2711,6 +2711,11 @@ describe('CommandPalette — Create page when nothing matches', () => {
       ['palette-page-header-P', 'palette-cmd-go-settings'],
     ],
     [
+      'the page of a tag of that name',
+      'Tag/Settings',
+      ['palette-page-header-P', 'palette-cmd-go-settings'],
+    ],
+    [
       'no page of that name',
       'Settings of old',
       ['palette-cmd-go-settings', 'palette-cmd-settings-general'],
@@ -2738,6 +2743,21 @@ describe('CommandPalette — Create page when nothing matches', () => {
       expect(screen.getByTestId('palette-page-header-P')).toBeInTheDocument()
     },
   )
+
+  it('puts a tag of the very name first, once, though other pages rank before it', async () => {
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp(
+        [makePageRow('OLD', 'Settings of old'), makePageRow('T', 'Tag/settings')],
+        [],
+      ),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'settings' } })
+    await screen.findByTestId('palette-page-header-T')
+    const pages = screen.getAllByTestId(/^palette-page-header-/).map((row) => row.dataset['testid'])
+    expect(pages).toEqual(['palette-page-header-T', 'palette-page-header-OLD'])
+  })
 
   it('moves the choice from a command to the page of the very name when that page arrives', async () => {
     mockedSearchBlocksPartitioned.mockResolvedValue(

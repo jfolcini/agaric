@@ -96,6 +96,7 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import { typedDay } from '@/lib/typed-day'
@@ -929,15 +930,17 @@ export function PaletteBody({
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
   // The day and the commands wait for the first answer: before it, Enter would take one where a
-  // page of the very name typed may be about to come. Such a page stands above them, so Enter opens it.
-  const exactPageId =
-    groups[0]?.pageTitle.toLowerCase() === liveQueryLower ? groups[0].pageId : null
-  const exactFirst = exactPageId !== null
+  // page of the very name typed may be about to come. Such a page, or the page of such a tag,
+  // stands above them, so Enter opens it.
+  const isTyped = (title: string | null) => title?.toLowerCase() === liveQueryLower
+  const exact =
+    groups.find((group) => isTyped(group.pageTitle)) ??
+    groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
   const typed = typedDay(trimmedQuery)
   const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
   const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
   // cmdk keeps its choice when rows come in above it, so the better match has to take it.
-  const best = exactPageId !== null ? `page:${exactPageId}` : day !== null ? `day:${day}` : null
+  const best = exact !== undefined ? `page:${exact.pageId}` : day !== null ? `day:${day}` : null
   const [chosenBest, setChosenBest] = useState(best)
   if (best !== chosenBest) {
     setChosenBest(best)
@@ -1058,7 +1061,6 @@ export function PaletteBody({
           <HelpModeBody onClose={onClose} t={t} />
         ) : (
           <>
-            {!exactFirst && matchingRows}
             {showRecentSearches && (
               <RecentSearchesGroup
                 recentSearches={filteredRecentSearches}
@@ -1079,6 +1081,8 @@ export function PaletteBody({
             {showNavigateCommands && (
               <CommandsModeBody navigateOnly onEscalate={escalate} onClose={onClose} t={t} />
             )}
+            {exact !== undefined && renderGroups([exact])}
+            {matchingRows}
             {showNoResults && (
               // Obsidian's quick switcher offers the query as a new page; the
               // New page dialog every new-page entry point opens takes it from here.
@@ -1104,15 +1108,7 @@ export function PaletteBody({
                 {t('palette.noPageMatch', { query: linkQuery })}
               </div>
             )}
-            {exactFirst ? (
-              <>
-                {renderGroups(groups.slice(0, 1))}
-                {matchingRows}
-                {renderGroups(groups.slice(1))}
-              </>
-            ) : (
-              renderGroups(groups)
-            )}
+            {renderGroups(groups.filter((group) => group !== exact))}
             {showEscalationFooter && !phoneLayout && (
               <>
                 <CommandSeparator />
