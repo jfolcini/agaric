@@ -1,4 +1,4 @@
-# Session 5175 — The undo of a new block leaves what another device put under it
+# Session 5180 — The undo of a new block leaves what another device put under it
 
 One box of #7586: "Another device moves a block under a new block, this device had deleted it: undoing here does not delete the other device's block". Session 5082 left it open with three readings and a question about where the block should go.
 
