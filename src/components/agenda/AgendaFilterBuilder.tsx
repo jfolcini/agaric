@@ -7,7 +7,7 @@
  * search.  Chips are editable via click (opens an inline popover).
  */
 
-import { Filter, X } from 'lucide-react'
+import { Filter } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,8 +16,8 @@ import { FilterBar } from '@/components/filters/FilterBar'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { ChoiceValuePicker } from '@/components/properties/ChoiceValuePicker'
 import { PropertyValuePicker } from '@/components/properties/PropertyValuePicker'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
@@ -436,65 +436,29 @@ export function AgendaFilterBuilder({
                 const isSubsumed =
                   propEntry !== null && !propEntry.isSet && isSetPropertyKeys.has(propEntry.key)
                 const subsumedTitle = t('agendaFilter.valuedSubsumedByIsSet')
+                const editLabel = t('agendaFilter.editFilter', { label: pillLabel })
 
                 return (
                   <li key={filter._addId} className="contents">
-                    {/* UX review Tier 1 item 7 — chip visual chrome aligned
-                          with the shared `FilterPill` primitive by adopting
-                          `Badge variant="secondary"`. The two-button structure
-                          (click-to-edit body + click-to-remove X) is preserved
-                          because FilterPill is remove-only; the visual style
-                          now matches the other filter surfaces. */}
-                    <Badge
-                      tone="secondary"
-                      data-slot="filter-pill"
-                      data-subsumed={isSubsumed ? 'true' : undefined}
-                      className={`filter-pill shrink-0 gap-0 p-0 text-xs${isSubsumed ? ' opacity-50' : ''}`}
-                      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Badge is a styled inline pill; the suggested fieldset/details/optgroup tags would break its layout and are wrong grouping primitives for an edit-filter pill
-                      role="group"
-                      aria-label={t('agendaFilter.editFilter', { label: pillLabel })}
+                    <EditFilterPopover
+                      filter={filter}
+                      onUpdate={(values) => handleUpdate(idx, values)}
+                      onRemove={() => handleRemove(idx)}
                     >
-                      <EditFilterPopover
-                        filter={filter}
-                        onUpdate={(values) => handleUpdate(idx, values)}
+                      <FilterPill
+                        label={pillLabel}
+                        groupAriaLabel={editLabel}
                         onRemove={() => handleRemove(idx)}
-                      >
-                        <button
-                          type="button"
-                          className="touch-hit-area flex items-center gap-1 rounded-l-full px-2 py-0.5 coarse:py-1 hover:bg-accent cursor-pointer focus-ring-visible"
-                          // Keep the chip clickable/removable, but flag it
-                          // as inert to AT, with the reason in its name.
-                          aria-disabled={isSubsumed || undefined}
-                          aria-label={
-                            isSubsumed
-                              ? `${t('agendaFilter.editFilter', { label: pillLabel })} — ${subsumedTitle}`
-                              : t('agendaFilter.editFilter', { label: pillLabel })
-                          }
-                        >
-                          {isProperty ? (
-                            <span>{pillLabel}</span>
-                          ) : (
-                            <>
-                              <span className="font-medium">
-                                {dimensionLabel(filter.dimension)}:
-                              </span>
-                              <span>{filter.values.join(', ')}</span>
-                            </>
-                          )}
-                        </button>
-                      </EditFilterPopover>
-                      <button
-                        type="button"
-                        // Its 24 px box hangs over the pill's edges, as `FilterPill`'s does.
-                        className="-my-1 -me-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
-                        onClick={() => handleRemove(idx)}
-                        aria-label={t('agendaFilter.removeFilterLabel', {
+                        removeAriaLabel={t('agendaFilter.removeFilterLabel', {
                           label: isProperty ? pillLabel : dimensionLabel(filter.dimension),
                         })}
-                      >
-                        <X className="h-3 w-3 coarse:size-3.5" />
-                      </button>
-                    </Badge>
+                        className={isSubsumed ? 'opacity-50' : ''}
+                        // Still clickable and removable, but flagged as inert to
+                        // AT, with the reason in its name.
+                        aria-disabled={isSubsumed || undefined}
+                        aria-label={isSubsumed ? `${editLabel} — ${subsumedTitle}` : editLabel}
+                      />
+                    </EditFilterPopover>
                     {isSubsumed && (
                       <InfoPopover
                         variant="icon"
@@ -514,18 +478,7 @@ export function AgendaFilterBuilder({
           </>
         }
         addFilter={<AddFilterPopover existingDimensions={existingDimensions} onAdd={handleAdd} />}
-        clearAll={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-auto px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => onFiltersChange([])}
-            aria-label={t('agendaFilter.clearAllLabel')}
-          >
-            <X className="mr-0.5" />
-            {t('agendaFilter.clearAll')}
-          </Button>
-        }
+        onClearAll={() => onFiltersChange([])}
         trailing={trailing}
       />
     </fieldset>

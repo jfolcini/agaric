@@ -75,12 +75,12 @@ function emptyRow(key: string): PropertyRow {
 
 /**
  * A callback ref: put the caret in the row's field as it mounts, over what it
- * holds. A list's items are badges, each with a button that removes it: its
+ * holds. A list's items are pills, each with a button that removes it: its
  * field is the one that adds an item.
  */
 function focusRow(row: HTMLElement | null): void {
   const control = [...(row?.querySelectorAll<HTMLElement>('input, button') ?? [])].find(
-    (el) => el.closest('[data-slot="badge"]') === null,
+    (el) => el.closest('[data-slot="filter-pill"]') === null,
   )
   control?.focus()
   if (control instanceof HTMLInputElement) control.select()

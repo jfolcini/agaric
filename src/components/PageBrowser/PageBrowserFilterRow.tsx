@@ -13,14 +13,12 @@
  */
 
 import type { TFunction } from 'i18next'
-import { X } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FilterBar } from '@/components/filters/FilterBar'
 import { PROPERTY_OP_CHIP } from '@/components/PageBrowser/add-filter/vocab'
 import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
-import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import type { DatePredicate, FilterPrimitive } from '@/lib/bindings'
@@ -411,19 +409,7 @@ export function PageBrowserFilterRow({
           {...(showAdvancedFacets !== undefined ? { showAdvancedFacets } : {})}
         />
       }
-      clearAll={
-        onClearAll && (
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onClearAll}
-            aria-label={t('pageBrowser.filter.clearAllLabel')}
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-            {t('pageBrowser.filter.clearAll')}
-          </Button>
-        )
-      }
+      onClearAll={onClearAll}
     />
   )
 }

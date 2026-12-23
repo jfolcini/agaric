@@ -69,6 +69,20 @@ export function Badges(): ReactElement {
           onRemove={() => undefined}
           removeAriaLabel="Remove"
         />
+        <FilterPill
+          label="Status: TODO"
+          onClick={() => undefined}
+          onRemove={() => undefined}
+          removeAriaLabel="Remove"
+          data-force="hover"
+        />
+        <FilterPill tone="tag" label="work" onRemove={() => undefined} removeAriaLabel="Remove" />
+        <FilterPill
+          tone="property"
+          label="Weekly notes"
+          onRemove={() => undefined}
+          removeAriaLabel="Remove"
+        />
       </Row>
       <Row label="keys">
         <Kbd keys="Ctrl+Shift+P" />

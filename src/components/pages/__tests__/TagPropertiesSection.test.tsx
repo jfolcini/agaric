@@ -109,6 +109,14 @@ describe('TagPropertiesSection', () => {
     expect(remove).toBeInTheDocument()
   })
 
+  it('Delete on a key’s × removes it, as on every chip', async () => {
+    const user = userEvent.setup()
+    render(<TagPropertiesSection tagId={WORK} />)
+    ;(await screen.findByRole('button', { name: removeLabel('context') })).focus()
+    await user.keyboard('{Delete}')
+    await waitFor(() => expect(tagKeys()).toBeNull())
+  })
+
   async function createProperty(user: ReturnType<typeof userEvent.setup>, key: string) {
     await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
     await user.type(await screen.findByLabelText(t('pageProperty.searchLabel')), key)

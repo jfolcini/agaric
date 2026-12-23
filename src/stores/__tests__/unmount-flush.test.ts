@@ -15,6 +15,7 @@ import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { TagCacheRow } from '@/lib/bindings'
 import { bumpFlushSeq } from '@/stores/inline-property-commit'
+import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { classifyUnmountFlush, runUnmountFlush, settlePendingSaves } from '@/stores/unmount-flush'
 
@@ -234,6 +235,8 @@ describe('a #name saved as text becomes the tag (#5160 follow-up 7a)', () => {
     expect(created).toEqual(['deep-work'])
     expect(edit).toHaveBeenLastCalledWith('BLOCK', 'see #[TAG_PROJECT] and #[NEW_1] now')
     expect(edit).toHaveBeenCalledTimes(2)
+    expect(useResolveStore.getState().resolveTitle('NEW_1')).toBe('deep-work')
+    expect(useResolveStore.getState().resolveStatus('NEW_1')).toBe('active')
   })
 
   it('creates a new name once, however many times the block writes it', async () => {
@@ -254,6 +257,47 @@ describe('a #name saved as text becomes the tag (#5160 follow-up 7a)', () => {
     await expect(result.outcome).resolves.toBe(false)
     expect(edit).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['a tag', '#project #new'],
+    ['a task with a property and a tag', '- [ ] call #new\\\nstatus:: done'],
+  ])(
+    "commits %s in the space the block was left in, though a save lands in another's",
+    async (_what, text) => {
+      const spaces: unknown[] = []
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          set_todo_state: () => stateRow(),
+          get_batch_properties: () => ({}),
+          get_property_def: (args) => {
+            spaces.push({ kind: 'active', space_id: args['spaceId'] })
+            return null
+          },
+          list_property_defs: (args) => {
+            spaces.push({ kind: 'active', space_id: args['spaceId'] })
+            return { items: [], next_cursor: null, has_more: false, total_count: null }
+          },
+          set_property: () => withOps(makeBlockRow({ id: 'BLOCK' })),
+          list_all_tags_in_space: (args) => {
+            spaces.push(args['scope'])
+            return TAGS
+          },
+          create_block: (args) => {
+            spaces.push(args['scope'])
+            return withOps(makeBlockRow({ id: 'NEW_1', block_type: 'tag' }))
+          },
+        }),
+      )
+      const { result } = run('', text)
+      useSpaceStore.setState({ currentSpaceId: 'OTHER' })
+      await result.outcome
+      expect(spaces.length).toBeGreaterThanOrEqual(2)
+      expect(new Set(spaces.map((scope) => JSON.stringify(scope)))).toEqual(
+        new Set([JSON.stringify({ kind: 'active', space_id: 'SPACE' })]),
+      )
+      expect(useResolveStore.getState().cache.has(keyFor('OTHER', 'NEW_1'))).toBe(false)
+    },
+  )
 
   it('leaves the text with no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })

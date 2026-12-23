@@ -8,7 +8,7 @@
  * `FilterSortControls`. Both were extracted for testability.
  */
 
-import { Filter, X } from 'lucide-react'
+import { Filter } from 'lucide-react'
 import type React from 'react'
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -237,18 +237,7 @@ export function BacklinkFilterBuilder({
             {t('backlink.addFilterLabel')}
           </Button>
         }
-        clearAll={
-          <Button
-            variant="ghost"
-            size="xs"
-            className="clear-all-button"
-            onClick={handleClearAll}
-            aria-label={t('backlink.clearAllLabel')}
-          >
-            <X className="h-3 w-3" />
-            {t('backlink.clearAllButton')}
-          </Button>
-        }
+        onClearAll={handleClearAll}
         trailing={
           <FilterSortControls
             sort={sort}

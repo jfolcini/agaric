@@ -26,12 +26,12 @@ const firstRun = { storageState: { cookies: [], origins: [] } }
 test.describe('first run on a desktop @boot @settings @sync @markdown', () => {
   test.use(firstRun)
 
-  test('Import notes closes the welcome and shows the Data tab, whose Folder row names Logseq and Notion', async ({
+  test('Bring in my notes closes the welcome and shows the Data tab, whose Folder row names Logseq and Notion', async ({
     page,
   }) => {
     await waitForBoot(page)
     const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
-    await welcome.getByRole('button', { name: 'Import notes' }).click()
+    await welcome.getByRole('button', { name: /^Bring in my notes/ }).click()
 
     await expect(welcome).toHaveCount(0)
     const panel = page.getByTestId('settings-panel-data')
@@ -60,10 +60,12 @@ test.describe('first run on a desktop @boot @settings @sync @markdown', () => {
     await waitForBoot(page)
   })
 
-  test('Pair a device closes the welcome and shows the pairing section', async ({ page }) => {
+  test('Connect my other device closes the welcome and shows the pairing section', async ({
+    page,
+  }) => {
     await waitForBoot(page)
     const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
-    await welcome.getByRole('button', { name: 'Pair a device' }).click()
+    await welcome.getByRole('button', { name: /^Connect my other device/ }).click()
 
     await expect(welcome).toHaveCount(0)
     await expect(
@@ -75,21 +77,21 @@ test.describe('first run on a desktop @boot @settings @sync @markdown', () => {
 test.describe('first run on a phone @boot @mobile @sync', () => {
   test.use({ ...phone, ...firstRun })
 
-  // The brand, the primaries, then pairing with a computer before import.
-  test('the welcome leads with its primaries, then pairing with a computer, and names no key', async ({
+  test('the welcome leads with Start writing, then offers three ways to begin, and names no key', async ({
     page,
   }) => {
     await waitForBoot(page)
     const welcome = page.getByRole('dialog', { name: 'Welcome to Agaric' })
     await expect(welcome.locator('img[src="/agaric.svg"]')).toBeVisible()
-    await expect(
-      welcome.getByRole('button', {
-        name: /^(Get started|Create sample pages|Pair with your computer|Import notes)$/,
-      }),
-    ).toHaveText(['Get started', 'Create sample pages', 'Pair with your computer', 'Import notes'])
+    await expect(welcome.getByRole('button').filter({ hasNotText: /^Close$/ })).toHaveText([
+      'Start writing',
+      /^Look around an example page/,
+      /^Bring in my notes/,
+      /^Connect to my computer/,
+    ])
     await expect(welcome).not.toContainText('Press')
 
-    await welcome.getByRole('button', { name: 'Pair with your computer' }).click()
+    await welcome.getByRole('button', { name: /^Connect to my computer/ }).click()
 
     await expect(welcome).toHaveCount(0)
     await expect(

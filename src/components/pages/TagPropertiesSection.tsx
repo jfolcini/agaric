@@ -10,7 +10,6 @@
  * with an Undo in its toast.
  */
 
-import { X } from 'lucide-react'
 import type React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,8 +18,8 @@ import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHead
 import { AddTagField } from '@/components/pages/AddTagField'
 import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
 import { useTagKeys, useTagKeysWrite } from '@/components/pages/use-tag-fields'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { FilterPill } from '@/components/ui/filter-pill'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { formatPropertyName } from '@/lib/property-utils'
@@ -57,27 +56,24 @@ function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
 
   return (
     <div className="mt-1 space-y-2">
-      <h2 className="text-sm font-semibold">{t('tagProperties.title')}</h2>
+      <SectionHeading level={2} size="sub">
+        {t('tagProperties.title')}
+      </SectionHeading>
       <p className="text-xs text-muted-foreground">{t('tagProperties.description')}</p>
       <div className="flex flex-wrap items-center gap-2">
         {keys.map((key) => (
-          <Badge key={key} tone="property" className="gap-1 font-mono">
-            {formatPropertyName(key)}
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="touch-hit-area text-muted-foreground hover:text-destructive"
-              aria-label={t('tagProperties.removeKey', { key })}
-              onClick={() =>
-                void write(
-                  keys.filter((k) => k !== key),
-                  t('tagProperties.keyRemoved', { key }),
-                )
-              }
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          </Badge>
+          <FilterPill
+            key={key}
+            tone="property"
+            label={formatPropertyName(key)}
+            removeAriaLabel={t('tagProperties.removeKey', { key })}
+            onRemove={() =>
+              void write(
+                keys.filter((k) => k !== key),
+                t('tagProperties.keyRemoved', { key }),
+              )
+            }
+          />
         ))}
         <AddTagField tagId={tagId} />
       </div>

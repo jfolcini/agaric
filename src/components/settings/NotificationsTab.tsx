@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useKeepRunning } from '@/hooks/useKeepRunning'
@@ -186,7 +187,9 @@ export function NotificationsTab(): React.ReactElement {
 
           {/* Permission + test affordances */}
           <div className="space-y-2">
-            <h2 className="text-sm font-medium">{t('notifications.permissionLabel')}</h2>
+            <SectionHeading level={2} size="sub">
+              {t('notifications.permissionLabel')}
+            </SectionHeading>
             <p className="text-xs text-muted-foreground">
               {t('notifications.permissionDescription')}
             </p>
