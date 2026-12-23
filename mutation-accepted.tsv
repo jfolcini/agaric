@@ -182,6 +182,12 @@ frontend	src/components/pages/BootGate.tsx	ArrayDeclaration	4	1	}, [])
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?.activeBlockId === blockId ? editor : null
 # paste-into-block: `true` arm: no undo stack is kept for a null page, so the lookup finds nothing, and landPaste returns on a null pageId before it reads the entry; the `false` arm shares this key and is killed by the Undo tests
 frontend	src/components/block-tree/paste-into-block.ts	ConditionalExpression	5	1	if (pageId !== null) pushed = latestUndoEntry(pageId)
+# move-to-page: no block has the `''` id, nor any other text in its place; a loaded page's store has a root and no page is open without a space, so both null checks are for the types
+frontend	src/components/block-tree/move-to-page.ts	StringLiteral	40	1	const first = blocksById.get(ids[0] ?? '')
+frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	28	1	if (first === undefined || rootParentId === null || currentSpaceId === null) return false
+frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	53	1	if (first === undefined || rootParentId === null || currentSpaceId === null) return false
+# use-block-dnd: a drag's start sets it to true before any drop reads it, so its first value is never seen
+frontend	src/components/block-tree/use-block-dnd.ts	BooleanLiteral	48	1	const [dropSettles, setDropSettles] = useState(true)
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
@@ -196,6 +202,13 @@ frontend	src/hooks/derived-caches.ts	StringLiteral	48	1	export const SUGGESTED_P
 # useSpaceMove: the asks only need a number each of their own, whichever way the counter runs
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	52	1	ask({ request, losses, changed: ack !== null, ask: ++asks })
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	57	1	setConfirmation({ request, losses, changed: false, ask: ++asks })
+# useLandOnSetting: every `SettingRow` draws its label as a label or a p, and `SettingsView` draws the title and the open section's panel before it hands over a landing; the `?.` and the null check are for the DOM types; `data-landed:` matches the attribute's presence, not its value
+frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	10	1	(row) => row.querySelector('label, p')?.textContent === label,
+frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	1	1	document.getElementById('settings-section-title')?.focus()
+frontend	src/hooks/useLandOnSetting.ts	ConditionalExpression	5	1	if (panel === null) return
+frontend	src/hooks/useLandOnSetting.ts	StringLiteral	25	1	row.dataset['landed'] = ''
+# useUndoShortcuts: no block has the `''` id, nor any other text in its place; the `??` is for the type of `Map.get`
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	40	1	shownText(blocks?.get(step.block_id ?? '')?.content ?? '')
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type

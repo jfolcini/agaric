@@ -2175,6 +2175,8 @@ describe('a drag to another day (#7616)', () => {
 
   it('goes nowhere on its own day or off every day', () => {
     dropOver(day(WED), lift('A'))
+    // Written on this day, dated on another.
+    dropOver(day(WED), lift('B'), 'B')
     dropOver(document.body, lift('A'))
     expect(moveTasks).not.toHaveBeenCalled()
   })
