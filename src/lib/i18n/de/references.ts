@@ -375,6 +375,7 @@ export const references: Record<string, string> = {
   'search.searching': 'Suche läuft…',
   'tags.addFailed': 'Tag konnte nicht hinzugefügt werden',
   'tags.deleteFailed': 'Tag konnte nicht gelöscht werden',
+  'tags.purgeFailed': 'Der Tag liegt im Papierkorb: Er konnte nicht endgültig gelöscht werden',
   'tags.createFailed': 'Tag konnte nicht erstellt werden',
   'references.panelLabel': 'Verweise',
   'unlinkedRefs.panelLabel': 'Eingehende Erwähnungen',

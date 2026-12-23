@@ -159,6 +159,14 @@ function makeDefaultParams(
   }
 }
 
+function deferredMerge() {
+  let resolve!: (v: boolean) => void
+  const promise = new Promise<boolean>((res) => {
+    resolve = res
+  })
+  return { mergeInto: vi.fn<OrchestrationParams['mergeInto']>(() => promise), resolve }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mockShouldSplitOnBlur.mockReturnValue(false)
@@ -1390,14 +1398,6 @@ describe('merge honors mergeInto() resolving false (store contract)', () => {
 // The merge needs its own in-progress guard, honored by delete/enter too.
 // ---------------------------------------------------------------------------
 describe('merge in-progress guard (autorepeat Backspace)', () => {
-  function deferredMerge() {
-    let resolve!: (v: boolean) => void
-    const promise = new Promise<boolean>((res) => {
-      resolve = res
-    })
-    return { mergeInto: vi.fn<OrchestrationParams['mergeInto']>(() => promise), resolve }
-  }
-
   it('handleDeleteBlock is a no-op while a merge is in flight; nothing else deletes', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.unmount = vi.fn(() => 'Beta')
@@ -1718,6 +1718,30 @@ describe('useBlockActionOrchestration handleMergeById', () => {
     // Unsaved: leaving the block saves the edit the failed merge carried.
     expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('Charlie')
     expect(params.setFocused).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { merge: 'lands', merged: true },
+    { merge: 'fails', merged: false },
+  ])('leaves the user in the block they moved to while it ran when it $merge', async (row) => {
+    const params = makeDefaultParams()
+    params.rovingEditor.unmount = vi.fn(() => 'Beta')
+    const answer = deferredMerge()
+    params.mergeInto = answer.mergeInto
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    let merge: Promise<void> = Promise.resolve()
+    act(() => {
+      merge = result.current.handleMergeById('B')
+    })
+    useBlockStore.setState({ focusedBlockId: 'C' })
+    await act(async () => {
+      answer.resolve(row.merged)
+      await merge
+    })
+
+    expect(params.setFocused).not.toHaveBeenCalled()
+    expect(params.rovingEditor.mount).not.toHaveBeenCalled()
   })
 })
 

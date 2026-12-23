@@ -16,7 +16,8 @@ import {
  * here (`__setMockLatency`); with no delay these keys never raced the saves.
  * Each test types with no pause, then reads the rows, and again after leaving
  * the surface and coming back. The journal day and the page editor each mount
- * their own block tree.
+ * their own block tree. A merge from the block menu moves the caret once it is
+ * saved, unless the user has gone to another block by then.
  */
 
 const rows = (page: Page) => page.locator('[data-testid="sortable-block"]')
@@ -167,4 +168,37 @@ test.describe('keys typed while a page saves Enter, a merge or Add block @editor
     typeAcrossMerge(page, newPage))
   test('keys typed after Add block go to the new block', ({ page }) =>
     typeAcrossAddBlock(page, newPage))
+})
+
+test.describe('a merge from the block menu while it saves @editor', () => {
+  async function mergeSecondRow(page: Page): Promise<void> {
+    await newPage.open(page)
+    await page.keyboard.type('one')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('two')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('three')
+    await expect(rows(page)).toHaveText(['one', 'two', 'three'])
+    await setMockLatency(page, 600)
+    await rows(page).nth(1).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Move & arrange' }).click()
+    await page.getByRole('menuitem', { name: 'Merge with previous' }).click()
+  }
+
+  test('puts the caret in the merged block', async ({ page }) => {
+    await mergeSecondRow(page)
+    await expect(editor(page)).toHaveText('onetwo')
+    await expect(editor(page)).toBeFocused()
+  })
+
+  test('leaves the caret in the block the user went to meanwhile', async ({ page }) => {
+    await mergeSecondRow(page)
+    await rows(page).filter({ hasText: 'three' }).click()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.press('End')
+    // The merge answers within this pause between keys.
+    await page.keyboard.type('xyz', { delay: 400 })
+    await setMockLatency(page, 0)
+    await expectRows(page, newPage, ['onetwo', 'threexyz'])
+  })
 })

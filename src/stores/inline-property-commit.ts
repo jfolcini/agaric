@@ -309,7 +309,10 @@ async function tagIds(
       const scope = requireActiveScope(spaceId)
       const row = unwrap(await commands.createBlock('tag', name, null, null, scope, null))
       ids.set(key, row.id)
-      useResolveStore.getState().set(row.id, name, false)
+      // The cache files a title under the active space.
+      if (useSpaceStore.getState().currentSpaceId === spaceId) {
+        useResolveStore.getState().set(row.id, name, false)
+      }
       notifyTagAdded(row.id, name, spaceId)
     } catch (err) {
       logger.warn('unmount-flush', 'tag create failed, the tag stays text', { name }, err)
@@ -332,8 +335,9 @@ export async function commitTypedTags(opts: {
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
 }): Promise<boolean> {
   const { blockId, content, tags, textSaved, mySeq, edit } = opts
-  if (!(await saved(textSaved, blockId))) return false
+  // The space the block was left in: the user can switch while the text saves.
   const spaceId = useSpaceStore.getState().currentSpaceId
+  if (!(await saved(textSaved, blockId))) return false
   if (spaceId === null) return true
   const current = () => readFlushSeq(blockId) === mySeq
   const ids = await tagIds(

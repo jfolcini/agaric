@@ -888,6 +888,7 @@ describe('useBlockMultiSelect past the backend id cap', () => {
         const chunk = capped(args, sent, 2)
         return { updated: chunk.length, op_refs: refsFor(chunk, sent.length) }
       },
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
     })
     const params = makeDefaultParams({ selectedBlockIds: ids })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
@@ -901,6 +902,41 @@ describe('useBlockMultiSelect past the backend id cap', () => {
       totalCount: OVER_CAP,
     })
     expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', refsFor(sent[0] ?? [], 1))
+  })
+})
+
+describe('useBlockMultiSelect a failed task state', () => {
+  it.each([
+    {
+      batch: 'is refused',
+      answer: () => {
+        throw new Error('refused')
+      },
+    },
+    { batch: 'skips a block', answer: () => ({ updated: 1, op_refs: [BATCH_REF] }) },
+  ])('shows the stored states again when the batch $batch', async ({ answer }) => {
+    stubMultiSelectInvoke({
+      set_todo_state_batch: answer,
+      load_page_subtree: () => ({
+        blocks: [
+          makeBlockRow({ id: 'BLOCK_1', parent_id: 'PAGE_1' }),
+          makeBlockRow({ id: 'BLOCK_2', parent_id: 'PAGE_1', todo_state: 'DOING' }),
+        ],
+        truncated: false,
+        total: 2,
+      }),
+    })
+    const { result } = renderHook(() => useBlockMultiSelect(makeDefaultParams()), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo('TODO')
+    })
+
+    expect(pageStore.getState().blocks.map((b) => [b.id, b.todo_state])).toEqual([
+      ['BLOCK_1', null],
+      ['BLOCK_2', 'DOING'],
+    ])
+    expect(vi.mocked(toast.error)).toHaveBeenCalledOnce()
   })
 })
 
@@ -928,6 +964,7 @@ describe('useBlockMultiSelect undo notifications', () => {
     // still a write, and its undo takes back that one.
     stubMultiSelectInvoke({
       set_todo_state_batch: () => ({ updated: 1, op_refs: [BATCH_REF] }),
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
     })
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })

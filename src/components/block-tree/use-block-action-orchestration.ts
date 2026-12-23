@@ -677,6 +677,25 @@ export function useBlockActionOrchestration({
     [pageStore],
   )
 
+  // The block focused once `blockId`'s split settles: the last one it made. Null
+  // when it made none, and the source gets its editor back so the user isn't
+  // stranded (a failed `splitBlock` rolled back and toasted), or when the user
+  // moved on while it ran.
+  const focusSplitEnd = useCallback(
+    async (blockId: string, content: string, split: Promise<string | null>) => {
+      const lastSplitId = await split
+      if (useBlockStore.getState().focusedBlockId !== blockId) return null
+      if (lastSplitId) {
+        setFocused(lastSplitId)
+        announce(t('announce.blockCreated'))
+      } else {
+        rovingEditorRef.current.mount(blockId, content)
+      }
+      return lastSplitId
+    },
+    [setFocused, t],
+  )
+
   const handleIndentById = useCallback(
     (id: string) => {
       const content = id === focusedBlockIdRef.current ? captureEditor() : null
@@ -982,9 +1001,12 @@ export function useBlockActionOrchestration({
         // text stays inline.
         const mergedContent = joinMergedContent(prevContent, currentContent)
 
+        const focusedBefore = useBlockStore.getState().focusedBlockId
         const merged = await mergeInto(blockId, prevBlock.id, mergedContent, {
           baseText: prevContent,
         })
+        // The user moved on while it ran.
+        if (useBlockStore.getState().focusedBlockId !== focusedBefore) return
         if (!merged) {
           if (editorContent !== null) remountUnsaved(blockId, currentContent)
           return
@@ -1133,17 +1155,7 @@ export function useBlockActionOrchestration({
       // and falls through to the create-empty-block path.
       const pendingSplit = consumePendingSplit(focusedBlockId)
       if (pendingSplit) {
-        const lastSplitId = await pendingSplit
-        focusedOnSettle = lastSplitId
-        if (lastSplitId) {
-          setFocused(lastSplitId)
-          announce(t('announce.blockCreated'))
-        } else {
-          // Split failed (splitBlock rolled back + toasted) or produced no new
-          // block — re-mount the source editor so the user isn't stranded on an
-          // unmounted block.
-          rovingEditorRef.current.mount(focusedBlockId, savedContent)
-        }
+        focusedOnSettle = await focusSplitEnd(focusedBlockId, savedContent, pendingSplit)
         return
       }
       const firstChild = firstChildOnEnter?.(focusedBlockId) === true
@@ -1188,6 +1200,7 @@ export function useBlockActionOrchestration({
     continueTask,
     uncheckEmptiedTask,
     leaveList,
+    focusSplitEnd,
     remountUnsaved,
   ])
 
