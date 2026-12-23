@@ -1,11 +1,11 @@
 /**
  * The notes on a tag's page, against the mock backend: the paired
- * page's block tree when the tag has a page, and "Add notes", which makes the
- * page through the tag, when it has none.
+ * page's block tree when the tag has a page, and one line, "Add notes about
+ * this tag", which makes the page through the tag, when it has none.
  */
 
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,18 +65,9 @@ describe('TagNotesSection', () => {
     render(<TagNotesSection tagId={WORK} tagName="work" />)
 
     expect(await addNotes()).toBeEnabled()
-    expect(screen.getByText(t('tagNotes.empty'))).toBeInTheDocument()
+    expect(screen.getByTestId('tag-notes')).toHaveTextContent(new RegExp(`^${t('tagNotes.add')}$`))
     expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
     expect(pagesTitled('Tag/work')).toEqual([])
-  })
-
-  // The offer is the empty state's own action, as the empty Pages and
-  // Blocks panels below it are empty states.
-  it('offers the notes as the action of an empty state', async () => {
-    render(<TagNotesSection tagId={WORK} tagName="work" />)
-
-    const empty = await screen.findByRole('region', { name: t('tagNotes.empty') })
-    expect(within(empty).getByRole('button', { name: t('tagNotes.add') })).toBeEnabled()
   })
 
   it('makes the page through the tag and mounts its tree, seeding a first block', async () => {
@@ -90,6 +81,7 @@ describe('TagNotesSection', () => {
     expect(pagesTitled('Tag/work')).toHaveLength(1)
     expect(tree).toHaveAttribute('data-parent-id', pageId)
     expect(tree).toHaveAttribute('data-auto-create', 'true')
+    expect(screen.getByRole('heading', { name: t('tagNotes.title') })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('tagNotes.add') })).not.toBeInTheDocument()
   })
 
