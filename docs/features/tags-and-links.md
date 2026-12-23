@@ -217,6 +217,7 @@ Incoming links and Outgoing links also carry a **link kind** toggle from six lin
 
 An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
+A saved query of the [Advanced Query](views.md#query-advanced-query) view becomes such a block with *Copy as query block* in its menu.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
