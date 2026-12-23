@@ -1,4 +1,4 @@
-# Session 5147 — A page's move back indexes the links written while it was away
+# Session 5168 — A page's move back indexes the links written while it was away
 
 A lead left on #7586 by the builder of #7588 (lead 6 there), with a red test: page P in space A links to T in A, moves to B, gets a second `[[T]]` block there, and moves back. T's backlinks in A listed the first block only.
 
