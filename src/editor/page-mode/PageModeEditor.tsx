@@ -985,12 +985,10 @@ function PageModeDocument({
     actions.current = {
       cycle: (id) => afterSave(id, () => cycleTask(id)),
       setTask: (id, state) => void afterSave(id, () => setTask(id, state)),
-      // Block mode's batch toolbar's write; a refusal leaves the state it showed, so read again.
+      // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
         void afterSaveAll(ids, async (saved) => {
-          if (!(await setTodoStateOnBlocks(pageStore, pageId, saved, state, t, clearLists))) {
-            readAgain()
-          }
+          await setTodoStateOnBlocks(pageStore, pageId, saved, state, t, clearLists)
         }),
       cyclePriority: (id) => afterSave(id, () => cyclePriority(id)),
       // A refusal puts back the priorities it showed itself.

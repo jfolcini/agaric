@@ -258,29 +258,46 @@ describe('a #name saved as text becomes the tag (#5160 follow-up 7a)', () => {
     expect(edit).toHaveBeenCalledOnce()
   })
 
-  it("takes the tags of the space the block was left in, though the save lands in another's", async () => {
-    const spaces: unknown[] = []
-    vi.mocked(invoke).mockImplementation(
-      mockInvokeCommands({
-        list_all_tags_in_space: (args) => {
-          spaces.push(args['scope'])
-          return TAGS
-        },
-        create_block: (args) => {
-          spaces.push(args['scope'])
-          return withOps(makeBlockRow({ id: 'NEW_1', block_type: 'tag' }))
-        },
-      }),
-    )
-    const { result } = run('', '#project #new')
-    useSpaceStore.setState({ currentSpaceId: 'OTHER' })
-    await result.outcome
-    expect(spaces).toEqual([
-      { kind: 'active', space_id: 'SPACE' },
-      { kind: 'active', space_id: 'SPACE' },
-    ])
-    expect(useResolveStore.getState().cache.has(keyFor('OTHER', 'NEW_1'))).toBe(false)
-  })
+  it.each([
+    ['a tag', '#project #new'],
+    ['a task with a property and a tag', '- [ ] call #new\\\nstatus:: done'],
+  ])(
+    "commits %s in the space the block was left in, though a save lands in another's",
+    async (_what, text) => {
+      const spaces: unknown[] = []
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          set_todo_state: () => stateRow(),
+          get_batch_properties: () => ({}),
+          get_property_def: (args) => {
+            spaces.push({ kind: 'active', space_id: args['spaceId'] })
+            return null
+          },
+          list_property_defs: (args) => {
+            spaces.push({ kind: 'active', space_id: args['spaceId'] })
+            return { items: [], next_cursor: null, has_more: false, total_count: null }
+          },
+          set_property: () => withOps(makeBlockRow({ id: 'BLOCK' })),
+          list_all_tags_in_space: (args) => {
+            spaces.push(args['scope'])
+            return TAGS
+          },
+          create_block: (args) => {
+            spaces.push(args['scope'])
+            return withOps(makeBlockRow({ id: 'NEW_1', block_type: 'tag' }))
+          },
+        }),
+      )
+      const { result } = run('', text)
+      useSpaceStore.setState({ currentSpaceId: 'OTHER' })
+      await result.outcome
+      expect(spaces.length).toBeGreaterThanOrEqual(2)
+      expect(new Set(spaces.map((scope) => JSON.stringify(scope)))).toEqual(
+        new Set([JSON.stringify({ kind: 'active', space_id: 'SPACE' })]),
+      )
+      expect(useResolveStore.getState().cache.has(keyFor('OTHER', 'NEW_1'))).toBe(false)
+    },
+  )
 
   it('leaves the text with no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })

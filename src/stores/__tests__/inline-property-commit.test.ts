@@ -39,6 +39,7 @@ async function commit(content: string, pageStore?: ReturnType<typeof createPageB
     edit,
     pageStore,
     rootParentId: null,
+    spaceId: useSpaceStore.getState().currentSpaceId,
   })
   return edit
 }

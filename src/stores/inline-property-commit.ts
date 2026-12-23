@@ -112,8 +112,10 @@ export async function commitInlineProperties(opts: {
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
   pageStore?: PageBlockStoreLike | undefined
   rootParentId: string | null
+  /** The space of the block's page, whose definitions apply. */
+  spaceId: string | null
 }): Promise<boolean> {
-  const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId } = opts
+  const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId, spaceId } = opts
   let typedState: string | null = null
   const strippedLines = new Set<number>()
   const opRefs: OpRef[] = []
@@ -121,8 +123,6 @@ export async function commitInlineProperties(opts: {
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
   // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
-  // The block is on a page of the active space, whose definitions apply.
-  const spaceId = useSpaceStore.getState().currentSpaceId
   let defs: Promise<PropertyDefinition[]> | undefined
   const resolveKey = async (typed: string) =>
     spaceId === null
@@ -333,10 +333,10 @@ export async function commitTypedTags(opts: {
   textSaved: Promise<boolean> | void
   mySeq: number
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
+  /** The space of the block's page, whose tags these are. */
+  spaceId: string | null
 }): Promise<boolean> {
-  const { blockId, content, tags, textSaved, mySeq, edit } = opts
-  // The space the block was left in: the user can switch while the text saves.
-  const spaceId = useSpaceStore.getState().currentSpaceId
+  const { blockId, content, tags, textSaved, mySeq, edit, spaceId } = opts
   if (!(await saved(textSaved, blockId))) return false
   if (spaceId === null) return true
   const current = () => readFlushSeq(blockId) === mySeq

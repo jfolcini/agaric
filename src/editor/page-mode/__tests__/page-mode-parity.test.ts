@@ -292,6 +292,28 @@ describe('commitPageTyped', () => {
     await commitPageTags(BLOCK, save, api, 'buy milk #groceries')
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('list_all_tags_in_space', expect.anything())
   })
+
+  it('commits in the space the page was opened in, though the user switched while it saved', async () => {
+    const { save, loaded, store } = await savedInPageMode(paragraph('status:: done #groceries'))
+    vi.mocked(invoke).mockClear()
+    useSpaceStore.setState({ currentSpaceId: 'OTHER' })
+
+    await commitPageTyped(BLOCK, loaded, save, api, store)
+
+    const asked = vi.mocked(invoke).mock.calls.map(([cmd, args]) => [cmd, JSON.stringify(args)])
+    expect(asked.map(([cmd]) => cmd)).toContain('list_property_defs')
+    expect(asked.filter(([, args]) => args?.includes('OTHER'))).toEqual([])
+  })
+
+  it('files a new tag in the space the page was opened in', async () => {
+    const { save } = await savedInPageMode(paragraph('buy milk'))
+    vi.mocked(invoke).mockClear()
+    useSpaceStore.setState({ currentSpaceId: 'OTHER' })
+
+    await commitPageTags(BLOCK, save, api, 'buy milk #groceries')
+
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('list_all_tags_in_space', { scope: SCOPE })
+  })
 })
 
 /** The page's blocks, in order, each as its text and its list style. */

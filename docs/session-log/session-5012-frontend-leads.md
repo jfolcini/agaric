@@ -6,15 +6,15 @@ Fixed, with what the user saw:
 
 - **Recents after an upgrade** (`recent-pages.ts`): with synchronous storage the raw-key merge ran inside `create()`, before the store existed. It removed the raw keys, and its write then threw an error zustand swallows. It is deferred by a microtask, as the pinned-entry rescue beside it is.
 - **A reopened tab's title** (`tabs.ts`, `page-rename.ts`): a rename, local or from a peer, now reaches the tabs `reopenClosedTab` can bring back.
-- **Typed tags** (`inline-property-commit.ts`): a `#name` was looked up and created in the space active once the text had saved. The space is read before that wait.
+- **Typed tags** (`inline-property-commit.ts`): a `#name` was looked up and created in the space active once the text had saved. One leave of a block now reads the space once, for its properties and its tags; page mode uses the space its page was opened in.
 - **Autoscroll** (`useAutoScrollOnDrag.ts`): a drag scrolled by where the last one ended, or by 0, until its first move.
 - **Broken links** (`useBacklinkResolution.ts`): `clearCache` emptied the set of ids the backend did not know, and a refetch that brings the same groups runs no pass to fill it again. The set now stays until the next pass answers.
 - **The table menu** (`TableHandles.tsx`): it opened again when the caret came back to its cell.
 - **Image properties** (`useImageProperties.ts`): a deleted width, alignment or caption stayed on the picture.
 - **Page mode's drag** (`page-drag.ts`): the drop is a block index, and a block a peer adds while the pointer holds still shifted it. A peer's delete or move cannot do that: it rebuilds the plugin views, which cancels the drag.
 - **Unwrapping a one-item list** (both input rules): an item that holds a nested list is left alone.
-- **Focus after a merge or an Enter that splits** (`use-block-action-orchestration.ts`): a merge from the block menu, and an Enter on a block of several paragraphs, focused their block once saved even when the user was typing in another one.
-- **A failed batch task state** (`use-block-multi-select.ts`): the page is read again, as it already was for CANCELLED.
+- **Focus after a merge or an Enter that splits** (`use-block-action-orchestration.ts`): a merge from the block menu, and an Enter on a block of several paragraphs, focused their block once saved even when the user was typing in another one. When such a write fails after the user moved on, a caret split and a Backspace merge included, what they had typed in the block is now saved: no editor holds it any more.
+- **A failed batch task state** (`use-block-multi-select.ts`): the page is read again, as it already was for CANCELLED. Page mode's own second read is gone.
 - **Deleting a tag** (`TagList.tsx`): when only the purge fails, the tag is in the Trash, so it leaves the list and the message says where it is. Before, it stayed, and a second try always failed.
 - **The virtual list's anchor** (`VirtualizedBlockList.tsx`): placed at the virtualizer's own offset, not at index times the estimate.
 
@@ -32,7 +32,7 @@ Reds on `main`'s code, `npx vitest run <file>`:
 - `checkbox-input-rule.test.ts`, `list-style-input-rule.test.ts`: the rule fires. `use-block-multi-select.test.ts`: `TODO` for the stored states. `CollapsibleGroupList.virtualization.test.tsx`: 540 px for 900 px. `TagList.test.tsx`: the tag is still listed.
 - `use-block-action-orchestration.test.ts` and `…enter-split-race.test.ts`: `setFocused` or `mount` is called.
 
-Reds in a browser: `e2e/enter-merge-latency.spec.ts` "leaves the caret in the block the user went to meanwhile" (a key landed in the merged block: `onetwoz`), and on the real backend `e2e/page-mode-gutter.spec.ts` "a block a peer adds while the pointer holds still…" (`one` landed after `two`).
+Reds in a browser: `e2e/enter-merge-latency.spec.ts` "leaves the caret in the block the user went to meanwhile" (a key landed in the merged block: `onetwoz`) and the three "… keeps what they had typed" (`two` for `two unsaved`, with the save removed), and on the real backend `e2e/page-mode-gutter.spec.ts` "a block a peer adds while the pointer holds still…" (`one` landed after `two`).
 
 Mutants on the changed lines: all killed but the `?.` in two lookups that always find their entry (`tabs.ts`, `VirtualizedBlockList.tsx`; equivalent) and the strings and object of one `logger.error` in `TagList.tsx`. `page-drag.ts` has no vitest; its spec went red with the line removed.
 

@@ -1,7 +1,7 @@
 /**
  * Page mode's typed tags: a `#name` a block holds as text becomes the
  * tag it names through block mode's own commit (`commitTypedTags`): the
- * existing tag of that name in any case, else a new one, in the active space.
+ * existing tag of that name in any case, else a new one, in the page's space.
  * The editor runs it for a block once its text is saved and the caret has left
  * it, block mode's moment. The edit goes through the block commands; bringing
  * the page in afterwards patches the block's text in place, outside undo
@@ -38,6 +38,7 @@ export async function commitPageTags(
       refs.push(...(await api.edit(id, named)))
       save.writes += 1
     },
+    spaceId: save.spaceId,
   })
   return refs
 }

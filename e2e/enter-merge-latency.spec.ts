@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
 
 import {
+  clearConsoleErrors,
   createPageFromPagesView,
   expect,
+  getConsoleErrors,
   navigateToView,
   reopenPage,
   selectEditorRange,
@@ -170,8 +172,8 @@ test.describe('keys typed while a page saves Enter, a merge or Add block @editor
     typeAcrossAddBlock(page, newPage))
 })
 
-test.describe('a merge from the block menu while it saves @editor', () => {
-  async function mergeSecondRow(page: Page): Promise<void> {
+test.describe('a merge or Enter that saves slowly @editor', () => {
+  async function openThreeRows(page: Page): Promise<void> {
     await newPage.open(page)
     await page.keyboard.type('one')
     await page.keyboard.press('Enter')
@@ -179,11 +181,39 @@ test.describe('a merge from the block menu while it saves @editor', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.type('three')
     await expect(rows(page)).toHaveText(['one', 'two', 'three'])
-    await setMockLatency(page, 600)
+  }
+
+  async function mergeFromMenu(page: Page): Promise<void> {
     await rows(page).nth(1).click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Move & arrange' }).click()
     await page.getByRole('menuitem', { name: 'Merge with previous' }).click()
   }
+
+  async function mergeSecondRow(page: Page): Promise<void> {
+    await openThreeRows(page)
+    await setMockLatency(page, 600)
+    await mergeFromMenu(page)
+  }
+
+  const FAILED_AFTER_MOVING_ON = [
+    { by: 'a merge from the menu', command: 'merge_blocks', start: mergeFromMenu },
+    {
+      by: 'a Backspace merge',
+      command: 'merge_blocks',
+      start: async (page: Page) => {
+        await selectEditorRange(page, 0, 0)
+        await page.keyboard.press('Backspace')
+      },
+    },
+    {
+      by: 'an Enter mid-line',
+      command: 'split_block',
+      start: async (page: Page) => {
+        await selectEditorRange(page, 3, 3)
+        await page.keyboard.press('Enter')
+      },
+    },
+  ]
 
   test('puts the caret in the merged block', async ({ page }) => {
     await mergeSecondRow(page)
@@ -201,4 +231,31 @@ test.describe('a merge from the block menu while it saves @editor', () => {
     await setMockLatency(page, 0)
     await expectRows(page, newPage, ['onetwo', 'threexyz'])
   })
+
+  for (const { by, command, start } of FAILED_AFTER_MOVING_ON) {
+    test(`${by} that fails once the user went to another block keeps what they had typed`, async ({
+      page,
+    }) => {
+      await openThreeRows(page)
+      await rows(page).nth(1).click()
+      await expect(editor(page)).toHaveText('two')
+      await page.keyboard.press('End')
+      await page.keyboard.type(' unsaved')
+      await setMockLatency(page, 600)
+      await page.evaluate(
+        (cmd) =>
+          (
+            window as unknown as { __injectMockError: (cmd: string, message: string) => void }
+          ).__injectMockError(cmd, 'disk full'),
+        command,
+      )
+      await start(page)
+      await rows(page).filter({ hasText: 'three' }).click()
+      // Only the refused command is late: the save it leads to is not in a race with the reopen.
+      await setMockLatency(page, 0)
+      await expectRows(page, newPage, ['one', 'two unsaved', 'three'])
+      expect(getConsoleErrors(page).join()).toContain('disk full')
+      clearConsoleErrors(page)
+    })
+  }
 })
