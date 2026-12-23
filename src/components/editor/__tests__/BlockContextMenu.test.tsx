@@ -506,13 +506,14 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
-  it('#217 A1 — destructive Delete is the last item, never the first', () => {
+  it('#217 A1 — Delete is the last item, never the first, and not red: the Trash keeps the block', () => {
     renderMenu()
     const items = screen.getAllByRole('menuitem')
     expect(items.length).toBeGreaterThan(1)
     // Delete sits at the bottom so it can't be mis-clicked / Enter-activated
     // on open; the first item is a non-destructive action.
     expect(items.at(-1)).toHaveTextContent(t('contextMenu.delete'))
+    expect(items.at(-1)).not.toHaveClass('text-destructive')
     expect(items[0]).not.toHaveTextContent(t('contextMenu.delete'))
   })
 

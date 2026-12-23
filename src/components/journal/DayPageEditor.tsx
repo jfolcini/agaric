@@ -55,9 +55,6 @@ import { useNavigationStore } from '@/stores/navigation'
 
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const
 
-const DESTRUCTIVE_ROW =
-  'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive'
-
 /** How many days off a day still says how far from today it is. */
 const NEAR_DAYS = 6
 
@@ -147,7 +144,6 @@ function DayActionsMenu({
           {onDeleteRequest && (
             <PopoverMenuItem
               role="menuitem"
-              className={DESTRUCTIVE_ROW}
               onClick={() => {
                 setOpen(false)
                 onDeleteRequest()
@@ -313,7 +309,7 @@ export function DayPageEditor({
                   <button
                     type="button"
                     role="menuitem"
-                    className={cn(menuRowVariants(), DESTRUCTIVE_ROW)}
+                    className={menuRowVariants()}
                     onClick={() => closeMenuThen(onDeleteRequest)}
                   >
                     <Trash2 aria-hidden="true" />

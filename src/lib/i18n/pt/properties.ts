@@ -224,6 +224,7 @@ export const properties: Record<string, string> = {
   'property.invalidBoolean': 'Valor booleano inválido — use true ou false',
   'property.invalidDatetime': 'Data e hora inválidas: use AAAA-MM-DD HH:MM',
   'property.deleteConfirm': 'Excluir a propriedade “{{name}}”?',
+  'property.deleteFromPageConfirm': 'Excluir a propriedade “{{name}}” desta página?',
   'property.createDefFailed': 'Não foi possível criar a definição da propriedade',
   'property.dueDate': 'Vencimento',
   'property.scheduledDate': 'Agendamento',

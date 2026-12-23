@@ -380,8 +380,8 @@ export const properties: Record<string, string> = {
   'property.loadFailed': 'Failed to load properties',
 
   // Translators: Block property editing: error toasts, the screen-reader label of a property's
-  // remove button, the add button, and the delete confirmation dialog (title + body). In
-  // invalidBoolean, "true" and "false" are the literal values to type: keep them.
+  // remove button, the add button, and the titles of the delete confirmation dialog: deleteConfirm
+  // deletes the property itself, deleteFromPageConfirm only one page's value of it. In invalidBoolean, "true" and "false" are the literal values to type: keep them.
   'property.saveFailed': 'Failed to save property',
   'property.deleteFailed': 'Failed to delete property',
   'property.delete': 'Delete property',
@@ -390,6 +390,7 @@ export const properties: Record<string, string> = {
   'property.invalidBoolean': 'Invalid boolean value — use true or false',
   'property.invalidDatetime': 'Invalid date and time — use YYYY-MM-DD HH:MM',
   'property.deleteConfirm': 'Delete the property “{{name}}”?',
+  'property.deleteFromPageConfirm': 'Delete the property “{{name}}” from this page?',
   'property.createDefFailed': 'Failed to create property definition',
 
   // Translators: Display names of built-in block properties (field labels). "Due" / "Scheduled" =

@@ -14,8 +14,6 @@ export const sync: Record<string, string> = {
   // dialog): title, body and confirm button. "Unpair" = stop syncing with a paired device.
   'device.unpairConfirmTitle': 'Unpair “{{deviceName}}”?',
   'device.unpairConfirmDescription': 'It stops syncing. Your notes stay on both devices.',
-  // Translators: Fallback name passed to that dialog as {{deviceName}} when the device has no name;
-  // the English dialog text does not show it. Lowercase, used mid-sentence.
 
   // Translators: Toast when stopping a pairing fails ("pairing" = linking two of your devices so
   // they sync).

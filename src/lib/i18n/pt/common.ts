@@ -605,7 +605,7 @@ export const common: Record<string, string> = {
     '{{count}} blocos têm IDs em formato não padrão (as ações em massa da lixeira os ignoram).',
   'integrity.groupIdsTitle': 'Blocos com IDs em formato não padrão',
   'integrity.groupIdsDetail':
-    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
+    'Estes blocos foram armazenados com um ID escrito de forma diferente do formato padrão, provavelmente por uma versão mais antiga. As ações em massa da lixeira, como Esvaziar Lixeira e Restaurar tudo, os ignoram. Uma reconstrução não altera IDs.',
   'integrity.groupIdsAction':
     'Copie o relatório e registre um bug para que o reparo possa ser decidido.',
   'integrity.problem.idForm': 'IDs em formato não padrão',

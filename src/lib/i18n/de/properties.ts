@@ -227,6 +227,7 @@ export const properties: Record<string, string> = {
   'property.invalidBoolean': 'Ungültiger Wahrheitswert — verwende true oder false',
   'property.invalidDatetime': 'Ungültiges Datum mit Uhrzeit – verwende JJJJ-MM-TT HH:MM',
   'property.deleteConfirm': 'Eigenschaft „{{name}}“ löschen?',
+  'property.deleteFromPageConfirm': 'Eigenschaft „{{name}}“ von dieser Seite löschen?',
   'property.createDefFailed': 'Eigenschaftsdefinition konnte nicht erstellt werden',
   'property.dueDate': 'Fällig',
   'property.scheduledDate': 'Geplant',

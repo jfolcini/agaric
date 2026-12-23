@@ -172,7 +172,6 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
           : t('contextMenu.delete'),
       icon: <Trash2 />,
       action: deleteAction,
-      className: 'text-destructive hover:bg-destructive/10',
       // Surface the delete binding. It's positional
       // (`deleteBlock`: Backspace on an empty block), so the hint carries the
       // "(when empty)" condition rather than implying Backspace always deletes.

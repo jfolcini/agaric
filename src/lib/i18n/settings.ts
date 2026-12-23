@@ -403,8 +403,7 @@ export const settings: Record<string, string> = {
     'No agent activity yet. When an agent connects, tool calls appear here.',
 
   // Translators: Agent access: "Connections" section: heading, how many agents are connected now
-  // (None / one / {{count}} = 2 or more), the "Disconnect all" button, its toasts, and the
-  // confirmation dialog (title, body, confirm button).
+  // (None / one / {{count}} = 2 or more), the "Disconnect all" button and its toasts.
   'agentAccess.killSwitchLabel': 'Connections',
   'agentAccess.killSwitchDescriptionNone': 'No active connections.',
   'agentAccess.killSwitchDescription_one': '1 active connection.',

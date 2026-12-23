@@ -256,7 +256,7 @@ test.describe('Page Properties table @editor', () => {
     // Delete `budget`.
     await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
     const confirm = activeAlertDialog(page)
-    await expect(confirm.getByText('Delete the property “Budget”?')).toBeVisible()
+    await expect(confirm.getByText('Delete the property “Budget” from this page?')).toBeVisible()
     await confirm.getByRole('button', { name: 'Delete property', exact: true }).click()
     await expect(budget).toHaveCount(0)
     await expect.poll(() => storedProperties(page, QUICK_NOTES)).toEqual({ reviewer: 'Bea' })

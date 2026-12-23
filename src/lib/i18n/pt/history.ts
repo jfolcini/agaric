@@ -206,7 +206,7 @@ export const history: Record<string, string> = {
   'history.restoreToHereTouchLabel': 'Redefinir',
   'history.restoreToTitle': 'Voltar para {{timestamp}}?',
   'history.restoreToDescription':
-    'Todas as alterações feitas depois são desfeitas, exceto o que foi excluído permanentemente. Você também pode desfazer isso.',
+    'Todas as alterações feitas depois são desfeitas, exceto o que foi excluído permanentemente. Você também pode desfazer essa volta.',
   'history.restoreSuccess_one': '{{count}} operação revertida com sucesso',
   'history.restoreSuccess_other': '{{count}} operações revertidas com sucesso',
   'history.restoreSkipped_one': '{{count}} operação irreversível foi ignorada',

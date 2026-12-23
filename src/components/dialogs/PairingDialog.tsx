@@ -1223,9 +1223,9 @@ export function PairingDialog({
         className="pairing-unpair-confirm"
       />
 
-      {/* Mid-pair close guard. Cancelling a pairing in flight is destructive
-          (the in-flight handshake is dropped). ConfirmDialog auto-closes via
-          onOpenChange(false) on confirm-handler success. */}
+      {/* Mid-pair close guard: cancelling drops the handshake in flight.
+          ConfirmDialog auto-closes via onOpenChange(false) on confirm-handler
+          success. */}
       <ConfirmDialog
         open={confirmCloseOpen}
         onOpenChange={setConfirmCloseOpen}

@@ -107,7 +107,7 @@ export function renderItem(item: MenuItem, ctx: MenuRowContext): React.ReactElem
         ? { 'aria-expanded': item.expanded, 'aria-controls': item.disclosureId }
         : {})}
       aria-current={item.active ? 'true' : undefined}
-      className={cn(menuRowVariants({ indent: indentOf(item) }), item.className)}
+      className={menuRowVariants({ indent: indentOf(item) })}
       onClick={action === undefined ? undefined : () => void action()}
     >
       {item.icon}
