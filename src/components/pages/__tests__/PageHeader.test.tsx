@@ -23,6 +23,11 @@ import type { StoreApi } from 'zustand'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import {
+  HeaderBarSlot,
+  ViewHeaderOutletProvider,
+  ViewHeaderOutletSlot,
+} from '@/components/layout/ViewHeaderOutlet'
 import { PageHeader } from '@/components/pages/PageHeader'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { invalidateDomains } from '@/hooks/derived-caches'
@@ -1377,6 +1382,26 @@ describe('PageHeader editing mode on a phone (#5691)', () => {
     await user.click(screen.getByRole('button', { name: t('pageHeader.pageActions') }))
     return screen.findByRole('menu', { name: t('pageHeader.pageActions') })
   }
+
+  it('puts the bookmark and the menu in the top bar, once each, and the title in the page', () => {
+    renderPageHeader(
+      <ViewHeaderOutletProvider>
+        <header data-testid="bar">
+          <HeaderBarSlot />
+        </header>
+        <main>
+          <ViewHeaderOutletSlot insideScroller />
+        </main>
+        <PageHeader pageId="PAGE_1" title="My Page" />
+      </ViewHeaderOutletProvider>,
+    )
+    const bar = screen.getByTestId('bar')
+    expect(bar).toContainElement(screen.getByRole('button', { name: t('pageHeader.addBookmark') }))
+    expect(bar).toContainElement(screen.getByRole('button', { name: t('pageHeader.pageActions') }))
+    expect(bar).not.toContainElement(
+      screen.getByRole('textbox', { name: t('pageHeader.pageTitle') }),
+    )
+  })
 
   it('the header has no switch; Page actions names the other mode and switches to it', async () => {
     const user = userEvent.setup()

@@ -23,6 +23,14 @@ function hasInlineTokens(text: string): boolean {
   return text.includes('[[') || text.includes('#[')
 }
 
+/** The title as read-only text, its links and tags by name. */
+export function PageTitleText({ text }: { text: string }): React.ReactNode {
+  const richCallbacks = useRichContentCallbacks()
+  return hasInlineTokens(text)
+    ? renderRichContent(text, { interactive: false, ...richCallbacks })
+    : text
+}
+
 // `-ml-1` hangs the hover plate's padding in the margin, so the title text
 // sits on the column edge with the tags and the block checkboxes below.
 const TITLE_CLASS = cn(

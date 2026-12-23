@@ -18,6 +18,7 @@ import { axe } from 'vitest-axe'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
+import { formatWeekRange } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { useJournalStore } from '@/stores/journal'
@@ -308,7 +309,6 @@ describe('JournalControls', () => {
   // resolves and a SR user still hears the unabbreviated date.
   it.each([
     ['daily', 'Jun 15', 'Sun, Jun 15, 2025'],
-    ['weekly', 'Jun 9–15', 'Jun 9 - Jun 15, 2025'],
     ['monthly', 'Jun 2025', 'June 2025'],
   ] as const)('in %s mode the calendar trigger shows %s and is named %s', (mode, short, full) => {
     useJournalStore.setState({ mode, currentDate: new Date(2025, 5, 15) })
@@ -318,6 +318,25 @@ describe('JournalControls', () => {
     expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
     expect(chip.textContent?.replaceAll(/\s/g, ' ')).toBe(short)
     expect(chip).toHaveAccessibleName(`${full} · Open calendar picker`)
+  })
+
+  // CSS shows one of the two; `e2e/phone-top-bar.spec.ts` measures which.
+  it.each([
+    ['within a month', new Date(2025, 5, 15), 'Jun 9–15', '9–15', 'max-[360px]'],
+    ['across two', new Date(2026, 8, 30), 'Sep 28–Oct 4', '9/28–10/4', 'max-[412px]'],
+    ['across two years', new Date(2026, 11, 30), 'Dec 28, 2026–Jan 3, 2027', '12/28–1/3', 'max-sm'],
+  ])('a week %s has a shorter text for a phone', (_, currentDate, long, short, below) => {
+    useJournalStore.setState({ mode: 'weekly', currentDate })
+    render(<JournalControls />)
+
+    const [full, brief] = screen.getByTestId('date-display').children
+    expect(full?.textContent?.replaceAll(/\s/g, ' ')).toBe(long)
+    expect(brief).toHaveTextContent(short)
+    expect(full).toHaveClass(`coarse:${below}:hidden`)
+    expect(brief).toHaveClass('hidden', `coarse:${below}:inline`)
+    expect(screen.getByRole('button', { name: /open calendar picker/i })).toHaveAccessibleName(
+      `${formatWeekRange(currentDate)} · Open calendar picker`,
+    )
   })
 
   it('orders the short date as its language does', async () => {

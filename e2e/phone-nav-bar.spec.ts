@@ -339,7 +339,8 @@ test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @p
     // A new screen brings it back.
     await page.mouse.wheel(0, 300)
     await expect(bar).toBeHidden()
-    await navigateToView(page, 'Settings')
+    await page.locator('[data-bar-back]').tap()
+    await expectViewLoaded(page, 'Journal')
     await expect(bar).toBeVisible()
   })
 
@@ -391,9 +392,9 @@ test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @p
         return toolbar <= HEIGHT && caret <= toolbar
       })
       .toBe(true)
-    // Not scrolled up under the header either.
-    const header = await bottomOf(page.locator('header').first())
-    expect((await box(block)).y).toBeGreaterThanOrEqual(header)
+    // Not scrolled off the top either, where the top bar has made room.
+    await expect(page.locator('[data-slot="app-header"]')).toBeHidden()
+    expect((await box(block)).y).toBeGreaterThanOrEqual(0)
   })
 })
 

@@ -117,7 +117,7 @@ export async function closeDrawer(page: Page): Promise<void> {
  */
 export async function dismiss(page: Page, layout: Layout, presses = 2): Promise<void> {
   const layers = page.locator(
-    '[data-slot$="-overlay"][data-state="open"], [data-radix-popper-content-wrapper], [role="presentation"].inset-0',
+    '[data-slot$="-overlay"][data-state="open"], [data-radix-popper-content-wrapper], [role="presentation"].inset-0, [data-testid="suggestion-popup"]',
   )
   for (let i = 0; i < presses; i++) {
     const open = await layers.count()
