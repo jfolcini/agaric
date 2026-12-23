@@ -23,6 +23,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 })
 
 import { allPaletteCommands, getPaletteCommand, PALETTE_COMMANDS } from '@/hooks/palette-commands'
+import { i18n } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import {
   type NewPageRequest,
@@ -42,6 +43,11 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+
+it('has a text for the label of every command', () => {
+  const unnamed = allPaletteCommands().filter((cmd) => !i18n.exists(cmd.labelKey))
+  expect(unnamed.map((cmd) => cmd.id)).toEqual([])
+})
 
 describe('PALETTE_COMMANDS — keyboard-shortcuts entry (#922)', () => {
   const listener = vi.fn()
