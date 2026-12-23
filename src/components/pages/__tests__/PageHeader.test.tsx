@@ -35,6 +35,7 @@ import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
+import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -2072,6 +2073,36 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
     expect(
       within(dialog).getByLabelText(t('pageProperty.valueLabel', { key: 'status' })),
     ).toHaveValue('active')
+  })
+
+  it.each([
+    { held: ['bookmark'], chip: null },
+    { held: ['bookmark', 'status'], chip: 'Properties 1' },
+  ])('counts none of the keys the app keeps: $held', async ({ held, chip }) => {
+    setupTagMock(['TAG_1'])
+    const tagMock = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: any) => {
+      if (cmd === 'get_properties')
+        return held.map((key) => ({
+          key,
+          value_text: null,
+          value_num: 1,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        }))
+      return tagMock?.(cmd, args)
+    })
+
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await screen.findByText('urgent')
+    await waitFor(() =>
+      expect(queryClient.getQueryData(pagePropertiesQueryKey('PAGE_1'))).toHaveLength(held.length),
+    )
+
+    const chips = screen.queryAllByRole('button', { name: /^Properties/ })
+    expect(chips.map((c) => c.textContent)).toEqual(chip === null ? [] : [expect.anything()])
+    if (chip !== null) expect(chips[0]).toHaveAccessibleName(chip)
   })
 
   it('aliases shown when aliases exist', async () => {

@@ -4,7 +4,7 @@
  *
  * Follows the HistorySheet pattern: a Sheet component controlled from BlockTree
  * state. Displays property rows with inline editing, deletion, and an
- * AddPropertyPopover for adding new properties from existing definitions.
+ * AddPropertyPopover for adding new properties, from existing definitions or new ones.
  *
  * Built-in block fields (due_date, scheduled_date) are shown as read-only
  * summary rows at the top, sourced from the block store for reactivity.
@@ -34,10 +34,11 @@ import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
 import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
+import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { announce } from '@/lib/announcer'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
+import { isInternalPropertyKey, isListedPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isUnfit, valueForm } from '@/lib/property-fit'
@@ -51,22 +52,57 @@ import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
+const NO_DEFINITIONS: PropertyDefinition[] = []
+
 export interface BlockPropertyDrawerProps {
   blockId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Open with this property's field ready, a draft when the block lacks it. */
+  focusKey?: string | undefined
+}
+
+function emptyRow(key: string): PropertyRow {
+  return {
+    key,
+    value_text: null,
+    value_num: null,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+  }
+}
+
+/**
+ * A callback ref: put the caret in the row's field as it mounts, over what it
+ * holds. A list's items are badges, each with a button that removes it: its
+ * field is the one that adds an item.
+ */
+function focusRow(row: HTMLElement | null): void {
+  const control = [...(row?.querySelectorAll<HTMLElement>('input, button') ?? [])].find(
+    (el) => el.closest('[data-slot="badge"]') === null,
+  )
+  control?.focus()
+  if (control instanceof HTMLInputElement) control.select()
 }
 
 export function BlockPropertyDrawer({
   blockId,
   open,
   onOpenChange,
+  focusKey,
 }: BlockPropertyDrawerProps): React.ReactElement {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
-  const [loading, setLoading] = useState(true)
+  const [propertiesLoading, setPropertiesLoading] = useState(true)
   const [properties, setProperties] = useState<PropertyRow[]>([])
-  const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
+  // The block is in the active space, whose definitions apply.
+  const {
+    data: definitions = NO_DEFINITIONS,
+    error: defsError,
+    isPending: defsPending,
+  } = useSpacePropertyDefList(open)
+  const loading = propertiesLoading || defsPending
   // Keys of properties added but not yet persisted (`opensDraftRow`).
   // Such properties have no valid empty value (the real backend rejects it),
   // so we render a local DRAFT row for value entry and only write on the first
@@ -75,7 +111,7 @@ export function BlockPropertyDrawer({
   // or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
   const { setDueDate: setDueDateCmd, setScheduledDate: setScheduledDateCmd } = useBlockReschedule()
-  const { getProperties, listPropertyDefs, setProperty } = useBlockPropertyIpc()
+  const { getProperties, setProperty } = useBlockPropertyIpc()
   // Keys the block's tags offer it, shown as empty rows.
   const suggestions = useSuggestedProperties(open ? blockId : null)
 
@@ -90,46 +126,40 @@ export function BlockPropertyDrawer({
   const dueDate = block?.due_date ?? null
   const scheduledDate = block?.scheduled_date ?? null
 
-  // Load properties + definitions when blockId changes or drawer opens
+  // Load properties when blockId changes or drawer opens
   useEffect(() => {
     if (!blockId || !open) return
-    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the properties/definitions IPC this effect starts for the new `blockId`; loading tracks that request, not props; see #4407
-    setLoading(true)
+    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the properties IPC this effect starts for the new `blockId`; loading tracks that request, not props; see #4407
+    setPropertiesLoading(true)
     // Drop any unsaved draft rows from a previous block/session so they can't
     // leak into this block's drawer (drafts are transient, never persisted).
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
-    // `listPropertyDefs` is paginated. The drawer is single-page-by-design —
-    // it shows the property-defs vocabulary picker, which fits well under one page.
-    // Use `Promise.allSettled` so a single rejection does not fail the
-    // whole load. Each fetch reports its own failure via `reportIpcError`, and
-    // the failed slice falls back to an empty array so the user still sees the
-    // half that loaded.
-    void Promise.allSettled([getProperties(blockId), listPropertyDefs()]).then(
-      ([propsResult, defsResult]) => {
-        if (propsResult.status === 'fulfilled') {
-          const props = propsResult.value
-          setProperties(Array.isArray(props) ? props : [])
-        } else {
-          reportIpcError('BlockPropertyDrawer', 'property.loadFailed', propsResult.reason, t, {
-            blockId: blockId ?? '',
-            fetch: 'getProperties',
-          })
-          setProperties([])
+    void getProperties(blockId)
+      .then((held) => {
+        if (focusKey === undefined || held.some((p) => p.key === focusKey)) {
+          setProperties(held)
+          return
         }
-        if (defsResult.status === 'fulfilled') {
-          const defsPage = defsResult.value
-          setDefinitions(Array.isArray(defsPage?.items) ? defsPage.items : [])
-        } else {
-          reportIpcError('BlockPropertyDrawer', 'property.loadFailed', defsResult.reason, t, {
-            blockId: blockId ?? '',
-            fetch: 'listPropertyDefs',
-          })
-          setDefinitions([])
-        }
-        setLoading(false)
-      },
-    )
-  }, [blockId, open, t, getProperties, listPropertyDefs])
+        setProperties([...held, emptyRow(focusKey)])
+        setDraftKeys(new Set([focusKey]))
+      })
+      .catch((err: unknown) => {
+        reportIpcError('BlockPropertyDrawer', 'property.loadFailed', err, t, {
+          blockId,
+          fetch: 'getProperties',
+        })
+        setProperties([])
+      })
+      .finally(() => setPropertiesLoading(false))
+  }, [blockId, open, focusKey, t, getProperties])
+
+  useEffect(() => {
+    if (!defsError) return
+    reportIpcError('BlockPropertyDrawer', 'property.loadFailed', defsError, t, {
+      blockId,
+      fetch: 'listPropertyDefs',
+    })
+  }, [defsError, blockId, t])
 
   // Save / delete via shared hook
   const { handleSave, handleDelete } = usePropertySave({
@@ -230,7 +260,8 @@ export function BlockPropertyDrawer({
   // Add property from definition
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
-      if (!blockId) return
+      // A key the block holds keeps its value: creating it again answers its definition.
+      if (!blockId || properties.some((p) => p.key === def.key)) return
       // `opensDraftRow` names the definitions with no valid empty
       // initializer: the backend rejects an empty `value_text`, a ref with no
       // target, for select any value outside the definition's options, and
@@ -245,21 +276,7 @@ export function BlockPropertyDrawer({
           next.add(def.key)
           return next
         })
-        setProperties((prev) =>
-          prev.some((p) => p.key === def.key)
-            ? prev
-            : [
-                ...prev,
-                {
-                  key: def.key,
-                  value_text: null,
-                  value_num: null,
-                  value_date: null,
-                  value_ref: null,
-                  value_bool: null,
-                },
-              ],
-        )
+        setProperties((prev) => [...prev, emptyRow(def.key)])
         return
       }
       try {
@@ -281,7 +298,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, t, setProperty, getProperties],
+    [blockId, properties, t, setProperty, getProperties],
   )
 
   const forgetDraft = useCallback((key: string) => {
@@ -341,6 +358,8 @@ export function BlockPropertyDrawer({
       !isInternalPropertyKey(d.key),
   )
 
+  const listed = properties.filter((p) => isListedPropertyKey(p.key))
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* As wide as Block history (`HistorySheet`): the two block sheets open from the same
@@ -360,7 +379,7 @@ export function BlockPropertyDrawer({
               <BuiltinDateFields
                 dueDate={dueDate}
                 scheduledDate={scheduledDate}
-                hasCustomProperties={properties.length > 0}
+                hasCustomProperties={listed.length > 0}
                 onSaveDate={(field, value) => void handleSaveBuiltinDate(field, value)}
                 onClearDate={(field) => void handleClearBuiltinDate(field)}
               />
@@ -373,10 +392,10 @@ export function BlockPropertyDrawer({
                 aria-label={t('properties.loadingPropertiesTitle')}
                 data-testid="block-property-drawer-loading"
               />
-            ) : properties.length === 0 && !hasBuiltinDates && suggestions.length === 0 ? (
+            ) : listed.length === 0 && !hasBuiltinDates && suggestions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('property.noProperties')}</p>
             ) : (
-              properties.map((prop) => {
+              listed.map((prop) => {
                 const propType = getType(prop.key)
                 const def = definitions.find((d) => d.key === prop.key)
                 // A ref's page picker, a boolean's checkbox, a datetime's date and time
@@ -384,39 +403,38 @@ export function BlockPropertyDrawer({
                 // Properties table's.
                 const list = listDefinition(prop, def) !== null
                 const typed = ['ref', 'boolean', 'datetime'].includes(propType)
-                if ((typed || list) && blockId) {
-                  return (
-                    <PropertyRowEditor
-                      key={prop.key}
-                      blockId={blockId}
-                      prop={prop}
-                      def={def}
-                      onSave={(v) => void handleSave(prop.key, v, propType)}
-                      onDelete={
-                        !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                          ? () => handleRemove(prop.key)
-                          : undefined
-                      }
-                      onRefSaved={() => {
-                        forgetDraft(prop.key)
-                        void reloadProperties()
-                      }}
-                    />
-                  )
-                }
                 return (
-                  <ValueField
-                    key={prop.key}
-                    prop={prop}
-                    unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
-                    isDraft={draftKeys.has(prop.key)}
-                    onSave={(v) => void handleSaveField(prop.key, v, propType)}
-                    onRemove={
-                      !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                        ? () => handleRemove(prop.key)
-                        : undefined
-                    }
-                  />
+                  <div key={prop.key} ref={prop.key === focusKey ? focusRow : undefined}>
+                    {(typed || list) && blockId ? (
+                      <PropertyRowEditor
+                        blockId={blockId}
+                        prop={prop}
+                        def={def}
+                        onSave={(v) => void handleSave(prop.key, v, propType)}
+                        onDelete={
+                          !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                            ? () => handleRemove(prop.key)
+                            : undefined
+                        }
+                        onRefSaved={() => {
+                          forgetDraft(prop.key)
+                          void reloadProperties()
+                        }}
+                      />
+                    ) : (
+                      <ValueField
+                        prop={prop}
+                        unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
+                        isDraft={draftKeys.has(prop.key)}
+                        onSave={(v) => void handleSaveField(prop.key, v, propType)}
+                        onRemove={
+                          !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
+                            ? () => handleRemove(prop.key)
+                            : undefined
+                        }
+                      />
+                    )}
+                  </div>
                 )
               })
             )}

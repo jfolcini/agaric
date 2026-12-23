@@ -189,7 +189,8 @@ test.describe('Background tabs on a touch tablet @pages @mobile', () => {
     page,
   }) => {
     await waitForBoot(page)
-    await queryTablePageName(page)
+    // The table scrolls sideways, and its Page column can start out of view.
+    await (await queryTablePageName(page)).scrollIntoViewIfNeeded()
 
     // Past the menu's own long-press: CDP touch fires no native `contextmenu`.
     await touchLongPress(page, '[data-testid="query-result"] table [role="link"]', 900)

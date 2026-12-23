@@ -7,12 +7,13 @@ import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
-import { QueryTableCell } from '@/components/query/QueryTableCell'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
+import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
+import { cn } from '@/lib/utils'
 
 /** Column definition for table mode. */
 export interface TableColumn {
@@ -102,10 +103,10 @@ export function QueryResultTable({
   // cell after what the cell shows.
   const resolveRefTitle = useRefTitleResolver()
   return (
-    <ScrollArea className="w-full">
+    <ScrollArea orientation="horizontal" className="w-full" viewportProps={SCROLL_ONLY_WHEN_WIDER}>
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-muted-foreground/20">
+          <tr className="whitespace-nowrap border-b border-muted-foreground/20">
             {columns.map((col) => (
               <th
                 key={col.key}
@@ -222,7 +223,9 @@ function ValueCell({
 }): React.ReactElement {
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
   if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
-    return <span className="text-muted-foreground">{display || '\u2014'}</span>
+    return (
+      <span className={cn('text-muted-foreground', QUERY_VALUE_CLASS)}>{display || '\u2014'}</span>
+    )
   }
   return (
     <QueryTableCell

@@ -58,6 +58,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
+  A list item's wrapped lines start under its text, past the bullet or number.
   Making a block a task takes its bullet or number off, and making a task bulleted or numbered takes its task state off; one page-level `Ctrl+Z` takes back the change with the kind it took off.
   A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
   A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
@@ -66,6 +67,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
+  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
   A cell holds text only.
   With the cursor in a table, the handles on a row's edge and a column's top open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
   *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations.
@@ -270,12 +272,15 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
-- **Click** an image to open it in the full-screen viewer (zoom, pan, keyboard navigation).
+- **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
+  The button on its corner, shown on hover and always on touch, opens it in the full-screen viewer (zoom, pan); a very small image, or one that is a link, has no button.
 - **Any inline image folds** to a labelled chip, and stays folded everywhere it shows, on this device.
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it) for its bubble: *Edit alt text*, *Open image … in full screen* and *Remove image*.
-- **An attached image** (shown under the block, not written in its text) has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
+- **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
+  Alignment and caption belong to attached images: one in the text has neither.
+  A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   A link to it copied into another block still names the original.

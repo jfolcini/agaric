@@ -7,7 +7,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { invalidateDerivedCaches, invalidateDomains } from '@/hooks/derived-caches'
+import {
+  invalidateDerivedCaches,
+  invalidateDomains,
+  SUGGESTED_PROPERTIES_QUERY_ROOT,
+} from '@/hooks/derived-caches'
 import { getAttachmentInvalidationKey } from '@/lib/attachment-invalidation'
 import type { ChangeDomain } from '@/lib/bindings'
 import {
@@ -66,6 +70,7 @@ const CACHES: Array<[string, Probe]> = [
   ['the attachment lists', counter(getAttachmentInvalidationKey)],
   ['the Pages list', query(['pageBrowserData', 'SPACE', 'default', []])],
   ["the journal's day-to-page map", counter(getCalendarPageDatesEpoch)],
+  ["the keys a block's tags offer it", query([SUGGESTED_PROPERTIES_QUERY_ROOT, 'BLOCK'])],
 ]
 
 describe('invalidateDerivedCaches', () => {
@@ -86,7 +91,15 @@ const PROPERTY_CACHES = [
 ] as const
 
 const DOMAINS: Array<[ChangeDomain, readonly string[]]> = [
-  ['structure', ['the graph-structure counter', 'the Pages list', "the journal's day-to-page map"]],
+  [
+    'structure',
+    [
+      'the graph-structure counter',
+      'the Pages list',
+      "the journal's day-to-page map",
+      "the keys a block's tags offer it",
+    ],
+  ],
   ['properties', ['the block-property counter', ...PROPERTY_CACHES, 'the Pages list']],
   ['property_defs', PROPERTY_CACHES],
   ['names', ['the page and tag name caches', 'the Pages list', "the journal's day-to-page map"]],

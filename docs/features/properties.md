@@ -125,13 +125,17 @@ Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as 
 ## The Property Drawer
 
 The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties...*, the `+N` pill on a block, or a click on a boolean or list chip.
+`/assignee`, `/location` and their *Custom…* open it with that field ready and the caret in it, any value it holds selected.
 It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
 - Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
+  Values the app keeps for itself, such as a bookmark's place or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type.
+- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the match when there is only one.
+  A name the app keeps for itself, such as `bookmark`, is not offered.
+  A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 
 ## Inline display
 
@@ -140,7 +144,7 @@ Set properties appear as chips on the block:
 - Up to a small handful of chips render inline; the rest collapse into a *+N* pill, which opens the Block properties drawer.
 - Click a chip's key to rename the key, and its value to open the inline editor for that property.
   Enter or a click elsewhere saves what you typed; Escape drops it.
-- Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
+- Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today, neutral once the task is finished or cancelled) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
 - A ref chip shows its target's current title (a rename shows at once); clicking the title opens the target.
   A boolean chip says *Yes* or *No*; clicking it opens the Block properties drawer, where the value is a checkbox.
 

@@ -38,6 +38,9 @@ function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactEleme
   )
 }
 
+/** `text` with a space before each word: French elides (`l’agenda`), German joins (`App-Zustand`). */
+const spaced = (text: string): string => ` ${text.replace(/['’-]/g, ' ')}`
+
 /**
  * Commands-mode body — v1 ships a small static registry of
  * navigation + action commands. Future modes (`nav`, `spaces`,
@@ -50,7 +53,8 @@ function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactEleme
  * render only the surviving commands.
  *
  * `navigateOnly` renders just the Navigate group: search mode's first open,
- * before any page is recent, lists it under the welcome copy.
+ * before any page is recent, lists it under the welcome copy, and a search no
+ * page matches lists the views it names above *Create page*.
  */
 export function CommandsModeBody({
   onEscalate,
@@ -105,8 +109,15 @@ export function CommandsModeBody({
     () =>
       filter.length === 0
         ? commands
-        : commands.filter((c) => c.label.toLowerCase().includes(filter)),
-    [commands, filter],
+        : commands.filter((c) => {
+            const label = c.label.toLowerCase()
+            // Enter runs the first row, so a search must name a view, from the start of a word:
+            // "pen" is inside every "Open …", and "back" is a command but no view.
+            return navigateOnly
+              ? c.id.startsWith('go-') && spaced(label).includes(spaced(filter))
+              : label.includes(filter)
+          }),
+    [commands, filter, navigateOnly],
   )
 
   // Recent commands strip. Only rendered when the

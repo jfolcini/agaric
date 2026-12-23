@@ -9,6 +9,8 @@
  *
  * Affordances:
  *  - "Remind me about due tasks" — the master switch; off means nothing fires.
+ *    While it is on and closing the window quits, a line says so and turns
+ *    *Keep running when I close the window* on.
  *  - "Reminder time" — local wall-clock `HH:MM`.
  *  - "Request permission" — wires {@link ensureNotificationPermission};
  *    on Android 13+ this prompts for `POST_NOTIFICATIONS`, on desktop it
@@ -22,7 +24,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -31,6 +33,7 @@ import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { useKeepRunning } from '@/hooks/useKeepRunning'
 import { unwrap } from '@/lib/app-error'
 import type { ReminderSettings } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -49,6 +52,8 @@ export function NotificationsTab(): React.ReactElement {
   const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_SETTINGS)
   const [requesting, setRequesting] = useState<boolean>(false)
   const [testing, setTesting] = useState<boolean>(false)
+  const { enabled: keepRunning, setEnabled: setKeepRunning } = useKeepRunning()
+  const enabledSwitch = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -132,14 +137,33 @@ export function NotificationsTab(): React.ReactElement {
           <CardDescription>{t('notifications.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <ToggleRow
-            id="notifications-enabled"
-            label={t('notifications.enableLabel')}
-            description={t('notifications.enableDescription')}
-            checked={enabled}
-            onCheckedChange={(checked) => void save({ enabled: checked, time })}
-            data-testid="notifications-enabled-switch"
-          />
+          <div className="space-y-2">
+            <ToggleRow
+              ref={enabledSwitch}
+              id="notifications-enabled"
+              label={t('notifications.enableLabel')}
+              description={t('notifications.enableDescription')}
+              checked={enabled}
+              onCheckedChange={(checked) => void save({ enabled: checked, time })}
+              data-testid="notifications-enabled-switch"
+            />
+            {enabled && keepRunning === false && (
+              <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                {t('notifications.stopOnClose')}
+                <Button
+                  variant="link"
+                  className="px-0"
+                  onClick={() => {
+                    // The line goes away with the press, and the focus with it.
+                    enabledSwitch.current?.focus()
+                    void setKeepRunning(true)
+                  }}
+                >
+                  {t('notifications.keepRunning')}
+                </Button>
+              </p>
+            )}
+          </div>
 
           <SettingRow
             label={t('notifications.reminderTimeLabel')}

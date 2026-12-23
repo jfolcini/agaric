@@ -54,7 +54,7 @@ function initializeMermaid(isDark: boolean): void {
             isDark,
             getComputedStyle(document.body).fontFamily,
           ),
-          themeCSS: mermaidThemeCss(colors),
+          themeCSS: mermaidThemeCss(colors, isDark),
         }
       : { theme: isDark ? 'dark' : 'default' }),
   })

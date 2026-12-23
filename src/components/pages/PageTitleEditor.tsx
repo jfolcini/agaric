@@ -26,10 +26,13 @@ function hasInlineTokens(text: string): boolean {
 // `-ml-1` hangs the hover plate's padding in the margin, so the title text
 // sits on the column edge with the tags and the block checkboxes below.
 const TITLE_CLASS = cn(
-  'flex-1 min-w-48 -ml-1 text-3xl font-semibold leading-tight tracking-tight outline-hidden rounded-md px-1 cursor-text',
+  '-ml-1 text-3xl font-semibold leading-tight tracking-tight outline-hidden rounded-md px-1 cursor-text',
   'focus-ring-visible',
   'hover:bg-accent/5 focus-within:bg-accent/5 transition-colors',
 )
+
+/** The view's one heading. The text box sits in it, since a role on it would hide its own. */
+const HEADING_CLASS = 'flex-1 min-w-48'
 
 export function PageTitleEditor({
   title,
@@ -49,64 +52,68 @@ export function PageTitleEditor({
   // Plain-text title or currently editing: render the contentEditable div
   if (!needsRich || editing) {
     return (
-      <div
-        ref={titleRef as React.RefObject<HTMLDivElement>}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- contentEditable div editing rich inline-token title; <input>/<textarea> cannot host the chip markup
-        role="textbox"
-        tabIndex={0}
-        aria-label={t('pageHeader.pageTitle')}
-        contentEditable
-        suppressContentEditableWarning
-        className={TITLE_CLASS}
-        onInput={onInput}
-        onBlur={() => {
-          setEditing(false)
-          onBlur()
-        }}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-      >
-        {title}
-      </div>
+      <h1 className={HEADING_CLASS}>
+        <div
+          ref={titleRef as React.RefObject<HTMLDivElement>}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- contentEditable div editing rich inline-token title; <input>/<textarea> cannot host the chip markup
+          role="textbox"
+          tabIndex={0}
+          aria-label={t('pageHeader.pageTitle')}
+          contentEditable
+          suppressContentEditableWarning
+          className={TITLE_CLASS}
+          onInput={onInput}
+          onBlur={() => {
+            setEditing(false)
+            onBlur()
+          }}
+          onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
+        >
+          {title}
+        </div>
+      </h1>
     )
   }
 
   // Rich display mode: render parsed title with pill chips
   return (
     <div className="relative group flex flex-1 items-center">
-      <div
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- rich display surface hosting parsed pill chips; <input>/<textarea> cannot render that markup
-        role="textbox"
-        tabIndex={0}
-        aria-label={t('pageHeader.pageTitle')}
-        className={TITLE_CLASS}
-        onClick={() => {
-          setEditing(true)
-          requestAnimationFrame(() => {
-            titleRef.current?.focus()
-          })
-        }}
-        onFocus={() => {
-          setEditing(true)
-          requestAnimationFrame(() => {
-            titleRef.current?.focus()
-          })
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
+      <h1 className={HEADING_CLASS}>
+        <div
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- rich display surface hosting parsed pill chips; <input>/<textarea> cannot render that markup
+          role="textbox"
+          tabIndex={0}
+          aria-label={t('pageHeader.pageTitle')}
+          className={TITLE_CLASS}
+          onClick={() => {
             setEditing(true)
             requestAnimationFrame(() => {
               titleRef.current?.focus()
             })
-          }
-        }}
-      >
-        {/* PageTitleEditor wraps content in role="textbox"; keep chips inert
+          }}
+          onFocus={() => {
+            setEditing(true)
+            requestAnimationFrame(() => {
+              titleRef.current?.focus()
+            })
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setEditing(true)
+              requestAnimationFrame(() => {
+                titleRef.current?.focus()
+              })
+            }
+          }}
+        >
+          {/* PageTitleEditor wraps content in role="textbox"; keep chips inert
             to avoid nested-interactive. `onTagClick` is threaded so the gate
             can be flipped later. See . */}
-        {renderRichContent(title, { interactive: false, onTagClick, ...richCallbacks })}
-      </div>
+          {renderRichContent(title, { interactive: false, onTagClick, ...richCallbacks })}
+        </div>
+      </h1>
       <Pencil
         aria-hidden="true"
         className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-60 group-focus-within:opacity-60 transition-opacity pointer-events-none"

@@ -74,6 +74,7 @@ export interface UseBlockDialogsResult {
   setHistoryBlockId: Dispatch<SetStateAction<string | null>>
   propertyDrawerBlockId: string | null
   setPropertyDrawerBlockId: Dispatch<SetStateAction<string | null>>
+  propertyDrawerKey: string | undefined
   queryBuilderOpen: boolean
   setQueryBuilderOpen: Dispatch<SetStateAction<boolean>>
   emojiPickerOpen: boolean
@@ -86,7 +87,8 @@ export interface UseBlockDialogsResult {
   movingIds: string[] | null
   setMovingIds: Dispatch<SetStateAction<string[] | null>>
   handleShowHistory: (blockId: string) => void
-  handleShowProperties: (blockId: string) => void
+  /** Open the drawer on `blockId`, with `key`'s field ready when one is named. */
+  handleShowProperties: (blockId: string, key?: string) => void
   openQueryBuilder: () => void
   openEmojiPicker: () => void
   openVoiceNoteRecorder: (blockId: string) => void
@@ -129,6 +131,7 @@ export function useBlockDialogs({
 
   // ── Property drawer state ──────────────────────────────────────────
   const [propertyDrawerBlockId, setPropertyDrawerBlockId] = useState<string | null>(null)
+  const [propertyDrawerKey, setPropertyDrawerKey] = useState<string>()
 
   // ── Query builder: /query opens the visual builder; on save we write
   // `{{query …}}` to the block it was launched from, or below it. ────────
@@ -181,12 +184,13 @@ export function useBlockDialogs({
   )
 
   const handleShowProperties = useCallback(
-    (blockId: string) => {
+    (blockId: string, key?: string) => {
       // `/assignee` and `/location` (and their `Custom…` presets)
       // collect their free-text value HERE, so this is a write-back path and
       // not just a gutter affordance.
       preserveEmptyBlock(blockId)
       setPropertyDrawerBlockId(blockId)
+      setPropertyDrawerKey(key)
     },
     [preserveEmptyBlock],
   )
@@ -260,6 +264,7 @@ export function useBlockDialogs({
     setHistoryBlockId,
     propertyDrawerBlockId,
     setPropertyDrawerBlockId,
+    propertyDrawerKey,
     queryBuilderOpen,
     setQueryBuilderOpen,
     emojiPickerOpen,

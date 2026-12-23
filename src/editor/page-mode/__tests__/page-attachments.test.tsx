@@ -162,6 +162,37 @@ describe('a block’s attachments in its view', () => {
     expect(blockEl(container, ids[0] as string).querySelector('.page-block-metadata')).toBeNull()
   })
 
+  it('a picture in the text has no copy under it, until the text no longer draws it', async () => {
+    const { ids } = seedPage(['x'])
+    const id = ids[0] as string
+    attach(id, 'photo.png', 'image/png', [137, 80, 78, 71])
+    const held = dispatch('list_attachments', { blockId: id }) as AttachmentRow[]
+    const tasks = new FakeTasks()
+    tasks.attachments.take({ [id]: held })
+    const { container, editor, unmount } = mountNodeViews(
+      [[id, 0, `![a cat](attachment:${held[0]?.id})`]],
+      tasks,
+    )
+    teardown = () => {
+      unmount()
+      editor.destroy()
+    }
+    await settleReads()
+    const block = blockEl(container, id)
+
+    expect(getIn(block, '[data-testid="attachment-badge"]')).toHaveAttribute(
+      'aria-label',
+      t('block.attachments', { count: 1 }),
+    )
+    expect(block.querySelector('[data-testid="attachment-section"]')).toBeNull()
+
+    act(() => {
+      editor.commands.insertContentAt({ from: 2, to: 3 }, 'gone')
+    })
+    await settleReads()
+    expect(block.querySelector('[data-testid="attachment-section"]')).not.toBeNull()
+  })
+
   it('an image opens full screen, and Escape closes it', async () => {
     const { container, ids } = await open(['photo'], ([photo]) => {
       attach(photo as string, 'photo.png', 'image/png', [137, 80, 78, 71])

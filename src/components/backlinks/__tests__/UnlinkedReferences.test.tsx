@@ -729,8 +729,59 @@ describe('UnlinkedReferences', () => {
     const linkItBtn = screen.getByRole('button', { name: /link it/i })
     await user.click(linkItBtn)
 
-    // Should replace the case-insensitive match
-    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'I mention [[PAGE1]] in lowercase', null)
+    // The link reads as the words did.
+    expect(mockedEditBlock).toHaveBeenCalledWith(
+      'B1',
+      'I mention [[PAGE1|my page]] in lowercase',
+      null,
+    )
+  })
+
+  it.each([
+    ['a table cell', '| see my page | x |', '| see [[PAGE1\\|my page]] | x |'],
+    // A cell ends at any pipe left bare, the title's own included.
+    ['a title with a pipe', '| my|page | x |', '| [[PAGE1\\|my\\|page]] | x |', 'My|Page'],
+    ['a table in a quote', '> | my page |', '> | [[PAGE1\\|my page]] |'],
+    ['a table row under text', 'intro\n| my page |', 'intro\n| [[PAGE1\\|my page]] |'],
+    ['text under a table', '| a |\n\nmy page', '| a |\n\n[[PAGE1|my page]]'],
+    ['text after a pipe', 'a | my page', 'a | [[PAGE1|my page]]'],
+  ])(
+    '"Link it" keeps the words, and escapes the pipe only in a table row: %s',
+    async (_name, content, expected, pageTitle = 'My Page') => {
+      const user = userEvent.setup()
+      mockedListUnlinked.mockResolvedValue({
+        groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content }])],
+        next_cursor: null,
+        has_more: false,
+        total_count: 1,
+        filtered_count: 1,
+        truncated: false,
+      })
+      renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle })
+
+      await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
+      await user.click(await screen.findByRole('button', { name: /link it/i }))
+
+      expect(mockedEditBlock).toHaveBeenCalledWith('B1', expected, null)
+    },
+  )
+
+  it('"Link it" leaves a `]` out of the link\'s text, where it would end the link', async () => {
+    const user = userEvent.setup()
+    mockedListUnlinked.mockResolvedValue({
+      groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'the plan [2] draft' }])],
+      next_cursor: null,
+      has_more: false,
+      total_count: 1,
+      filtered_count: 1,
+      truncated: false,
+    })
+    renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'Plan [2] draft' })
+
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
+    await user.click(await screen.findByRole('button', { name: /link it/i }))
+
+    expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'the [[PAGE1|plan [2 draft]]', null)
   })
 
   // A link's label is FTS text, so a block whose label holds the
@@ -1710,7 +1761,7 @@ describe('UnlinkedReferences', () => {
   // skips the optimistic removal, and aliases are read for the clicked
   // page at the click, never at page open.
 
-  it('"Link it" rewrites an alias-only mention into [[pageId]]', async () => {
+  it('"Link it" keeps an alias-only mention as the link\'s text', async () => {
     const user = userEvent.setup()
     mockedGetPageAliases.mockResolvedValue(['ProjAlpha'])
     const resp = {
@@ -1739,7 +1790,7 @@ describe('UnlinkedReferences', () => {
     await waitFor(() => {
       expect(mockedEditBlock).toHaveBeenCalledWith(
         'B_ALIAS',
-        'See [[PAGE_ALPHA]] for more info',
+        'See [[PAGE_ALPHA|ProjAlpha]] for more info',
         null,
       )
     })
@@ -1854,7 +1905,7 @@ describe('UnlinkedReferences', () => {
     await user.click(linkBtn)
 
     await waitFor(() => {
-      expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'See [[PAGE_BETA]]', null)
+      expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'See [[PAGE_BETA|ProjBeta]]', null)
     })
     expect(mockedGetPageAliases).toHaveBeenCalledTimes(1)
     expect(mockedGetPageAliases).toHaveBeenCalledWith('PAGE_BETA')
@@ -2010,7 +2061,7 @@ describe('UnlinkedReferences', () => {
 
     expect(mockedEditBlock).toHaveBeenCalledWith(
       'B1',
-      'Notebook app, aka [[PAGE1]], is handy',
+      'Notebook app, aka [[PAGE1|Reminder]], is handy',
       null,
     )
   })
@@ -2132,7 +2183,7 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
     await user.click(await screen.findByRole('button', { name: /Link it: A note about Baz/i }))
 
     await waitFor(() => {
-      expect(mockedEditBlock).toHaveBeenCalledWith('B_BAZ', 'A note about [[PAGE_FOO]]', null)
+      expect(mockedEditBlock).toHaveBeenCalledWith('B_BAZ', 'A note about [[PAGE_FOO|Baz]]', null)
     })
   })
 })

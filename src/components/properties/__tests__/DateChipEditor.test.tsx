@@ -14,7 +14,7 @@
  * 10. Shows toast on success and error
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,7 +58,7 @@ import { DateChipEditor } from '@/components/properties/DateChipEditor'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { announce } from '@/lib/announcer'
 import { commands } from '@/lib/bindings'
-import { formatDate } from '@/lib/date-utils'
+import { formatDate, getTodayString } from '@/lib/date-utils'
 
 const mockedSetDueDate = vi.mocked(commands.setDueDate)
 const mockedSetScheduledDate = vi.mocked(commands.setScheduledDate)
@@ -198,7 +198,7 @@ describe('DateChipEditor', () => {
     const input = screen.getByRole('textbox')
     await user.type(input, 'not-a-date')
 
-    expect(screen.getByText('Could not parse date')).toBeInTheDocument()
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
   })
 
   // Invalid input also marks the input itself as invalid
@@ -221,7 +221,7 @@ describe('DateChipEditor', () => {
 
     await user.type(input, 'xyz')
 
-    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(hasStandaloneBorderDestructive(input)).toBe(true)
   })
 
@@ -236,11 +236,81 @@ describe('DateChipEditor', () => {
       el.className.split(/\s+/).includes('border-destructive')
 
     await user.type(input, 'xyz')
-    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
 
     await user.clear(input)
     expect(input).toHaveAttribute('aria-invalid', 'false')
     expect(hasStandaloneBorderDestructive(input)).toBe(false)
+  })
+
+  it('opens on the date it edits without an error or an offer to apply it', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate="2025-06-15" />)
+
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText('Could not parse date')).not.toBeInTheDocument()
+
+    // Typed away and back: the date shown is the task's own again.
+    await user.type(input, 'zz')
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
+    await user.type(input, '{Backspace}{Backspace}')
+    expect(input).toHaveValue('2025-06-15')
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText(/2025-06-15/)).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(mockedSetDueDate).not.toHaveBeenCalled()
+  })
+
+  it('shows no error while the text is still being typed', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
+
+    const input = screen.getByRole('textbox')
+    await user.type(input, 'tomo')
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText('Could not parse date')).not.toBeInTheDocument()
+  })
+
+  it('junk typed after a date applies nothing, however soon Enter is pressed', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate="2025-06-15" />)
+
+    const input = screen.getByRole('textbox')
+    await user.clear(input)
+    expect(input, 'an empty field is no error').toHaveAttribute('aria-invalid', 'false')
+    await user.type(input, 'tomorrow')
+    expect(await screen.findByText(/press Enter/i)).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    await user.type(input, 'zz{Enter}')
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
+    expect(screen.queryByText(/press Enter/i)).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(mockedSetDueDate).not.toHaveBeenCalled()
+  })
+
+  it('says a date that does not exist is none, instead of offering it', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
+
+    const input = screen.getByRole('textbox')
+    await user.type(input, '2026-02-30')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText('2026-02-30')).not.toBeInTheDocument()
+  })
+
+  it('Enter applies the text as it stands, not the date it last parsed as', async () => {
+    const user = userEvent.setup()
+    render(<DateChipEditor blockId="B1" dateType="due" currentDate={null} />)
+
+    const input = screen.getByRole('textbox')
+    await user.type(input, 'tomorrow')
+    await screen.findByText(/press Enter/i)
+    await user.clear(input)
+    await user.type(input, 'today')
+    expect(fireEvent.keyDown(input, { key: 'Enter' }), 'the key does nothing else').toBe(false)
+    await waitFor(() => expect(mockedSetDueDate).toHaveBeenCalledTimes(1))
+    expect(mockedSetDueDate).toHaveBeenCalledWith('B1', getTodayString())
   })
 
   // 5. axe a11y audit

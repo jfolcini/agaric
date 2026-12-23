@@ -19,6 +19,7 @@ vi.mock('@tauri-apps/api/core', async () => {
 // `commands.setProperty` from `@/lib/bindings`, so one spy covers
 // both, wrapped in the `{status:'ok', data}` envelope `unwrap` expects.
 const mockSetProperty = vi.fn().mockResolvedValue({})
+const mockDeleteProperty = vi.fn().mockResolvedValue({})
 // `readAttachment` moved to `@/lib/ipc-helpers` (the migration floor —
 // the sanctioned raw-invoke seam). `vi.hoisted` so the `vi.mock` factory
 // below (itself hoisted to the top of the file) can reference it.
@@ -42,6 +43,8 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       saveToDownloads: mockSaveToDownloads,
       setProperty: (...args: unknown[]) =>
         mockSetProperty(...args).then((data: unknown) => ({ status: 'ok', data })),
+      deleteProperty: (...args: unknown[]) =>
+        mockDeleteProperty(...args).then((data: unknown) => ({ status: 'ok', data })),
     },
   }
 })
@@ -1271,7 +1274,7 @@ describe('AttachmentRenderer', () => {
       })
     })
 
-    it('still persists a deliberate clear (typing then deleting to empty counts as dirty)', async () => {
+    it.each(['', '  '])('a caption emptied to %j is deleted, not stored empty', async (emptied) => {
       const onImageCaptionChange = vi.fn()
       render(
         <AttachmentRenderer
@@ -1287,17 +1290,12 @@ describe('AttachmentRenderer', () => {
 
       // Deleting all text is an edit — the dirty flag must distinguish this
       // deliberate clear from the never-touched '' of the race.
-      fireEvent.change(caption, { target: { value: '' } })
+      fireEvent.change(caption, { target: { value: emptied } })
       fireEvent.blur(caption)
 
       expect(onImageCaptionChange).toHaveBeenCalledWith('')
-      expect(mockedSetProperty).toHaveBeenCalledWith('B1', 'image_caption', {
-        value_text: '',
-        value_num: null,
-        value_date: null,
-        value_ref: null,
-        value_bool: null,
-      })
+      expect(mockDeleteProperty).toHaveBeenCalledWith('B1', 'image_caption')
+      expect(mockedSetProperty).not.toHaveBeenCalled()
     })
 
     it('skips the persist when an edit lands back on the original caption', async () => {

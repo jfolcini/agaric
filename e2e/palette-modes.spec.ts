@@ -61,6 +61,16 @@ test.describe('palette rows and modes @search @pages', () => {
     await waitForBoot(page)
   })
 
+  test('a view’s name that no page has opens the view, above Create page', async ({ page }) => {
+    await openPalette(page, 'trash')
+    const createPage = page.getByTestId('palette-create-page')
+    await expect(createPage).toBeVisible()
+    await expect(page.getByTestId('palette-cmd-go-trash')).toHaveAttribute('aria-selected', 'true')
+    await expect(createPage).toHaveAttribute('aria-selected', 'false')
+    await page.keyboard.press('Enter')
+    await expectViewLoaded(page, 'Trash')
+  })
+
   test('a # tag row opens Search on that tag', async ({ page }) => {
     await openPalette(page, '#wor')
     await page.getByTestId(`palette-tag-${SEED_IDS.TAG_WORK}`).click()

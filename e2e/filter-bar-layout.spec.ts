@@ -2,6 +2,7 @@
  * Every filter bar has one layout, phone and desktop: the active
  * chips on their own row, above the actions row that starts with Add filter,
  * Add filter shows the funnel, and the view's trailing controls end the row.
+ * Each chip's × takes 24 px of a pointer (WCAG 2.5.8).
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
@@ -40,6 +41,8 @@ async function expectChipsAboveAddFilter(bar: Locator): Promise<void> {
   if (!addFilterBox) throw new Error('Add filter has no box')
   for (const chip of await chips.all()) {
     expect(await bottom(chip)).toBeLessThanOrEqual(addFilterBox.y)
+    const remove = await chip.getByRole('button').last().boundingBox()
+    expect(remove).toMatchObject({ width: 24, height: 24 })
   }
 }
 
@@ -125,7 +128,7 @@ for (const phone of [false, true]) {
     })
 
     for (const view of VIEWS) {
-      test(`${view.name}: the chips sit above Add filter, which shows the funnel; trailing controls end the row`, async ({
+      test(`${view.name}: the chips, each with a 24 px ×, sit above Add filter, which shows the funnel; trailing controls end the row`, async ({
         page,
       }) => {
         const bar = await view.open(page, phone)

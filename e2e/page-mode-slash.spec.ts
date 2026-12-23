@@ -10,6 +10,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  activeSheet,
   activeSuggestionPopup,
   expect,
   focusBlockById,
@@ -77,6 +78,16 @@ const pick = (picker: string, option: string) => (page: Page) =>
     .getByRole('option', { name: option, exact: true })
     .click()
 
+/** Fill the property drawer's `key`, where it opens with the caret, and close it. */
+const typeInDrawer = (key: string, value: string) => async (page: Page) => {
+  const sheet = activeSheet(page)
+  await expect(sheet.getByTestId(`property-value-input-${key}`)).toBeFocused()
+  await page.keyboard.type(value)
+  await page.keyboard.press('Enter')
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+}
+
 const COMMANDS: Command[] = [
   { query: 'quote', id: 'quote', stored: [['> buy milk ', null, null, []], NEXT] },
   { query: 'code', id: 'code', stored: [['```\nbuy milk \n```', null, null, []], NEXT] },
@@ -99,6 +110,18 @@ const COMMANDS: Command[] = [
   { query: 'priority', id: 'priority-high', stored: [['buy milk ', null, '1', []], NEXT] },
   { query: 'doing', id: 'doing', stored: [['buy milk ', 'DOING', null, []], NEXT] },
   { query: 'effort', id: 'effort-1h', stored: [['buy milk ', null, null, ['effort=1h']], NEXT] },
+  {
+    query: 'assignee',
+    id: 'assignee',
+    after: typeInDrawer('assignee', 'Ana'),
+    stored: [['buy milk ', null, null, ['assignee=Ana']], NEXT],
+  },
+  {
+    query: 'location',
+    id: 'location-custom',
+    after: typeInDrawer('location', 'Basement'),
+    stored: [['buy milk ', null, null, ['location=Basement']], NEXT],
+  },
   {
     query: 'bold',
     id: 'bold',
@@ -220,6 +243,35 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
 
       await expect.poll(() => storedRows(page, inPage.pageId)).toEqual(command.stored)
       expect(await storedRows(page, inBlocks.pageId)).toEqual(command.stored)
+    })
+  }
+
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`after /assignee, the properties shortcut opens the drawer on no field (${mode})`, async ({
+      page,
+    }) => {
+      const seeded = mode === 'Page' ? inPage : inBlocks
+      await openPageByTitle(page, mode === 'Page' ? 'Slash in page' : 'Slash in blocks')
+      if (mode === 'Page') {
+        await modeSwitch(page, 'Page').click()
+        await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(2)
+        await caret(page, 0, 'end')
+      } else {
+        await focusBlockById(page, seeded.ids[0] as string)
+      }
+      await typeSlashCommand(page, 'assignee')
+      await activeSuggestionPopup(page).locator('[id="suggestion-assignee"]').click()
+      const sheet = activeSheet(page)
+      await expect(sheet.getByTestId('property-value-input-assignee')).toBeFocused()
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(sheet).toHaveCount(0)
+
+      if (mode === 'Page') await caret(page, 0, 'end')
+      else await focusBlockById(page, seeded.ids[0] as string)
+      await page.keyboard.press('Control+Shift+P')
+      await expect(sheet.getByText('No properties set')).toBeVisible()
+      await expect(sheet.getByTestId('property-value-input-assignee')).toHaveCount(0)
+      expect((await storedRows(page, seeded.pageId))[0]?.[3]).toEqual([])
     })
   }
 

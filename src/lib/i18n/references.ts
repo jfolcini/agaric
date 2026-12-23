@@ -829,11 +829,6 @@ export const references: Record<string, string> = {
   // Translators: Group count when the only match is the page's title, not its content.
   'search.matchCountInGroupNameOnly': '1 match (in name)',
 
-  // Translators: Search view: screen-reader labels of a page group's results; {{pageTitle}} = page
-  // title.
-  'search.groupCollapsedLabel': 'Show matches in {{pageTitle}}',
-  'search.groupExpandedLabel': 'Hide matches in {{pageTitle}}',
-
   // Translators: Search view: tooltip and aria-label of the ? button beside the input; also the
   // title of the Search help dialog.
   'search.helpButtonLabel': 'Search help',
@@ -996,11 +991,12 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navigate',
   'palette.cmdGroupAction': 'Actions',
 
-  // One entry per `NAV_ITEMS` destination (`nav-items.ts`), plus
+  // One entry per `NAV_ITEMS` destination (`nav-items.ts`), plus the Agenda and
   // the Settings › App health tab.
   // Translators: Command palette: navigation commands. "App health" is a Settings tab; "Query view"
   // is the advanced query builder; "…" means a further step follows.
   'palette.cmdGoJournal': 'Open Journal view',
+  'palette.cmdGoAgenda': 'Open Agenda',
   'palette.cmdGoPages': 'Open Pages view',
   'palette.cmdGoTags': 'Open Tags view',
   'palette.cmdGoGraph': 'Open Graph view',

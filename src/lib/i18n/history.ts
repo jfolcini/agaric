@@ -132,10 +132,16 @@ export const history: Record<string, string> = {
   'history.pageScope': 'Changes to {{title}}',
   'history.showAllPages': 'Show all pages',
 
+  // Translators: History view: on a "Delete" row, in place of the name of the deleted page or
+  // block, when it was purged since and has no name any more.
+  'history.deletedForGood': '(deleted for good)',
+
   // Translators: Trash view (deleted blocks, opened from the Sidebar): its empty state, and
   // the text shown for a deleted block that had no text, also inserted as {{content}} in
   // trash.selectItemLabel.
   'trash.emptyMessage': 'Nothing in trash. Deleted items will appear here.',
+  // A line under the Trash title, and under trash.emptyMessage. {{days}} is a whole number, 90.
+  'trash.retention': 'Trash deletes items for good after {{days}} days.',
   'trash.emptyContent': '(empty)',
 
   // Translators: Buttons on each Trash row, with their tooltips: "Restore" puts the block back

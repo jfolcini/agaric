@@ -1,5 +1,13 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, getInvokeCalls, installIpcRecorder, test, waitForBoot } from './helpers'
+import {
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  ipc,
+  navigateToView,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E: the REAL reschedule-by-drag gesture in WeeklyView (Option (a)).
@@ -32,7 +40,8 @@ import { expect, getInvokeCalls, installIpcRecorder, test, waitForBoot } from '.
  * populates the transfer via `dataTransfer.setData`), then
  * `dragover`/`drop` on the target zone — exercising the exact same
  * `handleDrop` -> `useBlockReschedule` -> `setDueDate` IPC path a real
- * mouse drag would.
+ * mouse drag would. The drag that ends on its own day does use the mouse: its
+ * subject is the small move that starts a drag at all.
  */
 
 /** Local YYYY-MM-DD, matching `date-utils.formatDate` / the seed's `todayDate()`. */
@@ -118,8 +127,7 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     // passed. That race is what made this test flake (`source row … not found`
     // inside the `page.evaluate`, or a 15s timeout reading the row's due-date
     // chip, depending on which side of the flip the step landed on); the
-    // same-day sibling test never flaked precisely because its drop zone IS
-    // today's, so it never scrolls away from the row it is about to drag.
+    // sibling test that drags within today never scrolls away from its row.
     //
     // Playwright's `toBeVisible` means "attached, laid out, not
     // `visibility:hidden`" — NOT "inside the viewport" — so it still asserts
@@ -198,58 +206,43 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     await expect(dueDateChip).not.toHaveText(dueDateChipBefore ?? '', { timeout: 5000 })
   })
 
-  test('dropping a task on the SAME day it already belongs to is a harmless no-op', async ({
-    page,
-  }) => {
+  // An undated task: a press in its text that moves a little, to select a word
+  // say, is a drag, and it used to give the task the day's date. Chromium turns
+  // the mouse moves into the row's own native drag here.
+  test('dragging an undated task within its own day leaves it undated', async ({ page }) => {
+    const id = SEED_IDS.BLOCK_DAILY_1
+    await ipc(page, 'set_todo_state', { blockId: id, state: 'TODO' })
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
     await installIpcRecorder(page)
-
     await page.getByRole('tab', { name: 'Weekly view' }).click()
 
     const todayStr = localDateStr(new Date())
-    const sourceSelector = `[data-testid="sortable-block"][data-block-id="${BLOCK_DAILY_3}"]`
-    const dropZoneTestId = `reschedule-drop-zone-${todayStr}`
-
-    // See the sibling test above for why this scroll is required before the
-    // row (as opposed to its viewport-culled placeholder) exists in the DOM.
     await page.locator(`#journal-${todayStr}`).scrollIntoViewIfNeeded()
-    const sourceRow = page.locator(sourceSelector)
-    await expect(sourceRow).toBeVisible({ timeout: 5000 })
+    const text = page
+      .locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+      .getByText('Morning standup notes go here')
+    await text.scrollIntoViewIfNeeded()
+    // How each drag ended: `dragend` names what the drop zone did with it.
+    await page.evaluate(() => {
+      const ends: string[] = []
+      document.addEventListener('dragend', (e) => ends.push(e.dataTransfer?.dropEffect ?? ''))
+      ;(window as unknown as { __dragEnds: string[] }).__dragEnds = ends
+    })
+    const box = await text.boundingBox()
+    if (!box) throw new Error('the task has no box')
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + 20, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 50, y, { steps: 5 })
+    await page.mouse.move(box.x + 80, y + 4, { steps: 5 })
+    await page.mouse.up()
 
-    await page.evaluate(
-      ({ sourceSelector: srcSel, dropTestId }) => {
-        const source = document.querySelector(srcSel)
-        if (!source) throw new Error(`source row ${srcSel} not found`)
-        const target = document.querySelector(`[data-testid="${dropTestId}"]`)
-        if (!target) throw new Error(`drop zone ${dropTestId} not found`)
-
-        const dt = new DataTransfer()
-        source.dispatchEvent(
-          new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }),
-        )
-        target.dispatchEvent(
-          new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }),
-        )
-        target.dispatchEvent(
-          new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
-        )
-      },
-      { sourceSelector, dropTestId: dropZoneTestId },
-    )
-
-    // The existing handler doesn't special-case a same-day drop — it just
-    // re-writes the identical due_date, which is a harmless idempotent
-    // write. Confirm it still succeeds (toast fires) and the task stays
-    // exactly where it was.
-    await expect(
-      page.locator('[data-sonner-toast]').getByText(`Task rescheduled to ${todayStr}`),
-    ).toBeVisible({ timeout: 5000 })
-
-    const calls = await getInvokeCalls(page, 'set_due_date')
-    expect(calls).toContainEqual(
-      expect.objectContaining({ blockId: BLOCK_DAILY_3, date: todayStr }),
-    )
-
-    const todaySection = page.locator(`#journal-${todayStr}`)
-    await expect(todaySection.getByText('Buy groceries')).toBeVisible()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __dragEnds: string[] }).__dragEnds))
+      .toEqual(['none'])
+    expect(await getInvokeCalls(page, 'set_due_date')).toEqual([])
+    const { due_date } = await ipc<{ due_date: string | null }>(page, 'get_block', { blockId: id })
+    expect(due_date).toBeNull()
   })
 })
