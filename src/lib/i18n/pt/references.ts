@@ -366,6 +366,7 @@ export const references: Record<string, string> = {
   'search.searching': 'Pesquisando…',
   'tags.addFailed': 'Não foi possível adicionar a etiqueta',
   'tags.deleteFailed': 'Não foi possível excluir a etiqueta',
+  'tags.purgeFailed': 'A etiqueta está na lixeira: não foi possível excluí-la definitivamente',
   'tags.createFailed': 'Não foi possível criar a etiqueta',
   'references.panelLabel': 'Referências',
   'unlinkedRefs.panelLabel': 'Menções de entrada',

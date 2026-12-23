@@ -370,6 +370,7 @@ export const references: Record<string, string> = {
   'search.searching': 'Buscando…',
   'tags.addFailed': 'No se ha podido añadir la etiqueta',
   'tags.deleteFailed': 'No se ha podido eliminar la etiqueta',
+  'tags.purgeFailed': 'La etiqueta está en la papelera: no se ha podido eliminar definitivamente',
   'tags.createFailed': 'No se ha podido crear la etiqueta',
   'references.panelLabel': 'Referencias',
   'unlinkedRefs.panelLabel': 'Menciones entrantes',
