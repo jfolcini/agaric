@@ -96,7 +96,7 @@ function DayColumn({
             type="button"
             // The day's heading above is the tab stop that opens it.
             tabIndex={-1}
-            className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-sm text-muted-foreground wrap-anywhere hover:text-foreground coarse:min-h-(--touch-target) focus-ring-visible"
+            className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-block-sm text-muted-foreground wrap-anywhere hover:text-foreground coarse:min-h-(--touch-target) focus-ring-visible"
             onClick={openDay}
           >
             {words}
