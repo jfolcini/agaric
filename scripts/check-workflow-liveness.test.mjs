@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { classifyWorkflow, newestCompletedRunId } from './check-workflow-liveness.mjs'
+import {
+  assertWatchedSetMatchesDisk,
+  buildResults,
+  classifyWorkflow,
+  newestCompletedRunId,
+  WATCHED,
+} from './check-workflow-liveness.mjs'
 
 const NOW = Date.parse('2026-09-11T10:00:00Z')
 
@@ -69,4 +75,48 @@ void test('two superseded cancelled runs are both skipped', () => {
   ]
   assert.equal(classifyWorkflow({ ...lane, runs }), 'success')
   assert.equal(newestCompletedRunId({ runs, workflow: 'ci.yml' }), 1)
+})
+
+// The Microsoft Store submission failed for seven releases in a row and nobody
+// was told. A Release run that fails leaves a `skipped` run of each store
+// workflow behind, so a store failure is rarely the newest run.
+const STORES = ['publish-msstore.yml', 'publish-play.yml', 'publish-snap.yml']
+
+/** The one store entry's row in the watchdog's report. */
+function storeRow(runs) {
+  const watched = WATCHED.filter((w) => w.workflow === 'publish-msstore.yml')
+  const runsByWorkflow = { 'publish-msstore.yml': runs }
+  return buildResults({ runsByWorkflow, nowMs: NOW, excludeRunId: undefined, watched })[
+    'publish-msstore.yml'
+  ]
+}
+
+void test('the three store workflows are watched, and WATCHED matches the workflows on disk', () => {
+  const stores = WATCHED.filter((w) => w.event === 'workflow_run').map((w) => w.workflow)
+  assert.deepEqual(stores.toSorted(), STORES)
+  assertWatchedSetMatchesDisk()
+})
+
+void test('a store failure behind skipped runs is reported, with its own run id', () => {
+  const row = storeRow([
+    run(3, 10, 'completed', 'skipped'),
+    run(2, 60, 'completed', 'skipped'),
+    run(1, 6000, 'completed', 'failure'),
+  ])
+  assert.match(row.result, /^failure \(newest completed workflow_run run concluded `failure`\)/)
+  assert.equal(row.runId, 1)
+})
+
+void test('a store success behind skipped runs is healthy, however old', () => {
+  const row = storeRow([
+    run(3, 10, 'completed', 'skipped'),
+    run(1, 90 * 24 * 60, 'completed', 'success'),
+  ])
+  assert.equal(row.result, 'success')
+  assert.equal(row.runId, 1)
+})
+
+void test('a skipped run on any other lane is still a failure', () => {
+  const runs = [run(2, 5, 'completed', 'skipped'), run(1, 60, 'completed', 'success')]
+  assert.match(classifyWorkflow({ ...lane, runs }), /concluded `skipped`/)
 })

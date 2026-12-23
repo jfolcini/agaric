@@ -18,6 +18,7 @@ import { AppSidebar, type AppSidebarProps } from '@/components/layout/AppSidebar
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import { t } from '@/lib/i18n'
+import { setCustomShortcut } from '@/lib/keyboard-config'
 import { SETTINGS_NAV_ITEM, SIDEBAR_NAV_ITEMS } from '@/lib/nav-items'
 import { queryClient } from '@/lib/query-client'
 import { useJournalStore } from '@/stores/journal'
@@ -464,6 +465,22 @@ describe('AppSidebar', () => {
       // solarized-dark and one-dark-pro.
       expect(within(tooltip).getByText(t('sidebar.lastSyncedNever'))).toHaveClass('opacity-90')
     })
+  })
+
+  it('names the key New page is bound to in its tooltip on the icon rail', async () => {
+    setCustomShortcut('createNewPage', 'Ctrl + Alt + N')
+    const user = userEvent.setup()
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <AppSidebar {...defaultProps()} />
+      </SidebarProvider>,
+    )
+
+    await user.hover(screen.getByRole('button', { name: t('sidebar.newPage') }))
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe(
+      `${t('sidebar.newPage')}Ctrl+Alt+N`,
+    )
   })
 
   describe('with a fake clock', () => {

@@ -23,6 +23,7 @@ import { commands } from '@/lib/bindings'
 import { i18n, type UiCopy } from '@/lib/i18n'
 import {
   buildInlinePropertySetParams,
+  type InlineSetPropertyParams,
   foldPropertyKey,
   type InlinePropertyLine,
   stripPropertyLines,
@@ -52,6 +53,20 @@ export interface PageBlockStoreLike {
     load: () => Promise<void>
     blocksById?: ReadonlyMap<string, Pick<FlatBlock, 'todo_state'>>
   }
+}
+
+/** The keys stored as columns of the block, which its row draws its chips from. */
+type BlockColumns = Pick<FlatBlock, 'todo_state' | 'priority' | 'due_date' | 'scheduled_date'>
+
+/** What a property write set in the block's own columns; nothing for any other key. */
+function writtenColumn({
+  key,
+  valueText,
+  valueDate,
+}: InlineSetPropertyParams): Partial<BlockColumns> {
+  if (key === 'todo_state' || key === 'priority') return { [key]: valueText ?? null }
+  if (key === 'due_date' || key === 'scheduled_date') return { [key]: valueDate ?? null }
+  return {}
 }
 
 /** Per-block flush sequence tokens; see the module doc. */
@@ -101,8 +116,9 @@ export function readFlushSeq(blockId: string): number | undefined {
  * fit its definition, or whose write fails, stays literal so nothing typed is
  * lost, and all such lines share one toast. A run superseded during its IPCs
  * (`mySeq`) skips `edit()`; the written properties stand. The `set_property`
- * refs seed the undo stack under `rootParentId` (`null` skips that). A task state
- * typed on a repeating task reloads `pageStore`, as its checkbox does.
+ * refs seed the undo stack under `rootParentId` (`null` skips that). A date,
+ * priority or task state is shown in `pageStore` at once, and a task state
+ * typed on a repeating task reloads it, as its checkbox does.
  */
 export async function commitInlineProperties(opts: {
   blockId: string
@@ -116,7 +132,7 @@ export async function commitInlineProperties(opts: {
   spaceId: string | null
 }): Promise<boolean> {
   const { blockId, content, inlineProps, mySeq, edit, pageStore, rootParentId, spaceId } = opts
-  let typedState: string | null = null
+  const columns: Partial<BlockColumns> = {}
   const strippedLines = new Set<number>()
   const opRefs: OpRef[] = []
   const keptAsText: string[] = []
@@ -151,7 +167,7 @@ export async function commitInlineProperties(opts: {
               }),
             )
       if (resp?.op_refs) opRefs.push(...resp.op_refs)
-      if (key === 'todo_state') typedState = prop.value
+      Object.assign(columns, writtenColumn(params))
       strippedLines.add(prop.lineIndex)
     } catch (err: unknown) {
       keptAsText.push(`${prop.key}:: ${prop.value}`)
@@ -169,6 +185,11 @@ export async function commitInlineProperties(opts: {
       repeatReason ?? i18n.t('blockTree.propertyKeptAsText', { lines: keptAsText.join(', ') }),
     )
   }
+  if (Object.keys(columns).length > 0) {
+    pageStore?.setState((s) => ({
+      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...columns } : b)),
+    }))
+  }
   // Superseded: skip `edit()` and resolve `true`. Re-seeding a draft with this
   // stale content would resurrect the stripped line over the newer text.
   if (readFlushSeq(blockId) !== mySeq) return true
@@ -182,7 +203,7 @@ export async function commitInlineProperties(opts: {
     logger.warn('BlockTree', 'content edit rejected after inline property commit', { blockId }, err)
     return false as const
   })
-  if (pageStore) await reloadIfRepeating(blockId, typedState, pageStore)
+  if (pageStore) await reloadIfRepeating(blockId, columns.todo_state ?? null, pageStore)
   return ok !== false
 }
 

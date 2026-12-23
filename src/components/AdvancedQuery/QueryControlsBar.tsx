@@ -362,7 +362,8 @@ export function QueryControlsBar({
         </Select>
         {groupKey?.type === 'Property' && (
           <Input
-            className="h-8 w-40 text-xs"
+            size="sm"
+            className="w-40"
             value={groupKey.key}
             onChange={(e) => setGroupPropertyKey(e.target.value)}
             placeholder={t('advancedQuery.group.propertyKeyPlaceholder')}
@@ -490,7 +491,8 @@ export function QueryControlsBar({
               {spec.target?.type === 'Property' && (
                 <Input
                   // Below `sm` the key takes a line of its own, under the two pickers.
-                  className="h-8 w-28 text-xs max-sm:order-last max-sm:w-full"
+                  size="sm"
+                  className="w-28 max-sm:order-last max-sm:w-full"
                   value={spec.target.key}
                   onChange={(e) => setAggTargetKey(index, e.target.value)}
                   placeholder={t('advancedQuery.aggregate.propertyKeyPlaceholder')}

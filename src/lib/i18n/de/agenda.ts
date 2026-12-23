@@ -6,7 +6,6 @@
 
 export const agenda: Record<string, string> = {
   'donePanel.title': 'Erledigt',
-  'donePanel.loading': 'Wird geladen...',
   'donePanel.loadMore': 'Mehr laden',
   'donePanel.breadcrumbArrow': '→',
   'donePanel.untitled': 'Ohne Titel',
@@ -32,7 +31,6 @@ export const agenda: Record<string, string> = {
   'agenda.partialOrderNotice':
     'Nur innerhalb der bisher geladenen Aufgaben sortiert und gruppiert — lade mehr, um die ganze Agenda abzudecken.',
   'agenda.loadMore': 'Mehr laden',
-  'agenda.loading': 'Wird geladen...',
   'agenda.untitled': 'Ohne Titel',
   'agenda.loadingMore': 'Weitere Aufgaben werden geladen',
   'agenda.loadMoreLabel': 'Weitere Aufgaben laden',
@@ -103,7 +101,6 @@ export const agenda: Record<string, string> = {
     'Keine Wirkung — die Eigenschaft wird bereits nach "ist gesetzt" gefiltert',
   'agendaFilter.subsumedInfoLabel': 'Warum der Filter {{label}} keine Wirkung hat',
   'duePanel.loadMore': 'Mehr laden',
-  'duePanel.loading': 'Wird geladen...',
   'duePanel.loadingMore': 'Weitere Agenda-Einträge werden geladen',
   'duePanel.loadMoreLabel': 'Weitere Agenda-Einträge laden',
   'duePanel.loadAgendaFailed': 'Agenda konnte nicht geladen werden',

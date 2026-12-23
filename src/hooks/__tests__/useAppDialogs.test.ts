@@ -42,7 +42,7 @@ describe('useAppDialogs — initial state', () => {
     expect(result.current.quickCaptureOpen).toBe(false)
     expect(result.current.showNoPeersDialog).toBe(false)
     expect(result.current.shortcutsOpen).toBe(false)
-    expect(result.current.newPageTitle).toBeNull()
+    expect(result.current.newPage).toBeNull()
   })
 })
 
@@ -234,15 +234,15 @@ describe('useAppDialogs — openNewPageDialog (#5637)', () => {
     act(() => {
       openNewPageDialog('Projects/')
     })
-    expect(result.current.newPageTitle).toBe('Projects/')
+    expect(result.current.newPage).toEqual({ title: 'Projects/', newTab: false })
 
     act(() => {
-      result.current.setNewPageTitle(null)
+      result.current.setNewPage(null)
     })
     act(() => {
       openNewPageDialog()
     })
-    expect(result.current.newPageTitle).toBe('')
+    expect(result.current.newPage).toEqual({ title: '', newTab: false })
   })
 })
 
@@ -258,7 +258,7 @@ describe('useAppDialogs — an overlay a person types into is open when its even
 
     openNewPageDialog('Weekly review')
 
-    expect(result.current.newPageTitle).toBe('Weekly review')
+    expect(result.current.newPage?.title).toBe('Weekly review')
   })
 
   it('Quick capture', () => {

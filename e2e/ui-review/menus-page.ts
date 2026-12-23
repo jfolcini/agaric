@@ -21,7 +21,7 @@ import {
   typeInNewBlock,
 } from './app'
 import { seedShowcase } from './seed'
-import { seedCanvas, seedMedia, seedRich, seedText } from './seed-content'
+import { seedCanvas, seedMedia, seedRich, seedTasks, seedText } from './seed-content'
 
 /** What opens on a page and over its blocks, by itself on a desktop. */
 export async function pageMenus({ page, layout, shot }: Scene): Promise<void> {
@@ -186,4 +186,12 @@ export async function pageMenus({ page, layout, shot }: Scene): Promise<void> {
     await goToPage(page, layout, 'Launch board')
     await page.getByTestId('canvas-card').first().click()
   })
+  await shot('query-table-cell', async () => {
+    await seedTasks(page)
+    await goToPage(page, layout, 'A table of values')
+    await page.getByRole('button', { name: 'Edit Estimate: 12.5' }).click()
+  })
+  await shot('query-table-list', () =>
+    page.getByRole('button', { name: 'Edit People: Ana, Sam, Lee' }).click(),
+  )
 }

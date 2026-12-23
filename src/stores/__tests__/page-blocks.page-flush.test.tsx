@@ -26,7 +26,9 @@ const TYPED = 'call the plumber #splitcall'
 const NAMED = 'call the plumber #[01TAG0000000000000000000000]'
 
 vi.mock('@/stores/undo', () => ({
-  useUndoStore: { getState: () => ({ onNewAction: vi.fn(), clearPage: vi.fn() }) },
+  useUndoStore: {
+    getState: () => ({ onNewAction: vi.fn(), beginVisit: vi.fn(), endVisit: vi.fn() }),
+  },
 }))
 
 function row(content: string): BlockRow {

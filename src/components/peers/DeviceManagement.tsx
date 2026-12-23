@@ -31,7 +31,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { SettingRow } from '@/components/ui/setting-row'
-import { Spinner } from '@/components/ui/spinner'
 import { useBindExposure } from '@/hooks/useBindExposure'
 import { useIpcCommand } from '@/hooks/useIpcCommand'
 import { useMdnsStatus } from '@/hooks/useMdnsStatus'
@@ -351,10 +350,11 @@ export function DeviceManagement(): React.ReactElement {
                     size="sm"
                     className="device-sync-all-btn mb-2"
                     onClick={() => void handleSyncAll()}
-                    disabled={syncingAll || syncingPeerId !== null}
+                    loading={syncingAll}
+                    disabled={syncingPeerId !== null}
                     aria-label={t('device.syncAllLabel')}
                   >
-                    {syncingAll ? <Spinner /> : <RefreshCw />}
+                    <RefreshCw />
                     {t('device.syncAllButton')}
                   </Button>
                 )}

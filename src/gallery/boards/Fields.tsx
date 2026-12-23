@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SearchInput } from '@/components/ui/search-input'
@@ -28,6 +29,18 @@ export function Fields(): ReactElement {
           data-force="focus focus-visible"
         />
         <Input aria-label="Disabled" defaultValue="Disabled" className="w-40" disabled />
+      </Row>
+      <Row label="small">
+        <Input size="sm" aria-label="Small" placeholder="Value" className="w-40" />
+        <SearchInput
+          size="sm"
+          aria-label="Small, filled"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          wrapperClassName="w-40"
+        />
+        <Choice value="created" size="sm" />
+        <Button size="xs">Add</Button>
       </Row>
       <Row label="invalid">
         <div className="flex w-64 flex-col gap-1.5">

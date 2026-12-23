@@ -140,7 +140,7 @@ Read a Radix Select's options inside `[data-slot="select-content"]`, never page-
 Ctrl+Z depends on focus:
 
 - `blurEditors(page)` — Escape out of `contentEditable` first, or Ctrl+Z hits ProseMirror's undo instead of `useUndoShortcuts`.
-- `reopenPage(page, title)` — navigate away and back to force a `BlockTree` re-fetch, proving the undo persisted.
+- `reopenPage(page, title)` — navigate away and back to force a `BlockTree` re-fetch, proving the undo persisted. It ends the visit too, so a Ctrl+Z after it takes nothing from before.
 - Wait for the `"Undone"` / `"Redone"` toast before asserting.
 
 ## Console errors are asserted automatically

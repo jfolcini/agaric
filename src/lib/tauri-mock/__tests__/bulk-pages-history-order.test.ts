@@ -88,7 +88,7 @@ describe('addBulkPages op_log ordering — list_page_history / undo_page_group r
     }
   })
 
-  it("undo_page_group's depth 0 reverses the chronologically NEWEST op, not the last one pushed", () => {
+  it('undo_page_group reverses the chronologically NEWEST op, not the last one pushed', () => {
     // `undo_page_group` reads one page's ops, and each bulk page carries one, so
     // the cross-page push order above cannot reach it. Give Bulk Page 001 a
     // second, OLDER stamp pushed AFTER its newer one.
@@ -103,7 +103,7 @@ describe('addBulkPages op_log ordering — list_page_history / undo_page_group r
 
     // The older stamp is an hour behind, far outside a zero window, so the
     // group is the newest op alone.
-    const group = dispatch('undo_page_group', { pageId: bulk1, depth: 0, windowMs: 0 }) as Array<{
+    const group = dispatch('undo_page_group', { pageId: bulk1, since: 0, windowMs: 0 }) as Array<{
       reversed_op: { device_id: string; seq: number }
     }>
 

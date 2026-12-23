@@ -65,7 +65,7 @@ function lastOpRef(opType: string): { device_id: string; seq: number } {
 
 /** Undo the page's newest op, which is its ONLY one: a `windowMs: 0` group is a single op. */
 function undoOnlyOp<T = unknown>(pageId: string): [T] {
-  const group = dispatch('undo_page_group', { pageId, depth: 0, windowMs: 0 }) as T[]
+  const group = dispatch('undo_page_group', { pageId, since: 0, windowMs: 0 }) as T[]
   expect(group).toHaveLength(1)
   return group as [T]
 }

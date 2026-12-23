@@ -7,7 +7,6 @@
 export const references: Record<string, string> = {
   'references.incomingLinks': 'Eingehende Links',
   'references.loadMore': 'Mehr laden',
-  'references.loading': 'Wird geladen...',
   'references.loadFailed': 'Eingehende Links konnten nicht geladen werden',
   'references.loadPropertiesFailed': 'Eigenschaftsschlüssel konnten nicht geladen werden',
   'references.loadTagsFailed': 'Tags konnten nicht geladen werden',
@@ -84,7 +83,6 @@ export const references: Record<string, string> = {
   'unlinkedRefs.linkIt': 'Verknüpfen',
   'unlinkedRefs.loadMore': 'Mehr laden',
   'unlinkedRefs.loading': 'Wird geladen…',
-  'unlinkedRefs.loadingDots': 'Wird geladen...',
   'unlinkedRefs.loadFailed': 'Erwähnungen konnten nicht geladen werden',
   'unlinkedRefs.linkFailed': 'Erwähnung konnte nicht verknüpft werden',
   'unlinkedRefs.noResults': 'Keine Erwähnungen gefunden.',
@@ -490,6 +488,7 @@ export const references: Record<string, string> = {
   'palette.moreInThisPage_other': '+{{count}} weitere auf dieser Seite',
   'palette.noResults': 'Keine Treffer für “{{query}}”. Probiere die erweiterte Suche unten.',
   'palette.footerHintOpen': 'öffnen',
+  'palette.footerHintOpenNewTab': 'in neuem Tab öffnen',
   'palette.footerHintNewTab': 'neuer Tab',
   'palette.footerHintClose': 'schließen',
   'palette.searching': 'Suche läuft…',

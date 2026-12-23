@@ -393,7 +393,7 @@ describe('#2468 — undo_op reverses exactly the referenced op', () => {
 
   it('reverts the CAPTURED op even when newer ops landed after it (#2446)', () => {
     const editA = dispatch('edit_block', { blockId: A, toText: 'A edited' }) as WithOpsResp
-    // Newer ops land after capture — a positional depth-0 undo would target
+    // Newer ops land after capture — a positional undo would target
     // the edit of B, not A.
     dispatch('edit_block', { blockId: B, toText: 'B edited' })
 

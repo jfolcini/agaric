@@ -7,7 +7,6 @@
 export const references: Record<string, string> = {
   'references.incomingLinks': 'Enlaces entrantes',
   'references.loadMore': 'Cargar más',
-  'references.loading': 'Cargando...',
   'references.loadFailed': 'No se han podido cargar los enlaces entrantes',
   'references.loadPropertiesFailed': 'No se han podido cargar las claves de propiedad',
   'references.loadTagsFailed': 'No se han podido cargar las etiquetas',
@@ -84,7 +83,6 @@ export const references: Record<string, string> = {
   'unlinkedRefs.linkIt': 'Enlazar',
   'unlinkedRefs.loadMore': 'Cargar más',
   'unlinkedRefs.loading': 'Cargando…',
-  'unlinkedRefs.loadingDots': 'Cargando...',
   'unlinkedRefs.loadFailed': 'No se han podido cargar las menciones',
   'unlinkedRefs.linkFailed': 'No se ha podido enlazar la mención',
   'unlinkedRefs.noResults': 'No se han encontrado menciones.',
@@ -490,6 +488,7 @@ export const references: Record<string, string> = {
   'palette.noResults':
     'No hay coincidencias para “{{query}}”. Prueba la búsqueda ampliada de abajo.',
   'palette.footerHintOpen': 'abrir',
+  'palette.footerHintOpenNewTab': 'abrir en una pestaña nueva',
   'palette.footerHintNewTab': 'nueva pestaña',
   'palette.footerHintClose': 'cerrar',
   'palette.searching': 'Buscando…',

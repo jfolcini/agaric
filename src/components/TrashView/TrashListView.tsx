@@ -168,7 +168,7 @@ export function TrashListView({
                 : t('trash.noMatchMessage')
             }
             action={
-              <div className="mt-4 flex flex-col items-stretch gap-2">
+              <>
                 <Button
                   variant="outline"
                   size="sm"
@@ -179,7 +179,7 @@ export function TrashListView({
                   {t('trash.clearFilter')}
                 </Button>
                 <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />
-              </div>
+              </>
             }
           />
         ) : (

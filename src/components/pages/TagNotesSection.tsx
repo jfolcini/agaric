@@ -18,7 +18,6 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -128,14 +127,7 @@ export function TagNotesSection({
           headingLevel="p"
           message={t('tagNotes.empty')}
           action={
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              disabled={creating}
-              onClick={() => void addNotes()}
-            >
-              {creating && <Spinner />}
+            <Button variant="outline" size="sm" loading={creating} onClick={() => void addNotes()}>
               {t('tagNotes.add')}
             </Button>
           }

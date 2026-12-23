@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
 /**
@@ -12,7 +13,9 @@ import { cn } from '@/lib/utils'
  * children, so the desktop dropdown and this sheet share every row.
  *
  * No close button: the overlay, Escape and the back gesture dismiss it, as
- * they dismiss the dropdown. The title is for screen readers; the rows are
+ * they dismiss the dropdown. A row that opens a question or a dialog keeps the
+ * focus there: the sheet gives it back to its trigger only if nothing else took
+ * it (`keepFocusThatMovedOn`). The title is for screen readers; the rows are
  * the visible content.
  */
 interface MenuSheetProps extends Omit<React.ComponentProps<typeof SheetContent>, 'title'> {
@@ -47,6 +50,7 @@ export function MenuSheet({
         showCloseButton={false}
         aria-describedby={undefined}
         className={cn('gap-0 px-2 pb-[calc(0.5rem+var(--safe-area-bottom))]', className)}
+        onCloseAutoFocus={keepFocusThatMovedOn}
         {...contentProps}
       >
         <SheetTitle className="sr-only">{title}</SheetTitle>

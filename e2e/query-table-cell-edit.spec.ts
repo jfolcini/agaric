@@ -24,28 +24,28 @@ test('a query table cell edits its block and the value holds after navigating aw
   const row = table.getByRole('row').filter({ hasText: 'Weekly standup notes' })
 
   // A select cell opens its options; picking one is the write.
-  await row.getByRole('button', { name: 'Edit project: alpha' }).click()
+  await row.getByRole('button', { name: 'Edit Project: alpha' }).click()
   await page.getByRole('option', { name: 'gamma' }).click()
-  await expect(row.getByRole('button', { name: 'Edit project: gamma' })).toBeFocused()
-  await expect(page.getByText('project updated')).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Edit Project: gamma' })).toBeFocused()
+  await expect(page.getByText('Project updated')).toBeVisible()
 
   // A text cell opens on Enter, commits on Enter and hands the focus back closed.
-  await row.getByRole('button', { name: 'Edit context: @office' }).focus()
+  await row.getByRole('button', { name: 'Edit Context: @office' }).focus()
   await page.keyboard.press('Enter')
   // A click in the open field stays in it; it does not fall through to the block.
-  await page.getByRole('textbox', { name: 'context value' }).click()
+  await page.getByRole('textbox', { name: 'Context value' }).click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('@home')
   await page.keyboard.press('Enter')
-  await expect(row.getByRole('button', { name: 'Edit context: @home' })).toBeFocused()
+  await expect(row.getByRole('button', { name: 'Edit Context: @home' })).toBeFocused()
 
   // Escape closes an open cell and leaves its value alone.
   await page.keyboard.press('Enter')
   await page.keyboard.type('discarded')
   await page.keyboard.press('Escape')
-  await expect(row.getByRole('button', { name: 'Edit context: @home' })).toBeFocused()
+  await expect(row.getByRole('button', { name: 'Edit Context: @home' })).toBeFocused()
 
   await reopenPage(page, 'Getting Started')
-  await expect(row.getByRole('button', { name: 'Edit project: gamma' })).toBeVisible()
-  await expect(row.getByRole('button', { name: 'Edit context: @home' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Edit Project: gamma' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Edit Context: @home' })).toBeVisible()
 })
