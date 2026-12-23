@@ -649,9 +649,8 @@ export const pages: Record<string, string> = {
   'pageDeleteAction.restoreFailed': 'Failed to restore page',
 
   // Translators: Pages view tree of namespaced pages (titles with "/", e.g. "Projects/Work"):
-  // aria-labels of a row's delete button and of the "+" button that creates a page under it.
+  // aria-label of the "+" button on a folder and a row of a page's menu; each creates a page under it.
   // {{path}} = a full page path like "Projects/Work".
-  'pageTree.delete': 'Delete {{path}}',
   'pageTree.createUnder': 'Create page under {{path}}',
 
   // Translators: Pages view: "New Page" is the header button that opens the New page dialog; the
@@ -675,10 +674,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
 
-  // Translators: Pages view: toast after deleting a page from the list, and the aria-label of a
-  // row's trash button.
+  // Translators: Pages view: toast after deleting a page from the list.
   'pageBrowser.deleteSuccess': 'Page deleted',
-  'pageBrowser.deleteButton': 'Delete page',
 
   // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
   // the create errors and "Loading spaces…" appear in the New page dialog. {{error}} = a raw
@@ -800,6 +797,23 @@ export const pages: Record<string, string> = {
   'pageBrowser.bookmarksSectionLabel_other': 'Bookmarks, {{count}} pages',
   'pageBrowser.pagesSectionLabel_one': 'Pages, {{count}} page',
   'pageBrowser.pagesSectionLabel_other': 'Pages, {{count}} pages',
+
+  // Translators: Pages view: rows of the menu a right-click on a page opens (on a phone, a hold),
+  // beside "Bookmark" and "Delete". "Select" ticks the page, on a phone only; "Copy link" copies a
+  // link to the page; "Move to space…" opens a dialog listing the other spaces.
+  'pageBrowser.rowMenu.select': 'Select',
+  'pageBrowser.rowMenu.copyLink': 'Copy link',
+  'pageBrowser.rowMenu.rename': 'Rename',
+  'pageBrowser.rowMenu.moveToSpace': 'Move to space…',
+
+  // Translators: Pages view: the dialogs "Rename" and "Move to space…" of a page's menu open. The
+  // description: links to the page follow the new name; a page named "Work/Plans" stands in the
+  // folder "Work" (translate the example, keep the slash). {{title}} = the page's title; the names
+  // of the spaces follow below, a button each.
+  'pageBrowser.renameDialog.title': 'Rename page',
+  'pageBrowser.renameDialog.description':
+    'Links to the page stay right. A slash puts it in a folder: “Work/Plans”.',
+  'pageBrowser.moveDialog.title': 'Move “{{title}}” to',
 
   // #81 / multi-select + batch toolbar.
   // Translators: Pages view multi-select: aria-label of a row's checkbox, and the batch toolbar
@@ -1021,11 +1035,9 @@ export const pages: Record<string, string> = {
   'pages.nameTieRenamed_other':
     'Renamed {{count}} pages whose names another page in their space already had. History lists each rename.',
 
-  // Translators: Pages view tree: screen-reader labels of the button that expands or collapses a
-  // namespace (a folder of pages named like "Projects/..."); a hybrid namespace is also a page
-  // itself. {{path}} = a page path like "Projects/Work".
-  'pageTree.toggleNamespace': 'Toggle {{path}} namespace',
-  'pageTree.toggleHybrid': 'Toggle {{path}} (hybrid namespace)',
+  // Translators: screen-reader label of the arrow that shows or hides the pages under a page, in
+  // the Pages view and at the bottom of a page. {{path}} = the page's title, like "Projects/Work".
+  'pageTree.pagesIn': 'Pages in {{path}}',
 
   // Bug 2 — child-pages tree section at the bottom of PageEditor.
   // Renders only when the current page actually has descendants (the
@@ -1046,18 +1058,13 @@ export const pages: Record<string, string> = {
   // PageRow metadata badges
   // Translators: Pages view row: screen-reader text for the icons after a page title. inbound =
   // links from other pages; children = blocks on the page; {{relative}} = a short time like "3d",
-  // "2h" or the word "never" (lowercase, shown when there is no date). The four lowercase words are
-  // very short badges shown after "#", e.g. "#todos".
+  // "2h" or the word "never" (lowercase, shown when there is no date).
   'pageBrowser.metadata.inbound_one': '{{count}} inbound link',
   'pageBrowser.metadata.inbound_other': '{{count}} inbound links',
   'pageBrowser.metadata.children_one': '{{count}} child block',
   'pageBrowser.metadata.children_other': '{{count}} child blocks',
   'pageBrowser.metadata.lastModified': 'Last modified {{relative}}',
   'pageBrowser.metadata.never': 'never',
-  'pageBrowser.metadata.propertyTag': 'tags',
-  'pageBrowser.metadata.propertyTodo': 'todos',
-  'pageBrowser.metadata.propertyScheduled': 'scheduled',
-  'pageBrowser.metadata.propertyDue': 'due',
 
   // Compound-filter chip-row + Add-Filter popover
   // Translators: Filter chips of the Pages view and Advanced Query: the "Add filter" button and its

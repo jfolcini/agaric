@@ -334,6 +334,26 @@ describe('NewTabTarget', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('offers them below its page with `newTabFirst`, in a sheet named by `menuTitle`', async () => {
+      window.innerWidth = 500
+      touch = false
+      render(
+        <NewTabTarget
+          pageId="TARGET"
+          title="Target page"
+          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          newTabFirst
+          menuTitle="Page actions"
+        >
+          <button type="button">Target page</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Page actions' })
+      const rows = within(sheet).getAllByRole('button')
+      expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Tomorrow'])
+    })
+
     it('a narrow window with a mouse keeps the middle click', async () => {
       window.innerWidth = 500
       const user = userEvent.setup()

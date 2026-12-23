@@ -8,16 +8,7 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import {
-  createPageFromPagesView,
-  expect,
-  focusBlock,
-  navigateMobile,
-  openMobileSidebar,
-  openPage,
-  test,
-  waitForBoot,
-} from './helpers'
+import { expect, focusBlock, openMobileSidebar, openPage, test, waitForBoot } from './helpers'
 
 const { defaultBrowserType: _browser, ...pixel } = devices['Pixel 7']
 const phone = { ...pixel, viewport: { width: 412, height: 915 } }
@@ -95,21 +86,6 @@ test.describe('Pages list rows @pages', () => {
     expect(shape).toEqual({ border: '1px', dividers: ['""', '""', 'none'] })
     await page.evaluate(() => {
       ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(0)
-    })
-  })
-
-  test.describe('on a touch phone', () => {
-    test.use(phone)
-
-    test('a namespace child shows no bin, like a top-level row @mobile', async ({ page }) => {
-      await waitForBoot(page)
-      await navigateMobile(page, 'Pages')
-      await createPageFromPagesView(page, 'work/project-a')
-      await navigateMobile(page, 'Pages')
-      const grid = page.getByRole('grid')
-      await expect(grid.locator('[data-page-tree-row]')).toContainText('project-a')
-      await expect(grid.getByRole('button', { name: 'Delete page' }).first()).toBeHidden()
-      await expect(grid.getByRole('button', { name: 'Delete work/project-a' })).toBeHidden()
     })
   })
 })

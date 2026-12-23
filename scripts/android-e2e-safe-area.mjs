@@ -56,6 +56,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, writeSync } from 'node:fs'
 
+import { KEYCODE_ESCAPE } from './android-device.mjs'
 import { english } from './android-ui-labels.mjs'
 
 /**
@@ -427,14 +428,14 @@ function dismissOnboarding(nodes) {
  * CONSECUTIVE clean reads is what closes that window; one is a snapshot, two
  * spanning a poll interval is a state.
  */
-async function waitForApp() {
+async function waitForApp(label) {
   const deadline = Date.now() + READY_TIMEOUT_MS
   let nodes = []
   let clean = 0
   let dismissTaps = 0
   while (Date.now() < deadline) {
     nodes = dumpNodes()
-    if (findControl(nodes, MENU_LABEL) && !findDismiss(nodes)) {
+    if (findControl(nodes, label) && !findDismiss(nodes)) {
       clean += 1
       if (clean >= 2) return nodes
     } else {
@@ -483,7 +484,7 @@ async function waitForApp() {
     .map((n) => (n.text || n.desc).trim())
     .filter(Boolean)
   fail(
-    `the app never settled on a '${MENU_LABEL}' control within ${READY_TIMEOUT_MS / 1000}s`,
+    `the app never settled on a '${label}' control within ${READY_TIMEOUT_MS / 1000}s`,
     [
       `  focused window: ${front ?? 'unreadable'}; last dump: ${nodes.length} node(s)`,
       onScreen.length > 0
@@ -497,9 +498,8 @@ async function waitForApp() {
             '\n  that was dismissed. Check whether it is actually reachable/dismissable.'
           : `  a first-run dialog was tapped ${dismissTaps} time(s) but the app still never settled.`,
       '',
-      `  BEFORE debugging the app: '${MENU_LABEL}' is the ENGLISH value of`,
-      '  `sidebar.openMenu` in src/lib/i18n/common.ts; running on a non-English',
-      '  device produces this exact message with a healthy app.',
+      `  BEFORE debugging the app: '${label}' is its ENGLISH label; running on a`,
+      '  non-English device produces this exact message with a healthy app.',
       locale
         ? `  device locale: ${locale}${
             looksEnglish ? '' : ' — NOT English, which alone explains this failure.'
@@ -636,7 +636,10 @@ async function main() {
   adb(['shell', 'am', 'force-stop', PKG])
   adb(['shell', 'am', 'start', '-n', `${PKG}/${ACTIVITY_CLASS}`])
 
-  let nodes = await waitForApp()
+  await waitForApp(MENU_LABEL)
+  // The welcome's button leaves the caret in the first line, and the bottom bar is away while typing.
+  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+  let nodes = await waitForApp(CAPTURE_LABEL)
 
   const { safe } = readSafeRect()
   console.log(`system-bar safe rect: ${fmt(safe)}`)
@@ -666,7 +669,6 @@ async function main() {
   const menu = findControl(nodes, MENU_LABEL)
   assertInsideSafeRect(`the '${MENU_LABEL}' button`, menu.bounds, safe)
   const capture = findControl(nodes, CAPTURE_LABEL)
-  if (!capture) fail(`no '${CAPTURE_LABEL}' button in the app hierarchy: the bottom bar is missing`)
   assertInsideSafeRect(`the bottom bar's '${CAPTURE_LABEL}' button`, capture.bounds, safe)
 
   // 3. The geometry can be right while the tap still goes nowhere. Prove it.

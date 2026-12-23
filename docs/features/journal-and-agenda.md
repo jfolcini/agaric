@@ -112,6 +112,7 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
 - A finished or cancelled task is struck through and muted, as on its page.
+- The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](views.md#query-advanced-query) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
 - Under a heading that names the page, a row does not name it again.
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
@@ -182,7 +183,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 ## Inline date editing
 
-The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
+The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
 A block's dates, a date property and a date in a query's table open the same editor.
 
