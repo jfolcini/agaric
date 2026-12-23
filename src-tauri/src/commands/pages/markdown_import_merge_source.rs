@@ -100,8 +100,8 @@ pub(super) fn merge_source(
         named: Vec::new(),
         collapsed: Vec::new(),
     };
-    let fence =
-        import::front_matter_fence(text).and_then(|(yaml, len)| Some((yaml, text.get(len..)?)));
+    let fence = import::foreign_front_matter_fence(text)
+        .and_then(|(yaml, len)| Some((yaml, text.get(len..)?)));
     let body = match fence {
         Some((yaml, body)) => {
             let kept = file_front_matter(yaml, &mut source);
@@ -110,7 +110,15 @@ pub(super) fn merge_source(
             }
             body
         }
-        None => text,
+        // Two rules around text open the file: the first is a block, written
+        // as the buffer's writer writes it, or the save reads front matter.
+        None => match text.split_once('\n') {
+            Some((rule, rest)) if import::front_matter_fence(text).is_some() => {
+                source.text.push_str(&format!("+ {rule}\n\n"));
+                rest
+            }
+            _ => text,
+        },
     };
     let mut fence = None;
     let mut anchor: Option<String> = None;

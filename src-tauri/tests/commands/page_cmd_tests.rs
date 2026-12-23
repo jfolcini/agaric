@@ -20047,3 +20047,41 @@ async fn a_comment_pasted_into_text_stays_the_comment() {
         assert_eq!(contents, expected, "{case}");
     }
 }
+
+/// The second import of a file merges it onto its page through the page's
+/// buffer, where a leading `---` opens front matter.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_opening_with_two_rules_around_text_imports_twice() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+
+    for _ in 0..2 {
+        import_markdown_inner(
+            &pool,
+            DEV,
+            &mat,
+            dir.path(),
+            "---\njust a divider line\n---\n\n- Body block".into(),
+            Some("Two rules.md".into()),
+            TEST_SPACE_ID.into(),
+            None,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+    }
+
+    let contents: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM blocks \
+         WHERE block_type = 'content' AND deleted_at IS NULL ORDER BY position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        contents,
+        ["---", "just a divider line", "---", "Body block"]
+    );
+}

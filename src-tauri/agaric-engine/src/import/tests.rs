@@ -731,6 +731,18 @@ fn text_between_two_rules_at_the_top_of_a_file_is_imported() {
     }
 }
 
+#[test]
+fn text_between_two_rules_at_the_top_of_a_paste_is_pasted() {
+    let pasted = read_pasted_text("---\njust a divider line\n---\n\n- Body block");
+
+    let contents: Vec<&str> = pasted.blocks.iter().map(|b| b.content.as_str()).collect();
+    assert_eq!(
+        contents,
+        ["---", "just a divider line", "---", "Body block"]
+    );
+    assert_eq!(pasted.warnings, Vec::<String>::new());
+}
+
 /// A fence that names a key is front matter, and a stray line in it is still
 /// skipped with a warning.
 #[test]

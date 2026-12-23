@@ -252,5 +252,5 @@ If the vault will not start, see [Troubleshooting](../TROUBLESHOOTING.md#8-agari
   After they sync, one device renames its newer pages `Title (2)` ([sync.md](sync.md#how-sync-runs)).
   Import on one device, then sync.
 - **Front-matter lines Agaric cannot read are skipped, with a warning;** the page and the rest of its front matter still import.
-  Text between two `---` lines at the top of a file that names no key is not front matter: it imports as the page's text.
+  Text between two `---` lines at the top of a file or a paste that names no key is not front matter: it is read as text.
 - **Export does not include device-local state** (drafts, recent pages, sidebar width, keyboard customisations).

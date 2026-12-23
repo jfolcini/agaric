@@ -13,7 +13,7 @@ use agaric_core::text_utils::strip_yaml_quotes;
 /// leading `# Heading` line (Agaric's older export shape). In the latter case
 /// the heading line is left in the returned body. An unterminated fence is
 /// treated as plain content (returns the input unchanged, no properties), and
-/// so is a fence at the top whose text names no key.
+/// so is one whose text names no key.
 pub(super) fn strip_frontmatter<'a>(
     normalized: &'a str,
     frontmatter: &mut Vec<(String, String)>,
@@ -29,27 +29,19 @@ pub(super) fn strip_frontmatter<'a>(
                        list_items: &mut std::collections::HashMap<String, Vec<String>>,
                        warnings: &mut Vec<String>|
      -> Option<usize> {
-        let (yaml, consumed) = front_matter_fence(slice)?;
+        let (yaml, consumed) = foreign_front_matter_fence(slice)?;
         frontmatter.extend(parse_frontmatter(yaml, list_items, warnings));
         Some(consumed)
     };
 
     // Case 1: fence at the very top of the file.
     if normalized.starts_with("---") {
-        let Some((yaml, consumed)) = front_matter_fence(normalized) else {
-            return Cow::Borrowed(normalized);
-        };
-        let mut scratch_list_items = std::collections::HashMap::new();
-        let mut scratch_warn = Vec::new();
-        let scan = scan_frontmatter(yaml, &mut scratch_list_items, &mut scratch_warn, true);
-        // Two rules around text that names no key: the page's own text.
-        if !scan.named_a_key && scan.unread.is_some() {
-            return Cow::Borrowed(normalized);
+        if let Some(after_fence) = parse_fence(normalized, frontmatter, list_items, warnings)
+            .and_then(|consumed| normalized.get(consumed..))
+        {
+            return Cow::Owned(after_fence.to_string());
         }
-        frontmatter.extend(scan.pairs);
-        list_items.extend(scratch_list_items);
-        warnings.extend(scratch_warn);
-        return Cow::Owned(normalized.get(consumed..).unwrap_or("").to_string());
+        return Cow::Borrowed(normalized);
     }
 
     // Case 2: a single leading `# Heading` line, then (optionally blank
@@ -112,6 +104,16 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
     // follows starts clean.
     let rest = after_close.split_once('\n').map_or("", |(_, rest)| rest);
     Some((yaml, slice.len() - rest.len()))
+}
+
+/// [`front_matter_fence`] for text from outside Agaric, where two rules around
+/// the page's own text look like one: `None` too when a line of the fence is
+/// unread and none names a key.
+pub fn foreign_front_matter_fence(slice: &str) -> Option<(&str, usize)> {
+    let (yaml, len) = front_matter_fence(slice)?;
+    let (mut list_items, mut warnings) = (std::collections::HashMap::new(), Vec::new());
+    let scan = scan_frontmatter(yaml, &mut list_items, &mut warnings, true);
+    (scan.named_a_key || scan.unread.is_none()).then_some((yaml, len))
 }
 
 /// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
