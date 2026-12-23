@@ -414,7 +414,7 @@ describe('PageBrowser', () => {
       useResolveStore.getState().set('01TAGURGENT', 'urgent', false)
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_tags_by_prefix')
+        if (cmd === 'list_all_tags_in_space')
           return Promise.resolve([
             { tag_id: '01TAGURGENT', name: 'urgent', usage_count: 1, updated_at: null },
           ])
@@ -501,7 +501,7 @@ describe('PageBrowser', () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_tags_by_prefix')
+        if (cmd === 'list_all_tags_in_space')
           return Promise.resolve([
             { tag_id: '01UNKNOWNTAG', name: 'mystery', usage_count: 1, updated_at: null },
           ])
@@ -776,7 +776,7 @@ describe('PageBrowser', () => {
       useResolveStore.getState().set('01TAGURGENT', 'urgent', false)
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_tags_by_prefix')
+        if (cmd === 'list_all_tags_in_space')
           return Promise.resolve([
             { tag_id: '01TAGURGENT', name: 'urgent', usage_count: 1, updated_at: null },
           ])

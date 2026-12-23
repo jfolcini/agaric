@@ -1,8 +1,8 @@
 /**
  * Whether a toolbar is pinned to the bottom of the screen: an editing toolbar
  * on touch (`ToolbarFrame`), a selection's on a phone (`BatchActionToolbar`).
- * The phone's bottom bar gives way while one is, since both claim that edge. A count, because a toolbar can mount
- * before the one it replaces unmounts.
+ * The phone's bottom bar gives way while one is, since both claim that edge.
+ * A count, because a toolbar can mount before the one it replaces unmounts.
  */
 
 import { useEffect, useSyncExternalStore } from 'react'

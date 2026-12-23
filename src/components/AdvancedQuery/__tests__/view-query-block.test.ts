@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { viewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
+import { viewQueryBlock, type ViewQueryBlock } from '@/components/AdvancedQuery/view-query-block'
 import { needsBlockPath } from '@/editor/extensions/html-paste'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
@@ -21,6 +21,13 @@ const view = (spec: Partial<SavedQuerySpec>): SavedQuerySpec => ({
   aggregates: [],
   ...spec,
 })
+
+/** The block of a view that fits in one. */
+function blockOf(payload: unknown): ViewQueryBlock {
+  const block = viewQueryBlock(payload)
+  if (typeof block === 'string') throw new Error(block)
+  return block
+}
 
 /** What a `v2:` line holds. */
 const coded = (line: string | undefined) =>
@@ -47,19 +54,19 @@ const property = (value: string): FilterExpr =>
 
 describe('viewQueryBlock', () => {
   it('writes conditions the search syntax can say as readable text, words first', () => {
-    expect(viewQueryBlock(view({}))).toEqual({ line: '{{query state:TODO}}', leftOut: [] })
-    expect(viewQueryBlock(view({ fulltext: 'budget' }))).toEqual({
+    expect(blockOf(view({}))).toEqual({ line: '{{query state:TODO}}', leftOut: [] })
+    expect(blockOf(view({ fulltext: 'budget' }))).toEqual({
       line: '{{query budget state:TODO}}',
       leftOut: [],
     })
-    expect(viewQueryBlock(view({ filter: all(), fulltext: '"annual budget"' }))?.line).toBe(
+    expect(blockOf(view({ filter: all(), fulltext: '"annual budget"' })).line).toBe(
       '{{query "annual budget"}}',
     )
   })
 
   it('keeps the date the view has', () => {
     const filter = all(leaf({ type: 'DueDate', predicate: { type: 'On', date: '2026-01-05' } }))
-    expect(viewQueryBlock(view({ filter }))?.line).toBe('{{query due:2026-01-05}}')
+    expect(blockOf(view({ filter })).line).toBe('{{query due:2026-01-05}}')
   })
 
   it.each<[string, FilterExpr]>([
@@ -86,10 +93,10 @@ describe('viewQueryBlock', () => {
     ],
     ['no condition at all', all()],
   ])('writes %s in the coded form', (_name, filter) => {
-    const block = viewQueryBlock(view({ filter }))
-    expect(block?.line).toMatch(/^\{\{query v2:[\w-]+\}\}$/)
-    expect(coded(block?.line)).toEqual({ filter, table: false })
-    expect(block?.leftOut).toEqual([])
+    const block = blockOf(view({ filter }))
+    expect(block.line).toMatch(/^\{\{query v2:[\w-]+\}\}$/)
+    expect(coded(block.line)).toEqual({ filter, table: false })
+    expect(block.leftOut).toEqual([])
   })
 
   it('names the order, groups, summaries and board it leaves out, and keeps the filter', () => {
@@ -97,20 +104,20 @@ describe('viewQueryBlock', () => {
     const group_by: SavedQuerySpec['group_by'] = { key: { type: 'State' } }
     const aggregates: SavedQuerySpec['aggregates'] = [{ op: 'count', target: null }]
     const everything = { sort, group_by, aggregates, view: 'board' } as const
-    const named = (part: Partial<SavedQuerySpec>) => viewQueryBlock(view(part))
-    expect(named({ sort })?.leftOut).toEqual(['order'])
-    expect(named({ group_by })?.leftOut).toEqual(['groups'])
-    expect(named({ aggregates })?.leftOut).toEqual(['summaries'])
+    const named = (part: Partial<SavedQuerySpec>) => blockOf(view(part))
+    expect(named({ sort }).leftOut).toEqual(['order'])
+    expect(named({ group_by }).leftOut).toEqual(['groups'])
+    expect(named({ aggregates }).leftOut).toEqual(['summaries'])
     expect(named(everything)).toEqual({
       line: '{{query state:TODO}}',
       leftOut: ['order', 'groups', 'summaries', 'board'],
     })
-    expect(named({ ...everything, filter: NOT_TODO })?.leftOut).toHaveLength(4)
+    expect(named({ ...everything, filter: NOT_TODO }).leftOut).toHaveLength(4)
   })
 
   it('has no line for words beside conditions only the coded form holds', () => {
-    expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: 'budget' }))).toBeNull()
-    expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: '  ' }))).not.toBeNull()
+    expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: 'budget' }))).toBe('copyUnfit')
+    expect(blockOf(view({ filter: NOT_TODO, fulltext: '  ' })).line).toContain('v2:')
   })
 
   it.each([
@@ -124,44 +131,44 @@ describe('viewQueryBlock', () => {
     '^^x^^',
     '<https://a.b>',
   ])('keeps the words %s through a paste', (fulltext) => {
-    const block = viewQueryBlock(view({ filter: all(), fulltext }))
-    expect(pastedQuery(block?.line)).toBe(fulltext)
+    const block = blockOf(view({ filter: all(), fulltext }))
+    expect(pastedQuery(block.line)).toBe(fulltext)
   })
 
   it('writes a tag as its chip', () => {
     const tag = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
-    expect(viewQueryBlock(view({ filter: all(leaf({ type: 'Tag', tag })) }))?.line).toBe(
+    expect(blockOf(view({ filter: all(leaf({ type: 'Tag', tag })) })).line).toBe(
       `{{query #[${tag}]}}`,
     )
   })
 
   it('keeps a value that holds Markdown through a paste, as readable text', () => {
-    const block = viewQueryBlock(view({ filter: property('__init__.py') }))
-    expect(block?.line).toBe(String.raw`{{query prop:fn=\_\_init\_\_.py}}`)
-    expect(pastedQuery(block?.line)).toBe('prop:fn=__init__.py')
+    const block = blockOf(view({ filter: property('__init__.py') }))
+    expect(block.line).toBe(String.raw`{{query prop:fn=\_\_init\_\_.py}}`)
+    expect(pastedQuery(block.line)).toBe('prop:fn=__init__.py')
   })
 
   it('writes a value naming a page, which a paste makes a link, in the coded form, and has no line for such words', () => {
     const filter = property('[[Quick]]')
-    expect(coded(viewQueryBlock(view({ filter }))?.line)).toEqual({ filter, table: false })
-    expect(viewQueryBlock(view({ filter: all(), fulltext: '[[Quick]]' }))).toBeNull()
+    expect(coded(blockOf(view({ filter })).line)).toEqual({ filter, table: false })
+    expect(viewQueryBlock(view({ filter: all(), fulltext: '[[Quick]]' }))).toBe('copyUnfitWords')
   })
 
   it('has no line for search words that read as a filter', () => {
-    expect(viewQueryBlock(view({ filter: all(), fulltext: 'state:TODO' }))).toBeNull()
+    expect(viewQueryBlock(view({ filter: all(), fulltext: 'state:TODO' }))).toBe('copyUnfitWords')
   })
 
   it('reads a view from before boards, and one with nothing but its filter', () => {
     const { view: _none, ...before } = view({ group_by: { key: { type: 'State' } } })
-    expect(viewQueryBlock(before)?.leftOut).toEqual(['groups'])
-    expect(viewQueryBlock({ filter: all(leaf(TODO)) })).toEqual({
+    expect(blockOf(before).leftOut).toEqual(['groups'])
+    expect(blockOf({ filter: all(leaf(TODO)) })).toEqual({
       line: '{{query state:TODO}}',
       leftOut: [],
     })
   })
 
   it('throws on a view that cannot be read, as opening it does', () => {
-    expect(() => viewQueryBlock({ sort: [] })).toThrow('missing a valid filter')
-    expect(() => viewQueryBlock(null)).toThrow('missing a valid filter')
+    expect(() => blockOf({ sort: [] })).toThrow('missing a valid filter')
+    expect(() => blockOf(null)).toThrow('missing a valid filter')
   })
 })

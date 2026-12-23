@@ -33,6 +33,9 @@
 //!   `value_date` under a key with no definition, and refs it kept in
 //!   `value_ref` under a key not declared a ref, which every other device
 //!   holds as text. Each moves to `value_text`.
+//! * [`sibling_order`](crate::repair::sibling_order) — siblings an import
+//!   ranked over the gap a purge had left, so that SQL orders them apart from
+//!   the engine. SQL takes the engine's ranks.
 //!
 //! # Every change is an op
 //!
@@ -46,7 +49,8 @@
 //! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
 //! [`attachments`](crate::repair::attachments) are the exceptions: their rows
 //! already have their ops, so they write none and bring the engine up to the
-//! rows. [`as_text`](crate::repair::as_text) brings rows up
+//! rows. [`as_text`](crate::repair::as_text) and
+//! [`sibling_order`](crate::repair::sibling_order) bring rows up
 //! to the engine, as a reprojection would. No new op can put back a lost node, and a second `AddAttachment` would
 //! restamp its row and double what History and undo read. SQL takes only the
 //! dense positions the block seed reprojects.
@@ -66,9 +70,10 @@
 //! `todo_state`, so each selection query returns nothing the second time, and each is an
 //! indexed probe over a population that is small by construction. Nor does the
 //! attachment backfill: a row whose entry the doc holds is not a candidate. The app's `repair` module owns the transaction
-//! boundary and the never-boot-fatal contract, and the marker that runs
-//! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) once (see
-//! its driver for why).
+//! boundary and the never-boot-fatal contract, and the markers that run
+//! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
+//! [`sibling_order`](crate::repair::sibling_order) once (see their drivers for
+//! why).
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
@@ -89,6 +94,7 @@ pub mod journal_duplicates;
 pub mod orphans;
 pub mod page_aliases;
 pub mod property_definitions;
+pub mod sibling_order;
 
 /// Title of the per-space page that re-homed content lands under. Looked up
 /// by title within the space on every run, so one page per space accumulates

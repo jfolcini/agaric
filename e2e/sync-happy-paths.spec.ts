@@ -273,6 +273,70 @@ test('a press on a device already syncing says so, and not that it failed @sync'
   await expect(toasts.getByText('Sync with Paired Device failed', { exact: true })).toHaveCount(0)
 })
 
+// The daemon has no address for the peer, or its dial got no answer: the press is
+// told so by name, and the status waits for the peer.
+test('a press on a device that is not on this network says so by name, and stops waiting (#7629) @sync', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await waitForBoot(page)
+  await pairOnePeer(page)
+  const [peer] = await ipc<Array<{ peer_id: string }>>(page, 'list_peer_refs', undefined)
+  const peerId = peer?.peer_id
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Sync & devices')
+  await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
+    'Paired Device',
+  )
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  const button = syncButton(page)
+  const toasts = page.locator('[data-sonner-toast]')
+  const notFound = toasts.getByText('Paired Device was not found on this network', { exact: true })
+
+  await keepSyncChannels(page)
+  await button.click()
+  await expect.poll(() => syncChannelCount(page)).toBe(1)
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  const update = { kind: 'sync', remote_device_id: peerId, ops_sent: 0, ops_received: 0 }
+  await streamSyncProgress(page, { ...update, state: 'not_found' })
+  await page.clock.runFor(100)
+  await expect(notFound).toBeVisible()
+  await expect(button).toHaveAttribute('aria-disabled', 'false')
+  await expect(page.getByTestId('sync-panel-waiting')).toHaveText('Waiting for Paired Device')
+  // The toast has gone before the next press, which must raise its own.
+  await page.clock.runFor(10_000)
+  await expect(toasts).toHaveCount(0)
+
+  await button.click()
+  await expect.poll(() => syncChannelCount(page)).toBe(2)
+  await emitMockEvent(page, 'sync:error', {
+    type: 'error',
+    remote_device_id: peerId,
+    message: 'Waiting for the peer',
+    code: 'peer_away',
+  })
+  await streamSyncProgress(page, { ...update, state: 'not_found' })
+  await page.clock.runFor(100)
+  await expect(notFound).toBeVisible()
+  await expect(button).toHaveAttribute('aria-disabled', 'false')
+  await page.clock.runFor(10_000)
+  await expect(toasts).toHaveCount(0)
+
+  // The device's own row in Settings says the same.
+  await page
+    .getByTestId('settings-panel-sync')
+    .getByRole('button', { name: /^Sync now/ })
+    .click()
+  await expect.poll(() => syncChannelCount(page)).toBe(3)
+  await streamSyncProgress(page, { ...update, state: 'not_found' })
+  await page.clock.runFor(100)
+  await expect(notFound).toBeVisible()
+
+  // Past the press's own timeout, nothing has called it a failure.
+  await page.clock.fastForward('01:00')
+  await expect(toasts.getByText('Sync with Paired Device failed', { exact: true })).toHaveCount(0)
+})
+
 // On a phone the Sync button sits in the closed drawer, so the button
 // that opens the drawer carries its status dot once a device is paired.
 test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mobile', () => {

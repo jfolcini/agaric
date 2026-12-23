@@ -55,6 +55,13 @@ export function useDropHold(act: () => void): RefCallback<HTMLElement> {
   }, [])
 }
 
+const DROP_END_EVENT = 'drop-end'
+
+/** Runs `act` once when the drag under way is over, by a drop or without one. */
+export function onceDragEnds(act: () => void): void {
+  document.addEventListener(DROP_END_EVENT, act, { once: true })
+}
+
 /** Keeps `useDropHold`'s element under the pointer acting; the returned function follows it. */
 function useHeld(): (point: Point | null) => void {
   const held = useRef<{ el: Element; timer: number } | null>(null)
@@ -94,6 +101,8 @@ export function useDropDay(lifted: boolean, from: string | null): () => string |
   useEffect(() => {
     if (!lifted) return
     const onPointer = (e: PointerEvent) => {
+      // Not a second finger.
+      if (!e.isPrimary) return
       pointer.current = { x: e.clientX, y: e.clientY }
       look()
       hold(pointer.current)
@@ -108,6 +117,7 @@ export function useDropDay(lifted: boolean, from: string | null): () => string |
       hold(null)
       outlined.current?.removeAttribute('data-drop-over')
       outlined.current = null
+      document.dispatchEvent(new Event(DROP_END_EVENT))
     }
   }, [lifted, look, hold])
 

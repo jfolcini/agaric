@@ -28,6 +28,7 @@
 //! closed here: the file phase runs inside a session that continues with
 //! framed messages on the same stream.
 
+use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -63,6 +64,43 @@ use agaric_core::error::AppError;
 pub struct MissingAttachment {
     pub id: String,
     pub fs_path: String,
+}
+
+/// One peer's offers that this device refused for their size or hash, since
+/// the app started.
+///
+/// A refused file is asked for, sent in full and thrown away, so the next
+/// request to this peer leaves it out for as long as the attachment's row is
+/// the one the offer was refused against. The file is not given up on: another
+/// peer has its own record and is still asked, a row whose size or hash changes
+/// is asked for again, and the record is memory only, so a restart asks every
+/// peer again.
+#[derive(Debug, Default)]
+pub struct RefusedOffers(std::sync::Mutex<HashMap<String, (i64, Option<String>)>>);
+
+impl RefusedOffers {
+    fn rows(&self) -> std::sync::MutexGuard<'_, HashMap<String, (i64, Option<String>)>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn remember(&self, attachment_id: &str, row: &AttachmentReceiveMeta) {
+        self.rows().insert(
+            attachment_id.to_owned(),
+            (row.size_bytes, row.content_hash.clone()),
+        );
+    }
+
+    /// Was this peer's offer of `attachment_id` refused against the row the
+    /// attachment has now?
+    async fn holds(&self, pool: &SqlitePool, attachment_id: &str) -> Result<bool, AppError> {
+        let Some(refused_against) = self.rows().get(attachment_id).cloned() else {
+            return Ok(false);
+        };
+        let row = get_attachment_receive_meta(pool, attachment_id).await?;
+        Ok(row.is_some_and(|row| (row.size_bytes, row.content_hash) == refused_against))
+    }
 }
 
 /// Counters returned after a file transfer phase.
@@ -1678,8 +1716,8 @@ async fn recv_message_polling_cancel(
 }
 
 /// Steps 1-2 of the receive phase: compute the locally missing attachments and
-/// ask the peer for them. Returns the `(files_total, bytes_total)` denominators
-/// for the loop's progress ticks.
+/// ask the peer for them, leaving out the ones `refused` holds. Returns the
+/// `(files_total, bytes_total)` denominators for the loop's progress ticks.
 ///
 /// The tally comes from the local DB rows for the attachments we're about to
 /// request. The peer's `FileOffer` `size_bytes` is authoritative on the wire
@@ -1690,10 +1728,15 @@ async fn send_file_request(
     send: &mut SendStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     progress: Option<&FileTransferProgress<'_>>,
 ) -> Result<(u64, u64), AppError> {
-    let missing = find_missing_attachments(pool, app_data_dir).await?;
-    let ids: Vec<String> = missing.iter().map(|m| m.id.clone()).collect();
+    let mut ids = Vec::new();
+    for missing in find_missing_attachments(pool, app_data_dir).await? {
+        if !refused.holds(pool, &missing.id).await? {
+            ids.push(missing.id);
+        }
+    }
 
     if ids.is_empty() {
         tracing::debug!("no missing attachment files, sending empty FileRequest");
@@ -1821,10 +1864,9 @@ fn offer_is_of_other_bytes(
 /// *next* sync cycle re-derives missing attachments from the DB, so nothing is
 /// lost by ACKing a file we deliberately discarded.
 ///
-/// What having no declined variant costs: a file refused for its size or hash
-/// is asked for, sent in full and discarded again on every sync with that
-/// peer, for as long as the peer's copy stays wrong. Ending the file phase
-/// instead would read nothing, but cost the files after this one every session.
+/// A file refused for its size or hash was still sent in full to be discarded
+/// here, so the caller records it in [`RefusedOffers`] and the next request to
+/// this peer leaves it out.
 async fn skip_offer(
     send: &mut SendStream,
     recv: &mut RecvStream,
@@ -1956,11 +1998,15 @@ type OfferedFile = (String, u64, String, Option<String>);
 ///
 /// `progress` carries the phase's fixed denominators alongside the sink, since
 /// they are read only where a tick is emitted.
+// One over the lint's seven: the offer and the progress are each bundled
+// already, and the rest are the two stream halves and this device's own state.
+#[allow(clippy::too_many_arguments)]
 async fn receive_offered_file(
     send: &mut SendStream,
     recv: &mut RecvStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     offer: OfferedFile,
     stats: &mut FileTransferStats,
     progress: Option<(&FileTransferProgress<'_>, u64, u64)>,
@@ -1970,6 +2016,7 @@ async fn receive_offered_file(
     if let Some(meta) = &meta
         && offer_is_of_other_bytes(&attachment_id, &blake3_hash, meta)
     {
+        refused.remember(&attachment_id, meta);
         return skip_offer(send, recv, attachment_id, size_bytes).await;
     }
     // `content_hash` falls back to `blake3_hash` so an old peer's offer (no
@@ -1992,6 +2039,7 @@ async fn receive_offered_file(
     };
 
     let Some(expected_size_u64) = cross_check_offer_size(&attachment_id, size_bytes, &meta) else {
+        refused.remember(&attachment_id, &meta);
         return skip_offer(send, recv, attachment_id, size_bytes).await;
     };
 
@@ -2041,6 +2089,11 @@ async fn receive_offered_file(
             error = %e,
             "attachment commit failed; temp unlinked, skipping this file"
         );
+        // Bytes that fail the offered hash are the peer's copy; any other
+        // error is this device's own disk, and the next sync tries again.
+        if matches!(e, AppError::InvalidOperation(_)) {
+            refused.remember(&attachment_id, &meta);
+        }
         return send_sync_message(send, &SyncMessage::FileReceived { attachment_id }).await;
     }
 
@@ -2072,7 +2125,8 @@ async fn receive_offered_file(
 /// Request and receive files from the remote peer.
 ///
 /// 1. Compute which attachment files are missing locally.
-/// 2. Send `FileRequest` with the missing attachment IDs.
+/// 2. Send `FileRequest` with the missing attachment IDs, less the ones
+///    `refused` holds: this peer's offers of them were refused already.
 /// 3. Receive `FileOffer` + binary data for each, verify, and write to disk.
 /// 4. Until `FileTransferComplete` is received.
 ///
@@ -2089,20 +2143,22 @@ pub async fn request_and_receive_files(
     recv: &mut RecvStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     cancel: &AtomicBool,
     progress: Option<&FileTransferProgress<'_>>,
 ) -> Result<FileTransferStats, AppError> {
     let mut stats = FileTransferStats::default();
 
-    let (files_total, bytes_total) = send_file_request(send, pool, app_data_dir, progress).await?;
+    let (files_total, bytes_total) =
+        send_file_request(send, pool, app_data_dir, refused, progress).await?;
 
     // Receive files until FileTransferComplete
     //
     // A `FileReceived` ACK means "move on to the next file", not "stored":
     // an offer this device refuses (size or hash disagreeing with the DB row,
-    // bytes failing the offered hash) is ACKed too, and stays missing for the
-    // next sync cycle to ask again. Stats counters reflect actual receiver
-    // outcomes, never ACKs.
+    // bytes failing the offered hash) is ACKed too, and stays missing; `refused`
+    // keeps it out of the next request to this peer. Stats counters reflect
+    // actual receiver outcomes, never ACKs.
     loop {
         // Check cancel before reading the next FileOffer. Granularity
         // is per-file (not per-buffer) because the inner copy loop
@@ -2148,6 +2204,7 @@ pub async fn request_and_receive_files(
                     recv,
                     pool,
                     app_data_dir,
+                    refused,
                     (attachment_id, size_bytes, blake3_hash, content_hash),
                     &mut stats,
                     progress.map(|p| (p, files_total, bytes_total)),
@@ -2225,11 +2282,13 @@ pub async fn run_file_transfer_initiator(
     recv: &mut RecvStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     cancel: &AtomicBool,
     progress: Option<&FileTransferProgress<'_>>,
 ) -> Result<FileTransferStats, AppError> {
     let result =
-        exchange_files_as_initiator(send, recv, pool, app_data_dir, cancel, progress).await;
+        exchange_files_as_initiator(send, recv, pool, app_data_dir, refused, cancel, progress)
+            .await;
     if let (Err(_), Some(p)) = (&result, progress) {
         p.emit("failed", 0, 0, 0, 0);
     }
@@ -2241,6 +2300,7 @@ async fn exchange_files_as_initiator(
     recv: &mut RecvStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     cancel: &AtomicBool,
     progress: Option<&FileTransferProgress<'_>>,
 ) -> Result<FileTransferStats, AppError> {
@@ -2248,7 +2308,8 @@ async fn exchange_files_as_initiator(
 
     // Request our missing files from responder
     let recv_stats =
-        request_and_receive_files(send, recv, pool, app_data_dir, cancel, progress).await?;
+        request_and_receive_files(send, recv, pool, app_data_dir, refused, cancel, progress)
+            .await?;
     stats.files_received += recv_stats.files_received;
     stats.bytes_received += recv_stats.bytes_received;
     stats.skipped_not_found += recv_stats.skipped_not_found;
@@ -2300,6 +2361,7 @@ pub async fn run_file_transfer_responder(
     recv: &mut RecvStream,
     pool: &SqlitePool,
     app_data_dir: &Path,
+    refused: &RefusedOffers,
     cancel: &AtomicBool,
     progress: Option<&FileTransferProgress<'_>>,
 ) -> Result<FileTransferStats, AppError> {
@@ -2326,7 +2388,8 @@ pub async fn run_file_transfer_responder(
 
     // Request our missing files from initiator
     let recv_stats =
-        request_and_receive_files(send, recv, pool, app_data_dir, cancel, progress).await?;
+        request_and_receive_files(send, recv, pool, app_data_dir, refused, cancel, progress)
+            .await?;
     stats.files_received += recv_stats.files_received;
     stats.bytes_received += recv_stats.bytes_received;
     stats.skipped_not_found += recv_stats.skipped_not_found;

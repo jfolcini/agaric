@@ -750,13 +750,16 @@ async fn offer_snapshot_catchup(
 async fn run_file_transfer_phase(
     ctx: &ResponderCtx<'_>,
     session: &mut InboundSession,
-    materializer: &dyn ApplyHost,
+    materializer: &Arc<dyn ApplyHost>,
+    scheduler: &SyncScheduler,
     cancel: &AtomicBool,
 ) -> bool {
     // The attachment root comes from the app-side host, with the
     // DB-path derivation only as a fallback — so files received here land
     // in the same tree the app's attachment GC reconciles.
-    let Ok(app_data_dir) = crate::sync_files::attachment_root(materializer, ctx.pool).await else {
+    let Ok(app_data_dir) =
+        crate::sync_files::attachment_root(materializer.as_ref(), ctx.pool).await
+    else {
         tracing::warn!("could not determine app_data_dir, skipping file transfer");
         return false;
     };
@@ -768,6 +771,7 @@ async fn run_file_transfer_phase(
         &mut session.recv,
         ctx.pool,
         &app_data_dir,
+        &scheduler.refused_offers(&super::peer_lock_key(ctx.endpoint_id)),
         cancel,
         None,
     )
@@ -1366,7 +1370,7 @@ async fn handle_incoming_sync_inner(
     }
 
     if orch.is_succeeded()
-        && run_file_transfer_phase(&ctx, &mut session, materializer.as_ref(), &cancel).await
+        && run_file_transfer_phase(&ctx, &mut session, &materializer, &scheduler, &cancel).await
     {
         spoke_last = false;
     }

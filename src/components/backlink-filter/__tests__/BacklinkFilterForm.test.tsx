@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
       ...propertyHandlers({ note: 'text', effort: 'number', starts: 'date', owner: 'ref' }),
-      list_tags_by_prefix: () => [
+      list_all_tags_in_space: () => [
         { tag_id: 'TAG_1', name: 'work', usage_count: 1, updated_at: '' },
       ],
     }),

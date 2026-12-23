@@ -35,14 +35,14 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
 }
 
 /**
- * A `list_tags_by_prefix` row. The stubs here used to omit `updated_at`,
+ * A `list_all_tags_in_space` row. The stubs here used to omit `updated_at`,
  * which `TagCacheRow` always carries.
  */
 function tagRow(
   tagId: string,
   name: string,
   usageCount: number,
-): CommandReturns['list_tags_by_prefix'][number] {
+): CommandReturns['list_all_tags_in_space'][number] {
   return { tag_id: tagId, name, usage_count: usageCount, updated_at: '2026-01-01T00:00:00Z' }
 }
 
@@ -244,6 +244,7 @@ describe('AgendaFilterBuilder', () => {
   // 10. Tag dimension shows the shared tag search
   // -----------------------------------------------------------------------
   it('selecting Tag dimension shows the tag search', async () => {
+    stubInvoke({ list_all_tags_in_space: () => [] })
     const user = userEvent.setup()
     renderBuilder()
 
@@ -255,12 +256,11 @@ describe('AgendaFilterBuilder', () => {
 
   it('adds a tag filter via search and selection', async () => {
     stubInvoke({
-      list_tags_by_prefix: (args) => {
-        const prefix = ((args['prefix'] as string) ?? '').toLowerCase()
-        return [tagRow('TAG_1', 'work', 5), tagRow('TAG_2', 'workout', 2)].filter((tag) =>
-          tag.name.toLowerCase().startsWith(prefix),
-        )
-      },
+      list_all_tags_in_space: () => [
+        tagRow('TAG_1', 'work', 5),
+        tagRow('TAG_2', 'workout', 2),
+        tagRow('TAG_3', 'home', 1),
+      ],
     })
 
     const user = userEvent.setup()
@@ -270,14 +270,8 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
 
+    await screen.findByRole('option', { name: 'home' })
     await user.type(screen.getByRole('combobox'), 'wor')
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'list_tags_by_prefix',
-        expect.objectContaining({ prefix: 'wor' }),
-      )
-    })
 
     const options = screen.getAllByRole('option')
     expect(options).toHaveLength(2)
@@ -792,9 +786,9 @@ describe('AgendaFilterBuilder', () => {
   // Error paths
   // -----------------------------------------------------------------------
 
-  it('tag search gracefully handles list_tags_by_prefix failure', async () => {
+  it('tag search gracefully handles list_all_tags_in_space failure', async () => {
     stubInvoke({
-      list_tags_by_prefix: () => Promise.reject(new Error('backend unavailable')),
+      list_all_tags_in_space: () => Promise.reject(new Error('backend unavailable')),
     })
 
     const user = userEvent.setup()
@@ -802,17 +796,6 @@ describe('AgendaFilterBuilder', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add filter' }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
-
-    const combobox = screen.getByRole('combobox')
-    await user.type(combobox, 'wor')
-
-    // Wait for the rejected promise to settle
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'list_tags_by_prefix',
-        expect.objectContaining({ prefix: 'wor' }),
-      )
-    })
 
     // No results on error: the empty state, and nothing to apply.
     expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()

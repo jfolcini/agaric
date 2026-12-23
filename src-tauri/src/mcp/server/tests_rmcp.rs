@@ -187,6 +187,9 @@ async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call() {
 /// `disconnect_all` firing and the task ending, proving the timeout
 /// arm of the `select!` was taken (and not the immediate-cancel arm
 /// or an early EOF).
+///
+/// The call itself goes on: rmcp runs each handler in a task of its own, so
+/// what the tool did still reaches the activity feed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
     // Longer than the 2 s grace period so the timeout fires.
@@ -195,7 +198,12 @@ async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
     };
     let (pool, agent, _dir) =
         test_support::vault_with_agent("grace", McpAgentMode::ReadOnly, None).await;
-    let server = test_support::server(slow(), slow(), pool);
+    let ring = Arc::new(std::sync::Mutex::new(ActivityRing::new()));
+    let mut server = test_support::server(slow(), slow(), pool);
+    Arc::get_mut(&mut server).unwrap().activity_ctx = Some(ActivityContext::new(
+        ring.clone(),
+        Arc::new(RecordingEmitter::new()),
+    ));
     let lifecycle = McpLifecycle::new();
 
     let (server_io, mut client_io) = tokio::io::duplex(4096);
@@ -250,6 +258,16 @@ async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
         "server task exited too quickly ({elapsed:?}); the grace-period \
          timeout arm must elapse before the stream is dropped",
     );
+
+    assert_eq!(ring.lock().unwrap().entries().len(), 0, "still running");
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while ring.lock().unwrap().entries().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the call outlives its connection and reaches the feed");
+    assert_eq!(ring.lock().unwrap().entries()[0].tool_name, "slow");
 }
 
 // ──────────────────────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ Edits from different devices merge automatically, so there is no conflict dialog
 - **Sync now** with the sidebar's Sync button.
   A press syncs at once, even with a device that is waiting to be retried after a failure.
   If the other device is already syncing with this one, the press says *Already syncing with Pixel 8* instead of waiting.
+  If the other device is off, asleep or on another network, the press, here or on the device's row in Settings, says after about ten seconds that *Pixel 8 was not found on this network*; the two sync by themselves once it is back.
 - **Cancel a running sync** with *Cancel sync* on the device's row while it syncs.
   It stops every sync running on this device, not only that row's, and is not reported as a failure; changes already being applied finish first.
 - **Rename, sync, set an address for, or unpair** each paired device from its row; see [Per-peer settings](#per-peer-settings).
@@ -74,7 +75,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Background sync is quiet**.
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
-  *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead.
+  *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead, except that a toast names a device that was not found or, on *Sync now*, that is already syncing.
 - **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
   Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
   If the warning stays, restart Agaric.

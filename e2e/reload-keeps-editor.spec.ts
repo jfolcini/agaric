@@ -206,7 +206,7 @@ async function delayPageLoads(page: Page, ms: number): Promise<void> {
     w.__TAURI_INTERNALS__['invoke'] = async (cmd: string, args: unknown, opts?: unknown) => {
       const result = await original(cmd, args, opts)
       if (cmd === 'load_page_subtree') {
-        await new Promise((resolve) => setTimeout(resolve, delay))
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
         const { rootBlockId } = args as { rootBlockId: string }
         settled[rootBlockId] = (settled[rootBlockId] ?? 0) + 1
       }
@@ -226,6 +226,18 @@ function loadsSettled(page: Page, pageId: string): Promise<number> {
 async function pageLoads(page: Page, pageId: string): Promise<number> {
   const calls = await getInvokeCalls(page, 'load_page_subtree')
   return calls.filter((args) => args['rootBlockId'] === pageId).length
+}
+
+/**
+ * Run `steps` with the page's timers held, the commit and draft debounces among them: what it
+ * types is still unsaved when it ends, however slow the machine. `pauseAt` refuses a time already
+ * past, hence the minute.
+ */
+async function beforeAnySave(page: Page, steps: () => Promise<void>): Promise<void> {
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  await steps()
+  await page.clock.resume()
 }
 
 function selectionOf(editor: Locator): Promise<{ from: number; to: number }> {
@@ -334,17 +346,19 @@ test.describe('a reload of the open page keeps its editor and rows (#6533) @edit
     await openPage(page, 'Getting Started')
     const editor = await focusBlockById(page, GS3)
     await installIpcRecorder(page)
-    // Inside the draft autosave's debounce. The idle commit leaves a `key:: value` line to
-    // blur, so the autosave's row is the only save of it.
-    await page.keyboard.press('Control+a')
-    await page.keyboard.type('status:: kept')
+    await beforeAnySave(page, async () => {
+      // The idle commit leaves a `key:: value` line to blur, so the autosave's row is the only
+      // save of it.
+      await page.keyboard.press('Control+a')
+      await page.keyboard.type('status:: kept')
 
-    await emitMockEvent(page, 'blocks:changed', { changed_page_ids: [PAGE_GS] })
-    await expect.poll(() => pageLoads(page, PAGE_GS)).toBe(1)
+      await emitMockEvent(page, 'blocks:changed', { changed_page_ids: [PAGE_GS] })
+      await expect.poll(() => pageLoads(page, PAGE_GS)).toBe(1)
 
-    expect(await getInvokeCalls(page, 'save_draft')).toEqual([])
-    expect(await getInvokeCalls(page, 'flush_draft')).toEqual([])
-    await expect(editor).toBeFocused()
+      expect(await getInvokeCalls(page, 'save_draft')).toEqual([])
+      expect(await getInvokeCalls(page, 'flush_draft')).toEqual([])
+      await expect(editor).toBeFocused()
+    })
     // The recorder does see draft traffic: the autosave's own debounce saves this one.
     await expect
       .poll(() => getInvokeCalls(page, 'save_draft'))
@@ -475,15 +489,16 @@ test.describe('a reload brings the peer’s text into a focused block with nothi
   test('a dirty editor keeps what was typed through the reload', async ({ page }) => {
     const editor = await focusBlockById(page, GS3)
     await delayPageLoads(page, 0)
-    // Inside the commit debounce: the typed key is not saved yet.
-    await page.keyboard.type('!')
-    await ipc(page, 'edit_block', { blockId: GS3, toText: PEER_TEXT })
+    await beforeAnySave(page, async () => {
+      await page.keyboard.type('!')
+      await ipc(page, 'edit_block', { blockId: GS3, toText: PEER_TEXT })
 
-    await emitMockEvent(page, 'sync:complete', syncComplete([PAGE_GS]))
-    await expect.poll(() => loadsSettled(page, PAGE_GS)).toBe(1)
+      await emitMockEvent(page, 'sync:complete', syncComplete([PAGE_GS]))
+      await expect.poll(() => loadsSettled(page, PAGE_GS)).toBe(1)
 
-    await expect(editor).toHaveText(`${GS3_TEXT}!`)
-    await expect(editor).toBeFocused()
+      await expect(editor).toHaveText(`${GS3_TEXT}!`)
+      await expect(editor).toBeFocused()
+    })
   })
 })
 
@@ -579,12 +594,13 @@ test.describe('a dirty editor’s save keeps the peer’s edit a reload brought 
   async function typeThenPeerEdits(page: Page): Promise<Locator> {
     const editor = await focusBlockById(page, GS3)
     await delayPageLoads(page, 0)
-    // Inside the commit debounce: the typed key is not saved yet.
-    await page.keyboard.type('!')
-    await ipc(page, 'edit_block', { blockId: GS3, toText: PEER_TEXT })
-    await emitMockEvent(page, 'sync:complete', syncComplete([PAGE_GS]))
-    await expect.poll(() => loadsSettled(page, PAGE_GS)).toBe(1)
-    await expect(editor).toHaveText(`${GS3_TEXT}!`)
+    await beforeAnySave(page, async () => {
+      await page.keyboard.type('!')
+      await ipc(page, 'edit_block', { blockId: GS3, toText: PEER_TEXT })
+      await emitMockEvent(page, 'sync:complete', syncComplete([PAGE_GS]))
+      await expect.poll(() => loadsSettled(page, PAGE_GS)).toBe(1)
+      await expect(editor).toHaveText(`${GS3_TEXT}!`)
+    })
     return editor
   }
 

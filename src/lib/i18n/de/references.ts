@@ -294,6 +294,7 @@ export const references: Record<string, string> = {
   'search.searchTags': 'Tags suchen...',
   'search.searchPages': 'Seiten suchen...',
   'search.noTagsFound': 'Keine Tags gefunden',
+  'search.moreTags': 'Es gibt weitere Tags. Gib mehr vom Namen ein, um sie zu finden.',
   'search.filterHelper.matchMode': 'Abgleichsmodus',
   'search.filterHelper.include': 'Einschließen',
   'search.filterHelper.exclude': 'Ausschließen',

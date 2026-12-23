@@ -4,7 +4,8 @@
  * change the date of a task whose grip is let go over another day
  * (`useBlockDnD`). The days are `data-drop-date` elements (`useDropDay`).
  *
- * With a mouse only. From the keyboard a date is changed in its chip's editor.
+ * With a mouse, or a finger that holds the row first. From the keyboard a date is
+ * changed in its chip's editor.
  */
 
 import {
@@ -12,8 +13,10 @@ import {
   DndContext,
   DragOverlay,
   type DragStartEvent,
+  type Modifier,
   useSensors,
 } from '@dnd-kit/core'
+import { getEventCoordinates } from '@dnd-kit/utilities'
 import type { ReactElement, ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,7 +27,6 @@ import { moveTasks } from '@/hooks/block-value-write'
 import { useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { dropDayAt, useDropDay } from '@/hooks/useDropDay'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { shownText } from '@/hooks/useUndoShortcuts'
 
@@ -36,6 +38,9 @@ interface Lifted {
   left: number
   top: number
 }
+
+/** Between the card and the window's right edge, in px. */
+const EDGE_GAP = 8
 
 /** The button is still down after Escape: letting it go over the row would count as a click on it. */
 function skipReleaseClick() {
@@ -51,7 +56,6 @@ function skipReleaseClick() {
 
 export function RescheduleDragSourceProvider({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation()
-  const isTouch = useIsTouch()
   const sensors = useSensors(usePointerDragSensor())
   // Kept from the start of the drag: a row that leaves the page meanwhile takes its data along.
   const [lifted, setLifted] = useState<Lifted | null>(null)
@@ -69,19 +73,27 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
     onDragCancel: () => t('dnd.cancelled', { block: nameOf(lifted?.placed) }),
   }
 
+  const insideWindow: Modifier = ({ transform, overlayNodeRect, windowRect }) => {
+    if (!lifted || !overlayNodeRect || !windowRect) return transform
+    const farthest = windowRect.width - EDGE_GAP - overlayNodeRect.width - lifted.left
+    return { ...transform, x: Math.min(transform.x, farthest) }
+  }
+
   return (
-    <RescheduleDragSourceContext.Provider value={!isTouch}>
+    <RescheduleDragSourceContext.Provider value>
       <DndContext
         sensors={sensors}
         autoScroll={false}
         accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
         onDragStart={({ active, activatorEvent }: DragStartEvent) => {
-          const press = activatorEvent as PointerEvent
+          const press = getEventCoordinates(activatorEvent)
+          if (!press) return
           setLifted({
             placed: active.data.current as PlacedTask,
-            from: dropDayAt({ x: press.clientX, y: press.clientY })?.dataset['dropDate'] ?? null,
-            left: press.clientX + 12,
-            top: press.clientY + 8,
+            from: dropDayAt(press)?.dataset['dropDate'] ?? null,
+            left: press.x + 12,
+            // Above a finger, which would hide it.
+            top: press.y + (activatorEvent.type === 'touchstart' ? -64 : 8),
           })
         }}
         onDragEnd={() => {
@@ -98,6 +110,7 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
         {/* No drop animation: it would fly back to the row while the task leaves it. */}
         <DragOverlay
           dropAnimation={null}
+          modifiers={[insideWindow]}
           className="pointer-events-none"
           // At the pointer, not at the start of the row, which is far wider than the card.
           style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}

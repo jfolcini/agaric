@@ -2128,13 +2128,18 @@ describe('a drag to another day (#7616)', () => {
   function dropOver(el: Element | null, { result }: Lifted, id = 'A', over: string | null = null) {
     putUnderPointer(el)
     act(() => {
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1 }))
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { isPrimary: true, clientX: 1, clientY: 1 }),
+      )
       result.current.handleDragEnd(makeDragEndEvent(id, over) as never)
     })
   }
 
-  it('changes the dates of the task that are the day it left, and reorders nothing', () => {
-    const drag = lift('A')
+  it.each([
+    ['a mouse', 'pointerdown'],
+    ['a finger', 'touchstart'],
+  ])('by %s changes the dates that are the day it left, and reorders nothing', (_name, type) => {
+    const drag = lift('A', { type })
     dropOver(day(THU), drag, 'A', 'B')
     expect(moveTasks).toHaveBeenCalledExactlyOnceWith(
       [{ task: blocks[0], fields: ['due_date'] }],

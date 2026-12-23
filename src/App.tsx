@@ -17,10 +17,13 @@ import { reloadMeetingLink } from '@/components/attachments/meeting-link'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
+import { KeyboardShortcuts } from '@/components/common/KeyboardShortcuts'
 import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
 import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
+import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
+import { QuickCaptureDialog } from '@/components/dialogs/QuickCaptureDialog'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
@@ -39,6 +42,7 @@ import { PhoneNavBar } from '@/components/mobile/PhoneNavBar'
 import { SearchSheetTrigger } from '@/components/mobile/SearchSheetTrigger'
 import { BootGate } from '@/components/pages/BootGate'
 import { useHeaderLabel, ViewDispatcher } from '@/components/pages/ViewDispatcher'
+import { InPageFind } from '@/components/query/InPageFind'
 import { useHasImported } from '@/components/settings/useImportRunner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useBottomSheetOpen } from '@/components/ui/sheet'
@@ -97,12 +101,15 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
-// `KeyboardShortcuts` and `WelcomeModal` are top-level overlays mounted
-// outside the view dispatcher; the rest of the lazy-loaded view chunks
-// And the shared `<ViewFallback>` Suspense skeleton live in
-// `./components/ViewDispatcher`.
-const KeyboardShortcuts = lazyWithPreload(() =>
-  import('@/components/common/KeyboardShortcuts').then((m) => ({ default: m.KeyboardShortcuts })),
+// The overlays loaded apart from the app. Until its chunk has run, an overlay has
+// no field, and the keys that follow its shortcut are lost, so the ones a shortcut
+// opens for typing are plain imports. The palette, and the search sheet that shows
+// it, are too large for the boot path: they load once the app is idle.
+const CommandPalette = lazyWithPreload(() =>
+  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+)
+const SearchSheet = lazyWithPreload(() =>
+  import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
 )
 const WelcomeModal = lazy(() =>
   import('@/components/pages/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
@@ -111,22 +118,9 @@ const WelcomeModal = lazy(() =>
 const GestureCoachMark = lazy(() =>
   import('@/components/mobile/GestureCoachMark').then((m) => ({ default: m.GestureCoachMark })),
 )
-// PERF: code-splitting the shell-level dialogs, which `LazyOverlay` mounts on
-// their first opening, keeps `BugReportDialog → bug-report-zip.ts → jszip` (≈96 KB
-// `export-graph` chunk) and the `QuickCaptureDialog` editor surface off
-// the critical path until the user actually triggers each one. Each
-// component is a named export, so the dynamic-import re-export shape is
-// required for `React.lazy`.
+// Keeps `BugReportDialog → bug-report-zip.ts → jszip` off the critical path.
 const BugReportDialog = lazy(() =>
   import('@/components/dialogs/BugReportDialog').then((m) => ({ default: m.BugReportDialog })),
-)
-const QuickCaptureDialog = lazyWithPreload(() =>
-  import('@/components/dialogs/QuickCaptureDialog').then((m) => ({
-    default: m.QuickCaptureDialog,
-  })),
-)
-const NewPageDialog = lazyWithPreload(() =>
-  import('@/components/dialogs/NewPageDialog').then((m) => ({ default: m.NewPageDialog })),
 )
 const ImportQuestions = lazy(() =>
   import('@/components/settings/ImportQuestions').then((m) => ({ default: m.ImportQuestions })),
@@ -134,35 +128,10 @@ const ImportQuestions = lazy(() =>
 const MeetingDialog = lazy(() =>
   import('@/components/attachments/MeetingDialog').then((m) => ({ default: m.MeetingDialog })),
 )
-// The three search overlays (`SearchOverlays` below mounts them): the
-// in-page find toolbar (Ctrl+F), the Cmd/Ctrl+K command palette, and the
-// mobile unified search sheet. The sheet's header trigger
-// (`<SearchSheetTrigger />`) is the touch-only entry point; keyboard users
-// still go through Ctrl+F / Cmd+K / Ctrl+Shift+F.
-const InPageFind = lazyWithPreload(() =>
-  import('@/components/query/InPageFind').then((m) => ({ default: m.InPageFind })),
-)
-const CommandPalette = lazyWithPreload(() =>
-  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette })),
-)
-const SearchSheet = lazyWithPreload(() =>
-  import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
-)
 
-/**
- * Loads the chunks of the overlays a shortcut opens for typing, so the first
- * open renders without suspending: a key pressed before a held-back overlay
- * has the focus goes to whatever had it.
- */
-function preloadTypedOverlays(): void {
-  for (const overlay of [
-    InPageFind,
-    CommandPalette,
-    SearchSheet,
-    NewPageDialog,
-    QuickCaptureDialog,
-    KeyboardShortcuts,
-  ]) {
+/** Loads the palette's chunks, so that its first open renders without suspending. */
+function preloadPalette(): void {
+  for (const overlay of [CommandPalette, SearchSheet]) {
     overlay.preload().catch((err: unknown) => {
       logger.warn('App', 'overlay preload failed', undefined, err)
     })
@@ -308,9 +277,8 @@ function syncStateLine(
 
 /**
  * The App-level search overlays, each mounted once its store's `open` flag is
- * set: all three render nothing while closed, so mounting them at boot fetched
- * and evaluated their chunks on the boot path. They load on the first idle
- * period instead, so the first Cmd+K or sheet tap does not wait on the chunk.
+ * set: the in-page find toolbar (Ctrl+F), the Ctrl+K palette and the phone's
+ * search sheet, which `<SearchSheetTrigger />` opens.
  *
  * Mutual exclusion: when the mobile search sheet shows a segment it mounts that
  * segment's body itself, so the matching App-level overlay hides rather than
@@ -327,8 +295,8 @@ function SearchOverlays(): ReactElement {
   const sheetOpen = useSearchSheetStore((s) => s.open)
   const sheetShowsPalette = useSearchSheetStore((s) => s.open && s.mode === 'all-pages')
   useEffect(() => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadTypedOverlays)
-    else setTimeout(preloadTypedOverlays, 0)
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadPalette)
+    else setTimeout(preloadPalette, 0)
   }, [])
   return (
     <>
@@ -375,9 +343,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
   if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
-      <Suspense fallback={null}>
-        <InPageFind variant={variant} />
-      </Suspense>
+      <InPageFind variant={variant} />
     </FeatureErrorBoundary>
   )
 }
@@ -402,7 +368,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
  */
 function headerContentClass(isJournalView: boolean): string {
   return cn(
-    'flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
+    '@container flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
     // A touch phone's journal has no room between its targets, nor before the first.
     isJournalView && 'max-sm:gap-1 coarse:max-sm:-ml-1 coarse:max-sm:gap-0',
   )
@@ -710,7 +676,8 @@ function App() {
   useScrollRestore(mainContentEl, viewKey)
 
   // ── View change fade ─────────────────────────────────────────────
-  // Started by hand: one page after another changes no element here.
+  // Started by hand: one page after another changes no element here, and a `key`
+  // on the pane would remount the page editor.
   const viewRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const view = viewRef.current
@@ -788,7 +755,8 @@ function App() {
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end peer-not-empty:hidden">
+                    {/* Beside a page's own part find needs this much room, or a line of its own. */}
+                    <div className="flex flex-1 justify-end peer-not-empty:flex-none peer-not-empty:empty:hidden @max-[45rem]:peer-not-empty:order-last @max-[45rem]:peer-not-empty:basis-full">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
@@ -830,13 +798,11 @@ function App() {
             </FeatureErrorBoundary>
             {/*
              * The view header sits outside the scroll container, so it stays
-             * visible while the view scrolls. A touch phone cannot spare that
-             * height: there the slot inside the scroller serves instead, and
-             * the header scrolls away with the content.
+             * visible while the view scrolls. A page's title and a touch phone's
+             * headers scroll away with the content: there the slot inside the
+             * scroller serves instead.
              */}
-            {/* The hairline is the header's own (each is a centred column), so it runs
-                the column's width, not the window's. */}
-            <ViewHeaderOutletSlot className="pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
+            <ViewHeaderOutletSlot />
             <ScrollArea
               viewportRef={setMainContentViewport}
               className="flex-1"
@@ -849,16 +815,7 @@ function App() {
               viewportClassName="p-(--pane-gutter) focus-ring-visible pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
               data-slot="main-content"
             >
-              {/* The negative margins cancel the viewport's padding so the
-                  header spans the pane as it does on desktop. A header holding
-                  the view's search field (`data-sticky-search`) keeps it at the
-                  top; sticky offsets count from inside that padding, hence the
-                  negative `top`. That one row is 44 px high with 36 px controls,
-                  so it needs little padding of its own. */}
-              <ViewHeaderOutletSlot
-                insideScroller
-                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5"
-              />
+              <ViewHeaderOutletSlot insideScroller />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 ref={viewRef}
@@ -938,21 +895,17 @@ function App() {
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the phone's bottom bar, the
           sidebar's row on a tablet, and `agaric://capture` links (#6555).
-          Lazy-loaded on its first open, so the editor surface stays off the
-          critical path until the chord fires, and mounted from then on: it
-          holds the unsaved text. */}
+          Mounted from its first open on: it holds the unsaved text. */}
       {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
-          <Suspense fallback={null}>
-            <QuickCaptureDialog
-              open={quickCaptureOpen}
-              onOpenChange={(open) => {
-                setQuickCaptureOpen(open)
-                if (!open) setQuickCapturePrefill(null)
-              }}
-              prefill={quickCapturePrefill}
-            />
-          </Suspense>
+          <QuickCaptureDialog
+            open={quickCaptureOpen}
+            onOpenChange={(open) => {
+              setQuickCaptureOpen(open)
+              if (!open) setQuickCapturePrefill(null)
+            }}
+            prefill={quickCapturePrefill}
+          />
         </FeatureErrorBoundary>
       )}
       {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}

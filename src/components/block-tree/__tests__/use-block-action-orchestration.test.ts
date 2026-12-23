@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { parse } from '@/editor/markdown-serializer'
 import { announce } from '@/lib/announcer'
@@ -11,7 +12,7 @@ import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
-import { clearListStyle, onListStyleShown, setListStyle } from '@/lib/list-style'
+import { clearListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
@@ -70,8 +71,8 @@ const deleteProperty = vi.spyOn(commands, 'deleteProperty')
  * styles shown on it, a refused write's put back, as `BatchPropertiesProvider`
  * does.
  */
-const shownStyles = new Map<string, ListStyle>()
-let stopShowing = () => {}
+let shownStyles: Map<string, ListStyle>
+let stopShowing: () => void
 
 const mockedAnnounce = vi.mocked(announce)
 const mockedLoggerWarn = vi.mocked(logger.warn)
@@ -186,14 +187,7 @@ beforeEach(() => {
   useBlockStore.setState({ focusedBlockId: 'B' })
   setProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
   deleteProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
-  shownStyles.clear()
-  stopShowing = onListStyleShown((id, style) => {
-    const before = shownStyles.get(id) ?? 'none'
-    shownStyles.set(id, style)
-    return (written) => {
-      if (!written) shownStyles.set(id, before)
-    }
-  })
+  ;({ shown: shownStyles, stop: stopShowing } = trackShownListStyles())
 })
 
 afterEach(() => {

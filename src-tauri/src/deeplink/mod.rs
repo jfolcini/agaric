@@ -686,20 +686,28 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_emits_the_capture_text_nothing_for_a_malformed_link_and_a_refusal() {
+    fn opened_links_emit_the_capture_text_nothing_for_a_malformed_link_and_a_refusal() {
         let (app, _) = crate::main_thread::test_support::running_mock_app();
         let (tx, rx) = std::sync::mpsc::channel();
         app.listen(EVENT_CAPTURE, move |event| {
             let _ = tx.send(event.payload().to_string());
         });
 
-        dispatch_url(&app, "agaric://capture?text=%ZZ");
-        dispatch_url(&app, "agaric://capture?text=a%20b");
+        register_deeplink_handlers(&app);
+
         let over_long = format!(
             "agaric://capture?text={}",
             "a".repeat(MAX_CONTENT_LENGTH + 1)
         );
-        dispatch_url(&app, &over_long);
+        crate::main_thread::emit(
+            &app,
+            EVENT_DEEP_LINK_NEW_URL,
+            [
+                "agaric://capture?text=%ZZ".to_owned(),
+                "agaric://capture?text=a%20b".to_owned(),
+                over_long,
+            ],
+        );
 
         // Emits run in order, so a payload for the malformed link would come first.
         let payloads: Vec<serde_json::Value> = (0..2)

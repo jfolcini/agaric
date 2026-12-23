@@ -97,6 +97,13 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     expect(await lidTime(sidebarTrash)).toBe(2 * menu)
   })
 
+  test('a plain transition eases with the curve of the overlays @pages', async ({ page }) => {
+    await expect(page.getByTestId('header-search-button')).toHaveCSS(
+      'transition-timing-function',
+      /^cubic-bezier\(0\.16, 1, 0\.3, 1\)/,
+    )
+  })
+
   test("the bin's lid lifts when the keyboard reaches Delete @pages", async ({ page }) => {
     const row = await openDeleteRow(page)
     const lid = row.locator('svg path[d="M3 6h18"]')

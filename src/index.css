@@ -37,6 +37,7 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
+  --default-transition-timing-function: var(--ease-out);
   /* `max-w-reading`: the line length of block text, about 84 characters at every *Note text size* (#7595). */
   --container-reading: calc(41 * var(--agaric-font-size, 1rem));
   /* `max-w-settings`: Settings' panel, which stays put while its own page changes the text size. */
@@ -3458,22 +3459,6 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
-/* ── Block expand animation ────────────────────────────────── */
-.block-children-enter {
-  animation: block-children-appear var(--duration-normal) var(--ease-out);
-}
-
-@keyframes block-children-appear {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ── Icon micro-animations ─────────────────────────────────── */
 /* An icon that shows what its control does moves while the control is pointed
    at or reached by the keyboard: the bin's lid lifts, an outbound arrow leaves
@@ -3494,6 +3479,14 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 [data-sidebar='sidebar'] {
   --duration-icon: calc(4 * var(--duration-moderate));
 }
+/* A row tapped in the drawer moves within the time the drawer takes to leave. */
+[data-tapped] {
+  --duration-icon: calc(var(--duration-moderate) / 4);
+  /* Its walk has a second step, so it is the longest. */
+  & > .lucide-network {
+    --duration-icon: calc(var(--duration-moderate) / 7);
+  }
+}
 .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
   transform-box: view-box;
   transform-origin: 21px 6px;
@@ -3504,7 +3497,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   transition: transform calc(0.75 * var(--duration-icon)) var(--ease-out);
 }
 :is(button, a, [role='link'], [role='menuitem']):not(:disabled, [aria-disabled='true']) {
-  &:is(:focus-visible, [data-highlighted]),
+  &:is(:focus-visible, [data-highlighted], [data-tapped]),
   :root:not([data-touch]) &:hover {
     & > .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
       transform: translateY(-1.5px) rotate(14deg);
@@ -3819,19 +3812,19 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
      iteration count and keep animating under reduced motion. The app's primary
      loading indicator (Spinner → `.animate-spin`, used in ~35 files) was
      spinning at full speed. Hard-kill the animation utilities so they come to
-     rest instead of spinning; `.animate-in` / `.animate-out` are included so
-     Radix enter/exit resolves instantly (Radix's presence machinery detects
-     `animation-name: none` and unmounts without waiting). `!important` beats
-     the utilities' specificity. (Skeleton already self-guards via
-     `motion-safe:animate-pulse`, so its pulse is never applied under reduced
-     motion regardless.) */
+     rest instead of spinning. `!important` beats the utilities' specificity.
+     (Skeleton already self-guards via `motion-safe:animate-pulse`, so its pulse
+     is never applied under reduced motion regardless.)
+
+     A Radix exit (`data-[state=closed]:animate-out`) keeps its name and the
+     0.01ms above: an exit that loses its name while it plays never ends for
+     Radix, so the Select that turns Animations off would stay in the page. */
   :where(:root:not([data-motion='full'])) {
     .animate-spin,
     .animate-pulse,
     .animate-bounce,
     .animate-ping,
-    .animate-in,
-    .animate-out {
+    .animate-in {
       animation: none !important;
     }
   }
@@ -3854,8 +3847,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 :root[data-motion='off'] .animate-pulse,
 :root[data-motion='off'] .animate-bounce,
 :root[data-motion='off'] .animate-ping,
-:root[data-motion='off'] .animate-in,
-:root[data-motion='off'] .animate-out {
+:root[data-motion='off'] .animate-in {
   animation: none !important;
 }
 

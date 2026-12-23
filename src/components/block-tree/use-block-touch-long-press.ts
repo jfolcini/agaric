@@ -55,7 +55,7 @@ export interface UseBlockTouchLongPressOptions {
     pageLinkId?: string,
     clicked?: EventTarget,
   ) => void
-  isDraggingRef: React.RefObject<boolean>
+  isDraggingRef?: React.RefObject<boolean>
 }
 
 export interface UseBlockTouchLongPressReturn {
@@ -161,7 +161,7 @@ export function useBlockTouchLongPress({
       // Always suppress the browser's own menu — even mid-drag, where letting
       // the native menu through would be strictly worse than showing nothing.
       e.preventDefault()
-      if (isDraggingRef.current || press.current) return
+      if (isDraggingRef?.current || press.current) return
       openContextMenu(e.clientX, e.clientY, linkUrlAt(e.target), pageLinkIdAt(e.target), e.target)
     },
     [cancelPress, openContextMenu, isDraggingRef],

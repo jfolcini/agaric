@@ -11,8 +11,13 @@ import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import {
+  PageActions,
+  PageActionsRoom,
+  PageBar,
+  usePageActionsPlace,
+} from '@/components/layout/PageBar'
 import { ViewHeader } from '@/components/layout/ViewHeader'
-import { PhonePageBar } from '@/components/mobile/PhonePageBar'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
@@ -26,13 +31,11 @@ import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialo
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { useBlockTags } from '@/hooks/useBlockTags'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { saveBlob } from '@/lib/attachment-utils'
@@ -45,6 +48,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
+import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
@@ -63,8 +67,8 @@ export interface PageHeaderProps {
   /** The page-actions kebab, so focus can return to it. */
   kebabRef?: React.RefObject<HTMLButtonElement | null> | undefined
   /**
-   * The page's editing mode; the Blocks | Page switch (on a phone, a *Page actions* item, so the
-   * header fits one row) and its shortcut need `onEditModeChange`.
+   * The page's editing mode; the Blocks | Page switch (a *Page actions* item too on a phone, where
+   * the header has one row, and while the title is off the screen) and its shortcut need `onEditModeChange`.
    */
   editMode?: EditMode | undefined
   onEditModeChange?: ((mode: EditMode) => void) | undefined
@@ -101,9 +105,6 @@ export function PageHeader({
   const { t } = useTranslation()
   const ownKebabRef = useRef<HTMLButtonElement>(null)
   const kebab = kebabRef ?? ownKebabRef
-  const isTouch = useIsTouch()
-  const phoneLayout = usePhoneLayout()
-  const onPhone = isTouch && phoneLayout
   useEditModeShortcut(editMode ?? 'blocks', onEditModeChange, canvasView)
 
   // --- Page-delete flow (Part A) ---
@@ -161,6 +162,15 @@ export function PageHeader({
   // Delete-dialog state lives in `usePageDeleteAction` (see top of the
   // component).
   const [kebabOpen, setKebabOpen] = useState(false)
+  const actionsPlace = usePageActionsPlace(titleRow)
+  const { onPhone, inBar: actionsInBar, hold: holdActions } = actionsPlace
+  const handleKebabOpenChange = useCallback(
+    (open: boolean) => {
+      setKebabOpen(open)
+      if (open) holdActions(true)
+    },
+    [holdActions],
+  )
   const [propertiesOpen, setPropertiesOpen] = useState(false)
   const propertyCount = (usePageProperties(pageId).data ?? []).filter((p) =>
     isListedPropertyKey(p.key),
@@ -297,9 +307,11 @@ export function PageHeader({
   }, [startEditingAliases])
 
   const handleKebabAddTag = useCallback(() => {
+    // The picker opens beside the tags, which scroll away; on a phone it is a sheet.
+    if (!onPhone) scrollViewToTop()
     setForceTagSection(true)
     setKebabOpen(false)
-  }, [])
+  }, [onPhone])
 
   const handleKebabOpenProperties = useCallback(() => {
     setPropertiesOpen(true)
@@ -377,7 +389,7 @@ export function PageHeader({
     [onToggleCanvas],
   )
 
-  // A phone's menu offers the canvas of a canvas page shown as its outline.
+  // The menu in the bar offers the canvas of a canvas page shown as its outline.
   const menuCanvasView = useMemo(
     () =>
       canvasView && {
@@ -554,7 +566,7 @@ export function PageHeader({
   }, [tagQuery, handleCreateTag])
 
   const pageActions = (
-    <>
+    <PageActions place={actionsPlace} menuOpen={kebabOpen}>
       <PageBookmarkButton pageId={pageId} />
       <PageHeaderMenu
         canRedo={canRedo}
@@ -570,7 +582,9 @@ export function PageHeader({
         hasIcon={hasIcon}
         onSetIcon={handleKebabSetIcon}
         onRemoveIcon={handleKebabRemoveIcon}
-        onKebabOpenChange={setKebabOpen}
+        onKebabOpenChange={handleKebabOpenChange}
+        align={actionsInBar ? 'start' : 'end'}
+        onClosed={() => holdActions(false)}
         onAddAlias={handleKebabAddAlias}
         onAddTag={handleKebabAddTag}
         onOpenProperties={handleKebabOpenProperties}
@@ -585,9 +599,9 @@ export function PageHeader({
         onCopyAppLink={() => void handleCopyAppLink()}
         onEditSource={handleEditSource}
         editMode={editMode}
-        onEditModeChange={onPhone ? handleMenuEditModeChange : undefined}
+        onEditModeChange={actionsInBar ? handleMenuEditModeChange : undefined}
         editModeBlocked={editModeBlocked}
-        canvasView={onPhone ? menuCanvasView : undefined}
+        canvasView={actionsInBar ? menuCanvasView : undefined}
         kebabRef={kebab}
         onDeleteRequest={handleRequestDelete}
         onOpenInNewTab={handleOpenInNewTab}
@@ -595,23 +609,21 @@ export function PageHeader({
         moveTargets={moveTargets}
         onMoveToSpace={(targetSpaceId) => void handleMoveToSpace(targetSpaceId)}
       />
-    </>
+    </PageActions>
   )
 
   return (
     <>
-      {onPhone && (
-        <PhonePageBar pageId={pageId} name={title} titleElement={titleRow}>
-          {pageActions}
-        </PhonePageBar>
-      )}
+      <PageBar pageId={pageId} name={editableTitle} titleShown={actionsPlace.titleShown}>
+        {actionsInBar && pageActions}
+      </PageBar>
       <ViewHeader>
         {/* Capped and centred like `.page-editor`, so the title and its
             actions line up with the column below the outlet. */}
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.
-              On a phone the title alone: `PhonePageBar` has the star and the
+              On a phone the title alone: `PageBar` has the star and the
               kebab, and the kebab the switch. If the title is wider than the
               row, the controls wrap right-aligned below it; the title keeps
               its minimum width (`PageTitleEditor`). */}
@@ -637,7 +649,7 @@ export function PageHeader({
                 canvas={canvasView}
               />
             )}
-            {!onPhone && pageActions}
+            {actionsInBar ? <PageActionsRoom /> : pageActions}
           </div>
 
           {/* Breadcrumb for namespaced page titles. Consumes the

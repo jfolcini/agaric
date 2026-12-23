@@ -91,6 +91,14 @@ export const common: Record<string, string> = {
     '{{count}} elemento de su papelera se elimina con él. No se puede deshacer.',
   'space.deleteConfirmTrashDescription_other':
     '{{count}} elementos de su papelera se eliminan con él. No se puede deshacer.',
+  'space.deleteConfirmViewsDescription_one':
+    'No tiene páginas. Su {{count}} vista guardada se elimina con él. No se puede deshacer.',
+  'space.deleteConfirmViewsDescription_other':
+    'No tiene páginas. Sus {{count}} vistas guardadas se eliminan con él. No se puede deshacer.',
+  'space.deleteConfirmViewsTrashDescription_one':
+    'Su {{count}} vista guardada se elimina con él. {{trash}}',
+  'space.deleteConfirmViewsTrashDescription_other':
+    'Sus {{count}} vistas guardadas se eliminan con él. {{trash}}',
   'space.deleteFailed': 'No se ha podido eliminar el espacio',
   'space.renameFailed': 'No se ha podido renombrar el espacio',
   'space.accentFailed': 'No se ha podido actualizar el color de acento',

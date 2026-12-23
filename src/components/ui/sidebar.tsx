@@ -544,6 +544,10 @@ const SidebarMenuButton = ({
       data-size={size}
       data-active={isActive}
       className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      // The drawer leaves with the tap, and touch has no hover to move the icon.
+      onClickCapture={(e: React.MouseEvent<HTMLElement>) => {
+        if (isMobile) e.currentTarget.dataset['tapped'] = ''
+      }}
       {...props}
     />
   )
