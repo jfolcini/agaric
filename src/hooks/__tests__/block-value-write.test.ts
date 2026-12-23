@@ -5,6 +5,8 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
+import { render } from '@testing-library/react'
+import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
@@ -27,7 +29,13 @@ import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
+
+// PageBlockStoreProvider declares `children` as required; there are none to give.
+const Provider = PageBlockStoreProvider as unknown as (props: {
+  pageId: string
+}) => React.ReactElement
 
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
 const BLOCK = SEED_IDS.BLOCK_GS_1
@@ -440,6 +448,13 @@ describe('moveToToday', () => {
     expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
   })
 
+  it('leaves a date of today as it is', async () => {
+    const row = late(BLOCK, TODAY, null)
+    vi.mocked(invoke).mockClear()
+    expect(await moveToToday([row])).toBe(false)
+    expect(invoke).not.toHaveBeenCalledWith('set_property_batch', expect.anything())
+  })
+
   it('takes more tasks than one batch may hold', async () => {
     const row = late(BLOCK, PAST, null)
     const missing = Array.from({ length: MAX_BATCH_BLOCK_IDS }, (_, i) => ({ ...row, id: `M${i}` }))
@@ -494,4 +509,20 @@ describe('moveToToday', () => {
       expect(datesOf(BLOCK)).toEqual([PAST, null])
     },
   )
+})
+
+it.each<[string, (row: BlockRow) => Promise<boolean>]>([
+  ['a row', (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', (row) => moveToToday([row])],
+])('a date set from %s reads the task’s page again, and no other', async (_from, write) => {
+  const loads = [PAGE, SEED_IDS.PAGE_QUICK_NOTES].map((pageId) => {
+    render(createElement(Provider, { pageId }))
+    const state = getPageStore(pageId)?.getState()
+    if (state === undefined) throw new Error(`no store for ${pageId}`)
+    return vi.spyOn(state, 'load')
+  })
+  task('TODO')
+  dispatch('set_due_date', { blockId: BLOCK, date: dayFromToday(-3) })
+  expect(await write(read())).toBe(true)
+  expect(loads.map((load) => load.mock.calls.length)).toEqual([1, 0])
 })

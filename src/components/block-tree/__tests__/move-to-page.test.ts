@@ -140,9 +140,11 @@ describe('moveToPage', () => {
     expect(shown(other)).toEqual(moved)
   })
 
-  it('writes no link unless asked', async () => {
+  it('writes no link unless asked, and reads the page left only once', async () => {
+    const load = vi.spyOn(source.getState(), 'load')
     await move(['two'], false)
     expect(shown(source)).toEqual(['one', 'three', 'four'])
+    expect(load).toHaveBeenCalledOnce()
   })
 
   it('puts the link where the first block stood, whatever is nested before it', async () => {
