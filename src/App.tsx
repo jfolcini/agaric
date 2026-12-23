@@ -371,7 +371,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
  */
 function headerContentClass(isJournalView: boolean): string {
   return cn(
-    'flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
+    '@container flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2',
     // A touch phone's journal has no room between its targets, nor before the first.
     isJournalView && 'max-sm:gap-1 coarse:max-sm:-ml-1 coarse:max-sm:gap-0',
   )
@@ -758,7 +758,8 @@ function App() {
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end peer-not-empty:hidden">
+                    {/* Beside a page's own part find needs this much room, or a line of its own. */}
+                    <div className="flex flex-1 justify-end peer-not-empty:flex-none peer-not-empty:empty:hidden @max-[45rem]:peer-not-empty:order-last @max-[45rem]:peer-not-empty:basis-full">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
@@ -800,13 +801,11 @@ function App() {
             </FeatureErrorBoundary>
             {/*
              * The view header sits outside the scroll container, so it stays
-             * visible while the view scrolls. A touch phone cannot spare that
-             * height: there the slot inside the scroller serves instead, and
-             * the header scrolls away with the content.
+             * visible while the view scrolls. A page's title and a touch phone's
+             * headers scroll away with the content: there the slot inside the
+             * scroller serves instead.
              */}
-            {/* The hairline is the header's own (each is a centred column), so it runs
-                the column's width, not the window's. */}
-            <ViewHeaderOutletSlot className="pl-(--pane-gutter) pr-[calc(var(--pane-gutter)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2" />
+            <ViewHeaderOutletSlot />
             <ScrollArea
               viewportRef={setMainContentViewport}
               className="flex-1"
@@ -819,16 +818,7 @@ function App() {
               viewportClassName="p-(--pane-gutter) focus-ring-visible pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
               data-slot="main-content"
             >
-              {/* The negative margins cancel the viewport's padding so the
-                  header spans the pane as it does on desktop. A header holding
-                  the view's search field (`data-sticky-search`) keeps it at the
-                  top; sticky offsets count from inside that padding, hence the
-                  negative `top`. That one row is 44 px high with 36 px controls,
-                  so it needs little padding of its own. */}
-              <ViewHeaderOutletSlot
-                insideScroller
-                className="-mx-(--pane-gutter) -mt-(--pane-gutter) mb-4 border-b border-border/40 px-(--pane-gutter) py-3 space-y-2 has-[[data-sticky-search]]:sticky has-[[data-sticky-search]]:-top-(--pane-gutter) has-[[data-sticky-search]]:z-10 has-[[data-sticky-search]]:mb-1 has-[[data-sticky-search]]:py-0.5"
-              />
+              <ViewHeaderOutletSlot insideScroller />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
                 ref={viewRef}

@@ -9,7 +9,7 @@
  *  4. Hook returns null mid-mount and the actual element once attached.
  *  5. Hook returns null again when the slot is unmounted while the provider
  *     is still mounted.
- *  6. Slot className merges with the default classes.
+ *  6. An open page's slot is the one inside the scroller, so its title scrolls.
  *  7. A11y: empty outlet has no violations.
  *  8. On a touch phone the slot inside the scroller serves and the outer one
  *     does not, and a ViewHeader portals into whichever serves; a
@@ -32,6 +32,7 @@ import {
 } from '@/components/layout/ViewHeaderOutlet'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useNavigationStore } from '@/stores/navigation'
 
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: vi.fn(() => false) }))
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => true) }))
@@ -59,18 +60,27 @@ describe('ViewHeaderOutletSlot', () => {
     expect(outlet.tagName).toBe('DIV')
   })
 
-  it('merges custom className onto the outlet host', () => {
-    const { getByTestId } = render(
+  it('is inside the scroller for an open page alone', () => {
+    const slots = (
       <ViewHeaderOutletProvider>
-        <ViewHeaderOutletSlot className="custom-class px-6" />
-      </ViewHeaderOutletProvider>,
+        <ViewHeaderOutletSlot />
+        <div data-testid="scroller">
+          <ViewHeaderOutletSlot insideScroller />
+        </div>
+      </ViewHeaderOutletProvider>
     )
-    const outlet = getByTestId('view-header-outlet')
-    expect(outlet.className).toContain('custom-class')
-    expect(outlet.className).toContain('px-6')
-    // default classes are preserved
-    expect(outlet.className).toContain('shrink-0')
-    expect(outlet.className).toContain('empty:hidden')
+    const { getByTestId } = render(slots)
+    for (const [view, inside] of [
+      ['journal', false],
+      ['page-editor', true],
+      ['pages', false],
+    ] as const) {
+      act(() => {
+        useNavigationStore.setState({ currentView: view })
+      })
+      // One slot at a time: `getByTestId` throws on two.
+      expect(getByTestId('scroller').contains(getByTestId('view-header-outlet'))).toBe(inside)
+    }
   })
 
   it('renders without a provider (graceful no-op) and stays in the DOM', () => {

@@ -19,6 +19,7 @@ const props: PageHeaderMenuProps = {
   kebabOpen: true,
   isTemplate: false,
   isJournalTemplate: false,
+  align: 'end',
   onUndo: noop,
   onRedo: noop,
   onOpenOutline: noop,
