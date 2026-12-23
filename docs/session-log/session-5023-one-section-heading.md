@@ -8,3 +8,5 @@ PR 4 of the design-system sweep (#7602): the title of a part of a view, a dialog
 - Left as they are: the headers of lists (`listHeaderVariants`, `SectionGroupHeader`, and the small muted labels that look like them), the titles of the side pane and of a Settings section, which are titles of a view, and the tag page's *Blocks* and *Pages*, whose file another change is editing.
 
 Shown red on the old code: two tests of the query board and two of *Paired devices*, on the heading's name with its count. The reviewer found the board's spec on the real backend still expecting the names without counts; a mock run skips it.
+
+Met on the way: `page-undo-message.test.tsx` failed 5 runs of 18 on a busy machine, on main too. Sonner draws a message on a timer and takes one away on an animation frame; two undos in a row could take away the first before it was drawn, and it stayed. A step in that test now ends once its message is drawn: 24 runs of 24 pass under the same load.
