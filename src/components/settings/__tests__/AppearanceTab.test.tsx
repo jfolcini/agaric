@@ -166,6 +166,9 @@ describe('AppearanceTab — look cards (#7594)', () => {
   it('offers Plain and Spore print, each with a line about it, Plain unpicked', () => {
     render(<AppearanceTab />)
     expectCards(t('settings.lookLabel'), ['Plain', 'Spore print'])
+    const face = (name: string) => card(name).querySelector('[data-look]')
+    expect(face('Plain')).toHaveClass('font-sans')
+    expect(face('Spore print')).toHaveClass('font-literata')
     expect(group()).toHaveAccessibleDescription(t('settings.lookHelp'))
     expect(card('Plain')).toHaveAccessibleDescription('Ink on paper')
     expect(card('Spore print')).toHaveAccessibleDescription('Cream, a book face')

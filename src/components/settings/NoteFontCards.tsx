@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { LOOKS } from '@/lib/looks'
 import { cn } from '@/lib/utils'
 
-const FONTS = [
+export const NOTE_FONTS = [
   { value: 'inter', label: 'settings.noteFontInter', face: 'font-sans' },
   { value: 'literata', label: 'settings.noteFontLiterata', face: 'font-literata' },
   { value: 'hyperlegible', label: 'settings.noteFontHyperlegible', face: 'font-hyperlegible' },
@@ -37,11 +37,11 @@ export function NoteFontCards(): React.ReactElement {
         aria-describedby="note-font-description"
         value={noteFont === 'default' ? LOOKS[look].noteFont : noteFont}
         onValueChange={(next) => {
-          const picked = FONTS.find(({ value }) => value === next)
+          const picked = NOTE_FONTS.find(({ value }) => value === next)
           if (picked !== undefined) setNoteFont(picked.value)
         }}
       >
-        {FONTS.map(({ value, label, face }) => (
+        {NOTE_FONTS.map(({ value, label, face }) => (
           <ToggleGroupCard key={value} value={value} label={t(label)}>
             <span
               className={cn(

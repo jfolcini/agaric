@@ -6,6 +6,7 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { NOTE_FONTS } from '@/components/settings/NoteFontCards'
 import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleGroup, ToggleGroupCard } from '@/components/ui/toggle-group'
 import { useLook } from '@/hooks/useLook'
@@ -15,8 +16,6 @@ import type { Look } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 
 const LOOK_NAMES = ['plain', 'spore'] as const satisfies readonly Look[]
-
-const FACES = { inter: 'font-sans', literata: 'font-literata' }
 
 /** A spore print at a tile's size, where the day's own drawing would be noise. */
 const PRINT = Array.from({ length: 72 }, (_, i) => {
@@ -64,7 +63,7 @@ export function LookCards(): React.ReactElement {
               className={cn(
                 'relative flex h-20 flex-col justify-center gap-1 overflow-hidden rounded-md border border-border bg-background px-3 text-start text-foreground forced-color-adjust-none',
                 isDark ? 'dark' : 'theme-light',
-                FACES[LOOKS[name].noteFont],
+                NOTE_FONTS.find(({ value }) => value === LOOKS[name].noteFont)?.face,
               )}
             >
               {name === 'spore' && (
