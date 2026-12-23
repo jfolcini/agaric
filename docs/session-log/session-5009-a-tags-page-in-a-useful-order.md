@@ -16,4 +16,6 @@ Falsified with `just falsify` over the four unit test files of the page: an empt
 
 Edited assertions: the notes' empty state and its button's name; *shows its own empty state in each panel* is now *leaves out the panel that has no rows*; the axe test on the empty state moved to the one line; the order test in `PageEditor.test.tsx` has the fields last; the tests of the field sections open the section first; the e2e test of the headings' look also asserts the order.
 
+The e2e test of the first row polls: read once, it could catch the empty list above it still loading (398 px with that answer held back).
+
 Looked at in light and dark, at 1440 and 1024 px and on a phone, in English and German: a tag on nothing, a tag on pages and blocks, the section open, and with notes.

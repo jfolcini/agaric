@@ -188,9 +188,8 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
         .getByTestId('tagged-items')
         .locator('[data-testid="tagged-page"] li, [data-backlink-item]')
         .first()
-      await expect(row).toBeVisible()
-      const box = await row.boundingBox()
-      expect(box?.y).toBeLessThanOrEqual(300)
+      // A list still loading stands above it until it turns out empty.
+      await expect.poll(async () => (await row.boundingBox())?.y).toBeLessThanOrEqual(300)
     })
 
   test('the Tags list count leaves out a template page and its blocks, as the tag page does', async ({
