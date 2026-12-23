@@ -65,6 +65,8 @@ test('today’s tabs list a task under its date’s tab, and a past day lists it
 test('Group: Page heads each page’s tasks, kept across views, and tomorrow’s page names its own tab @journal', async ({
   page,
 }) => {
+  // Tall enough that the windowed list mounts every row and heading.
+  await page.setViewportSize({ width: 1280, height: 1400 })
   await seedSearchBlocks(page, [
     { content: 'Plan the offsite', todo: 'TODO', due: 2 },
     // The seeded Meetings page.
@@ -158,10 +160,11 @@ test('with 500 open tasks the panel mounts only a window of rows @journal', asyn
     panel.getByTestId('due-panel-item').filter({ has: page.getByText(text, { exact: true }) })
   const first = row('Agenda load item 1')
   await expect(first).toHaveCount(1)
-  await panel.locator('.due-panel-scroll').evaluate((el) => {
-    el.scrollTop = el.scrollHeight
-  })
-  await expect(row('Agenda load item 500')).toHaveCount(1)
+  // Rows are measured as they mount, so the end moves on the first scroll to it.
+  await expect(async () => {
+    await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(row('Agenda load item 500')).toHaveCount(1, { timeout: 500 })
+  }).toPass()
   await expect(first).toHaveCount(0)
 })
 

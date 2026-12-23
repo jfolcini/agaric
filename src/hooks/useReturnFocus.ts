@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { focusIsFree } from '@/hooks/useFocusOnClose'
+
 /**
  * The `onCloseAutoFocus` of a dialog no trigger opens. Radix gives the focus back to the trigger,
  * so without one it is left on `<body>`; this gives it back to what had it when `open` turned true,
@@ -14,7 +16,7 @@ export function useReturnFocus(open: boolean): () => void {
     if (open) setOpenedFrom(document.activeElement)
   }
   return () => {
-    if (document.activeElement === document.body && openedFrom instanceof HTMLElement) {
+    if (focusIsFree() && openedFrom instanceof HTMLElement) {
       openedFrom.focus()
     }
   }

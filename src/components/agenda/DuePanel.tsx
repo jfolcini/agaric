@@ -14,10 +14,11 @@
 import { endOfWeek } from 'date-fns'
 import { ChevronDown } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
+import { ColumnScrollArea } from '@/components/agenda/ColumnScrollArea'
 import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { COLUMN_FILL_CLASS, OUTLINE_ROW_CLASS } from '@/components/agenda/outline-row'
@@ -47,6 +48,7 @@ import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { DROP_DAY_CLASS, NO_DATE } from '@/hooks/useDropDay'
 import { useDuePanelData } from '@/hooks/useDuePanelData'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { useListScroller } from '@/hooks/useListScroller'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { useWeekStart } from '@/hooks/useWeekStart'
@@ -244,7 +246,7 @@ export function DuePanel({
 
   // Hundreds of open tasks are common, so only the rows in view mount; the
   // projected tail is short and renders after the window.
-  const scrollParentRef = useRef<HTMLDivElement>(null)
+  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
   const { virtualRows, virtualizer } = useVirtualizedGroupedRows({
     groups,
     ungroupedItems: ungroupedRows,
@@ -253,7 +255,9 @@ export function DuePanel({
     headerHeight: 32,
     itemHeight: 44,
     focusedIndex,
+    listRef,
     scrollParentRef,
+    scrollMargin,
   })
 
   const anyLoading = loading || projectedLoading || openTasksLoading
@@ -322,10 +326,8 @@ export function DuePanel({
         )}
         contentClassName="due-panel-item-text"
         // Under its page's heading a row does not name the page again.
-        breadcrumbClassName={cn(
-          'due-panel-breadcrumb tasks-beside:text-end',
-          inPageGroup && 'hidden',
-        )}
+        breadcrumbClassName="due-panel-breadcrumb tasks-beside:text-end"
+        hideBreadcrumb={inPageGroup}
         testId="due-panel-item"
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
@@ -357,14 +359,13 @@ export function DuePanel({
         <EmptyState compact message={t('duePanel.emptyTab')} />
       )}
       {virtualRows.length > 0 && (
-        <ScrollArea
-          className="-mx-3 tasks-beside:min-h-0"
-          viewportRef={scrollParentRef}
+        <ColumnScrollArea
           // The padding keeps the last row's chips their whole hit area, which
           // reaches below the row: the viewport clips there.
-          viewportClassName="due-panel-scroll max-h-[calc(100dvh-260px)] pb-2 tasks-beside:max-h-none"
+          viewportClassName="due-panel-scroll pb-2"
         >
           <ul
+            ref={setListEl}
             className="due-panel-blocks relative m-0 list-none p-0"
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
@@ -373,6 +374,7 @@ export function DuePanel({
                 rows={virtualRows}
                 measurements={virtualizer.measurementsCache}
                 dayOf={(group) => (group.kind === 'bucket' ? tabDay(group.bucket) : undefined)}
+                offset={scrollMargin}
               />
             )}
             {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -383,7 +385,7 @@ export function DuePanel({
               // chip on this row's last line reaches below it with.
               const style: React.CSSProperties = {
                 position: 'absolute',
-                top: virtualRow.start,
+                top: virtualRow.start - scrollMargin,
                 left: 0,
                 width: '100%',
               }
@@ -430,7 +432,7 @@ export function DuePanel({
               )
             })}
           </ul>
-        </ScrollArea>
+        </ColumnScrollArea>
       )}
       <ProjectedEntriesSection
         entries={listedProjected}
@@ -473,7 +475,7 @@ export function DuePanel({
               <Button
                 variant="outline"
                 size="xs"
-                className="shrink-0 coarse:h-(--touch-target)"
+                className="shrink-0"
                 data-testid="due-panel-group"
               >
                 {t('duePanel.groupButton', { choice: t(GROUP_LABEL_KEYS[groupBy]) })}

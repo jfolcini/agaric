@@ -69,6 +69,8 @@ async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
 }
 
 export interface MeetingDialogProps {
+  /** False while it plays its exit; its opener may unmount it instead. */
+  open?: boolean
   /** The block the meeting is linked from; without one, its day's journal. */
   linkBlockId?: string
   onClose: () => void
@@ -77,6 +79,7 @@ export interface MeetingDialogProps {
 }
 
 export function MeetingDialog({
+  open = true,
   linkBlockId,
   onClose,
   onCreated,
@@ -167,9 +170,9 @@ export function MeetingDialog({
 
   return (
     <Root
-      open
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose()
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !saving) onClose()
       }}
     >
       <Content data-testid="meeting-dialog" className="sm:max-w-md">

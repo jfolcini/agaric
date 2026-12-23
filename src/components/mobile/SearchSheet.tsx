@@ -45,7 +45,7 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { type SearchSheetMode, useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
-export function SearchSheet(): React.ReactElement | null {
+export function SearchSheet(): React.ReactElement {
   const { t } = useTranslation()
   const { open, mode, close, setMode } = useSearchSheetStore(
     useShallow((s) => ({
@@ -90,8 +90,6 @@ export function SearchSheet(): React.ReactElement | null {
 
   const inPagePinHandlers = useLongPress({ onLongPress: () => pinScope('in-page') })
   const allPagesPinHandlers = useLongPress({ onLongPress: () => pinScope('all-pages') })
-
-  if (!open) return null
 
   const handleOpenChange = (next: boolean) => {
     if (!next) close()

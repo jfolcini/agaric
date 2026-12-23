@@ -68,6 +68,11 @@ describe('InPageFind — visibility', () => {
     expect(screen.queryByTestId('in-page-find-toolbar')).toBeNull()
   })
 
+  it('stays in the search sheet once the store is closed, for the sheet’s exit', () => {
+    render(<InPageFind variant="embedded" />)
+    expect(screen.getByTestId('in-page-find-toolbar')).toBeInTheDocument()
+  })
+
   it('mounts when the store is opened', () => {
     render(<InPageFind />)
     openToolbar()

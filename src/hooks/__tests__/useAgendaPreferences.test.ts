@@ -16,14 +16,14 @@ beforeEach(() => {
 
 describe('useAgendaPreferences', () => {
   describe('defaults', () => {
-    it('returns groupBy=page when localStorage is empty', () => {
+    it('returns groupBy=date when localStorage is empty', () => {
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('page')
+      expect(result.current.groupBy).toBe('date')
     })
 
-    it('returns sortBy=state when localStorage is empty', () => {
+    it('returns sortBy=priority when localStorage is empty', () => {
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('state')
+      expect(result.current.sortBy).toBe('priority')
     })
   })
 
@@ -63,25 +63,25 @@ describe('useAgendaPreferences', () => {
     it('falls back to default groupBy for invalid stored value', () => {
       localStorage.setItem('agaric:agenda:groupBy', 'invalid')
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('page')
+      expect(result.current.groupBy).toBe('date')
     })
 
     it('falls back to default sortBy for invalid stored value', () => {
       localStorage.setItem('agaric:agenda:sortBy', 'invalid')
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('state')
+      expect(result.current.sortBy).toBe('priority')
     })
 
     it('falls back to default groupBy for empty string', () => {
       localStorage.setItem('agaric:agenda:groupBy', '')
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.groupBy).toBe('page')
+      expect(result.current.groupBy).toBe('date')
     })
 
     it('falls back to default sortBy for none (not valid for sortBy)', () => {
       localStorage.setItem('agaric:agenda:sortBy', 'none')
       const { result } = renderHook(() => useAgendaPreferences('SPACE_A'))
-      expect(result.current.sortBy).toBe('state')
+      expect(result.current.sortBy).toBe('priority')
     })
   })
 
@@ -130,8 +130,8 @@ describe('useAgendaPreferences', () => {
         // The defaults below also hold against an untouched, empty
         // localStorage, so without this the test passes with a dead spy.
         expect(spy).toHaveBeenCalled()
-        expect(result.current.groupBy).toBe('page')
-        expect(result.current.sortBy).toBe('state')
+        expect(result.current.groupBy).toBe('date')
+        expect(result.current.sortBy).toBe('priority')
       } finally {
         spy.mockRestore()
       }
@@ -158,6 +158,48 @@ describe('useAgendaPreferences', () => {
       } finally {
         spy.mockRestore()
       }
+    })
+  })
+
+  describe('the old default pair (#7603)', () => {
+    const open = () => renderHook(() => useAgendaPreferences('SPACE_A'))
+    const shown = ({ result }: ReturnType<typeof open>) => [
+      result.current.groupBy,
+      result.current.sortBy,
+    ]
+    const store = (groupBy: string, sortBy: string) => {
+      localStorage.setItem('agaric:agenda:groupBy', groupBy)
+      localStorage.setItem('agaric:agenda:sortBy', sortBy)
+    }
+
+    it('gives way to the new one, once: chosen again, it stays', () => {
+      store('page', 'state')
+      const view = open()
+      expect(shown(view)).toEqual(['date', 'priority'])
+      act(() => {
+        view.result.current.setGroupBy('page')
+        view.result.current.setSortBy('state')
+      })
+      view.unmount()
+      expect(shown(open())).toEqual(['page', 'state'])
+    })
+
+    it.each([
+      ['page', 'date'],
+      ['state', 'state'],
+    ])('leaves %s and %s, a choice, alone', (groupBy, sortBy) => {
+      store(groupBy, sortBy)
+      expect(shown(open())).toEqual([groupBy, sortBy])
+    })
+
+    it('chosen on a device that never held it, stays', () => {
+      const view = open()
+      act(() => {
+        view.result.current.setGroupBy('page')
+        view.result.current.setSortBy('state')
+      })
+      view.unmount()
+      expect(shown(open())).toEqual(['page', 'state'])
     })
   })
 

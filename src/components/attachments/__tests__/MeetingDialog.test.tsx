@@ -532,6 +532,18 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     expect(sent).toEqual([])
   })
 
+  it('closes with its `open`, for the opener that keeps it for its exit', async () => {
+    const dialog = (open: boolean) => (
+      <MeetingDialog open={open} onClose={vi.fn()} onCreated={vi.fn()} />
+    )
+    const { rerender } = render(dialog(true))
+    await dateInput()
+
+    rerender(dialog(false))
+
+    expect(screen.queryByTestId('meeting-dialog')).toBeNull()
+  })
+
   it('names the meeting it made in the toast, the default title included', async () => {
     const user = userEvent.setup()
     for (const [typed, title] of [

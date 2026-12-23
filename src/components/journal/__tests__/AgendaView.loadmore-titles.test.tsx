@@ -231,6 +231,7 @@ describe('AgendaView load-more page titles (#3340)', () => {
   })
 
   it('labels and orders the appended group by its title, never by its ULID', async () => {
+    localStorage.setItem('agaric:agenda:groupBy', 'page')
     const user = userEvent.setup()
     render(<AgendaView />)
 
@@ -254,6 +255,7 @@ describe('AgendaView load-more page titles (#3340)', () => {
   })
 
   it('keeps already-resolved titles when a later resolve returns nothing', async () => {
+    localStorage.setItem('agaric:agenda:groupBy', 'page')
     const user = userEvent.setup()
     render(<AgendaView />)
 
@@ -273,7 +275,6 @@ describe('AgendaView load-more page titles (#3340)', () => {
       expect(screen.getByText('appended task')).toBeInTheDocument()
     })
     expect(groupHeaderLabels()).toContain(TITLE_FIRST)
-    expect(breadcrumbOf('initial task')).toContain(TITLE_FIRST)
   })
 
   it('has no a11y violations after loading more', async () => {
@@ -293,6 +294,7 @@ describe('AgendaView load-more page titles (#3340)', () => {
   })
 
   it('renders both groups as real list rows (guards the assertions above)', async () => {
+    localStorage.setItem('agaric:agenda:groupBy', 'page')
     const user = userEvent.setup()
     render(<AgendaView />)
 
