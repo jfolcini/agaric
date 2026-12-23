@@ -62,8 +62,8 @@ describe('a task held on what useDropHold marks', () => {
       vi.advanceTimersByTime(ms)
     })
   const moveOn = (el: Element | null) => {
-    putUnderPointer(el)
-    fireEvent.pointerMove(document, { clientX: 1, clientY: 1 })
+    document.elementFromPoint = (x, y) => (x === 3 && y === 7 ? el : null)
+    fireEvent.pointerMove(document, { clientX: 3, clientY: 7 })
   }
   beforeEach(() => {
     vi.useFakeTimers()

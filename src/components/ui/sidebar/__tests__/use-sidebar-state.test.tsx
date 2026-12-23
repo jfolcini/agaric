@@ -13,11 +13,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import {
   SIDEBAR_WIDTH_DEFAULT,
   SIDEBAR_WIDTH_MIN,
   useSidebarState,
 } from '@/components/ui/sidebar/use-sidebar-state'
+import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 
 beforeEach(() => {
   // Default to desktop viewport so isMobile is false.
@@ -120,6 +122,22 @@ describe('useSidebarState', () => {
     })
     expect(result.current.sidebarWidth).toBe(512)
     expect(localStorage.getItem('sidebar_width')).toBe('512')
+  })
+
+  it('shuts the phone drawer with every other overlay, and stops listening once unmounted', () => {
+    const left = listenersLeftBy(window, () => {
+      const { result, unmount } = renderHook(() => useSidebarState({}))
+      act(() => {
+        result.current.setOpenMobile(true)
+      })
+      expect(result.current.openMobile).toBe(true)
+      act(() => {
+        window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
+      })
+      expect(result.current.openMobile).toBe(false)
+      unmount()
+    })
+    expect(left).not.toContain(CLOSE_ALL_OVERLAYS_EVENT)
   })
 
   it('toggleSidebar flips desktop open state via functional update', () => {

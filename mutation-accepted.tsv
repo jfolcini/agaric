@@ -198,6 +198,9 @@ frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclar
 frontend	src/components/block-tree/use-block-action-orchestration.ts	OptionalChaining	33	1	const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
 # use-block-dnd: a view gives its trees drop days or not for as long as it is mounted, and a new `handleFlush` comes only with another page.
 frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	1	1	[handleFlush, setFocused, takesTasks],
+# use-block-link-resolve: text that names nothing stands in for a title that is not there.
+frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	75	1	const named = titleRefIds(currentCache.get(keyFor(spaceId, id))?.title ?? '')
+frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	71	1	.flatMap((id) => titleRefIds(cache.get(keyFor(spaceId, id))?.title ?? ''))
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
@@ -252,6 +255,20 @@ frontend	src/hooks/useQuerySorting.ts	ArrayDeclaration	47	1	const NO_VALUES: (st
 frontend	src/hooks/useFirstBlocks.ts	StringLiteral	82	1	const refs = Object.values(rows).flatMap((row) => extractUlidRefs(row.content ?? ''))
 # useEditorBlur: a handle without an editor has no text, so nothing is written whichever way this goes.
 frontend	src/hooks/useEditorBlur.ts	ConditionalExpression	1	1	prior.doc !== undefined &&
+# useDropDay: React calls a ref that returns its cleanup only with an element; the test is for the type.
+frontend	src/hooks/useDropDay.ts	ConditionalExpression	5	1	if (!el) return
+# useDropDay: the attribute is looked for, never read.
+frontend	src/hooks/useDropDay.ts	StringLiteral	26	1	el.dataset['dropHold'] = ''
+# useDropDay: the ref never changes, so the listener goes with its element.
+frontend	src/hooks/useDropDay.ts	ArrowFunction	8	1	return () => el.removeEventListener(HOLD_EVENT, onHold)
+# usePageDeleteAction: the dialog is open only with a page to delete.
+frontend	src/hooks/usePageDeleteAction.ts	StringLiteral	51	1	values: { name: displayPageTitle(target?.title ?? '') },
+# useTrashBreadcrumbs: the null test made `false`: no page is kept under a null id, so either way there is no title. The other arms share this key and are killed.
+frontend	src/hooks/useTrashBreadcrumbs.ts	ConditionalExpression	5	1	if (block.page_id === null || block.page_id === block.id) return null
+# useVirtualizedGroupedRows: a page with nothing focused answers its body, never null.
+frontend	src/hooks/useVirtualizedGroupedRows.ts	OptionalChaining	6	1	if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
+# useVirtualizedGroupedRows: each panel passes one ref for its life.
+frontend	src/hooks/useVirtualizedGroupedRows.ts	ArrayDeclaration	1	1	[listRef],
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type

@@ -77,10 +77,12 @@ interface HookProps {
   focusedIndex: number
 }
 
-/** `list` is what the cursor walks; the keyboard is in none by default. */
-function renderGroupedRows(initial: HookProps, list: HTMLElement | null = null) {
+/** `listRef` holds what the cursor walks; the keyboard is in none by default. */
+function renderGroupedRows(
+  initial: HookProps,
+  listRef: { current: HTMLElement | null } = { current: null },
+) {
   const scrollParentRef = { current: null }
-  const listRef = { current: list }
   return renderHook(
     (props: HookProps) =>
       useVirtualizedGroupedRows({
@@ -220,7 +222,10 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
 
   it('scrolls to the header-adjusted virtual index when focusedIndex changes', () => {
     const groups = makeGroups(['A', 2], ['B', 1])
-    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 }, listWithFocusedRow())
+    const { rerender } = renderGroupedRows(
+      { groups, focusedIndex: -1 },
+      { current: listWithFocusedRow() },
+    )
     expect(scrollToIndex).not.toHaveBeenCalled()
 
     // Flat item 2 (B-0) sits at virtual row 4 (two headers precede it).
@@ -231,8 +236,13 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
 
   it('leaves the page where it is while the keyboard is in another list', () => {
     listWithFocusedRow()
-    const other = document.createElement('ul')
-    const { rerender } = renderGroupedRows({ groups: makeGroups(['A', 2]), focusedIndex: 0 }, other)
+    // Its own list is on the page only from the second render.
+    const listRef: { current: HTMLElement | null } = { current: null }
+    const { rerender } = renderGroupedRows(
+      { groups: makeGroups(['A', 2]), focusedIndex: 0 },
+      listRef,
+    )
+    listRef.current = document.createElement('ul')
     rerender({ groups: makeGroups(['A', 3]), focusedIndex: 0 })
     expect(scrollToIndex).not.toHaveBeenCalled()
   })
@@ -240,14 +250,20 @@ describe('useVirtualizedGroupedRows — scroll focused row into view', () => {
   it('leaves the page where it is after a click on a button in a row the cursor is not on', () => {
     const list = listWithFocusedRow()
     list.querySelector('button')?.focus()
-    const { rerender } = renderGroupedRows({ groups: makeGroups(['A', 2]), focusedIndex: 0 }, list)
+    const { rerender } = renderGroupedRows(
+      { groups: makeGroups(['A', 2]), focusedIndex: 0 },
+      { current: list },
+    )
     rerender({ groups: makeGroups(['A', 3]), focusedIndex: 0 })
     expect(scrollToIndex).not.toHaveBeenCalled()
   })
 
   it('ignores a focusedIndex past the grouped portion (DuePanel projected tail)', () => {
     const groups = makeGroups(['A', 2])
-    const { rerender } = renderGroupedRows({ groups, focusedIndex: -1 }, listWithFocusedRow())
+    const { rerender } = renderGroupedRows(
+      { groups, focusedIndex: -1 },
+      { current: listWithFocusedRow() },
+    )
 
     rerender({ groups, focusedIndex: 99 })
     expect(scrollToIndex).not.toHaveBeenCalled()
@@ -347,6 +363,15 @@ describe('useVirtualizedGroupedRows — focused row stays mounted (#5302)', () =
     otherListRow.focus()
 
     expect(rangeExtractor(windowAtTop)).toEqual([0, 1, 2])
+  })
+
+  it('adds nothing for it while its own list is not on the page yet', () => {
+    renderGroupedRows({ groups: makeGroups(['A', 49]), focusedIndex: -1 })
+    const otherListRow = listRow(40)
+    document.body.append(otherListRow)
+    otherListRow.focus()
+
+    expect(rangeExtractors.at(-1)?.(windowAtTop)).toEqual([0, 1, 2])
   })
 
   it('drops a focused row the list has shrunk past, which has no measurement to render', () => {
