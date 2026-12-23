@@ -1,14 +1,14 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { pageRow } from './domain'
+import { folderToggle, pageRow } from './domain'
 import { expect, ipc, navigateToView, test, waitForBoot } from './helpers'
 
 /**
  * The Pages list keys its virtual rows by what they show, not by position. A
  * bookmark toggle re-sorts the list; keyed by position, every row the move
  * shifted was reused for the page that slid into its slot, and handed that
- * page the focused star and a namespace's collapsed state.
+ * page the focused star.
  */
-test('a bookmark re-sort keeps focus and a collapsed namespace with their pages @pages', async ({
+test('a bookmark re-sort keeps focus on the star, and a folded folder folded @pages', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -22,18 +22,18 @@ test('a bookmark re-sort keeps focus and a collapsed namespace with their pages 
   await navigateToView(page, 'Pages')
   const grid = page.getByRole('grid')
   const starredSection = grid.locator('[data-page-section="starred"]')
-  await grid.getByRole('button', { name: 'Toggle Beta namespace' }).click()
-  await expect(grid.getByRole('button', { name: 'two', exact: true })).toHaveCount(0)
-  await expect(grid.getByRole('button', { name: 'one', exact: true })).toBeVisible()
+  await folderToggle(page, 'Beta').click()
+  await expect(pageRow(page, 'Beta/two')).toHaveCount(0)
+  await expect(pageRow(page, 'Alpha/one')).toBeVisible()
 
-  // Meetings sorts below both namespaces, so its move to Bookmarks shifts them.
+  // Meetings sorts below both folders, so its move to Bookmarks shifts them.
   await pageRow(page, 'Meetings').getByRole('button', { name: 'Bookmark page' }).click()
   await expect(starredSection).toBeVisible()
   await expect(
     pageRow(page, 'Meetings').getByRole('button', { name: 'Remove page from bookmarks' }),
   ).toBeFocused()
-  await expect(grid.getByRole('button', { name: 'two', exact: true })).toHaveCount(0)
-  await expect(grid.getByRole('button', { name: 'one', exact: true })).toBeVisible()
+  await expect(pageRow(page, 'Beta/two')).toHaveCount(0)
+  await expect(pageRow(page, 'Alpha/one')).toBeVisible()
 
   await pageRow(page, 'Meetings')
     .getByRole('button', { name: 'Remove page from bookmarks' })
@@ -42,6 +42,6 @@ test('a bookmark re-sort keeps focus and a collapsed namespace with their pages 
   await expect(
     pageRow(page, 'Meetings').getByRole('button', { name: 'Bookmark page' }),
   ).toBeFocused()
-  await expect(grid.getByRole('button', { name: 'two', exact: true })).toHaveCount(0)
-  await expect(grid.getByRole('button', { name: 'one', exact: true })).toBeVisible()
+  await expect(pageRow(page, 'Beta/two')).toHaveCount(0)
+  await expect(pageRow(page, 'Alpha/one')).toBeVisible()
 })

@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { buildPageTree } from '@/lib/page-tree'
+import { buildPageTree, countPagesByFolder } from '@/lib/page-tree'
 
 describe('buildPageTree', () => {
   it('returns empty array for empty input', () => {
@@ -313,5 +313,14 @@ describe('buildPageTree', () => {
     ])
     // Pages pass no key: a segment is its exact spelling.
     expect(buildPageTree(pages).map((node) => node.name)).toEqual(['projects', 'Projects'])
+  })
+})
+
+describe('countPagesByFolder', () => {
+  it('counts the pages in a folder at any depth, and not the page of that name', () => {
+    const pages = ['work', 'work/a', 'work/deep/b', 'work/deep', 'workshop', null].map(
+      (content) => ({ content }),
+    )
+    expect(Object.fromEntries(countPagesByFolder(pages))).toEqual({ work: 3, 'work/deep': 1 })
   })
 })

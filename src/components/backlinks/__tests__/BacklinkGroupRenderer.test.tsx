@@ -108,6 +108,38 @@ describe('BacklinkGroupRenderer', () => {
     expect((await axe(container)).violations).toEqual([])
   })
 
+  it('steps a task’s priority and opens its date there, without opening the row', async () => {
+    await answerInvokeFromMock(vi.mocked(invoke))
+    const blockId = SEED_IDS.BLOCK_GS_1
+    const read = () => dispatch('get_block', { blockId }) as BlockRow
+    dispatch('set_todo_state', { blockId, state: 'TODO', skipOccurrence: false })
+    dispatch('set_priority', { blockId, level: '1' })
+    dispatch('set_due_date', { blockId, date: '2099-08-09' })
+    const handleBlockClick = vi.fn()
+    const handleBlockKeyDown = vi.fn()
+    const { container } = render(
+      <BacklinkGroupRenderer
+        groups={[makeGroup('P1', 'My Page', [read()])]}
+        expandedGroups={{ P1: true }}
+        onToggleGroup={vi.fn()}
+        handleBlockClick={handleBlockClick}
+        handleBlockKeyDown={handleBlockKeyDown}
+        {...defaultResolvers}
+      />,
+    )
+    expect((await axe(container)).violations).toEqual([])
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /P1/ }))
+    await waitFor(() => expect(read().priority).toBe('2'))
+    screen.getByRole('button', { name: /Aug/ }).focus()
+    await user.keyboard('{Enter}')
+    const editor = await screen.findByTestId('due-date-popover')
+    // A click in the row's React tree but outside the row, as on a sheet's scrim.
+    fireEvent.click(editor.parentElement as HTMLElement)
+    expect(handleBlockClick).not.toHaveBeenCalled()
+    expect(handleBlockKeyDown).not.toHaveBeenCalled()
+  })
+
   it('renders group header with title and block count', () => {
     const groups = [makeGroup('P1', 'My Page', [makeBlock({ id: 'B1', content: 'block content' })])]
 

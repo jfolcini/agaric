@@ -47,6 +47,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline; without blocks there is no block panel.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, and each expands to show its children.
+  A task among them shows its checkbox, priority and dates, which [change there](journal-and-agenda.md#task-rows).
   A tag on nothing says in one line how to use it.
   **New**, below the pages, makes a page with the title you type and the tag; `Enter` makes it and leaves the field empty for the next one, `Escape` empties it.
   A page that has the title already gets the tag instead, with Undo.
@@ -239,6 +240,7 @@ A table takes its columns from what the loaded rows hold, until you pick them wi
 *Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.
 A task's [checkbox](editor.md#markdown-surface) stands before its text, in a list and in a table, and ticks it there.
+In a list its priority and dates stand after the text and [change there](journal-and-agenda.md#task-rows) too.
 
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.

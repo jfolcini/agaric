@@ -4,9 +4,9 @@
  * `PageBrowserRowRenderer` is the per-row dispatcher inside the
  * `PageBrowser` virtualizer. It branches on `row.kind`:
  *
- *   - `header`    → `HeaderRow`     (section header: Starred / Pages)
- *   - `tree-page` → `TreePageRow`   (recursive `PageTreeItem` wrapper)
- *   - `page`      → `FlatPageRow`   (metadata-aware `PageRow` leaf)
+ *   - `header` → `HeaderRow`     (section header: Starred / Pages)
+ *   - `folder` → `PureFolderRow` (a folder that is no page)
+ *   - `page`   → `FlatPageRow`   (metadata-aware `PageRow`)
  *
  * These tests drive each branch.
  *
@@ -16,6 +16,7 @@
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -26,7 +27,6 @@ import {
 import type { PageBrowserRow } from '@/hooks/usePageBrowserGrouping'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
-import type { PageTreeNode } from '@/lib/page-tree'
 
 /** #2850 — no-op `ViewportObserver` stub (see `PageRow.test.tsx`). */
 function makeMockViewport(): ViewportObserver {
@@ -79,17 +79,6 @@ function ulidPrefixForMs(ms: number): string {
   return out
 }
 
-/** A leaf tree node (single segment, no children). */
-function treeNode(overrides: Partial<PageTreeNode> = {}): PageTreeNode {
-  return {
-    name: 'work',
-    fullPath: 'work',
-    pageId: 'tree-page-1',
-    children: [],
-    ...overrides,
-  }
-}
-
 /**
  * Build the full prop bag. `row` is required (it drives the branch); the
  * rest default to inert values and can be overridden per-test.
@@ -107,12 +96,13 @@ function baseProps(
     filterText: '',
     isFiltering: false,
     aliasMatchId: null,
-    deletingId: null,
     isStarred: () => false,
     toggleStar: vi.fn(),
     onPageSelect: vi.fn(),
     onCreateUnder: vi.fn(),
-    onDeleteRequest: vi.fn(),
+    folderCounts: new Map(),
+    onToggleFolder: vi.fn(),
+    menuItems: () => [],
     selectedIds: new Set<string>(),
     onToggleMultiSelect: vi.fn(),
     viewport: makeMockViewport(),
@@ -134,6 +124,7 @@ describe('PageBrowserRowRenderer — page leaf (PageRow)', () => {
     kind: 'page',
     page: blockRow({ id: 'leaf-1', content: 'Project Alpha' }),
     pageIndex: 0,
+    depth: 0,
   }
 
   it('renders the PageRow leaf variant', () => {
@@ -156,9 +147,9 @@ describe('PageBrowserRowRenderer — header rows', () => {
     expect(screen.getByText('3')).toBeInTheDocument()
     // Accessible label carries the count via the labelledby span.
     expect(screen.getByText('Bookmarks, 3 pages')).toBeInTheDocument()
-    // Not a page leaf, not a tree row.
+    // Not a page row, not a folder row.
     expect(container.querySelector('[data-page-item]')).toBeNull()
-    expect(container.querySelector('[data-page-tree-row]')).toBeNull()
+    expect(container.querySelector('[data-page-folder]')).toBeNull()
   })
 
   // The section break is the row divider of the row above (`list-row`); the
@@ -174,147 +165,115 @@ describe('PageBrowserRowRenderer — header rows', () => {
   })
 })
 
-describe('PageBrowserRowRenderer — tree-page rows', () => {
-  it('renders the tree-page wrapper hosting a PageTreeItem leaf', () => {
-    const treeRow: PageBrowserRow = {
-      kind: 'tree-page',
-      node: treeNode({ name: 'work', fullPath: 'work', pageId: 'tp-1', children: [] }),
-      pageIndex: 0,
-      depth: 0,
-    }
-    const { container } = renderRow(baseProps(treeRow))
-    const wrapper = container.querySelector('[data-page-tree-row]')
-    expect(wrapper).not.toBeNull()
-    // Stable activedescendant id keyed off the node fullPath.
-    expect(container.querySelector('#page-row-work')).not.toBeNull()
-    // The inner PageTreeItem renders the segment name.
-    expect(screen.getByText('work')).toBeInTheDocument()
-    // Not a flat page leaf.
-    expect(container.querySelector('[data-page-item]')).toBeNull()
+describe('PageBrowserRowRenderer — folder rows', () => {
+  const folderRow = (expanded = true): PageBrowserRow => ({
+    kind: 'folder',
+    name: 'garden',
+    folder: { path: 'projects/garden', expanded },
+    pageIndex: 2,
+    depth: 1,
   })
 
-  it('renders a namespace tree-page with indentation/affordances for children', () => {
-    // Pure namespace node (no pageId, has children) — PageTreeItem renders
-    // the collapsible folder with a nested leaf at depth+1. `pageId` is
-    // omitted entirely (not set to `undefined`) for exactOptionalPropertyTypes.
-    const namespaceNode: PageTreeNode = {
-      name: 'projects',
-      fullPath: 'projects',
-      children: [
-        treeNode({ name: 'alpha', fullPath: 'projects/alpha', pageId: 'child-1', children: [] }),
-      ],
-    }
-    const treeRow: PageBrowserRow = {
-      kind: 'tree-page',
-      node: namespaceNode,
-      pageIndex: 0,
-      depth: 0,
-    }
-    const { container } = renderRow(baseProps(treeRow, { isFiltering: true }))
-    expect(container.querySelector('[data-page-tree-row]')).not.toBeNull()
-    expect(screen.getByText('projects')).toBeInTheDocument()
-    // The nested child renders below the namespace folder (forceExpand via
-    // isFiltering keeps it visible).
-    expect(screen.getByText('alpha')).toBeInTheDocument()
-    // The "create under" affordance for the namespace is present.
-    expect(screen.getByRole('button', { name: /create.*projects/i })).toBeInTheDocument()
+  it('is one button that says whether the folder is open and how many pages it holds', async () => {
+    const onToggleFolder = vi.fn()
+    const user = userEvent.setup()
+    const folderCounts = new Map([['projects/garden', 3]])
+    const { rerender } = renderRow(baseProps(folderRow(), { onToggleFolder, folderCounts }))
+    const button = screen.getByRole('button', { name: /^garden\s*3 pages$/ })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await user.click(button)
+    expect(onToggleFolder.mock.calls).toEqual([['projects/garden']])
+    rerender(
+      <div role="grid" aria-label="pages">
+        <PageBrowserRowRenderer {...baseProps(folderRow(false))} />
+      </div>,
+    )
+    // The number shows once it is known.
+    expect(screen.getByRole('button', { name: 'garden' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('creates a page in the folder', async () => {
+    const onCreateUnder = vi.fn()
+    const user = userEvent.setup()
+    renderRow(baseProps(folderRow(), { onCreateUnder }))
+    await user.click(screen.getByRole('button', { name: 'Create page under projects/garden' }))
+    expect(onCreateUnder.mock.calls).toEqual([['projects/garden']])
+  })
+
+  it('does not fold while a filter shows every folder', () => {
+    renderRow(baseProps(folderRow(), { isFiltering: true }))
+    expect(screen.getByRole('button', { name: 'garden' })).toBeDisabled()
   })
 
   // `list-cursor` is a tint and edge bar at rest whose ring is gated in CSS on the grid
   // holding keyboard focus; jsdom cannot evaluate that gate, so the class
   // contract is the assertion: the cursor never carries an inline ring.
-  it('marks the focused tree-page row with list-cursor, not an inline ring', () => {
-    const treeRow: PageBrowserRow = {
-      kind: 'tree-page',
-      node: treeNode({ name: 'work', fullPath: 'work', pageId: 'tp-1', children: [] }),
-      pageIndex: 2,
-      depth: 0,
-    }
-    const { container } = renderRow(baseProps(treeRow, { focusedIndex: 2 }))
-    const wrapper = container.querySelector('[data-page-tree-row]')
-    expect(wrapper?.className).toContain('list-cursor')
-    expect(wrapper?.className).not.toContain('ring-2')
+  it('marks the row under the cursor with list-cursor, not an inline ring', () => {
+    const { container } = renderRow(baseProps(folderRow(), { focusedIndex: 2 }))
+    const row = container.querySelector('#page-row-folder\\:projects\\/garden')
+    expect(row).toHaveClass('list-cursor')
+    expect(row).toHaveAttribute('aria-selected', 'true')
+    expect(row?.className).not.toContain('ring-2')
   })
 
-  it('leaves a non-cursor tree-page row unmarked', () => {
-    const treeRow: PageBrowserRow = {
-      kind: 'tree-page',
-      node: treeNode({ name: 'work', fullPath: 'work', pageId: 'tp-1', children: [] }),
-      pageIndex: 2,
-      depth: 0,
-    }
-    const { container } = renderRow(baseProps(treeRow, { focusedIndex: 0 }))
-    const wrapper = container.querySelector('[data-page-tree-row]')
-    expect(wrapper?.className).not.toContain('list-cursor')
+  it('leaves any other row unmarked', () => {
+    const { container } = renderRow(baseProps(folderRow(), { focusedIndex: 0 }))
+    const row = container.querySelector('[data-page-folder]')
+    expect(row).not.toHaveClass('list-cursor')
+    expect(row).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('has no a11y violations', async () => {
+    const { container } = renderRow(baseProps(folderRow()))
+    expect(await axe(container)).toHaveNoViolations()
+  }, 20_000)
+})
+
+describe('PageBrowserRowRenderer — a page with pages under it', () => {
+  it('shows how many, by its title', () => {
+    renderRow(
+      baseProps(
+        {
+          kind: 'page',
+          page: blockRow({ content: 'work/plans' }),
+          pageIndex: 0,
+          depth: 1,
+          name: 'plans',
+          folder: { path: 'work/plans', expanded: false },
+        },
+        { folderCounts: new Map([['work/plans', 1]]) },
+      ),
+    )
+    expect(screen.getByText('1 page')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pages in work/plans' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
   })
 })
 
 describe('PageBrowserRowRenderer — duplicate titles (#4709)', () => {
-  it('renders duplicate children as separate rows without colliding React keys', () => {
-    // `PageTreeItem` keyed its children by `fullPath`; duplicate-title
-    // siblings share one, so React warns and the two rows are no longer
-    // independently identified.
-    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const namespaceNode: PageTreeNode = {
-        name: 'ns',
-        fullPath: 'ns',
-        children: [
-          {
-            name: 'dup',
-            fullPath: 'ns/dup',
-            pageId: 'P1',
-            duplicateTitle: true,
-            children: [],
-          },
-          {
-            name: 'dup',
-            fullPath: 'ns/dup',
-            pageId: 'P2',
-            nodeKey: 'ns/dup#P2',
-            duplicateTitle: true,
-            children: [],
-          },
-        ],
-      }
-      renderRow(
-        baseProps(
-          { kind: 'tree-page', node: namespaceNode, pageIndex: 0, depth: 0 },
-          { isFiltering: true },
-        ),
-      )
-      expect(screen.getAllByText('dup')).toHaveLength(2)
-      const keyWarnings = warn.mock.calls.filter((args) =>
-        args.some((a) => typeof a === 'string' && a.includes('same key')),
-      )
-      expect(keyWarnings).toEqual([])
-    } finally {
-      warn.mockRestore()
-    }
-  })
-
-  it('shows the creation date on a duplicate-title leaf row', () => {
-    // Disambiguation cue: the ULID-encoded creation timestamp, the one
-    // property that reliably differs between two identically-titled
-    // pages (the breadcrumb is identical by construction).
-    const dupLeaf: PageTreeNode = {
-      name: 'Agaric',
-      fullPath: 'Agaric',
-      // 2026-05-05T00:00:00.000Z encoded as a ULID time prefix.
-      pageId: `${ulidPrefixForMs(Date.UTC(2026, 4, 5, 12))}0123456789ABCDEF`,
-      duplicateTitle: true,
-      children: [],
-    }
+  /** The cue of the row of a page created at `ms`, if it has one. */
+  const cue = (ms: number, duplicateTitle = true): string | null | undefined => {
+    const id = `${ulidPrefixForMs(ms)}0123456789ABCDEF`
     const { container } = renderRow(
-      baseProps({ kind: 'tree-page', node: dupLeaf, pageIndex: 0, depth: 0 }),
+      baseProps({
+        kind: 'page',
+        page: blockRow({ id, content: 'Agaric' }),
+        pageIndex: 0,
+        depth: 0,
+        ...(duplicateTitle && { duplicateTitle }),
+      }),
     )
-    const cue = container.querySelector('[data-duplicate-title-cue]')
+    return container.querySelector('[data-duplicate-title-cue]')?.textContent
+  }
+
+  it('shows the creation date and time on a row whose title another page has', () => {
     // Asserted structurally, not as an absolute string: `formatTimestamp`
     // renders in the runner's local zone, so a literal like '02:00 PM' passes
     // in CEST and fails in CI's UTC. What matters is that the cue carries a
-    // TIME as well as a date — the same-day test below is what pins that the
-    // time actually discriminates.
-    expect(cue?.textContent).toMatch(/May 5, 2026, \d{1,2}:\d{2}\s?(AM|PM)/)
+    // TIME as well as a date.
+    expect(cue(Date.UTC(2026, 4, 5, 12))).toMatch(/May 5, 2026, \d{1,2}:\d{2}\s?(AM|PM)/)
   })
 
   it('separates two duplicates created on the SAME DAY', () => {
@@ -323,51 +282,15 @@ describe('PageBrowserRowRenderer — duplicate titles (#4709)', () => {
     // gave at most a handful of distinct labels across all 15, which is a cue
     // that looks like an answer and is not one. ULIDs are ms-precision, so
     // two pages minted hours apart on one day are distinguishable.
-    const label = (ms: number): string | null | undefined => {
-      const node: PageTreeNode = {
-        name: 'Agaric',
-        fullPath: 'Agaric',
-        pageId: `${ulidPrefixForMs(ms)}0123456789ABCDEF`,
-        duplicateTitle: true,
-        children: [],
-      }
-      const { container } = renderRow(
-        baseProps({ kind: 'tree-page', node, pageIndex: 0, depth: 0 }),
-      )
-      return container.querySelector('[data-duplicate-title-cue]')?.textContent
-    }
-    const morning = label(Date.UTC(2026, 4, 5, 8))
-    const evening = label(Date.UTC(2026, 4, 5, 19))
+    const morning = cue(Date.UTC(2026, 4, 5, 8))
+    const evening = cue(Date.UTC(2026, 4, 5, 19))
     expect(morning).toBeTruthy()
     expect(evening).toBeTruthy()
     expect(morning).not.toBe(evening)
   })
 
-  it('leaves a unique-title leaf row without the cue', () => {
-    const soloLeaf = treeNode({
-      name: 'Solo',
-      fullPath: 'Solo',
-      pageId: `${ulidPrefixForMs(Date.UTC(2026, 4, 5, 12))}0123456789ABCDEF`,
-      children: [],
-    })
-    const { container } = renderRow(
-      baseProps({ kind: 'tree-page', node: soloLeaf, pageIndex: 0, depth: 0 }),
-    )
-    expect(container.querySelector('[data-duplicate-title-cue]')).toBeNull()
-  })
-
-  it('shows the creation date on a duplicate-title flat row', () => {
-    const pageId = `${ulidPrefixForMs(Date.UTC(2026, 4, 5, 12))}0123456789ABCDEF`
-    const { container } = renderRow(
-      baseProps({
-        kind: 'page',
-        page: blockRow({ id: pageId, content: 'Agaric' }),
-        pageIndex: 0,
-        duplicateTitle: true,
-      }),
-    )
-    const cue = container.querySelector('[data-duplicate-title-cue]')
-    expect(cue?.textContent).toMatch(/May 5, 2026, \d{1,2}:\d{2}\s?(AM|PM)/)
+  it('leaves a row with a title of its own without the cue', () => {
+    expect(cue(Date.UTC(2026, 4, 5, 12), false)).toBeUndefined()
   })
 })
 
@@ -377,6 +300,7 @@ describe('PageBrowserRowRenderer — a11y', () => {
       kind: 'page',
       page: blockRow({ id: 'leaf-axe', content: 'Roadmap' }),
       pageIndex: 0,
+      depth: 0,
     }
     const { container } = renderRow(baseProps(pageRow))
     await waitFor(async () => {
