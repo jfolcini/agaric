@@ -26,7 +26,9 @@ export function JournalHeader({
   ...header
 }: JournalHeaderProps): React.ReactElement {
   const phoneLayout = usePhoneLayout()
-  const row = <FeaturePageHeader {...header} large className="journal-page-header" />
+  const row = (
+    <FeaturePageHeader {...header} large className="journal-page-header [&_h1]:font-note" />
+  )
   // The phone's top bar names the date, so a title with no menu shows nothing
   // there and takes no room above the view.
   if (phoneLayout && header.kebab == null) return row

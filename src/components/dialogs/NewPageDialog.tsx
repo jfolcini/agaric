@@ -27,6 +27,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -340,11 +341,7 @@ export function NewPageDialog({
                 </Select>
               </div>
             )}
-            {createError && (
-              <p role="alert" className="text-sm text-destructive">
-                {createError}
-              </p>
-            )}
+            {createError && <FieldError>{createError}</FieldError>}
           </form>
           {/* Nothing to compare while the title is blank, and nothing to add
             under "already exists" when no other page is similar. */}

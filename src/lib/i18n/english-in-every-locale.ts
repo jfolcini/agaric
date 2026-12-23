@@ -20,6 +20,9 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   'referenceSheet.markdown.title',
   'settings.themeDracula',
   'settings.themeOneDarkPro',
+  'settings.noteFontInter',
+  'settings.noteFontLiterata',
+  'settings.noteFontHyperlegible',
   'integrations.github.title',
   'integrations.gitlab.title',
 ]

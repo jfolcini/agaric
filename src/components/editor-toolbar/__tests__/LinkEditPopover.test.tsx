@@ -691,6 +691,7 @@ describe('LinkEditPopover', () => {
       fireEvent.click(screen.getByRole('button', { name: t('linkEdit.apply') }))
 
       expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(input).toHaveAccessibleDescription(screen.getByRole('alert').textContent ?? '')
 
       // After typing the error clears.
       fireEvent.change(input, { target: { value: 'https://example.com' } })

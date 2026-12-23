@@ -608,7 +608,7 @@ describe('QueryBuilderModal', () => {
       expect(warning.getAttribute('aria-live')).toBe('polite')
       expect(warning.getAttribute('role')).not.toBe('status')
       expect(keyInput).toHaveAttribute('aria-invalid', 'true')
-      expect(keyInput.className).toContain('border-destructive')
+      expect(keyInput).toHaveAccessibleDescription(warning.textContent ?? '')
     })
 
     it('does NOT show warning for a known property key', async () => {

@@ -1,4 +1,4 @@
-# Session 5035 — the week's tasks under each day
+# Session 5036 — the week's tasks under each day
 
 PR 1 of #7591: Week as a list. The seven columns are PR 2.
 
@@ -20,3 +20,15 @@ PR 1 of #7591: Week as a list. The seven columns are PR 2.
 
 - `agenda_cache` keeps one row per block and day. A block with two dates on one day counts once, under one of them.
 - happy-dom's axe hangs on an element id with a space in it.
+
+## Red first
+
+`just e2e-bridge e2e/journal-week-tasks.spec.ts e2e/week-tasks-after-write.spec.ts` on `main`: 4 failed, on the missing *No date* list and on `day-task` rows not found under their day. On the branch all pass.
+
+Unit tests were shown red by breaking the code they cover, with Stryker over the changed lines of `WeeklyView`, `DayTaskList`, `DayMenu`, `RescheduleDropZone` and `task-buckets`; what is left alive is equivalent, a log label or a class list.
+
+## The independent review
+
+- A failed read emptied the week without a word. `useOpenTasks` now says so, for Week, Month and the day's *Tasks* panel. Red: `npx vitest run src/hooks/__tests__/useOpenTasks.test.ts`, no message.
+- Arrow keys did nothing in the day's ⋮. Red: `npx vitest run src/components/journal/__tests__/DayMenu.test.tsx`, *Move to Trash* not focused.
+- Two stale names, a duplicate log and a hand-edited line of `e2e/coverage-map.json` are gone.

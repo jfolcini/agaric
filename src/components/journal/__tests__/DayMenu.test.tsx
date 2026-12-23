@@ -48,6 +48,22 @@ describe.each([
     device.narrow = onPhone
   })
 
+  it('moves between its two rows with the arrow keys', async () => {
+    const user = userEvent.setup()
+    await user.click(renderMenu())
+    const bookmark = await screen.findByRole('menuitem', { name: t('journal.dayBookmark') })
+    const trash = screen.getByRole('menuitem', { name: t('journal.dayMoveToTrash') })
+    bookmark.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(trash).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(bookmark).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(trash).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(bookmark).toHaveFocus()
+  })
+
   it('bookmarks the day, then says that it can be undone', async () => {
     const user = userEvent.setup()
     const trigger = renderMenu()
