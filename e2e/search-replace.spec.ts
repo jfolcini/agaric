@@ -16,6 +16,7 @@ import {
   navigateToView,
   openPage,
   openSearchView,
+  settleBackend,
   submitSearch,
   test,
 } from './helpers'
@@ -36,6 +37,8 @@ async function seedPage(page: Page, title: string, contents: string[]): Promise<
       position: null,
     })),
   })
+  // A search is run once, so the blocks are indexed before it.
+  await settleBackend(page)
   return pageId
 }
 
