@@ -65,8 +65,6 @@ export function ListRows(): ReactElement {
         depth={0}
         onNavigate={() => undefined}
         onCreateUnder={() => undefined}
-        filterText=""
-        forceExpand
       />
     </div>
   )

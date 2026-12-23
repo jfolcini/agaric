@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
+import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { loadSavedViews, saveView } from '@/lib/saved-views'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -30,6 +31,9 @@ import { useSpaceStore } from '@/stores/space'
 const device = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
 
+vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(async () => {}) }))
+
+const mockedWriteText = vi.mocked(writeText)
 const mockedToastSuccess = vi.mocked(toast.success)
 const mockedToastError = vi.mocked(toast.error)
 
@@ -43,6 +47,24 @@ const SAMPLE_SPEC: SavedQuerySpec = {
   group_by: null,
   aggregates: [],
 }
+
+const TODO_SPEC: SavedQuerySpec = {
+  filter: {
+    type: 'And',
+    children: [
+      {
+        type: 'Leaf',
+        primitive: { type: 'State', values: ['TODO'], is_null: false, exclude: false },
+      },
+    ],
+  },
+  sort: [],
+  fulltext: 'budget',
+  group_by: null,
+  aggregates: [],
+}
+
+const ORDER: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' } }]
 
 const OTHER_SPEC: SavedQuerySpec = { ...SAMPLE_SPEC, fulltext: '' }
 
@@ -282,6 +304,85 @@ describe('SavedViews', () => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageBrowser.savedViews.deleteFailed')),
     )
     expect(await storedNames()).toEqual(['My view'])
+  })
+
+  const copyRow = (menu: HTMLElement): HTMLElement =>
+    within(menu).getByRole('button', { name: t('advancedQuery.savedViews.copyAsBlock') })
+
+  it('copies a view as a query block, saying what the line leaves out', async () => {
+    await saveView(SPACE_ID, 'Grouped', {
+      kind: 'query',
+      spec: { ...TODO_SPEC, group_by: { key: { type: 'State' } }, sort: ORDER },
+    })
+    await saveView(SPACE_ID, 'Plain', { kind: 'query', spec: TODO_SPEC })
+    renderPicker()
+    const user = userEvent.setup()
+
+    const menu = await openActions(user, 'Plain')
+    await user.click(copyRow(menu))
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenCalledWith('Copied. Paste it into an empty line.'),
+    )
+    expect(mockedWriteText).toHaveBeenLastCalledWith('{{query budget state:TODO}}')
+    expect(menu).not.toBeInTheDocument()
+
+    await user.click(copyRow(await openActions(user, 'Grouped')))
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
+        'Copied as a plain list, without its order and groups',
+      ),
+    )
+    expect(mockedWriteText).toHaveBeenLastCalledWith('{{query budget state:TODO}}')
+  })
+
+  it('turns the row off for a view that fits in no block, and a screen reader hears why', async () => {
+    const filter = { type: 'Not', child: TODO_SPEC.filter } as const
+    await saveView(SPACE_ID, 'Unfit', { kind: 'query', spec: { ...TODO_SPEC, filter } })
+    renderPicker()
+    const user = userEvent.setup()
+    const menu = await openActions(user, 'Unfit')
+    const row = copyRow(menu)
+    expect(row).toHaveAttribute('aria-disabled', 'true')
+    expect(row).toHaveAccessibleDescription(
+      'Search words and these conditions do not fit in one block',
+    )
+    expect(await axe(menu)).toHaveNoViolations()
+
+    await user.click(row)
+    expect(mockedWriteText).not.toHaveBeenCalled()
+    expect(menu).toBeInTheDocument()
+  })
+
+  it('shows the error of opening it for a view that cannot be read', async () => {
+    await saveView(SPACE_ID, 'No filter', { kind: 'query', spec: { sort: [] } })
+    renderPicker()
+    const user = userEvent.setup()
+    await user.click(
+      await within(await openMenu(user)).findByRole('button', {
+        name: t('pageBrowser.savedViews.apply', { name: 'No filter' }),
+      }),
+    )
+    const opening = mockedToastError.mock.calls[0]
+    expect(opening).toBeDefined()
+
+    const menu = await openActions(user, 'No filter')
+    expect(copyRow(menu)).not.toHaveAttribute('aria-disabled')
+    await user.click(copyRow(menu))
+    expect(mockedToastError.mock.calls[1]).toEqual(opening)
+    expect(menu).not.toBeInTheDocument()
+    expect(mockedWriteText).not.toHaveBeenCalled()
+  })
+
+  it('says so when the clipboard refuses', async () => {
+    mockedWriteText.mockRejectedValueOnce(new Error('denied'))
+    renderPicker()
+    const user = userEvent.setup()
+    await saveView(SPACE_ID, 'Plain', { kind: 'query', spec: TODO_SPEC })
+    await user.click(copyRow(await openActions(user, 'Plain')))
+    await waitFor(() =>
+      expect(mockedToastError).toHaveBeenCalledWith(t('advancedQuery.savedViews.copyFailed')),
+    )
+    expect(mockedToastSuccess).not.toHaveBeenCalled()
   })
 
   it("has no axe violations, closed, open and on a view's own menu", async () => {

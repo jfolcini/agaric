@@ -72,7 +72,7 @@ App
 | --- | --- | --- |
 | **Journal** | Eager-mounted; dated modes use the cursor to scope content, while Stream and Agenda hide the previous/next stepper and date display. | Sidebar |
 | **Search** | Debounced + cursor-paginated FTS; filter chips for page-path globs, tags and the other filter-DSL tokens. `Ctrl+Shift+F` also focuses it (`Ctrl+F` is in-page find, not this view). | Sidebar |
-| **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Templates and Query buttons. | Sidebar |
+| **Pages** | Virtualised list of all page blocks; multi-select, and a menu on each row. Its header carries the Templates and Query buttons. | Sidebar |
 | **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, and an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
@@ -141,7 +141,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 | **TrashPurgeDialog** + batch variants     | Trash view actions                                                     |
 | **LinkEditPopover**                       | FormattingToolbar External Link / SelectionBubbleMenu Link             |
 | **AddPropertyPopover**                    | "+ Add" inside property surfaces                                       |
-| **DateChipEditor**                        | A task row's date chips (Agenda, Due panel)                            |
+| **DateChipEditor**                        | A task row's date chips, except in Search and on a board card          |
 | **PageHeaderMenu**                        | Kebab in PageHeader                                                    |
 | **FormattingToolbar overflow**            | `MoreHorizontal` when toolbar narrows                                  |
 | **AddFilterMenu**                         | *Add filter* in Search, Pages, Query, Graph, the Agenda and References |

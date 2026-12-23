@@ -63,8 +63,6 @@ const treeNode = (children: string[]) => (
     depth={0}
     onNavigate={noop}
     onCreateUnder={noop}
-    filterText=""
-    forceExpand={false}
   />
 )
 
@@ -81,15 +79,21 @@ const recents = (bookmarked: string[]) =>
 
 /** Each place, and whether the icon stands in for a glyph there. */
 const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
-  ['a page of the Pages tree', () => treeNode([]), true],
+  ['a page of the Pages tree', () => treeNode([]), false],
   ['a page of the Pages tree with pages under it', () => treeNode(['Beds']), false],
   [
     'a Pages row',
     () => (
       <PageRow
         pageId="P1"
+        rowId="page-row-0"
         title={TITLE}
         filterText=""
+        name={undefined}
+        depth={0}
+        expanded={undefined}
+        folderCount={undefined}
+        foldDisabled={false}
         virtualRowIndex={0}
         virtualRowStart={0}
         measureElement={undefined}
@@ -97,21 +101,17 @@ const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
         focusedIndex={-1}
         starred={false}
         showAliasBadge={false}
-        deleting={false}
         duplicateTitle={false}
         lastModifiedAt={null}
         inboundLinkCount={0}
         childBlockCount={0}
-        hasTags={false}
-        hasTodo={false}
-        hasScheduled={false}
-        hasDue={false}
         multiSelected={false}
         selectionActive={false}
         onToggleMultiSelect={noop}
         onSelect={noop}
         onToggleStar={noop}
-        onDeleteRequest={noop}
+        onToggleFolder={noop}
+        menuItems={() => []}
         viewport={{
           createObserveRef: () => noop,
           isOffscreen: () => false,

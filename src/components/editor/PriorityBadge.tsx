@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
  * Display label for a priority level: `P{level}`, so a level from before the
  * levels were fixed, which can be any string, renders too.
  */
-function priorityLabel(priority: string): string {
+export function priorityLabel(priority: string): string {
   return `P${priority}`
 }
 
@@ -30,11 +30,13 @@ export function PriorityBadge({
   priority,
   onCycle,
   className,
+  tabIndex,
 }: {
   priority: string
   /** Steps to the next priority; without it the badge is no control. */
   onCycle?: (() => void) | undefined
   className?: string
+  tabIndex?: number | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
   const badge = (
@@ -55,6 +57,7 @@ export function PriorityBadge({
         <button
           ref={focusRowOnRemoval}
           type="button"
+          tabIndex={tabIndex}
           className={cn(
             'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center',
             className,

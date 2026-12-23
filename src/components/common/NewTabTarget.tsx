@@ -4,8 +4,9 @@
  * the page in a background tab. With `dragsPage`, dragging it into the editor
  * links the page there (`page-drag.ts`); only where asked, since a draggable
  * element takes the press that would select its text. `items` stand above
- * "Open in new tab"; a phone shows them in a bottom sheet. On a touch phone,
- * which shows no tabs, an element without `items` renders untouched.
+ * "Open in new tab", or below it with `newTabFirst`; a phone shows them in a
+ * bottom sheet. On a touch phone, which shows no tabs, an element without
+ * `items` renders untouched.
  */
 
 import { Slot } from 'radix-ui'
@@ -37,8 +38,12 @@ export interface NewTabTargetProps {
   title: string
   /** Dragging the element carries the page (`page-drag.ts`). */
   dragsPage?: boolean
-  /** What else the element's menu offers, above "Open in new tab". */
+  /** What else the element's menu offers. */
   items?: readonly TargetMenuItem[]
+  /** Puts "Open in new tab" above `items` instead. */
+  newTabFirst?: boolean
+  /** The heading of the menu's bottom sheet on a phone. */
+  menuTitle?: string
   /** One element that takes a ref and event props. */
   children: React.ReactElement
 }
@@ -67,6 +72,8 @@ export function NewTabTarget({
   title,
   dragsPage = false,
   items = NO_ITEMS,
+  newTabFirst = false,
+  menuTitle,
   children,
 }: NewTabTargetProps): React.ReactElement {
   const { t } = useTranslation()
@@ -74,9 +81,11 @@ export function NewTabTarget({
   const phoneLayout = usePhoneLayout()
   const [pick, runPicked] = usePickedItem()
   const openPage = open && (() => open(pageId, title))
+  const newTab = openPage ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }] : NO_ITEMS
+  const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
   if (phoneLayout && items.length > 0) {
     return (
-      <SheetTarget items={items} openPage={openPage}>
+      <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
         {children}
       </SheetTarget>
     )
@@ -101,12 +110,11 @@ export function NewTabTarget({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
-        {items.map((item) => (
-          <ContextMenuItem key={item.label} onSelect={() => pick(item)}>
-            {item.label}
+        {rows.map((row) => (
+          <ContextMenuItem key={row.label} onSelect={() => pick(row)}>
+            {row.label}
           </ContextMenuItem>
         ))}
-        <ContextMenuItem onSelect={openPage}>{t('tabs.openInNewTab')}</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -114,18 +122,19 @@ export function NewTabTarget({
 
 /** A phone's form of the menu: a hold on the element opens it as a bottom sheet. */
 function SheetTarget({
-  items,
+  rows,
   openPage,
+  heading,
   children,
 }: {
-  items: readonly TargetMenuItem[]
+  rows: readonly TargetMenuItem[]
   openPage: (() => void) | undefined
+  heading: string | undefined
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [pick, runPicked] = usePickedItem()
-  const rows = openPage ? [...items, { label: t('tabs.openInNewTab'), onSelect: openPage }] : items
   return (
     <>
       <Slot.Root
@@ -149,7 +158,7 @@ function SheetTarget({
       <MenuSheet
         open={open}
         onOpenChange={setOpen}
-        title={t('contextMenu.blockActions')}
+        title={heading ?? t('contextMenu.blockActions')}
         onKeyDown={stopKeys}
         onCloseAutoFocus={(e) => {
           keepFocusThatMovedOn(e)

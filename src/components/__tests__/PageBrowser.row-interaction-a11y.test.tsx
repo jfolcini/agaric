@@ -4,7 +4,7 @@
 // keyboard-nav / header-outlet UI details.
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,9 +63,10 @@ vi.mock('@/stores/recent-pages', async (importActual) => {
   return { ...actual, getRecentPagesForSpace: vi.fn(() => []) }
 })
 
-/** Find the trash (delete) button within a page row via its aria-label. */
-function findTrashButton(row: HTMLElement): HTMLButtonElement {
-  return within(row).getByRole('button', { name: /delete page/i })
+/** Pick *Delete* in the menu a right-click on the page's row opens. */
+async function pickDelete(title: string): Promise<void> {
+  fireEvent.contextMenu(screen.getByText(title))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
 }
 
 beforeEach(() => {
@@ -159,7 +160,7 @@ describe('PageBrowser', () => {
     expect(innerBtn?.className).toContain('focus-ring-visible')
     expect(innerBtn?.className).toContain('focus-visible:-outline-offset-3')
   })
-  it('star-toggle and delete buttons draw their focus ring inside', async () => {
+  it('star-toggle button draws its focus ring inside', async () => {
     stubPageRowInvoke(mockedInvoke, {
       list_pages_with_metadata: () =>
         pageList([makePage({ id: 'P1', content: 'Inset Buttons Page' })]),
@@ -171,35 +172,7 @@ describe('PageBrowser', () => {
 
     const pageRow = screen.getByText('Inset Buttons Page').closest('.group') as HTMLElement
     const starBtn = within(pageRow).getByRole('button', { name: /bookmark page/i })
-    const deleteBtn = findTrashButton(pageRow)
     expect(starBtn).toHaveClass('focus-visible:-outline-offset-3')
-    expect(deleteBtn).toHaveClass('focus-visible:-outline-offset-3')
-  })
-  it('delete button is disabled while deletion is in progress', async () => {
-    const user = userEvent.setup()
-    // `delete_block` never resolves, so the trash button stays disabled.
-    stubPageRowInvoke(mockedInvoke, {
-      list_pages_with_metadata: () => pageList([makePage({ id: 'P1', content: 'Deleting Page' })]),
-      delete_block: () => new Promise<never>(() => {}),
-    })
-
-    render(<PageBrowser />)
-
-    await screen.findByText('Deleting Page')
-
-    // Open dialog
-    const pageRow = screen.getByText('Deleting Page').closest('.group') as HTMLElement
-    const trashBtn = findTrashButton(pageRow)
-    await user.click(trashBtn)
-
-    // Click Delete in dialog
-    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
-    await user.click(confirmBtn)
-
-    // Dialog closes but trash button should be disabled while delete is in progress
-    await waitFor(() => {
-      expect(trashBtn).toBeDisabled()
-    })
   })
   it('success toast offers Undo after delete', async () => {
     const user = userEvent.setup()
@@ -220,10 +193,7 @@ describe('PageBrowser', () => {
 
     await screen.findByText('Toast Page')
 
-    // Open dialog and confirm
-    const pageRow = screen.getByText('Toast Page').closest('.group') as HTMLElement
-    const trashBtn = findTrashButton(pageRow)
-    await user.click(trashBtn)
+    await pickDelete('Toast Page')
     const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 

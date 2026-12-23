@@ -194,7 +194,7 @@ describe('useListMultiSelect', () => {
 
     act(() => result.current.toggleSelection('a'))
     expect(result.current.selected.size).toBe(1)
-    expect(result.current.lastClickedId).toBe('a')
+    expect(result.current.lastClickedKey).toBe('a')
 
     // Change items (different length)
     rerender({
@@ -205,7 +205,7 @@ describe('useListMultiSelect', () => {
     })
 
     expect(result.current.selected.size).toBe(0)
-    expect(result.current.lastClickedId).toBe(null)
+    expect(result.current.lastClickedKey).toBe(null)
   })
 
   it('resets selection when the ids change but the length does not', () => {
@@ -223,7 +223,7 @@ describe('useListMultiSelect', () => {
       result.current.toggleSelection('b')
     })
     expect(result.current.selected.size).toBe(2)
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
 
     // A filter swap that happens to yield the same row count.
     rerender({
@@ -236,7 +236,7 @@ describe('useListMultiSelect', () => {
     })
 
     expect(result.current.selected.size).toBe(0)
-    expect(result.current.lastClickedId).toBe(null)
+    expect(result.current.lastClickedKey).toBe(null)
   })
 
   it('keeps the selection when a rerender carries the same ids', () => {
@@ -272,7 +272,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.size).toBe(2)
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
   })
 
   it('keeps the selection when a page is appended (Load more)', () => {
@@ -297,7 +297,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.size).toBe(2)
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
   })
 
   // An append drops nothing, so the prune has nothing to do; handing back a
@@ -344,7 +344,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.size).toBe(2)
     expect(result.current.selected.has('a')).toBe(true)
     expect(result.current.selected.has('b')).toBe(true)
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
   })
 
   it('drops only the ids that left the list', () => {
@@ -362,7 +362,7 @@ describe('useListMultiSelect', () => {
       result.current.toggleSelection('b')
     })
     expect(result.current.selected.size).toBe(2)
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
 
     // 'b' is gone (restored on another device); a batch purge must never carry
     // it, so the pruned selection is exactly the ids still on screen.
@@ -374,7 +374,7 @@ describe('useListMultiSelect', () => {
     })
 
     expect(Array.from(result.current.selected)).toEqual(['a'])
-    expect(result.current.lastClickedId).toBe(null)
+    expect(result.current.lastClickedKey).toBe(null)
   })
 
   it('shift-click propagates removal state', () => {
@@ -440,7 +440,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.has('c')).toBe(true)
   })
 
-  it('lastClickedId updates on toggle and range select', () => {
+  it('lastClickedKey updates on toggle and range select', () => {
     const { result } = renderHook(() =>
       useListMultiSelect<TestItem>({
         items,
@@ -448,13 +448,13 @@ describe('useListMultiSelect', () => {
       }),
     )
 
-    expect(result.current.lastClickedId).toBe(null)
+    expect(result.current.lastClickedKey).toBe(null)
 
     act(() => result.current.toggleSelection('b'))
-    expect(result.current.lastClickedId).toBe('b')
+    expect(result.current.lastClickedKey).toBe('b')
 
     act(() => result.current.rangeSelect('d', true))
-    expect(result.current.lastClickedId).toBe('d')
+    expect(result.current.lastClickedKey).toBe('d')
   })
 
   it('toggleSelection identity is stable across items changes ()', () => {
@@ -480,7 +480,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.toggleSelection).toBe(initialToggle)
   })
 
-  it('rangeSelect defaults to index 0 when lastClickedId is null', () => {
+  it('rangeSelect defaults to index 0 when lastClickedKey is null', () => {
     const { result } = renderHook(() =>
       useListMultiSelect<TestItem>({
         items,

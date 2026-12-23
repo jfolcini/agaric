@@ -7,15 +7,18 @@
  * This is the one entry point; each store's action is a no-op when current.
  */
 
-import { unwrap } from '@/lib/app-error'
+import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notifyPageRenamed, notifyTagRenamed } from '@/lib/name-change-bus'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
+import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * Record a page's new title in every copy (resolve cache, tab stacks and
@@ -35,6 +38,61 @@ export function renamePage(pageId: string, title: string, spaceId: string | null
   useRecentPagesStore.getState().renamePage(pageId, title)
   useResolveStore.getState().set(pageId, title, false)
   if (spaceId != null) notifyPageRenamed(pageId, title, spaceId)
+}
+
+/** A rename that went through. */
+export interface RenameDone {
+  blockType: string
+  from: string
+  to: string
+  /** The space the caller had before its awaits, as for `renamePage`. */
+  spaceId: string | null
+  /** The undo entry the rename is in, which the others join. */
+  undo?: { pageId: string; coalesceKey: string }
+}
+
+/**
+ * Save `to` as the title of a page that is called `from`, for undo and every
+ * copy of the title alike. The answer is for `renameNested`. Rejects with what
+ * refused the write, which `renameFailureKey` has words for.
+ */
+export async function savePageTitle(
+  pageId: string,
+  from: string,
+  to: string,
+  spaceId: string | null,
+): Promise<RenameDone> {
+  const recorded = holdUndo(pageId)
+  try {
+    // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
+    const resp = unwrap(await commands.editBlock(pageId, to, null))
+    const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
+    useUndoStore.getState().onNewAction(pageId, resp.op_refs, coalesceKey)
+    renamePage(pageId, to, spaceId)
+    // A second op ref is the tag or page renamed with it.
+    if (resp.op_refs.length > 1) void renameTagPagePartner(resp.block_type, from, to, spaceId)
+    return { blockType: resp.block_type, from, to, spaceId, undo: { pageId, coalesceKey } }
+  } finally {
+    recorded()
+  }
+}
+
+/**
+ * The message for each refusal of a rename that is the user's to resolve: a
+ * title clash, a tag name holding whitespace, a page
+ * renamed across a tag's path and a tag whose page cannot follow.
+ */
+const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
+  [ValidationCode.DuplicatePageTitle]: 'pageHeader.renameDuplicateTitle',
+  [ValidationCode.TagNameWhitespace]: 'tags.nameHasWhitespace',
+  [ValidationCode.ReservedTagPageTitle]: 'tags.pageTitleReserved',
+  [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
+}
+
+/** The i18n key of what to say when `savePageTitle` rejected with `err`. */
+export function renameFailureKey(err: unknown): string {
+  const code = validationCode(err)
+  return (code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'
 }
 
 /**

@@ -93,7 +93,6 @@ function toMetaRow(row: Row): PageSortRow {
     scheduledDate: null,
     pageId: null,
     hasOutboundLink: false,
-    flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
   }
 }
 

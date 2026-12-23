@@ -23,10 +23,12 @@ import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
+import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SnippetHighlight } from '@/components/search/SnippetHighlight'
 import { Badge } from '@/components/ui/badge'
-import { listRowVariants } from '@/components/ui/list-item'
+import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { MatchOffset, SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
@@ -148,25 +150,42 @@ function SearchResultBlockRowImpl({
           density: 'compact',
           className: 'list-none gap-2 text-sm cursor-pointer',
         }),
+        hasTaskMarks(row) && 'two-line:items-start',
         'active:bg-accent/70',
         isFocused && 'list-cursor',
         loading && 'opacity-60 cursor-progress',
       )}
       data-testid={`search-result-row-${row.id}`}
     >
-      <span className="flex-1 text-block-sm line-clamp-2 bidi-plaintext">
-        {hasOffsets ? (
-          offsetNodes
-        ) : hasSnippet ? (
-          <SnippetHighlight snippet={row.snippet} />
-        ) : row.content && row.content.length > 0 ? (
-          // A filter-only search, which sends no snippet and no offsets. The
-          // whole row is the click target, so its chips stay inert.
-          renderRichContent(row.content, { inline: true, interactive: false, ...richCallbacks })
-        ) : (
-          t('common.empty')
-        )}
-      </span>
+      {row.todo_state && (
+        <span className="shrink-0 p-0.5 text-sm">
+          <TaskCheckbox state={row.todo_state} />
+          <span className="sr-only">{row.todo_state}</span>
+        </span>
+      )}
+      <div className={ROW_BODY_CLASS}>
+        <span className={cn(ROW_TEXT_CLASS, 'text-block-sm line-clamp-2 bidi-plaintext')}>
+          {hasOffsets ? (
+            offsetNodes
+          ) : hasSnippet ? (
+            <SnippetHighlight snippet={row.snippet} />
+          ) : row.content && row.content.length > 0 ? (
+            // A filter-only search, which sends no snippet and no offsets. The
+            // whole row is the click target, so its chips stay inert.
+            renderRichContent(row.content, { inline: true, interactive: false, ...richCallbacks })
+          ) : (
+            t('common.empty')
+          )}
+        </span>
+        {/* Pictures: a button may not stand inside an option. */}
+        <TaskRowMarks
+          task={null}
+          taskState={row.todo_state}
+          priority={row.priority}
+          dueDate={row.due_date}
+          scheduledDate={row.scheduled_date}
+        />
+      </div>
       {loading && <Spinner className="shrink-0 text-muted-foreground" />}
       {(row.block_type === 'tag' || row.block_type === 'page') && (
         <Badge tone="metadata">{row.block_type}</Badge>
@@ -210,6 +229,10 @@ export const SearchResultBlockRow = memo(
     prev.row.content === next.row.content &&
     prev.row.snippet === next.row.snippet &&
     prev.row.match_offsets === next.row.match_offsets &&
+    prev.row.todo_state === next.row.todo_state &&
+    prev.row.priority === next.row.priority &&
+    prev.row.due_date === next.row.due_date &&
+    prev.row.scheduled_date === next.row.scheduled_date &&
     prev.page?.id === next.page?.id &&
     prev.page?.title === next.page?.title &&
     prev.isFocused === next.isFocused &&

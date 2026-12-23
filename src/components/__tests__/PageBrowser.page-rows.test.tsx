@@ -70,7 +70,6 @@ describe('PageBrowser', () => {
       lastModifiedAt?: number | null
       inboundLinkCount?: number
       childBlockCount?: number
-      flags?: { hasTags: boolean; hasTodo: boolean; hasScheduled: boolean; hasDue: boolean }
     }) {
       return {
         id: overrides.id,
@@ -87,12 +86,6 @@ describe('PageBrowser', () => {
         lastModifiedAt: overrides.lastModifiedAt ?? null,
         inboundLinkCount: overrides.inboundLinkCount ?? 0,
         childBlockCount: overrides.childBlockCount ?? 0,
-        flags: overrides.flags ?? {
-          hasTags: false,
-          hasTodo: false,
-          hasScheduled: false,
-          hasDue: false,
-        },
       }
     }
 

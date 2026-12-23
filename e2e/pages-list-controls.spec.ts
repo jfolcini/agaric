@@ -1,22 +1,20 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { pageRow } from './domain'
+import { pageRow, pickInPageMenu, selectPageByHold } from './domain'
 import {
   activeAlertDialog,
-  centerOf,
   createPageFromPagesView,
   expect,
   navigateToView,
   switchToSpace,
   test,
   waitForBoot,
-  withTouch,
 } from './helpers'
 
 /**
  * Pages list controls the batch and filter specs leave out: the empty space's
- * Create your first page, the namespace tree's hybrid toggle and per-row
- * delete, and on a phone the long-press multi-select and the ⋮ menu's Tags
+ * Create your first page, the arrow of a page with pages under it, and on a
+ * phone the hold that selects and the ⋮ menu's Tags
  * row. Each is one view's state over IPC calls the mock models.
  */
 
@@ -58,7 +56,7 @@ test.describe('Pages list controls @pages', () => {
     ])
   })
 
-  test('a hybrid namespace row folds its children, and a tree row’s delete trashes that page', async ({
+  test('a page with pages under it folds them, and Delete on one of them trashes that page', async ({
     page,
   }) => {
     await openPagesView(page)
@@ -67,15 +65,15 @@ test.describe('Pages list controls @pages', () => {
     await createPageFromPagesView(page, 'Area')
     await openPagesView(page)
 
-    const child = page.locator('[data-page-tree-row] span[data-page-title="Area/One"]')
-    const toggle = page.getByRole('button', { name: 'Toggle Area (hybrid namespace)', exact: true })
+    const child = pageRow(page, 'Area/One')
+    const toggle = pageRow(page, 'Area').getByRole('button', { name: 'Pages in Area', exact: true })
     await expect(child).toBeVisible()
     await toggle.click()
     await expect(child).toHaveCount(0)
     await toggle.click()
     await expect(child).toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete Area/One', exact: true }).click()
+    await pickInPageMenu(page, 'Area/One', 'Delete')
     const confirm = activeAlertDialog(page)
     await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
     await expect(confirm).toHaveCount(0)
@@ -101,10 +99,8 @@ test.describe('a page row takes a click over its full height @pages', () => {
       await openPagesView(page)
       await createPageFromPagesView(page, 'Area/One')
       await openPagesView(page)
-      const name = page.locator(`span[data-page-title="${title}"]`)
-      const row = page.locator('[data-page-item], [data-page-tree-row] div:has(> button)').filter({
-        has: name,
-      })
+      const row = pageRow(page, title)
+      const name = row.locator('.page-browser-item-title')
       const box = await row.boundingBox()
       const text = await name.boundingBox()
       if (box === null || text === null) throw new Error(`${title} has no box`)
@@ -128,23 +124,14 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
     await openPagesView(page)
   })
 
-  test('a long press starts multi-select, and taps then toggle rows instead of opening them', async ({
+  test('Select in a held row’s menu starts multi-select, and taps then toggle rows instead of opening them', async ({
     page,
   }) => {
     const meetings = pageRow(page, 'Meetings')
     const projects = pageRow(page, 'Projects')
-    const point = await centerOf(meetings.locator('.page-browser-item'), 'Meetings row')
-    const rest = await meetings.boundingBox()
-    await withTouch(page, async (touch) => {
-      await touch.start(point.x, point.y)
-      // The hold is the gesture: the row selects itself while the finger is still down.
-      await expect(meetings).toHaveAttribute('data-selected', 'true')
-      await expect(selectionToolbar(page, 1)).toBeInViewport({ ratio: 1 })
-      // The finger is still on the row it held: nothing moved under it.
-      expect(await meetings.boundingBox()).toEqual(rest)
-      await touch.end()
-    })
-    await expect(selectionToolbar(page, 1)).toBeVisible()
+    await selectPageByHold(page, 'Meetings')
+    await expect(meetings).toHaveAttribute('data-selected', 'true')
+    await expect(selectionToolbar(page, 1)).toBeInViewport({ ratio: 1 })
 
     await projects.locator('.page-browser-item').tap()
     await expect(selectionToolbar(page, 2)).toBeVisible()
@@ -156,29 +143,12 @@ test.describe('Pages list controls on a phone @pages @mobile', () => {
     await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
   })
 
-  test.describe('on a short screen, where the actions open under the finger', () => {
+  test.describe('on a short screen', () => {
     test.use({ viewport: { width: 390, height: 419 } })
 
-    test('the release presses none of them, and the last row scrolls clear of them', async ({
-      page,
-    }) => {
-      const projects = pageRow(page, 'Projects')
-      const point = await centerOf(projects.locator('.page-browser-item'), 'Projects row')
+    test('the last row scrolls clear of the bar of actions', async ({ page }) => {
       const bar = selectionToolbar(page, 1)
-      await withTouch(page, async (touch) => {
-        // Where the bar's Select all comes up.
-        await touch.start(130, point.y)
-        await expect(bar).toBeVisible()
-        await expect
-          .poll(() =>
-            page.evaluate(
-              ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
-              [130, point.y] as const,
-            ),
-          )
-          .toBe('Select all')
-        await touch.end()
-      })
+      await selectPageByHold(page, 'Meetings')
       await expect(bar).toBeVisible()
 
       await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
