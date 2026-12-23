@@ -7721,26 +7721,31 @@ async fn send_space(
         .expect("apply_remote");
 }
 
-/// A block tagged with, and naming in a ref, a tag of another space, whose doc
-/// arrives second. The first import has no row for either to point at; the
-/// second brings the tag, and both appear.
-#[tokio::test]
-async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
-    let (pool, _dir) = fresh_pool().await;
-    let first = SpaceId::from_trusted(SPACE_A);
-    let second = SpaceId::from_trusted("01HZ00000000000000000000S2");
+/// A vault that knows two spaces, whose docs arrive one after the other.
+async fn two_space_pool() -> (SqlitePool, TempDir, [SpaceId; 2]) {
+    let (pool, dir) = fresh_pool().await;
+    let spaces = [SPACE_A, "01HZ00000000000000000000S2"].map(SpaceId::from_trusted);
     for sql in [
         "INSERT INTO blocks (id, block_type, content, page_id) \
          VALUES (?1, 'page', 'A', ?1), (?2, 'page', 'B', ?2)",
         "INSERT INTO spaces (id) VALUES (?1), (?2)",
     ] {
         sqlx::query(sql)
-            .bind(first.as_str())
-            .bind(second.as_str())
+            .bind(spaces[0].as_str())
+            .bind(spaces[1].as_str())
             .execute(&pool)
             .await
             .expect("register the spaces");
     }
+    (pool, dir, spaces)
+}
+
+/// A block tagged with, and naming in a ref, a tag of another space, whose doc
+/// arrives second. The first import has no row for either to point at; the
+/// second brings the tag, and both appear.
+#[tokio::test]
+async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
+    let (pool, _dir, [first, second]) = two_space_pool().await;
     let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
     {
         let mut guard = a.for_space(&first, "device-A").expect("first");
@@ -7782,6 +7787,56 @@ async fn a_tag_and_a_ref_appear_once_the_other_space_brings_their_target() {
     assert_eq!(edges().await, (0, 0), "no row to point at yet");
     send_space(&pool, &a, &b, &second).await;
     assert_eq!(edges().await, (1, 1));
+}
+
+/// A page moved to another space loses its tag there. Its new doc arrives
+/// before the old one's purge, so for a while two docs hold the page and one of
+/// them has the tag. A new line on the page is no reason to read that one.
+#[tokio::test]
+async fn a_tag_removed_after_a_move_does_not_return_from_the_old_spaces_doc() {
+    let (pool, _dir, [first, second]) = two_space_pool().await;
+    let (a, b) = (LoroEngineRegistry::new(), LoroEngineRegistry::new());
+    let tags = async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM block_tags WHERE block_id = ?")
+            .bind(BLOCK_A)
+            .fetch_one(&pool)
+            .await
+            .expect("tags")
+    };
+    {
+        let mut guard = a.for_space(&first, "device-A").expect("first");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_B, "tag", "urgent", None, 0)
+            .expect("create the tag");
+        engine
+            .apply_create_block(BLOCK_A, "page", "Plan", None, 1)
+            .expect("create the page");
+        engine.apply_add_tag(BLOCK_A, BLOCK_B).expect("tag it");
+    }
+    send_space(&pool, &a, &b, &first).await;
+    assert_eq!(tags().await, 1);
+
+    {
+        let mut guard = a.for_space(&second, "device-A").expect("second");
+        let engine = guard.engine_mut();
+        engine
+            .apply_create_block(BLOCK_A, "page", "Plan", None, 0)
+            .expect("the page, moved and untagged");
+        engine
+            .apply_create_block(BLOCK_C, "content", "a new line", Some(BLOCK_A), 0)
+            .expect("create a line");
+    }
+    a.for_space(&first, "device-A")
+        .expect("first")
+        .engine_mut()
+        .apply_purge_block(BLOCK_A)
+        .expect("the old doc loses the page");
+
+    send_space(&pool, &a, &b, &second).await;
+    assert_eq!(tags().await, 0);
+    send_space(&pool, &a, &b, &first).await;
+    assert_eq!(tags().await, 0);
 }
 
 /// A space's own block registers the space, in the doc it shares with the

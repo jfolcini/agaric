@@ -201,6 +201,34 @@ async fn no_space_creates_take_sql_only_fallback() {
     );
 }
 
+/// App health warns that a change may not reach the other devices for each op
+/// counted here. A property of a block no doc holds is one. The property that
+/// makes a block a space is not: the space's doc gets it right after, and
+/// creating a space would raise the warning.
+#[tokio::test]
+async fn a_property_no_doc_gets_is_counted_but_not_a_new_spaces_flag() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    create_no_space_subtree(&pool, &state).await;
+
+    for (key, counted) in [("note", 1), ("is_space", 0)] {
+        let before = super::sql_only_fallback::count();
+        let set = OpPayload::SetProperty(SetPropertyPayload {
+            block_id: BlockId::from_trusted(PAGE_ID),
+            key: key.into(),
+            value_text: Some("true".into()),
+            value_num: None,
+            value_date: None,
+            value_ref: None,
+            value_bool: None,
+            prior: None,
+            value_list: None,
+        });
+        apply(&pool, &state, set).await;
+        assert_eq!(super::sql_only_fallback::count() - before, counted, "{key}");
+    }
+}
+
 // --------------------------------------------------------------------------
 // 2. SetProperty(space) hydrates the whole subtree into the space engine.
 // --------------------------------------------------------------------------

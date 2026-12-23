@@ -8,6 +8,7 @@ The run was made as session 5095b describes: one build with every mutant behind 
 
 - **Imports.** A new space's page projected before the space's own block lands in no space. A tag or a ref whose target is in a space that syncs later never appears. An import that cannot save the blocks it kept from a peer's purge must fail and leave its slot for the next boot.
 - **Moves and purges.** An undone move of a nested page leaves its old parent on it. A move or a repair ranks a group in another order than the doc's. A purge leaves its text in the search index.
+- **Tags and warnings.** A tag removed on a page after it moved to another space comes back from the old space's doc. Creating a space makes App health warn that a change may not reach the other devices.
 - **Edits.** An edit diffed against the row instead of the doc undoes a peer's text. A removed alias and a renamed or deleted attachment that stay in the doc come back.
 
 `account_batch_survivors` looked each slot's declared version up in a list it was also given the keys of; it walks the list instead, and the lookup and its mutant are gone.
@@ -16,7 +17,7 @@ The run was made as session 5095b describes: one build with every mutant behind 
 
 From the review of the second PR: `dispatch_restored` takes the cohort and the ancestors and joins them itself.
 
-What stays alive changes a log line or a metric, repeats work with the same result, or decides about an engine that is evicted in the next step. Each is in `mutation-accepted.tsv`.
+The review showed those two, which the first draft had accepted: "only repeats work" and "only a metric" were both false, and a counter is worth following to the view that shows it. What stays alive changes a log line, repeats work with the same result, or sits on an arm only a replay reaches. Each is in `mutation-accepted.tsv`.
 
 ## The weekly lane
 

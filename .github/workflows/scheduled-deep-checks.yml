@@ -1089,7 +1089,7 @@ jobs:
         # missing from `missed.txt` without anything going red (#3364). The
         # per-mutant cost is the build and test durations `outcomes.json`
         # records, averaged over the last weekly run; the figures and the
-        # arithmetic are in session 5095b's log. A package grows until its
+        # arithmetic are in the logs of sessions 5095b and 5099. A package grows until its
         # slice no longer fits, and its PARTIAL notice says when.
         #
         # `-p` runs only the examined package's tests, so a mutant that only
