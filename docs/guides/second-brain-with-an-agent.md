@@ -27,7 +27,7 @@ You need Agaric on a computer and an assistant that can use MCP servers, such as
 ## Five things to ask
 
 The first three work with a read-only agent; the other two need one that may write (see *Let it write* below).
-The answers come from the notes of someone with a garden and a trip to plan.
+These answers come from someone with a garden and a trip to plan.
 
 **“What did I decide about watering the garden? Link the notes.”**
 Drip irrigation for the south bed, fed from a tank, on 24 November.
@@ -35,14 +35,14 @@ With it comes an `agaric://` link that opens that note in Agaric.
 
 **“Look back over last week in my journal: what happened, and what is still open?”**
 The landscaper's visit, the price of the tanks, the flights Marta found.
-Then the tasks not done yet, such as the call to the dentist.
+Then the open tasks, such as the call to the dentist.
 
 **“Which of my pages have no links, and which of them belong together?”**
 *Rainwater tank* and *Drip irrigation*, because one feeds the other, and the journal days that mention a tank.
 
 **“Turn the notes of the meeting with the landscaper into tasks with dates.”**
 A short list under the notes: measure the south wall by the 24th, ask the neighbours, answer her by the end of January.
-They are real tasks, so your Agenda shows them too.
+Your Agenda shows them too.
 
 **“Draft a page about Lisbon from what is scattered in my journal, and refer to the block behind each line.”**
 What is settled, what is open and what to see, with the note it came from beside each line.
@@ -65,8 +65,8 @@ Two careful ways to begin:
 - **A page of its own.** Revoke the first agent (the bin in its row), remove it from the assistant's settings, and tell the new one: “Write only on the page *From my assistant*.” From there it can link to all your notes. This is a request; Agaric does not enforce it.
 - **A space of its own.** Give the new agent only a space called *Drafts*, and keep the read-only one for your notes. It cannot change anything else, but its drafts cannot link to your notes: a link there makes an empty page in *Drafts*. For the Lisbon page above, choose the first way.
 
-*Recent activity*, further down the same settings page, lists each call with the agent's name.
-*Undo* (the arrow beside a call) takes that change back; a new page can be two calls, one for the page and one for its text.
+*Recent activity*, on the same settings page, lists each call with the agent's name.
+*Undo* (the arrow beside a call) takes that change back; a new page can take two, the page and its text.
 *Revert session* takes back every change still listed since the assistant connected, so look at what else it did first.
 The list keeps only the latest calls and is empty after a restart.
 For older ones open *Trash › Edit history*, or *Page history* in a page's menu: an agent's changes carry its name there. Select them and choose *Revert selected*.
@@ -74,7 +74,7 @@ For older ones open *Trash › Edit history*, or *Page history* in a page's menu
 ## A week with it
 
 - **Monday:** you ask what is due this week.
-- **Thursday:** you type notes while the landscaper talks, then ask for tasks with dates. You correct one date.
+- **Thursday:** you ask for tasks from the landscaper's visit, and correct one date.
 - **Friday:** you ask for the Lisbon page. It is too long, so you undo its calls and ask for a shorter one.
 - **Sunday:** you ask for a look back, and write the two lines that matter into your journal yourself.
 
@@ -85,7 +85,7 @@ For older ones open *Trash › Edit history*, or *Page history* in a page's menu
 ## What it does not do
 
 - **Only on a computer.** What an agent writes there reaches your phone by sync.
-- **Only while Agaric runs.** Closing the window quits it, unless *Keep running when I close the window* is on in *Settings › General*. If the assistant started first, restart it.
+- **Only while Agaric runs.** Closing the window quits it, unless *Keep running when I close the window* is on in *Settings › General*.
 - **It does not speak up.** Agaric does not tell an agent that a note changed ([#6552](https://github.com/jfolcini/agaric/issues/6552)).
 - **It finds words, not meanings.** A note about “watering” turns up for “irrigation” only if the agent tries both.
 - **A space left out is not a vault.** If a note the agent may read refers to one you later moved to that space, the agent can still see its title or first line.
