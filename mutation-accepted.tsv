@@ -215,6 +215,8 @@ frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	71	1	
 frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	OptionalChaining	17	1	const inStore = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
 # helpers: typing the store has already was saved as it got there.
 frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	LogicalOperator	5	1	if (!editing && inStore !== newContent) return false
+# helpers: a block with no text is only written its empty text once more.
+frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	StringLiteral	25	1	if (kept !== (stored ?? '')) void edit(ctx.blockId, kept, { baseText: shown })
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return

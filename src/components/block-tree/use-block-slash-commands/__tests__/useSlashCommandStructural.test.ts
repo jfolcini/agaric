@@ -97,21 +97,22 @@ describe('useSlashCommandStructural — headings', () => {
     },
   )
 
-  it('h1 strips an existing leading ##/### before reapplying', async () => {
+  it.each([
+    ['### already-h3', '# already-h3'],
+    ['Issue # 12', '# Issue # 12'],
+  ])('h1 replaces only a heading marker the block starts with: %s', async (content, toText) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     ctx.pageStore.setState({
       blocks: ctx.pageStore
         .getState()
-        .blocks.map((b) =>
-          b.id === 'BLOCK_1' ? Object.assign({}, b, { content: '### already-h3' }) : b,
-        ),
+        .blocks.map((b) => (b.id === 'BLOCK_1' ? Object.assign({}, b, { content }) : b)),
     })
     await result.current.exact['h1']?.(ctx, { id: 'h1', label: 'Heading 1' })
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: 'BLOCK_1',
-      toText: '# already-h3',
-      baseText: '### already-h3',
+      toText,
+      baseText: content,
     })
   })
 
@@ -255,6 +256,23 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith('slash.calloutFailed')
+  })
+
+  it('/turn keeps a task’s state, and toasts once, when its list style is not saved', async () => {
+    mockedInvoke.mockResolvedValue({ op_refs: [] })
+    mockedSetListStyle.mockRejectedValueOnce(new Error('boom'))
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx()
+    pageStore.setState((state) => ({
+      blocks: state.blocks.map((b) => ({ ...b, todo_state: 'TODO' })),
+    }))
+
+    const turnInto = result.current.prefix.find(([p]) => p === 'turn-')?.[1]
+    await turnInto?.(ctx, { id: 'turn-bullet-list', label: 'Bullet list' })
+
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe('TODO')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('slash.turnIntoFailed')
   })
 })
 
