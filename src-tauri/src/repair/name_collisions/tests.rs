@@ -333,7 +333,9 @@ async fn only_the_later_pages_creator_renames_it_and_both_devices_converge() {
         }],
         "the creator renames the later page and reports it for its notice"
     );
+    assert!(by_creator.changed(), "so its views reload");
     assert_eq!(by_other.renamed, vec![], "the other device renames nothing");
+    assert!(!by_other.changed());
 
     assert_eq!(
         rename_ops,
@@ -495,6 +497,7 @@ async fn the_later_tags_creator_merges_it_into_the_keeper() {
     );
     assert!(creator.deleted(later).await, "the emptied tag is deleted");
     assert_eq!(report.tags_merged, 1);
+    assert!(report.changed(), "so the views reload");
     let mut ops: Vec<String> = creator
         .ops_after(head)
         .await
@@ -729,6 +732,73 @@ async fn a_stale_tie_is_a_no_op() {
         "the stale run writes nothing"
     );
     pair.shutdown();
+}
+
+/// The later tag was renamed after the probe read the tie: it is its own tag
+/// now, and stays. The space's other tags have no part in the decision.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_renamed_after_the_probe_is_not_merged() {
+    let pair = pair().await;
+    pair.a.tag(&pair.space, "unrelated").await;
+    sync(&pair.a, &pair.b, &pair.space).await;
+    let (tag_a, tag_b) = tag_tie(&pair, "ideas", "Ideas").await;
+    let (creator, _) = pair.creator_of_later(&tag_a, &tag_b);
+    let tie = TagTie {
+        space_id: pair.space.clone(),
+        keeper: tag_a.clone().min(tag_b.clone()),
+        later: tag_a.max(tag_b),
+    };
+    crate::commands::edit_block_inner(
+        &creator.pool,
+        creator.id,
+        &creator.mat,
+        BlockId::from_trusted(&tie.later),
+        "thoughts".into(),
+    )
+    .await
+    .unwrap();
+
+    let merged = merge_tag(
+        &creator.pool,
+        creator.id,
+        &creator.mat,
+        &tie,
+        TAG_MERGE_CHUNK,
+    )
+    .await;
+
+    assert!(matches!(merged, Ok(false)), "{merged:?}");
+    assert!(!creator.deleted(&tie.later).await);
+    pair.shutdown();
+}
+
+/// A block tagged with the later tag, or naming it, while the merge ran keeps
+/// the tag: deleting it would take the tag off that block.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_later_tag_still_held_or_named_is_not_deleted() {
+    for held in [true, false] {
+        let pair = pair().await;
+        let (tag_a, tag_b) = tag_tie(&pair, "ideas", "Ideas").await;
+        let (creator, _) = pair.creator_of_later(&tag_a, &tag_b);
+        let tie = TagTie {
+            space_id: pair.space.clone(),
+            keeper: tag_a.clone().min(tag_b.clone()),
+            later: tag_a.max(tag_b),
+        };
+        let page = creator.page(&pair.space, "Notes").await;
+        if held {
+            let block = creator.block(&page, "one").await;
+            creator.add_tag(&block, &tie.later).await;
+        } else {
+            creator.block(&page, &format!("#[{}]", tie.later)).await;
+        }
+
+        let deleted = delete_later_tag(&creator.pool, creator.id, &creator.mat, &tie).await;
+
+        assert!(deleted.is_err(), "held = {held}: {deleted:?}");
+        assert!(!creator.deleted(&tie.later).await, "held = {held}");
+        pair.shutdown();
+    }
 }
 
 /// A sync session's post-sync task merges the duplicate journal day the

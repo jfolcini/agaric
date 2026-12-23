@@ -3,7 +3,7 @@
 //! [`super::engine_apply`] mirrors every applied op onto the per-space
 //! `LoroEngine`. It is the shared dispatcher for the post-commit
 //! Restore/Delete descendant-cohort fan-out
-//! (`materializer::handlers::apply::dispatch_restore_descendants` /
+//! (`materializer::handlers::apply::dispatch_restored` /
 //! `dispatch_delete_descendants`), which synthesises a per-descendant
 //! payload and applies it one block id at a time AFTER the SQL apply
 //! transaction has already committed.

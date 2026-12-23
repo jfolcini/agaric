@@ -129,8 +129,9 @@ async fn the_oracle_names_the_space_whose_engine_write_saved_no_delta_6521() {
         "only space A diverges: {divergences:?}"
     );
     assert!(
-        divergences[0].starts_with(&format!("space {SPACE_A}:")),
-        "the divergence names space A: {divergences:?}"
+        divergences[0].starts_with(&format!("space {SPACE_A}:"))
+            && divergences[0].contains("pending: []"),
+        "the divergence names space A, whose saved rows all import: {divergences:?}"
     );
 
     // A later write that is saved does not close the gap: its row depends on
@@ -143,7 +144,7 @@ async fn the_oracle_names_the_space_whose_engine_write_saved_no_delta_6521() {
         .unwrap();
     assert_eq!(divergences.len(), 1, "the gap stays: {divergences:?}");
     assert!(
-        divergences[0].contains("pending"),
+        !divergences[0].contains("pending: []"),
         "the later row is left pending on the unsaved op: {divergences:?}"
     );
 }
@@ -166,6 +167,26 @@ async fn the_oracle_names_a_space_whose_saved_rows_hold_other_ops_under_the_same
     assert!(
         divergences[0].contains("another state"),
         "the versions agree and the states do not: {divergences:?}"
+    );
+}
+
+/// What a fixture seeds is no production write that forgot its delta.
+#[tokio::test]
+async fn the_oracle_counts_a_fixtures_seed_as_saved() {
+    let (pool, _dir) = agaric_store::test_support::test_pool().await;
+    let state = LoroState::new();
+    state
+        .registry
+        .seed(&space(SPACE_A), DEVICE, |engine| {
+            engine.apply_create_block("SEEDED", "content", "seeded", None, 0)
+        })
+        .expect("create");
+
+    assert_eq!(
+        saved_engine_divergences(&pool, &state.registry)
+            .await
+            .unwrap(),
+        Vec::<String>::new()
     );
 }
 
@@ -196,13 +217,15 @@ async fn a_transaction_whose_delta_cannot_be_saved_rolls_back_and_rewinds_6521()
     .execute(&mut **tx)
     .await
     .unwrap();
-    state
-        .registry
-        .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
-        .expect("engine")
-        .engine_mut()
-        .apply_create_block("LOST", "content", "lost", None, 1)
-        .expect("create");
+    for (space_id, block) in [(SPACE_A, "LOST"), (SPACE_A, "LOST2"), (SPACE_B, "LOST")] {
+        state
+            .registry
+            .for_space_recording(&space(space_id), DEVICE, &state.revert)
+            .expect("engine")
+            .engine_mut()
+            .apply_create_block(block, "content", "lost", None, 1)
+            .expect("create");
+    }
     let committed = commit_with_deltas(tx, &state.registry, scope.detach()).await;
 
     assert!(committed.is_err(), "the refused row fails the commit");
@@ -216,10 +239,12 @@ async fn a_transaction_whose_delta_cannot_be_saved_rolls_back_and_rewinds_6521()
         holds(&state, SPACE_A, "KEPT"),
         "the earlier write stays in the engine"
     );
-    assert!(
-        !holds(&state, SPACE_A, "LOST"),
-        "the write whose delta was refused is rewound"
-    );
+    for (space_id, block) in [(SPACE_A, "LOST"), (SPACE_A, "LOST2"), (SPACE_B, "LOST")] {
+        assert!(
+            !holds(&state, space_id, block),
+            "every write of the refused transaction is rewound: {space_id} {block}"
+        );
+    }
     assert_eq!(
         saved_engine_divergences(&pool, &state.registry)
             .await
@@ -227,6 +252,28 @@ async fn a_transaction_whose_delta_cannot_be_saved_rolls_back_and_rewinds_6521()
         Vec::<String>::new(),
         "the engine still equals its saved rows"
     );
+}
+
+/// A handler that panics between its engine write and the commit never
+/// reaches the commit or the rollback. Its scope still rewinds the engine, so
+/// the block SQL never got does not reach a peer.
+#[tokio::test]
+async fn a_panic_before_the_commit_rewinds_the_engine() {
+    let state = LoroState::new();
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _scope = RevertScope::arm(&state);
+        state
+            .registry
+            .for_space_recording(&space(SPACE_A), DEVICE, &state.revert)
+            .expect("engine")
+            .engine_mut()
+            .apply_create_block("LOST", "content", "lost", None, 0)
+            .expect("create");
+        panic!("the handler fails");
+    }));
+
+    assert!(panicked.is_err());
+    assert!(!holds(&state, SPACE_A, "LOST"));
 }
 
 #[tokio::test]

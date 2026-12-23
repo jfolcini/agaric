@@ -1205,7 +1205,7 @@ async fn apply_reverse_restore_block(
     // Keep the FULL restored chain (`chain`), not only `topmost`
     // — the engine fan-out below re-clears `deleted_at` on every restored
     // ancestor so the CRDT converges with the SQL UPDATE (mirrors the
-    // forward path's `dispatch_restore_ancestors`).
+    // forward path's `dispatch_restored`).
     let restored_chain =
         agaric_store::block_descendants::restore_deleted_ancestor_chain(tx, p.block_id.as_str())
             .await?;
@@ -1243,7 +1243,7 @@ async fn apply_reverse_restore_block(
     // (or one never in the engine) is harmless. Restoring the cohort
     // clears the engine tombstones the reverse-of-restore / redo path
     // set; restoring the ancestor chain mirrors the forward path's
-    // `dispatch_restore_ancestors` so a later reproject does
+    // `dispatch_restored` so a later reproject does
     // not re-delete the reconnected ancestors in SQL.
     let space_id = agaric_store::space::resolve_block_space(&mut **tx, &p.block_id).await?;
     drive_reverse_engine(state, device_id, space_id, "restore_block", |engine| {
