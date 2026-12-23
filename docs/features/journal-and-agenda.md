@@ -147,7 +147,7 @@ You can stack any combination of:
 
 - **Status** (TODO / DOING / DONE / CANCELLED)
 - **Priority** (P1 / P2 / P3 plus none)
-- **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days)
+- **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days); *overdue* leaves out tasks that are done or cancelled
 - **Scheduled date** preset (same choices as due date)
 - **Completed date** preset
 - **Created date** preset

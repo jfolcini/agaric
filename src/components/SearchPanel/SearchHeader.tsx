@@ -119,6 +119,7 @@ export function SearchHeader({
             // submit and help share the second, instead of a row each. A set
             // width elsewhere: sized by its text, the field grew once the
             // clear button padded it, and pushed the controls beside it.
+            loading={onPhone && searchLoading}
             wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:w-72'}
             {...comboboxAttrs}
           />

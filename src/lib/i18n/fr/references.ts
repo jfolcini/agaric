@@ -288,7 +288,7 @@ export const references: Record<string, string> = {
   'searchQuery.notBeforeFilter': 'NOT ne peut pas inverser un filtre\u00A0; utilisez sa forme not-',
   'searchQuery.emptyGroup': 'parenthèses vides',
   'search.filterSyntaxIntro':
-    'Filtrez avec tag:#name ou path:Journal/*, ou utilisez Ajouter un filtre.',
+    'Filtrez avec tag:#name ou path:2026-01-*, ou utilisez Ajouter un filtre.',
   'search.filterHelpKey': 'Appuyez sur ? pour obtenir de l’aide.',
   'search.searchTags': 'Rechercher des étiquettes...',
   'search.searchPages': 'Rechercher des pages...',
