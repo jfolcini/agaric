@@ -9,7 +9,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,7 @@ import { axe } from 'vitest-axe'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
+import { useDropDay } from '@/hooks/useDropDay'
 import { formatWeekRange } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
@@ -87,18 +88,22 @@ describe('a task dragged to the header (#7616)', () => {
   })
 
   it.each(['daily', 'agenda'] as const)(
-    'opens the calendar when held on its button in %s, until it is let go',
+    'opens the calendar when held on its button in %s, until the drag is over',
     async (mode) => {
       useJournalStore.setState({ mode })
       render(<JournalControls />)
+      const drag = renderHook(() => useDropDay(true, null))
       await hold(screen.getByRole('button', { name: /open calendar picker/i }))
       expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
+      // A finger's comes before the `touchend` that drops, which reads the calendar's day.
       await act(async () => document.dispatchEvent(new Event('pointerup')) as never)
+      expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
+      await act(async () => drag.unmount())
       await waitFor(() => expect(screen.queryByTestId('mock-calendar')).not.toBeInTheDocument())
 
       // Opened by a click, it stays through the next one.
       await userEvent.setup().click(screen.getByRole('button', { name: /open calendar picker/i }))
-      await act(async () => document.dispatchEvent(new Event('pointerup')) as never)
+      await act(async () => renderHook(() => useDropDay(true, null)).unmount())
       expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
     },
   )

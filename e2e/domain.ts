@@ -9,6 +9,7 @@ import {
   openPage,
   reopenPage,
   streamSyncProgress,
+  touchLongPress,
   typeSlashCommand,
 } from './helpers'
 
@@ -41,11 +42,8 @@ export async function pickInPageMenu(page: Page, title: string, item: string): P
 
 /** Tick a Pages row on a phone: *Select* in the menu a hold on it opens. */
 export async function selectPageByHold(page: Page, title: string): Promise<void> {
-  // CDP touch fires no native `contextmenu`, which a hold is on Android.
-  await pageRow(page, title)
-    .first()
-    .locator('.page-browser-item-title')
-    .dispatchEvent('contextmenu', { bubbles: true, cancelable: true })
+  await pageRow(page, title).first().scrollIntoViewIfNeeded()
+  await touchLongPress(page, `.page-browser-item-title[data-page-title="${title}"]`)
   const menu = page.getByRole('dialog', { name: 'Page actions' })
   await menu.getByRole('button', { name: 'Select', exact: true }).tap()
   await expect(menu).toHaveCount(0)

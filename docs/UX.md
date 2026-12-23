@@ -133,6 +133,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The day is looked up under the pointer, so whatever follows the pointer is `pointer-events-none`.
 - **One touch hold.**
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
+  A task row with a menu does the same through `NewTabTarget`.
 - **`onPointerDown`, never `onMouse*`.**
   Mouse events don't fire on touch.
   Toolbar/popover handlers must also `e.preventDefault()` so focus stays in the editor.

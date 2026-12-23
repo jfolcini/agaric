@@ -31,7 +31,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
+import { DROP_DAY_CLASS, onceDragEnds, useDropHold } from '@/hooks/useDropDay'
 import { useToday } from '@/hooks/useToday'
 import { getDateLocale } from '@/lib/date-locale'
 import {
@@ -90,11 +90,11 @@ export function JournalControls(): React.ReactElement {
     })),
   )
   const [calendarOpen, setCalendarOpen] = useState(false)
-  // A dragged task opens the calendar for one drop. That reads its day on the same event, first.
+  // A dragged task opens the calendar for one drop.
   const openForDrop = useDropHold(() => {
     if (calendarOpen) return
     setCalendarOpen(true)
-    document.addEventListener('pointerup', () => setCalendarOpen(false), { once: true })
+    onceDragEnds(() => setCalendarOpen(false))
   })
   /** The day an arrow goes to, where a task can be dropped. */
   const dayAtStep = (days: number) =>

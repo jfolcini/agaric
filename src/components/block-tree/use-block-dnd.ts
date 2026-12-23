@@ -422,7 +422,7 @@ export function useBlockDnD({
       // so a viewport/media-query change since mount is reflected.
       setIndentWidth(resolveIndentWidth())
       const { activatorEvent } = event
-      const byPointer = activatorEvent.type === 'pointerdown'
+      const byPointer = activatorEvent.type !== 'keydown'
       const notes = (activatorEvent.target as Element | null)?.closest<HTMLElement>('[data-day]')
       setDayDrag((takesTasks && byPointer && notes) || null)
       setDropSettles(true)
