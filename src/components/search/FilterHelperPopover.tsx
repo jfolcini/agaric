@@ -58,7 +58,7 @@ function searchFilterItems(
       key: 'pathInclude',
       icon: FILTER_ICONS.path,
       label: t('search.filterCategory.pathInclude'),
-      example: 'path:Journal/*',
+      example: 'path:2026-01-*',
       form: (close) => <PathForm errorOf={pathError} onAdd={then(onAddPathInclude, close)} />,
     },
     {

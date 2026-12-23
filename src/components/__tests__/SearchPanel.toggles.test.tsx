@@ -18,12 +18,17 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage } from '@/__tests__/fixtures'
-import { type TypedInvokeHandlers, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import {
+  type CommandReturns,
+  deferred,
+  type TypedInvokeHandlers,
+  mockInvokeCommands,
+} from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { SearchPanel } from '@/components/SearchPanel'
 import { t } from '@/lib/i18n'
@@ -648,6 +653,44 @@ describe('SearchPanel on a phone', () => {
     expect(screen.getByTestId('search-toggle-row')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
     expect(screen.queryByTestId('filters-button')).toBeNull()
+  })
+
+  it('says in the field that it loads, while the last results stay up', async () => {
+    device.touch = true
+    device.phone = true
+    const invoice: CommandReturns['search_blocks']['items'][number] = {
+      id: 'B_1',
+      block_type: 'content',
+      content: 'invoice',
+      parent_id: null,
+      page_id: null,
+      position: 1,
+      deleted_at: null,
+      todo_state: null,
+      priority: null,
+      due_date: null,
+      scheduled_date: null,
+    }
+    const second = deferred<CommandReturns['search_blocks']>()
+    stubInvoke({
+      search_blocks: ({ query }) =>
+        query === 'invoice' ? { ...emptyPage, items: [invoice] } : second.promise,
+    })
+    const { container } = render(<SearchPanel />)
+    const field = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    const spinner = () =>
+      field.closest('[data-slot="search-input"]')?.querySelector('[data-slot="spinner"]')
+    typeAndSubmit(field, 'invoice')
+    expect(await screen.findAllByRole('option')).toHaveLength(1)
+    expect(spinner()).toBeNull()
+
+    typeAndSubmit(field, 'receipt')
+    await waitFor(() => expect(spinner()).toBeInTheDocument())
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    expect(await axe(container)).toHaveNoViolations()
+
+    await act(async () => second.resolve(emptyPage))
+    await waitFor(() => expect(spinner()).toBeNull())
   })
 
   it('has the match switches in the Filters sheet, which counts them with the filters', async () => {
