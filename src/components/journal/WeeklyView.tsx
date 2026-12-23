@@ -74,14 +74,14 @@ export function WeeklyView({
     () => getWeekDays(currentDate).map(makeDayEntry),
     [currentDate, makeDayEntry],
   )
-  const { tasks, titles } = useOpenTasks(true)
+  const { tasks, titles, loading, failed } = useOpenTasks(true)
   const lists = useMemo(
     () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
     [tasks, entries, today],
   )
   const shared = { entries, today, titles, ...lists, ...handlers }
   return columns ? (
-    <WeekColumns {...shared} />
+    <WeekColumns {...shared} tasksRead={!loading && !failed} />
   ) : (
     <WeekList {...shared} onPageDeleted={onPageDeleted} />
   )
@@ -97,7 +97,7 @@ function WeekList({
   onNavigateToPage,
   onAddBlock,
   onPageDeleted,
-}: React.ComponentProps<typeof WeekColumns> &
+}: Omit<React.ComponentProps<typeof WeekColumns>, 'tasksRead'> &
   Pick<WeeklyViewProps, 'onPageDeleted'>): React.ReactElement {
   const { t } = useTranslation()
   const { agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)

@@ -38,13 +38,13 @@ vi.mock('@/hooks/useBatchCounts', () => ({
 }))
 
 // ── Mock useOpenTasks ───────────────────────────────────────────────
-const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[] }))
+const openTasks = vi.hoisted(() => ({ tasks: [] as unknown[], loading: false, failed: false }))
 vi.mock('@/hooks/useOpenTasks', () => ({
   useOpenTasks: (enabled: boolean) => ({
     tasks: enabled ? openTasks.tasks : [],
     titles: new Map([['OTHER', 'Projects']]),
-    loading: false,
-    failed: false,
+    loading: openTasks.loading,
+    failed: openTasks.failed,
   }),
 }))
 
@@ -140,7 +140,7 @@ function makeDayEntry(d: Date): DayEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  openTasks.tasks = []
+  Object.assign(openTasks, { tasks: [], loading: false, failed: false })
   mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
@@ -490,6 +490,12 @@ describe('WeeklyView — seven columns (#7591)', () => {
     // The side says that it is empty, and keeps its place.
     expect(screen.getByTestId('week-side')).toHaveTextContent('No tasks here.')
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it.each(['loading', 'failed'] as const)('does not say that there are none while %s', (state) => {
+    openTasks[state] = true
+    renderColumns()
+    expect(screen.getByTestId('week-side')).not.toHaveTextContent('No tasks here.')
   })
 
   it('opens the day from its head', async () => {

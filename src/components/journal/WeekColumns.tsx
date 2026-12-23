@@ -37,6 +37,8 @@ interface WeekColumnsProps extends TaskListsProps {
   byDay: Map<string, PlacedTask[]>
   overdue: PlacedTask[]
   noDate: PlacedTask[]
+  /** The tasks are read: none here means none exist. */
+  tasksRead: boolean
   /** Adds an empty block to the day, creating its page if needed; false when it added none. */
   onAddBlock: (dateStr: string) => Promise<boolean>
 }
@@ -72,7 +74,7 @@ function DayColumn({
         <h2 className="-mx-1">
           <button
             type="button"
-            className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 focus-ring-visible"
+            className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
             aria-label={t('journal.goToDailyView', { date: displayDate })}
             onClick={openDay}
           >
@@ -94,7 +96,7 @@ function DayColumn({
             type="button"
             // The day's heading above is the tab stop that opens it.
             tabIndex={-1}
-            className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-sm text-muted-foreground wrap-anywhere hover:text-foreground focus-ring-visible"
+            className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-sm text-muted-foreground wrap-anywhere hover:text-foreground coarse:min-h-(--touch-target) focus-ring-visible"
             onClick={openDay}
           >
             {words}
@@ -156,6 +158,7 @@ export function WeekColumns({
   byDay,
   overdue,
   noDate,
+  tasksRead,
   onAddBlock,
   ...lists
 }: WeekColumnsProps): React.ReactElement {
@@ -206,7 +209,7 @@ export function WeekColumns({
           />
           <SideList heading={t('duePanel.tabNoDate')} tasks={noDate} {...lists} />
           {/* The side stays in a week with neither, so the columns keep their width. */}
-          {overdue.length + noDate.length === 0 && (
+          {tasksRead && overdue.length + noDate.length === 0 && (
             <p className="text-sm text-muted-foreground">{t('duePanel.emptyTab')}</p>
           )}
         </ScrollArea>

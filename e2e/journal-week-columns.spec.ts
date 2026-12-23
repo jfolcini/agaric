@@ -133,3 +133,22 @@ test('what is undated stays in view while a full day scrolls @journal', async ({
   await expect(page.getByRole('heading', { name: /^No date/ })).toBeInViewport()
   await expect(day(page, MONDAY).getByRole('heading')).not.toBeInViewport()
 })
+
+test('a column’s tasks are one tab stop, with arrows inside and Enter to open @journal', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: 'First errand', todo: 'TODO', priority: '1', due: 2 },
+    { content: 'Second errand', todo: 'TODO', priority: '2', due: 2 },
+  ])
+  await openWeek(page)
+  const friday = day(page, FRIDAY)
+  await expect(task(friday, 'Second errand')).toBeVisible()
+  await friday.getByRole('heading').getByRole('button').focus()
+  await page.keyboard.press('Tab')
+  await expect(task(friday, 'First errand')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(task(friday, 'Second errand')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('header-label')).toContainText('Projects')
+})
