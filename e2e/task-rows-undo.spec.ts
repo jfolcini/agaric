@@ -158,6 +158,33 @@ test('a task on its tag’s page ticks there, and Undo takes it back @pages', as
   expect(await stateOf(page, id)).toBe('TODO')
 })
 
+test('a task of the day ticked in Week’s columns is ticked in the side pane, and Undo takes it back @journal @sidepane', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2600, height: 1000 })
+  const [id, link] = (await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', due: 0, parentId: SEED_IDS.PAGE_DAILY },
+    { content: `See [[${SEED_IDS.PAGE_DAILY}]]` },
+  ])) as [string, string]
+  await openPage(page, 'Projects')
+  await page
+    .locator(`[data-testid="sortable-block"][data-block-id="${link}"] [data-type="block-link"]`)
+    .click({ modifiers: ['Shift'] })
+  const inPane = page
+    .getByRole('complementary', { name: /^Side pane: / })
+    .locator(`[data-embed-block-id="${id}"]`)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  const row = page.locator('[data-week-columns]').getByTestId('day-task').filter({ hasText: TASK })
+
+  await row.getByTestId('task-marker').click()
+  await expect(inPane.getByTestId('task-checkbox-done')).toHaveCount(1)
+  await undo(page, `Done: “${TASK}”`)
+  await expect(inPane.getByTestId('task-checkbox-todo')).toHaveCount(1)
+  await expect(row).toHaveCount(1)
+  expect(await stateOf(page, id)).toBe('TODO')
+})
+
 test('a query row of a task on the same page is one step of that page’s undo @search @editor', async ({
   page,
 }) => {

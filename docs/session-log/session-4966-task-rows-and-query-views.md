@@ -16,6 +16,7 @@
 - A tag's page draws its blocks with the rows of *Incoming links* (`BacklinkGroupRenderer`), which showed a task as plain text. Those rows have the checkbox now, so *Incoming links* has it too; keeping it out there would have taken an option nobody asked for.
 - A row shows its old state until its list is read again, so a double-click wrote DONE twice, and the front toast's *Undo* put back DONE. The row writes run one after another, and one that asks for the state the task has already is dropped. A double-click therefore ticks once here, where in the notes it ticks and opens again.
 - A ticked task that leaves its list took the keyboard's place with it: the focus fell to `<body>`. `useKeepListFocus` gives it to the row now in that place, not to the arrow keys' cursor, which Tab from checkbox to checkbox does not move. A query table has no such rows and keeps the browser's behaviour.
+- The week's columns (#7689) gave a task of the day's own page no page id, to leave its name out, so a tick there did not reach that page in the side pane. The row has the id now and `hideBreadcrumb` leaves the name out.
 - `StatusIcon` drew the state in rows that had no checkbox. No row is left without one, so it is deleted.
 
 **Red first:** `just falsify <file> <old> <new> -- npx vitest run <test>`, one break at a time.
@@ -31,6 +32,7 @@
 | `QueryResultList.tsx`: the cursor reset when the list changes; every checkbox a Tab stop; the focus not following the cursor; Space not prevented | keeps the cursor…; has one row and its checkbox in the Tab order…; the arrow key tests; Space opens a row… |
 | `QueryResultTable.tsx`: no checkbox, or one that does not name its task | ticks a task in its content cell… |
 | `QueryBoard.tsx`: the focus not given to the column, or given to it on another board; every checkbox a Tab stop | a click on the checkbox moves the card…; a tick in “…” of a board by another key…; gives each column three Tab stops… |
+| `DayTaskList.tsx`: no page id for a task of the day's own page | a task of the day ticked in Week's columns is ticked in the side pane…, on the bridge |
 | `useKeepListFocus`: not called by the Agenda, the panels or the query list | a row that leaves its list hands the focus to the next…, on the bridge |
 | `useKeepListFocus`: the first row in place of the one there, or none past the end | when row B, or C, leaves the list… |
 | `BacklinkGroupRenderer.tsx`: no checkbox, one on every row, or one that does not name its task | ticks a task by its checkbox…; a task on its tag's page ticks there…, on the bridge |

@@ -297,6 +297,8 @@ export interface BlockListItemProps {
 
   /** The block's page, for the breadcrumb and the checkbox's undo. No breadcrumb when nullish. */
   pageId?: string | null
+  /** The list's heading already says the page. */
+  hideBreadcrumb?: boolean
   /** Page title shown in breadcrumb. */
   pageTitle?: string
   /** Render breadcrumb title as a PageLink (true) or plain text (false). Default true. */
@@ -382,6 +384,7 @@ function BlockListItemInner({
   dependencyBlockId,
   pageId,
   pageTitle = '',
+  hideBreadcrumb,
   breadcrumbAsLink = true,
   onClick,
   onKeyDown,
@@ -606,7 +609,7 @@ function BlockListItemInner({
       )}
 
       {/* Source page breadcrumb */}
-      {pageId && (
+      {pageId && !hideBreadcrumb && (
         <span
           className={cn(
             // On two lines it takes what the chips leave of their line, and
