@@ -129,6 +129,8 @@ for (const [surface, open] of Object.entries(SURFACES)) {
     page,
   }) => {
     const { date, editor, leaveAndReturn } = await open(page)
+    // A chip names a near day; a property gives its date.
+    const tomorrow = surface === 'a property' ? 'Mar 12' : 'Tomorrow'
 
     await date.click()
     // The day it edits, in view beside the field and the quick picks.
@@ -139,18 +141,21 @@ for (const [surface, open] of Object.entries(SURFACES)) {
     await expect(editor.getByRole('button', { name: 'Next week' })).toBeVisible()
     await editor.getByRole('textbox', { name: 'Type a date' }).fill('eom')
     await page.keyboard.press('Enter')
+    await expect(editor).toHaveCount(0)
     await expect(date).toHaveText('Mar 31')
 
     await date.click()
     await editor.locator('[role="gridcell"][data-day="2026-03-24"]').getByRole('button').click()
+    await expect(editor).toHaveCount(0)
     await expect(date).toHaveText('Mar 24')
     await leaveAndReturn()
     await expect(date).toHaveText('Mar 24')
 
     await date.click()
     await editor.getByRole('button', { name: 'Tomorrow' }).click()
-    await expect(date).toHaveText(surface === 'a task row' ? 'Tomorrow' : 'Mar 12')
+    await expect(editor).toHaveCount(0)
+    await expect(date).toHaveText(tomorrow)
     await leaveAndReturn()
-    await expect(date).toHaveText(surface === 'a task row' ? 'Tomorrow' : 'Mar 12')
+    await expect(date).toHaveText(tomorrow)
   })
 }
