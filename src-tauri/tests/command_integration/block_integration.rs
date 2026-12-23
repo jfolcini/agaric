@@ -2078,39 +2078,43 @@ async fn page_and_space_2936(pool: &SqlitePool, id: &str) -> (Option<String>, Op
 }
 
 /// #2936 happy path + correlation guard: moving a multi-level subtree
-/// cross-parent into a DIFFERENT page AND space must re-stamp `page_id` and
-/// the CORRELATED `space_id` on every non-page descendant — while leaving a
+/// cross-parent into a DIFFERENT page must re-stamp `page_id` and the
+/// CORRELATED `space_id` on every non-page descendant — while leaving a
 /// nested page and its content (a page boundary) untouched. This is the exact
 /// output the former two back-to-back descendant walks produced; the fix folds
 /// them into ONE walk feeding both column cascades.
 ///
-/// Layout (each page is also its own space):
+/// A move never leaves its space, so the space step is shown with a sentinel,
+/// as in the reorder test below: C, G and NC carry a stale space, P2's id.
+/// A move from one space to another is pinned on the function itself
+/// (`rederive_covers_soft_deleted_descendants_3919`).
+///
+/// Layout:
 ///   P1 (space P1) ─ R (content) ─ C (content) ─ G (content)   [3 levels]
 ///                              └─ NP (nested page) ─ NC (content)
-///   P2 (space P2)
+///   P2 (space P1)
 /// Move R (and its whole subtree) under P2, then assert.
 ///
 /// NON-TAUTOLOGY — how a broken single walk fails here:
-///   * space step dropped entirely        → C/G `space_id` stay P1, `== P2` fails.
-///   * space step reads STALE `page_id`    → C/G derive space from the OLD page
-///     (P1), `== P2` fails (this is the mis-correlation / wrong-ordering bug).
-///   * `page_id` set but `space_id` stale  → the `space_id == P2` asserts fail
-///     even though the `page_id == P2` asserts pass.
+///   * space step dropped entirely        → C/G `space_id` stay the sentinel,
+///     `== P1` fails even though the `page_id == P2` asserts pass.
 ///   * space step made a blanket constant  → NC (under the nested page, whose
-///     page_id is NP) would be wrongly re-attributed to P2; the `NC space == P1`
-///     assert catches it. This is the per-row correlation guard.
+///     page_id is NP) would be wrongly re-attributed to P1; the
+///     `NC space == sentinel` assert catches it. This is the per-row
+///     correlation guard.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
+async fn move_multilevel_subtree_cross_page_cascades_page_and_space_id() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // Two pages, each registered as its own space.
+    // Two pages of one space; P2 is registered as a space only so that its id
+    // can stand as the stale stamp.
     insert_block(&pool, "SP2936_P1", "page", "Page 1", None, Some(1)).await;
     insert_block(&pool, "SP2936_P2", "page", "Page 2", None, Some(2)).await;
     register_space_2936(&pool, "SP2936_P1").await;
     register_space_2936(&pool, "SP2936_P2").await;
     set_space_2936(&pool, "SP2936_P1", "SP2936_P1").await;
-    set_space_2936(&pool, "SP2936_P2", "SP2936_P2").await;
+    set_space_2936(&pool, "SP2936_P2", "SP2936_P1").await;
 
     // 3-level content subtree under P1: R -> C -> G.
     insert_block(
@@ -2161,16 +2165,15 @@ async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
     )
     .await;
 
-    // Everything currently lives on / in space P1 (nested page + its content
-    // included — a nested page in space P1 keeps page_id = its own id).
-    for id in ["SP2936_R", "SP2936_C", "SP2936_G"] {
-        set_space_2936(&pool, id, "SP2936_P1").await;
-    }
+    // R and the nested page are in space P1; the rest carry the stale stamp.
+    set_space_2936(&pool, "SP2936_R", "SP2936_P1").await;
     set_space_2936(&pool, "SP2936_NP", "SP2936_P1").await;
-    set_space_2936(&pool, "SP2936_NC", "SP2936_P1").await;
+    for id in ["SP2936_C", "SP2936_G", "SP2936_NC"] {
+        set_space_2936(&pool, id, "SP2936_P2").await;
+    }
 
-    // Move R (and its whole subtree) under P2 — a genuine cross-page AND
-    // cross-space reparent that fires the in-tx `page_id`/`space_id` rederive.
+    // Move R (and its whole subtree) under P2 — a cross-page reparent that
+    // fires the in-tx `page_id`/`space_id` rederive.
     move_block_inner(
         &pool,
         DEV,
@@ -2194,9 +2197,9 @@ async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
         );
         assert_eq!(
             space.as_deref(),
-            Some("SP2936_P2"),
-            "{id}: space_id must cascade (correlated with the fresh page_id) to P2 — \
-             a dropped or stale-page_id space step would leave this at P1"
+            Some("SP2936_P1"),
+            "{id}: space_id must cascade to the space of the fresh page — \
+             a dropped space step would leave the stale stamp"
         );
     }
 
@@ -2218,7 +2221,7 @@ async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
     // The nested page's content is BEHIND the page boundary: the walk stops at
     // the nested page, so NC is never in the moved set — its page_id and space
     // stay put. A blanket (non-correlated) space step would wrongly pull it to
-    // P2; this assertion is the correlation guard.
+    // P1; this assertion is the correlation guard.
     let (nc_page, nc_space) = page_and_space_2936(&pool, "SP2936_NC").await;
     assert_eq!(
         nc_page.as_deref(),
@@ -2227,7 +2230,7 @@ async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
     );
     assert_eq!(
         nc_space.as_deref(),
-        Some("SP2936_P1"),
+        Some("SP2936_P2"),
         "content behind the nested-page boundary must NOT be re-attributed to the moved root's space"
     );
 }

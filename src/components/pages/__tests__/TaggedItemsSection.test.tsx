@@ -104,6 +104,7 @@ function stub(byType: { page: Answer; content: Answer }, outline: BlockRow[] = H
       get_properties: () => [],
       // The child rows read their properties in one batch; these carry none.
       get_batch_properties: () => ({}),
+      list_block_tags_in_page: () => [],
       // A names change reads the page icons again; there are none.
       query_by_property: () => ({
         items: [],

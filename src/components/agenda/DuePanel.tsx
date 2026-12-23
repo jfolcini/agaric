@@ -247,7 +247,7 @@ export function DuePanel({
 
   // Hundreds of open tasks are common, so only the rows in view mount; the
   // projected tail is short and renders after the window.
-  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
+  const { setListEl, scroller, scrollMargin } = useListScroller()
   const { virtualRows, virtualizer } = useVirtualizedGroupedRows({
     groups,
     ungroupedItems: ungroupedRows,
@@ -257,7 +257,7 @@ export function DuePanel({
     itemHeight: 44,
     focusedIndex,
     listRef,
-    scrollParentRef,
+    scroller,
     scrollMargin,
   })
 

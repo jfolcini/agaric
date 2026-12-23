@@ -18,6 +18,7 @@ import { t } from '@/lib/i18n'
 function renderRow(overrides: Partial<BlockMetadataRowProps>) {
   const props: BlockMetadataRowProps = {
     blockId: 'BLOCK_1',
+    tagIds: [],
     filteredProperties: [],
     attachmentCount: 0,
     showAttachments: false,

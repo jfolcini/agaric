@@ -22,8 +22,8 @@
 
 import { devices } from '@playwright/test'
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  childIds,
   expect,
   ipc,
   openPageMobile,
@@ -48,15 +48,6 @@ async function blockIds(page: Page): Promise<string[]> {
 /** The block's parent as the backend holds it. */
 async function parentOf(page: Page, blockId: string): Promise<string | null> {
   return (await ipc<{ parent_id: string | null }>(page, 'get_block', { blockId })).parent_id
-}
-
-/** The live children of `parentId` as the backend holds them. */
-async function childIds(page: Page, parentId: string | null): Promise<string[]> {
-  const { items } = await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
-    request: { parentId, limit: 100 },
-    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-  })
-  return items.map((b) => b.id)
 }
 
 test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {

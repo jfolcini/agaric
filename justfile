@@ -104,7 +104,7 @@ e2e-related *ARGS:
 falsify file old new *CMD:
     node scripts/falsify.mjs "$@"
 
-# Rebuild e2e/coverage-map.json, which `just e2e-related` picks Playwright specs by: runs the whole mock lane and the whole bridge lane with coverage on, about an hour, then records the `src/` files each spec executed.
+# Rebuild e2e/coverage-map.json, which `just e2e-related` picks Playwright specs by: runs the whole mock lane and the whole bridge lane with coverage on, about two hours, then records the `src/` files each spec executed.
 [group('test')]
 e2e-coverage-map: _require-npm
     bash scripts/e2e-coverage-map.sh

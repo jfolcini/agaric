@@ -48,6 +48,7 @@ function renderRows() {
         <BlockMetadataRow
           key={blockId}
           blockId={blockId as string}
+          tagIds={[]}
           filteredProperties={[{ key: 'project', value: value as string }]}
           attachmentCount={0}
           showAttachments={false}

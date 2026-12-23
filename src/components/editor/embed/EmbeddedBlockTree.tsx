@@ -52,6 +52,7 @@ import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { type InlineProperty, useExtraBlockProperties } from '@/hooks/useExtraBlockProperties'
 import { useListStyles } from '@/hooks/useListStyles'
+import { BlockTagsContext, useBlockTagChips, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { computeListOrdinals } from '@/lib/list-ordinals'
@@ -98,6 +99,8 @@ export function EmbeddedBlockTree({
     ownsBlock: (blockId) => ownedIds.has(blockId),
   })
 
+  const blockTags = usePageBlockTags()
+
   if (rows.length === 0) {
     return (
       <p className="embed-empty px-3 py-1 text-sm text-muted-foreground italic">
@@ -108,12 +111,14 @@ export function EmbeddedBlockTree({
 
   return (
     <BatchPropertiesProvider blockIds={rowIds} invalidationKey={invalidationKey}>
-      <EmbeddedRowList
-        rows={rows}
-        baseAriaLevel={baseAriaLevel}
-        onNavigate={onNavigate}
-        unlocked={unlocked}
-      />
+      <BlockTagsContext.Provider value={blockTags}>
+        <EmbeddedRowList
+          rows={rows}
+          baseAriaLevel={baseAriaLevel}
+          onNavigate={onNavigate}
+          unlocked={unlocked}
+        />
+      </BlockTagsContext.Provider>
     </BatchPropertiesProvider>
   )
 }
@@ -310,6 +315,7 @@ function EmbeddedRowBody({
   const task = row.todo_state || null
   const textId = useId()
   const showsListMarker = listStyle !== 'none' && contentShowsListMarker(content)
+  const tagIds = useBlockTagChips(row.id, content)
   const filteredProperties = useMemo(
     () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
     [properties],
@@ -344,6 +350,7 @@ function EmbeddedRowBody({
           dueDate={row.due_date}
           scheduledDate={row.scheduled_date}
           properties={properties}
+          tagIds={tagIds}
           filteredProperties={filteredProperties}
           attachmentCount={0}
           showAttachments={false}

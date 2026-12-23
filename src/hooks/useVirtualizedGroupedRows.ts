@@ -57,8 +57,8 @@ export interface UseVirtualizedGroupedRowsOptions<TGroup, TItem> {
   focusedIndex: number
   /** The keyboard-nav container, whose rows the cursor walks. */
   listRef: RefObject<HTMLElement | null>
-  /** Scroll container the virtualizer windows against. */
-  scrollParentRef: RefObject<HTMLDivElement | null>
+  /** Scroll container the virtualizer windows against; `null` until it is known. */
+  scroller: HTMLDivElement | null
   /**
    * Distance from the top of the scroll container's content to the list, when
    * the list does not start at that top (an ancestor scroller). Rows' `start`
@@ -85,7 +85,7 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
   itemHeight,
   focusedIndex,
   listRef,
-  scrollParentRef,
+  scroller,
   scrollMargin = 0,
 }: UseVirtualizedGroupedRowsOptions<TGroup, TItem>): UseVirtualizedGroupedRowsResult<
   TGroup,
@@ -164,7 +164,11 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
   // oxlint-disable-next-line react/incompatible-library -- a `.ts` file the Compiler never sees, so its compiled consumers get no bail-out; they are safe because only the once-bound `measureElement` crosses a memo boundary, and e2e/agenda-virtualization.spec.ts pins row recycling on the compiled build
   const virtualizer = useVirtualizer<HTMLDivElement, Element>({
     count: virtualRows.length,
-    getScrollElement: () => scrollParentRef.current,
+    getScrollElement: () => scroller,
+    // On attaching, the virtualizer scrolls its element to this offset, 0 by default: a list
+    // that comes in late threw the page back to its top. Off until then, or it keeps a 0.
+    initialOffset: () => scroller?.scrollTop ?? 0,
+    enabled: scroller !== null,
     estimateSize,
     overscan: 5,
     scrollMargin,
