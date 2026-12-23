@@ -1,4 +1,4 @@
-# Session 5161 — A checkbox typed in a new line is kept
+# Session 5175 — A checkbox typed in a new line is kept
 
 Found while a red CI run of #7743 was traced: Enter twice, then `[ ] `, lost the task when the backend was slow to answer. The brackets went, an error showed, and the line stayed plain. `- ` and `1. ` lost the list the same way.
 
