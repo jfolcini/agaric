@@ -63,7 +63,7 @@ pub async fn hydrate_engine_missing_blocks(
     for (space_id, page_id) in pages {
         hydrate_page_subtree_into_engine(
             tx,
-            state,
+            (&state.registry, &state.revert),
             device_id,
             &BlockId::from_trusted(page_id),
             &SpaceId::from_trusted(space_id),

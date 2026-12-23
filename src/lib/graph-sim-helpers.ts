@@ -712,6 +712,12 @@ export function setupZoomBehavior(
 ): ZoomBehavior<SVGSVGElement, unknown> {
   const svgSel = select(svg)
   const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = zoom<SVGSVGElement, unknown>()
+    // d3's own reads the SVG's `100%` width, which throws once the view is left;
+    // a transition still pending then reads it.
+    .extent(() => [
+      [0, 0],
+      [svg.clientWidth || DEFAULT_WIDTH, svg.clientHeight || DEFAULT_HEIGHT],
+    ])
     .scaleExtent([0.1, 4])
     .on('zoom', (event) => {
       g.attr('transform', event.transform)

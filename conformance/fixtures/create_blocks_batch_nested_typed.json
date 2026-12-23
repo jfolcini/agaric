@@ -1,5 +1,5 @@
 {
-  "description": "#6530 — `/template` inserts a whole template in one `create_blocks_batch`: a nested spec names its parent by `parentIndex`, the index of an earlier spec in the batch, and a property held as a number, date or boolean rides `typedProperties` into the column of its type. One typed property per spec, as the map is a `HashMap` on the Rust side. The two refusals land nothing: a `parentIndex` that names a later spec is refused before the first write, and an invalid date on the LAST spec refuses the batch after its earlier specs ran, so a stack that is not all-or-nothing leaves the first block in the snapshot.",
+  "description": "#6530 — `/template` inserts a whole template in one `create_blocks_batch`: a nested spec names its parent by `parentIndex`, the index of an earlier spec in the batch, and a property held as a number, date or boolean rides `typedProperties` into the column of its type, a date under a key with no definition into text. One typed property per spec, as the map is a `HashMap` on the Rust side. The two refusals land nothing: a `parentIndex` that names a later spec is refused before the first write, and an invalid date on the LAST spec refuses the batch after its earlier specs ran, so a stack that is not all-or-nothing leaves the first block in the snapshot.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -110,7 +110,7 @@
         "block_id": "B3",
         "key": "kickoff",
         "value": "2026-11-01",
-        "value_type": "Date"
+        "value_type": "Text"
       },
       {
         "block_id": "B4",

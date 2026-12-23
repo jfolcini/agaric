@@ -719,11 +719,10 @@ async fn a_key_changed_to_date_lists_its_values_in_the_agenda_5841() {
     assert_eq!(sources().await, vec!["property:deadline".to_owned()]);
 }
 
-/// Undoing a set leaves a value its key's type takes in the slot it was set
-/// in: a ref under a text key stays a ref rather than turning into its id
-/// as text.
+/// A ref under a text key is its id as text, and undoing a later set brings
+/// the earlier id back the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undoing_a_set_keeps_a_value_the_type_takes_in_its_own_slot_5841() {
+async fn undoing_a_set_restores_a_ref_under_a_text_key_as_its_id_5841() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     space(&pool).await;
@@ -741,8 +740,8 @@ async fn undoing_a_set_keeps_a_value_the_type_takes_in_its_own_slot_5841() {
         .unwrap();
     assert_eq!(
         row(&pool, &x, "seealso").await,
-        Some((None, None, None, Some(a), None)),
-        "the ref, as a ref"
+        Some((Some(a), None, None, None, None)),
+        "the earlier ref, as its id"
     );
 }
 

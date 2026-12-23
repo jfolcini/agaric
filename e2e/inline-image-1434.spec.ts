@@ -25,8 +25,12 @@
  * so this runs on the bridge.
  *
  * Focusing and blurring the block swaps the static render for the editor's node
- * view and back, remounting both the inline image and the block's attachment
- * list: neither may read the bytes again or show its placeholder meanwhile.
+ * view and back, remounting the image: it may not read the bytes again or show
+ * its placeholder meanwhile. The text draws the picture, so the attachments
+ * draw no second one.
+ *
+ * A caption keeps the attached copy, so emptying it must take the caption off
+ * the block, which only the real backend's refusal of an empty value shows.
  */
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -166,9 +170,10 @@ test.describe('inline image attachment-ref (#1434) @attachments @editor', () => 
       `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`,
     )
     const inlineImg = imageBlock.locator('img[alt="a cat"]')
-    const listedImg = imageBlock.locator('img[alt="pasted.gif"]')
+    const listed = imageBlock.getByTestId('attachment-section')
     await expect(inlineImg).toHaveAttribute('src', /^blob:/, { timeout: 10_000 })
-    await expect(listedImg).toHaveAttribute('src', /^blob:/, { timeout: 10_000 })
+    await expect(imageBlock.getByTestId('attachment-badge')).toBeVisible()
+    await expect(listed).toHaveCount(0)
 
     await installIpcRecorder(page)
     await page.evaluate(() => {
@@ -194,12 +199,44 @@ test.describe('inline image attachment-ref (#1434) @attachments @editor', () => 
     await expect(
       imageBlock.getByTestId('block-static').locator('img[alt="a cat"]'),
     ).toHaveAttribute('src', /^blob:/)
-    await expect(listedImg).toHaveAttribute('src', /^blob:/)
+    await expect(listed).toHaveCount(0)
 
     const reads = (await getInvokeCalls(page, 'read_attachment')).filter(
       (args) => args['attachmentId'] === attachmentId,
     )
     const placeholderShown = await page.evaluate(() => window.__imagePlaceholderShown__)
     expect({ reads: reads.length, placeholderShown }).toEqual({ reads: 0, placeholderShown: false })
+  })
+
+  test('emptying the caption stores none, and the picture is drawn once again', async ({
+    page,
+  }) => {
+    const blockId = SEED_IDS.BLOCK_GS_1
+    const { id } = await attachFile(page, blockId, 'pasted.gif', 'image/gif', GIF_1X1)
+    await ipc(page, 'edit_block', { blockId, toText: `pic ![a cat](attachment:${id}) done` })
+    await ipc(page, 'set_property', {
+      blockId,
+      key: 'image_caption',
+      value: {
+        value_text: 'Our cat',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await openPage(page, 'Getting Started')
+    const imageBlock = page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
+    const listed = imageBlock.getByTestId('attachment-section')
+    const caption = imageBlock.getByTestId('image-caption-input')
+    await expect(caption).toHaveValue('Our cat')
+
+    await caption.fill('')
+    await caption.press('Tab')
+    await expect(listed).toHaveCount(0)
+
+    await reopenPage(page, 'Getting Started')
+    await expect(imageBlock.locator('img[alt="a cat"]')).toBeVisible()
+    await expect(listed).toHaveCount(0)
   })
 })

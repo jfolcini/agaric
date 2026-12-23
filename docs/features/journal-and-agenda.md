@@ -11,7 +11,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
-| **Month** | A calendar grid; days with content carry coloured dots and a count, and clicking a day opens it. |
+| **Month** | A calendar grid; a day with a page carries a small grey square, one with dated entries or links coloured dots and a count, and clicking a day opens it. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -153,6 +153,7 @@ Quick capture jots a note into today's journal of the active space without leavi
 Open it:
 
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
+- with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
 - with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
 - by sharing text from another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
@@ -167,6 +168,7 @@ Escape, the × and a click outside keep what you typed for the next time you ope
 Agaric can send an OS notification for each open task on its due date.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
 Reminders fire on desktop and Android while Agaric is running, minimised included, never while it is closed.
+On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 The same tab asks for the OS permission and sends a test notification.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.

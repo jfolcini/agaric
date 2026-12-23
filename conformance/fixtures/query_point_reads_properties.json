@@ -95,8 +95,8 @@
       {
         "block_id": "B2",
         "key": "linked",
-        "value": "B3",
-        "value_type": "Ref"
+        "value": "000000000000000000000000S3",
+        "value_type": "Text"
       },
       {
         "block_id": "B2",
@@ -118,7 +118,7 @@
       "error": null,
       "has_more": null,
       "name": "get_properties_excludes_column_routed_key",
-      "rows": ["estimate#Num=3", "flag#Bool=0", "linked#Ref=B3", "status#Text=open"],
+      "rows": ["estimate#Num=3", "flag#Bool=0", "linked#Text=B3", "status#Text=open"],
       "total_count": null
     },
     {
@@ -145,7 +145,7 @@
       "rows": [
         "B2->estimate#Num=3",
         "B2->flag#Bool=0",
-        "B2->linked#Ref=B3",
+        "B2->linked#Text=B3",
         "B2->status#Text=open",
         "B3->status#Text=closed"
       ],

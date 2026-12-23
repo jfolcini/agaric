@@ -8,9 +8,9 @@
  * O(pages × blocks), so the button is the opt-in.
  *
  * The result is written for someone who is not us. Each divergence
- * falls in one of three groups (`@/lib/integrity-report`): caches the app can
- * rebuild from the notes, rows where the database disagrees with the sync
- * engine, and blocks stored under a non-standard id. Each group says what it is, whether it is harmless, and what to do;
+ * falls in one of four groups (`@/lib/integrity-report`): caches the app can
+ * rebuild from the notes, records no rebuild writes, rows where the database
+ * disagrees with the sync engine, and blocks stored under a non-standard id. Each group says what it is, whether it is harmless, and what to do;
  * each table under it gets its plain name and its problem, then the internal
  * artefact name, its sample keys and one truncated rebuilt-versus-stored
  * pair, for a bug report. Copy produces the Markdown section a GitHub issue
@@ -51,6 +51,7 @@ const groupVariants = cva('space-y-2 rounded-lg border p-3 text-sm text-foregrou
   variants: {
     kind: {
       rebuildable: 'border-alert-warning-border bg-alert-warning',
+      records: 'border-alert-error-border bg-alert-error',
       engine: 'border-alert-error-border bg-alert-error',
       ids: 'border-alert-note-border bg-alert-note',
     },
@@ -61,6 +62,7 @@ const groupHeadingVariants = cva('font-semibold', {
   variants: {
     kind: {
       rebuildable: 'text-alert-warning-foreground',
+      records: 'text-alert-error-foreground',
       engine: 'text-alert-error-foreground',
       ids: 'text-alert-note-foreground',
     },
@@ -74,6 +76,7 @@ const KEYS_SHOWN = 3
 function useSummary(report: ReconciliationReport, groups: IntegrityGroup[]): string {
   const { t } = useTranslation()
   const parts = groups.map((group) => {
+    if (group.kind === 'records') return t('integrity.summaryRecords', { count: group.rows })
     if (group.kind === 'engine') return t('integrity.summaryEngine', { count: group.rows })
     if (group.kind === 'ids') return t('integrity.summaryIds', { count: group.rows })
     const tables = new Set(group.artefacts.map((a) => tableId(a.artefact) ?? a.artefact))

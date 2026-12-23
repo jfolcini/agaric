@@ -1,5 +1,5 @@
 {
-  "description": "Multi-property then delete_property: set four typed properties of different value kinds (num, text, date, bool) on one content block, then delete a single key. Asserts the surviving three property rows keep their exact typed values and only the deleted key is gone. Exercises set_property typed-column projection + delete_property key scoping through the engine pipeline. Re-author `expected` via CONFORMANCE_UPDATE=1.",
+  "description": "Multi-property then delete_property: set four typed properties of different value kinds (num, text, date, bool) on one content block, the date held as text under its undeclared key, then delete a single key. Asserts the surviving three property rows keep their exact typed values and only the deleted key is gone. Exercises set_property typed-column projection + delete_property key scoping through the engine pipeline. Re-author `expected` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -60,7 +60,7 @@
         "block_id": "B2",
         "key": "deadline",
         "value": "2026-08-01",
-        "value_type": "Date"
+        "value_type": "Text"
       },
       {
         "block_id": "B2",

@@ -45,7 +45,16 @@ describe('DateChip — the words near today (#7590)', () => {
     ],
     [
       'de' as const,
-      ['Vor 9 Tagen', 'Vor 2 Tagen', 'Gestern', 'Heute', 'Morgen', 'Freitag', 'Dienstag', '2. Dez.'],
+      [
+        'Vor 9 Tagen',
+        'Vor 2 Tagen',
+        'Gestern',
+        'Heute',
+        'Morgen',
+        'Freitag',
+        'Dienstag',
+        '2. Dez.',
+      ],
     ],
   ])('says each day at the boundaries (%s)', async (lng, expected) => {
     await loadLocale(lng)

@@ -3,7 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
-On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold).
+On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 Templates is not in the sidebar: it opens from Settings › General.
 Tags and Advanced Query open from buttons in the Pages header (in its ⋮ menu in a narrow window).
@@ -60,10 +60,11 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
-To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing.
+To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.
 Each opens the **New page** dialog; the last fills in the search text.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
+In a space with [templates](#templates), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
 A namespace folder's `+`, here or in the *Pages tree* under a page, opens the dialog with the namespace filled in and shows the parent path.
 
@@ -103,13 +104,14 @@ A dedicated builder for queries too complex for the search box.
 
 Soft-deleted pages and blocks.
 Deletes don't purge immediately — they land here.
+Trash deletes items for good after 90 days, and says so under its title and when it is empty.
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together.
 - **Search** the trash with a text field.
 - **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore All* and *Empty Trash* sit in the header.
   Every purge asks first, and so does restoring more than five items at once.
-- Each row names the page the block was deleted from; a page in the Trash too is named and marked *(deleted)*.
+- A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
 
 ## History
@@ -123,6 +125,7 @@ Opened from Settings › Data › *Open edit history*.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is purged.
 - **Filter bar**: filter by op type.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
@@ -144,6 +147,9 @@ Pages marked as templates.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
 - **Create** a template from the name field and its *Create template* button beside it; *Remove template status* on a row keeps the page.
 - **Make a page a template**: the page menu's *Save as template*; *Remove template status* undoes it.
+- **Start a page from a template**: *Start from* in the [New page dialog](#pages).
+  The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
+  One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
 - **Insert a template**: in any block, type `/template` and pick one.
   The template's blocks, with their task states, priorities, dates and properties, are added after the current block's siblings; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
@@ -186,9 +192,12 @@ No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
 
 - **Workspace**
-  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), week start, journal date format, the space's journal template, *Template pages* (opens Templates), launch at login (desktop).
+  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), week start, journal date format, the space's journal template, *Template pages* (opens Templates), launch at login and *Keep running when I close the window* (desktop).
     The journal date format changes how journal pages are named everywhere a title is shown.
     The page is still stored and searched as `YYYY-MM-DD`, and a link already in a block's text keeps the title it was written with.
+    *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
+    An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
+    Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
   - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
@@ -226,7 +235,7 @@ The dialog copies the body, opens a prefilled GitHub issue form, and with *Inclu
 If one panel fails, it alone is replaced by a card saying your data is safe, with *Retry* and *Report this crash*, which opens the same dialog, prefilled.
 
 The **integrity check** in Settings › App health runs only when you press *Run check*.
-It rebuilds the derived data from your notes and compares your notes with the sync engine's copy, then sorts what it finds into out-of-date caches (with *Rebuild caches*), disagreements with the sync engine, and blocks with a non-standard id; *Copy for a bug report* copies the result, and *Copy these rows* in each group copies that group alone.
+It rebuilds the derived data from your notes and compares your notes with the sync engine's copy, then sorts what it finds into out-of-date caches (with *Rebuild caches*), records of attachment files and spaces that no rebuild rewrites, disagreements with the sync engine, and blocks with a non-standard id; *Copy for a bug report* copies the result, and *Copy these rows* in each group copies that group alone.
 A bug report filed from Settings › About after a run, before you leave Settings, carries the result: keys only (ids, hashes, dates), never your text, because the issue is public.
 
 A vault that will not open stops boot.
@@ -258,6 +267,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
 A click on a tab opens it, and a middle click closes it.
+When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 

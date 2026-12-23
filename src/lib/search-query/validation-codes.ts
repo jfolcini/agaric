@@ -56,6 +56,10 @@ export const ValidationCode = {
   ReservedTagPageTitle: 'ReservedTagPageTitle',
   /** A tag rename whose page would move onto a title another page holds. */
   TagPageTitleTaken: 'TagPageTitleTaken',
+  /** A move of a block under itself or a block below it. */
+  MoveUnderItself: 'MoveUnderItself',
+  /** A move that would nest a block past the depth cap. */
+  MoveTooDeep: 'MoveTooDeep',
 } as const satisfies { [K in GeneratedValidationCode]: K }
 
 /**

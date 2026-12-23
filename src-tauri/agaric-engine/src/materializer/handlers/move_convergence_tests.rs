@@ -45,7 +45,7 @@
 //!   seed — so only the "not the cycle" invariant is cross-arm here; the
 //!   *legitimate*-move `parent_id` convergence is the other test.)
 //! * The command path (`move_block_inner`) instead returns
-//!   `Err(AppError::validation("cycle detected"))`. It and the fallback now
+//!   `Err` with `ValidationCode::MoveUnderItself`. It and the fallback now
 //!   share ONE probe (`block_descendants::move_would_cycle`), so this test also
 //!   asserts the fallback's no-op-skip agrees with the command path's reject on
 //!   the SAME cycle input (the probe is the single source of truth).
@@ -560,7 +560,7 @@ async fn move_cycle_rejected_consistently_across_arms() {
 
     // The shared probe is the single source of truth: the SAME cycle input the
     // fallback skipped must be flagged by `move_would_cycle` (which the command
-    // path `move_block_inner` uses to raise `Err(Validation("cycle detected"))`).
+    // path `move_block_inner` uses to raise `ValidationCode::MoveUnderItself`).
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("probe.db"))
         .await

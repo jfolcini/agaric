@@ -279,6 +279,9 @@ pub fn register_deeplink_handlers<R: Runtime>(app: &AppHandle<R>) {
             }
         };
 
+        // The other desktops hand a link over by a second launch, which does this.
+        #[cfg(target_os = "macos")]
+        crate::tray::show_window(&app_handle);
         for url in urls {
             dispatch_url(&app_handle, &url);
         }

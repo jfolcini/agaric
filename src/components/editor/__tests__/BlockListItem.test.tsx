@@ -1110,6 +1110,11 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(container.querySelector('[data-date-kind="due"]')).toHaveClass('bg-secondary')
   })
 
+  it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {
+    const { container } = renderTask({ taskState, dueDate: '2000-01-01' })
+    expect(container.querySelector('[data-date-kind="due"]')).toHaveClass('bg-secondary')
+  })
+
   it('the reschedule button keeps its size, its 44 px target an invisible hit area', () => {
     renderTask()
     const button = screen.getByTestId('reschedule-btn')
