@@ -41,6 +41,7 @@ import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { setActiveEditor } from '@/editor/active-editor'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
+import type { TagCacheRow } from '@/lib/bindings'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
 import { formatDate } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
@@ -56,6 +57,7 @@ import { selectPageFiltersForSpace, usePageBrowserFiltersStore } from '@/stores/
 import { type PageRef, useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { useSyncStore } from '@/stores/sync'
 import { useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
@@ -206,6 +208,12 @@ function partitionedResp(
   }
 }
 
+let tagsOfSpace: TagCacheRow[] = []
+
+function makeTag(id: string, name: string): TagCacheRow {
+  return { tag_id: id, name, usage_count: 0, updated_at: '2026-01-01T00:00:00Z' }
+}
+
 beforeEach(() => {
   touch = false
   vi.clearAllMocks()
@@ -233,7 +241,15 @@ beforeEach(() => {
   })
   held.clear()
   seedBookmarks('SPACE_TEST', held)
-  vi.mocked(invoke).mockImplementation(mockInvokeCommands(bookmarkInvokeHandlers(held)))
+  tagsOfSpace = []
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({
+      ...bookmarkInvokeHandlers(held),
+      list_all_tags_in_space: () => tagsOfSpace,
+      // A page row that stays chosen for a moment is read ahead.
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+    }),
+  )
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
   // Default: empty partitions so tests that don't care about results still
   // render a non-crashing palette body.
@@ -344,6 +360,8 @@ describe('CommandPalette — empty state', () => {
     expect(screen.getByTestId('palette-commands-navigate')).toBeInTheDocument()
     expect(screen.getByTestId('palette-cmd-go-pages')).toBeInTheDocument()
     expect(screen.queryByTestId('palette-commands-action')).toBeNull()
+    // The sections of Settings would push it past the panel.
+    expect(screen.queryByTestId('palette-cmd-settings-general')).toBeNull()
   })
 
   it('leaves the Navigate commands out once a recent page exists', () => {
@@ -2630,7 +2648,7 @@ describe('CommandPalette — Create page when nothing matches', () => {
     render(<CommandPalette />)
     openPalette()
     fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: query } })
-    await screen.findByTestId('palette-no-results')
+    await screen.findByTestId('palette-create-page')
   }
 
   it('closes the palette and opens the New page dialog holding the query', async () => {
@@ -2734,6 +2752,8 @@ describe('CommandPalette — Create page when nothing matches', () => {
       fireEvent.change(screen.getByTestId('command-palette-input'), {
         target: { value: 'settings' },
       })
+      // Neither before the search starts nor while it runs.
+      expect(commandIds()).toEqual([])
       await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
       expect(commandIds()).toEqual([])
       await act(async () => resolve(partitionedResp([makePageRow('P', title)], [])))
@@ -2743,6 +2763,71 @@ describe('CommandPalette — Create page when nothing matches', () => {
       expect(screen.getByTestId('palette-page-header-P')).toBeInTheDocument()
     },
   )
+
+  it('puts a tag of the very name first, which has no page, and lists what has it', async () => {
+    tagsOfSpace = [makeTag('T1', 'settings'), makeTag('T2', 'settings/old')]
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('OLD', 'Settings of old')], []),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'settings' } })
+    await screen.findByTestId('palette-page-header-OLD')
+    const rows = screen.getAllByRole('option')
+    expect(rows.slice(0, 2).map((row) => row.dataset['testid'])).toEqual([
+      'palette-tag-T1',
+      'palette-cmd-go-settings',
+    ])
+    expect(screen.queryByTestId('palette-tag-T2')).toBeNull()
+    await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+    fireEvent.click(rows[0] as HTMLElement)
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#settings')
+  })
+
+  it.each([
+    ['tomorrow', 'palette-day'],
+    ['settings', 'palette-cmd-go-settings'],
+    ['garden', 'palette-tag-T1'],
+  ])('does not say that nothing matches %j above the row for it', async (query, row) => {
+    tagsOfSpace = [makeTag('T1', 'garden')]
+    await typeQuery(query)
+    expect(await screen.findByTestId(row)).toBeInTheDocument()
+    expect(screen.getByTestId('palette-create-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-no-results')).toBeNull()
+  })
+
+  it('puts the day’s own page first where a block in it is what matched', async () => {
+    useResolveStore.setState({ cache: new Map(), version: 0 })
+    useResolveStore
+      .getState()
+      .batchSet([{ id: 'DAY', title: typedDay('tomorrow') as string, deleted: false }])
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp(
+        [makePageRow('IDEAS', 'Tomorrow ideas')],
+        [makeBlockRow('B', 'do it tomorrow', 'DAY')],
+      ),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'tomorrow' } })
+    const page = await screen.findByTestId('palette-page-header-DAY')
+    expect(screen.getAllByRole('option')[0]).toBe(page)
+    await waitFor(() => expect(page).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.queryByTestId('palette-day')).toBeNull()
+  })
+
+  it('offers Sync now only online, while no sync runs', async () => {
+    await typeQuery('sync')
+    expect(commandIds()).toContain('palette-cmd-sync-now')
+    act(() => useSyncStore.setState({ state: 'syncing' }))
+    onTestFinished(() => useSyncStore.setState({ state: 'idle' }))
+    expect(commandIds()).not.toContain('palette-cmd-sync-now')
+    act(() => useSyncStore.setState({ state: 'idle' }))
+    expect(commandIds()).toContain('palette-cmd-sync-now')
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    expect(commandIds()).not.toContain('palette-cmd-sync-now')
+  })
 
   it('puts a tag of the very name first, once, though other pages rank before it', async () => {
     mockedSearchBlocksPartitioned.mockResolvedValue(
@@ -2777,6 +2862,26 @@ describe('CommandPalette — Create page when nothing matches', () => {
     const page = await screen.findByTestId('palette-page-header-P')
     expect(screen.getAllByRole('option')[0]).toBe(page)
     await waitFor(() => expect(page).toHaveAttribute('aria-selected', 'true'))
+  })
+
+  it('moves the choice from a command to the tag of the very name when the tags arrive', async () => {
+    let answer!: (tags: TagCacheRow[]) => void
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        ...bookmarkInvokeHandlers(held),
+        list_all_tags_in_space: () =>
+          new Promise<TagCacheRow[]>((resolve) => {
+            answer = resolve
+          }),
+      }),
+    )
+    await typeQuery('settings')
+    const command = screen.getByTestId('palette-cmd-go-settings')
+    await waitFor(() => expect(command).toHaveAttribute('aria-selected', 'true'))
+    await act(async () => answer([makeTag('T1', 'settings')]))
+    await waitFor(() =>
+      expect(screen.getByTestId('palette-tag-T1')).toHaveAttribute('aria-selected', 'true'),
+    )
   })
 
   it('puts the day a text names first, above Create page, and opens it without making a page', async () => {

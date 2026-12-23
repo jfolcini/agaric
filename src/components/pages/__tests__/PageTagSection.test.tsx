@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -373,6 +373,25 @@ describe('PageTagSection interaction', () => {
 
     expect(onAddTag.mock.calls).toEqual([[expected]])
     expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
+  it('Enter that ends an input method’s word adds no tag', () => {
+    const onAddTag = vi.fn()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="wo"
+        availableTags={[TAG_1]}
+        allTags={[TAG_1]}
+        onAddTag={onAddTag}
+      />,
+    )
+    const input = screen.getByLabelText('Search tags')
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(onAddTag).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAddTag).toHaveBeenCalledTimes(1)
   })
 
   it('Enter with nothing typed adds no tag', async () => {

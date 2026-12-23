@@ -114,13 +114,15 @@ export interface PaletteCommandSpec {
   /**
    * Offered only where *Read aloud* can speak (`speech`), only while it reads (`reading`), or only
    * where there is a keyboard (`keyboard`, `useKeyboardHints`) or an agent can reach the app
-   * (`desktop`), or only while the page on screen has a bookmark or lacks one.
+   * (`desktop`), or only online with no sync running (`canSync`), or only while the page on screen
+   * has a bookmark or lacks one.
    */
   requires?:
     | 'speech'
     | 'reading'
     | 'keyboard'
     | 'desktop'
+    | 'canSync'
     | 'pageWithBookmark'
     | 'pageWithoutBookmark'
 }
@@ -471,6 +473,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'device.syncNowButton',
     category: 'action',
     icon: RefreshCw,
+    requires: 'canSync',
     run: ({ onClose }) => {
       onClose()
       window.dispatchEvent(new CustomEvent(SYNC_NOW_EVENT))

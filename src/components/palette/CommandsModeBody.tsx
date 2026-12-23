@@ -12,6 +12,7 @@ import { CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command
 import { Kbd } from '@/components/ui/kbd'
 import { allPaletteCommands, type PaletteCommandSpec } from '@/hooks/palette-commands'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useIsReadingAloud, useReadAloudSupported } from '@/hooks/useReadAloud'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
@@ -19,6 +20,7 @@ import { isMobilePlatform } from '@/lib/platform'
 import { wordsBegin } from '@/lib/word-starts'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
+import { useSyncStore } from '@/stores/sync'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 type Translate = ReturnType<typeof useTranslation>['t']
@@ -59,6 +61,8 @@ function useOfferedCommands(
   const speech = useReadAloudSupported()
   const reading = useIsReadingAloud()
   const keyboard = useKeyboardHints()
+  const online = useOnlineStatus()
+  const syncing = useSyncStore((s) => s.state === 'syncing')
   const { isStarred } = useStarredPages()
   const page = pageOnScreen()
   const bookmarked = page && isStarred(page.pageId)
@@ -68,6 +72,7 @@ function useOfferedCommands(
       reading,
       keyboard,
       desktop: !isMobilePlatform(),
+      canSync: online && !syncing,
       pageWithBookmark: bookmarked === true,
       pageWithoutBookmark: bookmarked === false,
     }
@@ -85,7 +90,7 @@ function useOfferedCommands(
         if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
         return rendered
       })
-  }, [t, onEscalate, onClose, speech, reading, keyboard, bookmarked])
+  }, [t, onEscalate, onClose, speech, reading, keyboard, online, syncing, bookmarked])
 }
 
 /** Remembers the command for the recents before it closes the palette. */
@@ -116,26 +121,30 @@ const MAX_MATCHING = 3
  * The commands a search without `>` names: the typed text begins a word of their
  * name or of their other names.
  */
-export function MatchingCommands({
-  typed,
-  onEscalate,
-  onClose,
-  t,
-}: {
-  typed: string
-  onEscalate: (q: string) => void
-  onClose: () => void
-  t: Translate
-}): React.ReactElement | null {
+export function useMatchingCommands(
+  typed: string,
+  onClose: () => void,
+  onEscalate: (q: string) => void,
+  t: Translate,
+): readonly RenderedCommand[] {
   const commands = useOfferedCommands(onClose, onEscalate, t)
-  if (typed.length < MIN_TYPED) return null
-  const matching = commands
+  if (typed.length < MIN_TYPED) return []
+  return commands
     .filter((c) => wordsBegin(typed, `${c.label} ${c.keywords}`))
     .slice(0, MAX_MATCHING)
-  if (matching.length === 0) return null
+}
+
+export function MatchingCommands({
+  commands,
+  t,
+}: {
+  commands: readonly RenderedCommand[]
+  t: Translate
+}): React.ReactElement | null {
+  if (commands.length === 0) return null
   return (
     <CommandGroup heading={t('palette.modeCommands')} data-testid="palette-matching-commands">
-      {matching.map((c) => (
+      {commands.map((c) => (
         <CommandRow key={c.id} command={c} />
       ))}
     </CommandGroup>
@@ -153,8 +162,8 @@ export function MatchingCommands({
  * post-`>` query down explicitly and filter the registry here, then
  * render only the surviving commands.
  *
- * `navigateOnly` renders just the Navigate group: search mode's first open,
- * before any page is recent, lists it.
+ * `navigateOnly` renders just the Navigate group, without the sections of
+ * Settings: search mode's first open, before any page is recent, lists it.
  */
 export function CommandsModeBody({
   onEscalate,
@@ -210,7 +219,9 @@ export function CommandsModeBody({
     )
   }
 
-  const navigateItems = filtered.filter((c) => c.category === 'navigate')
+  const navigateItems = filtered.filter(
+    (c) => c.category === 'navigate' && !(navigateOnly && c.id.startsWith('settings-')),
+  )
   const actionItems = navigateOnly ? [] : filtered.filter((c) => c.category === 'action')
 
   return (

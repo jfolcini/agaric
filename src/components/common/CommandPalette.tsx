@@ -47,7 +47,11 @@ import {
   type ActionMenuRowType,
   buildActionMenuActions,
 } from '@/components/palette/action-menu-actions'
-import { CommandsModeBody, MatchingCommands } from '@/components/palette/CommandsModeBody'
+import {
+  CommandsModeBody,
+  MatchingCommands,
+  useMatchingCommands,
+} from '@/components/palette/CommandsModeBody'
 import {
   BLOCK_QUERY_LIMIT,
   LINK_MODE_BLOCK_LIMIT,
@@ -69,7 +73,7 @@ import { ModeChipRow, PaletteFooterHint } from '@/components/palette/ModeChipRow
 import { type PaletteAction, PaletteActionMenu } from '@/components/palette/PaletteActionMenu'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
-import { TagsModeBody } from '@/components/palette/TagsModeBody'
+import { TagRow, TagsModeBody } from '@/components/palette/TagsModeBody'
 import {
   Command,
   CommandGroup,
@@ -88,8 +92,8 @@ import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useStarredPages } from '@/hooks/useStarredPages'
-import { isCancellation } from '@/lib/app-error'
-import type { SearchBlockRow } from '@/lib/bindings'
+import { isCancellation, unwrap } from '@/lib/app-error'
+import { commands, type SearchBlockRow, type TagCacheRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
@@ -99,6 +103,7 @@ import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
@@ -352,11 +357,28 @@ export function PaletteBody({
   // every keystroke; an in-flight response from an earlier keystroke is
   // dropped if its id doesn't match.
   const searchGen = useGenerationGuard()
+  const tagsGen = useGenerationGuard()
   // Surface real IPC failures (non-cancellation) once per session via a
   // toast. Logger still captures every failure.
   const surfaceFailureOnce = useFailedOnce()
   const [pages, setPages] = useState<SearchBlockRow[]>([])
   const [blocks, setBlocks] = useState<SearchBlockRow[]>([])
+  // The space's tags, for the one whose whole name is typed: the search finds pages and blocks only.
+  const [tags, setTags] = useState<readonly TagCacheRow[]>([])
+  useEffect(() => {
+    if (!spaceIsReady || currentSpaceId == null) return
+    const gen = tagsGen.next()
+    commands
+      .listAllTagsInSpace(requireActiveScope(currentSpaceId))
+      .then(unwrap)
+      .then((rows) => {
+        if (tagsGen.isCurrent(gen)) setTags(rows)
+      })
+      .catch((err: unknown) => {
+        logger.warn('CommandPalette', 'loading the tags failed', undefined, err)
+      })
+  }, [spaceIsReady, currentSpaceId, tagsGen])
+
   // `loading` gates the escalation footer + the no-results empty copy so
   // neither mounts between debounce-settle and IPC-resolve. Otherwise the
   // escalation footer can register with cmdk before the search results do, and
@@ -930,17 +952,29 @@ export function PaletteBody({
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
   // The day and the commands wait for the first answer: before it, Enter would take one where a
-  // page of the very name typed may be about to come. Such a page, or the page of such a tag,
-  // stands above them, so Enter opens it.
+  // page of the very name typed may be about to come. Such a page, or such a tag, stands above
+  // them, so Enter opens it.
   const isTyped = (title: string | null) => title?.toLowerCase() === liveQueryLower
+  const typed = typedDay(trimmedQuery)
+  const tagPage = groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
   const exact =
     groups.find((group) => isTyped(group.pageTitle)) ??
-    groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
-  const typed = typedDay(trimmedQuery)
+    tagPage ??
+    groups.find((group) => group.pageTitle === typed)
+  // A tag with no page of its own has no row among the results.
+  const tag = linkMode || tagPage !== undefined ? undefined : tags.find((it) => isTyped(it.name))
   const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
   const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
+  const commandsTyped = useMatchingCommands(trimmedQuery, onClose, escalate, t)
   // cmdk keeps its choice when rows come in above it, so the better match has to take it.
-  const best = exact !== undefined ? `page:${exact.pageId}` : day !== null ? `day:${day}` : null
+  const best =
+    exact !== undefined
+      ? `page:${exact.pageId}`
+      : tag !== undefined
+        ? `tag:${tag.tag_id}`
+        : day !== null
+          ? `day:${day}`
+          : null
   const [chosenBest, setChosenBest] = useState(best)
   if (best !== chosenBest) {
     setChosenBest(best)
@@ -948,6 +982,11 @@ export function PaletteBody({
   }
   const matchingRows = !linkMode && answered && (
     <>
+      {tag !== undefined && (
+        <CommandGroup>
+          <TagRow id={tag.tag_id} name={tag.name} onEscalate={escalate} t={t} />
+        </CommandGroup>
+      )}
       {day !== null && (
         <CommandGroup>
           <CommandItem
@@ -961,7 +1000,7 @@ export function PaletteBody({
           </CommandItem>
         </CommandGroup>
       )}
-      <MatchingCommands typed={trimmedQuery} onEscalate={escalate} onClose={onClose} t={t} />
+      <MatchingCommands commands={commandsTyped} t={t} />
     </>
   )
   const renderGroups = (shown: typeof groups) => (
@@ -1038,7 +1077,7 @@ export function PaletteBody({
           {t('palette.linkModeBadge')}
         </output>
       )}
-      {showNoResults && (
+      {showNoResults && tag === undefined && day === null && commandsTyped.length === 0 && (
         // Above the list, not in it: a listbox may hold only options, and
         // not a <CommandEmpty>, which hides once the rows below it show.
         <output

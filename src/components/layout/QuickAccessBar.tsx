@@ -174,8 +174,10 @@ export function QuickAccessBar(): React.ReactElement | null {
               // (`max-w-[160px]`) and full namespaced paths overflow fast, so
               // a chip shows the LEAF only; the command palette's recent pages
               // list shows the full path.
-              const fullTitle = displayPageTitle(ref.title || t('recent.untitled'))
-              const displayTitle = getPageDisplayName(fullTitle, 'leaf').label
+              const stored = ref.title || t('recent.untitled')
+              const fullTitle = displayPageTitle(stored)
+              // The leaf first: a date format may hold slashes.
+              const displayTitle = displayPageTitle(getPageDisplayName(stored, 'leaf').label)
               return (
                 <NewTabTarget key={ref.pageId} pageId={ref.pageId} title={ref.title} dragsPage>
                   <RecentPageChip

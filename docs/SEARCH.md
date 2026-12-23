@@ -22,8 +22,8 @@ The palette has no filter chips and no toggles.
 - **Empty input** lists your recent pages.
 - **Typed query** lists matching pages, each with a few of its matching blocks; a *+N more in this page* pill opens the rest.
 - **Commands**: from three letters on, up to three commands stand above the pages when the text begins a word of their name, or of another name they have: `set` lists *Open Settings*, `dark` the theme.
-  A page or tag named exactly as you typed comes before them, so `Enter` opens it.
-- **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands and *Create page*.
+  A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
+- **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
   Close misspellings (`alfa` for *Alpha*) still rank well.
 - **No match**: *Create page "…"* offers the text as a new page.

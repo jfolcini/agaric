@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -5,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SearchSheet } from '@/components/mobile/SearchSheet'
 import { t } from '@/lib/i18n'
 import { getPinnedSearchScope, setPinnedSearchScope } from '@/lib/pinned-search-scope'
@@ -92,6 +94,7 @@ function resetStores() {
 describe('SearchSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_all_tags_in_space: () => [] }))
     localStorage.clear()
     resetStores()
     mockedSearchBlocksPartitioned.mockResolvedValue({

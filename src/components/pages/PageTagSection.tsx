@@ -161,7 +161,7 @@ export function PageTagSection({
               onChange={(e) => onTagQueryChange(e.target.value)}
               onKeyDown={(e) => {
                 const typed = foldForSearch(tagQuery.trim())
-                if (e.key !== 'Enter' || typed === '') return
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
                 e.preventDefault()
                 const match =
                   availableTags.find((tag) => foldForSearch(tag.name) === typed) ?? availableTags[0]
