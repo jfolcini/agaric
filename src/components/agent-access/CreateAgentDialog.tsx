@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -114,25 +115,23 @@ export function CreateAgentDialog({
         <Label htmlFor={nameId} muted={false}>
           {t('agentAccess.agents.nameLabel')}
         </Label>
-        <Input
-          id={nameId}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            setError(null)
-          }}
-          placeholder={t('agentAccess.agents.namePlaceholder')}
-          aria-invalid={error !== null ? true : undefined}
-          aria-describedby={error !== null ? errorId : undefined}
-          autoComplete="off"
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens on demand to take a name
-          autoFocus
-        />
-        {error !== null && (
-          <p id={errorId} className="text-xs text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        <div>
+          <Input
+            id={nameId}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setError(null)
+            }}
+            placeholder={t('agentAccess.agents.namePlaceholder')}
+            aria-invalid={error !== null ? true : undefined}
+            aria-describedby={error !== null ? errorId : undefined}
+            autoComplete="off"
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens on demand to take a name
+            autoFocus
+          />
+          {error !== null && <FieldError id={errorId}>{error}</FieldError>}
+        </div>
       </div>
 
       <div className="space-y-1.5">

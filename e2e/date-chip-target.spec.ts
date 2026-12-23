@@ -55,13 +55,13 @@ for (const { kind, label } of [
 
     await openPage(page, 'Quick Notes')
     await row(page, chipId)
-      .getByRole('button', { name: `${label} Mar 20`, exact: true })
+      .getByRole('button', { name: new RegExp(`${label} Friday, March 20`) })
       .click()
     await pickMarch25(page)
 
     await reopenPage(page, 'Quick Notes')
     await expect(
-      row(page, chipId).getByRole('button', { name: `${label} Mar 25`, exact: true }),
+      row(page, chipId).getByRole('button', { name: new RegExp(`${label} Wednesday, March 25`) }),
     ).toBeVisible()
   })
 
@@ -77,13 +77,13 @@ for (const { kind, label } of [
     await openPage(page, 'Quick Notes')
     await focusBlockById(page, editedId)
     await row(page, chipId)
-      .getByRole('button', { name: `${label} Mar 20`, exact: true })
+      .getByRole('button', { name: new RegExp(`${label} Friday, March 20`) })
       .click()
     await pickMarch25(page)
 
     await reopenPage(page, 'Quick Notes')
     await expect(
-      row(page, chipId).getByRole('button', { name: `${label} Mar 25`, exact: true }),
+      row(page, chipId).getByRole('button', { name: new RegExp(`${label} Wednesday, March 25`) }),
     ).toBeVisible()
     // The edited block had no metadata, so a date written to it would add a row.
     await expect(row(page, editedId).getByTestId('block-metadata-row')).toHaveCount(0)

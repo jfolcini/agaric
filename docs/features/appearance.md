@@ -1,10 +1,18 @@
 # Appearance
 
-How notes look: the theme, the text size and zoom, right-to-left text, printing, and your own stylesheet.
+How notes look: the theme, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
 The settings under Settings › Appearance are per device and never sync.
-*Theme* offers Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro.
+*Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
 *Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* offers Instant, Fast and Default.
+
+## Note typeface
+
+*Make it yours* › *Note typeface* sets the face of your notes: note text, headings in notes, and page and day titles, wherever note text shows.
+It offers Inter (the default), Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
+Buttons, menus, chips and code keep theirs.
+The faces ship inside the app, so nothing is downloaded.
+Literata covers Latin, Greek and Cyrillic, Hyperlegible Latin only; a letter a face lacks shows in Inter, then in your device's font.
 
 ## Note text size and headings
 
@@ -92,4 +100,4 @@ Spacing:
 - `--block-row-gap`: how far an indent guide reaches above its block
 <!-- custom-css-tokens:end -->
 
-Not offered: a file watched on disk, a theme gallery, a font picker, syncing the stylesheet.
+Not offered: a file watched on disk, a theme gallery, a font of your own in *Note typeface* (name it in the stylesheet), syncing the stylesheet.

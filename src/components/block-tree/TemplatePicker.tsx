@@ -143,7 +143,7 @@ export function TemplatePicker({
               <span className="min-w-0">
                 <span className="font-medium">{tp.content || t('block.untitled')}</span>
                 {tp.preview && (
-                  <span className="block text-xs text-muted-foreground truncate">
+                  <span className="block font-note text-xs text-muted-foreground truncate">
                     {renderRichContent(tp.preview, { inline: true, ...richCallbacks })}
                   </span>
                 )}
