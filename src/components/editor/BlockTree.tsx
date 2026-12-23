@@ -20,7 +20,6 @@
 
 import {
   type Announcements,
-  closestCenter,
   DndContext,
   MeasuringStrategy,
   type ScreenReaderInstructions,
@@ -108,6 +107,7 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
+import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -941,6 +941,11 @@ export function BlockTree({
     scrollContainerRef,
   })
 
+  // A drag is work in this tree, so Ctrl+Z on a journal day takes it back.
+  useEffect(() => {
+    if (dnd.activeId !== null) markTreeInteracted(pageStore)
+  }, [dnd.activeId, pageStore])
+
   // (`beforeCollapse` is registered via `dispatch.on(...)` below.)
 
   // ── Clear focus when zoom changes and focused block is outside view ──
@@ -1656,7 +1661,7 @@ export function BlockTree({
             />
             <DndContext
               sensors={dnd.sensors}
-              collisionDetection={closestCenter}
+              collisionDetection={dnd.collisionDetection}
               measuring={DND_MEASURING}
               // Disable dnd-kit's built-in edge auto-scroll: `useBlockDnD` already
               // runs the custom `useAutoScrollOnDrag` RAF loop against
@@ -1703,6 +1708,8 @@ export function BlockTree({
                 projected={dnd.projected}
                 activeId={dnd.activeId}
                 count={draggingCount}
+                liftedTasks={dnd.liftedTasks}
+                settles={dnd.dropSettles}
               />
             </DndContext>
 

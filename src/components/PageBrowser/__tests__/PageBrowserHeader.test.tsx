@@ -29,13 +29,13 @@ import {
   PageBrowserHeader,
   type PageBrowserHeaderProps,
 } from '@/components/PageBrowser/PageBrowserHeader'
-import { useIsMobile } from '@/hooks/useIsMobile'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { PrimaryFocusProvider, usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { t } from '@/lib/i18n'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { useNavigationStore } from '@/stores/navigation'
 
-vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: vi.fn(() => false) }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => false) }))
 
 function makeProps(overrides: Partial<PageBrowserHeaderProps> = {}): PageBrowserHeaderProps {
   return {
@@ -336,12 +336,12 @@ describe('PageBrowserHeader', () => {
     ] as const
 
     beforeEach(() => {
-      vi.mocked(useIsMobile).mockReturnValue(true)
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
       useNavigationStore.setState({ currentView: 'pages' })
     })
 
     afterEach(() => {
-      vi.mocked(useIsMobile).mockReturnValue(false)
+      vi.mocked(usePhoneLayout).mockReturnValue(false)
     })
 
     it('keeps one row: search, sort, the ⋮ menu and New page, with no count or view row', () => {

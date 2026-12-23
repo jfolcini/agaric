@@ -9,6 +9,8 @@
  */
 
 import {
+  closestCenter,
+  type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
   type DragOverEvent,
@@ -23,8 +25,13 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
+import { moveTasks } from '@/hooks/block-value-write'
 import { useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
+import type { PlacedTask } from '@/hooks/useBlockReschedule'
+import { RESCHEDULE_FIELDS } from '@/hooks/useBlockReschedule'
+import { dropDayAt, dropDayOf, type Point, useDropDay } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import { logger } from '@/lib/logger'
 import { consumePreDragFocus } from '@/lib/pre-drag-focus'
 import { exceedsThreshold, LONG_PRESS_DELAY, LONG_PRESS_MOVE_THRESHOLD } from '@/lib/touch-press'
@@ -143,6 +150,15 @@ export function slotAmongAll(
   return at === -1 ? slot : at + 1 + hidden.length
 }
 
+/** Whether a drag that began on `ownDay` has its pointer off it, where a drop reorders nothing. */
+function isOffDay(pointer: Point, ownDay: HTMLElement): boolean {
+  const day = dropDayAt(pointer)
+  if (day !== null) return day !== ownDay
+  // Beside the notes is still their day: an outdent carries the pointer out there.
+  const { top, bottom } = ownDay.getBoundingClientRect()
+  return pointer.y < top || pointer.y > bottom
+}
+
 export interface UseBlockDnDReturn {
   activeId: string | null
   overId: string | null
@@ -166,7 +182,15 @@ export interface UseBlockDnDReturn {
    * heading's hidden siblings after it. Empty unless `isMultiDrag`.
    */
   dragRoots: string[]
+  /**
+   * The tasks that a drop on another day dates: the dragged one, with those
+   * selected with it. Empty where no day takes them, or when it is no task.
+   */
+  liftedTasks: PlacedTask[]
+  /** False once the tasks went to another day: nothing lands in this tree. */
+  dropSettles: boolean
   sensors: ReturnType<typeof useSensors>
+  collisionDetection: CollisionDetection
   handleDragStart: (event: DragStartEvent) => void
   handleDragMove: (event: DragMoveEvent) => void
   handleDragOver: (event: DragOverEvent) => void
@@ -199,6 +223,30 @@ export function useBlockDnD({
   // Auto-scroll when dragging near viewport edges
   const fallbackRef = useRef<HTMLElement | null>(null)
   useAutoScrollOnDrag(scrollContainerRef ?? fallbackRef, !!activeId)
+
+  // Set while the pointer drags in a view whose days take tasks: the day it began on.
+  const takesTasks = useRescheduleDragSourceEnabled()
+  const [ownDay, setOwnDay] = useState<HTMLElement | null>(null)
+  const [dropSettles, setDropSettles] = useState(true)
+  const from = ownDay?.dataset['dropDate'] ?? null
+  const liftedTasks = useMemo((): PlacedTask[] => {
+    if (!activeId || from === null) return []
+    const ids = selectedBlockIds?.includes(activeId) ? selectedBlockIds : [activeId]
+    const tasks = blocks.filter((b) => b.todo_state !== null && ids.includes(b.id))
+    if (!tasks.some((task) => task.id === activeId)) return []
+    return tasks.map((task) => ({
+      task,
+      fields: RESCHEDULE_FIELDS.filter((field) => task[field] === from),
+    }))
+  }, [activeId, from, selectedBlockIds, blocks])
+  const readDropDay = useDropDay(liftedTasks.length > 0, from)
+  const collisionDetection = useCallback<CollisionDetection>(
+    (args) =>
+      ownDay && args.pointerCoordinates && isOffDay(args.pointerCoordinates, ownDay)
+        ? []
+        : closestCenter(args),
+    [ownDay],
+  )
 
   const rovingEditorRef = useRef(rovingEditor)
   useLayoutEffect(() => {
@@ -365,6 +413,10 @@ export function useBlockDnD({
       // Re-resolve the rendered indent width at the start of each drag
       // so a viewport/media-query change since mount is reflected.
       setIndentWidth(resolveIndentWidth())
+      const { activatorEvent } = event
+      const byPointer = activatorEvent.type === 'pointerdown'
+      setOwnDay(takesTasks && byPointer ? dropDayOf(activatorEvent.target) : null)
+      setDropSettles(true)
 
       // Capture the pre-drag focused block so a cancel/no-op can restore it.
       //
@@ -384,7 +436,7 @@ export function useBlockDnD({
         setFocused(null)
       }
     },
-    [handleFlush, setFocused],
+    [handleFlush, setFocused, takesTasks],
   )
 
   const handleDragMove = useCallback((event: DragMoveEvent) => {
@@ -398,15 +450,21 @@ export function useBlockDnD({
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event
+      const day = readDropDay()
 
       // Reset DnD state
       setActiveId(null)
       setOverId(null)
       setOffsetLeft(0)
+      setOwnDay(null)
 
-      // Released over nothing: no move, so restore the pre-drag focus
+      if (day !== null) {
+        setDropSettles(false)
+        void moveTasks(liftedTasks, day)
+      }
+      // Released over another day or nothing: no move, so restore the pre-drag focus
       // (a successful move below restores focus on the dragged block instead).
-      if (!over) {
+      if (day !== null || !over) {
         if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
         preDragFocusedIdRef.current = null
         return
@@ -529,6 +587,8 @@ export function useBlockDnD({
       dragRoots,
       moveBlocks,
       foldedSiblings,
+      readDropDay,
+      liftedTasks,
     ],
   )
 
@@ -536,6 +596,7 @@ export function useBlockDnD({
     setActiveId(null)
     setOverId(null)
     setOffsetLeft(0)
+    setOwnDay(null)
     // Esc-cancel returns the user to the block they were editing.
     if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
     preDragFocusedIdRef.current = null
@@ -549,7 +610,10 @@ export function useBlockDnD({
     visibleItems,
     isMultiDrag,
     dragRoots,
+    liftedTasks,
+    dropSettles,
     sensors,
+    collisionDetection,
     handleDragStart,
     handleDragMove,
     handleDragOver,

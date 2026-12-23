@@ -12,6 +12,7 @@ Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and 
 Matches are highlighted in each snippet, and a page header opens that page.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
+On a phone **Add filter** and the toggles are in the **Filters** sheet, behind the button beside the box.
 The `?` button in the search toolbar opens an in-app help on the filter syntax, toggles, regex syntax, boolean operators and tips.
 
 ## Quick palette

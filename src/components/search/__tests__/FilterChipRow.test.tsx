@@ -28,6 +28,20 @@ describe('FilterChipRow', () => {
     expect(screen.getByText('path:Journal/*')).toBeInTheDocument()
   })
 
+  it('as a line shows the chips and the error of an invalid one, and is absent without one', async () => {
+    const row = (filters: FilterToken[]) => (
+      <FilterChipRow line filters={filters} onRemove={vi.fn()} onClearAll={vi.fn()} />
+    )
+    const { rerender, container } = render(
+      row([{ kind: 'invalid', source: 'path:[x', error: 'unbalanced bracket', span: [0, 7] }]),
+    )
+    expect(screen.getByText('path:[x')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
+    expect(await screen.findByRole('alert')).toHaveTextContent('unbalanced bracket')
+    rerender(row([]))
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('labels a valid chip group via i18n, not a hardcoded string', () => {
     const filters: FilterToken[] = [{ kind: 'tag', value: 'urgent', span: [0, 11] }]
     render(<FilterChipRow filters={filters} onRemove={vi.fn()} onClearAll={vi.fn()} />)

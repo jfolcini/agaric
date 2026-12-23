@@ -26,6 +26,8 @@ export interface FilterChipRowProps {
   onRemove: (index: number) => void
   onClearAll: () => void
   addFilter?: React.ReactNode
+  /** `FilterBar`'s `line`, with the error of an invalid filter under it. */
+  line?: boolean
 }
 
 function labelFor(t: FilterToken): string {
@@ -49,6 +51,7 @@ export function FilterChipRow({
   onRemove,
   onClearAll,
   addFilter,
+  line = false,
 }: FilterChipRowProps): React.ReactElement | null {
   const { t } = useTranslation()
   const hasFilters = filters.length > 0
@@ -91,13 +94,14 @@ export function FilterChipRow({
       className={cn(
         // `min-w-0` resets the fieldset's UA `min-inline-size: min-content`.
         'min-w-0',
-        hasFilters && 'rounded-lg border bg-muted/40 p-2',
+        hasFilters && !line && 'rounded-lg border bg-muted/40 p-2',
       )}
       data-testid="filter-chip-bar"
       aria-label={t('search.filtersActive')}
     >
       <FilterBar
         hasChips={hasFilters}
+        line={line}
         chips={filters.map((token, index) => {
           const label = labelFor(token)
           const isInvalid = token.kind === 'invalid'

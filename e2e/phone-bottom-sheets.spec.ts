@@ -30,6 +30,7 @@ import {
   navigateMobile,
   navigateToView,
   openFindInPageMobile,
+  openFiltersSheet,
   openMobileSidebar,
   openPage,
   openPageMobile,
@@ -759,8 +760,9 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
     await expectBottomSheet(page, page.getByTestId('saved-views-menu'))
   })
 
-  test('the Pages filter is a bottom sheet', async ({ page }) => {
+  test('the Pages filters are a bottom sheet, and Add filter one over it', async ({ page }) => {
     await openPages(page, true)
+    await expectBottomSheet(page, await openFiltersSheet(page))
     await page.getByRole('button', { name: 'Add filter', exact: true }).tap()
     await expectBottomSheet(page, page.getByRole('dialog', { name: 'Add filter' }))
   })
