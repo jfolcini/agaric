@@ -57,9 +57,10 @@ const LEDGER_RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
 const CHANNEL_NAME_KEY: &str = "reminders.channel_name";
 /// `app_settings` key: a reminder's body, in the UI language.
 const DUE_TODAY_KEY: &str = "reminders.due_today";
-/// How far ahead [`hand_over`] looks, and how many alarms it hands over at
-/// most, the nearest first. Android allows an app 500.
+/// How far ahead [`hand_over`] looks.
 const HAND_OVER_DAYS: u64 = 14;
+/// How many alarms [`hand_over`] hands over at most, the nearest first.
+/// Android allows an app 500.
 const HAND_OVER_MAX: i64 = 100;
 /// Reminder time used until the user picks one.
 const DEFAULT_TIME: &str = "09:00";
