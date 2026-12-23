@@ -171,6 +171,7 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
 - **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
+  The page level stops at the start of the visit to the page.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
 
@@ -191,7 +192,7 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
 - **Two-tier undo/redo.**
   In-editor (ProseMirror history, scoped to one edit session).
   Page-level (`UndoStore` over the op log, reversed by `agaric-engine/src/reverse/`).
-  The page-level undo coalesces ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); the redo stack is capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
+  The page-level undo keeps to one visit (`visitStart`, set when the page's first store mounts) and coalesces ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); the redo stack is capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
 - **Optimistic updates pattern.**
   Capture `previousContent`, apply optimistic write, await IPC, on rejection restore previous + `toast.error()`.
   Never leave the UI in a state that diverges from the backend.

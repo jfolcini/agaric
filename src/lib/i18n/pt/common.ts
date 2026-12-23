@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Abrir menu de navegação',
   'nav.back': 'Voltar',
   'nav.forward': 'Avançar',
-  'sidebar.newPageTooltip': 'Nova página (Ctrl+N)',
   'sidebar.offline': 'Sem conexão',
   'sidebar.syncTooltip': 'Sincronizar todos os dispositivos',
   'sidebar.syncing': 'Sincronizando...',
@@ -62,7 +61,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'Não foi possível mover a página',
   'spaceMove.lossTitle': 'Mover e remover propriedades?',
   'spaceMove.lossDescription':
-    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. Desfazer os traz de volta.',
+    '{{space}} não define essas propriedades da mesma forma, então mover remove os valores delas. O histórico de uma página permite trazê-los de volta.',
   'spaceMove.lossConfirm': 'Mover e remover',
   'spaceMove.lossChanged': 'Algo mudou desde que você confirmou. Verifique a lista novamente.',
   'spaceMove.lossListLabel': 'Propriedades que serão removidas ao mover',
@@ -272,7 +271,6 @@ export const common: Record<string, string> = {
   'recent.untitled': 'Sem título',
   'tabs.close': 'Fechar aba',
   'tabs.closeTab': 'Fechar aba: {{label}}',
-  'tabs.openInNewTabEmpty': 'Nenhuma página para abrir em uma nova aba',
   'tabs.openInNewTab': 'Abrir em nova aba',
   'tabs.openedInBackground': 'Página {{title}} aberta em uma nova aba',
   'sidePane.label': 'Painel lateral: {{title}}',
@@ -400,9 +398,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': 'Atualizar uma página existente?',
   'data.importMergeTitle_other': 'Atualizar {{count}} páginas existentes?',
   'data.importMergeDescription_one':
-    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. Desfazer na página reverte a atualização.',
+    'Um arquivo tem o título desta página, então a importação a atualiza no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes do arquivo vão para a lixeira. O histórico da página permite reverter a atualização.',
   'data.importMergeDescription_other':
-    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. Desfazer em uma página reverte a atualização dela.',
+    'Estes arquivos têm os títulos de páginas existentes, então a importação atualiza cada uma no lugar: linhas alteradas atualizam seus blocos, linhas novas adicionam blocos e linhas ausentes de um arquivo vão para a lixeira. O histórico de uma página permite reverter a atualização dela.',
   'data.importMergeConfirm': 'Atualizar e importar',
   'data.importMergeSpace': 'No espaço {{name}}:',
   'data.importVaultTitle_one': 'Restaurar {{count}} espaço?',
@@ -458,7 +456,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'O instantâneo não foi restaurado: {{reason}}',
   'data.mirrorTitle': 'Espelho Markdown',
   'data.mirrorDesc':
-    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e Desfazer nessa página reverte isso. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
+    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e o histórico da página permite reverter a mudança. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
   'data.mirrorFolderLabel': 'Pasta do espelho',
   'data.mirrorUnsupported':
     'Ainda não disponível neste dispositivo: o espelho só funciona no aplicativo para desktop. Ative-o no seu computador; as notas escritas aqui chegam à pasta dele pela sincronização.',

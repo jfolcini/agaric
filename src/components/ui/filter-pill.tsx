@@ -55,7 +55,7 @@ export function FilterPill({
       style={style}
       {...(rest.onClick ? {} : (rest as React.ComponentProps<'span'>))}
       className={cn(
-        'filter-pill min-w-0 max-w-[16rem] shrink-0 gap-1 text-xs',
+        'filter-pill min-w-0 max-w-[min(16rem,100%)] shrink-0 gap-1 text-xs',
         // A filter is a control and takes a control's corner. A tag or an alias
         // keeps the corner its chip has everywhere else.
         tone === 'secondary' && 'rounded-md',

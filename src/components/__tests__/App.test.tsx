@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { App } from '@/App'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -1984,61 +1985,38 @@ describe('App', () => {
       expect(tablist).toBeInTheDocument()
     })
 
-    // UX follow-up (session 467): before this fix, pressing Ctrl+T
-    // from a fresh tab with an empty pageStack silently did nothing. The
-    // handler now surfaces a toast so the user gets explicit feedback.
-    it('Ctrl+T with an empty pageStack toasts "No page to open in a new tab"', async () => {
-      const mockedToastError = vi.mocked(toast.error)
-      useNavigationStore.setState({
-        currentView: 'journal',
-        selectedBlockId: null,
-      })
-      useTabsStore.setState({
-        tabs: [{ id: '0', pageStack: [], label: '' }],
-        activeTabIndex: 0,
-      })
-
-      render(<App />)
-      await waitFor(() => {
-        expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
-      })
-
-      fireEvent.keyDown(window, { key: 't', ctrlKey: true })
-
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(t('tabs.openInNewTabEmpty'))
-      })
-    })
-
-    it('Ctrl+T with a populated pageStack calls openInNewTab (no toast)', async () => {
-      const mockedToastError = vi.mocked(toast.error)
-      useNavigationStore.setState({
-        currentView: 'journal',
-        selectedBlockId: null,
-      })
-      useTabsStore.setState({
-        tabs: [
+    // The page made from a name nothing carries opens in the new tab too, and
+    // the tab that held no page is not left beside it.
+    it('Ctrl+T in a space with no page open makes a page in the one tab there is', async () => {
+      const user = userEvent.setup()
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands(
           {
-            id: '0',
-            pageStack: [{ pageId: 'PAGE_A', title: 'Page A' }],
-            label: 'Page A',
+            resolve_page_title: () => ({ title: 'Harbour walk', page_id: null }),
+            create_page_in_space: () => 'NEW_PAGE_ID_00000000000000',
           },
-        ],
-        activeTabIndex: 0,
-      })
-
+          { fallback: mockedInvoke.getMockImplementation() as (cmd: string) => Promise<unknown> },
+        ),
+      )
       render(<App />)
       await waitFor(() => {
         expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
       })
 
       fireEvent.keyDown(window, { key: 't', ctrlKey: true })
+      act(() => {
+        getPaletteCommand('create-new-page')?.run({
+          onClose: () => useCommandPaletteStore.getState().close(),
+          onEscalate: () => {},
+        })
+      })
+      await createFromNewPageDialog(user, 'Harbour walk')
 
       await waitFor(() => {
-        // A new tab was opened (original + new = 2).
-        expect(useTabsStore.getState().tabs).toHaveLength(2)
+        expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['Harbour walk'])
       })
-      expect(mockedToastError).not.toHaveBeenCalledWith(t('tabs.openInNewTabEmpty'))
+      expect(createCalls()).toHaveLength(1)
+      expect(useNavigationStore.getState().currentView).toBe('page-editor')
     })
   })
 

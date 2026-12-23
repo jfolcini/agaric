@@ -59,6 +59,7 @@ beforeEach(async () => {
   await answerInvokeFromMock(mockedInvoke)
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   useUndoStore.setState({ pages: new Map() })
+  useUndoStore.getState().beginVisit(PAGE)
 })
 
 /** Make `command` answer only when the returned function is called. */

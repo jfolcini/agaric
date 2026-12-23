@@ -1,4 +1,4 @@
-import { devices, type Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -355,6 +355,14 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await page.getByTestId('trash-more-menu').getByRole('button', { name: item }).tap()
   }
 
+  /** The question has the focus, and no tooltip of the ⋮ button behind it shows. */
+  async function expectQuestionAlone(page: Page, question: Locator) {
+    // The menu's sheet is gone, and with it the moment it gives the focus back.
+    await expect(page.getByTestId('trash-more-menu')).toHaveCount(0)
+    await expect(question.locator(':focus')).toHaveCount(1)
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0)
+  }
+
   const emptyTrash = (page: Page) =>
     page.getByText('Nothing in trash. Deleted items will appear here.')
   const blocks = (page: Page) => page.locator('[data-testid="sortable-block"]')
@@ -363,6 +371,7 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await trashTwoAndPick(page, 'Restore all')
     const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
     await expect(dialog).toBeVisible()
+    await expectQuestionAlone(page, dialog)
     await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 
@@ -374,6 +383,7 @@ test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
     await trashTwoAndPick(page, 'Empty trash')
     const dialog = page.getByRole('dialog', { name: 'Empty trash?' })
     await expect(dialog).toBeVisible()
+    await expectQuestionAlone(page, dialog)
     await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).tap()
     await expect(emptyTrash(page)).toBeVisible()
 

@@ -959,6 +959,28 @@ describe('useNavigationStore', () => {
 
       expect(useNavigationStore.getState().currentView).toBe('page-editor')
     })
+
+    it('takes the place of the tab that holds no page', () => {
+      useTabsStore.getState().openInNewTab('P1', 'Page 1')
+
+      expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toEqual(['Page 1'])
+      expect(useTabsStore.getState().activeTabIndex).toBe(0)
+    })
+
+    it('opens on the given block, and on none without one', () => {
+      useTabsStore.getState().openInNewTab('P1', 'Page 1', 'B1')
+      expect(useNavigationStore.getState().selectedBlockId).toBe('B1')
+
+      useTabsStore.getState().openInNewTab('P2', 'Page 2')
+      expect(useNavigationStore.getState().selectedBlockId).toBeNull()
+    })
+
+    it('records the page as visited', () => {
+      useTabsStore.getState().openInNewTab('P1', 'Page 1')
+
+      const { recentPagesBySpace } = useRecentPagesStore.getState()
+      expect(Object.values(recentPagesBySpace).flat()).toMatchObject([{ pageId: 'P1' }])
+    })
   })
 
   describe('openInBackgroundTab', () => {
@@ -2250,8 +2272,8 @@ describe('useNavigationStore', () => {
       const parsed = JSON.parse(raw as string)
       expect(parsed.version).toBe(1)
       expect(parsed.state.tabsBySpace['space-1']).toBeDefined()
-      expect(parsed.state.tabsBySpace['space-1']).toHaveLength(3) // initial empty + 2 opens
-      expect(parsed.state.activeTabIndexBySpace['space-1']).toBe(2)
+      expect(parsed.state.tabsBySpace['space-1']).toHaveLength(2)
+      expect(parsed.state.activeTabIndexBySpace['space-1']).toBe(1)
     })
 
     // Pre-split users had tabs persisted under the navigation

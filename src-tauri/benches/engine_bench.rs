@@ -43,7 +43,6 @@ criterion_main!(
     rehydrate_bench::benches,
     undo_redo::reverse_benches,
     undo_redo::page_history_benches,
-    undo_redo::undo_benches,
     undo_redo::revert_benches,
     undo_redo::restore_benches,
     undo_redo::redo_benches,

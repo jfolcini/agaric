@@ -129,7 +129,7 @@ describe('FilterPill', () => {
 
     // The badge wrapper is width-capped and can shrink inside a flex-wrap row.
     const badge = container.querySelector('[data-slot="filter-pill"]') as HTMLElement
-    expect(badge.className).toContain('max-w-[16rem]')
+    expect(badge.className).toContain('max-w-[min(16rem,100%)]')
     expect(badge.className).toContain('min-w-0')
 
     // The label text lives in a truncating span (not raw badge text), so the

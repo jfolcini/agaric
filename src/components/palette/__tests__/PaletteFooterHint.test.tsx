@@ -32,19 +32,26 @@ afterEach(() => {
 describe('PaletteFooterHint', () => {
   it.each(['Linux x86_64', 'Win32'])('names Ctrl, with no Mac glyph, on %s', (platform) => {
     setPlatform(platform)
-    render(<PaletteFooterHint t={t} />)
+    render(<PaletteFooterHint newTab={false} t={t} />)
     expect(newTabChips()).toEqual(['Ctrl+Enter'])
     expect(screen.getByTestId('palette-footer-hint').textContent).not.toMatch(/[⌘⌃⌥⇧]/)
   })
 
   it('names ⌘ on macOS', () => {
     setPlatform('MacIntel')
-    render(<PaletteFooterHint t={t} />)
+    render(<PaletteFooterHint newTab={false} t={t} />)
     expect(newTabChips()).toEqual(['⌘Enter'])
   })
 
+  it('says that Enter opens in a new tab, and names no second chord for it', () => {
+    render(<PaletteFooterHint newTab t={t} />)
+    expect(screen.getByTestId('palette-footer-hint').textContent).toBe(
+      `Enter${t('palette.footerHintOpenNewTab')}Esc${t('palette.footerHintClose')}`,
+    )
+  })
+
   it('has no a11y violations', async () => {
-    const { container } = render(<PaletteFooterHint t={t} />)
+    const { container } = render(<PaletteFooterHint newTab={false} t={t} />)
     expect(await axe(container)).toHaveNoViolations()
   })
 })

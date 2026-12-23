@@ -19,7 +19,7 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { PageBrowser } from '@/components/PageBrowser'
 import type { BlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
+import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import {
   _resetPrefetchPageSubtreeForTest,
   PAGE_PREFETCH_DWELL_MS,
@@ -432,7 +432,7 @@ describe('PageBrowser', () => {
   describe('new page entry points', () => {
     async function openedTitles(click: () => Promise<void>): Promise<string[]> {
       const opened: string[] = []
-      const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+      const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
       window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
       try {
         await click()
