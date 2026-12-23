@@ -1085,6 +1085,35 @@ const NOTE_FONT_PREFERENCE: PreferenceDefinition<NoteFont> = {
   serialize: identity,
 }
 
+/** Accents to pick (`src/hooks/useAccent.ts`): the theme's own, the active space's, or a colour. */
+export const ACCENTS = [
+  'default',
+  'space',
+  'accent-emerald',
+  'accent-blue',
+  'accent-violet',
+  'accent-amber',
+  'accent-rose',
+  'accent-slate',
+  'accent-orange',
+] as const
+
+export type Accent = (typeof ACCENTS)[number]
+
+/** `agaric:accent` — device-scoped bare-string accent; `default` until one is picked. */
+const ACCENT_PREFERENCE: PreferenceDefinition<Accent> = {
+  key: 'agaric:accent',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'default',
+  parse: (raw) => {
+    const accent = ACCENTS.find((a) => a === raw)
+    if (accent === undefined) throw new Error(`invalid accent: ${raw}`)
+    return accent
+  },
+  serialize: identity,
+}
+
 /** Block-text font-size choices (`src/hooks/useFontSize.ts`). */
 export type FontSize = 'small' | 'medium' | 'large'
 
@@ -1696,6 +1725,7 @@ export const PREFERENCES = {
   language: LANGUAGE_PREFERENCE,
   look: LOOK_PREFERENCE,
   noteFont: NOTE_FONT_PREFERENCE,
+  accent: ACCENT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,
   customCss: CUSTOM_CSS_PREFERENCE,
   customCssEnabled: CUSTOM_CSS_ENABLED_PREFERENCE,

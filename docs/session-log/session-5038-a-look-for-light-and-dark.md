@@ -51,6 +51,7 @@ The "P3 against the focus ring" comparison measured a chip's most colourful toke
 | the `inter` rule dropped | same | Literata after picking Inter |
 | `data-look` dropped from the theme cards | same | Light's card is white |
 | the theme or the typeface's file dropped from boot | same | white, or not loaded, at the first content |
+| the light block raised above the accent's rule | same | the look's `--primary` with Rose picked |
 | the title's padding dropped | same | the "y" cut by 4 px |
 
 ## Traps
@@ -67,3 +68,5 @@ The unit suite's related files (nearly all of it), the appearance, settings, con
 An independent session re-ran the reds and the gates. Its findings: the lost outline and the cards that took a pick under more contrast without showing it, both fixed here with a red; two rows of the table above named the wrong assertion, corrected; the help text names the journal's picture, which is the next PR's, kept as the issue words it.
 
 CI's `mobile-overflow.spec.ts` then found the look card's print cut off by its tile at 768 and 820 px (red in the run of the first push). The print is now a quarter in the tile's corner, clear of the sample text at every width.
+
+Main then brought the accent (#7682). Its rules stay after the look's blocks, so a picked accent wins; all seven colours pass the accent's contrast pairs on Spore print, light and dark.

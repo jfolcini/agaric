@@ -24,7 +24,9 @@ import {
   resolveStoreTitle,
   unresolvedBlockLabel,
   unresolvedTagLabel,
+  untitledOr,
 } from '@/lib/block-title'
+import { displayPageTitle } from '@/lib/date-utils'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { t as translate } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -77,7 +79,7 @@ export interface UseBlockResolveReturn {
    *     (`BlockTree`, a canvas's `useCardEditor`): `useJournalBlockCreation`
    *     (via `JournalPage`/`StreamView`), `JournalTemplateRow`, the New page
    *     dialog (`usePageCreation`), `TemplatesView` and `WelcomeModal`'s
-   *     `ensureSamplePage`. A paste's `[[Name]]` creates its page in the
+   *     `ensurePage`. A paste's `[[Name]]` creates its page in the
    *     backend's `paste_blocks`, which the paste reducer announces on the
    *     name-change bus. The journal mounts one BlockTree per day panel, so
    *     several caches coexist and there is no single one to register into.
@@ -888,12 +890,20 @@ export function useBlockResolve(): UseBlockResolveReturn {
         // BLOCK content for the `((` picker, a different surface with its
         // own truncation rules — not a page title (see `makePagePickerItem`'s
         // docblock).
-        const firstLine = shownTitle(blockFirstLineOr(b.content))
+        const firstLine =
+          b.block_type === 'page'
+            ? displayPageTitle(shownTitle(untitledOr(b.content)))
+            : shownTitle(blockFirstLineOr(b.content))
         const label = firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine
         const parentTitle = b.parent_id
           ? shownTitle(cacheRef.current.get(keyFor(parentSpaceId, b.parent_id))?.title ?? '')
           : undefined
-        return { id: b.id, label, icon: Hash, breadcrumb: parentTitle }
+        return {
+          id: b.id,
+          label,
+          icon: Hash,
+          breadcrumb: parentTitle && displayPageTitle(parentTitle),
+        }
       })
 
       // Populate resolve cache, gated behind the captured-space guard.

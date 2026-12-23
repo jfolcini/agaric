@@ -1,4 +1,4 @@
-import { CornerDownRight, Plus, Smile, X } from 'lucide-react'
+import { CornerDownRight, Plus, Smile } from 'lucide-react'
 import { Fragment, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -15,6 +16,7 @@ import { SectionCount } from '@/components/ui/section-count'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
@@ -23,17 +25,13 @@ import { dashedTagName } from '@/lib/name-tokens'
 function AppliedTag({ tag, onRemoveTag }: { tag: TagEntry; onRemoveTag: (tagId: string) => void }) {
   const { t } = useTranslation()
   return (
-    <Badge tone="tag" className="gap-1" style={useTagColorStyle(tag.id)}>
-      {tag.name}
-      <button
-        type="button"
-        className="-mr-0.5 inline-flex items-center justify-center rounded-sm p-0.5 hover:bg-muted-foreground/20 focus-ring-visible touch-hit-area"
-        onClick={() => onRemoveTag(tag.id)}
-        aria-label={t('pageHeader.removeTag', { name: tag.name })}
-      >
-        <X className="h-3 w-3 coarse:size-3.5" />
-      </button>
-    </Badge>
+    <FilterPill
+      tone="tag"
+      style={useTagColorStyle(tag.id)}
+      label={tag.name}
+      onRemove={() => onRemoveTag(tag.id)}
+      removeAriaLabel={t('pageHeader.removeTag', { name: tag.name })}
+    />
   )
 }
 
@@ -159,10 +157,13 @@ export function PageTagSection({
               value={tagQuery}
               onChange={(e) => onTagQueryChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && availableTags.length === 0 && tagQuery.trim()) {
-                  e.preventDefault()
-                  onCreateTag()
-                }
+                const typed = foldForSearch(tagQuery.trim())
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
+                e.preventDefault()
+                const match =
+                  availableTags.find((tag) => foldForSearch(tag.name) === typed) ?? availableTags[0]
+                if (match) onAddTag(match.id)
+                else onCreateTag()
               }}
               aria-label={t('pageHeader.searchTagsLabel')}
             />

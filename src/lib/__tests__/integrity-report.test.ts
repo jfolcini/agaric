@@ -63,6 +63,7 @@ describe('problemId', () => {
   it('tells engine rows from engine values', () => {
     expect(problemId('engine.blocks.row')).toBe('engineRows')
     expect(problemId('engine.blocks.content')).toBe('engineValues')
+    expect(problemId('engine.blocks.copies')).toBe('engineCopies')
   })
 })
 

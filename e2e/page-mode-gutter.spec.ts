@@ -4,7 +4,7 @@
  * its first line, revealed as the pointer reaches the block (and kept while it walks to
  * them), with no axe violations; a drag by the grip moving its block with the
  * blocks under it, read back from the backend and again after leaving the page
- * and coming back, its drop shown where the block's text then starts; Escape, or the window losing focus, cancelling a drag; the
+ * and coming back, its drop shown where the block's text then starts and following a peer's new block; Escape, or the window losing focus, cancelling a drag; the
  * chevron's collapse, which block mode shows too; Enter and Backspace around a
  * collapsed block; and the grip's block menu, with the menu key's at the
  * caret, the keys on a focused chevron left to it, and a press beside the grip
@@ -14,7 +14,15 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { axeViolations, expect, ipc, readClipboard, test, waitForBoot } from './helpers'
+import {
+  axeViolations,
+  emitMockEvent,
+  expect,
+  ipc,
+  readClipboard,
+  test,
+  waitForBoot,
+} from './helpers'
 import { modeSwitch, openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -341,6 +349,47 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
       ['one', 0],
       ['two', 0],
     ])
+  })
+
+  test('a block a peer adds while the pointer holds still moves the drop to where the pointer now is', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedRows(page, 'Gutter peer', [
+      [0, 'one'],
+      [0, 'two'],
+      [0, 'three'],
+    ])
+    await openInPageMode(page, 'Gutter peer', 3)
+    await drag(page, ids[0], await lowerHalf(page, ids[2]), { hold: true })
+
+    // Tall enough that the pointer, over 'three' until now, is in its upper half.
+    const tall = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj'
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: tall,
+      parentId: pageId,
+      index: 0,
+      scope: SCOPE,
+    })
+    await emitMockEvent(page, 'sync:complete', {
+      type: 'complete',
+      remote_device_id: 'device-b',
+      ops_received: 1,
+      ops_sent: 0,
+      changed_blocks: 1,
+      changed_page_ids: [pageId],
+    })
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(4)
+    await page.mouse.up()
+
+    await expect
+      .poll(() => backend(page, pageId))
+      .toEqual([
+        ['one', 0],
+        [tall, 0],
+        ['two', 0],
+        ['three', 0],
+      ])
   })
 
   test('the grip and chevron stay shown while the pointer walks to them from the text', async ({

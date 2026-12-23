@@ -461,7 +461,9 @@ describe('SpaceSwitcher on a phone', () => {
     await user.click(screen.getByRole('button', { name: /Switch space/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Switch space' })
     expect(sheet).toHaveAttribute('data-slot', 'sheet-content')
-    expect(screen.getByRole('button', { name: 'Personal' })).toHaveAttribute('aria-current', 'true')
+    const current = screen.getByRole('button', { name: 'Personal' })
+    expect(current).toHaveAttribute('aria-current', 'true')
+    expect(current.lastElementChild).toHaveClass('lucide-check')
     expect(await axe(baseElement)).toHaveNoViolations()
 
     await user.click(screen.getByRole('button', { name: 'Work' }))

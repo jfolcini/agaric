@@ -40,10 +40,10 @@ export const settings: Record<string, string> = {
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
   // Re-entry into the first-run welcome tour.
-  'settings.showWelcomeTour.title': 'Show the welcome tour again',
+  'settings.showWelcomeTour.title': 'Show the welcome again',
   'settings.showWelcomeTour.description':
-    'Re-open the first-run welcome window, including the option to create the sample pages.',
-  'settings.showWelcomeTour.button': 'Show tour',
+    'Open the first-run welcome window again, with its example page.',
+  'settings.showWelcomeTour.button': 'Show welcome',
 
   // Translators: Settings tab names, listed in the Settings side rail (a dropdown on phones);
   // keep them short. Spaces = separate workspaces such as Work and Personal.
@@ -162,14 +162,22 @@ export const settings: Record<string, string> = {
   'settings.makeItYours': 'Make it yours',
   'settings.lookLabel': 'Look',
   'settings.lookHelp':
-    'Colours, type and a picture beside each journal day. Light or dark follows the theme.',
+    'Colors, type and a picture beside each journal day. Light or dark follows the theme.',
   'settings.lookPlainOnly':
-    'Looks are off while your system asks for more contrast or its own colours.',
+    'Looks are off while your system asks for more contrast or its own colors.',
   'settings.lookUnavailable': 'Looks work with Light, Dark and System.',
   'settings.lookPlain': 'Plain',
   'settings.lookPlainHelp': 'Ink on paper',
   'settings.lookSpore': 'Spore print',
   'settings.lookSporeHelp': 'Cream, a book face',
+
+  // Translators: "Accent" (the color of buttons, icons and links): label, description, and its two
+  // named choices beside the swatches.
+  'settings.accentLabel': 'Accent',
+  'settings.accentHelp':
+    'Buttons, icons, links and selected rows. When your system asks for more contrast, the theme’s own colors are used.',
+  'settings.accentDefault': 'Theme default',
+  'settings.accentSpace': 'Each space’s own',
 
   // Translators: "Note typeface" (the font of note text): label, description, and the cards, each
   // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
@@ -662,6 +670,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
   'settings.search.look': 'mushroom cream paper picture style skin',
+  'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',
   'settings.search.motion': 'movement effects transitions',
@@ -685,7 +694,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'backup copy restore',
   'settings.search.history': 'history versions undo',
   'settings.search.reportBug': 'feedback problem error crash',
-  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.welcomeTour': 'help introduction tutorial tour',
   'settings.search.updates': 'version upgrade release',
   'settings.search.status': 'integrity check repair problems',
 }

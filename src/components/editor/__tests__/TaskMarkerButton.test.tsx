@@ -80,6 +80,12 @@ describe('the state menu', () => {
     const rows = within(await menu()).getAllByRole('button')
     expect(rows.map((r) => r.textContent)).toEqual(['TODO', 'DOING', 'DONE', 'CANCELLED'])
     expect(rows.map((r) => r.getAttribute('aria-current'))).toEqual([null, 'true', null, null])
+    expect(rows.map((r) => r.lastElementChild?.matches('.lucide-check.ml-auto'))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ])
     expect(row.onContextMenu).toHaveReturnedWith(true)
     expect(screen.getByTestId('task-marker')).toHaveAttribute('aria-expanded', 'true')
     expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()

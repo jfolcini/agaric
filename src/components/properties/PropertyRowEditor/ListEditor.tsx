@@ -8,7 +8,6 @@
  * property. A ref item shows its target's title.
  */
 
-import { X } from 'lucide-react'
 import type React from 'react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,8 +17,7 @@ import { RefEditor } from '@/components/properties/PropertyRowEditor/RefEditor'
 import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
 import type { RefPickerEditorState } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { useRefTitle } from '@/components/properties/useRefTitle'
-import { Badge } from '@/components/ui/badge'
-import { IconButton } from '@/components/ui/icon-button'
+import { FilterPill } from '@/components/ui/filter-pill'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -90,7 +88,6 @@ export function ListEditor({
           key={`${index}:${String(item)}`}
           item={item}
           isRef={def.value_type === 'ref'}
-          disabled={busy}
           onRemove={() => void write(items.filter((_, i) => i !== index))}
         />
       ))}
@@ -110,30 +107,19 @@ export function ListEditor({
 interface ListItemChipProps {
   item: PropertyList[number]
   isRef: boolean
-  disabled: boolean
   onRemove: () => void
 }
 
-function ListItemChip({ item, isRef, disabled, onRemove }: ListItemChipProps): React.ReactElement {
+function ListItemChip({ item, isRef, onRemove }: ListItemChipProps): React.ReactElement {
   const { t } = useTranslation()
   const title = useRefTitle(isRef && typeof item === 'string' ? item : null)
   const label = title ?? formatDatetimeForDisplay(String(item))
-  const removeLabel = t('property.removeListItem', { item: label })
   return (
-    <Badge tone="secondary" className="max-w-full gap-0.5 pr-0.5">
-      <span className="truncate">{label}</span>
-      <IconButton
-        variant="ghost"
-        size="icon-xs"
-        className="size-4 shrink-0 text-muted-foreground hover:text-destructive"
-        disabled={disabled}
-        onClick={onRemove}
-        tooltip={removeLabel}
-        ariaLabel={removeLabel}
-      >
-        <X className="h-3 w-3" />
-      </IconButton>
-    </Badge>
+    <FilterPill
+      label={label}
+      onRemove={onRemove}
+      removeAriaLabel={t('property.removeListItem', { item: label })}
+    />
   )
 }
 

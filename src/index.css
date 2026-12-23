@@ -14,12 +14,12 @@
 /* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
 @custom-variant tasks-beside (&:where([data-tasks-beside] *));
 
-/* A task row takes two lines: on a narrow window, and in the column beside the notes. */
+/* A task row takes two lines: on a narrow window, beside the day's notes, and in the week's columns. */
 @custom-variant two-line {
   @media (width < 40rem) {
     @slot;
   }
-  &:where([data-tasks-beside] *) {
+  &:where([data-tasks-beside] *, [data-week-columns] *) {
     @slot;
   }
 }
@@ -341,8 +341,8 @@
   --highlight-blue-foreground: oklch(0 0 0);
   --highlight-purple-foreground: oklch(0 0 0);
   /* Block reference chip */
-  --block-ref: oklch(0.91 0.05 293);
-  --block-ref-foreground: oklch(0.45 0.2 293);
+  --block-ref: oklch(0.925 0.028 215);
+  --block-ref-foreground: oklch(0.43 0.075 222);
   /* Repeat indicator */
   --indicator-repeat: oklch(0.94 0.03 272);
   --indicator-repeat-foreground: oklch(0.46 0.24 277);
@@ -526,8 +526,8 @@
   --highlight-blue-foreground: oklch(0.955 0.004 70);
   --highlight-purple-foreground: oklch(0.955 0.004 70);
   /* Block reference chip */
-  --block-ref: oklch(0.3 0.06 293);
-  --block-ref-foreground: oklch(0.78 0.14 293);
+  --block-ref: oklch(0.32 0.04 215);
+  --block-ref-foreground: oklch(0.81 0.085 212);
   /* Repeat indicator */
   --indicator-repeat: oklch(0.22 0.03 279);
   --indicator-repeat-foreground: oklch(0.67 0.18 274);
@@ -1076,6 +1076,36 @@
 }
 :root:where([data-note-font='system']) {
   --font-note: var(--font-system);
+}
+
+/* ── Accent ────────────────────────────────────────────────────────── */
+/* `useAccent` sets the attribute and `--accent-seed`, one of the seven
+ * `--accent-*` colours. Under more contrast and forced colours the theme keeps
+ * its own. `:where()` as above: a custom stylesheet's `:root` wins. */
+@media (not (prefers-contrast: more)) and (forced-colors: none) {
+  :root:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 62%, black);
+    --primary: var(--accent-ink);
+    --primary-foreground: var(--background);
+    --ring: var(--accent-ink);
+    --icon: var(--accent-ink);
+    --accent: color-mix(in oklab, var(--accent-seed) 12%, var(--background));
+    --accent-foreground: var(--foreground);
+    --sidebar-accent: color-mix(in oklab, var(--accent-seed) 12%, var(--sidebar));
+    --sidebar-accent-foreground: var(--foreground);
+    --block-ref: color-mix(in oklab, var(--accent-seed) 16%, var(--background));
+    --block-ref-foreground: var(--accent-ink);
+  }
+  .dark:where([data-accent]) {
+    --accent-ink: color-mix(in oklab, var(--accent-seed) 75%, white);
+    /* Over the popover, the lightest surface, or the keyboard's row in a menu
+     * would not show. */
+    --accent: color-mix(in oklab, var(--accent-seed) 10%, var(--popover));
+  }
+  /* Its muted text has less room. */
+  .theme-one-dark-pro:where([data-accent]) {
+    --accent: color-mix(in oklab, var(--accent-seed) 6%, var(--popover));
+  }
 }
 
 /* ── Edges on a dark popover ───────────────────────────────────────── */
@@ -2937,8 +2967,8 @@ pre code.hljs {
     --highlight: oklch(0.92 0.22 102);
 
     /* Block-reference chip. */
-    --block-ref: oklch(0.87 0.13 293);
-    --block-ref-foreground: oklch(0.3 0.28 293);
+    --block-ref: oklch(0.87 0.05 215);
+    --block-ref-foreground: oklch(0.3 0.05 222);
 
     /* Sync status pips (idle = green, active = amber — these are tiny
      * dots, so boost chroma while staying within the accent-palette
@@ -2998,8 +3028,8 @@ pre code.hljs {
     --highlight: oklch(0.36 0.075 95);
 
     /* Block-reference chip. */
-    --block-ref: oklch(0.36 0.12 293);
-    --block-ref-foreground: oklch(0.92 0.22 293);
+    --block-ref: oklch(0.36 0.05 215);
+    --block-ref-foreground: oklch(0.93 0.05 212);
 
     /* Sync status pips. */
     --sync-idle: oklch(0.82 0.22 162);

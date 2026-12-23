@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Kbd } from '@/components/ui/kbd'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -24,7 +25,8 @@ export interface PickerItem {
   label: string
   /**
    * A page's full title, namespace included, where `label` is its leaf. The
-   * `[[text]]` input rule matches on this, never on the leaf.
+   * `[[text]]` input rule matches on this, never on the leaf. On a create item,
+   * the journal day the pick makes a page for, shown like a page it has.
    */
   title?: string
   /** When true, selecting this item creates a new page instead of linking to an existing one. */
@@ -265,7 +267,7 @@ export const SuggestionList = ({
   }
 
   const renderItemContent = (item: PickerItem) => {
-    if (item.isCreate) {
+    if (item.isCreate && item.title === undefined) {
       return (
         <span className="flex items-center">
           <Plus className="mr-1 h-3.5 w-3.5 text-primary" />
@@ -350,7 +352,7 @@ export const SuggestionList = ({
         index === selectedIndex
           ? 'bg-accent text-accent-foreground'
           : 'hover:bg-accent hover:text-accent-foreground',
-        item.isCreate && 'border-t border-border/50',
+        item.isCreate && item.title === undefined && 'border-t border-border/50',
       )}
       data-testid="suggestion-item"
       onClick={() => selectItem(index)}
@@ -417,9 +419,7 @@ export const SuggestionList = ({
                 >
                   {group.category && (
                     <>
-                      {groupIdx > 0 && (
-                        <hr role="none" className="border-t border-border/50 my-1" />
-                      )}
+                      {groupIdx > 0 && <Separator className="my-1" />}
                       <div
                         role="none"
                         id={`${listboxId}-group-${groupIdx}`}

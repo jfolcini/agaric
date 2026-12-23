@@ -4,8 +4,8 @@
  * Coverage:
  *   1. All 6 `SortOption` items are reachable via the sort select.
  *   2. `axe(container)` reports no a11y violations.
- *   3. The view buttons open Tags and Advanced query; Graph,
- *      Templates and Trash live in the app sidebar.
+ *   3. The view buttons open Templates and Advanced query; Graph,
+ *      Tags and Trash live in the app sidebar.
  *   4. Search first: the title row holds the title alone, the row
  *      under it search, sort, saved views and New page; search is
  *      the primary focus only with a fine pointer.
@@ -302,7 +302,7 @@ describe('PageBrowserHeader', () => {
   // ── view buttons ──────────────────────────────
   describe('view buttons', () => {
     const VIEW_BUTTONS = [
-      ['sidebar.tags', 'tags'],
+      ['sidebar.templates', 'templates'],
       ['sidebar.query', 'query'],
     ] as const
 
@@ -320,9 +320,9 @@ describe('PageBrowserHeader', () => {
     })
 
     // They moved to the app sidebar's lower group.
-    it('has no Graph, Templates or Trash button', () => {
+    it('has no Graph, Tags or Trash button', () => {
       render(<PageBrowserHeader {...makeProps()} />)
-      for (const labelKey of ['sidebar.graph', 'sidebar.templates', 'sidebar.trash']) {
+      for (const labelKey of ['sidebar.graph', 'sidebar.tags', 'sidebar.trash']) {
         expect(screen.queryByRole('button', { name: new RegExp(t(labelKey)) })).toBeNull()
       }
     })
@@ -331,7 +331,7 @@ describe('PageBrowserHeader', () => {
   // ── phone ──────────────────────────────────────
   describe('on a phone', () => {
     const MENU_VIEWS = [
-      ['sidebar.tags', 'tags'],
+      ['sidebar.templates', 'templates'],
       ['sidebar.query', 'query'],
     ] as const
 
@@ -365,7 +365,7 @@ describe('PageBrowserHeader', () => {
       }
       expect(screen.queryByTestId('page-browser-count')).toBeNull()
       expect(screen.queryByRole('button', { name: t('pageBrowser.savedViews.trigger') })).toBeNull()
-      expect(screen.queryByRole('button', { name: t('sidebar.tags') })).toBeNull()
+      expect(screen.queryByRole('button', { name: t('sidebar.templates') })).toBeNull()
     })
 
     it('the ⋮ menu holds the saved views', async () => {
@@ -417,8 +417,8 @@ describe('PageBrowserHeader', () => {
         }),
       )
       expect(onDeleteSavedView).toHaveBeenCalledWith(view)
-      await user.click(within(menu).getByRole('button', { name: t('sidebar.tags') }))
-      expect(useNavigationStore.getState().currentView).toBe('tags')
+      await user.click(within(menu).getByRole('button', { name: t('sidebar.templates') }))
+      expect(useNavigationStore.getState().currentView).toBe('templates')
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
 
@@ -437,13 +437,13 @@ describe('PageBrowserHeader', () => {
       },
     )
 
-    it('the ⋮ menu has no Graph, Templates or Trash item (#7040 D2)', async () => {
+    it('the ⋮ menu has no Graph, Tags or Trash item (#7040 D2)', async () => {
       const user = userEvent.setup()
       render(<PageBrowserHeader {...makeProps()} />)
       await user.click(screen.getByRole('button', { name: t('pageBrowser.moreMenu') }))
       const menu = await screen.findByTestId('saved-views-menu')
-      expect(within(menu).getByRole('button', { name: t('sidebar.tags') })).toBeInTheDocument()
-      for (const labelKey of ['sidebar.graph', 'sidebar.templates', 'sidebar.trash']) {
+      expect(within(menu).getByRole('button', { name: t('sidebar.templates') })).toBeInTheDocument()
+      for (const labelKey of ['sidebar.graph', 'sidebar.tags', 'sidebar.trash']) {
         expect(within(menu).queryByRole('button', { name: new RegExp(t(labelKey)) })).toBeNull()
       }
     })

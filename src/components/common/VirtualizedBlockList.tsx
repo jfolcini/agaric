@@ -249,8 +249,7 @@ export function VirtualizedBlockList<B extends { id: string }>({
   // Fix: always mount the active row, even when it falls outside the window, so
   // it exists in the same commit that focus moves to it. It is off-screen by
   // definition until `scrollToIndex` lands, at which point the window contains
-  // it and the anchor is dropped — so it is never rendered twice and its
-  // estimate-based offset is never the offset the user actually sees.
+  // it and the anchor is dropped — so it is never rendered twice.
   const activeIsWindowed = virtualItems.some((vi) => vi.index === activeIndex)
   const anchorBlock = activeIndex >= 0 && !activeIsWindowed ? blocks[activeIndex] : undefined
 
@@ -278,7 +277,8 @@ export function VirtualizedBlockList<B extends { id: string }>({
     const anchorRow: WindowedRow<B> = {
       block: anchorBlock,
       index: activeIndex,
-      start: activeIndex * ESTIMATED_ROW_HEIGHT,
+      // Its place in the list, measured rows counted, so it never covers a visible row.
+      start: virtualizer.measurementsCache[activeIndex]?.start ?? 0,
       measured: false,
     }
     const at = rows.findIndex((r) => r.index > activeIndex)

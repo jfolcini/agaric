@@ -685,6 +685,57 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
 }
 
 // --------------------------------------------------------------------------
+// 7b. #7586: a reassignment stamps its time on the page in the new doc, later
+//     than the move it follows whatever the clock reads. A first assignment
+//     is no move and stamps none.
+// --------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    create_no_space_subtree(&pool, &state).await;
+    let moved_at = |space: &SpaceId, id: &str| {
+        state
+            .registry
+            .with_engine(space, DEVICE_ID, |engine| engine.moved_at(id))
+            .expect("engine")
+    };
+
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    assert_eq!(
+        moved_at(&space(), PAGE_ID),
+        None,
+        "a first assignment is no move"
+    );
+
+    let before = agaric_store::db::now_ms();
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
+    let first = moved_at(&space2(), PAGE_ID).expect("the move stamped its time");
+    assert!(
+        (before..=agaric_store::db::now_ms()).contains(&first),
+        "the first move's time is the clock's: {first}"
+    );
+
+    // The clock that stamped the page ran a day ahead of this one.
+    let ahead = first + 86_400_000;
+    state
+        .registry
+        .with_engine(&space2(), DEVICE_ID, |engine| {
+            engine.stamp_moved_at(PAGE_ID, ahead)
+        })
+        .expect("engine")
+        .expect("stamp");
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    assert_eq!(
+        moved_at(&space(), GRAND_ID),
+        Some(ahead + 1),
+        "one past the move it follows, read by a block under the page"
+    );
+}
+
+// --------------------------------------------------------------------------
 // 8. #2907 guard: a FIRST-time assignment (no prior space) and a SAME-space
 //    no-op set must NOT prune — the subtree stays intact in S1. This pins the
 //    "only genuine cross-space reassignments prune" gate.

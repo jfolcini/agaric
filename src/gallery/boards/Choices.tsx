@@ -94,6 +94,22 @@ export function Choices(): ReactElement {
           clearLabel="No colour"
         />
       </Row>
+      <Row label="colour, or in words">
+        <ColorSwatchPicker
+          aria-label="Accent"
+          namedChoices={[
+            { value: 'default', label: 'Theme default' },
+            { value: 'space', label: 'Each space’s own' },
+          ]}
+          swatches={TAG_COLOR_PRESETS.map(({ name, value }) => ({
+            value,
+            label: name,
+            color: `var(--${value})`,
+          }))}
+          value="default"
+          onValueChange={() => undefined}
+        />
+      </Row>
     </>
   )
 }

@@ -246,19 +246,15 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
     await chooseMode(page, /^Week/)
     const today = page.locator('section[id="journal-2026-10-21"]')
     const heading = today.getByRole('button', { name: /^Go to daily view for/ })
-    const due = today.getByRole('button', { name: /Due items?, click to view$/ })
     const refs = today.getByRole('button', { name: /references?, click to view$/ })
-    // At 360 px this one wraps under the heading.
-    const scheduled = today.getByRole('button', { name: /Scheduled items?, click to view$/ })
     for (const [el, name] of [
       [heading, 'week heading'],
-      [due, 'due chip'],
       [refs, 'refs chip'],
-      [scheduled, 'scheduled chip'],
     ] as const) {
       await expect44(el, name)
       await expectSmallBox(el, name)
     }
+    await expect44(today.getByRole('button', { name: /^Actions for/ }), 'day menu')
 
     await chooseMode(page, /^Stream/)
     const streamHeading = page.getByRole('button', { name: /^Go to daily view for/ }).first()

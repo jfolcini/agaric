@@ -189,7 +189,7 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
  * labelled by that count. Extracted as its own component so the guard chain
  * does not add decision points to `QueryResult`'s cyclomatic complexity.
  */
-function SortPartialNotice({
+export function SortPartialNotice({
   loading,
   error,
   tableMode,

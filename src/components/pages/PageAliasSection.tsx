@@ -1,9 +1,9 @@
-import { X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FilterPill } from '@/components/ui/filter-pill'
 import { Input } from '@/components/ui/input'
 
 export interface PageAliasSectionProps {
@@ -45,21 +45,21 @@ export function PageAliasSection({
       {aliases.length > 0 && (
         <span className="text-sm font-medium text-muted-foreground">{t('pageHeader.aliases')}</span>
       )}
-      {aliases.map((alias) => (
-        <Badge key={alias} tone="property" className="gap-1">
-          {alias}
-          {editingAliases && (
-            <button
-              type="button"
-              className="ml-0.5 inline-flex items-center justify-center rounded-sm p-0.5 hover:bg-muted-foreground/20 focus-ring-visible coarse:h-(--touch-target) coarse:w-(--touch-target) coarse:p-2"
-              onClick={() => onRemoveAlias(alias)}
-              aria-label={t('pageHeader.removeAlias', { alias })}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </Badge>
-      ))}
+      {aliases.map((alias) =>
+        editingAliases ? (
+          <FilterPill
+            key={alias}
+            tone="property"
+            label={alias}
+            onRemove={() => onRemoveAlias(alias)}
+            removeAriaLabel={t('pageHeader.removeAlias', { alias })}
+          />
+        ) : (
+          <Badge key={alias} tone="property">
+            {alias}
+          </Badge>
+        ),
+      )}
       {editingAliases ? (
         <form
           className="flex items-center gap-1"

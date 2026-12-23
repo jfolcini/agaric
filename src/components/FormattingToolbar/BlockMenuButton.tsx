@@ -9,9 +9,8 @@ import { GripVertical } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { type RenderMode, toolbarPressHandlers } from '@/components/FormattingToolbar/shared'
-import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
-import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import type { ToolbarItem } from '@/hooks/useToolbarOverflow'
 
 /** Its item key on the bar. */
@@ -43,16 +42,10 @@ export function BlockMenuButton({ mode, disabled, open, onOpen }: BlockMenuButto
   }
   if (mode === 'overflow') {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
-        className={toolbarMenuRowClass}
-        aria-label={t('contextMenu.blockActions')}
-        {...common}
-      >
-        <GripVertical className="mr-2" />
+      <PopoverMenuItem aria-label={t('contextMenu.blockActions')} {...common}>
+        <GripVertical />
         <span>{t('contextMenu.blockActions')}</span>
-      </Button>
+      </PopoverMenuItem>
     )
   }
   return (

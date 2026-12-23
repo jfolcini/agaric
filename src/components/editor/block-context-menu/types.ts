@@ -127,7 +127,7 @@ export interface MenuItem {
   label: string
   icon: React.ReactNode
   action: (() => void | Promise<void>) | undefined
-  className?: string
+  tone?: 'destructive'
   /** The row's shortcut, in the catalog's `Ctrl + K` format, drawn by `Kbd`. */
   shortcut?: string
   /** When the shortcut applies, after it: "(when empty)". */

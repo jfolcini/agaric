@@ -68,7 +68,7 @@ A block is soft-deleted via `deleted_at`.
 The Trash view lists root-only soft-deleted blocks; restore brings the whole subtree back.
 Hard purge cascades via foreign-key `ON DELETE CASCADE` across every dependent table (`block_properties`, `block_tags`, `block_links`, `block_tag_refs`, `page_link_cache`, …) — no enumerated DELETE list to maintain.
 A purge that arrives by sync deletes one tree node, and every block under it dies with it; the import first moves out the blocks this device created that the delete is causally concurrent with, under a new soft-deleted page in the same doc (`agaric-engine/src/loro/engine/keep.rs`, #6561).
-The purged rows wait in `sync_deferred_purges` for the sweep that ends the pull, and stay editable until it runs; the sweep keeps what was written on them meanwhile the same way: blocks created under them, and blocks a local edit marked (`sync_deferred_purges.edited`), while a block an engine still holds goes back where its engine has it (`agaric-sync/src/sync_protocol/deferred_keep.rs`).
+The purged rows wait in `sync_deferred_purges` for the sweep that ends the pull, beside the blocks an import left in two space docs (a page two devices moved, #7586), and stay editable until it runs; the sweep keeps what was written on them meanwhile the same way: blocks created under them, and blocks a local edit marked (`sync_deferred_purges.edited`), while a block an engine still holds goes back where its engine has it (`agaric-sync/src/sync_protocol/deferred_keep.rs`).
 Those are engine operations with no op-log records, so History and undo do not see them.
 
 Soft-pointer columns (`block_properties.value_ref`) `CASCADE` on hard delete to keep the exactly-one-value-column CHECK valid.
@@ -641,6 +641,7 @@ Writing files, it renders through the reader pool and adds nothing to `commit_an
   That narrows the window in which a save from another editor is written over to the gap between that stat and the rename; it does not close it.
 - **Writes keep the file's bytes** (`splice.rs`).
   A write replaces only the lines of the blocks whose render reads differently from the file (content, properties, depth, anchor or list number), located by the newest shadow's `line_ids`; every other line, the front matter included when it reads the same, keeps its bytes.
+  In a file whose every line ends in CRLF, the replaced lines end in CRLF too.
   A result that would not read back as the render, block for block, is replaced by the render.
 - **Ingest** (`ingest.rs`).
   A file that differs from the newest shadow is read once two ticks read the same bytes: UTF-8 required, a BOM dropped, line ends normalised, an empty file refused.

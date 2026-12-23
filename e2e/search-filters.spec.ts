@@ -44,7 +44,7 @@ test.describe('Filter helper popover @search', () => {
     await expect(tagPicker).toBeVisible()
     // Seed tags (work / personal / idea) come from `list_tags_by_prefix`.
     // The tag items are `role="option"` (combobox/listbox a11y), not buttons.
-    await tagPicker.getByRole('option', { name: '#work' }).click()
+    await tagPicker.getByRole('option', { name: 'work', exact: true }).click()
     // The popover closes and a `tag:#work` chip appears in the chip bar.
     await expect(page.getByTestId('filter-chip-bar')).toContainText('tag:#work')
     await expect(page.getByPlaceholder('Search blocks...')).toHaveValue(/tag:#work/)

@@ -19,6 +19,8 @@ import {
   openPage,
   openSettingsTab,
   seedSearchBlocks,
+  switchToSpace,
+  tokenColor,
   test,
   waitForBoot,
 } from './helpers'
@@ -59,6 +61,10 @@ function painted(page: Page, color: string): Promise<number[]> {
     context.fillRect(0, 0, 1, 1)
     return [...context.getImageData(0, 0, 1, 1).data]
   }, color)
+}
+
+function accentChoice(page: Page, name: string): Locator {
+  return page.getByRole('radiogroup', { name: 'Accent' }).getByRole('radio', { name, exact: true })
 }
 
 function bodyBackground(page: Page): Promise<string> {
@@ -290,6 +296,11 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect(note).toHaveCSS('font-family', /^"Inter Variable"/)
 
     await openAppearance(page)
+    await accentChoice(page, 'Rose').click()
+    await expect
+      .poll(() => tokenColor(page, '--primary'))
+      .toBe(await tokenColor(page, '--accent-ink'))
+    await accentChoice(page, 'Theme default').click()
     await lookCard(page, 'Plain').click()
     await expect.poll(() => bodyBackground(page)).toBe(plain)
   })
@@ -334,6 +345,60 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect(heading).toHaveCSS('font-family', /^"Literata Variable"/)
     // The title cuts off what does not fit, and every weekday ends in a "y".
     expect(await heading.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+  })
+
+  test('an accent colours links, buttons and rows, and is kept after leaving Settings', async ({
+    page,
+  }) => {
+    // Dracula sets a ring, an icon colour and links of its own.
+    await openAppearance(page)
+    await pickTheme(page, 'Dracula')
+    await seedSearchBlocks(page, [{ content: 'Accent probe https://example.com' }])
+    await openPage(page, 'Projects')
+    const link = page.locator('[data-testid="sortable-block"] .external-link').first()
+    const linkColor = () => link.evaluate((el) => getComputedStyle(el).color)
+    const own = await linkColor()
+    const brand = await tokenColor(page, '--brand')
+
+    await openAppearance(page)
+    await expect(accentChoice(page, 'Theme default')).toBeChecked()
+    await accentChoice(page, 'Rose').click()
+    await expect(accentChoice(page, 'Theme default')).not.toBeChecked()
+    await openPage(page, 'Projects')
+    const rose = await linkColor()
+    expect(rose).not.toBe(own)
+    for (const token of ['--primary', '--ring', '--icon', '--tab-indicator']) {
+      expect(await tokenColor(page, token), token).toBe(rose)
+    }
+    expect(await tokenColor(page, '--brand')).toBe(brand)
+
+    // More contrast and a contrast theme go back to the theme's own colours.
+    const accentInk = () =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--accent-ink'),
+      )
+    expect(await accentInk()).not.toBe('')
+    await page.emulateMedia({ contrast: 'more' })
+    expect(await accentInk()).toBe('')
+    await page.emulateMedia({ contrast: null, forcedColors: 'active' })
+    expect(await accentInk()).toBe('')
+    await page.emulateMedia({ forcedColors: null })
+
+    await openAppearance(page)
+    await expect(accentChoice(page, 'Rose')).toBeChecked()
+    await accentChoice(page, 'Theme default').click()
+    await openPage(page, 'Projects')
+    expect(await linkColor()).toBe(own)
+  })
+
+  test('with each space’s own, switching space changes the accent', async ({ page }) => {
+    await openAppearance(page)
+    await accentChoice(page, 'Each space’s own').click()
+    const personal = await tokenColor(page, '--primary')
+    await switchToSpace(page, 'Work')
+    await expect.poll(() => tokenColor(page, '--primary')).not.toBe(personal)
+    await switchToSpace(page, 'Personal')
+    await expect.poll(() => tokenColor(page, '--primary')).toBe(personal)
   })
 
   test('code, chips and the Markdown source keep their own font under a note typeface', async ({

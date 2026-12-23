@@ -11,6 +11,8 @@ import type * as React from 'react'
  * button's are (`button.tsx`). The icon size sits at zero specificity, so an
  * icon that sets its own size keeps it. The ring is inset so a scrolling menu
  * does not clip it. `indent` lines a submenu's icons up under its parent's label.
+ * `tone="destructive"` is the row that deletes; `checked` is the choice in force,
+ * and its row ends in a check.
  */
 const menuRowVariants = cva(
   'flex w-full cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target) disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&)_svg]:size-4 coarse:[:where(&)_svg]:size-5',
@@ -21,12 +23,21 @@ const menuRowVariants = cva(
         1: 'pl-8 coarse:pl-9',
         2: 'pl-14 coarse:pl-16',
       },
+      tone: {
+        default: '',
+        destructive:
+          'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive',
+      },
       active: {
         true: 'bg-accent font-medium',
         false: '',
       },
+      checked: {
+        true: 'font-medium',
+        false: '',
+      },
     },
-    defaultVariants: { indent: 0, active: false },
+    defaultVariants: { indent: 0, tone: 'default', active: false, checked: false },
   },
 )
 

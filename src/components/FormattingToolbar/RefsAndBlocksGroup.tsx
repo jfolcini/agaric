@@ -19,11 +19,11 @@ import {
   toolbarMenuClose,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
-import { toolbarMenuRowClass } from '@/components/FormattingToolbar/toolbar-config'
 import { TableOpsSelector } from '@/components/TableOpsSelector'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import type { ListStyle } from '@/lib/list-style'
 
 interface FormatButtonProps {
@@ -62,18 +62,15 @@ export function renderFormatButton({
 
   const trigger =
     mode === 'overflow' ? (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t('toolbar.format')}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={toolbarMenuRowClass}
         {...toolbarPressHandlers(() => setOpen((prev) => !prev))}
       >
-        <Type className="mr-2" />
+        <Type />
         <span>{t('toolbar.format')}</span>
-      </Button>
+      </PopoverMenuItem>
     ) : (
       <IconButton
         variant="ghost"
@@ -154,18 +151,15 @@ export function renderTurnIntoButton({
 
   const trigger =
     mode === 'overflow' ? (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t('toolbar.turnInto')}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={toolbarMenuRowClass}
         {...toolbarPressHandlers(() => setOpen((prev) => !prev))}
       >
-        <Pilcrow className="mr-2" />
+        <Pilcrow />
         <span>{t('toolbar.turnInto')}</span>
-      </Button>
+      </PopoverMenuItem>
     ) : (
       <IconButton
         variant="ghost"
@@ -242,16 +236,13 @@ export function renderTableOpsButton({
 
   const trigger =
     mode === 'overflow' ? (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t('toolbar.tableOps')}
-        className={toolbarMenuRowClass}
         {...toolbarPressHandlers(() => setOpen((prev) => !prev))}
       >
-        <Table2 className="mr-2" />
+        <Table2 />
         <span>{t('toolbar.tableOps')}</span>
-      </Button>
+      </PopoverMenuItem>
     ) : (
       // Its name is on it, so it needs no tooltip.
       <Button
@@ -323,16 +314,13 @@ export function renderTablePickerButton({
 
   const trigger =
     mode === 'overflow' ? (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t('toolbar.insertTable')}
-        className={toolbarMenuRowClass}
         {...toolbarPressHandlers(() => setOpen((prev) => !prev))}
       >
-        <Table className="mr-2" />
+        <Table />
         <span>{t('toolbar.insertTable')}</span>
-      </Button>
+      </PopoverMenuItem>
     ) : (
       <IconButton
         variant="ghost"

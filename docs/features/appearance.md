@@ -1,6 +1,6 @@
 # Appearance
 
-How notes look: the theme, the look, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
+How notes look: the theme, the look, an accent colour, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
@@ -18,6 +18,14 @@ Light and dark follow the theme.
 With Solarized, Dracula or One Dark Pro the two cards are off, and your pick comes back with Light, Dark or System.
 They are off as well while the system asks for more contrast or its own colours.
 A typeface you pick yourself wins over the look's.
+
+## Accent
+
+*Make it yours* › *Accent* recolours buttons, focus rings, icons, hovered and selected rows, links and block references.
+*Theme default* keeps the theme's own; *Each space's own* takes the active space's colour, so switching space changes it; or pick emerald, blue, violet, amber, rose, slate or orange.
+The colour is darkened on a light theme and lightened on a dark one until text in it reads.
+The capture button, switches, overdue, due and done colours, callouts, highlights, the graph, and space and tag colours stay as they are.
+When the system asks for more contrast, or a Windows contrast theme is on, the theme's own colours are used.
 
 ## Note typeface
 
