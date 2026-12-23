@@ -9,3 +9,10 @@ Refs #7651. From the review of #7779, asked on #7338. The maintainer decided: hi
 **Reds.** `journal-month-words.spec.ts` on the real backend: "12Pack the bagsRenew the visa" for "121Renew the visa". `useOpenTasks.test.ts`: T1, T2 for T2; also with the filter taken out and with the wrong field read.
 
 The three test files that queue the answers of `query_by_property` (`useOpenTasks`, `useDuePanelData`, `DuePanel`) stub the template read; no assertion changed.
+
+**Independent review.** Two findings; it reproduced both reds, and saw Month follow a page marked and unmarked as a template while it was open.
+
+| Finding | Disposition |
+|---|---|
+| The feature doc said a template's tasks are in none of the journal's lists; *Completed* has the one ticked that day | the sentence is about open tasks now. The panel stays: the task was finished that day |
+| A page with `template` set to something else than `true` (a front matter imported with `template: Daily`) is out of the agenda and still in the lists | stays: nothing else in the app takes such a page for a template |
