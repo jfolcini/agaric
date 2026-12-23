@@ -11,6 +11,7 @@ import {
   navigateToView,
   openPage,
   openPageMobile,
+  openSearchSheet,
   openSettingsTab,
   test,
   waitForBoot,
@@ -63,11 +64,7 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
   })
 
   async function openSearchSheetRecents(page: Page): Promise<void> {
-    await page.getByTestId('search-sheet-trigger').click()
-    const sheet = page.getByTestId('search-sheet')
-    await expect(sheet).toBeVisible()
-    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
-    await page.getByTestId('search-sheet-segment-all-pages').click()
+    await openSearchSheet(page)
     await expect(page.getByTestId('palette-recents-group')).toBeVisible()
   }
 

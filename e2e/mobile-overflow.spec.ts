@@ -31,6 +31,7 @@
 import { devices, type Locator } from '@playwright/test'
 
 import {
+  activePopover,
   activeRoleDialog,
   activeSheet,
   expect,
@@ -85,11 +86,13 @@ async function settled(surface: Locator): Promise<void> {
 }
 
 // Top-level views, keyed by the label `navigateToView` takes (the i18n
-// `sidebar.*` label). The drawer lists only `SIDEBAR_VIEWS`. `query`'s label
-// is "Advanced query"; Status is the Settings › App health tab.
-const SIDEBAR_VIEWS = ['Journal', 'Pages', 'Search', 'Tags', 'Settings'] as const
+// `sidebar.*` label). `query`'s label is "Advanced query"; Status is the Settings › App health tab.
 const VIEWS = [
-  ...SIDEBAR_VIEWS,
+  'Journal',
+  'Pages',
+  'Search',
+  'Tags',
+  'Settings',
   'Graph',
   'Templates',
   'Advanced query',
@@ -177,16 +180,10 @@ for (const profile of PROFILES) {
         return [cs.borderTopRightRadius, cs.borderBottomRightRadius]
       })
       expect(radii).toEqual(['0px', '0px'])
-      // Every sidebar destination is reachable from inside the drawer.
-      for (const view of SIDEBAR_VIEWS) {
+      // Every destination the bottom bar has not is in the drawer.
+      for (const view of ['Tags', 'Graph', 'Trash', 'Settings']) {
         await expect(sheet.getByRole('button', { name: view, exact: true })).toBeVisible()
       }
-      // Journal is the boot view and must be marked as current.
-      await expect(sheet.getByRole('button', { name: 'Journal', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-
       // Tapping a destination navigates AND dismisses the drawer.
       await sheet.getByRole('button', { name: 'Tags', exact: true }).click()
       await expect(sheet).toHaveCount(0)
@@ -207,7 +204,7 @@ for (const profile of PROFILES) {
       const today = header.getByRole('button', { name: 'Go to today' })
       for (const mode of ['Day', 'Week', 'Month', 'Stream', 'Agenda']) {
         await header.getByRole('button', { name: /^Journal view mode/ }).click()
-        await page.getByRole('button', { name: mode, exact: true }).click()
+        await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
         await expect(
           header.getByRole('button', { name: `Journal view mode: ${mode}` }),
         ).toBeVisible()

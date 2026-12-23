@@ -19,6 +19,7 @@ import {
   centerOf,
   expect,
   navigateToView,
+  openFindInPageMobile,
   openSettingsTab,
   test,
   waitForBoot,
@@ -150,8 +151,7 @@ test('the gestures wait for the search opened from the first line @boot @mobile 
   await bootInWork(page)
   await expect(editor(page)).toBeFocused()
   await page.keyboard.type('Buy milk')
-  await page.getByTestId('search-sheet-trigger').tap()
-  const field = page.getByTestId('search-sheet').locator('input')
+  const field = (await openFindInPageMobile(page)).locator('input')
   await expect(field).toBeFocused()
   // At a person's pace, so the sheet has the time to come if it is going to.
   await page.keyboard.type('milk', { delay: 300 })

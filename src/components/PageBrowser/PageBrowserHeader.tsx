@@ -35,8 +35,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SortOption } from '@/hooks/usePageBrowserSort'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
-import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { NAV_ITEMS } from '@/lib/nav-items'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
@@ -116,8 +116,9 @@ export function PageBrowserHeader({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isTouch = useIsTouch()
   const isMobile = useIsMobile()
-  // Where the filled capture button shows, it is the one filled create.
-  const captureButtonShown = useShouldShowMobileChrome()
+  // Where the bottom bar's filled capture button shows, it is the one filled create.
+  const phoneLayout = usePhoneLayout()
+  const captureButtonShown = isTouch && phoneLayout
   useRegisterPrimaryFocus(isTouch ? NO_PRIMARY_FOCUS : searchInputRef)
   // PageBrowser pagination UX + small muted text near
   // the search input so users always know roughly how many pages

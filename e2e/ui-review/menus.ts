@@ -6,6 +6,7 @@ import {
   openAddFilter,
   openMobileSidebar,
   openPageInNewTab,
+  openSearchSheet,
   openSettingsTab,
 } from '../helpers'
 import {
@@ -36,7 +37,7 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
       await page.getByLabel('Switch space', { exact: true }).click()
     })
     await dismiss(page, layout)
-    await shot('search-sheet', () => page.getByTestId('search-sheet-trigger').click())
+    await shot('search-sheet', () => openSearchSheet(page))
     await dismiss(page, layout)
     await shot('day-menu', () => pageActions(page).click())
     await dismiss(page, layout)

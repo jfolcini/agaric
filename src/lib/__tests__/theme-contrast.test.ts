@@ -343,7 +343,12 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
   { pair: 'focus ring in the sidebar', fg: 'ring', bg: 'sidebar', min: NON_TEXT },
   { pair: 'focus ring on the active nav row', fg: 'ring', bg: 'sidebar-accent', min: NON_TEXT },
   // --brand is inherited from :root / .dark by every theme.
-  { pair: 'brand mark label (FAB)', fg: 'brand-foreground', bg: 'brand', min: AA_NORMAL },
+  {
+    pair: 'brand mark label (capture button)',
+    fg: 'brand-foreground',
+    bg: 'brand',
+    min: AA_NORMAL,
+  },
   // Every theme: Button and Badge paint the fill opaque in dark themes too.
   {
     pair: 'destructive button label',

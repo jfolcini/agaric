@@ -4,7 +4,7 @@
  * Markdown's buffer, and the journal's day has its own *Page actions* menu for
  * it, the day's row of actions keeping to one line. The toolbar is pinned to
  * the screen's foot only while the text is edited, its menus open included,
- * and the quick-capture button is there otherwise, on a page and on the
+ * and the bottom bar is there otherwise, on a page and on the
  * journal's day. The toolbar's *Block actions*, inline or under *More* on a
  * narrow phone with the cursor in a table, opens the block menu on
  * the block the cursor was tapped into, as no grip, right click or menu key can
@@ -102,19 +102,19 @@ const toolbar = (page: Page) => page.getByTestId('formatting-toolbar')
 
 const blockActions = (page: Page) => toolbar(page).getByRole('button', { name: 'Block actions' })
 
-const fab = (page: Page) => page.getByTestId('quick-capture-fab')
+const bottomBar = (page: Page) => page.getByTestId('phone-nav-bar')
 
-/** Nothing is being edited: no toolbar pinned to the screen's foot, the quick-capture button there. */
+/** Nothing is being edited: no toolbar pinned to the screen's foot, the app's bottom bar there. */
 async function expectNotEditing(page: Page): Promise<void> {
   await expect(toolbar(page)).toHaveCount(0)
-  await expect(fab(page)).toBeVisible()
+  await expect(bottomBar(page)).toBeVisible()
 }
 
-/** The text is being edited: its toolbar pinned to the screen's foot, the quick-capture button gone. */
+/** The text is being edited: its toolbar pinned to the screen's foot, the bottom bar gone. */
 async function expectEditing(page: Page): Promise<void> {
   await expect(toolbar(page)).toHaveAttribute('data-pinned', 'true')
   await expect(toolbar(page)).toBeVisible()
-  await expect(fab(page)).toBeHidden()
+  await expect(bottomBar(page)).toBeHidden()
 }
 
 test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journal', () => {
@@ -190,10 +190,11 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expect(blocks).toHaveText(['one', 'three'])
     await expect(page.locator(EDITOR)).toBeFocused()
 
-    await page
-      .locator('[data-sonner-toast]', { hasText: 'Moved to Porto' })
-      .getByRole('button', { name: 'Undo' })
-      .tap()
+    // On its side the bottom bar is the furthest below the toolbar, so the toast has most to drop.
+    await page.setViewportSize({ width: 844, height: 390 })
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Moved to Porto' })
+    await expect.poll(async () => (await toast.boundingBox())?.y).toBe(390 - 80 - 58)
+    await toast.getByRole('button', { name: 'Undo' }).tap()
 
     await expect(blocks).toHaveText(['one', 'two', 'three'])
   })
@@ -269,7 +270,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expect.poll(under).toBe(0)
   })
 
-  test('the toolbar shows while the text is edited, through its menus, and the quick-capture button otherwise', async ({
+  test('the toolbar shows while the text is edited, through its menus, and the bottom bar otherwise', async ({
     page,
   }) => {
     const ids = await seedPage(page, 'Touch editing', ['alpha', 'beta'])
@@ -292,11 +293,11 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expectEditing(page)
 
     // The title is a text field: no toolbar, and the keyboard it raises on a
-    // phone hides the quick-capture button too.
+    // phone hides the bottom bar too.
     await page.getByLabel('Page title').tap()
     await expect(page.getByLabel('Page title')).toBeFocused()
     await expect(toolbar(page)).toHaveCount(0)
-    await expect(fab(page)).toBeHidden()
+    await expect(bottomBar(page)).toBeHidden()
 
     await tapInto(page, ids[0])
     await expectEditing(page)
@@ -305,7 +306,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expectNotEditing(page)
   })
 
-  test('the journal’s day in page mode shows the quick-capture button until its text is tapped', async ({
+  test('the journal’s day in page mode shows the bottom bar until its text is tapped', async ({
     page,
   }) => {
     await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
@@ -341,6 +342,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await row.getByRole('button', { name: 'Page actions', exact: true }).tap()
     const menu = page.getByRole('menu', { name: 'Page actions' })
     await expect(menu.getByRole('menuitem')).toHaveText([
+      'Find in page',
       'Edit as blocks',
       'Properties…',
       'Delete page',

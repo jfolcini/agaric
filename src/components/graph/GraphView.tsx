@@ -37,7 +37,6 @@ import {
 } from '@/hooks/useGraphSimulation'
 import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
-import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -50,7 +49,6 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { requireActiveScope } from '@/lib/space-scope'
-import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
@@ -496,7 +494,6 @@ export function GraphView(): React.ReactElement {
   }, [localSeedId, localHops, filteredNodes, filteredEdges])
 
   // d3-force simulation + worker lifecycle + zoom handlers.
-  const showMobileChrome = useShouldShowMobileChrome()
   const { zoomIn, zoomOut, fitToView } = useGraphSimulation({
     svgRef,
     nodes: displayNodes,
@@ -662,12 +659,8 @@ export function GraphView(): React.ReactElement {
             />
           </div>
         )}
-        {/* Bottom-left while the mobile quick-capture FAB holds the bottom-right corner. */}
         <div
-          className={cn(
-            'absolute bottom-3 flex flex-col gap-1',
-            showMobileChrome ? 'left-3' : 'right-3',
-          )}
+          className="absolute right-3 bottom-3 flex flex-col gap-1"
           data-testid="graph-zoom-controls"
         >
           <IconButton

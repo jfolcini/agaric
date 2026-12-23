@@ -40,7 +40,7 @@ const viewSwitch = (page: Page): Locator =>
 
 async function pickMode(page: Page, mode: string): Promise<void> {
   await viewSwitch(page).click()
-  await page.getByRole('button', { name: mode, exact: true }).click()
+  await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
 }
 
 /** A section header's count: the metadata badge after its label, holding a number. */
@@ -103,9 +103,12 @@ test.describe('journal on a phone @journal @mobile @pages', () => {
     expect(
       await centreX(icon(day.getByRole('button', { name: 'Bookmark this page', exact: true }))),
     ).toBe(await centreX(day.getByTestId('task-checkbox-todo').first()))
-    expect(
-      await centreX(icon(day.getByRole('button', { name: 'Page actions', exact: true }))),
-    ).toBe(await centreX(icon(appHeader(page).getByTestId('search-sheet-trigger'))))
+    const more = await icon(
+      day.getByRole('button', { name: 'Page actions', exact: true }),
+    ).boundingBox()
+    if (more == null) throw new Error('no box')
+    // The view's 16 px gutter.
+    expect(more.x + more.width).toBe((page.viewportSize()?.width ?? 0) - 16)
   })
 
   test('one View button opens Group by and Sort by in a sheet', async ({ page }) => {

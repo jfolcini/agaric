@@ -56,7 +56,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  /* The logo red. Only the quick-capture FAB, the graph's current page and a
+  /* The logo red. Only the quick-capture button, the graph's current page and a
    * switch that is on wear it (#5332, #7040, #7165); everything else, today
    * included, is ink, so the red stays a signature. */
   --color-brand: var(--brand);
@@ -177,7 +177,7 @@
    * and badges, via `Badge`) or md (controls), never `rounded-full` or a
    * tier above its own. Full rounding is for things round by nature only:
    * dots, colour swatches, avatars, the switch, spinners, progress and
-   * scrollbar thumbs, the FAB, and icon-only buttons floating over media. */
+   * scrollbar thumbs, the capture button, and icon-only buttons floating over media. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -1321,7 +1321,7 @@
    * needs to override these values again, that is a one-line change here
    * instead of a hunt through every className that reads a safe-area value.
    * Consumers should read `var(--safe-area-*)`, never `env(safe-area-inset-*)`
-   * directly — enforced by `App.test.tsx` and `QuickCaptureFab.test.tsx`.
+   * directly — enforced by `App.test.tsx`.
    *
    * `env(safe-area-inset-*)` carries the iOS notch / home-indicator insets and
    * resolves to `0px` on desktop, which is what these variables are for.
@@ -1345,9 +1345,19 @@
     --touch-target: 2.75rem;
     /* The phone header's height (`App.tsx`), where a bottom sheet stops. */
     --phone-header-h: 3.5rem;
-    /* Bottom room a view keeps under the floating capture button
-     * (`QuickCaptureFab`): it floats 1rem up and is 3.5rem tall. */
-    --fab-clearance: 6rem;
+    /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
+     * their foot for it; 0 where there is none. The media queries are
+     * `usePhoneLayout`'s. A selection's bar standing in its place sets its own
+     * height here (`BatchActionToolbar`). */
+    --phone-nav-h: 0px;
+    @variant coarse {
+      @media (max-width: 767px) {
+        --phone-nav-h: 4rem;
+      }
+      @media (max-device-height: 499px) {
+        --phone-nav-h: 3rem;
+      }
+    }
   }
 
   /* In this layer, so a `font-mono` or `font-sans` on the same element wins. */
@@ -3227,26 +3237,12 @@ pre code.hljs {
   }
 }
 
-/* A phone's toasts end left of the floating capture button (`AppToaster`):
-   sonner sizes a toast as the toaster less twice its left offset, which would
-   run it under the button, so the toaster gives up what its right offset has
-   over the left one. Only while the button is on screen: hidden (`data-shown`)
-   or absent, it leaves the toast the full width. */
-@media (max-width: 600px) {
-  body:has([data-testid='quick-capture-fab'][data-shown='true'])
-    [data-sonner-toaster][data-x-position='left'] {
-    width: calc(100% + var(--mobile-offset-left) - var(--mobile-offset-right));
-  }
-}
-
 /* A tap on a toast's button takes the focus from the text, which hides the
-   pinned toolbar the toast stands on and shows the capture button beside it.
+   pinned toolbar the toast stands on and shows the bottom bar in its place.
    The toaster keeps its place until the click has landed, or the button would
    move from under it. The doubled attribute outranks sonner's own transition. */
 [data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
-  transition:
-    bottom 0s 300ms,
-    width 0s 300ms;
+  transition: bottom 0s 300ms;
 }
 
 /* An open modal sets `pointer-events: none` on the body: a toast over it would

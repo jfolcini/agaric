@@ -4,16 +4,16 @@
  * segment (in-page when the user is reading a page; all-pages
  * elsewhere).
  *
- * Mobile-only. The render-time `isMobile` check is at the App level
- * (`{isMobile && <SearchSheetTrigger />}` in `App.tsx`) so this
- * component doesn't subscribe to navigation / sheet state on desktop
- * sessions where it never mounts.
+ * A touch tablet's: `App` mounts it for touch sessions only
+ * (`useShouldShowMobileChrome`), and a phone has Search in its bottom bar
+ * (`PhoneNavBar`).
  */
 
 import { Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { useNavigationStore } from '@/stores/navigation'
 import { defaultModeForView, useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -21,8 +21,9 @@ import { defaultModeForView, useSearchSheetStore } from '@/stores/useSearchSheet
 export function SearchSheetTrigger(): React.ReactElement | null {
   const { t } = useTranslation()
   const currentView = useNavigationStore((s) => s.currentView)
+  const phoneLayout = usePhoneLayout()
   // The Search view is the search; a second way into it only crowds its header.
-  if (currentView === 'search') return null
+  if (phoneLayout || currentView === 'search') return null
 
   return (
     <Button

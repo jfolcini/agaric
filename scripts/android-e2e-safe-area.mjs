@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────
 // Android on-device e2e: the app must not occupy the system bars, and
-// the header hamburger must actually be tappable (#4301).
+// the header hamburger must actually be tappable (#4301), with the bottom bar
+// clear of the navigation bar (#7609).
 //
 // WHY THIS IS A DEVICE TEST AND NOT A VITEST/PLAYWRIGHT ONE
 // ---------------------------------------------------------
@@ -24,7 +25,8 @@
 //   1. The webview's on-screen bounds sit inside the system-bar safe rect.
 //   2. The hamburger's bounds sit inside that rect too — bounds that merely
 //      LOOK right on screen are not enough, they must be out of the strip
-//      the status bar window claims.
+//      the status bar window claims. So do the bottom bar's, at the other end:
+//      its capture button is as tall as the bar.
 //   3. Tapping the hamburger at its real screen coordinates opens the nav
 //      drawer. This is the user-visible claim, and it is the assertion that
 //      cannot be satisfied by geometry that happens to be correct while the
@@ -75,6 +77,8 @@ const ACTIVITY_CLASS = 'com.agaric.app.MainActivity'
 
 /** `t('sidebar.openMenu')`: the hamburger's aria-label. */
 const MENU_LABEL = english('sidebar.openMenu')
+/** The bottom bar's middle button. */
+const CAPTURE_LABEL = english('quickCapture.openButton')
 /**
  * `t('sidebar.settings')` / `t('bookmarks.title')`. The drawer-open marker has
  * to be something that is absent while the drawer is closed; the drawer-only
@@ -368,8 +372,8 @@ function dumpNodes() {
 
 const area = (r) => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top)
 
-function findMenuButton(nodes) {
-  return nodes.find((n) => (n.desc || n.text).trim() === MENU_LABEL && area(n.bounds) > 0) ?? null
+function findControl(nodes, label) {
+  return nodes.find((n) => (n.desc || n.text).trim() === label && area(n.bounds) > 0) ?? null
 }
 
 function drawerIsOpen(nodes) {
@@ -430,7 +434,7 @@ async function waitForApp() {
   let dismissTaps = 0
   while (Date.now() < deadline) {
     nodes = dumpNodes()
-    if (findMenuButton(nodes) && !findDismiss(nodes)) {
+    if (findControl(nodes, MENU_LABEL) && !findDismiss(nodes)) {
       clean += 1
       if (clean >= 2) return nodes
     } else {
@@ -658,9 +662,12 @@ async function main() {
   assertInsideSafeRect('the webview', webview.bounds, safe)
   assertFillsSafeRect('the webview', webview.bounds, safe)
 
-  // 2. …and so must the control the user is trying to hit.
-  const menu = findMenuButton(nodes)
+  // 2. …and so must the controls the user is trying to hit, at the top and at the foot.
+  const menu = findControl(nodes, MENU_LABEL)
   assertInsideSafeRect(`the '${MENU_LABEL}' button`, menu.bounds, safe)
+  const capture = findControl(nodes, CAPTURE_LABEL)
+  if (!capture) fail(`no '${CAPTURE_LABEL}' button in the app hierarchy: the bottom bar is missing`)
+  assertInsideSafeRect(`the bottom bar's '${CAPTURE_LABEL}' button`, capture.bounds, safe)
 
   // 3. The geometry can be right while the tap still goes nowhere. Prove it.
   if (drawerIsOpen(nodes)) {
