@@ -27,7 +27,7 @@ Vitest runs as a shard matrix (`_validate.yml` is canonical, #4818); each shard 
 
 ## OS matrix — explicit pins, not floats
 
-Release and CI both pin runner images explicitly: `ubuntu-24.04`, `windows-2025-vs2026`, `macos-15`, and `ubuntu-22.04` for the Linux bundles, which need the oldest glibc a supported distribution ships. Floating aliases (`*-latest`) move silently and have caused deprecation warnings and image-rebuild lag at past transitions; pinning makes the move a Dependabot PR. The Apple-Silicon `macos-15` image runs Rust workloads materially faster than Intel-era runners; x86_64 macOS bundles are produced via SDK cross-compile from the same runner. Dedicating an Intel runner is rejected as self-limiting (see [Accepted risks](#accepted-risks-and-revisit-triggers)).
+Release and CI both pin runner images explicitly: `ubuntu-24.04`, `windows-2025-vs2026`, and `macos-15`. The Linux bundles compile in an Ubuntu 22.04 container on the `ubuntu-24.04` runner (`scripts/in-jammy.sh`), because they need the oldest glibc a supported distribution ships. Floating aliases (`*-latest`) move silently and have caused deprecation warnings and image-rebuild lag at past transitions; pinning makes the move a Dependabot PR. The Apple-Silicon `macos-15` image runs Rust workloads materially faster than Intel-era runners; x86_64 macOS bundles are produced via SDK cross-compile from the same runner. Dedicating an Intel runner is rejected as self-limiting (see [Accepted risks](#accepted-risks-and-revisit-triggers)).
 
 ## Caching — Swatinem `shared-key`, main-only `save-if`, `cache-bin`
 

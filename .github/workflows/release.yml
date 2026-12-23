@@ -144,10 +144,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest Ubuntu LTS in standard support: the bundles need the
-          # build machine's glibc or newer, and AppImageHub tests the AppImage
-          # on this release (packaging/appimagehub/README.md).
-          - platform: ubuntu-22.04
+          # Compiles in a jammy container (scripts/in-jammy.sh), whose glibc is
+          # the floor the bundles promise.
+          - platform: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
           # Explicit version pins (`windows-2025-vs2026` GA mid-2026,
           # `macos-15` GA late 2025) instead of `*-latest` aliases —
@@ -213,44 +212,22 @@ jobs:
       - name: Prepare apt (free dpkg lock, bound downloads)
         # Linux-only: this composite action shells out to `sudo`/`apt`, which
         # don't exist on the windows-2025-vs2026 / macos-15 matrix legs.
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         uses: ./.github/actions/prepare-apt
 
       - name: Install system dependencies (Linux)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         # #4163: `apt-get update` is ADVISORY inside this action -- a mirror
         # that cannot serve the index no longer reds this job as a code
         # failure; the INSTALL decides. Measured trace + exit codes in
         # .github/actions/apt-install/action.yml.
         #
-        # `dbus` is pinned for the smoke boot's `dbus-run-session`, which
-        # jammy ships in `dbus` itself (noble moved it to `dbus-daemon`, a
-        # package jammy does not have), so the boot does not rest on what
-        # the runner image happens to include.
-        #
-        # The gstreamer1.0-* packages are what `bundleMediaFramework` copies
-        # into the AppImage for camera and microphone capture (#5718).
-        #
-        # `zsync` holds the `zsyncmake` the AppImage repack calls; without it
-        # the repack skips the `.zsync` and says nothing.
+        # For the smoke boot: Xvfb, `dbus-run-session`, and the desktop
+        # libraries an AppImage takes from the system by convention. What the
+        # build needs is in scripts/in-jammy.sh.
         uses: ./.github/actions/apt-install
         with:
-          packages: >-
-            libwebkit2gtk-4.1-dev
-            libgtk-3-dev
-            libssl-dev
-            librsvg2-dev
-            libsoup-3.0-dev
-            libayatana-appindicator3-dev
-            patchelf
-            zsync
-            gstreamer1.0-plugins-base
-            gstreamer1.0-plugins-good
-            gstreamer1.0-pipewire
-            gstreamer1.0-gl
-            pkg-config
-            xvfb
-            dbus
+          packages: xvfb dbus-daemon libegl1 libfontconfig1 libfribidi0 libharfbuzz0b
 
       - name: Setup Node.js
         # No package-manager cache on a publishing lane (#3573). The
@@ -329,7 +306,7 @@ jobs:
           fi
 
       - name: Seed the AppImage tools (sha256-checked)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         uses: ./.github/actions/tauri-appimage-tools
 
       - name: Build Tauri app
@@ -372,7 +349,7 @@ jobs:
           # `npm install -g @tauri-apps/cli@v2` INSIDE this step — an
           # unpinned registry fetch executing with the write-scoped
           # GITHUB_TOKEN in env (#822).
-          tauriScript: npm run tauri
+          tauriScript: ${{ matrix.platform == 'ubuntu-24.04' && 'bash scripts/in-jammy.sh node_modules/.bin/tauri' || 'npm run tauri' }}
           # `-v` raises tauri-bundler's log level from Info to Debug, which
           # is the only way to surface the real stdout/stderr of the
           # external bundlers (linuxdeploy on Linux, candle/light on
@@ -412,7 +389,7 @@ jobs:
       # Every step below has to use the triple-prefixed path or it sees an
       # empty bundle directory and fails.
       - name: Snapshot pre-fix AppImage size
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         id: prefix_size
         env:
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
@@ -431,7 +408,7 @@ jobs:
           echo "path=${appimages[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Fix AppImage icon symlinks and repack
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         env:
           FIX_APPIMAGE_STRICT: '1'
           # The repack embeds this, and zsyncmake writes the `.zsync` beside
@@ -441,7 +418,7 @@ jobs:
         run: |
           # Pass the triple-prefixed AppDir explicitly; the script's default
           # only works for a no-target host build.
-          bash scripts/fix-appimage-icons.sh \
+          bash scripts/in-jammy.sh bash scripts/fix-appimage-icons.sh \
             "src-tauri/target/${{ matrix.target }}/release/bundle/appimage/Agaric.AppDir"
 
       # NAME IS DELIBERATELY NARROW (#4080). This step verifies the icon
@@ -450,7 +427,7 @@ jobs:
       # build that could not reach its first window. The boot check is the
       # separate step below.
       - name: Verify repacked AppImage (icon + size only)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         env:
           PRE_FIX_SIZE: ${{ steps.prefix_size.outputs.size }}
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
@@ -510,7 +487,7 @@ jobs:
 
       - name: Verify the AppImage bundles the capture plugins
         # #5718: without them the AppImage finds no camera or microphone.
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         env:
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
         run: bash scripts/check-appimage-media-plugins.sh "$BUNDLE_DIR/Agaric.AppDir"
@@ -530,7 +507,7 @@ jobs:
       # whether the WebView initialises headlessly there needs its own spike
       # before a release is gated on it (#4080 records this).
       - name: Smoke-boot the repacked AppImage (Xvfb)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         env:
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
           # `bootstrap_spaces_and_sweep` (src-tauri/src/lib.rs) logs this as the
@@ -1078,7 +1055,7 @@ jobs:
 
 
       - name: Replace AppImage on draft release with repacked build
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
@@ -1143,7 +1120,7 @@ jobs:
       # Linux-only for now (uses GNU `strings` + `grep -E`); cross-platform
       # promotion via TruffleHog is a follow-up.
       - name: Build-time secret scan (Linux)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         shell: bash
         run: |
           set -euo pipefail
@@ -1207,7 +1184,7 @@ jobs:
 
       - name: Attest desktop bundles (Linux)
         id: attest_linux
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.platform == 'ubuntu-24.04'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -1259,7 +1236,7 @@ jobs:
       # provenance dimension. `gh attestation verify` keeps working via the
       # Sigstore log; both uploads are purely additive.
       - name: Upload SLSA attestation bundle to release (Linux)
-        if: matrix.platform == 'ubuntu-22.04' && steps.attest_linux.outputs.bundle-path != ''
+        if: matrix.platform == 'ubuntu-24.04' && steps.attest_linux.outputs.bundle-path != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Pull the action output into env: rather than inlining the
@@ -1275,7 +1252,7 @@ jobs:
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
       - name: Upload in-toto provenance to release (Linux)
-        if: matrix.platform == 'ubuntu-22.04' && steps.attest_linux.outputs.bundle-path != ''
+        if: matrix.platform == 'ubuntu-24.04' && steps.attest_linux.outputs.bundle-path != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUNDLE_SRC: ${{ steps.attest_linux.outputs.bundle-path }}

@@ -24,6 +24,7 @@
 #   tauri-bundler:<tool>   the name tauri-bundler's prepare_tools fetches at the
 #                    Tauri CLI tag package-lock.json resolves; any difference
 #                    is stale
+#   docker:<repo>@<tag>    the digest the Docker Hub tag points to
 #   rust-nightly     today's nightly; flagged once the pin is 28 days old
 # Every pin names an upstream (scripts/pins.test.mjs). Left floating on
 # purpose: runner images, apt and brew packages; the Android platform and
@@ -118,6 +119,9 @@ version linuxdeploy   07333c6  tauri-bundler:linuxdeploy
 asset   linuxdeploy linux-x86_64  36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62 https://github.com/tauri-apps/binary-releases/releases/download/linuxdeploy-{version}/linuxdeploy-x86_64.AppImage
 version linuxdeploy-plugin-appimage 1-alpha-20250213-1 github:linuxdeploy/linuxdeploy-plugin-appimage
 asset   linuxdeploy-plugin-appimage linux-x86_64  992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3 https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/{version}/linuxdeploy-plugin-appimage-x86_64.AppImage
+
+# The image scripts/in-jammy.sh builds the Linux bundles in, for its glibc.
+version ubuntu-jammy  sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f docker:library/ubuntu@22.04
 
 # --- Toolchains whose installers take no hash (exact version is the pin) ---
 version temurin       17.0.21+100000002   temurin:17
