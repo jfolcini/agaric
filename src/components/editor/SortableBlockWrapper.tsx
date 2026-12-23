@@ -243,7 +243,9 @@ function SortableBlockWrapperInner({
       // Focusable by script only, so Tab order is unchanged.
       tabIndex={isCursor ? -1 : undefined}
       className={cn(
-        'list-none m-0 p-0',
+        // `flow-root` keeps a heading's room (`--heading-room`) in the row's
+        // height, which its placeholder takes over off screen.
+        'flow-root list-none m-0 p-0',
         // The row takes the focus; `SortableBlock` draws its ring around the
         // block's frame (`group-focus/row`): checkbox, text and chips, clear of the gutter.
         isCursor && 'group/row focus:outline-hidden',

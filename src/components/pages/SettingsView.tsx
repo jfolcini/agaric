@@ -400,10 +400,10 @@ export function SettingsView(): React.ReactElement {
           </SettingsSearch>
         </div>
 
-        {/* #1731 — the column owns the one width decision (`max-w-reading`), so
+        {/* #1731 — the column owns the one width decision (`max-w-settings`), so
             every tab shares the same content cap; panes that stack several
             Cards (Data, Help) space them with `space-y-6`. */}
-        <div className="min-w-0 flex-1 max-w-reading space-y-4">
+        <div className="min-w-0 flex-1 max-w-settings space-y-4">
           {title}
           {/* Takes focus when a search opens the section. */}
           <h2

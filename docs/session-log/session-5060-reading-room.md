@@ -1,0 +1,29 @@
+# Session 5060 — room above headings, line length, graph links
+
+First of two PRs for #7595.
+
+## Where the code needed more than the issue's CSS
+
+- The margin above a heading collapsed out of its `<li>`. A row off screen is a placeholder of the `<li>`'s measured height, so each heading scrolled away took its room with it. The `<li>` is `flow-root` now.
+- The indent guide reached up by `--block-row-gap` only and broke above a nested heading. The room is a variable, `--heading-room`, which the guide adds.
+- In Page mode the room is the block's own `--page-block-gap`, not a margin on the heading, so the lane that holds the grip covers it too.
+
+## Decisions
+
+- Settings has its own `--container-settings`. It stays on the page editor's axis, so its left edge is no longer the page title's.
+- `--graph-edge` stays as a token, equal to `--graph-node` in every theme.
+- The *Edit as Markdown* preview and embeds keep their spacing: the issue's rule is for a page's own rows.
+
+## Reds
+
+| Broken | Test | Red |
+|---|---|---|
+| before the change | `reading-room.spec.ts` | room above h2 10 px, below 10; the column 736 px at every size |
+| `flow-root` dropped | same, scrolled away | 73 px from the row above to the row below, not 97 |
+| the guide without `--heading-room` | same, nested heading | the guide starts 24 px under its parent's |
+| the first row given room too | same, starts with a heading | 24 px |
+| Page mode's h3 at 1 × | same, both modes | 8 px apart |
+| `--container-settings` following the notes | same, column widths | 574 and 656 px |
+| the drop line on the wrong side | same, drop | no line on the way up |
+| opacities as before | `theme-contrast.test.ts`, `graph-sim-helpers.test.ts` | 1.25 in Light |
+| Dark's own `--graph-edge` kept | `theme-contrast.test.ts` | over 3:1 in the four dark themes |
