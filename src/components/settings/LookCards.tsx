@@ -46,7 +46,7 @@ const CARDS: Record<Look, { drawing: React.ReactNode; title: string }> = {
         <circle r="42" />
         <path
           d="M-14-9h.01M-27-6h.01M-20-22h.01M-6-24h.01M-34-16h.01M-12-35h.01M-28-27h.01M-3-9h.01"
-          className="stroke-background"
+          className="stroke-background dark:stroke-foreground"
           strokeWidth="6"
           strokeLinecap="round"
         />
