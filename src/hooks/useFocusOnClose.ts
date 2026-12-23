@@ -10,13 +10,18 @@ export function focusIsFree(): boolean {
   )
 }
 
+/** So that the next key is the app's, not the closing overlay's. */
+function dropFocus(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 /**
  * Calls `giveBack` as `open` turns false, unless the close moved the focus
  * itself. Radix does so only once the exit has ended, and the keys pressed until
  * then would go to the closing overlay. A task later, as Radix waits too: what
  * the close opens takes its focus first.
  */
-export function useFocusOnClose(open: boolean, giveBack: () => void): void {
+export function useFocusOnClose(open: boolean, giveBack: () => void = dropFocus): void {
   const onClosed = useEffectEvent(() => {
     if (focusIsFree()) giveBack()
   })

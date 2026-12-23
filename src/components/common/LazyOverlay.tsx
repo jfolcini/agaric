@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, Suspense, useState } from 'react'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
+import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 
 /**
  * Mounts an overlay on its first opening, which keeps its lazy chunk off the
@@ -24,6 +25,8 @@ export function LazyOverlay({
     setWasOpen(open)
     if (open) setOpenings(openings + 1)
   }
+  // After the overlay's own, which knows where the focus belongs.
+  useFocusOnClose(open)
   if (openings === 0) return null
   return (
     <FeatureErrorBoundary key={openings} name={name} nameKey={nameKey}>

@@ -19,8 +19,8 @@
  *
  * Also installs the global `showShortcuts` keydown listener (default `?`)
  * that opens the shortcuts sheet — moved here from `KeyboardShortcuts`
- * because App.tsx gate-mounts that lazy component on `shortcutsOpen`,
- * and an unmounted sheet can't open itself — plus the two
+ * because App.tsx mounts that lazy component on its first opening
+ * (`LazyOverlay`), and an unmounted sheet can't open itself — plus the two
  * custom-event listeners that drive these dialogs:
  * - `BUG_REPORT_EVENT` (window) — opens the bug-report dialog with the
  *   captured error message + stack pre-filled. Dispatched from
@@ -129,10 +129,9 @@ export function useAppDialogs(): UseAppDialogsReturn {
   }, [])
 
   // ── Global `showShortcuts` listener (default `?`) ───────────────────
-  // App.tsx now gate-mounts the lazy `KeyboardShortcuts` sheet on
-  // `shortcutsOpen` so its chunk stays off the boot path. The sheet used
-  // to own this listener, but a gated component can't open itself — the
-  // always-mounted dialog-state owner listens instead. Routed through
+  // The lazy `KeyboardShortcuts` sheet is not mounted until its first
+  // opening, so its chunk stays off the boot path, and can't open itself:
+  // the always-mounted dialog-state owner listens. Routed through
   // `matchesShortcutBinding` so a Settings rebind is honoured;
   // skipped while typing in an input / textarea / contenteditable, same
   // as the sheet's original listener.

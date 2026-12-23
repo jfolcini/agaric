@@ -78,10 +78,26 @@ test.describe('Closing a window @search @pages @journal @settings @attachments',
       await holdExits(page)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveAttribute('data-state', 'closed')
+      // The next key is for the app, not for the field that leaves.
+      await expect(dialog.locator(':focus')).toHaveCount(0)
       await endExit(dialog)
       await expect(dialog).toHaveCount(0)
     })
   }
+
+  test('a double click on a palette row runs its command once', async ({ page }) => {
+    await waitForBoot(page)
+    const sidebar = page.locator('[data-slot="sidebar"][data-state]')
+    await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+    await page.keyboard.press('Control+k')
+    await page.getByTestId('command-palette-input').fill('>toggle sidebar')
+    const row = page.getByTestId('command-palette').getByRole('option', { name: /sidebar/i })
+    await expect(row).toHaveCount(1)
+
+    await holdExits(page)
+    await row.dblclick()
+    await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  })
 
   test('with Animations off a window is gone at once', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agaric-motion', 'off'))
@@ -186,6 +202,7 @@ test.describe('Closing a sheet on a phone @search @mobile', () => {
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveAttribute('data-state', 'closed')
     await expect(field).toHaveValue('Getting')
+    await expect(field).not.toBeFocused()
     await expect(page.getByTestId('command-palette')).toHaveCount(0)
     await sheet.evaluate((el) => {
       for (const animation of el.getAnimations()) {
