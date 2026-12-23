@@ -3,7 +3,7 @@
  * buttons name their destination in visible text at desktop widths. #7155 R21 —
  * Graph and Trash sit at the foot of the app sidebar, just above Sync and
  * Settings and under the daily views and Bookmarks, on the phone's drawer too;
- * Templates opens from Settings › General.
+ * Tags is in the sidebar, so the Pages header has Templates instead.
  */
 
 import { devices, type Locator } from '@playwright/test'
@@ -17,7 +17,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-const HEADER_DESTINATIONS = ['Tags', 'Advanced query'] as const
+const HEADER_DESTINATIONS = ['Templates', 'Advanced query'] as const
 const SIDEBAR_DESTINATIONS = ['Graph', 'Trash'] as const
 
 /** The sidebar's rows and the Bookmarks header, top to bottom. */
@@ -82,12 +82,12 @@ test.describe('desktop @pages @graph @search @settings', () => {
     })
   }
 
-  test('the Pages header has no Graph, Templates or Trash button', async ({ page }) => {
+  test('the Pages header has no Graph, Tags or Trash button', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Pages')
     const header = page.locator('.page-browser-header')
-    await expect(header.getByRole('button', { name: 'Tags', exact: true })).toBeVisible()
-    for (const view of [...SIDEBAR_DESTINATIONS, 'Templates']) {
+    await expect(header.getByRole('button', { name: 'Templates', exact: true })).toBeVisible()
+    for (const view of [...SIDEBAR_DESTINATIONS, 'Tags']) {
       await expect(header.getByRole('button', { name: new RegExp(`^${view}`) })).toHaveCount(0)
     }
   })
@@ -134,10 +134,11 @@ test.describe('desktop @pages @graph @search @settings', () => {
     })
   }
 
-  test('Settings › General opens the Templates view', async ({ page }) => {
+  test('Trash opens the edit history', async ({ page }) => {
     await waitForBoot(page)
-    await navigateToView(page, 'Templates')
-    await expectViewLoaded(page, 'Templates')
+    await navigateToView(page, 'Trash')
+    await page.getByRole('button', { name: 'Edit history', exact: true }).click()
+    await expectViewLoaded(page, 'History')
   })
 })
 
@@ -167,7 +168,7 @@ test.describe('phone drawer @pages @graph @mobile', () => {
     await expectViewLoaded(page, 'Graph')
   })
 
-  test('Settings opens the Templates view', async ({ page }) => {
+  test('the ⋮ menu of Pages opens the Templates view', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Templates')
     await expectViewLoaded(page, 'Templates')

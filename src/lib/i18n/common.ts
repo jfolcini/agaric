@@ -1311,7 +1311,7 @@ export const common: Record<string, string> = {
   // Translators: desktop header button that opens the command palette (Ctrl+K): its short visible
   // label and screen-reader label.
   // Desktop header button that opens the Ctrl+K palette; the shortcut shows in its tooltip.
-  'headerSearch.label': 'Search',
+  'headerSearch.label': 'Go to…',
 
   // Translators: phone search sheet (a panel sliding up from the bottom) with two tabs: the open
   // page or all pages. Screen-reader label of the header icon that opens it, hidden title and

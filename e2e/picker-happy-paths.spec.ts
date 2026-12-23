@@ -5,6 +5,7 @@ import {
   activeSuggestionList,
   expect,
   focusBlockById,
+  ipc,
   openPage,
   reopenPage,
   saveBlock,
@@ -75,6 +76,55 @@ test('[[ offers a page by an alias its title lacks, and links the page @editor',
 
   await reopenPage(page, GETTING_STARTED)
   await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveText('Meetings')
+})
+
+test('[[ with nothing typed lists named pages above a month of days @editor', async ({ page }) => {
+  for (let day = 1; day <= 30; day++) {
+    await ipc(page, 'create_page_in_space', {
+      parentId: null,
+      content: `2020-06-${String(day).padStart(2, '0')}`,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+  }
+  await openPage(page, GETTING_STARTED)
+  const editor = await focusBlockById(page, GS_1)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' [[', { delay: 30 })
+  const list = await pickerNamed(page, 'Page links')
+  await list.getByRole('option', { name: 'Meetings', exact: true }).click()
+  await expect(editor.getByTestId('block-link-chip')).toHaveText('Meetings')
+  await saveBlock(page, 'Escape')
+
+  await reopenPage(page, GETTING_STARTED)
+  await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveText('Meetings')
+})
+
+test('[[ takes a day in words for that journal day, with a page of its own or not @editor', async ({
+  page,
+}) => {
+  await openPage(page, GETTING_STARTED)
+  const editor = await focusBlockById(page, GS_1)
+  await page.keyboard.press('End')
+  const chips = editor.getByTestId('block-link-chip')
+  // The first pick makes the page of the day, the second links the same page.
+  for (const count of [1, 2]) {
+    await page.keyboard.type(' [[tomorrow', { delay: 30 })
+    const options = activeSuggestionList(page).getByRole('option')
+    await expect(options).toHaveCount(2)
+    await expect(options.first()).toHaveText(/^\w{3}, \w{3} \d/)
+    await expect(options.last()).toHaveText('Create tomorrow')
+    await page.keyboard.press('Enter')
+    await expect(chips).toHaveCount(count)
+  }
+  await saveBlock(page, 'Escape')
+
+  await reopenPage(page, GETTING_STARTED)
+  await expect(staticBlock(page, GS_1).getByTestId('block-link-chip')).toHaveCount(2)
+  const read = (blockId: string) => ipc<{ content: string }>(page, 'get_block', { blockId })
+  const linked = [...(await read(GS_1)).content.matchAll(/\[\[(\w{26})/g)].map(([, id]) => id)
+  expect(linked).toHaveLength(2)
+  expect(linked[0]).toBe(linked[1])
+  expect((await read(linked[0] as string)).content).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 })
 
 test.describe('slash reference commands open their picker @editor', () => {

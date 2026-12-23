@@ -79,7 +79,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands, type PeerRef } from '@/lib/bindings'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
-import { openNewPageDialog } from '@/lib/overlay-events'
+import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
@@ -670,6 +670,12 @@ function App() {
     // success; only this path may raise the "Sync complete" toast.
     void syncAll({ userInitiated: true })
   }, [syncAll, setShowNoPeersDialog])
+
+  useEffect(() => {
+    const onSyncNow = () => void handleSyncClick()
+    window.addEventListener(SYNC_NOW_EVENT, onSyncNow)
+    return () => window.removeEventListener(SYNC_NOW_EVENT, onSyncNow)
+  }, [handleSyncClick])
 
   const activePage = pageStack.at(-1) ?? null
 

@@ -155,6 +155,13 @@ afterEach(() => {
 })
 
 describe('BookmarksSection', () => {
+  it('names a journal day as the rest of the app does', () => {
+    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+    bookmark([{ id: 'DAY', title: '2026-11-04' }])
+    renderSection()
+    expect(bookmarkLabels()).toEqual(['04/11/2026'])
+  })
+
   describe('listing', () => {
     it('renders an expanded section listing the bookmarked pages', () => {
       bookmark([{ id: 'A', title: 'Alpha' }])

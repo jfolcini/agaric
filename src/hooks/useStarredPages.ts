@@ -52,6 +52,40 @@ export interface UseStarredPagesReturn {
 
 const EMPTY: readonly Bookmark[] = []
 
+/**
+ * Show the planned list now, then write it. Planned from the cached list at
+ * call time rather than the rendered one, so two calls before a re-render
+ * both count.
+ */
+function applyPlan(
+  spaceId: string | null,
+  plan: (current: readonly Bookmark[]) => BookmarkPlan | null,
+): void {
+  if (spaceId == null) return
+  const key = bookmarksQueryKey(spaceId)
+  const planned = plan(queryClient.getQueryData<Bookmark[]>(key) ?? EMPTY)
+  if (planned === null) return
+  queryClient.setQueryData(key, planned.next)
+  writeBookmarks(planned).then(
+    // A names event read before the write committed has put back the old
+    // list, and the write's own event (`properties`) re-reads nothing here.
+    () => queryClient.invalidateQueries({ queryKey: key }),
+    (err: unknown) => {
+      logger.warn('useStarredPages', 'writing a bookmark failed', { spaceId }, err)
+      // `writeBookmarks` rejects once per call, so a batch shows one toast.
+      notify.error(t('bookmarks.writeFailed'))
+      void queryClient.invalidateQueries({ queryKey: key })
+    },
+  )
+}
+
+/** Bookmark a page of the active space, or remove its bookmark, from outside React. */
+export function setPageBookmarked(pageId: string, starred: boolean): void {
+  applyPlan(useSpaceStore.getState().currentSpaceId, (current) =>
+    starred ? planAdd(current, [pageId]) : planRemove(current, [pageId]),
+  )
+}
+
 export function useStarredPages(): UseStarredPagesReturn {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { data, isSuccess } = useQuery(
@@ -75,30 +109,8 @@ export function useStarredPages(): UseStarredPagesReturn {
 
   const isStarred = useCallback((pageId: string) => starredIds.has(pageId), [starredIds])
 
-  /**
-   * Show the planned list now, then write it. Planned from the cached list at
-   * call time rather than the rendered one, so two calls before a re-render
-   * both count.
-   */
   const apply = useCallback(
-    (plan: (current: readonly Bookmark[]) => BookmarkPlan | null) => {
-      if (spaceId == null) return
-      const key = bookmarksQueryKey(spaceId)
-      const planned = plan(queryClient.getQueryData<Bookmark[]>(key) ?? EMPTY)
-      if (planned === null) return
-      queryClient.setQueryData(key, planned.next)
-      writeBookmarks(planned).then(
-        // A names event read before the write committed has put back the old
-        // list, and the write's own event (`properties`) re-reads nothing here.
-        () => queryClient.invalidateQueries({ queryKey: key }),
-        (err: unknown) => {
-          logger.warn('useStarredPages', 'writing a bookmark failed', { spaceId }, err)
-          // `writeBookmarks` rejects once per call, so a batch shows one toast.
-          notify.error(t('bookmarks.writeFailed'))
-          void queryClient.invalidateQueries({ queryKey: key })
-        },
-      )
-    },
+    (plan: (current: readonly Bookmark[]) => BookmarkPlan | null) => applyPlan(spaceId, plan),
     [spaceId],
   )
 

@@ -34,7 +34,7 @@
  * `components/palette/ranking`.
  */
 
-import { FilePlus2 } from 'lucide-react'
+import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -47,7 +47,11 @@ import {
   type ActionMenuRowType,
   buildActionMenuActions,
 } from '@/components/palette/action-menu-actions'
-import { CommandsModeBody } from '@/components/palette/CommandsModeBody'
+import {
+  CommandsModeBody,
+  MatchingCommands,
+  useMatchingCommands,
+} from '@/components/palette/CommandsModeBody'
 import {
   BLOCK_QUERY_LIMIT,
   LINK_MODE_BLOCK_LIMIT,
@@ -69,7 +73,7 @@ import { ModeChipRow, PaletteFooterHint } from '@/components/palette/ModeChipRow
 import { type PaletteAction, PaletteActionMenu } from '@/components/palette/PaletteActionMenu'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
-import { TagsModeBody } from '@/components/palette/TagsModeBody'
+import { TagRow, TagsModeBody } from '@/components/palette/TagsModeBody'
 import { Alert } from '@/components/ui/alert'
 import {
   Command,
@@ -89,17 +93,21 @@ import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useStarredPages } from '@/hooks/useStarredPages'
-import { isCancellation } from '@/lib/app-error'
-import type { SearchBlockRow } from '@/lib/bindings'
+import { isCancellation, unwrap } from '@/lib/app-error'
+import { commands, type SearchBlockRow, type TagCacheRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
-import { isDateFormattedPage } from '@/lib/date-utils'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { requireActiveScope } from '@/lib/space-scope'
+import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { removeExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 import {
@@ -112,7 +120,7 @@ import { addRecentSearch, clearRecentSearches, getRecentSearches } from '@/store
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
-import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
+import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 /** Where a picked page opens: in the active tab, in a tab behind it, or in a new tab brought to the front. */
 type OpenIn = 'here' | 'behind' | 'new-tab'
@@ -189,6 +197,12 @@ export function CommandPalette(): React.ReactElement | null {
       </Content>
     </Root>
   )
+}
+
+const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
+  commands: 'palette.commandsPlaceholder',
+  tags: 'palette.tagsPlaceholder',
+  help: 'palette.helpPlaceholder',
 }
 
 /**
@@ -355,11 +369,28 @@ export function PaletteBody({
   // every keystroke; an in-flight response from an earlier keystroke is
   // dropped if its id doesn't match.
   const searchGen = useGenerationGuard()
+  const tagsGen = useGenerationGuard()
   // Surface real IPC failures (non-cancellation) once per session via a
   // toast. Logger still captures every failure.
   const surfaceFailureOnce = useFailedOnce()
   const [pages, setPages] = useState<SearchBlockRow[]>([])
   const [blocks, setBlocks] = useState<SearchBlockRow[]>([])
+  // The space's tags, for the one whose whole name is typed: the search finds pages and blocks only.
+  const [tags, setTags] = useState<readonly TagCacheRow[]>([])
+  useEffect(() => {
+    if (!spaceIsReady || currentSpaceId == null) return
+    const gen = tagsGen.next()
+    commands
+      .listAllTagsInSpace(requireActiveScope(currentSpaceId))
+      .then(unwrap)
+      .then((rows) => {
+        if (tagsGen.isCurrent(gen)) setTags(rows)
+      })
+      .catch((err: unknown) => {
+        logger.warn('CommandPalette', 'loading the tags failed', undefined, err)
+      })
+  }, [spaceIsReady, currentSpaceId, tagsGen])
+
   // `loading` gates the escalation footer + the no-results empty copy so
   // neither mounts between debounce-settle and IPC-resolve. Otherwise the
   // escalation footer can register with cmdk before the search results do, and
@@ -560,6 +591,12 @@ export function PaletteBody({
     onClose()
   }
 
+  function openDay(day: string): void {
+    useJournalStore.getState().navigateToDate(new Date(`${day}T00:00:00`), 'daily')
+    useNavigationStore.getState().setView('journal')
+    onClose()
+  }
+
   function handleNavigateToPage(pageId: string, pageTitle: string, where: OpenIn): void {
     if (linkMode) {
       const page = { id: pageId, title: pageTitle }
@@ -643,12 +680,16 @@ export function PaletteBody({
     return { type: value.slice(0, idx), id: value.slice(idx + 1) }
   }
 
+  // The row Enter runs, `value` of its CommandItem.
+  const [choice, setChoice] = useState('')
+
   // cmdk's `onValueChange` fires whenever the active row changes (arrow keys OR
-  // mouse hover, uncontrolled). `page:`/`recent:` values carry a page id
+  // mouse hover). `page:`/`recent:` values carry a page id
   // directly; every other row type (`block:`, `more:`, `cmd:`, `tag:`, `help:`,
   // `__escalate__`) is left alone: it is not a direct page navigation, or
   // would need an extra id→page lookup.
   function handlePaletteValueChange(value: string): void {
+    setChoice(value)
     const parsed = parseRowValue(value)
     if (parsed && (parsed.type === 'page' || parsed.type === 'recent')) {
       paletteRowPrefetchIntent.schedule(parsed.id)
@@ -907,6 +948,73 @@ export function PaletteBody({
   // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
+  // The day and the commands wait for the first answer: before it, Enter would take one where a
+  // page of the very name typed may be about to come. Such a page, or such a tag, stands above
+  // them, so Enter opens it.
+  const isTyped = (title: string | null) => title?.toLowerCase() === liveQueryLower
+  const typed = typedDay(trimmedQuery)
+  const tagPage = groups.find((group) => isTyped(tagOfPageTitle(group.pageTitle)))
+  const exact =
+    groups.find((group) => isTyped(group.pageTitle)) ??
+    tagPage ??
+    groups.find((group) => group.pageTitle === typed)
+  // A tag with no page of its own has no row among the results.
+  const tag = linkMode || tagPage !== undefined ? undefined : tags.find((it) => isTyped(it.name))
+  const day = linkMode || groups.some((group) => group.pageTitle === typed) ? null : typed
+  const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
+  const commandsTyped = useMatchingCommands(trimmedQuery, onClose, escalate, t)
+  // cmdk keeps its choice when rows come in above it, so the better match has to take it.
+  const best =
+    exact !== undefined
+      ? `page:${exact.pageId}`
+      : tag !== undefined
+        ? `tag:${tag.tag_id}`
+        : day !== null
+          ? `day:${day}`
+          : null
+  const [chosenBest, setChosenBest] = useState(best)
+  if (best !== chosenBest) {
+    setChosenBest(best)
+    if (best !== null) setChoice(best)
+  }
+  const matchingRows = !linkMode && answered && (
+    <>
+      {tag !== undefined && (
+        <CommandGroup>
+          <TagRow id={tag.tag_id} name={tag.name} onEscalate={escalate} t={t} />
+        </CommandGroup>
+      )}
+      {day !== null && (
+        <CommandGroup>
+          <CommandItem
+            value={`day:${day}`}
+            onSelect={() => openDay(day)}
+            data-testid="palette-day"
+            className="gap-2"
+          >
+            <Calendar className="size-4 text-muted-foreground" aria-hidden="true" />
+            {displayPageTitle(day)}
+          </CommandItem>
+        </CommandGroup>
+      )}
+      <MatchingCommands commands={commandsTyped} t={t} />
+    </>
+  )
+  const renderGroups = (shown: typeof groups) => (
+    <SearchModeGroups
+      groups={shown}
+      linkMode={linkMode}
+      onNavigatePage={(pageId, pageTitle) =>
+        handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
+      }
+      onNavigateBlock={(blockId, pageId, pageTitle) =>
+        openPage(pageId, pageTitle, consumeOpenIn(), blockId)
+      }
+      onEscalateToMore={() => escalate(query.trim())}
+      t={t}
+    />
+  )
+
   return (
     // shouldFilter={false} — debounced FTS + Rust-side ranking already
     // produced the visible list; cmdk's fuzzy rescore would double-
@@ -914,6 +1022,7 @@ export function PaletteBody({
     <Command
       shouldFilter={false}
       loop
+      value={choice}
       className="search-palette flex flex-col"
       onValueChange={handlePaletteValueChange}
     >
@@ -923,9 +1032,7 @@ export function PaletteBody({
           ref={inputRef}
           value={query}
           onValueChange={handleInputChange}
-          placeholder={
-            mode === 'commands' ? t('palette.commandsPlaceholder') : t('palette.placeholder')
-          }
+          placeholder={t(MODE_PLACEHOLDER_KEYS[mode] ?? 'palette.placeholder')}
           aria-label={t('palette.inputLabel')}
           data-testid="command-palette-input"
           onKeyDown={handleListKeyDown}
@@ -963,7 +1070,7 @@ export function PaletteBody({
           {t('palette.linkModeBadge')}
         </Alert>
       )}
-      {showNoResults && (
+      {showNoResults && tag === undefined && day === null && commandsTyped.length === 0 && (
         // Above the list, not in it: a listbox may hold only options, and
         // not a <CommandEmpty>, which hides once the rows below it show.
         <output
@@ -1003,9 +1110,11 @@ export function PaletteBody({
                 t={t}
               />
             )}
-            {(showNavigateCommands || showNoResults) && (
+            {showNavigateCommands && (
               <CommandsModeBody navigateOnly onEscalate={escalate} onClose={onClose} t={t} />
             )}
+            {exact !== undefined && renderGroups([exact])}
+            {matchingRows}
             {showNoResults && (
               // Obsidian's quick switcher offers the query as a new page; the
               // New page dialog every new-page entry point opens takes it from here.
@@ -1017,6 +1126,7 @@ export function PaletteBody({
                     openNewPageDialog(trimmedQuery, { newTab: opensNewTab })
                   }}
                   data-testid="palette-create-page"
+                  className="gap-2"
                 >
                   <FilePlus2 aria-hidden className="size-4" />
                   {t('pageBrowser.createPageNamed', { name: trimmedQuery })}
@@ -1031,20 +1141,7 @@ export function PaletteBody({
                 {t('palette.noPageMatch', { query: linkQuery })}
               </div>
             )}
-            {groups.length > 0 && (
-              <SearchModeGroups
-                groups={groups}
-                linkMode={linkMode}
-                onNavigatePage={(pageId, pageTitle) =>
-                  handleNavigateToPage(pageId, pageTitle, consumeOpenIn())
-                }
-                onNavigateBlock={(blockId, pageId, pageTitle) =>
-                  openPage(pageId, pageTitle, consumeOpenIn(), blockId)
-                }
-                onEscalateToMore={() => escalate(query.trim())}
-                t={t}
-              />
-            )}
+            {renderGroups(groups.filter((group) => group !== exact))}
             {showEscalationFooter && !phoneLayout && (
               <>
                 <CommandSeparator />

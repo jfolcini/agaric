@@ -15,6 +15,7 @@ import { SectionCount } from '@/components/ui/section-count'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
@@ -159,10 +160,13 @@ export function PageTagSection({
               value={tagQuery}
               onChange={(e) => onTagQueryChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && availableTags.length === 0 && tagQuery.trim()) {
-                  e.preventDefault()
-                  onCreateTag()
-                }
+                const typed = foldForSearch(tagQuery.trim())
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
+                e.preventDefault()
+                const match =
+                  availableTags.find((tag) => foldForSearch(tag.name) === typed) ?? availableTags[0]
+                if (match) onAddTag(match.id)
+                else onCreateTag()
               }}
               aria-label={t('pageHeader.searchTagsLabel')}
             />
