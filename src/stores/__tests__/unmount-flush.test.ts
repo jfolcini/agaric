@@ -26,9 +26,9 @@ function run(loaded: string, changed: string, saved = true) {
   const edit = vi.fn<
     (id: string, content: string, options?: { baseText?: string }) => Promise<boolean>
   >(() => Promise.resolve(saved))
-  const splitBlock = vi.fn<(id: string, content: string) => Promise<boolean>>(() =>
-    Promise.resolve(true),
-  )
+  const splitBlock = vi.fn<
+    (id: string, content: string, options?: { baseText?: string }) => Promise<boolean>
+  >(() => Promise.resolve(true))
   const result = runUnmountFlush({
     blockId: 'BLOCK',
     loaded,
@@ -71,7 +71,7 @@ describe('runUnmountFlush classifies the edit against the loaded content (#5160)
     const { result, splitBlock } = run('a', 'a\n\nb')
     await result.outcome
     expect(result.kind).toBe('split')
-    expect(splitBlock).toHaveBeenCalledExactlyOnceWith('BLOCK', 'a\n\nb')
+    expect(splitBlock).toHaveBeenCalledExactlyOnceWith('BLOCK', 'a\n\nb', { baseText: 'a' })
   })
 
   it('a line break typed into a block is not a split', async () => {
@@ -94,14 +94,16 @@ describe('runUnmountFlush classifies the edit against the loaded content (#5160)
     const { result, edit } = run('hello', 'hello\nkey:: v')
     await result.outcome
     expect(result.kind).toBe('property')
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'hello')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'hello', { baseText: 'hello' })
   })
 
   it('only the property line the edit added is extracted', async () => {
     const { result, edit } = run('hello\nkey:: v', 'hello\nkey:: v\nother:: w')
     await result.outcome
     expect(result.kind).toBe('property')
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'hello\nkey:: v')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'hello\nkey:: v', {
+      baseText: 'hello\nkey:: v',
+    })
   })
 
   it('a loaded task marker with a typo fix stays text', async () => {
@@ -117,7 +119,7 @@ describe('runUnmountFlush classifies the edit against the loaded content (#5160)
     const { result, edit } = run('', '- [ ] buy milk')
     await result.outcome
     expect(result.kind).toBe('checkbox')
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'buy milk')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'buy milk', { baseText: '' })
   })
 })
 
@@ -153,11 +155,11 @@ describe('settlePendingSaves', () => {
     })
     await Promise.resolve()
     expect(settled).toBe(false)
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved)
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved, { baseText: '' })
 
     answer.resolve(ipc === 'set_todo_state' ? stateRow() : undefined)
     await waiting
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved)
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved, { baseText: '' })
     await result.outcome
     // Settled: a second wait does not block on the finished save.
     await expect(settlePendingSaves('BLOCK')).resolves.toBeUndefined()
@@ -230,10 +232,14 @@ describe('a #name saved as text becomes the tag (#5160 follow-up 7a)', () => {
   it('saves the text, then writes each tag as its id: the existing one in any case, else a new one', async () => {
     const { result, edit } = run('', 'see #project and #[[deep work]] now')
     expect(result.kind).toBe('tag')
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'see #project and #[[deep work]] now')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'see #project and #[[deep work]] now', {
+      baseText: '',
+    })
     await expect(result.outcome).resolves.toBe(true)
     expect(created).toEqual(['deep-work'])
-    expect(edit).toHaveBeenLastCalledWith('BLOCK', 'see #[TAG_PROJECT] and #[NEW_1] now')
+    expect(edit).toHaveBeenLastCalledWith('BLOCK', 'see #[TAG_PROJECT] and #[NEW_1] now', {
+      baseText: 'see #project and #[[deep work]] now',
+    })
     expect(edit).toHaveBeenCalledTimes(2)
     expect(useResolveStore.getState().resolveTitle('NEW_1')).toBe('deep-work')
     expect(useResolveStore.getState().resolveStatus('NEW_1')).toBe('active')
@@ -243,13 +249,35 @@ describe('a #name saved as text becomes the tag (#5160 follow-up 7a)', () => {
     const { result, edit } = run('', '#plan and #Plan')
     await result.outcome
     expect(created).toEqual(['plan'])
-    expect(edit).toHaveBeenLastCalledWith('BLOCK', '#[NEW_1] and #[NEW_1]')
+    expect(edit).toHaveBeenLastCalledWith('BLOCK', '#[NEW_1] and #[NEW_1]', {
+      baseText: '#plan and #Plan',
+    })
   })
 
   it('keeps a name whose create fails as text and writes the rest', async () => {
     const { result, edit } = run('', '#broken #project')
     await expect(result.outcome).resolves.toBe(true)
-    expect(edit).toHaveBeenLastCalledWith('BLOCK', '#broken #[TAG_PROJECT]')
+    expect(edit).toHaveBeenLastCalledWith('BLOCK', '#broken #[TAG_PROJECT]', {
+      baseText: '#broken #project',
+    })
+  })
+
+  it('does not write again a text the blur has written already', async () => {
+    const edit = vi.fn(() => Promise.resolve(true))
+    const { outcome } = runUnmountFlush({
+      blockId: 'BLOCK',
+      loaded: '',
+      changed: 'see #project',
+      base: 'see #project',
+      edit,
+      splitBlock: () => Promise.resolve(true),
+      rootParentId: null,
+      dedupe: { content: 'see #project', outcome: Promise.resolve(true) },
+    })
+    await outcome
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'see #[TAG_PROJECT]', {
+      baseText: 'see #project',
+    })
   })
 
   it('leaves the text when the save failed, so the draft is kept', async () => {
@@ -384,14 +412,16 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     const { result, edit } = run('', TYPED)
     await expect(result.outcome).resolves.toBe(true)
     expect(calls).toEqual(['property:status=done'])
-    expect(edit).toHaveBeenLastCalledWith('BLOCK', '- [ ] call mom #[TAG_WORK]')
+    expect(edit).toHaveBeenLastCalledWith('BLOCK', '- [ ] call mom #[TAG_WORK]', {
+      baseText: '- [ ] call mom #work',
+    })
   })
 
   it('a failed text write resolves false and writes no tag, so the draft is kept', async () => {
     const { result, edit } = run('', TYPED, false)
     await expect(result.outcome).resolves.toBe(false)
     expect(calls).toEqual(['todo:TODO', 'property:status=done'])
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work', { baseText: '' })
   })
 
   it('a refused property line writes its line back, then the tag', async () => {
@@ -419,7 +449,7 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     const { result, edit } = run('', TYPED)
     await expect(result.outcome).resolves.toBe(true)
     expect(calls).toEqual([])
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work', { baseText: '' })
   })
 
   // Overtaken during its property step, it writes nothing past the text it
@@ -433,7 +463,7 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     })
     const { result, edit } = run('', 'call mom #work\\\nstatus:: done')
     await expect(result.outcome).resolves.toBe(true)
-    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work', { baseText: '' })
   })
 })
 
@@ -463,12 +493,12 @@ describe('a deferred branch writes its text before its IPC answers', () => {
         }),
       )
       const { result, edit } = run('old text', typed)
-      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text, { baseText: 'old text' })
 
       bumpFlushSeq('BLOCK')
       answer.resolve(ipc === 'set_todo_state' ? stateRow() : undefined)
       await expect(result.outcome).resolves.toBe(true)
-      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text, { baseText: 'old text' })
     },
   )
 })

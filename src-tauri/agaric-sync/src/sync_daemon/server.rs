@@ -884,10 +884,7 @@ async fn bind_peer_to_key(
         return false;
     }
     match peer_refs::bind_endpoint_id(ctx.pool, settled_remote_id, &ctx.endpoint_id_str).await {
-        Ok(()) => {
-            close_pairing_window(ctx).await;
-            true
-        }
+        Ok(()) => true,
         Err(e) => {
             tracing::warn!(
                 peer_id = %settled_remote_id,
@@ -1238,20 +1235,6 @@ async fn lock_peer_or_reject(
     Ok(Some(guard))
 }
 
-/// Clear the pending-pairing marker once the pairing that admitted a
-/// connection is done, so the daemon stops advertising "accepting pairing" and
-/// a later unpaired device cannot ride the same open window. Best-effort: a
-/// failure only leaves the marker to expire on its TTL.
-async fn close_pairing_window(ctx: &ResponderCtx<'_>) {
-    if let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await {
-        tracing::warn!(
-            endpoint_id = %ctx.endpoint_id,
-            error = %e,
-            "failed to clear the pending-pairing marker (#1519)"
-        );
-    }
-}
-
 /// What a completed session leaves in the peer's row: the key bound to it, an
 /// address to dial it back at, and the name it offered. A pairing it completed
 /// closes the pairing window.
@@ -1276,10 +1259,10 @@ async fn record_settled_peer(
         cache_peer_address(ctx, scheduler, conn, settled_remote_id, pairing_pending).await;
     }
     record_advertised_name(ctx, settled_remote_id, authenticated, offered_device_name).await;
-    // A listed peer that paired again consumed the window as a bind does, and
-    // no bind closes it.
-    if admitted.by_proof && !pairing_pending {
-        close_pairing_window(ctx).await;
+    // Last, so the row the frontend reads on this has its name. A peer let in
+    // on the proof whose bind was refused has not paired yet.
+    if admitted.by_proof && authenticated {
+        super::complete_pairing(ctx.pool, ctx.event_sink, settled_remote_id).await;
     }
 }
 

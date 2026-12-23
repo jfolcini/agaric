@@ -15,14 +15,24 @@ import { setTodoStateOnBlocks } from '@/components/block-tree/use-block-multi-se
 import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
 import { applyContentEdit } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
+import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
+import {
+  useBlockTreeEventListeners,
+  type UseBlockTreeEventListenersOptions,
+} from '@/components/block-tree/use-block-tree-event-listeners'
 import { seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
 import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/commit'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
+import type { PropertyRow } from '@/lib/bindings'
+import { listStyleFromRows, setListStyle } from '@/lib/list-style'
+import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import type { MountedBlocks } from '@/lib/zoom-scope'
+import { __resetBlockCommandBus, dispatchBlockCommand } from '@/stores/block-command-bus'
+import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -60,6 +70,7 @@ beforeEach(async () => {
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   useUndoStore.setState({ pages: new Map() })
   useUndoStore.getState().beginVisit(PAGE)
+  __resetBlockCommandBus()
 })
 
 /** Make `command` answer only when the returned function is called. */
@@ -92,8 +103,14 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
 
 const translate = ((key: string) => key) as unknown as TFunction
 
+/** The roving editor on `FIRST`, which holds it as stored. */
+function editorOnFirst(page: PageStore) {
+  const markdown = page.getState().blocksById.get(FIRST)?.content ?? ''
+  return { editor: null, activeBlockId: FIRST, storedMarkdown: markdown, mount: vi.fn() }
+}
+
 function slashHeading(page: PageStore): Promise<unknown> {
-  const rovingEditor = { editor: null, activeBlockId: FIRST, mount: vi.fn() }
+  const rovingEditor = editorOnFirst(page)
   const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore: page, rovingEditor, t: translate }
   return applyContentEdit(ctx as unknown as SlashCommandContext, '## a heading', 'failed')
 }
@@ -224,3 +241,68 @@ it('an undo pressed before an alias change answered is sent after its entry is p
   await pressBeforeAnswer(() => result.current.handleAddAlias())
   await pressBeforeAnswer(() => result.current.handleRemoveAlias('start'))
 })
+
+/** The handler a slash menu item runs, as `useBlockSlashCommands` picks it. */
+function slashCommand(id: string): (page: PageStore) => void {
+  return (pageStore) => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { exact, prefix } = result.current
+    const handler = exact[id] ?? prefix.find(([start]) => id.startsWith(start))?.[1]
+    const rovingEditor = editorOnFirst(pageStore)
+    const ctx = { blockId: FIRST, rootParentId: PAGE, pageStore, rovingEditor, t: translate }
+    void handler?.(ctx as unknown as SlashCommandContext, { id, label: id })
+  }
+}
+
+function busCommand(
+  ...command: Parameters<typeof dispatchBlockCommand>
+): (page: PageStore) => void {
+  return (pageStore) => {
+    const options = {
+      focusedBlockId: FIRST,
+      rootParentId: PAGE,
+      pageStore,
+      rovingEditor: editorOnFirst(pageStore),
+      t: translate,
+    }
+    renderHook(() =>
+      useBlockTreeEventListeners(options as unknown as UseBlockTreeEventListenersOptions),
+    )
+    useBlockStore.setState({ focusedBlockId: FIRST })
+    dispatchBlockCommand(...command)
+  }
+}
+
+const KIND_CHANGES: Array<[string, (page: PageStore) => void]> = [
+  ['/h1', slashCommand('h1')],
+  ['/callout', slashCommand('callout')],
+  ['/turn-quote', slashCommand('turn-quote')],
+  ['Turn into in the toolbar', busCommand('TURN_INTO_BLOCK', { type: 'quote' })],
+  ['Callout in the toolbar', busCommand('INSERT_CALLOUT', { type: 'tip' })],
+]
+
+it.each(KIND_CHANGES)(
+  'an undo pressed between the text and the list style %s writes takes back both',
+  async (_, change) => {
+    await setListStyle(FIRST, 'bullet')
+    const page = await loadedPage()
+    const before = await storedRows()
+    const answer = holdBack('delete_property')
+
+    change(page)
+    await vi.waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
+        blockId: FIRST,
+        key: 'listStyle',
+      }),
+    )
+    expect(await storedRows()).not.toEqual(before)
+    const undone = useUndoStore.getState().undo(PAGE)
+    answer()
+    await undone
+
+    expect(await storedRows()).toEqual(before)
+    const properties = dispatch('get_properties', { blockId: FIRST }) as PropertyRow[]
+    expect(listStyleFromRows(properties)).toBe('bullet')
+  },
+)

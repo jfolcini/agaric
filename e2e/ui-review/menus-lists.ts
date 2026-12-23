@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
+import { selectPageByHold } from '../domain'
 import {
   activeAlertDialog,
   activeDialog,
@@ -16,7 +17,6 @@ import {
   pairOnePeer,
   pickFilterRow,
   seedLinksTo,
-  touchLongPress,
 } from '../helpers'
 import { dismiss, goToPage, journalMode, type Scene, SETTINGS_TABS } from './app'
 import { seedShowcase } from './seed'
@@ -150,8 +150,8 @@ export async function listMenus(scene: Scene): Promise<void> {
   }
   await shot('pages-batch', async () => {
     await navigateToView(page, 'Pages')
-    // A phone shows no checkboxes until a row is held.
-    if (layout === 'phone') await touchLongPress(page, '[data-page-title="Projects"]')
+    // A phone shows no checkboxes until *Select* in a row's menu ticks one.
+    if (layout === 'phone') await selectPageByHold(page, 'Projects')
     else await box(page, 'Projects').click()
     await box(page, 'Reading list').click()
   })

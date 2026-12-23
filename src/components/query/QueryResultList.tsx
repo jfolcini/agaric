@@ -4,11 +4,12 @@ import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
+import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
-import { listRowVariants } from '@/components/ui/list-item'
+import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
@@ -69,6 +70,7 @@ export function QueryResultList({
   // `AdvancedQueryView` / `GroupedResults` render this list without that prop
   // while their rows still resolve chips. See `resolveBlockDisplay`.
   const resolveRefTitle = useRefTitleResolver()
+  const markNames = useTaskMarkNames()
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   useKeepListFocus(listRef)
@@ -92,7 +94,7 @@ export function QueryResultList({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys bubble here from the roving row, the list's single tab stop
     <ul
       ref={listRef}
-      className={cn('m-0 list-none p-0', className)}
+      className={cn('@container/task-list m-0 list-none p-0', className)}
       aria-label={t('query.resultsListLabel')}
       onKeyDown={(e) => {
         if (handleKeyDown(e)) e.preventDefault()
@@ -105,9 +107,10 @@ export function QueryResultList({
           pageTitle: storedPageTitle,
         } = resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle)
         const pageTitle = storedPageTitle && displayPageTitle(storedPageTitle)
+        const shownPage = block.parent_id ? pageTitle : null
         // An `aria-label` replaces the row's contents as its name, so it says
-        // everything the row shows: the state, the text and the page.
-        const rowLabel = [block.todo_state, title, pageTitle && block.parent_id ? pageTitle : null]
+        // everything the row shows: the state, the text, the marks and the page.
+        const rowLabel = [block.todo_state, title, ...markNames(block), shownPage]
           .filter(Boolean)
           .join(' ')
         return (
@@ -115,7 +118,13 @@ export function QueryResultList({
           <li
             key={block.id}
             className={cn(
-              listRowVariants({ density, className: 'query-result-item cursor-pointer text-sm' }),
+              listRowVariants({
+                density,
+                className: cn(
+                  'query-result-item cursor-pointer text-sm',
+                  (shownPage || hasTaskMarks(block)) && 'two-line:items-start',
+                ),
+              }),
               index === focusedIndex && 'list-cursor',
             )}
             data-testid="query-result-item"
@@ -129,6 +138,8 @@ export function QueryResultList({
             tabIndex={index === focusedIndex ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation()
+              // A tap that closes a date's sheet reaches the row through React's tree.
+              if (!e.currentTarget.contains(e.target as Node)) return
               handleBlockNavigation(block, onNavigate)
             }}
             onKeyDown={(e) => {
@@ -150,19 +161,32 @@ export function QueryResultList({
             ) : (
               <ResultTypeIcon block={block} />
             )}
-            <span id={`${listId}${block.id}`} className="min-w-0 flex-1 truncate text-block-sm">
-              {displayMarkdown !== null ? (
-                <QueryResultRowContent content={displayMarkdown} />
-              ) : (
-                title
-              )}
-            </span>
-            {pageTitle && block.parent_id && (
-              // Plain text, not `PageLink`: the row's own click and Enter open this page.
-              <span className="max-w-[120px] shrink-0 truncate text-xs text-muted-foreground">
-                {pageTitle}
+            <div className={ROW_BODY_CLASS}>
+              <span
+                id={`${listId}${block.id}`}
+                className={cn(ROW_TEXT_CLASS, 'truncate text-block-sm')}
+              >
+                {displayMarkdown !== null ? (
+                  <QueryResultRowContent content={displayMarkdown} />
+                ) : (
+                  title
+                )}
               </span>
-            )}
+              <TaskRowMarks
+                task={block}
+                taskState={block.todo_state}
+                priority={block.priority}
+                dueDate={block.due_date}
+                scheduledDate={block.scheduled_date}
+                tabIndex={index === focusedIndex ? 0 : -1}
+              />
+              {shownPage && (
+                // Plain text, not `PageLink`: the row's own click and Enter open this page.
+                <span className="ml-auto max-w-[120px] shrink-0 truncate text-xs text-muted-foreground two-line:ml-0">
+                  {shownPage}
+                </span>
+              )}
+            </div>
           </li>
         )
       })}

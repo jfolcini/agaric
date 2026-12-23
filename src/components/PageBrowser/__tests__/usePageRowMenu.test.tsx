@@ -1,0 +1,292 @@
+/** What a page row's menu offers, and what each of its rows does. */
+
+import { invoke } from '@tauri-apps/api/core'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
+import { type PageRowMenuPage, usePageRowMenu } from '@/components/PageBrowser/usePageRowMenu'
+import { writeText } from '@/lib/clipboard'
+import { t } from '@/lib/i18n'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
+
+vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(async () => {}) }))
+
+const mockedInvoke = vi.mocked(invoke)
+const PAGE: PageRowMenuPage = {
+  id: 'P1',
+  title: 'Work/Plans',
+  starred: false,
+  holdsPages: false,
+}
+const heading = (id: string, content: string) => ({
+  id,
+  content,
+  todo_state: null,
+  priority: null,
+  due_date: null,
+  scheduled_date: null,
+})
+const actions = {
+  onToggleStar: vi.fn(),
+  onCreateUnder: vi.fn(),
+  onDeleteRequest: vi.fn(),
+}
+
+/** The menu of `page` as a list of buttons, beside the dialogs its rows open. */
+function Menu({ page }: { page: PageRowMenuPage }): React.ReactElement {
+  const { menuItems, dialogs } = usePageRowMenu(actions)
+  return (
+    <>
+      <ul>
+        {menuItems(page).map((item) => (
+          <li key={item.label}>
+            <button type="button" onClick={item.onSelect}>
+              {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {dialogs}
+    </>
+  )
+}
+
+const renderMenu = (page: Partial<PageRowMenuPage> = {}) =>
+  render(<Menu page={{ ...PAGE, ...page }} />)
+
+const labels = () =>
+  within(screen.getByRole('list'))
+    .getAllByRole('button')
+    .map((b) => b.textContent)
+
+const callsOf = (command: string) =>
+  mockedInvoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args)
+
+/** What the toasts of one kind said. */
+const messagesOf = (kind: typeof toast.success) =>
+  vi.mocked(kind).mock.calls.map(([message]) => message)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useSpaceStore.setState({
+    currentSpaceId: 'S1',
+    availableSpaces: [
+      { id: 'S1', name: 'Personal', accent_color: null },
+      { id: 'S2', name: 'Garden', accent_color: null },
+    ],
+    isReady: true,
+  })
+  useTabsStore.setState({
+    tabs: [{ id: '0', pageStack: [{ pageId: 'P1', title: 'Work/Plans' }], label: 'Work/Plans' }],
+    activeTabIndex: 0,
+    tabsBySpace: {},
+    activeTabIndexBySpace: {},
+  })
+})
+
+describe('usePageRowMenu', () => {
+  it('offers the page’s actions, in order', () => {
+    renderMenu()
+    expect(labels()).toEqual(['Bookmark', 'Copy link', 'Rename', 'Move to space…', 'Delete'])
+  })
+
+  it('offers a page under it to one that has some, and takes a bookmark away', async () => {
+    const user = userEvent.setup()
+    renderMenu({ holdsPages: true, starred: true })
+    expect(labels().slice(0, 2)).toEqual(['Create page under Work/Plans', 'Remove bookmark'])
+    await user.click(screen.getByRole('button', { name: 'Create page under Work/Plans' }))
+    expect(actions.onCreateUnder.mock.calls).toEqual([['Work/Plans']])
+    await user.click(screen.getByRole('button', { name: 'Remove bookmark' }))
+    expect(actions.onToggleStar.mock.calls).toEqual([['P1']])
+  })
+
+  it('offers no move of a space’s own page, nor with one space', () => {
+    const { unmount } = renderMenu({ id: 'S2' })
+    expect(labels()).not.toContain('Move to space…')
+    unmount()
+    useSpaceStore.setState({
+      availableSpaces: [{ id: 'S1', name: 'Personal', accent_color: null }],
+    })
+    renderMenu()
+    expect(labels()).not.toContain('Move to space…')
+  })
+
+  it('keeps `menuItems` while nothing it offers changed, so no row renders for it', () => {
+    const { result, rerender } = renderHook(() => usePageRowMenu(actions))
+    const first = result.current.menuItems
+    rerender()
+    expect(result.current.menuItems).toBe(first)
+  })
+
+  it('offers a move once a second space is there', () => {
+    const [personal, garden] = useSpaceStore.getState().availableSpaces
+    if (!personal || !garden) throw new Error('two spaces are seeded')
+    useSpaceStore.setState({ availableSpaces: [personal] })
+    renderMenu()
+    expect(labels()).not.toContain('Move to space…')
+    act(() => {
+      useSpaceStore.setState({ availableSpaces: [personal, garden] })
+    })
+    expect(labels()).toContain('Move to space…')
+  })
+
+  it('asks its caller to delete the page', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(actions.onDeleteRequest.mock.calls).toEqual([[{ id: 'P1', name: 'Work/Plans' }]])
+  })
+
+  describe('Copy link', () => {
+    it('copies a link to the page and says so', async () => {
+      const user = userEvent.setup()
+      renderMenu()
+      await user.click(screen.getByRole('button', { name: 'Copy link' }))
+      expect(vi.mocked(writeText).mock.calls).toEqual([['[[P1]]']])
+      await waitFor(() =>
+        expect(messagesOf(toast.success)).toEqual([t('palette.copyPageLinkSuccess')]),
+      )
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('says so when it could not', async () => {
+      vi.mocked(writeText).mockRejectedValueOnce(new Error('denied'))
+      const user = userEvent.setup()
+      renderMenu()
+      await user.click(screen.getByRole('button', { name: 'Copy link' }))
+      await waitFor(() => expect(messagesOf(toast.error)).toEqual([t('palette.copyFailed')]))
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Rename', () => {
+    const openRename = async (user: ReturnType<typeof userEvent.setup>) => {
+      const { baseElement } = renderMenu()
+      await user.click(screen.getByRole('button', { name: 'Rename' }))
+      const field = await screen.findByRole('textbox', { name: 'Page title' })
+      expect(field).toHaveValue('Work/Plans')
+      expect(await axe(baseElement, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+      await user.clear(field)
+      return field
+    }
+
+    it('saves the whole title, for undo and every copy of it', async () => {
+      const opRef = { device_id: 'D', seq: 7 }
+      stubInvoke(mockedInvoke, {
+        edit_block: () => ({
+          op_refs: [opRef],
+          id: 'P1',
+          block_type: 'page',
+          content: 'Work/Ideas',
+          parent_id: null,
+          position: null,
+          deleted_at: null,
+          todo_state: null,
+          priority: null,
+          due_date: null,
+          scheduled_date: null,
+          page_id: 'P1',
+        }),
+        list_all_pages_in_space: () => [
+          heading('P1', 'Work/Ideas'),
+          heading('P2', 'Work/Plans/Q3'),
+        ],
+      })
+      const onNewAction = vi.spyOn(useUndoStore.getState(), 'onNewAction')
+      const user = userEvent.setup()
+      await user.type(await openRename(user), 'Work/Ideas{Enter}')
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Page renamed'))
+      expect(callsOf('edit_block')).toEqual([
+        { blockId: 'P1', toText: 'Work/Ideas', baseText: null },
+      ])
+      expect(onNewAction.mock.calls).toEqual([['P1', [opRef], 'rename:7']])
+      expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Ideas')
+      expect(useResolveStore.getState().resolveTitle('P1')).toBe('Work/Ideas')
+      expect((await answerNestedRename(false)).renames).toEqual([
+        { id: 'P2', from: 'Work/Plans/Q3', to: 'Work/Ideas/Q3' },
+      ])
+    })
+
+    it('says which rule refused a title', async () => {
+      stubInvoke(mockedInvoke, {
+        edit_block: () =>
+          Promise.reject({ kind: 'validation', message: 'taken', code: 'DuplicatePageTitle' }),
+      })
+      const user = userEvent.setup()
+      await user.type(await openRename(user), 'Home{Enter}')
+      await waitFor(() =>
+        expect(messagesOf(toast.error)).toEqual([
+          'A page with this title already exists in this space',
+        ]),
+      )
+      expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Plans')
+    })
+
+    it('writes nothing when the title stays as it was', async () => {
+      const user = userEvent.setup()
+      await user.type(await openRename(user), 'Work/Plans{Enter}')
+      await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument())
+      expect(callsOf('edit_block')).toEqual([])
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  it('starts the rename of a page without a title empty, and calls it Untitled elsewhere', async () => {
+    const user = userEvent.setup()
+    renderMenu({ title: '' })
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(actions.onDeleteRequest.mock.calls).toEqual([[{ id: 'P1', name: 'Untitled' }]])
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByRole('textbox', { name: 'Page title' })).toHaveValue('')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Move to space…' }))
+    expect(await screen.findByRole('dialog', { name: 'Move “Untitled” to' })).toBeInTheDocument()
+  })
+
+  describe('Move to space…', () => {
+    const openMove = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderMenu()
+      await user.click(screen.getByRole('button', { name: 'Move to space…' }))
+      return await screen.findByRole('dialog', { name: 'Move “Work/Plans” to' })
+    }
+
+    it('lists the other spaces and moves the page to the one picked', async () => {
+      stubInvoke(mockedInvoke, { preview_space_move: () => [], move_blocks_to_space: () => 1 })
+      const markMovedOut = vi.spyOn(useResolveStore.getState(), 'markMovedOut')
+      const user = userEvent.setup()
+      const dialog = await openMove(user)
+      expect(within(dialog).queryByRole('button', { name: 'Personal' })).not.toBeInTheDocument()
+      expect(await axe(dialog)).toHaveNoViolations()
+      await user.click(within(dialog).getByRole('button', { name: 'Garden' }))
+
+      await waitFor(() => expect(messagesOf(toast.success)).toEqual(['Page moved to Garden']))
+      expect(callsOf('move_blocks_to_space')).toEqual([
+        { blockIds: ['P1'], spaceId: 'S2', acknowledgedLoss: null },
+      ])
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(useTabsStore.getState().tabs.flatMap((tab) => tab.pageStack)).toEqual([])
+      // The space the page left offers it as a link no more.
+      expect(markMovedOut.mock.calls).toEqual([['S1', ['P1']]])
+    })
+
+    it('says so when the page did not move', async () => {
+      stubInvoke(mockedInvoke, {
+        preview_space_move: () => Promise.reject({ kind: 'database', message: 'locked' }),
+      })
+      const user = userEvent.setup()
+      await user.click(within(await openMove(user)).getByRole('button', { name: 'Garden' }))
+      await waitFor(() => expect(messagesOf(toast.error)).toEqual([t('space.moveFailed')]))
+      expect(callsOf('move_blocks_to_space')).toEqual([])
+      expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Plans')
+    })
+  })
+})
