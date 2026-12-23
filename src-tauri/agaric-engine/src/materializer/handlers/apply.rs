@@ -157,100 +157,6 @@ pub(super) async fn apply_op_with_mode(
     Ok(())
 }
 
-/// Fan out `RestoreBlock` for the full cohort the SQL cascade
-/// restored (seed + every descendant). The engine's
-/// `apply_restore_block` is per-block-id only, so without this fanout
-/// a SQL restore of a 10-descendant subtree would leave 9 blocks
-/// marked `deleted_at != Null` in the Loro doc. The materializer owns
-/// the fan-out so the engine API stays per-block-id and SQL remains
-/// the source of truth for the descendant cohort.
-///
-/// ## Why the cohort INCLUDES the seed
-///
-/// The op's own engine apply (`apply_restore_block_via_loro`) already
-/// targets the seed block, so the seed is applied twice (once there,
-/// once via this helper).  Engine `apply_restore_block` is idempotent
-/// (no-op on an already-restored block).  Including the seed here makes
-/// this helper the canonical cohort-restore function regardless of
-/// whether the in-tx apply reached the engine for any specific op
-/// record (it falls back to SQL-only on unresolved space / uninit Loro
-/// state).  Net cost: one extra idempotent engine call per
-/// RestoreBlock.
-///
-/// ## Implementation note
-///
-/// We call `engine_apply` directly with a synthesised
-/// [`agaric_store::op::OpPayload::RestoreBlock`] — synthetic per-descendant records have
-/// no stored payload to JSON-parse, so going direct keeps the per-call
-/// cost bounded by the per-space engine lock + the engine's per-block-id
-/// mutation (single-digit microseconds).
-///
-/// Errors inside `engine_apply` are absorbed (warn + skip) so this
-/// helper has nothing to propagate.  Every per-block call reuses the
-/// root op's metadata (`device_id`, `seq`, `space_id`) so log lines
-/// stay anchored to the user-visible op.
-pub async fn dispatch_restore_descendants(
-    conn: &mut sqlx::SqliteConnection,
-    root_record: &OpRecord,
-    cohort: &[String],
-    state: &crate::loro::shared::LoroState,
-) {
-    // Thin wrapper over the shared restore fan-out; the downward cohort
-    // and upward ancestor variants differ only in the op-id infix + log wording
-    // carried by `FanoutKind`.
-    fan_out_restore(
-        conn,
-        root_record,
-        cohort,
-        FanoutKind::Descendants,
-        None,
-        state,
-    )
-    .await;
-}
-
-/// Symmetric UPWARD companion to [`dispatch_restore_descendants`].
-///
-/// A `RestoreBlock` SQL apply un-deletes not only the seed + descendant
-/// cohort but ALSO the contiguous soft-deleted ANCESTOR chain above the
-/// block. The op's own engine apply
-/// (`apply_restore_block_via_loro`) touches only the SEED, so without this
-/// fan-out the ancestors are alive in SQL but still tombstoned in the
-/// per-space CRDT. `reproject_block_deleted_at` then reads the engine
-/// (still "deleted") and RE-DELETES the ancestor in SQL — a
-/// self-perpetuating divergence that re-deletes the ancestor on every
-/// reproject. This helper drives `RestoreBlock` onto the engine for every
-/// id in the chain, mirroring the descendant fan-out exactly.
-///
-/// Space is resolved once from the root block (every ancestor is in the
-/// same space — they share the seed's per-space tree, and all are alive
-/// again once the restore's UPDATE has run, so `resolve_block_space`
-/// succeeds). The synthesised
-/// `deleted_at_ref` is irrelevant to the engine's `apply_restore_block`
-/// (per-block-id; clears the deleted marker regardless of the SQL
-/// timestamp), so we reuse the root's. Errors are absorbed inside
-/// `engine_apply`. The fanout-dropped metric is bumped on the same
-/// unresolved-space / parse-failure paths as the descendant helper.
-pub async fn dispatch_restore_ancestors(
-    conn: &mut sqlx::SqliteConnection,
-    root_record: &OpRecord,
-    ancestors: &[String],
-    state: &crate::loro::shared::LoroState,
-) {
-    // Thin wrapper over the shared restore fan-out (see
-    // [`dispatch_restore_descendants`]); only the op-id infix (`#ancestor/`)
-    // and log wording differ, both carried by `FanoutKind::Ancestors`.
-    fan_out_restore(
-        conn,
-        root_record,
-        ancestors,
-        FanoutKind::Ancestors,
-        None,
-        state,
-    )
-    .await;
-}
-
 /// The engine half of the cascade an applied op ran in SQL: a restore's
 /// cohort and its ancestor chain, a delete's cohort, and the cohort a
 /// `MoveBlock`'s tail un-swept.
@@ -267,7 +173,20 @@ pub(crate) async fn dispatch_cohorts(
     effects: &ApplyEffects,
     state: &crate::loro::shared::LoroState,
 ) {
-    dispatch_restore_effects(conn, record, effects, state).await;
+    let restored: Vec<&str> = effects
+        .restored_cohort
+        .iter()
+        .chain(&effects.restored_ancestors)
+        .map(String::as_str)
+        .collect();
+    dispatch_restored(
+        conn,
+        record,
+        &restored,
+        effects.restore_space_id.as_ref(),
+        state,
+    )
+    .await;
     dispatch_delete_descendants(
         record,
         &effects.deleted_cohort,
@@ -280,36 +199,6 @@ pub(crate) async fn dispatch_cohorts(
         effects.unswept_space_id.as_ref(),
         state,
     );
-}
-
-/// Both restore fan-outs for one applied op, descendants then ancestors, into
-/// the space boot replay pinned for them (`ApplyEffects::restore_space_id`,
-/// or else the one the seed resolves to.
-async fn dispatch_restore_effects(
-    conn: &mut sqlx::SqliteConnection,
-    root_record: &OpRecord,
-    effects: &ApplyEffects,
-    state: &crate::loro::shared::LoroState,
-) {
-    let space_id = effects.restore_space_id.as_ref();
-    fan_out_restore(
-        conn,
-        root_record,
-        &effects.restored_cohort,
-        FanoutKind::Descendants,
-        space_id,
-        state,
-    )
-    .await;
-    fan_out_restore(
-        conn,
-        root_record,
-        &effects.restored_ancestors,
-        FanoutKind::Ancestors,
-        space_id,
-        state,
-    )
-    .await;
 }
 
 /// Persist the link and search repair a restore owes every block it
@@ -571,77 +460,31 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
     }
 }
 
-/// Which restore fan-out is being driven onto the per-space engine.
+/// Un-delete in the engine every block a restore un-deleted in SQL: the seed
+/// and its descendants, and the contiguous tombstoned ancestor chain above it.
 ///
-/// [`dispatch_restore_descendants`] (downward cohort) and
-/// [`dispatch_restore_ancestors`] (upward chain) were
-/// byte-for-byte identical apart from the op-id infix and the log/metric
-/// wording; this enum selects those so both share one body
-/// ([`fan_out_restore`]).
+/// The engine's `apply_restore_block` is per block, and the op's own engine
+/// apply (`apply_restore_block_via_loro`) reaches the seed at most. A block
+/// left out is live in SQL and tombstoned in the engine, and the next
+/// `reproject_block_deleted_at_from_engine` deletes it in SQL again. The seed
+/// is in `restored` because the op's apply can fall back to SQL alone, and the
+/// engine's restore of a live block is a no-op.
 ///
-/// The `DeleteBlock` cascade ([`dispatch_delete_descendants`]) is deliberately
-/// NOT modelled here: it carries a different payload type
-/// (`OpPayload::DeleteBlock`, no `deleted_at_ref`) and resolves its space from a
-/// caller-supplied `SpaceId` param rather than from SQL, so folding it into
-/// this restore-shaped body would contort it rather than simplify it.
-#[derive(Clone, Copy)]
-enum FanoutKind {
-    /// Downward descendant-cohort restore — op-id infix `#cohort/`.
-    Descendants,
-    /// Upward ancestor-chain restore (SQL restore and its engine
-    /// fan-out) — op-id infix `#ancestor/`.
-    Ancestors,
-}
-
-impl FanoutKind {
-    /// The op-id infix segment (`cohort` → `#cohort/`, `ancestor` →
-    /// `#ancestor/`) that lets triage tell the two synthetic fan-out families
-    /// apart in the op log.
-    fn op_id_infix(self) -> &'static str {
-        match self {
-            FanoutKind::Descendants => "cohort",
-            FanoutKind::Ancestors => "ancestor",
-        }
-    }
-
-    /// Log-line prefix — `restore-cascade fanout` / `restore-ancestor fanout`.
-    fn log_prefix(self) -> &'static str {
-        match self {
-            FanoutKind::Descendants => "restore-cascade fanout",
-            FanoutKind::Ancestors => "restore-ancestor fanout",
-        }
-    }
-
-    /// Noun used in the parse-failure skip line (`skipping <noun>`).
-    fn fanout_noun(self) -> &'static str {
-        match self {
-            FanoutKind::Descendants => "descendant fan-out",
-            FanoutKind::Ancestors => "ancestor fan-out",
-        }
-    }
-}
-
-/// Shared body for the two symmetric restore fan-outs. Drives
-/// `RestoreBlock` onto the per-space engine for every id in `ids`, reusing the
-/// root op's metadata; `kind` selects the op-id infix + log wording. The
-/// space is `space_id` when the caller pinned one, else the root's.
-///
-/// The fanout-dropped metric is bumped (with the same warn/trace lines
-/// as before) on exactly the three skip paths: unparseable root payload,
-/// unresolved root space, or a `resolve_block_space` error. Errors inside
-/// `engine_apply` are absorbed there, so this helper has nothing to propagate.
-async fn fan_out_restore(
+/// The space is `space_id` when boot replay pinned one, else the seed's. The
+/// fan-out-dropped metric counts each restore that reached no engine: an
+/// unparseable payload, no space for the seed, or a failed lookup. Errors
+/// inside `engine_apply` are absorbed there.
+pub async fn dispatch_restored(
     conn: &mut sqlx::SqliteConnection,
     root_record: &OpRecord,
-    ids: &[String],
-    kind: FanoutKind,
+    restored: &[&str],
     space_id: Option<&agaric_store::space::SpaceId>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{OpPayload, RestoreBlockPayload};
 
-    if ids.is_empty() {
+    if restored.is_empty() {
         return;
     }
 
@@ -657,34 +500,27 @@ async fn fan_out_restore(
             tracing::warn!(
                 seq = root_record.seq,
                 error = %e,
-                "{}: failed to parse root RestoreBlockPayload; skipping {}",
-                kind.log_prefix(),
-                kind.fanout_noun(),
+                "restore fanout: failed to parse root RestoreBlockPayload; skipping",
             );
             return;
         }
     };
 
-    let Some(space_id) = restore_fan_out_space(conn, &root_payload, space_id, kind).await else {
+    let Some(space_id) = restore_fan_out_space(conn, &root_payload, space_id).await else {
         return;
     };
 
-    for id in ids {
-        // Build the typed payload directly (no JSON round-trip). The engine's
-        // `apply_restore_block` is per-block-id; `deleted_at_ref` is unused by
-        // it (it only clears the deleted marker), so reusing the root's is safe
-        // for both the descendant cohort and the ancestor chain.
+    for id in restored {
+        // The engine's `apply_restore_block` only clears the deleted marker, so
+        // the root's `deleted_at_ref` serves every block.
         let payload = OpPayload::RestoreBlock(RestoreBlockPayload {
             block_id: BlockId::from_trusted(id),
             deleted_at_ref: root_payload.deleted_at_ref,
         });
 
         let op_id = format!(
-            "{}/{}#{}/{}",
-            root_record.device_id,
-            root_record.seq,
-            kind.op_id_infix(),
-            id,
+            "{}/{}#cohort/{}",
+            root_record.device_id, root_record.seq, id,
         );
         crate::merge::engine_apply(
             &op_id,
@@ -707,7 +543,6 @@ async fn restore_fan_out_space(
     conn: &mut sqlx::SqliteConnection,
     root_payload: &agaric_store::op::RestoreBlockPayload,
     space_id: Option<&agaric_store::space::SpaceId>,
-    kind: FanoutKind,
 ) -> Option<agaric_store::space::SpaceId> {
     let root_block = agaric_core::ulid::BlockId::from_trusted(root_payload.block_id.as_str());
     let resolved = match space_id {
@@ -723,8 +558,7 @@ async fn restore_fan_out_space(
             super::descendant_fanout_dropped::record();
             tracing::trace!(
                 block_id = root_payload.block_id.as_str(),
-                "{}: no space for root block; skipping",
-                kind.log_prefix(),
+                "restore fanout: no space for root block; skipping",
             );
             None
         }
@@ -734,8 +568,7 @@ async fn restore_fan_out_space(
             super::descendant_fanout_dropped::record();
             tracing::warn!(
                 error = %e,
-                "{}: resolve_block_space failed; skipping",
-                kind.log_prefix(),
+                "restore fanout: resolve_block_space failed; skipping",
             );
             None
         }
@@ -866,7 +699,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
     );
 }
 
-/// Symmetric companion to [`dispatch_restore_descendants`] for the
+/// Symmetric companion to [`dispatch_restored`] for the
 /// `DeleteBlock` cascade.
 ///
 /// The SQL `apply_delete_block_tx` walks `descendants_cte_active!()`
@@ -879,7 +712,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 ///
 /// ## Why the cohort INCLUDES the seed
 ///
-/// Same idempotent-seed rationale as `dispatch_restore_descendants`:
+/// Same idempotent-seed rationale as `dispatch_restored`:
 /// the op's own engine apply (`apply_delete_block_via_loro`) already
 /// targets the seed, so including the seed here yields one extra
 /// idempotent engine call per `DeleteBlock` (engine
@@ -1140,7 +973,7 @@ pub(crate) fn dispatch_unswept_cohort(
                 block_id: BlockId::from_trusted(&block.block_id),
                 // Per-block-id on the engine; `apply_restore_block` clears the
                 // marker regardless of the SQL timestamp, exactly as
-                // `fan_out_restore` documents for its own synthesised value.
+                // `dispatch_restored` documents for its own synthesised value.
                 deleted_at_ref: root_record.created_at,
             }),
             // The sweep re-stamped it at the new ancestor's cohort.

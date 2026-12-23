@@ -878,7 +878,7 @@ pub async fn project_purge_blocks_to_sql(
 /// soft-deletes every active descendant. The engine's
 /// `apply_delete_block` is per-block-id only, so the engine-side
 /// fan-out for descendants is handled by `dispatch_delete_descendants`
-/// (`dispatch_restore_descendants` is the symmetric helper for
+/// (`dispatch_restored` is the symmetric helper for
 /// restore); SQL state for the cohort is correct as soon as this
 /// projection runs.
 ///
@@ -981,7 +981,7 @@ pub async fn project_move_block_to_sql(
 /// **Engine fan-out trade-off.** The engine's `apply_restore_block` is
 /// per-block-id only, so only the SEED block is applied to the engine
 /// here. The descendant cohort's engine state is reconciled by the
-/// `dispatch_restore_descendants` fanout (SQL state for
+/// `dispatch_restored` fanout (SQL state for
 /// the full cohort is correct as soon as this projection runs; engine
 /// state for descendants follows).
 ///
@@ -1007,7 +1007,7 @@ async fn restore_cohort_to_sql(
 ) -> Result<(Vec<String>, Vec<String>), AppError> {
     // The engine fan-out does not read the cleared ids: a `RestoreBlock`'s
     // cohort is captured PRE-UPDATE by `collect_restore_cohort` and fanned out
-    // by `dispatch_restore_descendants`. The page rows below do.
+    // by `dispatch_restored`. The page rows below do.
     let cleared = clear_cohort_deleted_at_downward(&mut *conn, block_id, deleted_at_ref).await?;
 
     // Also restore UPWARD, mirroring `restore_block_inner`. The cohort
@@ -4869,7 +4869,9 @@ mod tests {
         assert_eq!(moves(Some("datetime"), Some("datetime")), (false, false));
         assert_eq!(moves(Some("text"), Some("url")), (false, false));
         assert_eq!(moves(None, Some("select")), (false, false));
-        assert_eq!(moves(Some("text"), Some("date")), (true, true));
+        for typed in ["number", "boolean", "ref", "date"] {
+            assert_eq!(moves(Some("text"), Some(typed)), (true, true), "{typed}");
+        }
         assert_eq!(str_column_for(Some("datetime")), "value_date");
     }
 
@@ -5901,11 +5903,16 @@ mod tests {
 
         let bid = BlockId::from_trusted(BLOCK_A);
         let mut conn = pool.acquire().await.expect("acquire");
-        reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
+        let reprojected = reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
             .await
             .expect("reproject none");
         drop(conn);
 
+        assert_eq!(
+            reprojected.restored,
+            [BLOCK_A],
+            "the import re-indexes what came back"
+        );
         let deleted_at: Option<Option<i64>> =
             sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
                 .bind(BLOCK_A)
@@ -6150,6 +6157,43 @@ mod tests {
             ranks(&mut conn, &order).await,
             [Some(2), Some(3), Some(4), Some(5)]
         );
+
+        let written = reproject_dense_tail(&mut conn, &order[3..], 3, 3)
+            .await
+            .expect("tail");
+        assert!(
+            !written,
+            "a window without that sibling cannot show its rank"
+        );
+    }
+
+    /// A block put first has no sibling before it to check.
+    #[tokio::test]
+    async fn reproject_dense_tail_writes_the_whole_group_for_a_new_first_child() {
+        let (pool, _dir) = fresh_pool().await;
+        let mut conn = pool.acquire().await.expect("acquire");
+        let ids = five_ranked_children(&mut conn).await;
+        let order = [&ids[4], &ids[0], &ids[1], &ids[2], &ids[3]].map(String::clone);
+
+        let written = reproject_dense_tail(&mut conn, &order, 0, 0)
+            .await
+            .expect("tail");
+
+        assert!(written);
+        assert_dense_positions(&mut conn, &order)
+            .await
+            .expect("every rank is the engine's");
+    }
+
+    /// The oracle the test above and every tail write under test rely on.
+    #[tokio::test]
+    #[should_panic(expected = "left 2 sibling(s) off the rank")]
+    async fn assert_dense_positions_reports_a_stale_rank() {
+        let (pool, _dir) = fresh_pool().await;
+        let mut conn = pool.acquire().await.expect("acquire");
+        let mut order = five_ranked_children(&mut conn).await;
+        order.swap(1, 2);
+        let _ = assert_dense_positions(&mut conn, &order).await;
     }
 
     /// Under the inbound tx's `defer_foreign_keys = ON`, a block may be

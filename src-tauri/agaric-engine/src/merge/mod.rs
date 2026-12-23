@@ -11,7 +11,7 @@
 //! new-scheme `index`/`new_index` routing and converged engine sibling
 //! order toward ULID order). `engine_apply` remains the shared
 //! dispatcher for the Restore/Delete/Purge descendant-cohort fanout
-//! (`dispatch_restore_descendants` / `dispatch_delete_descendants` in
+//! (`dispatch_restored` / `dispatch_delete_descendants` in
 //! `materializer::handlers`), which runs in the op's transaction too
 //! and synthesises per-descendant payloads the engine applies
 //! one block id at a time.

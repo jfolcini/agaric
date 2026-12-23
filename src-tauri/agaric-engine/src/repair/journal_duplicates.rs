@@ -256,6 +256,11 @@ mod tests {
         (page, children)
     }
 
+    async fn pending(pool: &SqlitePool) -> bool {
+        let mut conn = pool.acquire().await.unwrap();
+        journal_duplicates_pending(&mut conn).await.unwrap()
+    }
+
     /// `(op_type, seq)` for every op, in seq order.
     async fn op_sequence(pool: &SqlitePool) -> Vec<(String, i64)> {
         sqlx::query_as::<_, (String, i64)>("SELECT op_type, seq FROM op_log ORDER BY seq")
@@ -277,7 +282,9 @@ mod tests {
         let (dup_b, b_kids) =
             page_with_children(&pool, "2026-05-05", SPACE_WORK_ULID, "b", 1).await;
 
+        assert!(pending(&pool).await, "a sync session runs the repair");
         let report = run(&pool, &state).await;
+        assert!(!pending(&pool).await, "and the next one does not");
 
         assert_eq!(report.dates_merged, 1);
         assert_eq!(report.pages_merged, 2);
@@ -484,5 +491,36 @@ mod tests {
             "a re-run emits nothing"
         );
         assert_eq!(children_in_order(&pool, &keeper).await.len(), 3);
+    }
+
+    /// A child moved to a place no page owns would be live and shown nowhere,
+    /// so the repair's transaction fails instead.
+    #[tokio::test]
+    async fn a_child_that_lands_outside_every_page_fails_the_repair() {
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        let (_, children) = page_with_children(&pool, "2026-05-07", SPACE_WORK_ULID, "c", 1).await;
+        let pageless = next_id();
+        insert(
+            &pool,
+            Row {
+                id: &pageless,
+                block_type: "content",
+                content: "no page",
+                parent_id: None,
+                page_id: None,
+                space_id: Some(SPACE_WORK_ULID),
+                position: 9,
+            },
+        )
+        .await;
+
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        let moved = append_under(&mut tx, &state, DEV, &children[0], &pageless).await;
+
+        assert!(
+            matches!(moved, Err(AppError::InvalidOperation(_))),
+            "{moved:?}"
+        );
     }
 }

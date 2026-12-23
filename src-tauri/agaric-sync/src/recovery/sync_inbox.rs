@@ -122,20 +122,13 @@ pub async fn replay_sync_inbox(
         replay_space_batches(pool, registry, device_id, groups, &mut tally).await;
     }
 
-    let InboxReplayTally {
-        replayed,
-        quarantined,
-        errors,
-        changed_all,
-    } = tally;
-
     // Fire the inbound cache/FTS fan-out ONCE for everything the walk
     // imported — the exact rebuild set the live path enqueues after each
     // import (`enqueue_inbound_sync_rebuilds` short-circuits when nothing
     // changed). Non-fatal: the projections committed in-tx above,
     // so an enqueue failure (queue closed at shutdown) must not fail boot —
     // log and continue, mirroring the live orchestrator's convention.
-    let changed: Vec<agaric_core::ulid::BlockId> = changed_all.into_iter().collect();
+    let changed: Vec<agaric_core::ulid::BlockId> = tally.changed_all.into_iter().collect();
     if let Err(e) = materializer
         .enqueue_inbound_sync_rebuilds(&changed, &[])
         .await
@@ -149,16 +142,7 @@ pub async fn replay_sync_inbox(
         );
     }
 
-    if replayed > 0 || quarantined > 0 || !errors.is_empty() {
-        tracing::info!(
-            replayed,
-            quarantined,
-            errors = errors.len(),
-            "#535: replayed leftover Loro-sync inbox slots at boot"
-        );
-    }
-
-    Ok(replayed)
+    Ok(tally.replayed)
 }
 
 /// What one boot's sync-inbox walk accumulated across every space batch.
@@ -166,9 +150,6 @@ pub async fn replay_sync_inbox(
 struct InboxReplayTally {
     /// Slots whose projection committed (and which are therefore cleared).
     replayed: u64,
-    /// Slots moved to durable quarantine during this walk.
-    quarantined: u64,
-    errors: Vec<String>,
     /// The per-row changed block ids, so the inbound cache/FTS
     /// fan-out fires exactly once after the walk (a set: the same block can
     /// recur across slots; the fan-out is per-id).
@@ -270,13 +251,14 @@ async fn replay_space_batches(
         {
             Ok(outcome) => {
                 tally.replayed += outcome.replayed;
-                // Slots this batch moved to `loro_sync_quarantine`.
-                // Counted separately from `replayed` (nothing was projected)
-                // and from `errors` (they are no longer retried). The boot
-                // report gets the authoritative figure from the quarantine
-                // census in `boot.rs`; this is the per-space log line.
-                tally.quarantined += outcome.quarantined;
                 tally.changed_all.extend(outcome.changed);
+                tracing::info!(
+                    space_id = %space_id,
+                    replayed = outcome.replayed,
+                    quarantined = outcome.quarantined,
+                    errors = outcome.errors.len(),
+                    "#535: replayed leftover Loro-sync inbox slots at boot"
+                );
                 for err in &outcome.errors {
                     tracing::error!(
                         space_id = %space_id,
@@ -284,7 +266,6 @@ async fn replay_space_batches(
                         "sync-inbox replay failed for a slot — leaving it for a later boot"
                     );
                 }
-                tally.errors.extend(outcome.errors);
             }
             Err(e) => {
                 // Infra-level failure (e.g. the pool went away) — the
@@ -298,9 +279,6 @@ async fn replay_space_batches(
                     "sync-inbox batch replay failed — leaving the batch's slots \
                      for a later boot"
                 );
-                tally
-                    .errors
-                    .push(format!("space {space_id} ({slot_count} slots): {e}"));
             }
         }
     }

@@ -641,6 +641,56 @@ mod tests {
         assert!(deleted_at(&pool, &dup).await.is_some());
     }
 
+    /// A sync that brought another device's page for a day this one has merges
+    /// the two and says so, which is what makes the views reload. The next
+    /// sync finds nothing to do.
+    #[tokio::test]
+    async fn a_day_merged_after_a_sync_reports_a_change_once() {
+        let (pool, _tmp) = test_pool().await;
+        bootstrap_spaces_for_test(&pool, DEV).await.unwrap();
+        let (_, dup, _) = insert_duplicate_date(&pool, "2026-05-05").await;
+        let mat = Materializer::new(pool.clone());
+
+        let first = repair_after_sync(&pool, &pool, DEV, &mat).await;
+        assert!(first.changed);
+        assert!(deleted_at(&pool, &dup).await.is_some());
+
+        let second = repair_after_sync(&pool, &pool, DEV, &mat).await;
+        assert!(!second.changed);
+        mat.shutdown();
+    }
+
+    /// The op that brings an old alias into the op log is the page's newest, and
+    /// the page list sorts and labels it by that.
+    #[tokio::test]
+    async fn a_backfilled_alias_raises_its_pages_last_edited_time() {
+        let (pool, _tmp) = test_pool().await;
+        bootstrap_spaces_for_test(&pool, DEV).await.unwrap();
+        let page = insert_page(&pool, "Photos").await;
+        for sql in [
+            "INSERT INTO page_aliases (page_id, alias) VALUES (?, 'Pictures')",
+            "INSERT OR REPLACE INTO pages_cache \
+                 (page_id, title, title_sort_key, last_edited_ms, updated_at) \
+             VALUES (?, 'Photos', 'photos', 1, 1)",
+        ] {
+            sqlx::query(sql).bind(&page).execute(&pool).await.unwrap();
+        }
+        let mat = Materializer::new(pool.clone());
+
+        run(&pool, DEV, &mat, Repair::PageAliases).await.unwrap();
+
+        let (edited, op): (i64, i64) = sqlx::query_as(
+            "SELECT (SELECT last_edited_ms FROM pages_cache WHERE page_id = ?), \
+                    (SELECT created_at FROM op_log WHERE op_type = 'add_page_alias')",
+        )
+        .bind(&page)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(edited, op);
+        mat.shutdown();
+    }
+
     /// Boot runs the attachment backfill: a row written before
     /// attachments were in the engine has its entry in the block's doc after.
     /// It runs after the hydration, which leaves a space with no engine
