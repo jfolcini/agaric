@@ -45,6 +45,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertDialogAction, AlertDialogBody, AlertDialogCancel } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { cn } from '@/lib/utils'
 
 type ConfirmHandler = () => Promise<void> | void
 
@@ -320,7 +321,8 @@ export function ConfirmDialog({
         }}
       >
         <Header>
-          <Title className="leading-tight">{title}</Title>
+          {/* A sheet has a close button in the corner a long question would run into. */}
+          <Title className={cn('leading-tight', parts.isMobile && 'pr-6')}>{title}</Title>
           {/* Description renders inline as a sibling so we keep markup parity
               between AlertDialogDescription (semantic alert text) and Sheet,
               where Radix Dialog's Description serves the same a11y role. */}
