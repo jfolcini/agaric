@@ -8576,3 +8576,64 @@ async fn a_pull_that_owes_no_tag_refresh_leaves_an_owed_one_owed() {
     );
     assert_eq!(tag_rebuilds_owed(&pool).await, 1);
 }
+
+/// A vault the previous release wrote: each device's saved snapshot carries
+/// the engine format before this one. Two devices on this build open it and
+/// sync.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_devices_open_and_sync_a_vault_of_the_previous_engine_format() {
+    use agaric_engine::loro::engine::ENGINE_FORMAT_VERSION;
+    let current = i64::from(ENGINE_FORMAT_VERSION);
+    let space = SpaceId::from_trusted(SPACE_A);
+    let mut devices = Vec::new();
+    for (device, own_block) in [("device-A", BLOCK_A), ("device-B", BLOCK_B)] {
+        let (pool, dir) = fresh_pool().await;
+        let mut engine = LoroEngine::with_peer_id(device).expect("engine");
+        engine
+            .apply_create_block(own_block, "content", device, None, 0)
+            .expect("create");
+        sqlx::query(
+            "INSERT INTO loro_doc_state \
+             (space_id, snapshot, updated_at, op_count, applied_through_seq) \
+             VALUES (?, ?, 0, 0, 0)",
+        )
+        .bind(SPACE_A)
+        .bind(
+            engine
+                .export_snapshot_as_format(current - 1)
+                .expect("export"),
+        )
+        .execute(&pool)
+        .await
+        .expect("seed the snapshot");
+        let registry = LoroEngineRegistry::new();
+        agaric_engine::loro::snapshot::rehydrate_registry(&pool, &registry, device)
+            .await
+            .expect("this build opens a vault of the previous format");
+        devices.push((pool, registry, device, dir));
+    }
+
+    for (from, to) in [(0, 1), (1, 0)] {
+        let vv = devices[to].1.loro_vv(&space);
+        let (pool, registry, device, _) = &devices[from];
+        let msg = prepare_outgoing_for_pool(pool, registry, &space, device, vv.as_deref())
+            .await
+            .expect("prepare")
+            .expect("a consistent space exports");
+        let (pool, registry, device, _) = &devices[to];
+        apply_remote(pool, registry, device, msg)
+            .await
+            .expect("apply");
+    }
+
+    for (_, registry, device, _) in &devices {
+        for (id, text) in [(BLOCK_A, "device-A"), (BLOCK_B, "device-B")] {
+            let held = registry
+                .with_engine(&space, device, |engine| engine.read_block(id))
+                .expect("engine")
+                .expect("read")
+                .map(|block| block.content);
+            assert_eq!(held.as_deref(), Some(text), "{device} holds {id}");
+        }
+    }
+}
