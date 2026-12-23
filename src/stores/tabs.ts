@@ -298,6 +298,12 @@ function enterTab(tabs: Tab[], index: number): Tab[] {
   return tab?.blockId === undefined ? tabs : tabs.with(index, { ...tab, blockId: undefined })
 }
 
+/** Counts the page `tab` shows as opened: one opened in the background is first seen here. */
+function recordTabShown(tab: Tab | undefined): void {
+  const page = tab?.pageStack.at(-1)
+  if (page) recordPageOpen(page.pageId, page.title)
+}
+
 /**
  * Coerce a persisted value into a valid `Tab`, or `null`: `localStorage` can
  * hold anything, and a bare cast lets a malformed blob crash the reducers.
@@ -510,6 +516,7 @@ export const useTabsStore = create<TabsStore>()(
           if (tabs.length > 1) {
             const newTabs = tabs.filter((_, i) => i !== activeTabIndex)
             const newIndex = Math.min(activeTabIndex, newTabs.length - 1)
+            recordTabShown(newTabs[newIndex])
             set(spliceTabs(state, enterTab(newTabs, newIndex), newIndex))
           } else {
             // Last tab: leave for the stack's origin, consuming it, so
@@ -591,6 +598,13 @@ export const useTabsStore = create<TabsStore>()(
         if (!changed) return
         if (kept.length > 0) {
           const index = clampIndex(keptActiveIndex, kept.length)
+          const shown = kept[index]
+          if (
+            shown?.id !== tabs[activeTabIndex]?.id &&
+            useNavigationStore.getState().currentView === 'page-editor'
+          ) {
+            recordTabShown(shown)
+          }
           set(spliceTabs(state, enterTab(kept, index), index))
           return
         }
@@ -662,6 +676,9 @@ export const useTabsStore = create<TabsStore>()(
           newIndex = activeTabIndex - 1
         } else if (tabIndex === activeTabIndex) {
           newIndex = Math.min(activeTabIndex, newTabs.length - 1)
+          if (useNavigationStore.getState().currentView === 'page-editor') {
+            recordTabShown(newTabs[newIndex])
+          }
         } else {
           newIndex = activeTabIndex
         }
@@ -684,6 +701,7 @@ export const useTabsStore = create<TabsStore>()(
           id: String(nextTabId++),
           enteredFrom: nextEnteredFrom(closed.tab),
         }
+        recordTabShown(tab)
         set({
           ...spliceTabs(state, enterTab(kept.toSpliced(index, 0, tab), index), index),
           closedTabs: state.closedTabs.toSpliced(at, 1),
@@ -700,6 +718,7 @@ export const useTabsStore = create<TabsStore>()(
         const inEditor = useNavigationStore.getState().currentView === 'page-editor'
         const sameTab = tabIndex === activeTabIndex
         if (sameTab && inEditor) return
+        recordTabShown(target)
         // A switch from a non-editor view enters the stack from that route, its
         // new origin; read before `setNavigationView` overwrites
         // `currentView`. From inside the editor the origin stays as it was.

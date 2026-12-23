@@ -101,6 +101,8 @@ BootGate
 `ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
 `HeaderBarSlot` is the same for a phone's top bar: `HeaderBar` portals a Settings section's, a page's or a day's controls into it, so their state stays with the view.
 
+`QuickAccessBar` slides under the header bar as the reader scrolls down, and takes the outlet with it. The scroller always begins a row's height higher, behind them, with as much more room at its top, and its pane, which ends where they do, cuts it off, so the text and the scrollbar keep their place. `useScrollPast` says where the reader is (`data-recents`), and `src/index.css` does the rest. What sticks in the scroller stands clear of the row: a bar of the text at `--recents-foot`, where the row ends at that moment, a column beside the text at `--recents-h`, so that it keeps still. Both are 0 where there is no row.
+
 ## View transitions & scroll restoration
 
 Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor.

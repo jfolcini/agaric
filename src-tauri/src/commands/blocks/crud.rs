@@ -1740,12 +1740,15 @@ async fn restore_root_onto_engine(
     restore_cohort: &[String],
     restored_chain: &[String],
 ) {
-    let restored: Vec<&str> = restore_cohort
-        .iter()
-        .chain(restored_chain)
-        .map(String::as_str)
-        .collect();
-    crate::materializer::dispatch_restored(tx, op_record, &restored, None, state).await;
+    crate::materializer::dispatch_restored(
+        tx,
+        op_record,
+        restore_cohort,
+        restored_chain,
+        None,
+        state,
+    )
+    .await;
 }
 
 /// Restore a soft-deleted block and its descendants.

@@ -289,7 +289,7 @@ export const references: Record<string, string> = {
   'searchQuery.notBeforeFilter': 'NOT kann keinen Filter negieren; verwende seine not-Form',
   'searchQuery.emptyGroup': 'leere Klammern',
   'search.filterSyntaxIntro':
-    'Filtere mit tag:#name oder path:Journal/* oder verwende “Filter hinzufügen”.',
+    'Filtere mit tag:#name oder path:2026-01-* oder verwende “Filter hinzufügen”.',
   'search.filterHelpKey': 'Drücke ? für Hilfe.',
   'search.searchTags': 'Tags suchen...',
   'search.searchPages': 'Seiten suchen...',
@@ -431,6 +431,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'im Titel',
   'palette.linkModeBadge': 'Seite verlinken — Enter fügt ein',
   'palette.noPageMatch': 'Keine Seite namens “{{query}}”. Tippe weiter, um einzugrenzen.',
+  'palette.linkNotInserted':
+    'Der Link zu „{{title}}“ wurde nicht eingefügt: Der Block dafür ist nicht mehr da.',
   'palette.escalateLabel': 'In allen Seiten mit Schaltern suchen',
   'palette.groupMatchesLabel': 'Treffer in {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} weiterer auf dieser Seite',

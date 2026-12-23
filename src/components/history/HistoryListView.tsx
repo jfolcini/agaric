@@ -157,6 +157,7 @@ export function HistoryListView({
               const entry = entries[virtualRow.index]
               if (!entry) return null
               const key = entryKey(entry)
+              const deletedId = deletedBlockId(entry)
               return (
                 <HistoryListItem
                   key={virtualRow.key}
@@ -170,7 +171,7 @@ export function HistoryListView({
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
                   entry={entry}
-                  deletedName={deletedNames.get(deletedBlockId(entry) ?? '')}
+                  deletedName={deletedId === null ? undefined : deletedNames.get(deletedId)}
                   index={virtualRow.index}
                   isSelected={selectedIds.has(key)}
                   isFocused={focusedIndex === virtualRow.index}

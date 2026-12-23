@@ -370,7 +370,11 @@ export function PagePropertyTable({
               )}
 
               {!loading && (
-                <AddPropertyPopover definitions={availableDefs} onAdd={handleAddFromDef} />
+                <AddPropertyPopover
+                  definitions={availableDefs}
+                  heldKeys={properties.map((p) => p.key)}
+                  onAdd={handleAddFromDef}
+                />
               )}
             </div>
           </Body>

@@ -1,7 +1,7 @@
 /**
  * Every `SettingRow` a Settings section shows is in the search list, and the
  * list names no row that is gone. The sections are the real ones here, each with
- * all its rows: a desktop, with a sync address and the Markdown mirror off.
+ * all its rows: with a sync address and the Markdown mirror off.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -14,23 +14,45 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SettingsView } from '@/components/pages/SettingsView'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { settingRowLabel } from '@/hooks/useLandOnSetting'
+import type { MirrorStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { isMobilePlatform } from '@/lib/platform'
+import { queryClient } from '@/lib/query-client'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import type { SettingsTab } from '@/types/settings-tab'
 
-vi.mock('@tauri-apps/plugin-autostart', () => ({ isEnabled: async () => false }))
+vi.mock('@tauri-apps/plugin-autostart', () => ({
+  // A phone's build has no such plugin.
+  isEnabled: async () => {
+    if (isMobilePlatform()) throw new Error('plugin autostart not found')
+    return false
+  },
+}))
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMobilePlatform: vi.fn(() => false),
+}))
+
 beforeEach(() => {
   localStorage.clear()
+  queryClient.clear()
   vi.mocked(useIsTouch).mockReturnValue(false)
+  vi.mocked(isMobilePlatform).mockReturnValue(false)
   seedBlocks()
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands(
-      { get_local_sync_address: () => ({ address: '192.168.1.20:5000', loopback: false }) },
+      {
+        get_local_sync_address: () => ({ address: '192.168.1.20:5000', loopback: false }),
+        get_mirror_status: () => ({
+          ...(dispatch('get_mirror_status', {}) as MirrorStatus),
+          supported: !isMobilePlatform(),
+        }),
+      },
       { fallback: async (command, args) => dispatch(command, args) },
     ),
   )
@@ -38,19 +60,32 @@ beforeEach(() => {
 
 const TABS = Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]
 
-it.each(TABS)('the search list holds every row of %s, and no other', async (tab) => {
+it.each<[SettingsTab, string]>([
+  ...TABS.map((tab): [SettingsTab, string] => [tab, 'desktop']),
+  // The sections with a row that only a desktop has.
+  ['general', 'phone'],
+  ['appearance', 'phone'],
+  ['editor', 'phone'],
+  ['keyboard', 'phone'],
+  ['data', 'phone'],
+])('the search list holds every row of %s on a %s, and no other', async (tab, device) => {
+  vi.mocked(isMobilePlatform).mockReturnValue(device === 'phone')
   localStorage.setItem('agaric-settings-active-tab', tab)
   const { container } = render(<SettingsView />)
   await screen.findByTestId(`settings-panel-${tab}`)
-  await waitFor(() => {
+  const expectSameRows = () => {
     const shown = [...document.querySelectorAll('[data-slot="setting-row"]')].map(settingRowLabel)
     const listed = SETTINGS_INDEX.filter((entry) => entry.tab === tab)
       .filter((entry) => entry.labelKey !== SETTINGS_TAB_LABEL_KEYS[tab])
       .filter((entry) => entry.keyboardHints !== false)
+      .filter((entry) => device === 'desktop' || !entry.desktopOnly)
       .map((entry) => t(entry.labelKey))
     expect(new Set(shown)).toEqual(new Set(listed))
-  })
+  }
+  await waitFor(expectSameRows)
   expect(await axe(container)).toHaveNoViolations()
+  // Again, now that the rows that wait for an answer are in: *Keep running* is one.
+  expectSameRows()
 })
 
 it.each([

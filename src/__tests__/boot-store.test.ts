@@ -32,12 +32,7 @@ describe('useBootStore', () => {
     useSpaceStore.setState({ availableSpaces: [], lastRefreshOutcome: { kind: 'ok' } })
     __resetCalendarPageDatesForTests()
     _resetPrefetchPageSubtreeForTest()
-    // `boot()` DOES issue IPC: it awaits the space store's
-    // `refreshAvailableSpaces()`, which calls `list_spaces`. Until the
-    // strict fallback landed, that call fell through to a mock resolving
-    // `undefined`, which `unwrap` reports as success — the store logged
-    // "list_spaces returned a non-array response; treating as empty" and
-    // the assertions below passed against a shape production never sends.
+    // `boot()` awaits `refreshAvailableSpaces()`, which calls `list_spaces`.
     mockedInvoke.mockImplementation(mockInvokeCommands({ list_spaces: () => [] }))
   })
 

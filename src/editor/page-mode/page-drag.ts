@@ -27,7 +27,7 @@ import { carriedEnd, hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { blockIndex, depthOf, startOf } from '@/editor/page-mode/page-document'
 import { PageGrip } from '@/editor/page-mode/page-gutter'
 import { blockIdOf } from '@/editor/token-ids'
-import { MAX_SPEED, SCROLL_ZONE } from '@/hooks/useAutoScrollOnDrag'
+import { edgeSpeedY } from '@/hooks/useAutoScrollOnDrag'
 import { DROP_LINE_CLASS } from '@/lib/drop-line'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
@@ -259,15 +259,9 @@ class DragController {
     this.frame = requestAnimationFrame(this.scroll)
     const scroller = scrollParentY(this.view.dom)
     if (scroller === null) return
-    const { top, bottom } = scroller.getBoundingClientRect()
-    const { y } = this.pointer
-    let speed = 0
-    if (y - top >= 0 && y - top < SCROLL_ZONE) speed = -((SCROLL_ZONE - (y - top)) / SCROLL_ZONE)
-    else if (bottom - y >= 0 && bottom - y < SCROLL_ZONE) {
-      speed = (SCROLL_ZONE - (bottom - y)) / SCROLL_ZONE
-    }
+    const speed = edgeSpeedY(scroller, this.pointer.y)
     if (speed === 0) return
-    scroller.scrollTop += speed * MAX_SPEED
+    scroller.scrollTop += speed
     this.track()
   }
 

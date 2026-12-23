@@ -444,7 +444,7 @@ export function createReducers({
         )
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
-        adoptWrittenText(save, blockId, content, resp?.content)
+        adoptWrittenText(save, blockId, content, resp.content)
         const cleared = await leaveListIfTextDid(blockId, before.lastSaved, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
         // One undo entry per block's typing session. A `merge: false`

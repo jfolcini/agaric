@@ -284,7 +284,7 @@ export const references: Record<string, string> = {
     'las palabras entre paréntesis deben ser todas las palabras de la consulta',
   'searchQuery.notBeforeFilter': 'NOT no puede negar un filtro; usa su forma not-',
   'searchQuery.emptyGroup': 'paréntesis vacíos',
-  'search.filterSyntaxIntro': 'Filtra con tag:#name o path:Journal/*, o usa Añadir filtro.',
+  'search.filterSyntaxIntro': 'Filtra con tag:#name o path:2026-01-*, o usa Añadir filtro.',
   'search.filterHelpKey': 'Pulsa ? para ver la ayuda.',
   'search.searchTags': 'Buscar etiquetas...',
   'search.searchPages': 'Buscar páginas...',
@@ -426,6 +426,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'en el título',
   'palette.linkModeBadge': 'Enlazando a una página — Enter inserta',
   'palette.noPageMatch': 'Ninguna página se llama “{{query}}”. Escribe más para afinar.',
+  'palette.linkNotInserted':
+    'No se insertó el enlace a «{{title}}»: el bloque donde iba ya no está.',
   'palette.escalateLabel': 'Buscar en todas las páginas con opciones',
   'palette.groupMatchesLabel': 'Coincidencias en {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} más en esta página',
