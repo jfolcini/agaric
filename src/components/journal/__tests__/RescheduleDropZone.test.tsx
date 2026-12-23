@@ -1,14 +1,5 @@
 /**
- * Tests for RescheduleDropZone component.
- *
- * Validates:
- *  1. Renders children content
- *  2. Shows visual feedback (ring) on drag over with correct MIME type
- *  3. Calls setDueDate on drop with correct blockId and dateStr
- *  4. Shows success toast on successful drop
- *  5. Shows error toast when setDueDate fails
- *  6. Ignores drag events without the reschedule MIME type
- *  7. Has no a11y violations
+ * RescheduleDropZone: which drags it takes, and which date of the task a drop moves.
  */
 
 import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -26,45 +17,35 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// ── Mock tauri setDueDate ──────────────────────────────────────────────
-const mockSetDueDate = vi.hoisted(() => vi.fn())
+// The commands a drop calls, answering with the envelope `unwrap` reads.
+const mockSet = vi.hoisted(() => vi.fn())
 const mockGetBlock = vi.hoisted(() => vi.fn())
-const mockSetScheduledDate = vi.hoisted(() => vi.fn())
-// `useBlockReschedule` calls the generated bindings directly, so the
-// seam this suite stubs is `commands.*`, not the retired hand-written
-// wrapper. Spreading `actual.commands` keeps every other command real, and
-// the stubs resolve the `{ status, data }` envelope so the production
-// `unwrap` runs for real instead of being bypassed by a wrapper-level mock.
 vi.mock('@/lib/bindings', async () => {
   const actual = await vi.importActual<typeof import('@/lib/bindings')>('@/lib/bindings')
   return {
     ...actual,
     commands: {
       ...actual.commands,
-      setDueDate: (...args: unknown[]) => mockSetDueDate(...args),
+      setPropertyBatch: (...args: unknown[]) => mockSet(...args),
       getBlock: (...args: unknown[]) => mockGetBlock(...args),
-      setScheduledDate: (...args: unknown[]) => mockSetScheduledDate(...args),
     },
   }
 })
 
-vi.mock('@/lib/announcer', () => ({
-  announce: vi.fn(),
-}))
-
 import { RESCHEDULE_DRAG_TYPE, RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
-import { announce } from '@/lib/announcer'
 
-const mockedAnnounce = vi.mocked(announce)
+/** Every block read has `dates`. */
+function holds(dates: { due_date: string | null; scheduled_date: string | null }): void {
+  mockGetBlock.mockImplementation(async (id: string) => ({
+    status: 'ok',
+    data: { id, page_id: 'P1', content: 'Ship it', ...dates },
+  }))
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
-  mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
-  mockGetBlock.mockResolvedValue({
-    status: 'ok',
-    data: { due_date: '2025-01-10', scheduled_date: null },
-  })
+  mockSet.mockResolvedValue({ status: 'ok', data: { updated: 1, op_refs: [] } })
+  holds({ due_date: '2025-01-10', scheduled_date: null })
 })
 
 /** Helper to create a mock DataTransfer with the reschedule MIME type. */
@@ -93,7 +74,7 @@ function makeIrrelevantDataTransfer() {
 }
 
 describe('RescheduleDropZone', () => {
-  // 1. Renders children content
+  // Renders children content
   it('renders children', () => {
     render(
       <RescheduleDropZone dateStr="2025-01-15">
@@ -115,7 +96,7 @@ describe('RescheduleDropZone', () => {
     expect(screen.getByTestId('reschedule-drop-zone-2025-01-15')).toBeInTheDocument()
   })
 
-  // 2. Shows visual feedback on drag over
+  // Shows visual feedback on drag over
   it('shows visual feedback (ring) on dragOver with correct MIME type', () => {
     render(
       <RescheduleDropZone dateStr="2025-01-15">
@@ -158,8 +139,7 @@ describe('RescheduleDropZone', () => {
     expect(zone.className).not.toContain('ring-2')
   })
 
-  // 3. Calls setDueDate on drop with correct blockId and dateStr
-  it('calls setDueDate on drop with correct blockId and dateStr', async () => {
+  it('writes the day on the dropped block', async () => {
     render(
       <RescheduleDropZone dateStr="2025-01-15">
         <span>Content</span>
@@ -174,12 +154,11 @@ describe('RescheduleDropZone', () => {
     expect(zone.className).not.toContain('ring-2')
 
     await waitFor(() => {
-      expect(mockSetDueDate).toHaveBeenCalledWith('block-abc', '2025-01-15')
+      expect(mockSet).toHaveBeenCalledWith(['block-abc'], 'due_date', '2025-01-15')
     })
   })
 
-  // 4. Shows success toast on successful drop
-  it('shows success toast after successful reschedule', async () => {
+  it('names the task and its new day in a toast', async () => {
     render(
       <RescheduleDropZone dateStr="2025-01-15">
         <span>Content</span>
@@ -190,14 +169,15 @@ describe('RescheduleDropZone', () => {
     fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-1') })
 
     await waitFor(() => {
-      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringContaining('2025-01-15'))
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        '“Ship it” is due Wed, Jan 15, 2025',
+        expect.anything(),
+      )
     })
-    expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // 5. Shows error toast when setDueDate fails
-  it('shows error toast when setDueDate rejects', async () => {
-    mockSetDueDate.mockRejectedValueOnce(new Error('Network error'))
+  it('shows an error toast when the write is refused', async () => {
+    mockSet.mockRejectedValueOnce(new Error('Network error'))
 
     render(
       <RescheduleDropZone dateStr="2025-01-15">
@@ -211,10 +191,9 @@ describe('RescheduleDropZone', () => {
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to reschedule task')
     })
-    expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // 6. Ignores drag events without the reschedule MIME type
+  // Ignores drag events without the reschedule MIME type
   it('does not show highlight for unrelated drag types', () => {
     render(
       <RescheduleDropZone dateStr="2025-01-15">
@@ -228,7 +207,7 @@ describe('RescheduleDropZone', () => {
     expect(zone.className).not.toContain('ring-2')
   })
 
-  it('does not call setDueDate when drop has no blockId data', async () => {
+  it('writes nothing when the drop has no blockId data', async () => {
     // fake timers: deterministic negative-path assertion. The handler early-returns
     // synchronously when blockId is empty, but fake timers + advance keep the
     // assertion robust against future refactors that introduce awaitable work.
@@ -254,7 +233,7 @@ describe('RescheduleDropZone', () => {
 
       // Drain pending timers + microtasks deterministically
       await vi.advanceTimersByTimeAsync(100)
-      expect(mockSetDueDate).not.toHaveBeenCalled()
+      expect(mockSet).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
@@ -298,7 +277,7 @@ describe('RescheduleDropZone', () => {
       expect(zone.className).not.toContain('ring-2')
       fireEvent.drop(zone, { dataTransfer })
       expect(mockGetBlock).not.toHaveBeenCalled()
-      expect(mockSetDueDate).not.toHaveBeenCalled()
+      expect(mockSet).not.toHaveBeenCalled()
     })
 
     it('is taken by another day', async () => {
@@ -307,11 +286,13 @@ describe('RescheduleDropZone', () => {
       expect(fireEvent.dragOver(zone, { dataTransfer })).toBe(false)
       expect(zone.className).toContain('ring-2')
       fireEvent.drop(zone, { dataTransfer })
-      await waitFor(() => expect(mockSetDueDate).toHaveBeenCalledWith('block-1', '2025-01-15'))
+      await waitFor(() =>
+        expect(mockSet).toHaveBeenCalledWith(['block-1'], 'due_date', '2025-01-15'),
+      )
     })
   })
 
-  // 7. Has no a11y violations
+  // Has no a11y violations
   it('a11y: no violations', async () => {
     const { container } = render(
       <RescheduleDropZone dateStr="2025-01-15">
@@ -323,13 +304,11 @@ describe('RescheduleDropZone', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // 8. Calls setScheduledDate when block has only scheduled_date
-  it('calls setScheduledDate when block has only scheduled_date', async () => {
-    mockGetBlock.mockResolvedValueOnce({
-      status: 'ok',
-      data: { scheduled_date: '2025-01-10', due_date: null },
-    })
-
+  it.each([
+    ['its scheduled date when it is the only one', null, '2025-01-10', 'scheduled_date'],
+    ['its due date when it has both', '2025-01-10', '2025-01-08', 'due_date'],
+  ])('moves %s', async (_name, due_date, scheduled_date, field) => {
+    holds({ due_date, scheduled_date })
     render(
       <RescheduleDropZone dateStr="2025-01-15">
         <span>Content</span>
@@ -337,62 +316,14 @@ describe('RescheduleDropZone', () => {
     )
 
     const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
-    fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-sched') })
+    fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-1') })
 
-    await waitFor(() => {
-      expect(mockSetScheduledDate).toHaveBeenCalledWith('block-sched', '2025-01-15')
-    })
-    expect(mockSetDueDate).not.toHaveBeenCalled()
+    await waitFor(() => expect(mockSet).toHaveBeenCalled())
+    expect(mockSet.mock.calls).toEqual([[['block-1'], field, '2025-01-15']])
   })
 
-  // 9. Calls setDueDate when block has only due_date
-  it('calls setDueDate when block has only due_date', async () => {
-    mockGetBlock.mockResolvedValueOnce({
-      status: 'ok',
-      data: { due_date: '2025-01-10', scheduled_date: null },
-    })
-
-    render(
-      <RescheduleDropZone dateStr="2025-01-15">
-        <span>Content</span>
-      </RescheduleDropZone>,
-    )
-
-    const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
-    fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-due') })
-
-    await waitFor(() => {
-      expect(mockSetDueDate).toHaveBeenCalledWith('block-due', '2025-01-15')
-    })
-    expect(mockSetScheduledDate).not.toHaveBeenCalled()
-  })
-
-  // 10. Calls setDueDate when block has both dates
-  it('calls setDueDate when block has both dates', async () => {
-    mockGetBlock.mockResolvedValueOnce({
-      status: 'ok',
-      data: { due_date: '2025-01-10', scheduled_date: '2025-01-08' },
-    })
-
-    render(
-      <RescheduleDropZone dateStr="2025-01-15">
-        <span>Content</span>
-      </RescheduleDropZone>,
-    )
-
-    const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
-    fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-both') })
-
-    await waitFor(() => {
-      expect(mockSetDueDate).toHaveBeenCalledWith('block-both', '2025-01-15')
-    })
-    expect(mockSetScheduledDate).not.toHaveBeenCalled()
-  })
-
-  // 11. Falls back to setDueDate when getBlock fails
-  it('falls back to setDueDate when getBlock fails', async () => {
+  it('moves nothing, and says so, when the block cannot be read', async () => {
     mockGetBlock.mockRejectedValueOnce(new Error('Block not found'))
-
     render(
       <RescheduleDropZone dateStr="2025-01-15">
         <span>Content</span>
@@ -402,9 +333,9 @@ describe('RescheduleDropZone', () => {
     const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
     fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-err') })
 
-    await waitFor(() => {
-      expect(mockSetDueDate).toHaveBeenCalledWith('block-err', '2025-01-15')
-    })
-    expect(mockSetScheduledDate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to reschedule task'),
+    )
+    expect(mockSet).not.toHaveBeenCalled()
   })
 })

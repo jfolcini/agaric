@@ -32,16 +32,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 const mockNavigateToPage = vi.fn()
-// Mock the IPC commands used by handleDateSelect.
-//
-// `useBlockReschedule` calls the generated bindings directly, so the
-// seam this suite stubs is `commands.*`, not the retired hand-written
-// wrapper. Spreading `actual.commands` keeps every other command real, and
-// the stubs resolve the `{ status, data }` envelope so the production
-// `unwrap` runs for real instead of being bypassed by a wrapper-level mock.
+// The commands a row writes its dates and priority with, answering with the
+// `{ status, data }` envelope the production `unwrap` reads.
 const mockGetBlock = vi.fn()
-const mockSetDueDate = vi.fn()
-const mockSetScheduledDate = vi.fn()
+const mockSet = vi.fn()
 vi.mock('@/lib/bindings', async () => {
   const actual = await vi.importActual<typeof import('@/lib/bindings')>('@/lib/bindings')
   return {
@@ -49,8 +43,7 @@ vi.mock('@/lib/bindings', async () => {
     commands: {
       ...actual.commands,
       getBlock: (...args: unknown[]) => mockGetBlock(...args),
-      setDueDate: (...args: unknown[]) => mockSetDueDate(...args),
-      setScheduledDate: (...args: unknown[]) => mockSetScheduledDate(...args),
+      setPropertyBatch: (...args: unknown[]) => mockSet(...args),
     },
   }
 })
@@ -135,22 +128,14 @@ vi.mock('@/components/pages/PageLink', () => ({
   ),
 }))
 
-vi.mock('@/lib/announcer', () => ({
-  announce: vi.fn(),
-}))
-
 import { toast } from 'sonner'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
-import { announce } from '@/lib/announcer'
-import { formatFullDate } from '@/lib/date-utils'
+import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
-
-const mockedAnnounce = vi.mocked(announce)
 
 function defaultProps(overrides: Partial<BlockListItemProps> = {}): BlockListItemProps {
   return {
@@ -163,8 +148,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   useUndoStore.setState({ pages: new Map() })
   mockGetBlock.mockReset()
-  mockSetDueDate.mockReset()
-  mockSetScheduledDate.mockReset()
+  mockSet.mockReset()
+  mockSet.mockResolvedValue({ status: 'ok', data: { updated: 1, op_refs: [] } })
   mockCalendarOnSelect = undefined
   mockCalendarProps = undefined
   localStorage.clear()
@@ -760,11 +745,6 @@ describe('BlockListItem — the calendar of an undated task', () => {
   })
 
   it('is there without drag, and dates the block and tells the list', async () => {
-    mockGetBlock.mockResolvedValue({
-      status: 'ok',
-      data: { id: 'block-1', due_date: null, scheduled_date: null },
-    })
-    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
     const onDateChanged = vi.fn()
     renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', onDateChanged })
     expect(screen.getByRole('listitem')).toHaveAttribute('draggable', 'false')
@@ -772,7 +752,7 @@ describe('BlockListItem — the calendar of an undated task', () => {
     await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
     act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
     await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
-    expect(mockSetDueDate).toHaveBeenCalledWith('block-1', '2025-06-15')
+    expect(mockSet).toHaveBeenCalledWith(['block-1'], 'due_date', '2025-06-15')
   })
 
   it.each([
@@ -821,160 +801,39 @@ describe('BlockListItem — what the calendar opens on', () => {
   })
 })
 
-// ─── handleDateSelect ──────────────────────────────────────────────────────
-describe('BlockListItem — handleDateSelect', () => {
-  it('calls getBlock then setDueDate on date selection (block has due_date)', async () => {
-    mockGetBlock.mockResolvedValue({
-      status: 'ok',
-      data: { id: 'block-1', due_date: '2025-01-01', scheduled_date: null },
-    })
-    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
-
+// ─── a day picked in the calendar ──────────────────────────────────────────
+describe('BlockListItem — a day picked in the calendar', () => {
+  const pick = async (overrides: Partial<BlockListItemProps>) => {
     render(
       <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1' })} />
+        <BlockListItem {...defaultProps({ blockId: 'block-1', ...overrides })} />
       </ul>,
     )
-
-    // Simulate date selection via the captured Calendar onSelect
     await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 5, 15))
-    })
+    act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
+  }
 
-    await waitFor(() => {
-      expect(mockGetBlock).toHaveBeenCalledWith('block-1')
-      expect(mockSetDueDate).toHaveBeenCalledWith('block-1', '2025-06-15')
-      expect(mockSetScheduledDate).not.toHaveBeenCalled()
-    })
+  it.each([
+    ['the due date', { dueDate: '2025-01-01', scheduledDate: '2025-01-02' }, 'due_date'],
+    [
+      'the scheduled date when it is the only one',
+      { scheduledDate: '2025-01-02' },
+      'scheduled_date',
+    ],
+  ])('replaces %s, and only that', async (_name, dates, field) => {
+    await pick(dates)
+    await waitFor(() => expect(mockSet).toHaveBeenCalled())
+    expect(mockSet.mock.calls).toEqual([[['block-1'], field, '2025-06-15']])
   })
 
-  it('calls setScheduledDate when block has scheduled_date and no due_date', async () => {
-    mockGetBlock.mockResolvedValue({
-      status: 'ok',
-      data: { id: 'block-1', due_date: null, scheduled_date: '2025-01-01' },
-    })
-    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
-
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1' })} />
-      </ul>,
+  it('does not tell the list of a date that was not written', async () => {
+    mockSet.mockRejectedValue(new Error('set due failed'))
+    const onDateChanged = vi.fn()
+    await pick({ onDateChanged })
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to reschedule task'),
     )
-
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 2, 10))
-    })
-
-    await waitFor(() => {
-      expect(mockGetBlock).toHaveBeenCalledWith('block-1')
-      expect(mockSetScheduledDate).toHaveBeenCalledWith('block-1', '2025-03-10')
-      expect(mockSetDueDate).not.toHaveBeenCalled()
-    })
-  })
-
-  it('shows success toast on successful reschedule', async () => {
-    mockGetBlock.mockResolvedValue({
-      status: 'ok',
-      data: { id: 'block-1', due_date: '2025-01-01', scheduled_date: null },
-    })
-    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
-
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1' })} />
-      </ul>,
-    )
-
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 0, 20))
-    })
-
-    await waitFor(() => {
-      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringContaining('2025-01-20'))
-    })
-    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
-    expect(mockedAnnounce).not.toHaveBeenCalled()
-  })
-
-  it('shows error toast when getBlock fails and setDueDate also fails', async () => {
-    mockGetBlock.mockRejectedValue(new Error('network error'))
-    // After getBlock fails, useScheduledDate stays false so setDueDate is called.
-    // Make setDueDate also fail to trigger the catch block.
-    mockSetDueDate.mockRejectedValue(new Error('set failed'))
-
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1' })} />
-      </ul>,
-    )
-
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 0, 1))
-    })
-
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalled()
-    })
-  })
-
-  it('shows error toast when setDueDate fails', async () => {
-    mockGetBlock.mockResolvedValue({
-      status: 'ok',
-      data: { id: 'block-1', due_date: '2025-01-01', scheduled_date: null },
-    })
-    mockSetDueDate.mockRejectedValue(new Error('set due failed'))
-    const logged = vi.spyOn(logger, 'error').mockReturnValue(undefined)
-
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1' })} />
-      </ul>,
-    )
-
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 0, 5))
-    })
-
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to reschedule task')
-    })
-    expect(logged).toHaveBeenLastCalledWith(
-      'BlockListItem',
-      expect.any(String),
-      { blockId: 'block-1', dateStr: '2025-01-05' },
-      expect.any(Error),
-    )
-    logged.mockRestore()
-    expect(mockedAnnounce).not.toHaveBeenCalled()
-  })
-
-  it('calls onReschedule callback and skips IPC when provided', async () => {
-    const onReschedule = vi.fn()
-
-    render(
-      <ul>
-        <BlockListItem {...defaultProps({ blockId: 'block-1', onReschedule })} />
-      </ul>,
-    )
-
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    await waitFor(async () => {
-      ;(mockCalendarOnSelect as (d: Date) => void)(new Date(2025, 7, 25))
-    })
-
-    await waitFor(() => {
-      expect(onReschedule).toHaveBeenCalledWith('block-1', '2025-08-25')
-    })
-
-    // IPC should NOT be called when onReschedule is provided
-    expect(mockGetBlock).not.toHaveBeenCalled()
-    expect(mockSetDueDate).not.toHaveBeenCalled()
-    expect(mockSetScheduledDate).not.toHaveBeenCalled()
+    expect(onDateChanged).not.toHaveBeenCalled()
   })
 })
 
@@ -1067,6 +926,57 @@ describe('BlockListItem — one task row (#7040)', () => {
   })
 
   it.each([
+    ['1', '{Enter}', '2', t('taskRow.priority', { text: 'Ship it', priority: '2' })],
+    ['3', ' ', null, t('taskRow.noPriority', { text: 'Ship it' })],
+  ])(
+    'its priority %s, pressed with "%s", goes to %s and names the task',
+    async (from, key, to, message) => {
+      mockGetBlock.mockResolvedValue({
+        status: 'ok',
+        data: makeBlockRow({ id: 'BLOCK1', priority: from }),
+      })
+      const onClick = vi.fn()
+      const onKeyDown = vi.fn()
+      renderTask({ priority: from, onClick, onKeyDown })
+      const badge = screen.getByRole('button', {
+        name: t('block.priorityCycle', { level: `P${from}` }),
+      })
+      badge.focus()
+      await userEvent.setup().keyboard(key)
+      await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalledWith(message, expect.anything()))
+      expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'priority', to]])
+      // The row opens its block on a click, Enter and Space; these are the badge's.
+      expect(onClick).not.toHaveBeenCalled()
+      expect(onKeyDown).not.toHaveBeenCalled()
+      await userEvent.setup().keyboard('{ArrowDown}')
+      expect(onKeyDown).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('its priority, stepped to none, leaves the focus on its row', () => {
+    const list = (priority: string | null) => (
+      <ul>
+        <BlockListItem {...defaultProps({ content: 'Ship it', blockId: 'BLOCK1', priority })} />
+      </ul>
+    )
+    const { rerender } = render(list('3'))
+    screen.getByTestId('priority-badge').focus()
+    rerender(list(null))
+    expect(screen.getByRole('listitem')).toHaveFocus()
+
+    // One that did not hold it, as after a click elsewhere, takes nothing.
+    rerender(list('3'))
+    screen.getByRole('listitem').blur()
+    rerender(list(null))
+    expect(document.body).toHaveFocus()
+  })
+
+  it('its priority is no button on a row that names no block', () => {
+    renderTask({ blockId: '' })
+    expect(screen.getByTestId('priority-badge').tagName).toBe('SPAN')
+  })
+
+  it.each([
     ['a block that is no task', { taskState: null }],
     ['a row that names no block', { blockId: '' }],
   ])('draws no checkbox for %s', (_name, overrides) => {
@@ -1102,7 +1012,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     )
     expect(screen.getByTestId('task-marker')).toBeInTheDocument()
     expect(container.querySelector('[data-date-kind]')).toBeNull()
-    expect(container.querySelector('[data-variant="priority"]')).toBeNull()
+    expect(screen.queryByTestId('priority-badge')).not.toBeInTheDocument()
   })
 
   it('leaves out the chip its heading says, and offers the calendar in its place (#7590)', async () => {
@@ -1117,7 +1027,6 @@ describe('BlockListItem — one task row (#7040)', () => {
   })
 
   it('moves the scheduled date its heading says, beside a due date still shown (#7590)', async () => {
-    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
     const { container } = renderTask({ headingDate: '2099-08-01' })
     expect(container.querySelector('[data-date-kind="scheduled"]')).toBeNull()
     expect(container.querySelector('[data-date-kind="due"]')).toBeInTheDocument()
@@ -1126,22 +1035,22 @@ describe('BlockListItem — one task row (#7040)', () => {
     await userEvent.setup().click(calendar)
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
     act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
-    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
-    expect(mockSetDueDate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-03'),
+    )
+    expect(mockSet).toHaveBeenCalledTimes(1)
   })
 
   it('moves the due date its heading says, not a plan on another day (#7590)', async () => {
-    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
     renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
     act(() => mockCalendarOnSelect?.(new Date(2099, 7, 12)))
-    await waitFor(() => expect(mockSetDueDate).toHaveBeenCalledWith('BLOCK1', '2099-08-12'))
-    expect(mockSetScheduledDate).not.toHaveBeenCalled()
+    await waitFor(() => expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', '2099-08-12'))
+    expect(mockSet).toHaveBeenCalledTimes(1)
   })
 
   it('opens on and moves the date its list placed it by, which its heading need not say (#7591)', async () => {
-    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
     // Planned for a day gone by and due later, so listed today.
     renderTask({
       dueDate: '2099-08-09',
@@ -1152,20 +1061,22 @@ describe('BlockListItem — one task row (#7040)', () => {
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
     act(() => mockCalendarOnSelect?.(new Date(2099, 7, 5)))
-    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-05'))
-    expect(mockSetDueDate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-05'),
+    )
+    expect(mockSet).toHaveBeenCalledTimes(1)
   })
 
   it('moves both dates when its heading says both, or the row would stay under it', async () => {
-    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
-    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
     const day = '2099-08-01'
     renderTask({ dueDate: day, scheduledDate: day, headingDate: day })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
     act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
-    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
-    expect(mockSetDueDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03')
+    await waitFor(() =>
+      expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-03'),
+    )
+    expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', '2099-08-03')
   })
 
   it.each([
@@ -1199,11 +1110,125 @@ describe('BlockListItem — one task row (#7040)', () => {
     const { container } = renderTask()
     const due = container.querySelector('[data-date-kind="due"]')
     const scheduled = container.querySelector('[data-date-kind="scheduled"]')
-    for (const control of [due, scheduled, screen.getByTestId('reschedule-btn')]) {
+    for (const control of [
+      due,
+      scheduled,
+      screen.getByTestId('priority-badge'),
+      screen.getByTestId('reschedule-btn'),
+    ]) {
       expect(control).toHaveClass('two-line:touch-hit-below')
     }
     expect(due).toHaveClass('agenda-results-due')
     expect(scheduled).not.toHaveClass('agenda-results-due')
+  })
+
+  describe('its menu', () => {
+    const openMenu = async (overrides: Partial<BlockListItemProps> = {}) => {
+      const user = userEvent.setup()
+      renderTask({ onClick: vi.fn(), ...overrides })
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Ship it') })
+      await screen.findByRole('menu')
+      return user
+    }
+    const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
+
+    it('offers its days, its priority, its end and its page', async () => {
+      await openMenu()
+      expect(labels()).toEqual([
+        'Due today',
+        'Tomorrow',
+        'Next week',
+        'Pick a date…',
+        'Priority 1 → 2',
+        'Cancel task',
+        'Open in new tab',
+      ])
+    })
+
+    it('says no due date where it moves the scheduled one, and cancels no closed task', async () => {
+      await openMenu({ dueDate: null, taskState: 'DONE' })
+      expect(labels()[0]).toBe('Today')
+      expect(labels()).not.toContain('Cancel task')
+    })
+
+    it('goes by the state the list last read', async () => {
+      const user = userEvent.setup()
+      const row = (taskState: string) => (
+        <BlockListItem
+          content="Ship it"
+          blockId="BLOCK1"
+          pageId="PAGE1"
+          taskState={taskState}
+          onClick={vi.fn()}
+        />
+      )
+      const { rerender } = render(row('TODO'))
+      rerender(row('DONE'))
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Ship it') })
+      await screen.findByRole('menu')
+      expect(labels()).not.toContain('Cancel task')
+    })
+
+    it('is the page’s alone on a row that names no block', async () => {
+      await openMenu({ blockId: '' })
+      expect(labels()).toEqual(['Open in new tab'])
+    })
+
+    it.each([
+      ['Due today', 0],
+      ['Tomorrow', 1],
+      ['Next week', 7],
+    ])('%s moves the date the row stands under', async (name, days) => {
+      const onDateChanged = vi.fn()
+      const user = await openMenu({ onDateChanged })
+      await user.click(screen.getByRole('menuitem', { name }))
+      await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
+      expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'due_date', dayFromToday(days)]])
+    })
+
+    it('Tomorrow moves the scheduled date of a row its list placed by it', async () => {
+      const user = await openMenu({ placedBy: ['scheduled_date'] })
+      await user.click(screen.getByRole('menuitem', { name: 'Tomorrow' }))
+      await waitFor(() => expect(mockSet).toHaveBeenCalled())
+      expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'scheduled_date', dayFromToday(1)]])
+    })
+
+    it('Pick a date… opens the calendar, on a row that shows no button for it too', async () => {
+      const user = await openMenu({ blockId: '', dueDateBlockId: 'BLOCK1' })
+      expect(screen.queryByTestId('reschedule-btn')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('menuitem', { name: 'Pick a date…' }))
+      expect(await screen.findByTestId('reschedule-btn')).toBeInTheDocument()
+      expect(screen.getByTestId('reschedule-btn').closest('[data-open]')).toHaveAttribute(
+        'data-open',
+        'true',
+      )
+      await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+    })
+
+    it('Priority steps it, and Cancel task cancels it', async () => {
+      mockGetBlock.mockResolvedValue({
+        status: 'ok',
+        data: makeBlockRow({ id: 'BLOCK1', priority: '1' }),
+      })
+      const setState = vi.fn(({ blockId }) => ({
+        ...makeBlockRow({ id: blockId as string }),
+        op_refs: [],
+      }))
+      stubInvoke(vi.mocked(invoke), {
+        set_todo_state: setState,
+        get_property: () => null,
+        list_spaces: () => [],
+      })
+      const user = await openMenu()
+      await user.click(screen.getByRole('menuitem', { name: 'Priority 1 → 2' }))
+      await waitFor(() => expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'priority', '2']]))
+
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Ship it') })
+      await user.click(await screen.findByRole('menuitem', { name: 'Cancel task' }))
+      await waitFor(() =>
+        expect(setState).toHaveBeenCalledWith(expect.objectContaining({ state: 'CANCELLED' })),
+      )
+    })
   })
 
   it('has no a11y violations as a full task row', async () => {

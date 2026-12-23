@@ -264,7 +264,9 @@ describe('useBlockMultiSelect handleBatchSetPriority (#1734)', () => {
   // Each block steps to the next priority from its own, as the single cycle
   // does; one `set_property_batch` per target value, never `set_priority`.
   beforeEach(() => {
-    stubMultiSelectInvoke({ set_property_batch: (args) => batchIds(args).length })
+    stubMultiSelectInvoke({
+      set_property_batch: (args) => ({ updated: batchIds(args).length, op_refs: [] }),
+    })
   })
 
   it('writes each target priority to its blocks in one batch call', async () => {

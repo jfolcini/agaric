@@ -39,7 +39,7 @@ import {
  * SortableBlock's actual `onDragStart` handler under test runs and
  * populates the transfer via `dataTransfer.setData`), then
  * `dragover`/`drop` on the target zone — exercising the exact same
- * `handleDrop` -> `useBlockReschedule` -> `setDueDate` IPC path a real
+ * `handleDrop` -> `setRowTaskDates` path a real
  * mouse drag would. The drag that ends on its own day does use the mouse: its
  * subject is the small move that starts a drag at all.
  */
@@ -180,19 +180,12 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
       { sourceSelector, dropTestId: dropZoneTestId },
     )
 
-    // journal.rescheduled toast. Scoped to the Sonner toast container: the
-    // same string is ALSO mirrored into the `#sr-announcer` aria-live region
-    // (`announce()` in RescheduleDropZone.tsx), so an unscoped `getByText`
-    // hits both and trips Playwright's strict-mode duplicate-match check.
-    await expect(
-      page.locator('[data-sonner-toast]').getByText(`Task rescheduled to ${targetStr}`),
-    ).toBeVisible({ timeout: 5000 })
+    await expect(page.locator('[data-sonner-toast]').getByText(/” is due /)).toBeVisible()
 
-    // The real IPC call: BLOCK_DAILY_3 has due_date set and no
-    // scheduled_date, so useBlockReschedule picks setDueDate (set_due_date).
-    const calls = await getInvokeCalls(page, 'set_due_date')
+    // BLOCK_DAILY_3 has a due date and no scheduled one, so the due date moves.
+    const calls = await getInvokeCalls(page, 'set_property_batch')
     expect(calls).toContainEqual(
-      expect.objectContaining({ blockId: BLOCK_DAILY_3, date: targetStr }),
+      expect.objectContaining({ blockIds: [BLOCK_DAILY_3], key: 'due_date', value: targetStr }),
     )
 
     // Resulting-state verification (not just the IPC call): rescheduling
@@ -239,7 +232,7 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __dragEnds: string[] }).__dragEnds))
       .toEqual(['none'])
-    expect(await getInvokeCalls(page, 'set_due_date')).toEqual([])
+    expect(await getInvokeCalls(page, 'set_property_batch')).toEqual([])
     const { due_date } = await ipc<{ due_date: string | null }>(page, 'get_block', { blockId: id })
     expect(due_date).toBeNull()
   })

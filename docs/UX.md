@@ -107,6 +107,13 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   `useIsTouch` returns it, and CSS reads the same answer through `<html data-touch>` and the `coarse` variant (`coarse:` in a class, `@variant coarse` in `index.css`).
   Use it, not `@media (pointer: coarse)`.
   The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
+- **The phone's top bar** (`AppHeader` in `App.tsx`, #7609) names the view, or holds the journal's controls.
+  A view adds its own controls through `HeaderBar`, a portal into the bar's `HeaderBarSlot`: a journal day its bookmark and ⋮, an open page also its name while its title is off the screen.
+  A page reached from somewhere has Back in the menu button's place (`PhoneBackButton`); the two never stand side by side.
+  The journal's targets stand edge to edge, and what gives way goes in this order: under 412 px a week over two months shows numeric dates (9/28–10/4), under 400 px the bookmark moves into ⋮, under 380 px the mode loses its ▾, under 360 px the two arrows are 36 px wide, the one exception to the 44 px floor, the date is 12 px, and a week shows its days alone.
+  A week over two years is numeric on every phone.
+  *Today* never goes.
+  On a phone on its side the bar hides while a block is typed in.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
@@ -293,9 +300,11 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
   Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
+- **PriorityBadge** (`src/components/editor/`) — the priority a click steps to the next one: on a block and in a task row.
+- **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it; a phone shows a menu with items as a bottom sheet.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.
-  The desktop top bar shows no view name, so the title appears once; a phone's header bar names the view and the `<h1>` stays for assistive tech.
+  The desktop top bar shows no view name, so the title appears once; a phone's top bar names the view and the `<h1>` stays for assistive tech.
   A phone screen opened from a list (a Settings section) puts its Back arrow and its name in that bar through `HeaderBar`, in place of the menu button and the view's name; it never adds a second bar.
   The page editor's title is its own (`PageTitleEditor`).
   A journal title (`JournalHeader`) takes `large` (30 px, a page title's size) in every mode that shows one, and no hairline under it: the day is its weekday over *Today · date*, the week and month are their range with the year muted.

@@ -692,6 +692,13 @@ pub struct TodoStateBatch {
     pub repeats_skipped: i64,
 }
 
+/// Reply of [`set_property_batch`]; same envelope as [`TodoStateBatch`].
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct PropertyBatch {
+    /// How many live blocks it set; a missing or deleted id is skipped.
+    pub updated: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct TagResponse {
     pub block_id: String,

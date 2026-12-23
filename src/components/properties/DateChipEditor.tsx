@@ -4,31 +4,26 @@
  * Renders inside a Popover with:
  *   - A text input that accepts natural language dates (via parseDate)
  *   - Quick option buttons: Today, Tomorrow, Next week, Clear
- *   - Calls setDueDate / setScheduledDate on selection
- *   - Shows a toast on success
+ *   - A choice is written by `setRowTaskDates`, with its toast and Undo
  *   - Calls onSuccess so the parent can close the popover and refresh
  */
 
 import type React from 'react'
-import { useCallback, useId } from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
-import { useBlockReschedule } from '@/hooks/useBlockReschedule'
+import { type RowTask, setRowTaskDates } from '@/hooks/block-value-write'
 import { useDateInput } from '@/hooks/useDateInput'
-import { announce } from '@/lib/announcer'
-import { formatDate } from '@/lib/date-utils'
-import { notify } from '@/lib/notify'
+import { dayFromToday } from '@/lib/date-utils'
 import { parseDate } from '@/lib/parse-date'
-import { reportIpcError } from '@/lib/report-ipc-error'
 
 export type DateType = 'due' | 'scheduled'
 
 export interface DateChipEditorProps {
-  /** Block ID to update. */
-  blockId: string
+  task: RowTask
   /** Which date field to modify. */
   dateType: DateType
   /** Current date value (YYYY-MM-DD or null). */
@@ -38,14 +33,13 @@ export interface DateChipEditorProps {
 }
 
 export function DateChipEditor({
-  blockId,
+  task,
   dateType,
   currentDate,
   onSuccess,
 }: DateChipEditorProps): React.ReactElement {
   const { t } = useTranslation()
   const errorId = useId()
-  const { setDueDate, setScheduledDate } = useBlockReschedule()
 
   // Date input hook — manages input state + NL preview.
   // Seed with currentDate so opening the editor on a block that already
@@ -59,53 +53,10 @@ export function DateChipEditor({
   const edited = dateInput !== currentDate
   const parseError = edited && !isParsing && dateInput.length > 0 && datePreview === null
 
-  const applyDate = useCallback(
-    async (newDate: string | null) => {
-      try {
-        if (dateType === 'due') {
-          await setDueDate(blockId, newDate)
-        } else {
-          await setScheduledDate(blockId, newDate)
-        }
-        notify.success(newDate ? t('dateChip.dateUpdated') : t('dateChip.dateCleared'))
-        announce(newDate ? t('announce.dateUpdated', { date: newDate }) : t('announce.dateCleared'))
-        onSuccess?.()
-      } catch (err) {
-        reportIpcError('DateChipEditor', 'dateChip.updateFailed', err, t, {
-          blockId,
-          dateType,
-          newDate,
-        })
-        announce(t('announce.rescheduleFailed'))
-      }
-    },
-    [blockId, dateType, onSuccess, setDueDate, setScheduledDate, t],
-  )
-
-  // Every `applyDate` call below is fire-and-forget: it reports its own
-  // failure through `reportIpcError` + `announce` and never rejects.
-  const handleQuickOption = useCallback(
-    (option: 'today' | 'tomorrow' | 'nextWeek' | 'clear') => {
-      if (option === 'clear') {
-        void applyDate(null)
-        return
-      }
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      if (option === 'today') {
-        void applyDate(formatDate(today))
-      } else if (option === 'tomorrow') {
-        const d = new Date(today)
-        d.setDate(d.getDate() + 1)
-        void applyDate(formatDate(d))
-      } else if (option === 'nextWeek') {
-        const d = new Date(today)
-        d.setDate(d.getDate() + 7)
-        void applyDate(formatDate(d))
-      }
-    },
-    [applyDate],
-  )
+  const applyDate = async (date: string | null) => {
+    const field = dateType === 'due' ? 'due_date' : 'scheduled_date'
+    if (await setRowTaskDates(task, { [field]: date })) onSuccess?.()
+  }
 
   return (
     <div className="space-y-2" data-testid="date-chip-editor">
@@ -148,7 +99,7 @@ export function DateChipEditor({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => handleQuickOption('today')}
+          onClick={() => void applyDate(dayFromToday(0))}
           data-testid="quick-today"
         >
           {t('dateChip.today')}
@@ -156,7 +107,7 @@ export function DateChipEditor({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => handleQuickOption('tomorrow')}
+          onClick={() => void applyDate(dayFromToday(1))}
           data-testid="quick-tomorrow"
         >
           {t('dateChip.tomorrow')}
@@ -164,7 +115,7 @@ export function DateChipEditor({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => handleQuickOption('nextWeek')}
+          onClick={() => void applyDate(dayFromToday(7))}
           data-testid="quick-next-week"
         >
           {t('dateChip.nextWeek')}
@@ -172,7 +123,7 @@ export function DateChipEditor({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => handleQuickOption('clear')}
+          onClick={() => void applyDate(null)}
           data-testid="quick-clear"
         >
           {t('dateChip.clear')}

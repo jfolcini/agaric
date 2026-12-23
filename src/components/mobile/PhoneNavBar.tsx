@@ -20,21 +20,11 @@ import { useScrolledUp } from '@/hooks/useScrolledUp'
 import { useTyping } from '@/hooks/useTyping'
 import { PAGES_NAV_ITEM, SEARCH_NAV_ITEM } from '@/lib/nav-items'
 import { getPinnedSearchScope } from '@/lib/pinned-search-scope'
+import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
-
-/** The view's scroller and the lists that scroll inside it (Pages, Agenda, Search). */
-const SCROLLERS =
-  '#main-content, #main-content [data-slot="scroll-area-viewport"], #main-content .overflow-y-auto'
-
-/** Scrolls the view to its top; false when it was there. */
-function scrollViewToTop(): boolean {
-  const scrolled = [...document.querySelectorAll(SCROLLERS)].filter((el) => el.scrollTop > 0)
-  for (const el of scrolled) el.scrollTop = 0
-  return scrolled.length > 0
-}
 
 const CELL = 'group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 outline-none'
 

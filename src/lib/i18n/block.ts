@@ -107,6 +107,18 @@ export const block: Record<string, string> = {
   'taskRow.done': 'Done: “{{text}}”',
   'taskRow.reopened': 'Open again: “{{text}}”',
   'taskRow.set': '{{text}}: {{state}}',
+  // The toasts after a task's date or priority changes there. {{day}} = "today", "tomorrow", or a
+  // short date like "Thu, Dec 24"; {{priority}} = 1, 2 or 3.
+  'taskRow.due': '“{{text}}” is due {{day}}',
+  'taskRow.scheduled': '“{{text}}” is scheduled for {{day}}',
+  'taskRow.noDueDate': '“{{text}}” has no due date',
+  'taskRow.noScheduledDate': '“{{text}}” has no scheduled date',
+  'taskRow.priority': '“{{text}}” is priority {{priority}}',
+  'taskRow.noPriority': '“{{text}}” has no priority',
+  // Items of the menu a right-click on a task in a list opens.
+  'taskRow.menuDueToday': 'Due today',
+  'taskRow.menuPickDate': 'Pick a date…',
+  'taskRow.menuCancel': 'Cancel task',
   'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',

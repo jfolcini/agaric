@@ -34,7 +34,7 @@ import {
 import { type BlockTypeToken, convertBlockText, detectBlockType } from '@/lib/block-type-convert'
 import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { type ListStyle, listStyleForBlockType } from '@/lib/list-style'
-import { PRIORITY_CYCLE } from '@/lib/priority-levels'
+import { nextPriority } from '@/lib/priority-levels'
 import { takesBuiltQuery } from '@/lib/query-utils'
 import { nextTaskState, type TodoState } from '@/lib/task-states'
 
@@ -648,9 +648,7 @@ export function setBlockProperty(block: SourceBlock, key: string, value: string 
 /** Step `block`'s priority through the block editor's cycle (`PRIORITY_CYCLE`). */
 export function cyclePriority(block: SourceBlock): Command {
   return (state, dispatch) => {
-    const cycle = PRIORITY_CYCLE
-    const current = blockProperty(state.doc, block, 'priority')
-    const next = cycle[(cycle.indexOf(current) + 1) % cycle.length] ?? null
+    const next = nextPriority(blockProperty(state.doc, block, 'priority'))
     return setBlockProperty(block, 'priority', next)(state, dispatch)
   }
 }

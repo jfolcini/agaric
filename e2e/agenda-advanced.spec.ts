@@ -160,11 +160,8 @@ test.describe('Overdue tasks @journal', () => {
       timeout: 5000,
     })
 
-    // BLOCK_OVERDUE_1 has priority '1', so "P1" badge should appear.
-    // PriorityBadge itself does not expose a data-testid prop; DuePanel tags
-    // the instance with the `due-panel-priority` class (see
-    // src/components/DuePanel.tsx), so we target it via class selector.
-    const priorityBadge = duePanel.locator('.due-panel-priority')
+    // BLOCK_OVERDUE_1 has priority '1', so its "P1" badge should appear.
+    const priorityBadge = duePanel.getByTestId('priority-badge')
     await expect(priorityBadge.first()).toBeVisible()
     await expect(priorityBadge.first()).toContainText('P1')
   })

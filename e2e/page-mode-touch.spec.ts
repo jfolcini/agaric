@@ -320,18 +320,8 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expectEditing(page)
   })
 
-  test('the journal’s day keeps its row to one line, its Page actions menu switching the day', async ({
-    page,
-  }) => {
-    const row = page.locator('.journal-day-page > div').first()
+  test('the journal’s day switches its mode in its Page actions menu', async ({ page }) => {
     const day = page.locator(`.journal-day-page ${EDITOR}`)
-    await expect(row.getByRole('button', { name: 'Page actions', exact: true })).toBeVisible()
-    // Bookmark and Page actions (Delete sits in the menu): every top within a few px.
-    const tops = await row
-      .locator('button')
-      .evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().top)))
-    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4)
-    expect(tops).toHaveLength(2)
     await expect(page.getByRole('radiogroup', { name: 'Editing mode' })).toHaveCount(0)
 
     await pageAction(page, 'Edit as page')
@@ -339,9 +329,10 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expect(day.locator('[data-page-block]').first()).toBeVisible()
     await expect(page.locator('.journal-day-page [data-testid="block-static"]')).toHaveCount(0)
 
-    await row.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
     const menu = page.getByRole('menu', { name: 'Page actions' })
     await expect(menu.getByRole('menuitem')).toHaveText([
+      'Bookmark this page',
       'Find in page',
       'Edit as blocks',
       'Properties…',

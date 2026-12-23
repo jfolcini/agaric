@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react'
 
 import { DateChip } from '@/components/common/DateChip'
+import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageTreeItem } from '@/components/pages/PageTreeItem'
-import { Badge } from '@/components/ui/badge'
 import { CardButton } from '@/components/ui/card-button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ListItem, listCardVariants, listHeaderVariants } from '@/components/ui/list-item'
@@ -49,9 +49,7 @@ export function ListRows(): ReactElement {
           <ListItem density="compact">
             <TaskMarkerButton blockId="" todoState="TODO" />
             <span className="flex-1 text-sm">A task, compact</span>
-            <Badge tone="priority" size="sm" priorityLevel="1">
-              P1
-            </Badge>
+            <PriorityBadge priority="1" />
             <DateChip kind="due" date="2026-11-20" />
           </ListItem>
           <ListItem density="compact" data-force="hover">

@@ -340,8 +340,11 @@ export const commands = {
 	 *  Emits one `EVENT_PROPERTY_CHANGED` per input block (carrying the changed
 	 *  `key`) so existing per-block listeners keep firing without protocol
 	 *  changes — mirroring the `set_todo_state_batch` emit loop.
+	 * 
+	 *  The reply carries the refs of every op the batch appended, as
+	 *  [`set_todo_state_batch`]'s does, so the frontend undoes it by those refs.
 	 */
-	setPropertyBatch: (blockIds: BlockId[], key: string, value: string | null, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("set_property_batch", { blockIds, key, value }, options)),
+	setPropertyBatch: (blockIds: BlockId[], key: string, value: string | null, options?: InvokeOptions) => typedError<WithOps<PropertyBatch>, AppError>(__TAURI_INVOKE("set_property_batch", { blockIds, key, value }, options)),
 	/**
 	 *  Tauri command: set priority on a block. Delegates to [`set_priority_inner`].
 	 * 
@@ -3860,6 +3863,12 @@ export type PeerRef = {
 	 *  [`mark_unpaired_by_peer`] and [`update_on_sync_in_tx`]).
 	 */
 	unpaired_by_peer_at_ms: number | null,
+};
+
+/**  Reply of [`set_property_batch`]; same envelope as [`TodoStateBatch`]. */
+export type PropertyBatch = {
+	/**  How many live blocks it set; a missing or deleted id is skipped. */
+	updated: number,
 };
 
 /**  A property definition from the schema registry. */

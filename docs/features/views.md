@@ -19,7 +19,10 @@ The **Journal** view (default landing) and the **Agenda** mode inside it have th
 This file covers the other views and the page editor.
 
 Views read in a centred column, wider for lists than for pages, the journal and Settings; the journal's Month view and the Graph use the full width.
-On a phone the header bar names the view.
+On a phone the top bar names the view.
+There an open page has its bookmark and ⋮ in that bar, and its name once its title has scrolled away; a tap on the name goes back to the top.
+An arrow back stands in place of the menu button when you came to the page from somewhere, and leads there.
+On a phone on its side the bar hides while you type in a block.
 
 ## Search
 
@@ -307,7 +310,7 @@ A touch phone and Settings do not show it; on a phone the search sheet's all-pag
 
 ## Back and Forward
 
-Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone.
+Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone, where an open page has Back alone.
 They step through the journal days, pages and views visited in the current space.
 Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
 A journal day's zoom is not a step; there the back gesture zooms out first.
