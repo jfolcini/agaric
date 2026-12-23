@@ -275,6 +275,9 @@ const HIGH_CONTRAST_LIGHT = highContrastBody(':root:not(.dark)')
 const HIGH_CONTRAST_DARK = highContrastBody('.dark')
 const HIGH_CONTRAST_EVERY_ELEMENT = highContrastBody('*')
 
+/** The tokens that follow another one in every theme; no theme sets them itself. */
+const FOLLOWERS = ':is(:root, .theme-light, .theme-solarized-light, .dark)'
+
 function cascade(theme: Theme, highContrast: boolean): string[] {
   const highContrastLayers = theme.dark
     ? [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_DARK, HIGH_CONTRAST_ROOT]
@@ -284,6 +287,7 @@ function cascade(theme: Theme, highContrast: boolean): string[] {
     themeBlock(theme.selector),
     ...(theme.dark ? [themeBlock('.dark')] : []),
     themeBlock(':root'),
+    themeBlock(FOLLOWERS),
   ]
 }
 
@@ -1150,13 +1154,23 @@ const CROSS_PAIRS = [
   { pair: 'star on the page', fg: 'star', bg: 'background', min: NON_TEXT },
   { pair: 'custom task state dot', fg: 'task-custom', bg: 'background', min: NON_TEXT },
   { pair: '==highlight== text', fg: 'highlight-foreground', bg: 'highlight', min: AA_NORMAL },
-] as const
+  ...HIGHLIGHT_COLORS.map(({ id }) => ({
+    pair: `${id} highlight text`,
+    fg: 'highlight-foreground',
+    bg: `highlight-${id}`,
+    min: AA_NORMAL,
+  })),
+  // History's labels: the neutral chip, its word in the colour of what was done.
+  ...['alert-tip-foreground', 'alert-info-foreground', 'op-move', 'alert-warning-foreground'].map(
+    (fg) => ({ pair: `History label in --${fg}`, fg, bg: 'muted', min: AA_NORMAL }),
+  ),
+]
 
 const PINNED = new Set([...THEME_PAIRS, ...CROSS_PAIRS].map(({ fg, bg }) => `${fg} on ${bg}`))
 
 const FOREGROUND_BASES = [
   ...new Set(
-    THEMES.flatMap(({ selector }) =>
+    [...THEMES.map(({ selector }) => selector), FOLLOWERS].flatMap((selector) =>
       [...themeBlock(selector).matchAll(/--([\w-]+)-foreground\s*:/g)].map((m) => m[1] ?? ''),
     ),
   ),
@@ -1183,12 +1197,8 @@ const ALL_PAIR_CASES = [false, true].flatMap((highContrast) =>
 describe('every foreground token clears WCAG on its background in every theme (#6528)', () => {
   it('the generator finds the chip tokens the hand-picked list missed', () => {
     const generated = GENERATED_PAIRS.map(({ fg }) => fg)
-    expect(generated).toContain('op-tag-foreground')
+    expect(generated).toContain('status-done-foreground')
     expect(generated).toContain('primary-foreground')
-    // Each highlight colour is measured in every theme.
-    for (const color of HIGHLIGHT_COLORS) {
-      expect(generated).toContain(`highlight-${color.id}-foreground`)
-    }
     // Pinned above with the 3:1 glyph threshold, so not re-measured at 4.5.
     expect(generated).not.toContain('task-done-foreground')
   })
@@ -1284,7 +1294,7 @@ describe('Spore print keeps its links and its pale fills apart from the page (#7
     expect(unreadable).toEqual([])
   })
 
-  it.each(['op-create', 'op-edit', 'op-move', 'op-tag', 'date-scheduled', 'date-property'])(
+  it.each(['date-scheduled', 'date-property'])(
     'Light — --%s stands off the page as far as a plain chip',
     (fill) => {
       const { theme } = SPORE_CASES[0] ?? {}
