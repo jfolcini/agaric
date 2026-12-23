@@ -190,7 +190,9 @@ describe('PageBrowserBatchToolbar', () => {
     stubInvoke({ delete_blocks_by_ids: () => trashReply(SELECTED) })
     const { onClearSelection, onMutated } = renderToolbar()
 
-    await user.click(screen.getByTestId('page-batch-trash-btn'))
+    const trash = screen.getByTestId('page-batch-trash-btn')
+    expect(trash).not.toHaveClass('bg-destructive')
+    await user.click(trash)
     const confirm = await screen.findByRole('button', { name: t('action.moveToTrash') })
     expect(confirm).not.toHaveClass('bg-destructive')
     await user.click(confirm)

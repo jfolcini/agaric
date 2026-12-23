@@ -1337,6 +1337,19 @@ const MEETING_TEMPLATE_PREFERENCE: PreferenceDefinition<string> = {
   serialize: (value) => value,
 }
 
+/**
+ * `agaric:pages-folded:<spaceId>` — the folders the user folded in the Pages
+ * view, by path (`Projects/Work`).
+ */
+const PAGES_FOLDED_PREFERENCE: PreferenceDefinition<string[]> = {
+  key: 'agaric:pages-folded',
+  scope: 'space',
+  version: 1,
+  defaultValue: [] as string[],
+  parse: parseStringArray,
+  serialize: jsonSerialize<string[]>,
+}
+
 /** The graph's local mode and its hop depth. */
 export interface LocalGraphPreference {
   active: boolean
@@ -1785,6 +1798,7 @@ export const PREFERENCES = {
   blockCollapseLegacy: BLOCK_COLLAPSE_LEGACY_PREFERENCE,
   pathHistory: PATH_HISTORY_PREFERENCE,
   meetingTemplate: MEETING_TEMPLATE_PREFERENCE,
+  pagesFolded: PAGES_FOLDED_PREFERENCE,
   graphLocal: GRAPH_LOCAL_PREFERENCE,
   recentSearches: RECENT_SEARCHES_PREFERENCE,
   recentCommandsPalette: RECENT_COMMANDS_PALETTE_PREFERENCE,

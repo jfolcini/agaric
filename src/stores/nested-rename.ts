@@ -11,20 +11,9 @@ import { notify } from '@/lib/notify'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
-import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
+import { type RenameDone, renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
-
-/** A rename that went through. */
-interface RenameDone {
-  blockType: string
-  from: string
-  to: string
-  /** The space the caller had before its awaits, as for `renamePage`. */
-  spaceId: string | null
-  /** The undo entry the rename is in, which the others join. */
-  undo?: { pageId: string; coalesceKey: string }
-}
 
 type Kind = 'pages' | 'tags'
 

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { pageRow } from './domain'
+import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   chooseSelectOption,
@@ -54,7 +54,7 @@ test.describe('History: a purge is listed in its space (#7343) @pages', () => {
     await settleBackend(page)
 
     await navigateToView(page, 'Pages')
-    await pageRow(page, title).getByRole('button', { name: 'Delete page' }).click()
+    await pickInPageMenu(page, title, 'Delete')
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

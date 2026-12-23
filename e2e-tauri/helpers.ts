@@ -774,15 +774,14 @@ export async function reopenPageByTitle(title: string): Promise<void> {
 }
 
 /**
- * The Pages entry titled exactly `title`: a namespaced page is a leaf of the
- * namespace tree (PageTreeItem.tsx), a flat one a PageRow; both carry the
- * full title in the label span's `data-page-title` attribute.
+ * The Pages entry titled exactly `title`. A row shows a page in a folder by
+ * its last segment, so it is found by `data-page-title`, which holds the whole.
  */
 export function pageEntryTitled(title: string) {
   return $(`span[data-page-title="${title}"]`)
 }
 
-/** Open the page titled exactly `title` from the Pages view, a namespace leaf included. */
+/** Open the page titled exactly `title` from the Pages view, one in a folder included. */
 export async function openPageTitled(title: string): Promise<void> {
   await navigateTo('Pages')
   await pageEntryTitled(title).waitForClickable({ timeout: NAV_TIMEOUT })

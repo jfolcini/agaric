@@ -5,15 +5,14 @@
  * user interaction, and suppresses zero link / block counts per the design.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { collectFlagTokens, formatRelativeShort, PageRow } from '@/components/PageBrowser/PageRow'
+import { formatRelativeShort, PageRow } from '@/components/PageBrowser/PageRow'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import { DEFAULT_LONG_PRESS_DELAY } from '@/hooks/useLongPress'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import { useNavigationStore } from '@/stores/navigation'
 import { useTabsStore } from '@/stores/tabs'
@@ -44,6 +43,12 @@ function makeMockViewport(): ViewportObserver {
 function baseProps(overrides: Partial<RequiredProps> = {}): RequiredProps {
   return {
     pageId: 'page-1',
+    rowId: 'page-row-page-1',
+    name: undefined,
+    depth: 0,
+    expanded: undefined,
+    folderCount: undefined,
+    foldDisabled: false,
     title: 'Project Alpha',
     filterText: '',
     virtualRowIndex: 0,
@@ -53,21 +58,17 @@ function baseProps(overrides: Partial<RequiredProps> = {}): RequiredProps {
     focusedIndex: -1,
     starred: false,
     showAliasBadge: false,
-    deleting: false,
     duplicateTitle: false,
     lastModifiedAt: Date.now() - 3 * 24 * 60 * 60 * 1000, // 3 days ago (epoch-ms)
     inboundLinkCount: 5,
     childBlockCount: 12,
-    hasTags: false,
-    hasTodo: false,
-    hasScheduled: false,
-    hasDue: false,
     multiSelected: false,
     selectionActive: false,
     onToggleMultiSelect: vi.fn(),
     onSelect: vi.fn(),
     onToggleStar: vi.fn(),
-    onDeleteRequest: vi.fn(),
+    onToggleFolder: vi.fn(),
+    menuItems: () => [],
     viewport: makeMockViewport(),
     ...overrides,
   }
@@ -94,8 +95,8 @@ describe('PageRow', () => {
     expect(screen.getByText('Untitled')).toBeInTheDocument()
   })
 
-  it('renders id="page-row-…" with the page id', () => {
-    const { container } = render(<PageRow {...baseProps({ pageId: 'abc' })} />)
+  it('carries the id the grid points at', () => {
+    const { container } = render(<PageRow {...baseProps({ rowId: 'page-row-abc' })} />)
     expect(container.querySelector('#page-row-abc')).not.toBeNull()
   })
 
@@ -120,24 +121,8 @@ describe('PageRow', () => {
     expect(container.querySelector('[data-metadata-children]')).toBeNull()
   })
 
-  it('renders only the first property flag', () => {
-    const { container } = render(
-      <PageRow
-        {...baseProps({
-          hasTags: false,
-          hasTodo: true,
-          hasScheduled: true,
-          hasDue: true,
-        })}
-      />,
-    )
-    const flags = container.querySelectorAll('[data-page-flag]')
-    expect(flags).toHaveLength(1)
-    expect(flags[0]?.getAttribute('data-page-flag')).toBe('todos')
-  })
-
   // The title starts at the row's content edge: the checkbox and
-  // the bookmark sit after it, with delete, and no page icon leads it.
+  // the bookmark sit after it, and no page icon leads it.
   it('starts the row with the title, its checkbox and bookmark after it', () => {
     const { container } = render(<PageRow {...baseProps()} />)
     const cells = container.querySelectorAll('[role="gridcell"]')
@@ -150,15 +135,6 @@ describe('PageRow', () => {
     ]) {
       expect(title.compareDocumentPosition(control)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     }
-  })
-
-  it('puts the flag with the title, out of the metadata column', () => {
-    const { container } = render(<PageRow {...baseProps({ hasTags: true })} />)
-    const flag = container.querySelector('[data-page-flag="tags"]')
-    expect(flag).toHaveTextContent('#tags')
-    expect(container.querySelector('[data-page-metadata]')).not.toContainElement(
-      flag as HTMLElement,
-    )
   })
 
   it('keeps a slot for each metadata column, whether or not it has a count', () => {
@@ -183,11 +159,6 @@ describe('PageRow', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(label)
   })
 
-  it('renders no flag badges when no flags are set', () => {
-    const { container } = render(<PageRow {...baseProps()} />)
-    expect(container.querySelector('[data-page-flag]')).toBeNull()
-  })
-
   it('star toggle fires onToggleStar with the page id', async () => {
     const onToggleStar = vi.fn()
     const user = userEvent.setup()
@@ -197,9 +168,9 @@ describe('PageRow', () => {
   })
 
   // Item #2281 — the star toggle must carry the 44px `touch-target` hit-area on
-  // coarse pointers (matching its sibling delete button) and no longer be
+  // coarse pointers and no longer be
   // hard-sized to h-6 w-6 (24px), which was sub-WCAG on touch.
-  it('star toggle has the 44px touch-target hit-area (matches delete button)', () => {
+  it('star toggle has the 44px touch-target hit-area', () => {
     render(<PageRow {...baseProps()} />)
     const star = screen.getByRole('button', { name: /bookmark page/i })
     expect(star.className).toContain('touch-target')
@@ -209,19 +180,6 @@ describe('PageRow', () => {
   it('starred=true reflects via the data-starred attribute', () => {
     const { container } = render(<PageRow {...baseProps({ starred: true })} />)
     expect(container.querySelector('[data-page-item][data-starred="true"]')).not.toBeNull()
-  })
-
-  it('delete button fires onDeleteRequest with id + title', async () => {
-    const onDeleteRequest = vi.fn()
-    const user = userEvent.setup()
-    render(<PageRow {...baseProps({ pageId: 'page-9', title: 'Roadmap', onDeleteRequest })} />)
-    await user.click(screen.getByRole('button', { name: /delete page/i }))
-    expect(onDeleteRequest).toHaveBeenCalledWith({ id: 'page-9', name: 'Roadmap' })
-  })
-
-  it('delete button is disabled while deleting=true', () => {
-    render(<PageRow {...baseProps({ deleting: true })} />)
-    expect(screen.getByRole('button', { name: /delete page/i })).toBeDisabled()
   })
 
   it('click on the title fires onSelect with id + resolved title', async () => {
@@ -302,19 +260,14 @@ describe('PageRow', () => {
     afterEach(() => {
       vi.mocked(useIsMobile).mockReturnValue(false)
       vi.mocked(useIsTouch).mockReturnValue(false)
-      vi.useRealTimers()
     })
 
-    it('hides the checkbox until something is selected, and always the bookmark and delete', () => {
+    it('hides the checkbox until something is selected, and always the bookmark', () => {
       const { rerender } = render(<PageRow {...baseProps()} />)
       const checkboxCell = screen.getByRole('checkbox').closest('[role="gridcell"]')
       const bookmark = screen.getByRole('button', { name: /bookmark page/i })
-      const trashCell = screen
-        .getByRole('button', { name: /delete page/i })
-        .closest('[role="gridcell"]')
       expect(checkboxCell).toHaveClass('hidden')
       expect(bookmark.closest('[role="gridcell"]')).toHaveClass('hidden')
-      expect(trashCell).toHaveClass('hidden')
       rerender(<PageRow {...baseProps({ selectionActive: true })} />)
       expect(checkboxCell).not.toHaveClass('hidden')
     })
@@ -326,50 +279,60 @@ describe('PageRow', () => {
       expect(
         screen.getByRole('button', { name: /bookmark page/i }).closest('[role="gridcell"]'),
       ).not.toHaveClass('hidden')
-      expect(
-        screen.getByRole('button', { name: /delete page/i }).closest('[role="gridcell"]'),
-      ).not.toHaveClass('hidden')
     })
 
-    it('a long press selects the row, and its release makes no click', () => {
-      vi.useFakeTimers()
+    it('a hold opens the menu, whose first row selects the page', async () => {
       const onToggleMultiSelect = vi.fn()
-      const onSelect = vi.fn()
-      render(
-        <PageRow {...baseProps({ pageId: 'p', title: 'Hi', onToggleMultiSelect, onSelect })} />,
+      const user = userEvent.setup()
+      const bookmark = { label: 'Bookmark', onSelect: vi.fn() }
+      const { rerender } = render(
+        <PageRow
+          {...baseProps({ pageId: 'p', onToggleMultiSelect, menuItems: () => [bookmark] })}
+        />,
       )
-      const title = screen.getByText('Hi')
-      fireEvent.pointerDown(title, { clientX: 10, clientY: 10 })
-      act(() => {
-        vi.advanceTimersByTime(DEFAULT_LONG_PRESS_DELAY)
-      })
-      fireEvent.pointerUp(title)
-      // `false`: the browser is told to send no click after this touch.
-      expect(fireEvent.touchEnd(title)).toBe(false)
-      expect(onToggleMultiSelect).toHaveBeenCalledTimes(1)
-      expect(onToggleMultiSelect.mock.calls[0]?.[0]).toBe('p')
-      expect(onSelect).not.toHaveBeenCalled()
-      // The next press is a tap again.
-      fireEvent.pointerDown(title, { clientX: 10, clientY: 10 })
-      fireEvent.pointerUp(title)
-      expect(fireEvent.touchEnd(title)).toBe(true)
+      const hold = async () => {
+        fireEvent.contextMenu(screen.getByText('Project Alpha'))
+        const sheet = await screen.findByRole('dialog', { name: 'Page actions' })
+        return within(sheet)
+          .getAllByRole('button')
+          .map((row) => row.textContent)
+          .filter((label) => label !== 'Close')
+      }
+      expect(await hold()).toEqual(['Select', 'Bookmark'])
+      await user.click(screen.getByRole('button', { name: 'Select' }))
+      await waitFor(() =>
+        expect(onToggleMultiSelect.mock.calls).toEqual([['p', 'page-row-page-1']]),
+      )
+      // A ticked row is unticked by a tap.
+      rerender(
+        <PageRow
+          {...baseProps({ pageId: 'p', multiSelected: true, menuItems: () => [bookmark] })}
+        />,
+      )
+      expect(await hold()).toEqual(['Bookmark'])
     })
 
-    it('a short tap opens the page', () => {
-      vi.useFakeTimers()
+    it('opens its menu from the star and the checkbox too', async () => {
+      vi.mocked(useIsMobile).mockReturnValue(false)
+      vi.mocked(useIsTouch).mockReturnValue(false)
+      const menuItems = () => [{ label: 'Bookmark', onSelect: vi.fn() }]
+      for (const role of ['checkbox', 'button'] as const) {
+        const { unmount } = render(<PageRow {...baseProps({ pageId: 'p', menuItems })} />)
+        fireEvent.contextMenu(screen.getAllByRole(role).at(-1) as HTMLElement)
+        expect(await screen.findByRole('menuitem', { name: 'Bookmark' })).toBeInTheDocument()
+        unmount()
+      }
+    })
+
+    it('with a mouse, a click opens the page while a selection is on', () => {
+      vi.mocked(useIsMobile).mockReturnValue(false)
+      vi.mocked(useIsTouch).mockReturnValue(false)
       const onToggleMultiSelect = vi.fn()
       const onSelect = vi.fn()
-      render(
-        <PageRow {...baseProps({ pageId: 'p', title: 'Hi', onToggleMultiSelect, onSelect })} />,
-      )
-      const title = screen.getByText('Hi')
-      fireEvent.pointerDown(title, { clientX: 10, clientY: 10 })
-      act(() => {
-        vi.advanceTimersByTime(DEFAULT_LONG_PRESS_DELAY - 100)
-      })
-      fireEvent.pointerUp(title)
-      fireEvent.click(title)
-      expect(onSelect).toHaveBeenCalledWith('p', 'Hi')
+      const props = { pageId: 'p', title: 'Hi', selectionActive: true }
+      render(<PageRow {...baseProps({ ...props, onToggleMultiSelect, onSelect })} />)
+      fireEvent.click(screen.getByText('Hi'))
+      expect(onSelect.mock.calls).toEqual([['p', 'Hi']])
       expect(onToggleMultiSelect).not.toHaveBeenCalled()
     })
 
@@ -390,6 +353,70 @@ describe('PageRow', () => {
       fireEvent.click(screen.getByText('Hi'))
       expect(onToggleMultiSelect).toHaveBeenCalledTimes(1)
       expect(onSelect).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('in a folder', () => {
+    it('shows the last part of the title, and opens the page by its whole title', async () => {
+      const onSelect = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <PageRow
+          {...baseProps({ pageId: 'p', title: 'Work/Plans', name: 'Plans', depth: 1, onSelect })}
+        />,
+      )
+      expect(screen.queryByText('Work/Plans')).toBeNull()
+      await user.click(screen.getByText('Plans'))
+      expect(onSelect).toHaveBeenCalledWith('p', 'Work/Plans')
+    })
+
+    it('starts one step further in per folder', () => {
+      const inset = (depth: number) => {
+        const { unmount } = render(<PageRow {...baseProps({ depth })} />)
+        const title = screen.getByText('Project Alpha').closest('button') as HTMLElement
+        const padding = title.style.paddingLeft
+        unmount()
+        return padding
+      }
+      expect([0, 1, 2].map(inset)).toEqual(['12px', '28px', '44px'])
+    })
+  })
+
+  describe('with pages under it', () => {
+    it('has an arrow that says whether they show, and folds them', async () => {
+      const onToggleFolder = vi.fn()
+      const onSelect = vi.fn()
+      const user = userEvent.setup()
+      const props = baseProps({ title: 'Work', onToggleFolder, onSelect, folderCount: 3 })
+      const { rerender } = render(<PageRow {...props} expanded />)
+      const arrow = screen.getByRole('button', { name: 'Pages in Work' })
+      expect(arrow).toHaveAttribute('aria-expanded', 'true')
+      await user.click(arrow)
+      expect(onToggleFolder.mock.calls).toEqual([['Work']])
+      expect(onSelect).not.toHaveBeenCalled()
+      rerender(<PageRow {...props} expanded={false} />)
+      expect(arrow).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByText('3 pages')).toBeInTheDocument()
+    })
+
+    it('says so to its menu', () => {
+      const menuItems = vi.fn(() => [])
+      const page = { id: 'p', title: 'Work', starred: false }
+      const props = baseProps({ pageId: 'p', title: 'Work', menuItems })
+      const { rerender } = render(<PageRow {...props} expanded />)
+      expect(menuItems).toHaveBeenLastCalledWith({ ...page, holdsPages: true })
+      rerender(<PageRow {...props} expanded={undefined} />)
+      expect(menuItems).toHaveBeenLastCalledWith({ ...page, holdsPages: false })
+    })
+
+    it('has no number before it is known', () => {
+      render(<PageRow {...baseProps({ expanded: true })} />)
+      expect(screen.queryByText(/\d+ pages?$/)).toBeNull()
+    })
+
+    it('does not fold while a filter shows every folder', () => {
+      render(<PageRow {...baseProps({ title: 'Work', expanded: true, foldDisabled: true })} />)
+      expect(screen.getByRole('button', { name: 'Pages in Work' })).toBeDisabled()
     })
   })
 
@@ -415,8 +442,8 @@ describe('PageRow', () => {
           {...baseProps({
             inboundLinkCount: 3,
             childBlockCount: 7,
-            hasTags: true,
-            hasDue: true,
+            expanded: true,
+            folderCount: 2,
           })}
         />
       </div>,
@@ -453,19 +480,5 @@ describe('formatRelativeShort', () => {
     expect(formatRelativeShort('2026-05-07T12:00:00Z', NOW)).toBe('2w')
     expect(formatRelativeShort('2026-01-01T00:00:00Z', NOW)).toBe('4mo')
     expect(formatRelativeShort('2023-01-01T00:00:00Z', NOW)).toBe('3y')
-  })
-})
-
-describe('collectFlagTokens', () => {
-  it('returns an empty array when no flags are set', () => {
-    expect(
-      collectFlagTokens({ hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false }),
-    ).toEqual([])
-  })
-
-  it('preserves a stable order (tags, todos, scheduled, due)', () => {
-    expect(
-      collectFlagTokens({ hasTags: true, hasTodo: true, hasScheduled: true, hasDue: true }),
-    ).toEqual(['tags', 'todos', 'scheduled', 'due'])
   })
 })

@@ -92,11 +92,11 @@ test.describe('the desktop app with a coarse pointer @mobile @pages @editor @att
     ).toBe(true)
 
     await navigateToView(page, 'Pages')
-    const deleteButton = page.getByRole('button', { name: 'Delete page' }).first()
-    await expect(deleteButton).toBeAttached()
-    await expect(deleteButton).toHaveCSS('opacity', '0')
-    await expect(deleteButton).toHaveCSS('min-height', 'auto')
-    await expect(deleteButton).toHaveCSS('width', '24px')
+    const bookmark = page.getByRole('button', { name: 'Bookmark page' }).first()
+    await expect(bookmark).toBeAttached()
+    await expect(bookmark).toHaveCSS('opacity', '0')
+    await expect(bookmark).toHaveCSS('min-height', 'auto')
+    await expect(bookmark).toHaveCSS('width', '24px')
 
     await openPage(page, 'Quick Notes')
     const guideReach = await page.evaluate(() => {
