@@ -1,9 +1,11 @@
 /**
  * useTray — the app shell's half of the tray icon: puts it up at start and
  * renames its menu when the language changes, while *Keep running when I close
- * the window* is on, and answers what the backend reports about it.
+ * the window* is on, and answers what the backend reports: about the icon, and
+ * that the app is about to end.
  */
 
+import { exit } from '@tauri-apps/plugin-process'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,6 +17,7 @@ import { logger } from '@/lib/logger'
 import { openQuickCapture } from '@/lib/overlay-events'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 
@@ -23,8 +26,7 @@ type TrayEvent = 'hide' | 'capture' | 'today' | 'quit'
 
 /**
  * Write what is being typed, through the handlers that do it when the page goes
- * away. A hidden window is not reported to the page on every system, and *Quit*
- * ends the process without closing it.
+ * away: a hidden window is not reported to the page on every system.
  */
 function saveTyping(): void {
   window.dispatchEvent(new Event('pagehide'))
@@ -64,7 +66,12 @@ export function useTray(): void {
         break
       }
       case 'quit': {
-        saveTyping()
+        // The backend ends the app itself when this takes too long.
+        saveBeforeExit()
+          .then(() => exit(0))
+          .catch((err: unknown) => {
+            logger.warn('useTray', 'saving before the end failed', undefined, err)
+          })
         break
       }
       case 'capture': {

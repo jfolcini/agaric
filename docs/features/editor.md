@@ -309,6 +309,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
+Closing the window, *Quit* in the tray and a restart from inside Agaric wait for the saves on their way, at most ten seconds for the first two.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
 
 ### Text that could not be saved

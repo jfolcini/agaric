@@ -7,6 +7,10 @@
 //! start, because the menu's words live in its catalogs; a window closed before
 //! that quits.
 //!
+//! Without the icon, closing ends the app as *Quit* does: the window hides at
+//! once, and the frontend ends the process when every save is answered, because
+//! a save can wait in the page behind another one.
+//!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
 //! is missing, which `panic = "abort"` turns into the end of the app. A desktop
@@ -100,9 +104,10 @@ mod desktop {
     /// Tells the frontend what happened: `useTray` answers each payload.
     const TRAY_EVENT: &str = "tray";
 
-    /// How long *Quit* waits for the frontend to save what was being typed. The
-    /// window is already gone, and an app that does not answer still ends.
-    const QUIT_GRACE: Duration = Duration::from_secs(1);
+    /// When the app ends although the frontend has not ended it: it hangs, or a
+    /// save is still unanswered. Two waits for the database's write lock
+    /// (`busy_timeout`) fit in it.
+    const QUIT_LIMIT: Duration = Duration::from_secs(10);
 
     /// Make the icon, put new words on its menu, or (`None`) remove it.
     pub fn set_icon<R: Runtime>(
@@ -180,10 +185,14 @@ mod desktop {
                 RunEvent::WindowEvent {
                     event: WindowEvent::CloseRequested { api, .. },
                     ..
-                } if app.tray_by_id(TRAY_ID).is_some() => {
+                } => {
                     api.prevent_close();
-                    main_thread::emit(app, TRAY_EVENT, "hide");
-                    hide_window(app);
+                    if app.tray_by_id(TRAY_ID).is_some() {
+                        main_thread::emit(app, TRAY_EVENT, "hide");
+                        hide_window(app);
+                    } else {
+                        quit(app);
+                    }
                 }
                 RunEvent::MenuEvent(event) => on_menu(app, event.id().as_ref()),
                 RunEvent::TrayIconEvent(TrayIconEvent::Click {
@@ -209,17 +218,20 @@ mod desktop {
                 show_window(app);
                 main_thread::emit(app, TRAY_EVENT, "today");
             }
-            QUIT => {
-                main_thread::emit(app, TRAY_EVENT, "quit");
-                hide_window(app);
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(QUIT_GRACE).await;
-                    app.exit(0);
-                });
-            }
+            QUIT => quit(app),
             _ => {}
         }
+    }
+
+    /// `useTray` ends the app once everything typed is saved.
+    fn quit<R: Runtime>(app: &AppHandle<R>) {
+        main_thread::emit(app, TRAY_EVENT, "quit");
+        hide_window(app);
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(QUIT_LIMIT).await;
+            app.exit(0);
+        });
     }
 }
 
@@ -265,7 +277,8 @@ mod tests {
 
     #[cfg(desktop)]
     #[test]
-    fn closing_without_an_icon_ends_the_app() {
+    fn closing_without_an_icon_lets_the_frontend_save_and_end_the_app() {
+        use tauri::Listener as _;
         let app = tauri::test::mock_builder()
             .plugin(plugin())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -273,17 +286,23 @@ mod tests {
         let window = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
-        let (tx, ended) = std::sync::mpsc::channel();
+        let (tx, happened) = std::sync::mpsc::channel();
+        let asked = tx.clone();
+        app.listen("tray", move |event| {
+            asked.send(event.payload().to_owned()).unwrap();
+        });
         std::thread::spawn(move || {
             app.run(move |_, event| match event {
                 RunEvent::Ready => window.close().unwrap(),
-                RunEvent::ExitRequested { .. } => tx.send(()).unwrap(),
+                RunEvent::ExitRequested { .. } => tx.send("ended".to_owned()).unwrap(),
                 _ => {}
             });
         });
 
-        ended
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .expect("the app kept running with no icon to say so");
+        // The mock runtime has no `exit`; `keep-running.e2e.ts` shows the app ending.
+        let first = happened.recv_timeout(std::time::Duration::from_secs(10));
+        assert_eq!(first.as_deref(), Ok("\"quit\""));
+        let second = happened.recv_timeout(std::time::Duration::from_millis(200));
+        assert!(second.is_err(), "the app ended under its saves: {second:?}");
     }
 }

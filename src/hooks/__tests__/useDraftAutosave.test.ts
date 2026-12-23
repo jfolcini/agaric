@@ -23,8 +23,10 @@ import { act, renderHook } from '@testing-library/react'
 import type { RefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 
 // The hook calls `commands.{saveDraft,flushDraft,deleteDraft}` from
@@ -1038,6 +1040,67 @@ describe('useDraftAutosave', () => {
       })
       expect(mockedSaveDraft).toHaveBeenCalledTimes(4)
       expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', 'a b c', 'a')
+    })
+
+    /** Whether the app may end, once every callback that is due has run. */
+    async function mayEnd(): Promise<() => Promise<boolean>> {
+      let ended = false
+      void saveBeforeExit().then(() => {
+        ended = true
+      })
+      return async () => {
+        await vi.advanceTimersByTimeAsync(0)
+        return ended
+      }
+    }
+
+    it('keeps the app until the draft of what is being typed is stored', async () => {
+      const row = deferred<{ status: 'ok'; data: null }>()
+      mockedSaveDraft.mockReturnValueOnce(row.promise)
+      const { ref } = makeEditor({ markdown: '#tag', storedMarkdown: '' })
+      renderAutosave(ref)
+
+      const ended = await mayEnd()
+      expect(await ended()).toBe(false)
+      row.resolve({ status: 'ok', data: null })
+
+      expect(await ended()).toBe(true)
+    })
+
+    // Sent after it, the draft of what was typed since could be stored first.
+    it('keeps the app until the draft of an earlier pause is stored, before the last', async () => {
+      const row = deferred<{ status: 'ok'; data: null }>()
+      mockedSaveDraft.mockReturnValueOnce(row.promise)
+      const { ref, state } = makeEditor({ markdown: '#ta', storedMarkdown: '' })
+      const { result } = renderAutosave(ref)
+      act(() => {
+        result.current.onContentChange()
+        vi.advanceTimersByTime(2000)
+      })
+      state.markdown = '#tag'
+
+      const ended = await mayEnd()
+      expect(await ended()).toBe(false)
+      expect(mockedSaveDraft).toHaveBeenCalledOnce()
+      row.resolve({ status: 'ok', data: null })
+
+      expect(await ended()).toBe(true)
+      expect(mockedSaveDraft).toHaveBeenLastCalledWith('BLOCK_1', '#tag', '')
+    })
+
+    // Left behind, the older text in it is written over the saved one at the next start.
+    it('keeps the app until the draft of a block just saved is deleted', async () => {
+      const saved = deferred<boolean>()
+      const { ref } = makeEditor({ markdown: 'hello', storedMarkdown: 'hello' })
+      const { result } = renderAutosave(ref)
+      act(() => result.current.discardDraft(saved.promise))
+
+      const ended = await mayEnd()
+      expect(await ended()).toBe(false)
+      saved.resolve(true)
+
+      expect(await ended()).toBe(true)
+      expect(mockedDeleteDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
     })
 
     it('does not save empty content on hidden', () => {

@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { holdInvoke } from '@/__tests__/helpers/invoke'
 import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,
@@ -42,6 +43,7 @@ import { logger } from '@/lib/logger'
 import { SYSTEM_MANAGED_PROPERTY_KEYS } from '@/lib/property-save-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -1114,6 +1116,30 @@ describe('PageModeEditor', () => {
       window.dispatchEvent(new Event('pagehide'))
     })
     await oneTask()
+
+    expect(backendText(ids[0] as string)).toBe('first!')
+  })
+
+  it('keeps the app until the save of a page just left is stored', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    act(() => {
+      editor.view.focus()
+    })
+
+    typeAt(editor, 0, 5, '!')
+    const { held } = holdInvoke(mockedInvoke, (command) => command === 'edit_block')
+    unmount()
+    let ended = false
+    const end = saveBeforeExit().then(() => {
+      ended = true
+    })
+    await oneTask()
+    expect(held).toHaveLength(1)
+    expect(ended).toBe(false)
+    held[0]?.()
+    await end
 
     expect(backendText(ids[0] as string)).toBe('first!')
   })

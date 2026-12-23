@@ -8,6 +8,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import { useTray } from '@/hooks/useTray'
 import type { TrayText } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
@@ -18,6 +19,7 @@ import { OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 
@@ -36,6 +38,9 @@ vi.mock('@/lib/platform', async (original) => ({
   ...(await original<typeof import('@/lib/platform')>()),
   isMobilePlatform: vi.fn(() => false),
 }))
+
+const mockExit = vi.fn()
+vi.mock('@tauri-apps/plugin-process', () => ({ exit: (code: number) => mockExit(code) }))
 
 const listeners = new Map<string, (event: { payload: unknown }) => void>()
 vi.mock('@tauri-apps/api/event', () => ({
@@ -157,6 +162,26 @@ describe('useTray events', () => {
 
     window.removeEventListener('pagehide', save)
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the app on quit once what was typed is saved', async () => {
+    const save = deferred<void>()
+    const typed = () => void trackWrite(save.promise)
+    window.addEventListener('pagehide', typed)
+    const send = await renderWithTray()
+
+    await send('quit')
+    window.removeEventListener('pagehide', typed)
+    expect(mockExit).not.toHaveBeenCalled()
+
+    await act(async () => save.resolve())
+    expect(mockExit).toHaveBeenCalledExactlyOnceWith(0)
+  })
+
+  it('stays open after the window hides', async () => {
+    const send = await renderWithTray()
+    await send('hide')
+    expect(mockExit).not.toHaveBeenCalled()
   })
 
   it('explains the first hidden window, and only that one', async () => {
