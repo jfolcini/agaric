@@ -156,6 +156,7 @@ impl LoroEngine {
         let own = self.doc.peer_id();
         let written = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
         let mut named = std::collections::BTreeSet::new();
+        let mut before_purges: HashMap<ID, Option<loro::LoroDoc>> = HashMap::new();
         for node in tree.nodes() {
             if !matches!(tree.is_node_deleted(&node), Ok(true)) {
                 continue;
@@ -190,17 +191,21 @@ impl LoroEngine {
                 .doc
                 .get_changed_containers_in(ID::new(own, seen), unseen);
             // The maps as the purging device had them, read from the doc as
-            // it stood before the purge.
-            let wrote_hidden = || {
-                self.doc.fork_at(&purge.deps).is_ok_and(|before| {
+            // it stood before the purge: one fork for all a purge took, made
+            // only when this device wrote something the purge had not seen.
+            let wrote_hidden = unseen.iter().any(|written| {
+                let before = before_purges
+                    .entry(delete_op)
+                    .or_insert_with(|| self.doc.fork_at(&purge.deps).ok());
+                before.as_ref().is_some_and(|before| {
                     [super::BLOCK_TAGS_ROOT, super::BLOCK_ATTACHMENTS_ROOT]
                         .iter()
                         .filter_map(|root| before.get_map(*root).get(&block_id))
                         .filter_map(|map| map.into_container().ok())
-                        .any(|map| unseen.contains(&map.id()))
+                        .any(|map| map.id() == *written)
                 })
-            };
-            if shows || wrote_hidden() {
+            });
+            if shows || wrote_hidden {
                 named.insert(block_id);
             }
         }
