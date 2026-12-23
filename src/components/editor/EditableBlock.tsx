@@ -254,7 +254,13 @@ function EditableBlockInner({
   // `persistUnmount`'s checkbox branch needs the store API itself (not just a
   // `.getState()` snapshot) for its optimistic `todo_state` write.
   const pageStoreApi = usePageBlockStoreApi()
-  const { edit, editInFlight, splitBlock: split, rootParentId } = pageStoreApi.getState()
+  const {
+    edit,
+    editInFlight,
+    whenEditsSettle,
+    splitBlock: split,
+    rootParentId,
+  } = pageStoreApi.getState()
   const splitBlock = oneBlock ? edit : split
   const prioritySelector = useCallback(
     (s: PageBlockState) => s.blocksById.get(blockId)?.priority ?? null,
@@ -311,6 +317,7 @@ function EditableBlockInner({
     blockId,
     rovingEditorRef,
     edit,
+    whenEditsSettle,
   })
 
   // Subscribe to the editor's `update` change signal while focused. The

@@ -42,9 +42,9 @@ export function useListStyleSyntax({
           logger.error('useListStyleSyntax', 'setListStyle failed', { focusedBlockId, style }, err)
           notify.error(t('blockTree.setListStyleFailed'))
         },
-        commit: (opRefs: OpRef[]) => {
+        commit: async (opRefs: OpRef[]) => {
           notifyUndoNewAction(pageStore.getState().rootParentId, opRefs)
-          void clearTaskStates(pageStore, [focusedBlockId])
+          await clearTaskStates(pageStore, [focusedBlockId])
         },
       }))
     },

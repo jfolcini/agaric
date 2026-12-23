@@ -207,7 +207,12 @@ export function createReducers({
   | 'applyPageSource'
   | 'appendBlock'
 > {
-  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads, inTurn: () => inTurn([]) })
+  const optimisticWrite = createOptimisticWrite({
+    set,
+    get,
+    holdLoads,
+    inTurn: (blockId) => inTurn([heldBlocks.get(blockId)]),
+  })
 
   /** The newest unanswered save of each block's text; the older ones settle before it. */
   const savesInFlight = new Map<string, Promise<SavedText>>()
@@ -504,7 +509,10 @@ export function createReducers({
       }
     },
 
-    whenEditsSettle: savesSettled,
+    whenEditsSettle: async (blockId: string) => {
+      await heldBlocks.get(blockId)
+      await savesSettled(blockId)
+    },
 
     editInFlight: (blockId: string) => savesInFlight.has(blockId),
 
