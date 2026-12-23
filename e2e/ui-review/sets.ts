@@ -73,6 +73,8 @@ export const PROFILES = {
     viewport: { width: 1600, height: 1000 },
     deviceScaleFactor: 1.6,
   },
+  /** The Snap Store's banner, 2880 × 960 px: the app's window, beside its name. */
+  banner: { layout: 'desktop', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
   demo: { layout: 'desktop', viewport: { width: 1024, height: 640 }, deviceScaleFactor: 1.25 },
 } as const satisfies Record<string, Profile>
 

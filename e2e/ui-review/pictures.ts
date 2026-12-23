@@ -4,6 +4,8 @@
  * is on it. `scripts/ui-review.mjs` puts `<name>.png` where it belongs.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { expect, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -63,6 +65,33 @@ async function graph({ page }: Scene): Promise<void> {
   await expect(page.getByTestId('graph-svg')).toBeVisible()
 }
 
+/** The day's picture on the look's own paper, beside the name and what `snapcraft.yaml` says it is. */
+async function banner(scene: Scene): Promise<void> {
+  const { page } = scene
+  await journal('Day')(scene)
+  await expect(page.getByRole('button', { name: 'Add block' }).first()).toBeVisible()
+  await page.mouse.move(0, 0)
+  const window = (await page.screenshot({ animations: 'disabled' })).toString('base64')
+  await page.setViewportSize({ width: 1440, height: 480 })
+  const logo = readFileSync('src-tauri/icons/icon.png').toString('base64')
+  await page.evaluate(
+    ({ app, icon }) => {
+      const cover = document.createElement('div')
+      cover.style.cssText =
+        'position:fixed;inset:0;z-index:99999;overflow:hidden;background:var(--sidebar);color:var(--foreground)'
+      cover.innerHTML = `
+        <img src="data:image/png;base64,${icon}" style="position:absolute;left:80px;top:152px;width:176px">
+        <div style="position:absolute;left:296px;top:144px;width:420px;font-family:var(--font-literata)">
+          <div style="font-size:88px;font-weight:700;line-height:1">Agaric</div>
+          <div style="margin-top:24px;font-size:26px;line-height:1.35;text-wrap:balance">Notes, a daily journal and tasks, kept on your own devices</div>
+        </div>
+        <img src="data:image/png;base64,${app}" style="position:absolute;left:744px;top:56px;width:860px;max-width:none;border-radius:10px;box-shadow:0 12px 48px rgb(60 40 20 / 28%)">`
+      document.body.append(cover)
+    },
+    { app: window, icon: logo },
+  )
+}
+
 export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Picture[]> = {
   readme: [
     { name: 'desktop-day', set: 'readme-light', open: journal('Day') },
@@ -90,6 +119,7 @@ export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Pict
     { name: 'graph', set: 'store-dark', open: graph },
     { name: 'page', set: 'store-dark', open: garden },
     { name: 'search', set: 'store-dracula', open: search },
+    { name: 'banner', set: 'banner-light', open: banner },
     { name: 'demo', set: 'demo-light', open: demo },
   ],
 }
