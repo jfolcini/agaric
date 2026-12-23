@@ -1,4 +1,4 @@
-# Session 5149 — Focus mode
+# Session 5173 — Focus mode
 
 The one PR of #7600, on top of #7610's recents row. The issue has the behaviour, decided by the maintainer; this is what it left open.
 
