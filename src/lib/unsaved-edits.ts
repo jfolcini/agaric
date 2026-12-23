@@ -20,6 +20,7 @@ import { commands } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { trackWrite } from '@/lib/unanswered-writes'
 
 export interface UnsavedEdit {
   /** The text typed, which the block shows. */
@@ -45,7 +46,7 @@ const listeners = new Set<() => void>()
 let draftQueue: Promise<unknown> = Promise.resolve()
 
 function queued<T>(step: () => Promise<T>): Promise<T> {
-  const done = draftQueue.then(step)
+  const done = trackWrite(draftQueue.then(step))
   draftQueue = done.catch(() => undefined)
   return done
 }

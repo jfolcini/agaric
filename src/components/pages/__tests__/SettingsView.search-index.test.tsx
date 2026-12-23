@@ -13,6 +13,7 @@ import { axe } from 'vitest-axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SettingsView } from '@/components/pages/SettingsView'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { settingRowLabel } from '@/hooks/useLandOnSetting'
 import type { MirrorStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { isMobilePlatform } from '@/lib/platform'
@@ -73,9 +74,7 @@ it.each<[SettingsTab, string]>([
   const { container } = render(<SettingsView />)
   await screen.findByTestId(`settings-panel-${tab}`)
   const expectSameRows = () => {
-    const shown = [...document.querySelectorAll('[data-slot="setting-row"]')].map(
-      (row) => row.querySelector('label, p')?.textContent,
-    )
+    const shown = [...document.querySelectorAll('[data-slot="setting-row"]')].map(settingRowLabel)
     const listed = SETTINGS_INDEX.filter((entry) => entry.tab === tab)
       .filter((entry) => entry.labelKey !== SETTINGS_TAB_LABEL_KEYS[tab])
       .filter((entry) => entry.keyboardHints !== false)

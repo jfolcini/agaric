@@ -25,7 +25,7 @@
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   checkForUpdatesNow,
@@ -283,6 +283,10 @@ describe('install flow', () => {
     const downloadAndInstall = vi.fn(async () => {
       order.push('install')
     })
+    // What was typed during the download.
+    const onPageHide = () => order.push('save')
+    window.addEventListener('pagehide', onPageHide)
+    onTestFinished(() => window.removeEventListener('pagehide', onPageHide))
     mockRelaunch.mockImplementation(async () => {
       order.push('relaunch')
     })
@@ -297,7 +301,7 @@ describe('install flow', () => {
     action.onClick()
 
     await waitFor(() => expect(mockRelaunch).toHaveBeenCalled())
-    expect(order).toEqual(['flush', 'install', 'relaunch'])
+    expect(order).toEqual(['flush', 'install', 'save', 'relaunch'])
   })
 
   it('reports a notify.error and skips relaunch when downloadAndInstall rejects', async () => {

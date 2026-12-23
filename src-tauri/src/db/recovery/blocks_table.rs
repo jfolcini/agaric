@@ -89,11 +89,6 @@ pub(super) const HEAD_BLOCKS_INDEXES: &[&str] = &[
     ON blocks(space_id, block_type, deleted_at, id)",
 ];
 
-/// 0089 produced the head shape of `blocks` and is the last migration that
-/// touches the table, so from 0089 on [`HEAD_BLOCKS_TABLE_DDL`] is the shape
-/// the vault expects.
-const HEAD_BLOCKS_SHAPE_MIN_MIGRATION: i64 = 89;
-
 /// If `blocks` is gone from a vault that has run migrations (a rebuild
 /// migration's `DROP TABLE` that was not rolled back, or outside damage),
 /// recreate it empty in its head shape and arm
@@ -104,9 +99,11 @@ const HEAD_BLOCKS_SHAPE_MIN_MIGRATION: i64 = 89;
 ///
 /// # Errors
 ///
-/// A vault older than 0089, or one with no engine snapshot and no delta row
-/// boot reads to reproject, is refused: nothing this build holds can rebuild it. Opening it once with
-/// Agaric 1.0.10, which replays the op log, does.
+/// A vault with no engine snapshot and no delta row boot reads to reproject is
+/// refused: nothing this build holds can rebuild it. Opening it once with
+/// Agaric 1.0.10, which replays the op log, does. A vault older than 0089, which
+/// expects another shape, is refused before this runs
+/// (`refuse_vault_too_old_to_upgrade`).
 pub(crate) async fn ensure_blocks_table_exists(
     pool: &SqlitePool,
 ) -> Result<bool, agaric_core::error::AppError> {
@@ -145,9 +142,7 @@ pub(crate) async fn ensure_blocks_table_exists(
         delta_rows,
         "blocks table missing; recreating it for the engine reprojection"
     );
-    if max_applied_migration < HEAD_BLOCKS_SHAPE_MIN_MIGRATION
-        || (snapshots == 0 && delta_rows == 0)
-    {
+    if snapshots == 0 && delta_rows == 0 {
         return Err(agaric_core::error::AppError::Internal(format!(
             "the vault's blocks table is missing and this build cannot rebuild it \
              (migration {max_applied_migration}, {snapshots} engine snapshots): open the vault \

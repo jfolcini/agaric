@@ -7,6 +7,7 @@
 - With both moved, the toast names no date: "“Submit report” moved to Mon, Feb 1", as it already did for several tasks.
 - With the second refused, it is a failure toast that names the scheduled date, and its *Undo* takes back the due date, as *Move to today* does. The due date is written first, so the one refused after it is always the scheduled one: one text, not two.
 - A task dropped with others on the day it is on already is not counted: the toast and *Undo* are about the ones that moved (the review's finding).
+- The date editor of #7603 can clear both dates of a row; that toast now says "has no date", not "has no due date".
 - `useBlockReschedule.ts` held no hook: it is `task-dates.ts`. The row menu asks `movedFields` which date it moves, in place of `movedDates` with an empty date.
 
 **Red first:** the seven cases in `block-value-write.test.ts` that name the new texts, before the change. Then `just falsify <file> <old> <new> -- <command>`, one break at a time.

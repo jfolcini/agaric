@@ -314,7 +314,9 @@ export function WelcomeModal() {
           // An editor that opened behind the welcome was refused the focus, so it is
           // still open and the store already names its block.
           document
-            .querySelector<HTMLElement>('[data-testid="block-editor"] [contenteditable="true"]')
+            .querySelector<HTMLElement>(
+              `[data-testid="block-editor"][data-block-id="${blockId}"] [contenteditable="true"]`,
+            )
             ?.focus()
         }}
       >

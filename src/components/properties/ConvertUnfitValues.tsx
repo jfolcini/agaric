@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { DateField } from '@/components/properties/DateField'
 import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
 import { Button } from '@/components/ui/button'
@@ -327,11 +328,20 @@ function ReplacementInput({
       />
     )
   }
+  if (choices === null && type === 'date') {
+    return (
+      <DateField
+        value={draft}
+        ariaLabel={label}
+        onPick={onDraft}
+        onClear={draft === '' ? undefined : () => onDraft('')}
+      />
+    )
+  }
   if (choices === null) {
     return (
       <Input
         aria-label={label}
-        type={type === 'date' ? 'date' : 'text'}
         inputMode={type === 'number' ? 'decimal' : undefined}
         value={draft}
         onChange={(e) => onDraft(e.target.value)}

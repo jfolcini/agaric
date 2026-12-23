@@ -48,6 +48,39 @@ describe('useOpenTasks', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
   })
 
+  it('lists the tasks to do and the ones being done that have a text', async () => {
+    const rows = [
+      makeBlockRow({ id: 'TODO', todo_state: 'TODO', content: 'a' }),
+      makeBlockRow({ id: 'DOING', todo_state: 'DOING', content: 'b' }),
+      makeBlockRow({ id: 'DONE', todo_state: 'DONE', content: 'c' }),
+      makeBlockRow({ id: 'EMPTY', todo_state: 'TODO', content: '' }),
+    ]
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        query_by_property: (args) => {
+          const { key, valueTextIn, contentNonEmpty } = args['request'] as {
+            key: string
+            valueTextIn: string[]
+            contentNonEmpty: boolean
+          }
+          if (key !== 'todo_state') return { ...page('T1'), items: [] }
+          return {
+            ...page('T1'),
+            items: rows.filter(
+              (row) =>
+                valueTextIn.includes(row.todo_state ?? '') &&
+                (!contentNonEmpty || row.content !== ''),
+            ),
+          }
+        },
+        batch_resolve: () => [],
+      }),
+    )
+    const { result } = renderHook(() => useOpenTasks(true))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.tasks.map((task) => task.id)).toEqual(['TODO', 'DOING'])
+  })
+
   it('reads nothing while disabled, and lists nothing once disabled again', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({ query_by_property: () => page('T1'), batch_resolve: () => [] }),
@@ -90,7 +123,7 @@ describe('useOpenTasks', () => {
   })
 
   it.each([
-    ['ends', (first: Answer) => first.resolve(page('OLD'))],
+    ['ends', (first: Answer) => first.resolve(page('OLD', 'NEXT'))],
     ['fails', (first: Answer) => first.reject(new Error('late'))],
   ])(
     'reads again when a property changes, and keeps that answer when the first read %s last',
@@ -116,6 +149,8 @@ describe('useOpenTasks', () => {
       })
       expect(result.current.tasks.map((task) => task.id)).toEqual(['NEW'])
       expect(result.current.failed).toBe(false)
+      // Nor is the rest of the read that no longer counts asked for.
+      expect(answers).toHaveLength(2)
       warn.mockRestore()
     },
   )
@@ -142,9 +177,10 @@ describe('useOpenTasks', () => {
     await waitFor(() => expect(result.current.tasks.map((task) => task.id)).toEqual(['NEW']))
   })
 
-  it('waits for nothing while no space is chosen', () => {
+  it('waits for nothing while no space is chosen', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     const { result } = renderHook(() => useOpenTasks(true))
+    await act(async () => {})
     expect(vi.mocked(invoke)).not.toHaveBeenCalled()
     expect(result.current).toMatchObject({ tasks: [], loading: false, failed: false })
   })
@@ -186,6 +222,11 @@ describe('useOpenTasks', () => {
     rerender({ on: true })
     await waitFor(() => expect(result.current.tasks).toHaveLength(1))
     expect(result.current.failed).toBe(false)
+
+    fails = true
+    act(() => recordBlockPropertyChange())
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.tasks).toEqual([])
     warn.mockRestore()
     error.mockRestore()
   })

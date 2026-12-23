@@ -95,6 +95,10 @@ const takesTasks = vi.hoisted(() => ({ current: false }))
 vi.mock('@/hooks/useRescheduleDragSource', () => ({
   useRescheduleDragSourceEnabled: () => takesTasks.current,
 }))
+vi.mock('@/hooks/useAutoScrollOnDrag', () => ({
+  useAutoScrollOnDrag: vi.fn(),
+  useAutoScrollUnderPointer: vi.fn(),
+}))
 vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
 
 vi.mock('@/lib/logger', () => ({
@@ -112,6 +116,7 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import { slotAmongAll, useBlockDnD } from '@/components/block-tree/use-block-dnd'
 import { moveTasks } from '@/hooks/block-value-write'
+import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { logger } from '@/lib/logger'
 import { capturePreDragFocus, consumePreDragFocus } from '@/lib/pre-drag-focus'
@@ -2111,6 +2116,7 @@ describe('a drag to another day (#7616)', () => {
     const params = makeDefaultParams({
       blocks,
       collapsedVisible: blocks,
+      scrollContainerRef: { current: document.body },
       ...(selected && { selectedBlockIds: selected }),
     })
     const { result } = renderHook(() => useBlockDnD(params))
@@ -2175,6 +2181,8 @@ describe('a drag to another day (#7616)', () => {
 
   it('goes nowhere on its own day or off every day', () => {
     dropOver(day(WED), lift('A'))
+    // Written on this day, dated on another.
+    dropOver(day(WED), lift('B'), 'B')
     dropOver(document.body, lift('A'))
     expect(moveTasks).not.toHaveBeenCalled()
   })
@@ -2202,6 +2210,9 @@ describe('a drag to another day (#7616)', () => {
     const { collide } = lift('LINE')
     putUnderPointer(day(WED))
     expect(collide(50)).toEqual([{ id: 'CLOSEST' }])
+    // Outside the window, nothing is under the pointer.
+    putUnderPointer(null)
+    expect(collide(50)).toEqual([{ id: 'CLOSEST' }])
     putUnderPointer(document.body)
     expect(collide(0)).toEqual([{ id: 'CLOSEST' }])
     expect(collide(100)).toEqual([{ id: 'CLOSEST' }])
@@ -2218,6 +2229,32 @@ describe('a drag to another day (#7616)', () => {
     expect(collide(50, 101)).toEqual([])
     putUnderPointer(day(THU))
     expect(collide(50)).toEqual([])
+  })
+
+  it.each<[string, (drag: Lifted) => void]>([
+    ['dropped on a day', (drag) => dropOver(day(THU), drag)],
+    ['cancelled', ({ result }) => act(() => result.current.handleDragCancel())],
+  ])('scrolls what the pointer is over until it is %s', (_end, end) => {
+    /** Whether each scrolls now: the tree's own area, and the one under the pointer. */
+    const scrolling = () => [
+      vi.mocked(useAutoScrollOnDrag).mock.lastCall?.[1],
+      vi.mocked(useAutoScrollUnderPointer).mock.lastCall?.[0],
+    ]
+    const drag = lift('A')
+    expect(vi.mocked(useAutoScrollOnDrag).mock.lastCall?.[0]).toBe(drag.params.scrollContainerRef)
+    expect(scrolling()).toEqual([false, true])
+    end(drag)
+    expect(scrolling()).toEqual([false, false])
+    lift('A', { type: 'keydown' })
+    expect(scrolling()).toEqual([true, false])
+  })
+
+  it('settles where it lands again in the next drag', () => {
+    const drag = lift('A')
+    dropOver(day(THU), drag)
+    expect(drag.result.current.dropSettles).toBe(false)
+    act(() => drag.result.current.handleDragStart(makeDragStartEvent('A') as never))
+    expect(drag.result.current.dropSettles).toBe(true)
   })
 
   it('gives the edited block its focus back', () => {

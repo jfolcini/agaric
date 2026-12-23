@@ -44,17 +44,15 @@ import {
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import { useWeekStart } from '@/hooks/useWeekStart'
-import { dayFromToday, formatDate } from '@/lib/date-utils'
+import { dayFromToday } from '@/lib/date-utils'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
-import { parseISODate } from '@/stores/journal'
 import { useResolveStore } from '@/stores/resolve'
 
-// Lazy: react-day-picker loads when a reschedule popover first opens,
-// not with every agenda/due-panel row.
-const Calendar = lazy(() =>
-  import('@/components/ui/calendar').then((m) => ({ default: m.Calendar })),
+// Lazy: react-day-picker loads when a row's date first opens, not with every
+// agenda/due-panel row.
+const DateEditor = lazy(() =>
+  import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 
 /** A key on a control in the row is not the row's, but Escape still ends a drag. */
@@ -75,26 +73,19 @@ function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string })
   )
 }
 
-/** The row's calendar, on the date `reschedule` replaces: the due date before the scheduled one. */
-function RescheduleCalendar({
+/** The date editor on the date `onReschedule` replaces: the due date before the scheduled one. */
+function RescheduleEditor({
   date,
-  onSelect,
+  onReschedule,
 }: {
   date: string | null | undefined
-  onSelect: (date: Date) => void
+  onReschedule: (date: string | null) => void
 }): React.ReactElement {
-  const { weekStartsOn } = useWeekStart()
-  const selected = (date ? parseISODate(date) : null) ?? undefined
   return (
-    <Calendar
-      mode="single"
-      // Picking the selected day again keeps it rather than deselecting it.
-      required
-      selected={selected}
-      {...(selected !== undefined && { defaultMonth: selected })}
-      weekStartsOn={weekStartsOn}
-      onSelect={onSelect}
-      data-testid="reschedule-calendar"
+    <DateEditor
+      value={date ?? null}
+      onPick={onReschedule}
+      onClear={date ? () => onReschedule(null) : undefined}
     />
   )
 }
@@ -352,8 +343,14 @@ function BlockListItemInner({
   const dates = { due_date: dueDate, scheduled_date: scheduledDate }
   const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placed)
 
-  const moveTo = async (date: string): Promise<void> => {
+  const moveTo = async (date: string | null): Promise<void> => {
     if (task && (await setRowTaskDates(task, movedDates(dates, date, fields)))) onDateChanged?.()
+  }
+
+  const reschedule = (date: string | null): void => {
+    focusRowOnClose.current = true
+    setPopoverOpen(false)
+    void moveTo(date)
   }
 
   // Roving tabindex. When a consumer drives keyboard navigation it
@@ -438,7 +435,11 @@ function BlockListItemInner({
           task with a date no chip shows, or none, for a mouse and the Agenda too.
           Before the page name, so a hidden one leaves the names aligned. */}
       {task && (blockId || calendarOnly || popoverOpen) && (
-        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+        <Popover
+          open={popoverOpen}
+          onOpenChange={setPopoverOpen}
+          sheetTitle={t('block.reschedule')}
+        >
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -461,11 +462,11 @@ function BlockListItemInner({
               <CalendarDays className="h-4 w-4" />
             </button>
           </PopoverTrigger>
-          {/* Outside the content so the popover shell and calendar appear together. */}
+          {/* Outside the content so the popover shell and the editor appear together. */}
           <Suspense fallback={null}>
             <PopoverContent
               align="end"
-              className="w-auto p-0"
+              className="w-auto"
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               onCloseAutoFocus={(e) => {
@@ -475,14 +476,7 @@ function BlockListItemInner({
                 rowRef.current?.focus()
               }}
             >
-              <RescheduleCalendar
-                date={calendarDate}
-                onSelect={(date) => {
-                  focusRowOnClose.current = true
-                  setPopoverOpen(false)
-                  void moveTo(formatDate(date))
-                }}
-              />
+              <RescheduleEditor date={calendarDate} onReschedule={reschedule} />
             </PopoverContent>
           </Suspense>
         </Popover>

@@ -35,8 +35,11 @@ const stateOf = async (page: Page, blockId: string) =>
 
 const toast = (page: Page, text: string): Locator =>
   page.locator('[data-sonner-toast]').filter({ hasText: text })
-const undo = (page: Page, text: string) =>
-  toast(page, text).getByRole('button', { name: 'Undo', exact: true }).click()
+const undo = async (page: Page, text: string): Promise<void> => {
+  // The toasts lie in a stack, the newest over the others, until the pointer is on it.
+  await page.locator('[data-sonner-toast][data-front="true"]').hover()
+  await toast(page, text).getByRole('button', { name: 'Undo', exact: true }).click()
+}
 
 /** The journal's day, read afresh. */
 async function openToday(page: Page): Promise<void> {

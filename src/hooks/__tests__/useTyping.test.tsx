@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useTyping } from '@/hooks/useTyping'
 
 beforeEach(() => vi.useFakeTimers())
@@ -89,5 +90,9 @@ describe('useTyping', () => {
     act(() => second.focus())
     act(() => void vi.runAllTimers())
     expect(result.current).toBe(true)
+  })
+
+  it('stops listening once unmounted', () => {
+    expect(listenersLeftBy(document, () => renderHook(() => useTyping()).unmount())).toEqual([])
   })
 })

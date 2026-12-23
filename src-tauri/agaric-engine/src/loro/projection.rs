@@ -181,8 +181,9 @@ pub async fn reproject_dense_positions(
 ///
 /// Returns `false`, having written nothing, when the sibling right before the
 /// tail is off its rank: the caller then writes the whole group. A vault whose
-/// purges ran before [`rank_purged_groups`] still holds their gaps, which lift
-/// every later sibling above its rank. The check reads one row, so it does not
+/// purges ran before [`rank_purged_groups`] holds their gaps until the boot
+/// repair ([`crate::repair::sibling_order`]), and a gap lifts every later
+/// sibling above its rank. The check reads one row, so it does not
 /// prove the siblings ahead are dense: a trashed block left on a stale rank
 /// can cancel a gap. The tail then leaves those ranks as it found them, where
 /// the whole-group write would have reset them; every rank it does write is

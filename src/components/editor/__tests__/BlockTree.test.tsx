@@ -5480,7 +5480,7 @@ describe('DatePickerOverlay text input', () => {
     const input = screen.getByLabelText('Type a date')
     expect(input).toBeInTheDocument()
     expect(input).toHaveAttribute('type', 'text')
-    expect(input).toHaveAttribute('placeholder', 'today, +3d, Apr 15')
+    expect(input).toHaveAttribute('placeholder', 'today, fri, 3d, Apr 15')
 
     // Calendar should also be present
     expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
@@ -5553,7 +5553,7 @@ describe('DatePickerOverlay text input', () => {
     await user.type(input, 'notadate')
 
     // Should show the error message
-    expect(screen.getByText('Could not parse date')).toBeInTheDocument()
+    expect(await screen.findByText('Could not parse date')).toBeInTheDocument()
     expect(screen.queryByText(/Parsed:/)).not.toBeInTheDocument()
   })
 
@@ -6444,17 +6444,27 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         truncatedTotal,
       })
       useBlockStore.setState({ focusedBlockId: 'B' })
-      renderBlockTree()
+      const { unmount } = renderBlockTree()
       await act(async () => {
         useCommandPaletteStore.getState().open$()
         useBlockStore.setState({ focusedBlockId: null })
       })
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
+      return unmount
     }
     const closePalette = () => act(async () => useCommandPaletteStore.getState().close())
 
     it('is deleted once the palette closes', async () => {
       await leaveForPalette()
+      await closePalette()
+      await waitFor(() => {
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      })
+    })
+
+    it('is deleted when the palette opened another page, which unmounts this one first', async () => {
+      const unmount = await leaveForPalette()
+      unmount()
       await closePalette()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })

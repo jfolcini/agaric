@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { parse } from '@/editor/markdown-serializer'
 import { announce } from '@/lib/announcer'
@@ -11,7 +12,7 @@ import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
-import { clearListStyle, onListStyleShown, setListStyle } from '@/lib/list-style'
+import { clearListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
@@ -70,8 +71,8 @@ const deleteProperty = vi.spyOn(commands, 'deleteProperty')
  * styles shown on it, a refused write's put back, as `BatchPropertiesProvider`
  * does.
  */
-const shownStyles = new Map<string, ListStyle>()
-let stopShowing = () => {}
+let shownStyles: Map<string, ListStyle>
+let stopShowing: () => void
 
 const mockedAnnounce = vi.mocked(announce)
 const mockedLoggerWarn = vi.mocked(logger.warn)
@@ -186,14 +187,7 @@ beforeEach(() => {
   useBlockStore.setState({ focusedBlockId: 'B' })
   setProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
   deleteProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
-  shownStyles.clear()
-  stopShowing = onListStyleShown((id, style) => {
-    const before = shownStyles.get(id) ?? 'none'
-    shownStyles.set(id, style)
-    return (written) => {
-      if (!written) shownStyles.set(id, before)
-    }
-  })
+  ;({ shown: shownStyles, stop: stopShowing } = trackShownListStyles())
 })
 
 afterEach(() => {
@@ -1054,16 +1048,25 @@ describe('useBlockActionOrchestration  scrollIntoView', () => {
 })
 
 describe('useBlockActionOrchestration handleMergeWithPrev', () => {
-  it('merges with previous block', async () => {
-    const params = makeDefaultParams()
-    params.rovingEditor.unmount = vi.fn(() => 'Beta')
+  it.each([
+    { as: 'as it was typed', stored: 'Beta', typed: 'Beta typed', merged: 'AlphaBeta typed' },
+    { as: 'as stored when nothing was typed', stored: 'Beta', typed: null, merged: 'AlphaBeta' },
+    { as: 'as nothing when it holds no text', stored: null, typed: null, merged: 'Alpha' },
+  ])('merges with previous block, $as', async ({ stored, typed, merged }) => {
+    const params = makeDefaultParams({
+      collapsedVisible: [
+        makeBlock({ id: 'A', depth: 0, content: 'Alpha' }),
+        makeBlock({ id: 'B', depth: 0, content: stored }),
+      ],
+    })
+    params.rovingEditor.unmount = vi.fn(() => typed)
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleMergeWithPrev()
     })
 
-    expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', 'AlphaBeta', { baseText: 'Alpha' })
+    expect(params.mergeInto).toHaveBeenCalledWith('B', 'A', merged, { baseText: 'Alpha' })
     // The delete is `merge_blocks`' own, not a second write from the hook.
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.setFocused).toHaveBeenCalledWith('A')
@@ -1686,6 +1689,21 @@ describe('useBlockActionOrchestration handleMergeById', () => {
     expect(params.mergeInto).toHaveBeenCalledWith('C', 'B', 'BetaCharlie', { baseText: 'Beta' })
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.setFocused).toHaveBeenCalledWith('B')
+  })
+
+  it('merges into the block above it now, not the one above it when it was rendered', async () => {
+    const params = makeDefaultParams()
+    const { result, rerender } = renderHook(() => useBlockActionOrchestration(params))
+    params.collapsedVisible = mountScoped(
+      params.collapsedVisible.filter((block) => block.id !== 'B'),
+    )
+    rerender()
+
+    await act(async () => {
+      await result.current.handleMergeById('C')
+    })
+
+    expect(params.mergeInto).toHaveBeenCalledWith('C', 'A', 'AlphaCharlie', { baseText: 'Alpha' })
   })
 
   it('does nothing for first block', async () => {

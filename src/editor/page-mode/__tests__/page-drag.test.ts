@@ -3,11 +3,12 @@
  * (`dropTarget`, block mode's projection), what the drop does to the document
  * (`dropBlock`: the block with the blocks under it), and that the save writes
  * it as the block commands' moves. The pointer itself is Playwright's
- * (`e2e/page-mode-gutter.spec.ts`).
+ * (`e2e/page-mode-gutter.spec.ts`), but for a drop that follows a peer's block,
+ * over boxes given here.
  */
 
 import type { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   blockId,
@@ -22,6 +23,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { dropBlock } from '@/editor/page-mode/page-block-actions'
 import { toggleFold } from '@/editor/page-mode/page-collapse'
+import { startOf } from '@/editor/page-mode/page-document'
 import { dropTarget } from '@/editor/page-mode/page-drag'
 import { createSaveState, savePage } from '@/editor/page-mode/page-save'
 import { DEAD_ZONE_PX, MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
@@ -34,6 +36,7 @@ let editor: Editor | null = null
 afterEach(() => {
   editor?.destroy()
   editor = null
+  vi.restoreAllMocks()
 })
 
 function build(rows: Row[]): Editor {
@@ -216,5 +219,77 @@ describe('dropTarget', () => {
       slot: last - 1,
       depth: deepest - 1,
     })
+  })
+})
+
+describe('a drag', () => {
+  /** Rows of 32 px, a block `tall` of 320, in what is else 1000 px high; `at` fires a pointer event. */
+  function overBoxes(ed: Editor) {
+    const { view } = ed
+    const boxes = () => {
+      let bottom = 0
+      return [...view.dom.children].map((_, index) => {
+        const top = bottom
+        bottom += ed.state.doc.child(index).textContent === 'tall' ? 320 : 32
+        return new DOMRect(0, top, 600, bottom - top)
+      })
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return boxes()[[...view.dom.children].indexOf(this)] ?? new DOMRect(0, 0, 600, 1000)
+    })
+    vi.spyOn(view, 'posAtCoords').mockImplementation(({ top }) => {
+      const index = boxes().findIndex((box) => top < box.bottom)
+      return index < 0 ? null : { pos: startOf(ed.state.doc, index) + 1, inside: -1 }
+    })
+    return (type: string, target: EventTarget, clientY: number) =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 10, clientY }))
+  }
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  const ROWS: Row[] = [
+    [A, 0, 'a'],
+    [B, 0, 'b'],
+    [C, 0, 'c'],
+  ]
+  const pressFirst = async (ed: Editor, at: ReturnType<typeof overBoxes>) => {
+    at('pointermove', ed.view.dom.children[0] as Element, 10)
+    await frame()
+    at('pointerdown', ed.view.dom.parentElement?.querySelector('[data-page-grip]') as Element, 10)
+  }
+
+  it('that holds still drops where the pointer is once a peer has added a block above', async () => {
+    const ed = build(ROWS)
+    const { view } = ed
+    const at = overBoxes(ed)
+
+    await pressFirst(ed, at)
+    // Over the lower half of the third row.
+    at('pointermove', window, 85)
+    const tall = ed.state.doc
+      .child(0)
+      .type.create(null, ed.schema.nodes['paragraph']?.create(null, ed.schema.text('tall')))
+    view.dispatch(ed.state.tr.insert(0, tall))
+    at('pointerup', window, 85)
+
+    expect(rowsOf(ed.state.doc).map(([, , text]) => text)).toEqual(['a', 'tall', 'b', 'c'])
+  })
+
+  it('held near the bottom edge scrolls the page down, and near the top back up', async () => {
+    const ed = build(ROWS)
+    const scroller = ed.view.dom.parentElement as HTMLElement
+    scroller.style.overflowY = 'auto'
+    document.body.append(scroller)
+    onTestFinished(() => {
+      scroller.remove()
+    })
+    const at = overBoxes(ed)
+
+    await pressFirst(ed, at)
+    at('pointermove', window, 990)
+    await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(20))
+    at('pointermove', window, 10)
+    await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(20))
+    at('pointerup', window, 10)
   })
 })

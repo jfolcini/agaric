@@ -218,7 +218,8 @@ describe('BootGate', () => {
       </BootGate>,
     )
 
-    expect(screen.getByText(t('boot.spacesLoadFailed'))).toBeInTheDocument()
+    // A failure's own text can hold paragraphs, which this class keeps apart.
+    expect(screen.getByText(t('boot.spacesLoadFailed'))).toHaveClass('whitespace-pre-line')
     expect(screen.queryByText(t('boot.failedToStartHint'))).not.toBeInTheDocument()
   })
 

@@ -593,7 +593,9 @@ impl CommandTx {
     /// commits its ops here, undo and attachment ops included, so this is the
     /// one place the LOCAL path keeps "Last edited" fresh; an error rolls the
     /// command back. When the queued ops remove an alias or purge a block, it
-    /// also hands each alias no row holds to its next claimant.
+    /// also hands each alias no row holds to its next claimant. When one moves
+    /// a block to another space, it names the blocks whose declined links the
+    /// move made resolvable, and reindexes them after the dispatch.
     ///
     /// A commit that wrote ops is a local edit, and runs the materializer's
     /// [`on_local_commit`](crate::materializer::Materializer::on_local_commit)
@@ -616,6 +618,7 @@ impl CommandTx {
             agaric_store::cache::raise_pages_last_edited_ms(tx, &touched).await?;
         }
         self.hand_off_unheld_page_aliases(materializer).await?;
+        let relinked = self.links_a_space_move_made_resolvable().await?;
         self.commit_with_engine_deltas().await?;
         // Commit succeeded: from here the Drop assert (below) is armed.
         // We must drain `pending` before this method returns, or the
@@ -626,7 +629,44 @@ impl CommandTx {
         self.note_local_edit(materializer, count);
         let ops: Vec<CommitOp<'_>> = drained.iter().map(PendingDispatch::commit_op).collect();
         materializer.dispatch_commit(&ops);
+        for block_id in relinked {
+            let task = crate::materializer::MaterializeTask::ReindexBlockLinks {
+                block_id: block_id.into(),
+            };
+            if let Err(e) = materializer.try_enqueue_background(task) {
+                tracing::warn!(error = %e, "failed to enqueue a link reindex after a space move");
+            }
+        }
         Ok(count)
+    }
+
+    /// The blocks holding a declined link that this commit made resolvable by
+    /// moving a block to another space: source and target now share one. A
+    /// declined link is read again only when its target is reindexed, and a
+    /// `space` op reindexes no block, so the commit names them itself. Only the
+    /// dispatched ops are read: a page create stamps `space` undispatched, and
+    /// must not pay for this scan.
+    async fn links_a_space_move_made_resolvable(&mut self) -> Result<Vec<String>, sqlx::Error> {
+        let moves_a_block = self.pending.iter().any(|pending| {
+            let record = pending.record();
+            record.op_type == OpType::SetProperty.as_str()
+                && serde_json::from_str::<serde_json::Value>(&record.payload)
+                    .is_ok_and(|p| p["key"] == agaric_store::op::SPACE_PROPERTY_KEY)
+        });
+        match self.inner.as_mut() {
+            Some(tx) if moves_a_block => {
+                sqlx::query_scalar!(
+                    r#"SELECT DISTINCT u.source_id AS "source_id!" FROM block_links_unresolved u
+                         JOIN blocks s ON s.id = u.source_id
+                         JOIN blocks t ON t.id = u.target_id
+                        WHERE s.deleted_at IS NULL AND t.deleted_at IS NULL
+                          AND s.space_id = t.space_id"#
+                )
+                .fetch_all(&mut ***tx)
+                .await
+            }
+            _ => Ok(Vec::new()),
+        }
     }
 
     /// Run [`project_unheld_page_alias_claims`] in this transaction when the

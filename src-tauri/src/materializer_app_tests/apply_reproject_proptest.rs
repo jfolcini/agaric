@@ -40,8 +40,8 @@
 //! `sql_only_fallback::count()` counter, a monotonic `AtomicU64` shared by every
 //! test running in the SAME process. For why that read is still sound under
 //! `cargo nextest run` and NOT under concurrent plain `cargo test` — see
-//! `agaric_engine::loro::shared`'s module docs (the
-//! canonical statement); this file does not restate the mechanism.
+//! `agaric_engine::loro::shared`'s module docs (the canonical statement); this
+//! file does not restate the mechanism.
 //!
 //! ## Properties
 //!

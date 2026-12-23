@@ -14,7 +14,9 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
+import { formatCompactDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { rowOf } from '@/lib/tauri-mock/property-keys'
@@ -134,7 +136,6 @@ describe('ConvertUnfitValues', () => {
     ['text', null, { value_num: 42 }, '42'],
     ['url', null, { value_num: 7 }, '7'],
     ['number', null, { value_text: 'many' }, 'many'],
-    ['date', null, { value_text: 'soon' }, 'soon'],
   ])('gives a %s key a text input', async (valueType, options, fields, value) => {
     await declare('probe', valueType, options)
     holds(MTG_1, 'probe', fields)
@@ -146,7 +147,7 @@ describe('ConvertUnfitValues', () => {
     // Text takes the value itself; the other types take none of it, by construction.
     const prefilled = valueType === 'text' || valueType === 'url'
     expect(input.value).toBe(prefilled ? value : '')
-    expect(input.type).toBe(valueType === 'date' ? 'date' : 'text')
+    expect(input.type).toBe('text')
     expect(input.getAttribute('inputmode')).toBe(valueType === 'number' ? 'decimal' : null)
   })
 
@@ -226,7 +227,7 @@ describe('ConvertUnfitValues', () => {
     await findRow(dialog, 'later')
     expect(convertButton(dialog, 0)).toBeDisabled()
 
-    await user.type(replacement(dialog, 'soon'), '2026-03-01')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
     expect(within(dialog).getByText(t('propertiesView.convertSummary', { count: 2 }))).toBeVisible()
     await user.click(convertButton(dialog, 2))
 
@@ -254,13 +255,27 @@ describe('ConvertUnfitValues', () => {
     ])
   })
 
+  it('a date taken back leaves the value as it is', async () => {
+    const user = userEvent.setup()
+    await whenHoldsWords()
+    render(<PropertyDefinitionsList />)
+    const dialog = await openConvert('when')
+    await findRow(dialog, 'soon')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
+    expect(convertButton(dialog, 2)).toBeEnabled()
+
+    await user.click(replacement(dialog, 'soon'))
+    await user.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
+    expect(convertButton(dialog, 0)).toBeDisabled()
+  })
+
   it('closes, counts again, and lists only the values left', async () => {
     const user = userEvent.setup()
     await whenHoldsWords()
     render(<PropertyDefinitionsList />)
     let dialog = await openConvert('when')
     await findRow(dialog, 'soon')
-    await user.type(replacement(dialog, 'soon'), '2026-03-01')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
     await user.click(convertButton(dialog, 2))
 
     await waitFor(() => {
@@ -284,7 +299,7 @@ describe('ConvertUnfitValues', () => {
     render(<PropertyDefinitionsList />)
     const dialog = await openConvert('when')
     await findRow(dialog, 'soon')
-    await user.type(replacement(dialog, 'soon'), '2026-03-01')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
     await user.click(convertButton(dialog, 2))
     await waitFor(() => {
       expect(badge('when')).toHaveTextContent(t('propertiesView.unfitBadge', { count: 1 }))
@@ -309,7 +324,7 @@ describe('ConvertUnfitValues', () => {
     expect(await findRow(dialog, 'soon')).toHaveTextContent(
       t('propertiesView.convertBlocks', { count: 2 }),
     )
-    await user.type(replacement(dialog, 'soon'), '2026-03-01')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
 
     // Another device writes "soon" on a third block.
     holds(MTG_2, 'when', { value_text: 'soon' })
@@ -323,7 +338,7 @@ describe('ConvertUnfitValues', () => {
         t('propertiesView.convertBlocks', { count: 3 }),
       )
     })
-    expect(replacement(dialog, 'soon')).toHaveValue('2026-03-01')
+    expect(replacement(dialog, 'soon')).toHaveTextContent(formatCompactDate('2026-03-01'))
     expect(textOf(MTG_1, 'when')).toBe('soon')
 
     await user.click(convertButton(dialog, 3))
@@ -364,7 +379,8 @@ describe('ConvertUnfitValues', () => {
       await findRow(dialog, 'soon')
       const label = t('propertiesView.convertReplacementLabel', { value: 'soon' })
 
-      await user.type(
+      await typeDate(
+        user,
         within(dialog).getByLabelText(t('property.datetimeDateLabel', { label })),
         '2026-11-14',
       )
@@ -549,13 +565,13 @@ describe('ConvertUnfitValues', () => {
     const dialog = await openConvert('when')
     await findRow(dialog, 'later')
     expect(within(dialog).queryByText('soon')).not.toBeInTheDocument()
-    await user.type(replacement(dialog, 'later'), '2026-04-01')
+    await typeDate(user, replacement(dialog, 'later'), '2026-04-01')
 
     await user.click(within(dialog).getByRole('button', { name: t('action.loadMore') }))
     await findRow(dialog, 'soon')
-    expect(replacement(dialog, 'later')).toHaveValue('2026-04-01')
+    expect(replacement(dialog, 'later')).toHaveTextContent(formatCompactDate('2026-04-01'))
     expect(within(dialog).queryByRole('button', { name: t('action.loadMore') })).toBeNull()
-    await user.type(replacement(dialog, 'soon'), '2026-03-01')
+    await typeDate(user, replacement(dialog, 'soon'), '2026-03-01')
     await user.click(convertButton(dialog, 3))
 
     await waitFor(() => {

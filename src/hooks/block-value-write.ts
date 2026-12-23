@@ -185,6 +185,7 @@ function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): Ui
   if (due && scheduled) return t('taskRow.moved', { text, day: dayInSentence(due) })
   if (due) return t('taskRow.due', { text, day: dayInSentence(due) })
   if (scheduled) return t('taskRow.scheduled', { text, day: dayInSentence(scheduled) })
+  if (due === null && scheduled === null) return t('taskRow.noDate', { text })
   return due === null ? t('taskRow.noDueDate', { text }) : t('taskRow.noScheduledDate', { text })
 }
 
@@ -349,8 +350,9 @@ function movedMessage(
 }
 
 /**
- * Give dragged tasks, all of one page, the `data-drop-date` they were let go on.
- * It is one change: one Undo takes all of them back.
+ * Give dragged tasks the `data-drop-date` they were let go on. A list row lifts
+ * one task and a note's grip its own tree's selection, so they are of one page,
+ * and one Undo there takes all of them back.
  */
 export async function moveTasks(lifted: readonly PlacedTask[], day: string): Promise<void> {
   const to = day === NO_DATE ? null : day

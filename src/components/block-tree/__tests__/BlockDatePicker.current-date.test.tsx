@@ -1,7 +1,7 @@
 /**
  * BlockDatePicker opened on a date a block already has: the date is
  * the selected day, its month is in view, the title names which date is
- * edited, and a "Clear date" button removes it. The real calendar renders
+ * edited, and a "Clear" button removes it. The real calendar renders
  * here; `BlockDatePicker.test.tsx` mocks it.
  */
 
@@ -69,7 +69,7 @@ describe('BlockDatePicker on an existing date', () => {
       />,
     )
 
-    const clear = screen.getByRole('button', { name: t('datePicker.clearDate') })
+    const clear = screen.getByRole('button', { name: t('dateChip.clear') })
     clear.focus()
     await user.keyboard('{Enter}')
 
@@ -78,9 +78,17 @@ describe('BlockDatePicker on an existing date', () => {
   })
 
   it('offers no clear and selects nothing when the block has no such date', () => {
-    render(<BlockDatePicker mode="due" value={null} onSelect={onSelect} onClose={onClose} />)
+    render(
+      <BlockDatePicker
+        mode="due"
+        value={null}
+        onSelect={onSelect}
+        onClose={onClose}
+        onClear={onClear}
+      />,
+    )
 
-    expect(screen.queryByRole('button', { name: t('datePicker.clearDate') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
     expect(selectedDays()).toEqual([])
   })
 

@@ -97,6 +97,11 @@ describe('useGraphZoom', () => {
     expect(zoom).not.toHaveBeenCalled()
   })
 
+  it('fits nothing while there is no graph drawn', () => {
+    const { result } = renderHook(() => useGraphZoom({ current: null }))
+    expect(result.current.fitToView(NODES)).toBeNull()
+  })
+
   it('attach registers a keydown listener and returns a cleanup that removes it', () => {
     const ref = React.createRef<SVGSVGElement>()
     const { result } = renderHook(() => useGraphZoom(ref))

@@ -438,6 +438,11 @@ function EditableBlockInner({
     rootParentId,
     pageStore: pageStoreApi,
   })
+  // StrictMode (`npm run dev`) unmounts a new block once for a check, which takes its focused
+  // editor out. React drops that blur in a real unmount; here the wrapper is gone already.
+  const blurSection = (e: React.FocusEvent) => {
+    if (wrapperRef.current) handleBlur(e)
+  }
   const handleToolbarBlur = useCallback(
     (related: Element | null) => {
       if (wrapperRef.current) leave(wrapperRef.current, related)
@@ -576,7 +581,7 @@ function EditableBlockInner({
       className={cn('block-editor rounded-md', isDragOver && 'ring-2 ring-ring bg-ring/5')}
       data-testid="block-editor"
       data-block-id={blockId}
-      onBlur={handleBlur}
+      onBlur={blurSection}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}

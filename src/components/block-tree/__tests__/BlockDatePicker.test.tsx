@@ -138,7 +138,7 @@ describe('BlockDatePicker', () => {
     expect(input).toHaveAttribute('aria-invalid', 'false')
     await user.type(input, 'xyz')
 
-    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(input).toHaveAccessibleDescription('Could not parse date')
     expect(screen.queryByRole('alert')).toBeNull()
   })

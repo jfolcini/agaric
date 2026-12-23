@@ -167,6 +167,7 @@ import { notify } from '@/lib/notify'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -951,7 +952,7 @@ function PageModeDocument({
       chain = chain.then(step).catch((err: unknown) => {
         logger.error('PageModeEditor', 'Page mode save threw', { pageId }, err)
       })
-      return chain
+      return trackWrite(chain)
     }
     const flush = (closing = false): Promise<void> => {
       stopTimer()
