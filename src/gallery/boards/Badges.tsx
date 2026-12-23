@@ -2,11 +2,13 @@ import { Tag } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 import { DateChip } from '@/components/common/DateChip'
+import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { PropertyChip } from '@/components/properties/PropertyChip'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { Kbd } from '@/components/ui/kbd'
+import { metaChipVariants } from '@/components/ui/meta-chip'
 import { SectionCount } from '@/components/ui/section-count'
 import { Row } from '@/gallery/Row'
 
@@ -55,6 +57,16 @@ export function Badges(): ReactElement {
         ))}
         <DateChip kind="scheduled" date={DUE.later} />
         <DateChip kind="due" date={DUE.later} onClick={() => undefined} data-force="hover" />
+      </Row>
+      <Row label="a task's chips, its row hovered">
+        <span className="flex items-center gap-2 rounded-md bg-accent/50 p-2">
+          {['1', '2', '3'].map((level) => (
+            <PriorityBadge key={level} priority={level} />
+          ))}
+          <DateChip kind="due" date={DUE.later} />
+          <span className={metaChipVariants({ tone: 'neutral' })}>Weekly</span>
+          <span className={metaChipVariants({ tone: 'outline' })}>+3</span>
+        </span>
       </Row>
       <Row label="properties">
         <PropertyChip propKey="effort" value="1d" />
