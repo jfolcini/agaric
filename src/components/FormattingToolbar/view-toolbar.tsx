@@ -103,7 +103,7 @@ export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement
     // Sticky offsets count from inside the scroller's padding, which the bar covers.
     <div
       className={cn(
-        'pointer-events-none sticky top-(--recents-foot) z-20 transition-[top] duration-moderate ease-out',
+        'pointer-events-none sticky top-(--recents-foot) z-20',
         room && 'h-[calc(2.25rem-var(--pane-gutter))]',
       )}
       data-view-toolbar=""

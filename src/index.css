@@ -3869,7 +3869,14 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
  * `clip-path` would also cut what is `fixed` in here, such as the toolbar at a tablet's foot.
  * What sticks in the scroller would stick behind them: a bar of the text stands at
  * `--recents-foot`, where the row ends now, and a column beside the text at `--recents-h`,
- * so that it does not move. */
+ * so that it does not move.
+ * `--recents-shift` is what slides, and all the rest follows from it: a row that comes or goes
+ * with its view changes `--recents-h`, and nothing may slide for that. */
+@property --recents-shift {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 :root {
   --recents-h: 0px;
   --recents-foot: 0px;
@@ -3878,21 +3885,18 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   --recents-h: calc(2.25rem + 1px);
   --recents-shift: 0px;
   --recents-foot: calc(var(--recents-h) + var(--recents-shift));
+  transition: --recents-shift var(--duration-moderate) var(--ease-out);
   @variant coarse {
     --recents-h: calc(2.75rem + 1px);
   }
 
-  > :is([data-recents], [data-slot='view-header-outlet'], [data-slot='main-content']),
-  > [data-slot='main-content'] > [data-slot='scroll-area-viewport'] {
-    transition: var(--duration-moderate) var(--ease-out);
-    transition-property: translate, margin-top, visibility;
-  }
   > :is([data-recents], [data-slot='view-header-outlet']) {
     translate: 0 var(--recents-shift);
   }
   > [data-recents] {
     height: var(--recents-h);
     clip-path: inset(calc(-1 * var(--recents-shift)) 0 0);
+    transition: visibility var(--duration-moderate);
   }
   > [data-slot='main-content'] {
     margin-top: var(--recents-shift);

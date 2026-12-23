@@ -88,10 +88,10 @@ function place(text: Locator): Promise<{ y: number; range: number }> {
 }
 
 /**
- * Over the next half second: the places `text` has, scrolling aside, and the most room between
- * what stands over the scroller and where the scroller is cut off.
+ * Over the next half second: the places `text` has, scrolling aside, the most room between
+ * what stands over the scroller and where the scroller is cut off, and whether the row slid.
  */
-function watch(text: Locator): Promise<{ places: number[]; gap: number }> {
+function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: boolean }> {
   return text.evaluate(async (el) => {
     const scroller = document.getElementById('main-content')
     const pane = scroller?.parentElement
@@ -99,14 +99,16 @@ function watch(text: Locator): Promise<{ places: number[]; gap: number }> {
     if (!scroller || !pane || !over) throw new Error('no scroller')
     const places = new Set<number>()
     let gap = 0
+    let slid = false
     const end = performance.now() + 500
     while (performance.now() < end) {
       await new Promise(requestAnimationFrame)
       places.add(Math.round((el.getBoundingClientRect().top + scroller.scrollTop) * 10) / 10)
       const cut = pane.getBoundingClientRect().top - over.getBoundingClientRect().bottom
       gap = Math.max(gap, Math.round(Math.abs(cut)))
+      slid ||= (pane.parentElement?.getAnimations().length ?? 0) > 0
     }
-    return { places: [...places], gap }
+    return { places: [...places], gap, slid }
   })
 }
 
@@ -139,7 +141,9 @@ async function selectLines(page: Page, ...lines: string[]): Promise<void> {
 
 /** Once the row has come or gone. */
 async function settled(page: Page): Promise<void> {
-  await row(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await page
+    .locator('[data-slot="sidebar-inset"]')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 }
 
 const VIEWS: { name: string; open: (page: Page) => Promise<Locator> }[] = [
@@ -192,7 +196,7 @@ for (const [width, height] of [
       await expect(row(page)).toBeHidden()
       await expect.poll(() => above(page)).toEqual({ overHeader: 0, overText: 0 })
       // In every frame of the slide.
-      expect(await seen).toEqual({ places: [before.y], gap: 0 })
+      expect(await seen).toEqual({ places: [before.y], gap: 0, slid: true })
       const away = await place(text)
       expect(away.y).toBe(before.y)
 
@@ -327,6 +331,25 @@ test('it keeps away from the bar of selected blocks as well @pages @editor', asy
   await expect(row(page)).toBeVisible()
   await selectLines(page, 'line 15', 'line 16')
   await expect(row(page)).toBeHidden()
+})
+
+test('the row comes and goes with a view without sliding the text @pages', async ({ page }) => {
+  await waitForBoot(page)
+  // The first page of all: the row has nothing to show until it is left.
+  await openPage(page, 'Quick Notes')
+  await expect(row(page)).toHaveCount(0)
+  const tops = main(page).evaluate(async (el) => {
+    const seen = new Set<number>()
+    const end = performance.now() + 1500
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      if (document.querySelector('[data-recents]')) seen.add(el.getBoundingClientRect().top)
+    }
+    return [...seen]
+  })
+  await navigateToView(page, 'Pages')
+  await expect(row(page)).toBeVisible()
+  expect(await tops).toHaveLength(1)
 })
 
 test('what the app scrolls to the top stands clear of the row @pages', async ({ page }) => {
