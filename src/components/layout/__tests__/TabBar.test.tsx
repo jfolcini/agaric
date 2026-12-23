@@ -1,8 +1,10 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { TabBar } from '@/components/layout/TabBar'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
@@ -40,6 +42,7 @@ function resetStore() {
 describe('TabBar', () => {
   beforeEach(() => {
     resetStore()
+    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
     mockedUseIsMobile.mockReturnValue(false)
     mockedUseIsTouch.mockReturnValue(false)
   })

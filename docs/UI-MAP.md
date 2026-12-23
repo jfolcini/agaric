@@ -51,7 +51,7 @@ App
 │   └── SidebarInset
 │       ├── Header bar           (view-specific controls; the view's name on a phone only)
 │       ├── TabBar               (hoisted; 2+ tabs, not on a touch phone)
-│       ├── QuickAccessBar       (recents strip; not on a touch phone, on Settings or with 2+ tabs)
+│       ├── QuickAccessBar       (recents strip, away while you scroll down; not on a touch phone, on Settings or with 2+ tabs)
 │       ├── ViewHeaderOutletSlot (sticky page header outlet)
 │       └── ScrollArea
 │           └── ViewDispatcher → one of the Views below

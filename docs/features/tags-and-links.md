@@ -96,6 +96,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 ## Block & page links
 
 - **Insert a page link**: type `[[` to open the page picker, and pick a page or paste a title.
+  `Ctrl+O` and `[[` while you edit a block do the same from the quick switcher: `Enter` puts the link where the caret was, or at the end of the block when leaving it took that text out (a second paragraph, a `key:: value` line).
 - **Drag a page in**: on desktop, drag a bookmark or a recent page from the sidebar into the editor to link it: in page mode and *Edit as Markdown* where it is dropped, in block mode at the end of the block.
 - **Page chip**: a link renders as a chip with the target's title; click it to open the page in the active tab.
   `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.

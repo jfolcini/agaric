@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -711,60 +712,16 @@ function App() {
   // soon as the boot-gated viewport mounts, not on the first navigation.
   useScrollRestore(mainContentEl, viewKey)
 
-  // ── View transition fade ─────────────────────────────────────────
-  // The pane hides synchronously when the view key changes and fades back in
-  // via CSS once the new view has had a beat to load.
-  //
-  // `fadeVisible` is DERIVED from which view key has been faded in, never held
-  // as its own boolean. The boolean version re-armed the fade-in from
-  // `useEffect(…, [fadeVisible])`, and an effect only sees values React
-  // COMMITS: when a second view change coalesced with the pending
-  // `setFadeVisible(true)`, the committed value went `false → false`, the
-  // effect was skipped, no timer was re-armed, and the pane stayed `opacity-0`
-  // until the next navigation — a blank app under a correct header and
-  // sidebar. Keying on `viewKey` removes the class rather than narrowing the
-  // window, since the deps provably change on every switch however React
-  // batches. Computing it during render keeps the hide in the same commit as
-  // the view change.
-  //
-  // Keying on the view has two consequences that the boolean did not have.
-  // Both are deliberate and both are pinned in `viewTransition.test.tsx`:
-  //
-  //  1. The beat is measured from the LAST switch, not the first. The effect
-  //     clears and re-arms whenever `viewKey` changes, so clicking through
-  //     views faster than 150ms keeps the pane blank until the user pauses.
-  //     That is the intent: the view that ends up on screen is the
-  //     one that gets its load beat. The boolean armed a single timer on the
-  //     first switch and then revealed whichever view happened to be current
-  //     when it fired, typically one that had had far less than 150ms.
-  //  2. Re-entering a view inside its own fade window (A → B → A) skips the
-  //     hide: B's timer never fired, so `visibleKey` is still A and
-  //     `fadeVisible` is true on the return render. Note this is NOT
-  //     "the DOM still holds A" — `ViewDispatcher` switches on `currentView`,
-  //     so A is genuinely unmounted and remounted, and views that load into
-  //     local state (TagList, PageBrowser, TrashView) re-fetch and can show a
-  //     skeleton frame. We take that over 150ms more blankness: the pane is
-  //     already `opacity-0` at that instant so nothing is flashed away, A has
-  //     already earned one beat, and this is what BOUNDS (1) — an oscillating
-  //     user always has a view that comes back at once instead of a pane that
-  //     stays blank for as long as they keep clicking.
-  //
-  // With motion off there is no fade for content to land in the middle of, so
-  // the pane shows at once instead of standing blank for the beat. The effect
-  // still records the key, so turning motion back on cannot strand a hidden pane.
-  const [visibleKey, setVisibleKey] = useState(viewKey)
-  const fadeVisible = visibleKey === viewKey || shouldReduceMotion()
-
-  useEffect(() => {
-    if (visibleKey === viewKey) return undefined
-    // Delay fade-in by 150ms to allow page content to load from SQLite
-    // before the opacity transition begins, preventing CLS from skeleton
-    // placeholders being replaced by actual content mid-fade.
-    const id = setTimeout(() => {
-      setVisibleKey(viewKey)
-    }, 150)
-    return () => clearTimeout(id)
-  }, [viewKey, visibleKey])
+  // ── View change fade ─────────────────────────────────────────────
+  // Started by hand: one page after another changes no element here.
+  const viewRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const view = viewRef.current
+    if (!view || shouldReduceMotion()) return
+    view.classList.remove('view-enter')
+    view.getBoundingClientRect() // Without a layout between the two, nothing starts again.
+    view.classList.add('view-enter')
+  }, [viewKey])
 
   return (
     <BootGate>
@@ -907,12 +864,8 @@ function App() {
               />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
-                className={cn(
-                  'flex flex-1 min-h-0 flex-col pr-(--side-room)',
-                  fadeVisible
-                    ? 'opacity-100 transition-opacity duration-normal ease-smooth'
-                    : 'opacity-0',
-                )}
+                ref={viewRef}
+                className="flex flex-1 min-h-0 flex-col pr-(--side-room)"
                 data-testid="view-transition-wrapper"
               >
                 <ViewDispatcher

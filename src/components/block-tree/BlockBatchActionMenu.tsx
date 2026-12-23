@@ -140,7 +140,7 @@ function SelectionBar({
           'batch-toolbar sticky z-20 flex flex-wrap items-center rounded-lg border bg-background shadow-(--shadow-resting)',
           phoneLayout
             ? 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))] mt-2 gap-1.5 p-2'
-            : 'top-0 mb-2 gap-2 p-3',
+            : 'top-(--recents-foot) mb-2 gap-2 p-3',
         )}
         data-testid="batch-toolbar"
       >

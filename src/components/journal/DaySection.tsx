@@ -577,7 +577,7 @@ function DaySectionInner({
             <div className="contents tasks-beside:col-start-2 tasks-beside:row-span-2 tasks-beside:row-start-1 tasks-beside:block">
               <div
                 data-testid="day-tasks"
-                className="contents tasks-beside:sticky tasks-beside:top-[calc(2.25rem-var(--pane-gutter))] tasks-beside:grid tasks-beside:h-[calc(var(--pane-height)-2.25rem-var(--pane-gutter))] tasks-beside:grid-cols-[minmax(0,1fr)] tasks-beside:grid-rows-[repeat(2,minmax(0,max-content))] tasks-beside:content-start tasks-beside:gap-4 tasks-beside:border-l tasks-beside:border-border tasks-beside:pl-6"
+                className="contents tasks-beside:sticky tasks-beside:top-[calc(var(--recents-h)+2.25rem-var(--pane-gutter))] tasks-beside:grid tasks-beside:h-[calc(var(--pane-height)-var(--recents-h)-2.25rem-var(--pane-gutter))] tasks-beside:grid-cols-[minmax(0,1fr)] tasks-beside:grid-rows-[repeat(2,minmax(0,max-content))] tasks-beside:content-start tasks-beside:gap-4 tasks-beside:border-l tasks-beside:border-border tasks-beside:pl-6"
               >
                 <div id="journal-due-panel" className={PANEL_CLASS}>
                   <DuePanel

@@ -98,7 +98,7 @@ describe('BlockBatchActionMenu', () => {
   it('shows from one block on a phone, not at the top', () => {
     vi.mocked(usePhoneLayout).mockReturnValue(true)
     renderToolbar({ selectedBlockIds: ['A'] })
-    expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-0')
+    expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-(--recents-foot)')
   })
 
   it('opens State as a bottom sheet on a phone, which a pick closes', async () => {

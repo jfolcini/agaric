@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
  * Coming back to the graph restores it: Graph → page → Back shows
@@ -68,6 +68,8 @@ function scale(transform: string | null): number {
 }
 
 async function graphToPageAndBack(page: Page): Promise<void> {
+  // The first page left brings the row of recent pages, and a graph with less room centres anew.
+  await openPage(page, 'Quick Notes')
   await navigateToView(page, 'Graph')
   await expect(page.locator(NODES).first()).toBeVisible()
   // A click selects the node and the second opens it. The visible dot:

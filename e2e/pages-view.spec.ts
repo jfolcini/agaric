@@ -693,6 +693,27 @@ test.describe('sort @pages', () => {
     await expect(pageTitleLocator(page).nth(1)).toHaveText('Meeting Notes Template')
   })
 
+  test('a page opened behind counts as opened once its tab is shown', async ({ page }) => {
+    await bootPages(page)
+    await selectSort(page, 'Last opened')
+    await grid(page).getByText('Projects', { exact: true }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+    await openPagesView(page)
+
+    await grid(page).getByText('Quick Notes', { exact: true }).click({ button: 'middle' })
+    const tab = page.getByRole('tab', { name: 'Quick Notes' })
+    await expect(tab).toBeVisible()
+    await navigateToView(page, 'Journal')
+    await openPagesView(page)
+    await expect(pageTitleLocator(page).first()).toHaveText('Projects')
+
+    await tab.click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
+    await openPagesView(page)
+    await expect(pageTitleLocator(page).first()).toHaveText('Quick Notes')
+    await expect(pageTitleLocator(page).nth(1)).toHaveText('Projects')
+  })
+
   // Alphabetical and Created order every page on the server, so past
   // the first 50 the rows continue the global order. The seed's bulk pages
   // take ids after the six canonical ones, in title order.
