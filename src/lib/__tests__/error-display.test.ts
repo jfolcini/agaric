@@ -180,7 +180,7 @@ describe('backend errors in the UI language', () => {
 
 it('maps every validation code to a key the English catalog holds, or to null', () => {
   const missing = Object.entries(VALIDATION_CODE_KEYS).filter(
-    ([, key]) => key !== null && i18n.getResource('en', 'translation', key) === undefined,
+    ([, key]) => key !== null && !i18n.exists(key, { lng: 'en' }),
   )
   expect(missing).toEqual([])
 })

@@ -2,7 +2,7 @@ import { foldForSearch } from '@/lib/fold-for-search'
 
 function wordsOf(text: string): string[] {
   return foldForSearch(text)
-    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .split(/[^\p{L}\p{N}\p{M}]/u)
     .filter((word) => word !== '')
 }
 

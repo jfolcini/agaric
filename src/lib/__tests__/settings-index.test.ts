@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/lib/i18n'
 import { setLocale } from '@/lib/i18n/set-locale'
-import { searchSettings, SETTINGS_INDEX } from '@/lib/settings-index'
+import { searchSettings, SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
 
 const found = (query: string) => searchSettings(query).map((entry) => entry.labelKey)
 
@@ -55,10 +55,21 @@ describe('searchSettings', () => {
     expect(found('zoom')).toEqual(['settings.zoomLabel'])
   })
 
+  it('finds each section by its name', () => {
+    const sections = Object.entries(SETTINGS_TAB_LABEL_KEYS)
+    expect(sections).toHaveLength(13)
+    for (const [tab, labelKey] of sections) {
+      expect(searchSettings(i18n.t(labelKey))).toContainEqual(
+        expect.objectContaining({ tab, labelKey }),
+      )
+    }
+  })
+
   it('matches the beginning of a word only', async () => {
     await setLocale('de')
     // Not "Schnellerfassung".
     expect(found('hell')).toEqual(['settings.themeLabel'])
+    expect(found('erfassung')).toEqual([])
   })
 
   it('finds nothing for text without a letter or digit', () => {
