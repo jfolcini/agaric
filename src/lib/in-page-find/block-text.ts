@@ -59,6 +59,7 @@ const TEXTBLOCKS = new Set(['paragraph', 'heading', 'codeBlock'])
 function collectPieces(
   node: MarkdownNode,
   resolveTitle: (id: string) => string,
+  linkText: (id: string) => string,
   out: { text: string; pieces: FindTextPiece[] },
 ): void {
   const push = (text: string, own: MarkdownNode | null): void => {
@@ -79,7 +80,7 @@ function collectPieces(
     }
     case 'block_link': {
       // The chip shows the stored label, else the title's leaf (`blockLink.tsx`).
-      push(node.attrs?.label ?? getPageDisplayName(resolveTitle(id), 'leaf').label, null)
+      push(node.attrs?.label ?? linkText(id), null)
       return
     }
     case 'hardBreak': {
@@ -93,7 +94,7 @@ function collectPieces(
   const separator = TEXTBLOCKS.has(node.type) ? '' : ' '
   children.forEach((child, i) => {
     if (i > 0 && separator !== '') push(separator, null)
-    collectPieces(child, resolveTitle, out)
+    collectPieces(child, resolveTitle, linkText, out)
   })
 }
 
@@ -101,9 +102,10 @@ function collectPieces(
 export function findTextPieces(
   doc: MarkdownNode,
   resolveTitle: (id: string) => string,
+  linkText = (id: string) => getPageDisplayName(resolveTitle(id), 'leaf').label,
 ): { text: string; pieces: FindTextPiece[] } {
   const out = { text: '', pieces: [] as FindTextPiece[] }
-  collectPieces(doc, resolveTitle, out)
+  collectPieces(doc, resolveTitle, linkText, out)
   return out
 }
 

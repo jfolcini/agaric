@@ -1126,7 +1126,7 @@ describe('undo_page_group', () => {
 
     const group = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      depth: 0,
+      since: 0,
       windowMs: 0,
     }) as Array<Record<string, unknown>>
     expect(group).toHaveLength(1)
@@ -1152,7 +1152,7 @@ describe('redo_page_op', () => {
     })
     const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      depth: 0,
+      since: 0,
       windowMs: 0,
     }) as [
       {
@@ -1181,7 +1181,7 @@ describe('redo_page_op', () => {
     })
     const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      depth: 0,
+      since: 0,
       windowMs: 0,
     }) as [{ reversed_op: { device_id: string; seq: number } }]
 
@@ -1872,26 +1872,22 @@ describe('undo_page_group edge cases', () => {
     expect(
       invoke('undo_page_group', {
         pageId: SEED_IDS.PAGE_GETTING_STARTED,
-        depth: 0,
+        since: 0,
         windowMs: 0,
       }),
     ).toEqual([])
   })
 
-  it('returns an empty group when depth exceeds available ops', () => {
-    // Drop the seeded page-edit ops (see above) so the `create_block` below
-    // genuinely IS the only op and `depth: 1` genuinely overruns.
-    opLog.length = 0
+  it('returns an empty group when every op is older than `since`', () => {
     invoke('create_block', {
       blockType: 'content',
       content: 'only-op',
       parentId: SEED_IDS.PAGE_GETTING_STARTED,
     })
-    // depth=0 reverts the one op, but depth=1 overruns and reverts nothing.
     expect(
       invoke('undo_page_group', {
         pageId: SEED_IDS.PAGE_GETTING_STARTED,
-        depth: 1,
+        since: Date.now() + 1,
         windowMs: 0,
       }),
     ).toEqual([])
@@ -1904,7 +1900,7 @@ describe('undo_page_group edge cases', () => {
 
     invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      depth: 0,
+      since: 0,
       windowMs: 0,
     })
     const undone = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_5 }) as Record<string, unknown>
@@ -1938,7 +1934,7 @@ describe('redo_page_op edge cases', () => {
     // Undo the create → block becomes deleted
     const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      depth: 0,
+      since: 0,
       windowMs: 0,
     }) as [{ new_op_ref: { device_id: string; seq: number } }]
 

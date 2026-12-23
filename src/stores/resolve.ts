@@ -13,7 +13,7 @@ import { create } from 'zustand'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { resolveStoreTitle, unresolvedBlockLabel } from '@/lib/block-title'
+import { fillTitleRefs, resolveStoreTitle, unresolvedBlockLabel } from '@/lib/block-title'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -605,7 +605,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
         // Touch for LRU only at capacity; below it nothing can be evicted.
         if (cache.size >= MAX_CACHE_SIZE) touch(cache, key, cached)
         // The flag decides, not the bytes.
-        if (cached.resolved) return cached.title
+        if (cached.resolved) return shownTitle(cached.title)
       }
       return unresolvedBlockLabel(id)
     },
@@ -700,3 +700,16 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
     },
   }
 })
+
+/**
+ * A stored title as it is shown in the active space: the references in it by
+ * their targets' titles.
+ */
+export function shownTitle(title: string): string {
+  const { cache } = useResolveStore.getState()
+  const spaceId = activeSpaceId()
+  return fillTitleRefs(title, (id) => {
+    const target = cache.get(keyFor(spaceId, id))
+    return target?.resolved ? target.title : undefined
+  })
+}

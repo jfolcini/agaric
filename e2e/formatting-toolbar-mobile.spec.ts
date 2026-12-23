@@ -214,3 +214,31 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
     await expect(lastRow).toBeInViewport({ ratio: 1 })
   })
 })
+
+const { defaultBrowserType: _tablet, ...iPadLandscape } = devices['iPad (gen 7) landscape']
+
+test.describe('FormattingToolbar beside a pinned sidebar (iPad landscape) @editor @mobile', () => {
+  test.use(iPadLandscape)
+
+  test('the pinned bar leaves the sidebar free, open and folded', async ({ page }) => {
+    await waitForBoot(page)
+    await focusBlock(page, 0)
+    const bar = page.getByTestId('formatting-toolbar')
+    await expect(bar).toHaveAttribute('data-pinned', 'true')
+    const sidebar = page.locator('[data-slot="sidebar-container"]')
+    const gap = async () => {
+      const [left, right] = await Promise.all([bar.boundingBox(), sidebar.boundingBox()])
+      if (left === null || right === null) throw new Error('no layout box')
+      return Math.round(left.x - (right.x + right.width))
+    }
+    await expect.poll(gap).toBe(0)
+
+    // The sidebar's last entry, which the bar lay over.
+    await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).tap()
+    await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'collapsed')
+    await focusBlock(page, 0)
+    await expect.poll(gap).toBe(0)
+    await page.getByRole('button', { name: 'Settings', exact: true }).tap()
+    await expect(page.getByRole('tab', { name: 'General', exact: true })).toBeVisible()
+  })
+})

@@ -3,16 +3,13 @@
 # updater artifacts against the pubkey pinned in the app (#2971).
 #
 # WHY THIS EXISTS
-#   The release workflow signs each updater payload (`tauri signer sign`) and
-#   only asserts the resulting `.sig` FILE EXISTS. That catches a missing
-#   signature but NOT a signature made with the wrong secret: if the signing
-#   secret is ever rotated/mismatched relative to the pubkey baked into the app
-#   (src-tauri/tauri.conf.json → plugins.updater.pubkey), every installed
-#   client's auto-update fails `verify_signature` at install time — after the
-#   release has already shipped. This script closes that gap by performing, at
-#   build time, exactly the minisign verification that tauri-plugin-updater's
-#   `updater.rs::verify_signature` performs at install time. Any artifact whose
-#   `.sig` does not verify against the embedded pubkey fails the release.
+#   `tauri signer sign` succeeds with any valid key, the wrong one too. A
+#   signing secret that no longer matches the pubkey baked into the app
+#   (src-tauri/tauri.conf.json → plugins.updater.pubkey) would fail every
+#   installed client's auto-update, after the release has shipped. So this
+#   script runs, at build time, the minisign verification that
+#   tauri-plugin-updater's `updater.rs::verify_signature` runs at install
+#   time, and any `.sig` that does not verify fails the release.
 #
 # ENCODING (base64-wrapped minisign — the non-obvious part)
 #   Tauri's updater uses minisign. BOTH of these values are base64-encoded

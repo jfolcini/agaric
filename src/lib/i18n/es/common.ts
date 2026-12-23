@@ -44,7 +44,6 @@ export const common: Record<string, string> = {
   'sidebar.openMenu': 'Abrir menú de navegación',
   'nav.back': 'Atrás',
   'nav.forward': 'Adelante',
-  'sidebar.newPageTooltip': 'Nueva página (Ctrl+N)',
   'sidebar.offline': 'Sin conexión',
   'sidebar.syncTooltip': 'Sincronizar todos los dispositivos',
   'sidebar.syncing': 'Sincronizando...',
@@ -62,7 +61,7 @@ export const common: Record<string, string> = {
   'space.moveFailed': 'No se ha podido mover la página',
   'spaceMove.lossTitle': '¿Mover y quitar propiedades?',
   'spaceMove.lossDescription':
-    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Deshacer los recupera.',
+    '{{space}} no define estas propiedades del mismo modo, así que al mover se quitan sus valores. Se pueden recuperar desde el historial de una página.',
   'spaceMove.lossConfirm': 'Mover y quitar',
   'spaceMove.lossChanged': 'Algo ha cambiado desde que confirmaste. Vuelve a revisar la lista.',
   'spaceMove.lossListLabel': 'Propiedades que se quitan al mover',
@@ -272,7 +271,6 @@ export const common: Record<string, string> = {
   'recent.untitled': 'Sin título',
   'tabs.close': 'Cerrar pestaña',
   'tabs.closeTab': 'Cerrar pestaña: {{label}}',
-  'tabs.openInNewTabEmpty': 'No hay ninguna página para abrir en una pestaña nueva',
   'tabs.openInNewTab': 'Abrir en una pestaña nueva',
   'tabs.openedInBackground': 'Se ha abierto {{title}} en una pestaña nueva',
   'sidePane.label': 'Panel lateral: {{title}}',
@@ -400,9 +398,9 @@ export const common: Record<string, string> = {
   'data.importMergeTitle_one': '¿Actualizar una página existente?',
   'data.importMergeTitle_other': '¿Actualizar {{count}} páginas existentes?',
   'data.importMergeDescription_one':
-    'Un archivo tiene el título de esta página, así que la importación la actualiza en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en el archivo van a la papelera. Deshacer en la página revierte la actualización.',
+    'Un archivo tiene el título de esta página, así que la importación la actualiza en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en el archivo van a la papelera. Desde el historial de la página se puede revertir la actualización.',
   'data.importMergeDescription_other':
-    'Estos archivos tienen los títulos de páginas existentes, así que la importación actualiza cada una en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en un archivo van a la papelera. Deshacer en una página revierte su actualización.',
+    'Estos archivos tienen los títulos de páginas existentes, así que la importación actualiza cada una en su sitio: las líneas cambiadas actualizan sus bloques, las líneas nuevas añaden bloques y las líneas que faltan en un archivo van a la papelera. Desde el historial de una página se puede revertir su actualización.',
   'data.importMergeConfirm': 'Actualizar e importar',
   'data.importMergeSpace': 'En el espacio {{name}}:',
   'data.importVaultTitle_one': '¿Restaurar {{count}} espacio?',
@@ -459,7 +457,7 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'No se ha restaurado la instantánea: {{reason}}',
   'data.mirrorTitle': 'Espejo Markdown',
   'data.mirrorDesc':
-    'Agaric escribe cada página como un archivo .md en la carpeta que elijas y lo mantiene actualizado. Un archivo que edites en otro lugar se vuelve a leer en su página, y Deshacer en esa página lo revierte. Borrar un archivo pasa su página a la Papelera, que la borra definitivamente a los 90 días.',
+    'Agaric escribe cada página como un archivo .md en la carpeta que elijas y lo mantiene actualizado. Un archivo que edites en otro lugar se vuelve a leer en su página, y el cambio se puede revertir desde el historial de la página. Borrar un archivo pasa su página a la Papelera, que la borra definitivamente a los 90 días.',
   'data.mirrorFolderLabel': 'Carpeta del espejo',
   'data.mirrorUnsupported':
     'Aún no está disponible en este dispositivo: el espejo solo funciona en la aplicación de escritorio. Actívalo en tu equipo; las notas que escribas aquí llegan a su carpeta mediante la sincronización.',

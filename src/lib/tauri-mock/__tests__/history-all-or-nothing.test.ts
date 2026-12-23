@@ -93,7 +93,7 @@ describe('tauri-mock history handlers are all-or-nothing (#6051)', () => {
     ['undo_ops', ({ rename, edit }) => dispatch('undo_ops', { ops: [rename, edit] })],
     [
       'undo_page_group',
-      () => dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 60_000 }),
+      () => dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 60_000 }),
     ],
   ]
 
