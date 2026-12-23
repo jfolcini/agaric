@@ -5,10 +5,12 @@
  * in the side pane.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   delegatedLinkClickProps,
   useOpenInBackgroundTab,
@@ -58,6 +60,7 @@ function activeTop() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
   phoneWidth = false
   touch = false
   useTabsStore.setState({

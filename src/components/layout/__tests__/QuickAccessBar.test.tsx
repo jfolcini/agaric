@@ -5,7 +5,7 @@
  * cluster was removed in #83 — it duplicated the left sidebar). Coverage:
  *  - Render gate: with recents it renders, except on a touch phone and
  *    while the tab bar is up (more than one tab; S4); no recents → null.
- *  - Currently-open page excluded from recents; nothing renders on Settings.
+ *  - The page on screen excluded from recents; nothing renders on Settings.
  * Recents zone preserves all behaviour.
  *  - Roving tabindex over the recents (wrap, horizontal-only).
  *  - axe clean.
@@ -187,6 +187,16 @@ describe('QuickAccessBar', () => {
       expect(labels).toContain('Alpha')
       expect(labels).toContain('Charlie')
       expect(labels).not.toContain('Bravo')
+    })
+
+    it.each(['journal', 'pages'] as const)('lists the page just left on the %s view', (view) => {
+      useRecentPagesStore.getState().recordVisit({ pageId: 'B', title: 'Bravo' })
+      seedTab('B', 'Bravo')
+      useNavigationStore.setState({ currentView: view })
+
+      render(<QuickAccessBar />)
+
+      expect(within(getRecentsZone()).getByRole('button', { name: 'Bravo' })).toBeInTheDocument()
     })
   })
 

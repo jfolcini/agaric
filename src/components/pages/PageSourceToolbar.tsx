@@ -341,7 +341,7 @@ export function PageSourceToolbar({
         renderItem={renderItem}
         label={t('toolbar.formatting')}
         testId="page-source-toolbar"
-        className="sticky -top-(--pane-gutter) z-10 bg-background"
+        className="sticky top-[calc(var(--recents-foot)-var(--pane-gutter))] z-10 bg-background transition-[top] duration-moderate ease-out"
       />
       {menu !== null && (
         <BlockContextMenu

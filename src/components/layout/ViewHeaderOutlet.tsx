@@ -117,6 +117,7 @@ export function ViewHeaderOutletSlot({
   return (
     <div
       ref={refCallback}
+      data-slot="view-header-outlet"
       data-testid="view-header-outlet"
       className={cn(
         'shrink-0 empty:hidden',
