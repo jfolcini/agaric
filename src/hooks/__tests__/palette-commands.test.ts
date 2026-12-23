@@ -24,6 +24,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 
 import { getPaletteCommand, PALETTE_COMMANDS } from '@/hooks/palette-commands'
 import {
+  type NewPageRequest,
   OPEN_NEW_PAGE_DIALOG_EVENT,
   SHOW_SHORTCUTS_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
@@ -83,7 +84,7 @@ describe('PALETTE_COMMANDS — create-new-page opens the New page dialog', () =>
   it('closes the palette and opens the dialog with no title', () => {
     const onClose = vi.fn()
     const opened: string[] = []
-    const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
+    const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
     window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
     try {
       getPaletteCommand('create-new-page')?.run({ onClose, onEscalate: vi.fn() })

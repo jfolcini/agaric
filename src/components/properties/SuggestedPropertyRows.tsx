@@ -5,7 +5,8 @@
  *
  * Nothing is written until a row is filled: an untouched or emptied row saves
  * nothing, and removing one only hides it here. A filled row leaves once its
- * value is stored, and the focus it held goes to the next row's field.
+ * value is stored, and the focus it held goes to the next row's field, or past
+ * the last row to what the surface puts after them, its *Add property* button.
  */
 
 import type React from 'react'
@@ -51,8 +52,11 @@ export function SuggestedPropertyRows({
   const rowsRef = useRef<HTMLDivElement>(null)
   // The row being written, then the rows after it.
   const leaving = useRef<string[]>([])
+  const afterRows = useRef<Element | null>(null)
   const leave = (key: string): void => {
     leaving.current = rows.map((r) => r.key).slice(rows.findIndex((r) => r.key === key))
+    // Read now: with the last row gone there is no element left to look from.
+    afterRows.current = rowsRef.current?.nextElementSibling ?? null
   }
   useLayoutEffect(() => {
     const [left, ...after] = leaving.current
@@ -61,9 +65,13 @@ export function SuggestedPropertyRows({
     // Only a focus that went with the row: by now the user may be in another field.
     if (document.activeElement !== document.body) return
     const next = after.find((key) => rows.some((r) => r.key === key))
-    rowsRef.current
-      ?.querySelector<HTMLElement>(`[data-testid="suggested-property-${next}"] :is(input, button)`)
-      ?.focus()
+    const target =
+      next === undefined
+        ? afterRows.current
+        : rowsRef.current?.querySelector(
+            `[data-testid="suggested-property-${next}"] :is(input, button)`,
+          )
+    if (target instanceof HTMLElement) target.focus()
   })
   if (rows.length === 0) return null
 

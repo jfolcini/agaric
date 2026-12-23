@@ -12,7 +12,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { requireActiveScope } from '@/lib/space-scope'
-import { keyFor, useResolveStore } from '@/stores/resolve'
+import { keyFor, shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /** Composite cache key → the request already fetching it, so callers in one tick share it. */
@@ -29,7 +29,7 @@ async function fetchTitles(spaceId: string, ids: string[]): Promise<Map<string, 
   if (useSpaceStore.getState().currentSpaceId === spaceId) {
     useResolveStore.getState().batchSet(entries)
   }
-  return new Map(entries.map((e) => [e.id, e.title]))
+  return new Map(entries.map((e) => [e.id, shownTitle(e.title)]))
 }
 
 /**
@@ -50,7 +50,7 @@ export async function resolveTitles(
     const key = keyFor(spaceId, id)
     const entry = cache.get(key)
     const inFlight = pending.get(key)
-    if (entry?.resolved === true) cached.set(id, entry.title)
+    if (entry?.resolved === true) cached.set(id, shownTitle(entry.title))
     else if (inFlight) waits.add(inFlight)
     else misses.push(id)
   }

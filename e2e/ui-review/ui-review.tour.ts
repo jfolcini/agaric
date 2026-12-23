@@ -348,6 +348,15 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
       .getByRole('button', { name: 'Capture', exact: true })
       .click()
   })
+  await shot('undo-nothing-left', async () => {
+    const toasts = page.locator('[data-sonner-toast]')
+    await toasts.locator('[data-close-button]').click()
+    await expect(toasts).toHaveCount(0)
+    // A page this scene has not written to: the fixed clock stamps those writes with the visit's start.
+    await goToPage(page, layout, 'Meetings')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByText('Undo last page action').click()
+  })
 }
 
 /**

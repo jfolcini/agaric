@@ -1677,6 +1677,10 @@ pub async fn replay_fixture(
     // Built for the first `via: "command"` op; most fixtures have none.
     let mut ipc: Option<IpcTransport> = None;
     if let Some(ops) = fixture["ops"].as_array() {
+        // A bound taken from an op's stamp needs the stamps to differ.
+        if ops.iter().any(|op| op["args"]["since"].is_string()) {
+            agaric_store::db::distinct_now_ms();
+        }
         for op in ops.clone() {
             let command = op["command"].as_str().expect("op command");
             let via_command = match op.get("via") {

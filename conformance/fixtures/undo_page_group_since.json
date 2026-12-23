@@ -1,0 +1,182 @@
+{
+  "description": "`undo_page_group` takes nothing older than `since`, the start of the visit: a group that crosses it is cut there, and an op stamped exactly then is taken.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Visited twice",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "takes two properties",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "from the visit before",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 6,
+      "ops": [
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "status",
+          "op_type": "set_property"
+        },
+        {
+          "key": "source",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_this_visit",
+      "returns": [
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "without_the_bound",
+      "returns": [
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+      ]
+    }
+  ],
+  "name": "undo_page_group_since",
+  "ops": [
+    {
+      "args": {
+        "blockType": "content",
+        "content": "from the visit before",
+        "index": 1,
+        "parentId": "S1",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "create_block",
+      "comment": "O1 — before the bound."
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "status",
+        "value": {
+          "value_bool": null,
+          "value_date": null,
+          "value_number": null,
+          "value_ref": null,
+          "value_text": "draft"
+        }
+      },
+      "command": "set_property",
+      "comment": "O2 — the bound names this op, so it is exactly on it."
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "source",
+        "value": {
+          "value_bool": null,
+          "value_date": null,
+          "value_number": null,
+          "value_ref": null,
+          "value_text": "draft"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3 — after the bound."
+    },
+    {
+      "args": {
+        "pageId": "S1",
+        "since": "O2",
+        "windowMs": 60000
+      },
+      "command": "undo_page_group",
+      "comment": "O4 and O5 — one window holds O1, O2 and O3, and O1 is cut off.",
+      "name": "undo_this_visit",
+      "via": "command"
+    },
+    {
+      "args": {
+        "pageId": "S1",
+        "since": "O1",
+        "windowMs": 60000
+      },
+      "command": "undo_page_group",
+      "comment": "O6 — O1 still stood: only the bound kept it out of the undo before.",
+      "name": "without_the_bound",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Visited twice",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "takes two properties",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

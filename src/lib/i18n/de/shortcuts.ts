@@ -198,7 +198,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.validationUnknownKey':
     'Unbekannter Tastenname. Verwende ein einzelnes Zeichen, F1-F24 oder einen Tastennamen wie Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space oder Arrow Up',
   'keyboard.category.tabs': 'Tabs',
-  'keyboard.openInNewTab': 'Aktuelle Seite in neuem Tab öffnen',
+  'keyboard.openInNewTab': 'Eine Seite in neuem Tab öffnen',
   'keyboard.closeActiveTab': 'Aktiven Tab schließen',
   'keyboard.nextTab': 'Zum nächsten Tab wechseln',
   'keyboard.previousTab': 'Zum vorherigen Tab wechseln',
