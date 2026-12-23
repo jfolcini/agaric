@@ -7,7 +7,7 @@ Second of four PRs for #7594. In the Spore print look the Day view has a spore p
 - The drawing is a pure function of the date, `drawSporePrint`, and makes the canvas calls of the issue's recipe one for one. A look names its own in `LOOKS`; Plain's is `null`.
 - The picture is the lowest thing in the pane, so the pane gives up its own ground while there is one (it is the page's colour anyway), and so does the row over the notes. An `isolate` on the pane would trap the overlays inside it.
 - Beside the notes the picture hangs from the outlet of the day's heading, so it starts under the tabs and the recent pages, whichever show, and stays as the notes scroll. On a phone it scrolls away with the day's first row.
-- "At least 140 px free" is a pane of 1016 px: the notes' column is 736 px and centred.
+- "At least 140 px free" is a pane 280 px wider than the notes' centred column, which is 41 times the note text size since #7694: 936 px at the medium size.
 - The fade in front of the tasks is tied to the head of their column, `--tasks-head`, as a taller heading moves it. The column sticks where it starts, so a scroll does not.
 - A day that shows its template's preview has no picture on a phone: the text starts where the print would be.
 
@@ -37,7 +37,7 @@ The issue asks for fewer grains over 100 ms. Tried: a third of the grains draws 
 |---|---|---|
 | the date dropped from the seed; an unseeded draw; six colours; dark's colours | `spore-print` | the same print twice; two prints for one date; 12 and 7 colours for 14 |
 | drawn before the notes paint; at one pixel to one | `DayPicture` | drawn at once; 240 for 480 |
-| 1015 and 1017 for 1016; no place beside the tasks; the pane for a phone; the preview; a narrow window with a mouse | same | the wrong place, or none |
+| 139 and 141 px for 140; the medium text size's column at every size; no place beside the tasks; the pane for a phone; the preview; a narrow window with a mouse | same | the wrong place, or none |
 | nothing kept; five or seven kept; the last seen not renewed; dark not in the key | same | the number of drawings |
 | `aria-hidden` dropped | same | the attribute |
 | `--under-text` at 0.32; the column's end 3 rem short; the phone's mask dropped | `journal-day-picture.spec.ts` | 4.49, 4.41 and 4.26; 2.93 and 2.05; 3.33 |

@@ -22,6 +22,7 @@ import {
   mermaidThemeVariables,
 } from '@/components/rendering/mermaid-theme'
 import { dueDateColor, getTodayString } from '@/lib/date-utils'
+import { EDGE_OPACITY_BASE } from '@/lib/graph-sim-helpers'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight-colors'
 import { accentInitialFill, accentVar } from '@/lib/space-accent'
 import { TAG_COLOR_PRESETS, tagColorStyle } from '@/lib/tag-colors'
@@ -497,6 +498,35 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
       resolveToken(theme, highContrast, bg),
     )
     expect(ratio).toBeGreaterThanOrEqual(min)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// A graph link, a hairline drawn see-through over the page.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Luminance of `fg` at `opacity` over `bg`, blended in sRGB as the browser does. */
+function blendedLuminance(fg: Oklch, opacity: number, bg: Oklch): number {
+  const encode = (x: number) =>
+    x <= 0.0031308 ? 12.92 * x : 1.055 * clamp01(x) ** (1 / 2.4) - 0.055
+  const decode = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+  const [r, g, b] = [oklchToLinearSrgb(fg), oklchToLinearSrgb(bg)]
+    .map((c) => c.map((x) => encode(clamp01(x))))
+    .reduce((over, under) => over.map((x, i) => opacity * x + (1 - opacity) * (under[i] ?? 0)))
+  return 0.2126 * decode(r ?? 0) + 0.7152 * decode(g ?? 0) + 0.0722 * decode(b ?? 0)
+}
+
+describe('a graph link with one reference shows, and stays under its nodes (#7595)', () => {
+  it.each(THEMES)('$theme', (theme) => {
+    const page = resolveToken(theme, false, 'background')
+    const edge = resolveToken(theme, false, 'graph-edge')
+    const [link, ground] = [
+      blendedLuminance(edge, EDGE_OPACITY_BASE, page),
+      relativeLuminance(page),
+    ]
+    const ratio = (Math.max(link, ground) + 0.05) / (Math.min(link, ground) + 0.05)
+    expect(ratio).toBeGreaterThanOrEqual(1.9)
+    expect(ratio).toBeLessThan(NON_TEXT)
   })
 })
 

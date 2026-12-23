@@ -82,14 +82,22 @@ describe('DayPicture (#7594)', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
-  it('needs 140 px free beside the notes', () => {
-    window_.paneWidth = 1015
-    show('2026-11-02')
-    expect(box()).toBeNull()
-    window_.paneWidth = 1016
-    show('2026-11-02')
-    expect(box()).toHaveAttribute('data-day-picture', 'notes')
-  })
+  it.each([
+    ['small', 854],
+    ['medium', 936],
+    ['large', 1018],
+  ])(
+    'needs 140 px free beside the notes, whose column follows their text size: %s',
+    (size, pane) => {
+      localStorage.setItem('agaric-font-size', size)
+      window_.paneWidth = pane - 1
+      show('2026-11-02')
+      expect(box()).toBeNull()
+      window_.paneWidth = pane
+      show('2026-11-02')
+      expect(box()).toHaveAttribute('data-day-picture', 'notes')
+    },
+  )
 
   it('stands behind the head of the tasks where they are beside the notes', () => {
     show('2026-11-03', { tasksBeside: true })

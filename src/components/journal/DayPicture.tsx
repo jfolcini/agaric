@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 
 import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
 import { useViewHeaderOutlet } from '@/components/layout/ViewHeaderOutlet'
+import { FONT_SIZE_PX, useFontSize } from '@/hooks/useFontSize'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -26,8 +27,8 @@ const PLACES = {
 
 type Place = keyof typeof PLACES
 
-/** The narrowest pane with 140 px free right of the notes' 736 px column. */
-const BESIDE_NOTES_MIN_WIDTH = 1016
+/** Free room, right of the notes' centred column, that the picture needs. */
+const FREE_BESIDE_NOTES = 140
 
 /** Sharp on a screen of two pixels to a CSS pixel. */
 const SCALE = 2
@@ -65,7 +66,9 @@ export function DayPicture({
   const { look, isDark } = useTheme()
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
-  const besideNotes = usePaneAtLeast(BESIDE_NOTES_MIN_WIDTH)
+  // The column is `--container-reading`: 41 times the note text size.
+  const column = 41 * Number.parseInt(FONT_SIZE_PX[useFontSize().fontSize], 10)
+  const besideNotes = usePaneAtLeast(column + 2 * FREE_BESIDE_NOTES)
   const draw = LOOKS[look].drawDay
   let place: Place | null = null
   if (isTouch && phoneLayout) place = previewsTemplate ? null : 'phone'
