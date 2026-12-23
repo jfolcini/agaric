@@ -3842,6 +3842,23 @@ mod tree_tests {
         );
     }
 
+    #[test]
+    fn a_move_to_the_root_drops_the_wait_for_an_absent_parent() {
+        let mut e = LoroEngine::with_peer_id("DEV-E").unwrap();
+        e.apply_create_block("c", "content", "C", Some("ghost"), 0)
+            .unwrap();
+        e.apply_move_block("c", None, 0).unwrap();
+
+        e.apply_create_block("ghost", "content", "G", None, 1)
+            .unwrap();
+
+        assert_eq!(
+            e.read_parent("c").unwrap(),
+            None,
+            "the block was moved to the root after it was parked there",
+        );
+    }
+
     /// A persisted v1 (flat-map) snapshot is now rejected loudly on
     /// import — the v1→v2 migration was retired, so a stray v1 snapshot must
     /// error with a clear message rather than silently yield an empty tree.

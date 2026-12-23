@@ -168,11 +168,8 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
     // reverse-type table used to say `set_property` unconditionally, which got
     // the first-set case wrong.
     //
-    // The RESERVED half is why this reads the op log rather than the op's own
-    // `from_value`: `setReservedColumnProperty` writes `from_value: null`
-    // deliberately, so a second `todo_state` write would look priorless and
-    // reverse to a delete, where the backend finds the earlier op and reverses
-    // to a set.
+    // The RESERVED half: a second `todo_state` write reverses to a set, as the
+    // backend's does, and not to a delete.
     for (const [key, value] of [
       ['effort', { value_text: '2h' }],
       ['todo_state', { value_text: 'TODO' }],

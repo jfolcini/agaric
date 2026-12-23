@@ -41,6 +41,7 @@ import {
   ownerSpaceOf,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
+import { isSavedViewPage } from '@/lib/tauri-mock/page-names'
 import { blocks, fakeId, pageAliases, pushOp } from '@/lib/tauri-mock/seed'
 
 type OpRefs = Array<{ device_id: string; seq: number }>
@@ -59,9 +60,10 @@ function inSpace(row: Row, spaceId: string): boolean {
   return row['deleted_at'] == null && row['space_id'] === spaceId
 }
 
+/** The pages of `spaceId` a name can resolve to: a saved view holds none (#6544). */
 function livePages(spaceId: string): Row[] {
   return [...blocks.values()]
-    .filter((b) => b['block_type'] === 'page' && inSpace(b, spaceId))
+    .filter((b) => b['block_type'] === 'page' && inSpace(b, spaceId) && !isSavedViewPage(b))
     .toSorted((a, b) => compareUtf8Bytes(a['id'] as string, b['id'] as string))
 }
 

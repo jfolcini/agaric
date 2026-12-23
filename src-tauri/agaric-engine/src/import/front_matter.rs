@@ -12,7 +12,8 @@ use agaric_core::text_utils::strip_yaml_quotes;
 /// the call site): the very top of the file, or immediately after a single
 /// leading `# Heading` line (Agaric's older export shape). In the latter case
 /// the heading line is left in the returned body. An unterminated fence is
-/// treated as plain content (returns the input unchanged, no properties).
+/// treated as plain content (returns the input unchanged, no properties), and
+/// so is one whose text names no key.
 pub(super) fn strip_frontmatter<'a>(
     normalized: &'a str,
     frontmatter: &mut Vec<(String, String)>,
@@ -28,7 +29,7 @@ pub(super) fn strip_frontmatter<'a>(
                        list_items: &mut std::collections::HashMap<String, Vec<String>>,
                        warnings: &mut Vec<String>|
      -> Option<usize> {
-        let (yaml, consumed) = front_matter_fence(slice)?;
+        let (yaml, consumed) = foreign_front_matter_fence(slice)?;
         frontmatter.extend(parse_frontmatter(yaml, list_items, warnings));
         Some(consumed)
     };
@@ -103,6 +104,16 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
     // follows starts clean.
     let rest = after_close.split_once('\n').map_or("", |(_, rest)| rest);
     Some((yaml, slice.len() - rest.len()))
+}
+
+/// [`front_matter_fence`] for text from outside Agaric, where two rules around
+/// the page's own text look like one: `None` too when a line of the fence is
+/// unread and none names a key.
+pub fn foreign_front_matter_fence(slice: &str) -> Option<(&str, usize)> {
+    let (yaml, len) = front_matter_fence(slice)?;
+    let (mut list_items, mut warnings) = (std::collections::HashMap::new(), Vec::new());
+    let scan = scan_frontmatter(yaml, &mut list_items, &mut warnings, true);
+    (scan.named_a_key || scan.unread.is_none()).then_some((yaml, len))
 }
 
 /// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
@@ -300,6 +311,8 @@ pub(super) struct FrontmatterScan<'a> {
     /// The first line no page property is read from, and why: an import
     /// skips it, and a source buffer's save refuses it.
     pub(super) unread: Option<(usize, String)>,
+    /// Whether a line named a property key, read or not.
+    pub(super) named_a_key: bool,
     /// A file's front matter, which reads the [`FILE_KEYS`].
     file: bool,
 }
@@ -322,6 +335,7 @@ impl<'a> FrontmatterScan<'a> {
             line: 0,
             key_lines: std::collections::HashMap::new(),
             unread: None,
+            named_a_key: false,
             file,
         }
     }
@@ -420,6 +434,7 @@ impl<'a> FrontmatterScan<'a> {
             self.note_unread(format!("`{line}` is not a `key: value` line"));
             return;
         }
+        self.named_a_key = true;
         if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
             // Exporter-managed key — silently filtered (it is never meant
             // to round-trip as a user property).
