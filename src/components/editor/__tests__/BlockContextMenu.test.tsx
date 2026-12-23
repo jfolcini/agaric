@@ -513,6 +513,9 @@ describe('BlockContextMenu', () => {
     // Delete sits at the bottom so it can't be mis-clicked / Enter-activated
     // on open; the first item is a non-destructive action.
     expect(items.at(-1)).toHaveTextContent(t('contextMenu.delete'))
+    // Only the red hover: beside the plain one, the order of the CSS would decide.
+    expect(items.at(-1)).toHaveClass('hover:bg-destructive/10')
+    expect(items.at(-1)).not.toHaveClass('hover:bg-accent')
     expect(items[0]).not.toHaveTextContent(t('contextMenu.delete'))
   })
 
