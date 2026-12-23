@@ -600,12 +600,6 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  list_unfinished_tasks: {
-    rows: PAGED,
-    token: ID_TOKEN,
-    hasMoreKey: 'has_more',
-    totalKey: 'total_count',
-  },
   list_undated_tasks: {
     rows: PAGED,
     token: ID_TOKEN,

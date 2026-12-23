@@ -580,7 +580,7 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
         "precondition ({path}): the restore must clear {label} ({role}) in SQL",
     );
 
-    // (a) THE CORE: the block is alive IN THE ENGINE, not just in SQL.
+    // THE CORE: the block is alive IN THE ENGINE, not just in SQL.
     //
     // #3834 (ancestor): nothing in either local command reached the engine for
     // the chain — the `apply_op` → `dispatch_restore_ancestors` arm the code
@@ -605,39 +605,6 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
         engine_deleted_at.is_none(),
         "#3834/#3856 ({path}): the engine must report {label} ({role}) alive \
          (deleted_at None); got {engine_deleted_at:?}",
-    );
-
-    // (b) DEMONSTRATION, not independent evidence — labelled so because it
-    // reads like a second check and is not one. A reproject driven by the
-    // ENGINE's view must not re-delete the block in SQL; with a stale engine
-    // tombstone this call re-stamps `deleted_at` on every reproject, which is
-    // the self-perpetuating divergence and the user-visible symptom (a restored
-    // subtree that silently reverts to deleted).
-    //
-    // But it CANNOT fail once (a) passes: it feeds (a)'s already-asserted
-    // `None` back in, and `reproject_block_deleted_at_from_engine` only
-    // re-deletes inside `if let Some(ts)`. (a) is strictly stronger. This is
-    // kept because it spells out the consequence the assertion above is
-    // guarding against, in the one place a reader will look for it — not
-    // because it adds coverage. Do not count it as a second assertion, and do
-    // not "strengthen" it by re-reading the engine: a fresh read of a value (a)
-    // just proved is `None` is equally tautological.
-    {
-        let mut tx = env.pool.begin().await.expect("begin reproject");
-        agaric_engine::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut tx,
-            &BlockId::from_trusted(&id(label)),
-            engine_deleted_at.as_deref(),
-        )
-        .await
-        .expect("reproject from the engine");
-        tx.commit().await.expect("commit reproject");
-    }
-    assert_eq!(
-        sql_deleted_at(&env.pool, label).await,
-        None,
-        "#3834/#3856 GUARD ({path}): reprojecting {label} ({role}) from the \
-         engine must NOT re-delete the restored block in SQL",
     );
 }
 

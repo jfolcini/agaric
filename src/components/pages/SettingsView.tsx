@@ -304,6 +304,7 @@ export function SettingsView(): React.ReactElement {
           {/* The margin hangs the button's padding outside, so the arrow sits on
                 the section's text edge. */}
           <IconButton
+            data-bar-back
             variant="ghost"
             size="icon-sm"
             className="-ml-2 coarse:-ml-3"

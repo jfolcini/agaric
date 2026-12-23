@@ -2,14 +2,22 @@ import { useEffect, useState } from 'react'
 
 import { isEditableTarget } from '@/lib/keyboard-config/match'
 
-/** Whether focus is in a text field. On a touch phone that means the on-screen keyboard is up. */
-export function useTyping(): boolean {
-  const [typing, setTyping] = useState(() => isEditableTarget(document.activeElement))
+function isTypingIn(selector: string): boolean {
+  const el = document.activeElement
+  return isEditableTarget(el) && el?.closest(selector) != null
+}
+
+/**
+ * Whether focus is in a text field (one inside `selector`). On a touch phone that means the
+ * on-screen keyboard is up.
+ */
+export function useTyping(selector = '*'): boolean {
+  const [typing, setTyping] = useState(() => isTypingIn(selector))
   useEffect(() => {
     let leaving: ReturnType<typeof setTimeout> | undefined
     const update = () => {
       clearTimeout(leaving)
-      if (isEditableTarget(document.activeElement)) setTyping(true)
+      if (isTypingIn(selector)) setTyping(true)
       // A tap blurs the field on its press: what comes back before the release would sit
       // under the finger, and the thing tapped would miss its click.
       else leaving = setTimeout(() => setTyping(false), 0)
@@ -23,6 +31,6 @@ export function useTyping(): boolean {
       document.removeEventListener('focusin', update)
       document.removeEventListener('focusout', update)
     }
-  }, [])
+  }, [selector])
   return typing
 }
