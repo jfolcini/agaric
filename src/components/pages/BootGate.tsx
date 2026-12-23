@@ -102,16 +102,10 @@ export function BootGate({ children }: { children: React.ReactNode }) {
                 // button would stay disabled forever.
                 void boot().finally(() => setRetrying(false))
               }}
-              disabled={retrying}
+              loading={retrying}
             >
-              {retrying ? (
-                <Spinner />
-              ) : (
-                <>
-                  <RefreshCw />
-                  {t('action.retry')}
-                </>
-              )}
+              <RefreshCw />
+              {t('action.retry')}
             </Button>
             <button
               type="button"

@@ -552,7 +552,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstrói as contagens de páginas, os links, as etiquetas e a agenda a partir das suas notas e informa qualquer linha divergente. Ela apenas lê suas notas e pode demorar em um acervo grande.',
   'integrity.runButton': 'Executar verificação',
-  'integrity.running': 'Verificando…',
   'integrity.resultLabel': 'Resultado da verificação de integridade',
   'integrity.runFailed': 'A verificação de integridade falhou',
   'integrity.cleanTitle': 'Tudo confere',
@@ -659,7 +658,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.sampleKeysMore_other': 'Exemplos: {{keys}} e mais {{count}}',
   'integrity.rebuildButton': 'Reconstruir caches',
-  'integrity.rebuilding': 'Reconstruindo…',
   'integrity.rebuilt': 'Caches reconstruídos',
   'integrity.rebuildFailed': 'Não foi possível reconstruir os caches',
   'help.reportBugTitle': 'Relatar um bug',

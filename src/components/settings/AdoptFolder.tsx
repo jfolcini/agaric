@@ -22,7 +22,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingRow } from '@/components/ui/setting-row'
-import { Spinner } from '@/components/ui/spinner'
 import type { AdoptChange } from '@/lib/bindings'
 import { diffLines } from '@/lib/line-diff'
 
@@ -111,12 +110,13 @@ export function AdoptFolderRow({ disabled }: { disabled: boolean }): React.React
         <Button
           variant="outline"
           size="sm"
+          loading={adopting}
           disabled={disabled || source !== null}
           onClick={() => {
             void adoptFolder()
           }}
         >
-          {adopting ? <Spinner /> : <FolderInput />}
+          <FolderInput />
           {t('data.mirrorAdoptButton')}
         </Button>
         {adopting && currentFileIndex !== null && (

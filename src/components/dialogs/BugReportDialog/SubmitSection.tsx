@@ -19,7 +19,6 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 
 export interface SubmitSectionProps {
   /** Mirrors the parent's `t('bugReport.includeLogsLabel')` switch. */
@@ -76,21 +75,21 @@ export function SubmitSection({
         <Button
           variant="outline"
           onClick={onDownloadZip}
-          disabled={submitting || loadingMetadata || loadingLogs || !metadataReady}
+          loading={submitting}
+          disabled={loadingMetadata || loadingLogs || !metadataReady}
           aria-label={t('bugReport.downloadZip')}
           data-testid="bug-report-download-zip"
         >
-          {submitting ? <Spinner /> : null}
           {t('bugReport.downloadZip')}
         </Button>
       )}
       <Button
         onClick={onSubmit}
-        disabled={!confirmed || submitting || loadingMetadata || bodyLength === 0}
+        loading={submitting}
+        disabled={!confirmed || loadingMetadata || bodyLength === 0}
         aria-label={includeLogs ? t('bugReport.openGitHubIssue') : t('bugReport.openIssue')}
         data-testid="bug-report-open-github"
       >
-        {submitting ? <Spinner /> : null}
         {includeLogs ? t('bugReport.openGitHubIssue') : t('bugReport.openIssue')}
       </Button>
     </>

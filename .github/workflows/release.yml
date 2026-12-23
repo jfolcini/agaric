@@ -552,25 +552,16 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         env:
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-          # CEILING, not a sleep: the step polls and exits as soon as the
-          # boot artifact appears, so a healthy boot pays ~1s regardless of
-          # this number and only a genuinely stuck boot pays the full budget.
-          #
-          # Raised 20 -> 90 (#4418). An earlier revision of this comment
-          # argued the opposite — that 20s was ~250x the ~60ms boot measured
-          # locally, so a failure "is a hang, not a slow boot". That
-          # measurement was taken in a container where the boot IS fast, and
-          # generalising it to the runner was wrong: 0.9.9 failed twice
-          # identically with exit 124 (ALIVE at the deadline) and nothing in
-          # boot.log but an AT-SPI dbus failure. A dbus call's default timeout
-          # is 25s — longer than the old budget — so a boot stalled on one was
-          # being killed seconds before it would have finished. 90s covers
-          # that and several retries of it.
+          # `bootstrap_spaces_and_sweep` (src-tauri/src/lib.rs) logs this as the
+          # last step of opening the vault: past the migrations, the recovery
+          # and the repairs. It takes well under a second on an empty vault.
+          BOOT_LINE: 'boot: space bootstrap, sweep and repairs done'
+          # A ceiling, not a sleep: the step stops polling once the line
+          # appears. Above a dbus call's 25s default timeout, on which 0.9.9's
+          # boot stalled (#4418).
           BOOT_SECONDS: '90'
-          # How long the app must SURVIVE after the boot artifact appears. This
-          # is the half of the old `timeout 20s` + exit-124 contract that covers
-          # boot phases 2+ (`.setup()`, `init_persistence`, `recover_and_bootstrap`,
-          # GTK/WebKit, window creation) — all of which run after `init_logging`.
+          # How long the app must stay up after that line: the event loop, and
+          # with it the page and the background tasks, starts after it.
           MIN_ALIVE_SECONDS: '20'
           # Annotate (not fail) a boot slower than this. The ceiling bounds how
           # long we WAIT; this bounds how long we stay QUIET about it.
@@ -772,20 +763,13 @@ jobs:
             booted=0
             waited=0
             while [ "$waited" -lt "$BOOT_SECONDS" ]; do
-              # Poll for the LOG LINE, not the file. `RollingFileAppender::builder()
-              # .build()` opens the file EAGERLY — before `try_init()` and before the
-              # `info!` — and the sink is `tracing_appender::non_blocking`, so the
-              # write lands from a worker thread. Breaking on mere existence can beat
-              # that write, and CHECK 1 (which greps for the line) would then report
-              # "exists but carries no boot line" on every attempt: a false RED.
-              # Polling the same predicate CHECK 1 asserts removes the mismatch.
               # `/dev/null` as a second operand is load-bearing: `nullglob` is on,
               # so before the log exists the glob expands to ZERO words and a bare
               # `grep -qs PATTERN` would read the step's STDIN. That is benign only
               # because hosted runners close it; given an open stdin the first poll
               # blocks forever and the job burns its timeout — the exact outcome
               # this step exists to prevent.
-              if grep -qs "log directory initialized" "$AGARIC_DATA_DIR"/logs/agaric.log* /dev/null 2>/dev/null; then
+              if grep -qsF "$BOOT_LINE" "$AGARIC_DATA_DIR"/logs/agaric.log* /dev/null 2>/dev/null; then
                 booted=1
                 break
               fi
@@ -797,36 +781,14 @@ jobs:
               waited=$((waited + 1))
             done
 
-            # DWELL. Reaching init_logging is phase 1 of the boot; `tauri::Builder`,
-            # `.setup()`, `init_persistence`, `recover_and_bootstrap`, GTK/WebKit and
-            # window+webview creation all come AFTER it. Breaking out the instant the
-            # artifact appears (~1s) and killing the app would drop every one of them
-            # — a panic in `init_persistence` at t≈2-4s used to exit 134 and redden
-            # this step, and would instead have read as a pass. The AT-SPI/WebKit hang
-            # this step exists to catch also lives after init_logging, so the short
-            # window would have called that green too.
-            #
-            # WHAT THE DWELL DOES NOT DO: catch a hang. It detects an EXIT. A
-            # process that wedges after init_logging but stays alive ends the
-            # dwell with code=alive and passes both checks — the same blind spot
-            # the old exit-124 contract had, and the one CHECK 1's retained
-            # "Scope limit" note describes. The 0.9.9 hang is caught because it
-            # wedges BEFORE init_logging, so no artifact appears at all. Saying
-            # otherwise would put a false claim in the file this PR's sibling
-            # (#4420) exists to de-drift.
-            #
-            # So: keep the poll (it is what makes a NEVER-boots case fail fast and
-            # lets BOOT_SECONDS be generous), then hold for MIN_ALIVE_SECONDS and
-            # re-assert liveness. That restores the survival half of the old
-            # `timeout 20s` + exit-124 contract without giving back the fast path.
+            # DWELL. The event loop starts after the boot line, so hold for
+            # MIN_ALIVE_SECONDS and re-assert liveness. It detects an EXIT, not a
+            # hang: a process that wedges after the line but stays alive passes.
             if [ "$booted" = "1" ]; then
-              echo "boot artifact after ${waited}s; holding ${MIN_ALIVE_SECONDS}s to prove it stays up"
-              # A ceiling bounds failure, not latency. Measured boot-to-log is
-              # ~60ms locally, so anything past a few seconds is a regression the
-              # 90s ceiling would otherwise swallow silently. Same argument as the
-              # retry annotation: a slow pass is still a signal.
+              echo "boot line after ${waited}s; holding ${MIN_ALIVE_SECONDS}s to prove it stays up"
+              # The ceiling would otherwise swallow a slow boot silently.
               if [ "$waited" -ge "${SLOW_BOOT_WARN_SECONDS:-10}" ]; then
-                echo "::warning::AppImage boot took ${waited}s to reach init_logging (locally ~60ms). Passing, but this is a latency regression worth investigating — see #4418."
+                echo "::warning::AppImage boot took ${waited}s to open an empty vault (locally under 1s). Passing, but this is a latency regression worth investigating — see #4418."
               fi
               held=0
               while [ "$held" -lt "$MIN_ALIVE_SECONDS" ]; do
@@ -845,7 +807,7 @@ jobs:
                 wait "$app_pid"; code="exited-after-boot:$?"
               fi
               [ -z "$code" ] && code="alive" && \
-                echo "OK: still alive ${held}s after the boot artifact appeared"
+                echo "OK: still alive ${held}s after the boot line appeared"
             fi
             [ -z "$code" ] && code="timeout"
 
@@ -950,30 +912,10 @@ jobs:
             sed -n '1,200p' "$SANDBOX/boot.log" || true
             echo "------------------------------------------"
 
-            # CHECK 1 — positive proof that the setup hook ran.
+            # CHECK 1 — the vault opened: the app logged BOOT_LINE. The log lands
+            # under the throwaway AGARIC_DATA_DIR, so finding it also proves the
+            # sandbox override took effect.
             #
-            # Staying alive is NOT proof of a completed boot, so this check looks
-            # for a positive artifact instead of liveness.
-            #
-            # Note what does NOT justify it here. The measurement behind this
-            # check (an intentionally-broken AGARIC_E2E_SANDBOX=1 with no
-            # AGARIC_DATA_DIR sitting at a fatal dialog for the full timeout) was
-            # taken LOCALLY, without CI set. On a runner that path does not
-            # happen: `show_fatal_error_dialog` treats CI as headless, skips the
-            # dialog and returns, and the handler then exits 1 — which CHECK 2
-            # already catches. CHECK 1 earns its place as positive proof that
-            # boot reached the logging phase, not as the only net under a dialog.
-            #
-            # Scope limit: it proves phase 1 only. `init_persistence`,
-            # `recover_and_bootstrap` and window creation all come after
-            # `init_logging`. A boot that HANGS after this line while the process
-            # stays alive still reads as green here.
-            #
-            # `init_logging` creates this file and writes "log directory
-            # initialized" into it, so its presence means boot got past the
-            # phase that aborted in 0.9.7 — and it lands under the throwaway
-            # AGARIC_DATA_DIR, so finding it also proves the sandbox override
-            # took effect and the run never touched a real vault.
             # NOTE the glob. `build_log_file_appender` uses a DAILY rotation with
             # `filename_prefix("agaric.log")`, so tracing-appender appends the
             # date: the file on disk is `agaric.log.YYYY-MM-DD`, never plain
@@ -1019,20 +961,13 @@ jobs:
               printf '%s\n' "$PROC_SNAPSHOT" | sed 's/^/       /' >&2
               return 1
             fi
-            if ! grep -qh "log directory initialized" "${app_logs[@]}"; then
-              echo "ERROR: ${app_logs[*]} exists but carries no boot line from init_logging." >&2
-              head -c 4000 "${app_logs[@]}" >&2 || true
-              # #4418 note 6 — this branch is reachable in the HANG case, not just
-              # the never-wrote-anything case: `RollingFileAppender` opens the file
-              # eagerly, so an app that then blocks before the `info!` flushes lands
-              # here with `code=timeout`. Returning on the app log alone would skip
-              # CHECK 2's "a hang, not a crash" message AND the boot.log / DISPLAY /
-              # DBUS / process-state block below — the diagnostics that make #4418
-              # answerable. Route the alive case to them instead of returning thin.
+            if ! grep -qhF "$BOOT_LINE" "${app_logs[@]}"; then
+              echo "ERROR: ${app_logs[*]} has no '$BOOT_LINE' line: the boot ended ('$code')" >&2
+              echo "       or stopped after the last line below." >&2
+              tail -c 4000 "${app_logs[@]}" >&2 || true
+              # A hang lands here too, and needs the process state to be answerable.
               if [ "$code" = "timeout" ]; then
-                echo "       Process was ALIVE at the deadline with the log file open" >&2
-                echo "       but no boot line — it hung between opening the appender" >&2
-                echo "       and flushing init_logging. Full diagnostics:" >&2
+                echo "       Process was ALIVE at the deadline: a hang. Full diagnostics:" >&2
                 echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
                 cat "$SANDBOX/boot.log" >&2 || true
                 echo "       --- environment ---" >&2
@@ -1046,7 +981,7 @@ jobs:
               fi
               return 1
             fi
-            echo "OK: init_logging completed and wrote ${app_logs[*]}"
+            echo "OK: the boot finished and logged '$BOOT_LINE'"
 
             # CHECK 2 — and it did not exit on its own.
             #
@@ -1068,12 +1003,9 @@ jobs:
                 : # artifact appeared AND the app survived MIN_ALIVE_SECONDS past it
                 ;;
               exited-after-boot:*)
-                # Reached init_logging, then died during a LATER boot phase —
-                # `.setup()`, `init_persistence`, `recover_and_bootstrap`, or
-                # window/webview creation. This is the case the dwell exists to
-                # catch; without it the run would have been reported green.
-                echo "ERROR: booted past init_logging, then exited (${code#exited-after-boot:})" >&2
-                echo "       within ${MIN_ALIVE_SECONDS}s. A later boot phase failed —" >&2
+                # Opened the vault, then died: the case the dwell exists for.
+                echo "ERROR: opened the vault, then exited (${code#exited-after-boot:})" >&2
+                echo "       within ${MIN_ALIVE_SECONDS}s of starting its event loop —" >&2
                 echo "       134 = SIGABRT under panic=abort." >&2
                 # The dump above is capped at 200 lines, and the interesting output
                 # of a late-phase failure is at the END. This is the case the dwell
@@ -1492,8 +1424,7 @@ jobs:
       # itself) and AFTER the AppImage repack-and-clobber on Linux, so
       # the attestation hash matches the file actually on the release.
       # Attestations get pushed to Sigstore + GitHub's attestations API
-      # (not as release assets), verifiable via `gh attestation verify
-      # <file> --repo jfolcini/agaric`.
+      # (not as release assets); `publish-release` verifies them.
       # Detached `.sig` files (Tauri updater signatures) are intentionally
       # NOT attested — they are verification metadata for the parent
       # bundle, not standalone artifacts. The in-app updater payloads (#808)
@@ -1997,24 +1928,6 @@ jobs:
       - name: Fetch Maven Central from Google's mirror
         run: install -D -m 644 .github/gradle/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/maven-central-mirror.init.gradle.kts
 
-      - name: Restore Gradle's downloaded modules
-        # `ci.yml`'s `android-build` saves this entry from `main`; reading it
-        # spares the build Maven Central, whose 429s outlast the retries in
-        # GRADLE_OPTS (1.0.8, run 48675379346). Unlike the Rust and npm caches
-        # #3542 removed, it cannot change what ships: Gradle checks every
-        # module, cached or downloaded, against verification-metadata.xml.
-        # Restore only, like `android-launch-smoke.yml`.
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Path and key exactly as `android-build` saves them, or the
-          # restore misses.
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/modules-2.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-release-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
-          restore-keys: gradle-modules-
-
       # Every Rust build after this embeds its exact crate list in the binary
       # (cargo auditable, through cargo's workspace wrapper); the SBOM step
       # reads it back from the shipped binaries.
@@ -2198,10 +2111,7 @@ jobs:
 
       # SLSA build provenance attestation for the Android APK.
       # Runs against the final signed APK emitted by the previous step,
-      # BEFORE the asset is uploaded to the release —
-      # downstream consumers (Play Store reviewer, end users
-      # sideloading directly) can verify provenance via
-      # `gh attestation verify <apk> --repo jfolcini/agaric`.
+      # BEFORE the asset is uploaded to the release.
       # Same attest now also covers the SBOM files.
       - name: Attest Android APK and App Bundle
         id: attest_android
@@ -2494,9 +2404,8 @@ jobs:
   # get an in-line invocation showing exactly how to verify SLSA provenance on
   # what they just downloaded; the same content also lands on the workflow
   # run's step-summary page for the maintainer's at-a-glance check. This job
-  # sets the FINAL body but leaves the release a draft — the `publish-release`
-  # job below (added #3076) is now the terminal step that flips it to published,
-  # so the release is no longer published by hand.
+  # sets the FINAL body but leaves the release a draft; `publish-release` below
+  # publishes it.
   # ---------------------------------------------------------------------------
   finalize-release-notes:
     needs: [verify-version, validate, build-and-release, android-build-and-release, generate-latest-json]
@@ -2514,41 +2423,27 @@ jobs:
           TAG: ${{ github.ref_name }}
           # The recipe template is a YAML multi-line string so we don't
           # have to fight bash heredoc indentation inside a `run: |` block.
-          # `__REPO__` is a placeholder substituted by the step below.
+          # `__REPO__`, `__TAG__` and `__VERSION__` are placeholders
+          # substituted by the step below.
           RECIPE_TEMPLATE: |
             ## Verifying this release
 
             Every bundle, updater payload, SBOM, and APK in this release is signed
             with [SLSA build provenance](https://slsa.dev/) via GitHub's
             [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance)
-            → Sigstore transparency log. Verify any downloaded asset with the
-            [GitHub CLI](https://cli.github.com/):
+            → Sigstore transparency log. Verify a downloaded file with the
+            [GitHub CLI](https://cli.github.com/). For the AppImage:
 
             ```bash
-            gh attestation verify <asset> --repo __REPO__
+            gh attestation verify Agaric___VERSION___amd64.AppImage --repo __REPO__ \
+              --signer-workflow __REPO__/.github/workflows/release.yml \
+              --source-ref refs/tags/__TAG__
             ```
 
-            Examples (substitute the version in the filename):
-
-            ```bash
-            # Linux .AppImage
-            gh attestation verify agaric_*_amd64.AppImage --repo __REPO__
-
-            # Windows .msi
-            gh attestation verify agaric_*_x64_en-US.msi --repo __REPO__
-
-            # macOS .dmg
-            gh attestation verify agaric_*_aarch64.dmg --repo __REPO__
-
-            # Android APK
-            gh attestation verify agaric-*-android-aarch64.apk --repo __REPO__
-
-            # SBOM (SPDX-JSON or CycloneDX-JSON)
-            gh attestation verify agaric-*.spdx.json --repo __REPO__
-
-            # OpenVEX statements (machine-readable VEX for waived advisories)
-            gh attestation verify agaric-*.openvex.json --repo __REPO__
-            ```
+            For any other file (`.deb`, `.rpm`, `.msi`, `.exe`, `.dmg`, `.app.tar.gz`,
+            `.apk`, `.aab`, the SBOMs and the OpenVEX documents) change only the file
+            name. The last two options check that this repository's release workflow
+            built the file, and that it did so for this tag.
 
             For air-gapped verification, use
             [`slsa-verifier`](https://github.com/slsa-framework/slsa-verifier)
@@ -2556,8 +2451,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Substitute __REPO__ → actual `owner/repo`.
           recipe="${RECIPE_TEMPLATE//__REPO__/$REPO}"
+          recipe="${recipe//__TAG__/$TAG}"
+          recipe="${recipe//__VERSION__/${TAG#v}}"
           # Regenerate the "What's Changed" changelog and OWN the whole release
           # body, rather than appending the recipe to whatever body is on the
           # draft right now.
@@ -2595,20 +2491,14 @@ jobs:
             printf '%s\n' "$recipe"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # #3076 — publish the draft automatically. REMOVES THE MANUAL PUBLISH GATE
-  # (user decision 2026-07-23): previously the whole release was left as a
-  # DRAFT for the maintainer to publish by hand. Because the updater endpoint
-  # `releases/latest/download/latest.json` only resolves once a release is
-  # PUBLISHED (a draft is never "latest"), that hand-publish step opened a
-  # silent-404 window on EVERY platform's in-app update check between build
-  # completion and the human clicking "Publish". Flipping the draft to
-  # published here — only after every terminal job succeeded — closes that
-  # window so updates go live the moment the build finishes.
+  # Waits for the maintainer, who starts the draft's files on a device or two
+  # and then approves the `release-publish` environment (docs/BUILD.md § Trying
+  # the draft). Publishing offers the build to every install at once, and an app
+  # that cannot start cannot update itself. Waiting costs nobody anything:
+  # `releases/latest`, the updater's address, ignores drafts.
   #
-  # `needs` all the terminal jobs so this runs ONLY on a fully-successful
-  # release; the `if` re-asserts each one succeeded (matching the guard the
-  # other post-build jobs use) so a `!cancelled()` re-run never publishes a
-  # release whose bundles/manifest didn't actually build.
+  # Terminal: a published release is immutable, so no job may write to it after
+  # this one. A new job that uploads to the draft goes into `needs`.
   publish-release:
     needs:
       [
@@ -2626,24 +2516,42 @@ jobs:
     # `!cancelled()` only lets the job evaluate its guard, it does not relax it.
     if: ${{ !cancelled() && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.generate-latest-json.result == 'success' && needs.finalize-release-notes.result == 'success' && needs.e2e-tauri.result == 'success' }}
     runs-on: ubuntu-24.04
+    environment: release-publish
     permissions:
       contents: write # gh release edit --draft=false publishes the release
-    # Single gh-API edit — trivial. 5-min budget.
-    timeout-minutes: 5
+      attestations: read # gh attestation verify
+    # Downloads every asset (~420 MB on 1.0.12) and verifies each in seconds.
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
     steps:
-      - name: Publish the release (flip draft → published, mark latest)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        shell: bash
+      - name: Verify the build provenance of every attested asset on the draft
+        # Here and not in an earlier job: the assets can wait on the draft for
+        # days before the approval, and a moved tag lets a newer run replace
+        # them. So the commit has to match too, not only the tag.
         run: |
           set -euo pipefail
-          # `--draft=false` publishes; `--latest` marks it the repo's Latest
-          # release so `releases/latest/download/latest.json` resolves for the
-          # updater. This job runs no `actions/checkout` (it only edits the
-          # release already attached to the tag), so pass `--repo` explicitly —
-          # bare `gh` would have no `.git/config` to auto-detect the repo from,
-          # matching the stateless generate-latest-json / finalize jobs.
-          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
-          echo "Published release ${TAG} (draft → published, marked latest)."
+          dir="$RUNNER_TEMP/assets"
+          gh release download "$TAG" --repo "$REPO" --dir "$dir"
+          verified=0
+          for file in "$dir"/*; do
+            case "$file" in
+              # The files release.yml never attests. Any other file without
+              # an attestation fails the release.
+              *.sig | *.zsync | *.sigstore.json | *.intoto.jsonl | */latest.json) continue ;;
+            esac
+            gh attestation verify "$file" --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG" \
+              --source-digest "$GITHUB_SHA" \
+              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG at $GITHUB_SHA (gh's error is above). The release stays a draft."; exit 1; }
+            verified=$((verified + 1))
+          done
+          [ "$verified" -gt 0 ] || { echo "::error::The draft holds no attested file, so nothing was verified."; exit 1; }
+          echo "Verified $verified assets."
+
+      - name: Publish the release (flip draft → published, mark latest)
+        # `--latest` makes `releases/latest/download/latest.json` resolve to
+        # this release for the updater.
+        run: gh release edit "$TAG" --repo "$REPO" --draft=false --latest

@@ -305,7 +305,7 @@ function CanvasSurface({
                 <Button
                   type="button"
                   variant="outline"
-                  className="pointer-events-auto mt-4"
+                  className="pointer-events-auto"
                   onClick={() => cardEditor.create()}
                 >
                   {t('canvas.addCard')}

@@ -353,8 +353,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                 size="sm"
                 onClick={fetchResults}
                 aria-label={t('action.retry')}
-                disabled={loadingMore}
-                aria-busy={loadingMore}
+                loading={loadingMore}
               >
                 {t('action.retry')}
               </Button>

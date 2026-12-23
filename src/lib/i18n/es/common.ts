@@ -553,7 +553,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Reconstruye los recuentos de páginas, los enlaces, las etiquetas y la agenda a partir de tus notas e informa de cualquier fila que no coincida. Solo lee tus notas y puede tardar un rato si tienes muchas.',
   'integrity.runButton': 'Ejecutar comprobación',
-  'integrity.running': 'Comprobando…',
   'integrity.resultLabel': 'Resultado de la comprobación de integridad',
   'integrity.runFailed': 'La comprobación de integridad ha fallado',
   'integrity.cleanTitle': 'Todo coincide',
@@ -660,7 +659,6 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Ejemplos: {{keys}} y {{count}} más',
   'integrity.sampleKeysMore_other': 'Ejemplos: {{keys}} y {{count}} más',
   'integrity.rebuildButton': 'Reconstruir cachés',
-  'integrity.rebuilding': 'Reconstruyendo…',
   'integrity.rebuilt': 'Cachés reconstruidas',
   'integrity.rebuildFailed': 'No se han podido reconstruir las cachés',
   'help.reportBugTitle': 'Informar de un error',

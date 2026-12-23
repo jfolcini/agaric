@@ -102,12 +102,20 @@ function expectNoConsoleErrors(page: Page): void {
   ).toEqual([])
 }
 
+const OPENING_SHEET = '[data-slot="sheet-content"][data-state="open"]:not([data-arrived])'
+
 // An auto fixture, not module-level `beforeEach` / `afterEach`: a worker loads
 // this module once, so module-level hooks attach only to the first spec file
 // it runs and every later file in that worker goes ungated. A page the test
 // opens itself (`page.context().newPage()`) is gated too.
 export const test = baseTest.extend<
-  { consoleErrorGate: void; coverage: void; realBackend: void; screenshotEvidence: void },
+  {
+    arrivedSheets: void
+    consoleErrorGate: void
+    coverage: void
+    realBackend: void
+    screenshotEvidence: void
+  },
   { bridge: Bridge | null; slowMaterializerMs: number }
 >({
   // A spec whose view must not re-read before a background cache rebuild has
@@ -138,6 +146,27 @@ export const test = baseTest.extend<
           ;(window as unknown as Record<string, unknown>)['__AGARIC_BRIDGE__'] = url
         }, bridge.url)
       }
+      await use()
+    },
+    { auto: true },
+  ],
+  // A press that goes down on a sheet's button mid-slide comes up beside it, so
+  // the button gets no click (#7271), and Playwright's stability check can pass
+  // mid-slide on a loaded runner. Every action waits here until an opening sheet
+  // has arrived; one that is closing holds nothing up. A page the test opens
+  // itself does not get this.
+  arrivedSheets: [
+    async ({ page }, use) => {
+      await page.addInitScript((opening) => {
+        new MutationObserver(() => {
+          for (const sheet of document.querySelectorAll(opening)) {
+            const slides = sheet.getAnimations().map((slide) => slide.finished)
+            void Promise.allSettled(slides).then(() => sheet.setAttribute('data-arrived', ''))
+          }
+        }).observe(document, { childList: true, subtree: true })
+      }, OPENING_SHEET)
+      // Playwright itself waits for the sheet to stop matching once the handler returns.
+      await page.addLocatorHandler(page.locator(OPENING_SHEET), async () => {})
       await use()
     },
     { auto: true },
@@ -688,7 +717,10 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  await expect(trigger).toBeVisible()
+  // A Settings section has its Back in the menu button's place.
+  const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
+  await expect(trigger.or(back).filter({ visible: true })).toBeVisible()
+  if (await back.isVisible()) await back.click()
   await trigger.click()
   const sheet = page.locator('[data-mobile="true"]')
   await expect(sheet).toBeVisible()
@@ -909,7 +941,7 @@ export async function openSettingsTab(page: Page, name: string) {
   const sections = page.getByRole('navigation', { name: 'Settings', exact: true })
   const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
   const sectionTitle = page
-    .getByTestId('view-header-outlet')
+    .locator('[data-slot="header-bar"]')
     .getByRole('heading', { name, level: 2, exact: true })
   await expect(tab.or(sections).or(back)).toBeVisible()
   if (await tab.isVisible()) {
@@ -990,10 +1022,6 @@ export async function openPageMobile(page: Page, title: string) {
 
   const sheet = page.getByTestId('search-sheet')
   await expect(sheet).toBeVisible()
-  // The sheet slides up as it opens. A press that goes down on the segment
-  // mid-slide comes up over whatever slid under it, so no click reaches the
-  // segment; Playwright's stability check can pass mid-slide on a loaded runner.
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
 
   // Force the all-pages (palette) segment — page-style views (Journal) default
   // to in-page, which has no cross-page search. The palette is where page-title

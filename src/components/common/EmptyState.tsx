@@ -51,7 +51,14 @@ export function EmptyState({
       )}
       <Heading className="text-sm font-medium">{message}</Heading>
       {description && <p className="mt-1">{description}</p>}
-      {action}
+      {action && (
+        <div
+          data-slot="empty-state-action"
+          className="mt-3 flex flex-wrap items-center justify-center gap-2 text-foreground"
+        >
+          {action}
+        </div>
+      )}
     </section>
   )
 }

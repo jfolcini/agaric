@@ -671,7 +671,6 @@ export function UnlinkedReferences({
                   onLoadMore={loadMore}
                   className="unlinked-references-load-more"
                   label={t('unlinkedRefs.loadMore')}
-                  loadingLabel={t('unlinkedRefs.loadingDots')}
                   ariaLabel={t('unlinkedRefs.loadMoreLabel')}
                   ariaLoadingLabel={t('unlinkedRefs.loadingMore')}
                   loadedCount={groups.reduce((sum, g) => sum + g.blocks.length, 0)}

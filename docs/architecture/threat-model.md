@@ -208,7 +208,7 @@ The boundaries above are the *control* surfaces. The list below is the *attack* 
 **External services touched.**
 
 - **GitHub Releases** — the in-app updater fetches `https://github.com/jfolcini/agaric/releases/latest/download/latest.json` and the bundle URL the manifest references. Android fetches the manifest only.
-- **GitHub Attestation API + Sigstore Rekor** — fetched only by users who choose to verify SLSA provenance out-of-band (commands documented in [`docs/BUILD.md`](../BUILD.md)); the running application itself does not call this surface.
+- **GitHub Attestation API + Sigstore Rekor** — fetched only by users who choose to verify SLSA provenance out-of-band (the command is in every release's notes); the running application itself does not call this surface.
 - **Any publicly-routable `http`/`https` host named by a link in the user's notes** — the link-preview metadata fetch (B5). Unlike the two entries above this is not a fixed endpoint: the running application issues a real GET from the Rust process to whatever host the link names, triggered by hover or keyboard focus on the link ([`src/hooks/useLinkPreview.ts`](../../src/hooks/useLinkPreview.ts)), by pasting a bare URL ([`src/editor/extensions/external-link.ts`](../../src/editor/extensions/external-link.ts)), or by applying one in the link popover ([`src/components/editor-toolbar/LinkEditPopover.tsx`](../../src/components/editor-toolbar/LinkEditPopover.tsx)). Destinations are constrained to publicly-routable hosts by the #2661 SSRF guards and results are cached device-locally for up to 30 days. The hover/focus path is gated by the `link-preview-hover-fetch` preference (default on, #3684); the paste and popover paths are not, because the URL there is one the user has just supplied. Reviewers adding any feature that dereferences a URL taken from note content belong in this bullet, not in a new one.
 - **`api.github.com` and the GitLab servers the user added in Settings › GitHub & GitLab** — the issue-status lookup (B6): GraphQL requests for the issue and pull-request links on that host a view renders, carrying the user's token for that host where one is saved. HTTPS only, no redirects followed, and nothing is contacted until the user adds a host.
 
@@ -268,7 +268,7 @@ The shape is intentionally narrative, not GSN-formal: the threat model above is 
 
 - B4 STRIDE row: covers updater signing, updater pull-vs-push trust, leaked-key rotation.
 - `.github/workflows/release.yml` runs `actions/attest-build-provenance` in per-platform `Attest …` steps covering the AppImage, .deb, .rpm, .msi, .exe, .dmg, .app.tar.gz, .apk, .aab, SBOM, and OpenVEX outputs.
-- Release notes (every release since 0.1.38) include the per-asset `gh attestation verify` recipe; consumers can replay it without trusting the workflow.
+- Release notes (every release since 0.1.38) include the `gh attestation verify` recipe; consumers can replay it without trusting the workflow.
 - Tauri updater public key pinned in `src-tauri/tauri.conf.json`; private key lives in `secrets.TAURI_SIGNING_PRIVATE_KEY` with documented rotation in [`SECURITY.md`](../../SECURITY.md#updater-signing-key-rotation).
 
 ### Claim 4 — Vulnerabilities can reach the maintainer privately

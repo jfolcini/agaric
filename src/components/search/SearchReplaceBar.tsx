@@ -113,7 +113,7 @@ export function SearchReplaceBar({
         placeholder={t('findInPage.replacePlaceholder')}
         aria-label={t('findInPage.replaceInputLabel')}
         data-testid="search-replace-input"
-        className="w-full text-sm sm:w-64"
+        className="sm:w-64"
       />
       <Button
         type="button"

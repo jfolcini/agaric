@@ -242,7 +242,7 @@ The module set is chosen by RISK: code that reorders or renumbers the user's blo
 
 A module may set `setup: true` to load `src/test-setup.ts` (needed by anything tested through the global Tauri IPC mock). It is per-module and not the default: it multiplies the per-mutant test-run cost, which is most of what the rejected list is about.
 
-A **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`) maps the PR's diff onto the enrolled modules (`scripts/select-mutation-modules.mjs`), mutates only those (capped), and posts one sticky, non-blocking PR comment. It is not a required check and must never become one: equivalent mutants are undecidable and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution, a survivor reported on the PR that caused it. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the comment, as the weekly filer leaves it out of the tracking issue.
+A **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`) maps the PR's diff onto the enrolled modules (`scripts/select-mutation-modules.mjs`), mutates only those (capped), and writes the result to its run's step summary. It is not a required check and must never become one: equivalent mutants are undecidable and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution, a survivor reported on the PR's own run. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the report, as the weekly filer leaves it out of the tracking issue.
 
 The full sweep is a **weekly, non-gating** lane (`.github/workflows/scheduled-deep-checks.yml`: one `mutants-frontend` job per module group, `--group k/n`, and `mutants-frontend-merge` over their union) — surviving mutants are triage signal, not a merge gate.
 
@@ -291,6 +291,8 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 ### Is a PR ready to merge?
 
 `just merge-ready <pr>` ([`scripts/merge-ready.sh`](../scripts/merge-ready.sh)) answers it from `gh api` alone and prints one line per check, exiting non-zero if any fails: `validate / validate-all`, `e2e-tauri-gate` and `dco` are success on the PR's current head sha; the newest review is APPROVED on that sha (a Markdown-only diff needs none, the reviewer skips it); `mergeable_state` is not dirty; no file the PR changes, Markdown and the root `mutation-accepted.tsv` left out, has changed on `main` since the `main` commit its CI tested against (main moving past it is fine; a changed PR file is not, and the line names the files and the PRs that changed them: on a conflict merge `main` in and push, otherwise test the combined tree and pass `--tested-with <main sha>`, which judges from that commit instead, see [`.github/AGENTS.md`](../.github/AGENTS.md#the-gate); the merge base stands in when the tested commit cannot be found, and the line says so); and the newest completed `ci.yml` run on `main` succeeded, with in-progress and cancelled runs skipped and the run named. A `main` run waits its turn behind the run testing (`ci.yml`, above `validate`), so the newest completed run can be a few merges old. A call it cannot make is a failure, never a pass.
+
+`just merge-ready <pr> --merge` is how a PR merges: when every check passes it squash-merges the head it checked, so a push after the check is refused; when one fails it merges nothing. It composes with `--tested-with`.
 
 ### Release pre-flight
 
@@ -349,7 +351,7 @@ scripts/release.sh <new-version>          # e.g. scripts/release.sh 0.2.1
 2. **Local build check** — runs `scripts/verify-release-build.sh` (first migrates the sqlx dev DB, which compile-time queries check against; then a full `cargo tauri build` + bundle-path probes for your OS) so release-only failures surface before a CI run is spent. Skip with `--skip-verify-build`.
 3. **Release vault** — runs `scripts/gen-release-vault.sh <new-version> HEAD`, a multi-minute build in a throwaway worktree: the code about to be tagged writes a small vault through its own boot path and commands, which replaces the previous release's under `src-tauri/tests/fixtures/release-vault/` (what it holds: the README there). The upgrade test (`head_boots_the_vault_the_last_release_wrote_6567`) then runs over it, so a vault the test's expectations no longer match stops the release here and not on `main`. The vault is committed with the bump; from then on every PR boots what this release writes. If either half fails, nothing has been bumped, tagged or pushed: fix it in an ordinary PR and run the script again.
 4. **Bump + tag + push** — runs `scripts/bump-version.sh` to bump every version manifest in lockstep (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/fuzz/Cargo.lock`, `src-tauri/tauri.conf.json` — the script's `Files updated:` header is the authoritative list), GPG-sign the commit + annotated tag, and push `main` + the tag.
-5. The pushed tag triggers `.github/workflows/release.yml`, which builds every platform, attaches the artifacts to a **draft** GitHub Release, and — only if every terminal job succeeded — publishes it in a final `publish-release` job. A partial or failed release stays a draft for you to inspect on the [Releases page](https://github.com/jfolcini/agaric/releases).
+5. The pushed tag triggers `.github/workflows/release.yml`, which builds every platform, attaches the artifacts to a **draft** GitHub Release, and — only if every terminal job succeeded — waits for you to try that draft and approve it ([Trying the draft](#trying-the-draft)). Its last job, `publish-release`, then publishes it. A partial, failed or rejected release stays a draft for you to inspect on the [Releases page](https://github.com/jfolcini/agaric/releases).
 
 > **`src-tauri/fuzz/Cargo.lock` is not only a release concern.** A *version bump* is handled for you (step 4 above). But `src-tauri/fuzz` is its own workspace that path-depends on `agaric`, `agaric-store`, `agaric-sync` and `agaric-engine`, so its lock also resolves every requirement declared in the parent manifests: **adding or changing a dependency requirement in any `src-tauri/**/Cargo.toml` invalidates `src-tauri/fuzz/Cargo.lock` too**, and the `verify-lockfiles` step of `_validate.yml`'s `lint` job (#4142) reds on every such PR until it is regenerated — even when the diff never touches `src-tauri/fuzz`. No parent-workspace cargo command reaches it, so refreshing `src-tauri/Cargo.lock` alone does not fix it. Regenerate in the same commit with `cd src-tauri/fuzz && cargo metadata --format-version 1 >/dev/null` (any cargo command *without* `--locked` rewrites the lock conservatively, keeping every pin that still satisfies the manifests; `cargo metadata` is the cheapest — it runs no build). **Do not use `cargo generate-lockfile` or a bare `cargo update` there:** they re-resolve the whole graph to the newest compatible versions and lift deliberate holds. Dependabot cannot do this for you: its `/src-tauri/fuzz` entry is `lockfile-only` by design (#3432), so a `/src-tauri` bump that edits a manifest reds here and needs the one-command fix by hand. See [AGENTS.md § Coupled Dependency Updates](../AGENTS.md#coupled-dependency-updates).
 
@@ -363,10 +365,31 @@ Useful flags (see `scripts/release.sh --help`):
 
 > **Why local, and why there's no CI "release" button.** Cutting a release means pushing a bump commit to `main`, which requires bypassing the branch ruleset. The in-workflow `GITHUB_TOKEN` is not a ruleset bypass actor (and its pushes don't trigger workflows anyway), so a CI bump can't land without a long-lived PAT — rejected on security grounds. The maintainer is an admin bypass actor, so the bump is cut locally and only the resulting tag triggers CI. This keeps branch protection intact (1 review + admin bypass) with no PAT. `scripts/bump-version.sh <version> --commit --tag --push` is still available if you want to drive the steps yourself.
 
+### Trying the draft
+
+Publishing offers the build to every install at once, and an app that cannot start cannot update itself. So `publish-release` waits for you once everything else is green. GitHub sends the reviewer a notification; the run page shows *Waiting*.
+
+1. **Download** from the draft on the [Releases page](https://github.com/jfolcini/agaric/releases), signed in, or with `gh`:
+
+   ```bash
+   gh release download <version> --pattern '*.AppImage' --pattern '*.apk'
+   ```
+
+   Take the files for a device or two you have at hand: the `.AppImage` or `.deb`, the `-setup.exe`, the `.dmg`, the `.apk`.
+2. **Install over the version you use**, as an update would, and start it. Your notes are there; type into a block, quit, start again, and the text is still there; two devices on the draft sync.
+3. **Approve**: run page › *Review deployments* › `release-publish`, or `gh api` as in the header of `scripts/release.sh`. The job verifies the build provenance of every attested file on the draft and publishes it.
+
+**Reject** it, or let 30 days pass (GitHub then fails the job), and nothing is published: fix `main` and [move the tag](#if-the-tags-ci-fails-after-the-bump-landed). A device that tried the draft stays on it, because an older version may not open a vault a newer one has migrated. If you publish the fix under the same version, install it there by hand: the device sees no newer version.
+
 ### After the release is published
+
+- **The release is final.** Its files and its tag are locked, so a fix is a new version.
 
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
 - **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
+- **Google Play:** nothing once it is set up ([Google Play](#google-play)).
+
+Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag. When one fails after a release, the watchdog (`workflow-watchdog.yml`) files an issue within a day. Re-running the failed job or the next release clears it, and only the next release clears a run refused for an older tag; a run by hand clears neither.
 
 ### What `release.yml` does on tag push
 
@@ -375,11 +398,11 @@ Useful flags (see `scripts/release.sh --help`):
 3. **`e2e-tauri`** — the real-backend WebdriverIO lane (`e2e-tauri-weekly.yml`) over every spec, beside the builds; a red run blocks `publish-release`.
 4. **`build-and-release`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, uploaded to a draft Release created up front. Per-platform steps also `cargo tauri signer sign` the updater payloads, in isolated steps whose env holds only the signing secret.
 5. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs`, `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`) and `scripts/android-e2e-entry-points.mjs` (the icon's shortcuts and another app's text selection); the nightly lane runs the same workflow.
-6. **`android-build-and-release`** — the signed APK, built once the launch smoke is green. Without the keystore secret the job fails, so the release stays a draft.
+6. **`android-build-and-release`** — the signed APK, built once the launch smoke is green. Without the keystore secret the job fails, so the release stays a draft. It restores no cache.
 7. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
 8. **`generate-latest-json`** — re-verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), then stitches the `latest.json` the in-app updater fetches.
 9. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
-10. **`publish-release`** — flips the draft to published and marks it Latest, gated on *every* terminal job above reporting success.
+10. **`publish-release`** — gated on *every* terminal job above reporting success, waits for your approval in the `release-publish` environment ([Trying the draft](#trying-the-draft)), runs `gh attestation verify` on every attested file of the draft, then publishes it and marks it Latest.
 
 ### If a release tag fails at `verify-version`
 
@@ -461,7 +484,7 @@ So edit the listing between releases and submit it from Partner Center, or the n
 
 ### Snap Store
 
-`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, and releases it to `stable`. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
+`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, installs and starts it, and releases it to `stable` only if it finishes its boot and stays up. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
 
 **When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
 
@@ -485,13 +508,13 @@ The snap declares no interface the store reviews by hand: a second launch reache
 
 From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 3, then re-run the failed job.
 
-None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
+The workflow only starts the installed snap; the rest has not been tried in one yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
 
 ### Google Play
 
 `.github/workflows/publish-play.yml` uploads each published release's App Bundle to Google Play. `release.yml`'s Android job builds the bundle beside the APK, signs it with the same release key ([Android release signing](#android-release-signing)) and attaches it to the release as `agaric-<version>-android-aarch64.aab`.
 
-**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads the bundle, checks the Google login, and uploads only with `-f publish=true`. Until the variables below exist, a release's run stops at a notice and a manual run downloads only. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
+**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads and verifies the bundle, checks the Google login, and uploads only with `-f publish=true`. Until the variables below exist, a release's run stops at a notice and a manual run only downloads and verifies. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
 
 One-time setup:
 

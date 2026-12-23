@@ -47,7 +47,6 @@ import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { SheetBody } from '@/components/ui/sheet'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { QuickCapturePrefill } from '@/hooks/useAppDialogs'
@@ -214,10 +213,10 @@ export function QuickCaptureDialog({
             onClick={() => {
               void handleSubmit()
             }}
-            disabled={isEmpty || submitting}
+            loading={submitting}
+            disabled={isEmpty}
             data-testid="quick-capture-save"
           >
-            {submitting && <Spinner />}
             {t('quickCapture.saveButton')}
           </Button>
         </Footer>

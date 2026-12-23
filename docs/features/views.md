@@ -187,8 +187,10 @@ A force-directed graph of pages and the links between them.
 ## Settings
 
 Tabbed configuration view.
-On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls.
-A phone opens on the same groups as a list of sections; tapping one shows it under its title, with an arrow back to the list, where Android's Back also goes.
+On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls, and the open section's name heads its panel.
+A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
+*Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
+Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
 No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
 

@@ -12,10 +12,8 @@ export const references: Record<string, string> = {
   // links follows it as a separate muted count, so this is the noun phrase alone.
   'references.incomingLinks': 'Incoming links',
 
-  // Translators: Incoming links and Outgoing links lists: "Load more" button under the list;
-  // "Loading..." replaces its text while the next batch loads.
+  // Translators: Incoming links and Outgoing links lists: "Load more" button under the list.
   'references.loadMore': 'Load more',
-  'references.loading': 'Loading...',
 
   // Translators: Incoming links error messages (toast or inline error card): the list itself, the
   // property keys offered by the filter form, the tags offered by the filter form.
@@ -183,11 +181,9 @@ export const references: Record<string, string> = {
   // verb phrase.
   'unlinkedRefs.linkIt': 'Link it',
 
-  // Translators: Incoming mentions list: "Load more" button; "Loading…" while the list first loads;
-  // "Loading..." on the button while the next batch loads.
+  // Translators: Incoming mentions list: "Load more" button; "Loading…" while the list first loads.
   'unlinkedRefs.loadMore': 'Load more',
   'unlinkedRefs.loading': 'Loading\u2026',
-  'unlinkedRefs.loadingDots': 'Loading...',
 
   // Translators: Incoming mentions errors: loadFailed is the open list's inline alert, or a toast
   // while the section is collapsed; linkFailed is a toast after "Link it" fails.

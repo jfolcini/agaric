@@ -15,7 +15,7 @@ export function TextEditor({ state, ariaLabel }: TextEditorProps) {
   const { localValue, handleChange, handleBlur } = state
   return (
     <Input
-      className="h-7 text-xs"
+      size="sm"
       type="text"
       value={localValue}
       onChange={handleChange}

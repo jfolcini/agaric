@@ -1054,8 +1054,8 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'No spaces to export',
 
   // Translators: Settings › App health, "Integrity check" card (checks that the data the app
-  // derives from the notes still matches them): title, description, Run button and its label while
-  // running, screen-reader name of the result area, and an error toast.
+  // derives from the notes still matches them): title, description, Run button,
+  // screen-reader name of the result area, and an error toast.
   // The reconciliation oracle, in Settings › App health. It
   // rebuilds every derived table (page counts, links, tags, the agenda) from
   // your notes and reports the rows that disagree. The sweep reads the whole
@@ -1064,7 +1064,6 @@ export const common: Record<string, string> = {
   'integrity.description':
     'Rebuilds page counts, links, tags, and the agenda from your notes and reports any row that disagrees. It only reads your notes, and can take a while on a large vault.',
   'integrity.runButton': 'Run check',
-  'integrity.running': 'Checking…',
   'integrity.resultLabel': 'Integrity check result',
   'integrity.runFailed': 'Integrity check failed',
 
@@ -1211,10 +1210,8 @@ export const common: Record<string, string> = {
   'integrity.sampleKeysMore_one': 'Examples: {{keys}} and {{count}} more',
   'integrity.sampleKeysMore_other': 'Examples: {{keys}} and {{count}} more',
 
-  // Translators: integrity check: button that rebuilds the out-of-date caches, its label while
-  // running, and its toasts.
+  // Translators: integrity check: button that rebuilds the out-of-date caches, and its toasts.
   'integrity.rebuildButton': 'Rebuild caches',
-  'integrity.rebuilding': 'Rebuilding…',
   'integrity.rebuilt': 'Caches rebuilt',
   'integrity.rebuildFailed': 'Could not rebuild the caches',
 
