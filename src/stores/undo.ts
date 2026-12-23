@@ -92,6 +92,8 @@ export interface UndoStackEntry {
    * undo as one (`edit:<blockId>`). `undefined` never matches.
    */
   coalesceKey?: string | undefined
+  /** Pushed by a redo, whose op for a created block is a `restore_block`. */
+  redone?: true
 }
 
 interface PageUndoState {
@@ -111,6 +113,24 @@ interface PageUndoState {
   visitStart?: number
 }
 
+/** What one undo or redo did: its newest (a redo: oldest) result, and the whole step. */
+export interface HistoryStep extends UndoResult {
+  /** The op type of the change made by hand: a redo's result names the undo's instead. */
+  changeType: string
+  /** Changes in the step. Several of one kind on one block, as typing saves them, are one. */
+  changeCount: number
+}
+
+function historyStep(results: UndoResult[], changeType: string): HistoryStep {
+  const changes = new Set(results.map((r) => `${r.reversed_op_type}:${r.block_id}`))
+  return { ...(results[0] as UndoResult), changeType, changeCount: changes.size }
+}
+
+/** The change behind a redone op: a redo brings a created block back with a `restore_block`. */
+function redoneChange(opType: string): string {
+  return opType === 'restore_block' ? 'create_block' : opType
+}
+
 /** An `undo` that found nothing standing since the visit's start. */
 export const NOTHING_LEFT = 'nothing-left'
 
@@ -120,16 +140,16 @@ interface UndoStore {
 
   /**
    * Undo the top entry: by ref (`undoOp`, or one atomic `undoOps` for a
-   * coalesced entry), else positionally. Returns the newest `UndoResult`,
+   * coalesced entry), else positionally. Returns the step undone,
    * `NOTHING_LEFT`, or null for an undo that failed (told here) or was dropped.
    */
-  undo: (pageId: string) => Promise<UndoResult | typeof NOTHING_LEFT | null>
+  undo: (pageId: string) => Promise<HistoryStep | typeof NOTHING_LEFT | null>
 
   /**
    * Redo the last undone group; its new refs return to the undo stack as one
-   * entry. Returns the first `UndoResult` or null.
+   * entry. Returns the step redone or null.
    */
-  redo: (pageId: string) => Promise<UndoResult | null>
+  redo: (pageId: string) => Promise<HistoryStep | null>
 
   /** Whether redo is available for a page. */
   canRedo: (pageId: string) => boolean
@@ -452,7 +472,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     pageId: string,
     entry: UndoStackEntry,
     visitStart: number | undefined,
-  ): Promise<UndoResult | null> {
+  ): Promise<HistoryStep | null> {
     const refs = entry.refs as OpRef[]
     const dropEntry = () =>
       updateVisit(pageId, visitStart, (current) => ({
@@ -484,7 +504,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
     )
 
-    return results[0] ?? null
+    const changeType = (results[0] as UndoResult).reversed_op_type
+    return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
   }
 
   /**
@@ -495,7 +516,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     pageId: string,
     entry: UndoStackEntry | null,
     visitStart: number | undefined,
-  ): Promise<UndoResult | typeof NOTHING_LEFT | null> {
+  ): Promise<HistoryStep | typeof NOTHING_LEFT | null> {
     if (visitStart === undefined) return NOTHING_LEFT
     // One IPC reverts the whole same-device, within-window group atomically and
     // returns one result per op, newest first.
@@ -514,7 +535,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       return results.length > 0 ? applyUndoResults(popped, results) : popped
     })
 
-    return results[0] ?? NOTHING_LEFT
+    const newest = results[0]
+    return newest ? historyStep(results, newest.reversed_op_type) : NOTHING_LEFT
   }
 
   /**
@@ -632,11 +654,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         const groupSize =
           pageState.redoGroupSizes.length > 0 ? (pageState.redoGroupSizes.at(-1) as number) : 1
 
-        let firstResult: UndoResult | null = null
-        let redoneCount = 0
-        // Each redo appends a new op whose ref is the next undo target; the
-        // group's refs re-enter the undo stack as one entry, oldest first.
-        const newUndoRefs: OpRef[] = []
+        // Oldest first. Each redo appends a new op whose ref is the next undo
+        // target; the group's refs re-enter the undo stack as one entry.
+        const results: UndoResult[] = []
 
         // Refs dropped as permanent left `redoStack` unreplayed, so they come
         // off the group's residual size too.
@@ -648,16 +668,15 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             if (attempt.status === 'dropped') droppedCount++
             break
           }
-          if (i === 0) firstResult = attempt.result
-          newUndoRefs.push(attempt.result.new_op_ref)
-          redoneCount++
+          results.push(attempt.result)
         }
+        const oldest = results[0]
 
         // A dropped ref changes the accounting even when NOTHING redid
         // successfully (groupSize 1, first attempt permanently rejected):
         // the stale group-size entry has to go, or it outlives its refs.
-        if (redoneCount > 0 || droppedCount > 0) {
-          const residual = groupSize - redoneCount - droppedCount
+        if (oldest || droppedCount > 0) {
+          const residual = groupSize - results.length - droppedCount
           updateVisit(pageId, visitStart, (current) => {
             // A partial redo keeps a residual entry for the ops still
             // pending, preserving `sum(redoGroupSizes) <= redoStack.length`.
@@ -668,18 +687,18 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             }
             // A redo that replayed nothing pushes no entry: `{ refs: [] }`
             // is neither ref-addressable nor a positional target.
-            const undoStack =
-              newUndoRefs.length > 0
-                ? [{ refs: newUndoRefs, at: Date.now() }, ...current.undoStack].slice(
-                    0,
-                    MAX_UNDO_STACK,
-                  )
-                : current.undoStack
+            const refs = results.map((result) => result.new_op_ref)
+            const undoStack: UndoStackEntry[] = oldest
+              ? [{ refs, at: Date.now(), redone: true as const }, ...current.undoStack].slice(
+                  0,
+                  MAX_UNDO_STACK,
+                )
+              : current.undoStack
             return { ...current, redoGroupSizes, undoStack }
           })
         }
 
-        return firstResult
+        return oldest ? historyStep(results, redoneChange(oldest.new_op_type)) : null
       }),
 
     canRedo: (pageId: string) => {

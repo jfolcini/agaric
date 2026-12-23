@@ -32,7 +32,12 @@ import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { isClosedTaskState } from '@/lib/task-states'
 import { emitEvent } from '@/lib/tauri-mock/events'
-import { blocksHandlers, paginateKeyset } from '@/lib/tauri-mock/handlers/blocks'
+import {
+  blocksHandlers,
+  duplicateRow,
+  duplicateSubtree,
+  paginateKeyset,
+} from '@/lib/tauri-mock/handlers/blocks'
 import {
   type TypedHandlers,
   appErrorRejection,
@@ -430,17 +435,84 @@ function endSeries(cancelled: string[]): void {
  */
 function copyTagsAndProperties(original: Record<string, unknown>, id: string): void {
   const from = original['id'] as string
-  const tags = [...(blockTags.get(from) ?? [])]
-    .filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
-    .toSorted(compareUtf8Bytes)
-  blockTags.set(id, new Set(tags))
-  for (const tagId of tags) pushOp('add_tag', { block_id: id, tag_id: tagId })
+  copyTags(from, id)
   const priority = (original['priority'] as string | null | undefined) ?? null
   if (priority !== null) setReservedColumnProperty(id, 'priority', 'value_text', priority, null)
   const rows = [...(properties.get(from)?.values() ?? [])]
     .filter(({ key }) => !isInternalPropertyKey(key as string) && !REPEAT_BOUNDS.has(key as string))
     .toSorted((x, y) => compareUtf8Bytes(x['key'] as string, y['key'] as string))
   for (const row of rows) writePropertyRow(id, row['key'] as string, typedValueOf(row))
+}
+
+/** `copy_tags`: the live tags `from` holds, onto `id`. */
+function copyTags(from: string, id: string): void {
+  const tags = [...(blockTags.get(from) ?? [])]
+    .filter((tagId) => blocks.has(tagId) && blocks.get(tagId)?.['deleted_at'] == null)
+    .toSorted(compareUtf8Bytes)
+  blockTags.set(id, new Set(tags))
+  for (const tagId of tags) pushOp('add_tag', { block_id: id, tag_id: tagId })
+}
+
+const DAY_MS = 86_400_000
+
+/** `date` as days since 1970. */
+const dayOf = (date: string): number => Date.parse(date) / DAY_MS
+
+/**
+ * `copy_lines_to_next_occurrence_in_tx`: the lines under `original` under
+ * `nextId`, its next occurrence, their tasks open again, their dates moved as far
+ * as the task's own, then the tags attached to them. Of the occurrences a
+ * repeating line made only the newest is copied, on the first one's dates. The
+ * refusals (too many ops for one undo, a value that cannot be copied) are not
+ * modelled.
+ */
+function copyLines(original: Record<string, unknown>, nextId: string): void {
+  const from = original['id'] as string
+  const date = dateOf(original)
+  const next = blocks.get(nextId) as Record<string, unknown>
+  const nextDate = dateOf(next)
+  const days = date !== null && nextDate !== null ? dayOf(nextDate) - dayOf(date) : 0
+  const lines = duplicateSubtree(from).slice(1)
+  const occurrencesOf = (row: Record<string, unknown>): Record<string, unknown>[] => {
+    const id = row['id'] as string
+    if (!properties.get(id)?.has('repeat')) return [row]
+    const series = lines.filter(
+      (line) =>
+        properties.get(line['id'] as string)?.has('repeat') &&
+        seriesOrigin(line['id'] as string) === seriesOrigin(id),
+    )
+    return series.toSorted((x, y) => compareUtf8Bytes(x['id'] as string, y['id'] as string))
+  }
+  const copyIdOf = new Map([[from, nextId]])
+  const copied: [from: string, to: string][] = []
+  for (const row of lines) {
+    const parentId = copyIdOf.get(row['parent_id'] as string)
+    const occurrences = occurrencesOf(row)
+    const newest = occurrences.at(-1) as Record<string, unknown>
+    // An older occurrence is left out with what is under it, unless that holds the newest.
+    if (parentId === undefined || !duplicateSubtree(row['id'] as string).includes(newest)) continue
+    const first = (row === newest ? occurrences[0] : row) as Record<string, unknown>
+    const moved = (column: string): string | null => {
+      if (typeof row[column] !== 'string') return null
+      const held = (first[column] ?? row[column]) as string
+      return new Date((dayOf(held) + days) * DAY_MS).toISOString().slice(0, 10)
+    }
+    const copy = duplicateRow(
+      {
+        ...row,
+        page_id: next['page_id'],
+        todo_state: row['todo_state'] == null ? null : 'TODO',
+        due_date: moved('due_date'),
+        scheduled_date: moved('scheduled_date'),
+      },
+      parentId,
+      Number.MAX_SAFE_INTEGER,
+      [],
+    )
+    copyIdOf.set(row['id'] as string, copy['id'] as string)
+    copied.push([row['id'] as string, copy['id'] as string])
+  }
+  for (const [line, copy] of copied) copyTags(line, copy)
 }
 
 /** The bounds `copy_repeat_bounds` carries itself. */
@@ -450,7 +522,7 @@ const REPEAT_BOUNDS: ReadonlySet<string> = new Set(['repeat-until', 'repeat-coun
  * `create_recurrence_sibling`: the next occurrence appended under the
  * original's parent, then its properties in the backend's order
  * (`seed_sibling_todo_and_repeat`, `copy_shifted_dates`, `copy_repeat_bounds`,
- * then what it carries over).
+ * then what it carries over), then the lines under it.
  * The state is the column alone: a `set_property_in_tx` write stamps nothing.
  * `repeat-seq` advances only beside a `repeat-count` (`copy_repeat_counter`).
  */
@@ -479,6 +551,7 @@ function createOccurrence(next: Occurrence): void {
   }
   writePropertyRow(id, 'repeat-origin', { value_ref: next.originId })
   copyTagsAndProperties(original, id)
+  copyLines(original, id)
 }
 
 /**
