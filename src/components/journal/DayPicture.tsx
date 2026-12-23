@@ -1,7 +1,7 @@
 /**
  * DayPicture — the look's picture of a journal day, behind the Day view: at the
  * pane's right edge from the day's heading down, beside the notes, fading out behind the head of the tasks
- * column where that stands there, and small behind the day's first row on a phone,
+ * column where that stands there, and small behind the day's first lines on a phone,
  * where it scrolls away with it. Decoration: no clicks, not read aloud, not printed.
  */
 
