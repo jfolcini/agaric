@@ -37,6 +37,7 @@ export interface UseBlockTreeContextBagsParams {
   onShowHistory: BlockActions['onShowHistory']
   onShowProperties: BlockActions['onShowProperties']
   onOpenDatePicker?: BlockActions['onOpenDatePicker']
+  onInsertEmoji?: BlockActions['onInsertEmoji']
   onZoomIn: BlockActions['onZoomIn']
   onSelect: BlockActions['onSelect']
   // Optional so existing callers/tests that don't wire conversion
@@ -80,6 +81,7 @@ export function useBlockTreeContextBags({
   onShowHistory,
   onShowProperties,
   onOpenDatePicker,
+  onInsertEmoji,
   onZoomIn,
   onSelect,
   onTurnInto,
@@ -110,6 +112,7 @@ export function useBlockTreeContextBags({
       onShowHistory,
       onShowProperties,
       onOpenDatePicker,
+      onInsertEmoji,
       onZoomIn,
       onSelect,
       onTurnInto,
@@ -135,6 +138,7 @@ export function useBlockTreeContextBags({
       onShowHistory,
       onShowProperties,
       onOpenDatePicker,
+      onInsertEmoji,
       onZoomIn,
       onSelect,
       onTurnInto,

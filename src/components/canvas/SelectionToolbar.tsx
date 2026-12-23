@@ -52,6 +52,8 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { TextPoint } from '@/editor/click-caret'
+import { takesEmoji } from '@/editor/insert-emoji'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { parseColor, parseShape } from '@/lib/canvas-props'
 import { writeText } from '@/lib/clipboard'
@@ -60,6 +62,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { cn } from '@/lib/utils'
+import { usePageBlockStoreApi } from '@/stores/page-blocks'
 
 /** Whether `e` opens the menu: Shift+F10, or the Menu key as the outline's block menu takes it. */
 export const opensMenu = (e: React.KeyboardEvent): boolean =>
@@ -82,7 +85,8 @@ export function focusToolbar(surface: Element | null): boolean {
 
 /** What the canvas's own Shift+F10 asks of the toolbar. */
 export interface ToolbarHandle {
-  openMenu: () => void
+  /** Open the menu; `caret` is the right-clicked place in the card's text. */
+  openMenu: (caret?: TextPoint | null) => void
 }
 
 export interface SelectionToolbarProps {
@@ -93,6 +97,8 @@ export interface SelectionToolbarProps {
   announcer: CanvasAnnouncer
   /** Open the editor in card `id`. */
   editText: (id: string) => void
+  /** Open the editor in card `id` at `caret`, else at its end, and the emoji picker over it. */
+  insertEmoji: (id: string, caret: TextPoint | null) => void
   /** Show the page's outline at card `id`, where the page offers it. */
   openInOutline?: ((id: string) => void) | undefined
   /** Send the selected cards to the Trash. */
@@ -319,13 +325,19 @@ function Toolbar({
   viewportRef,
   announcer,
   editText,
+  insertEmoji,
   openInOutline,
   removeSelected,
   ref,
 }: SelectionToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  useImperativeHandle(ref, () => ({ openMenu: () => setOpen(true) }), [])
+  const [caret, setCaret] = useState<TextPoint | null>(null)
+  const openMenu = (at: TextPoint | null = null): void => {
+    setCaret(at)
+    setOpen(true)
+  }
+  useImperativeHandle(ref, () => ({ openMenu }))
   const subscribe = useCallback(
     (onChange: () => void) => {
       const off = [store.subscribe('selection', onChange), store.subscribe('scene', onChange)]
@@ -343,7 +355,7 @@ function Toolbar({
       viewportRef={viewportRef}
       label={t('canvas.toolbarLabel')}
       around={selectedCards}
-      openMenu={() => setOpen(true)}
+      openMenu={() => openMenu()}
       menuOpen={open}
     >
       <ToggleGroup
@@ -371,7 +383,7 @@ function Toolbar({
         tooltips
       />
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(next) => (next ? openMenu() : setOpen(false))}>
         <PopoverTrigger asChild>
           <IconButton
             variant="ghost"
@@ -391,6 +403,7 @@ function Toolbar({
           viewportRef={viewportRef}
           close={() => setOpen(false)}
           editText={editText}
+          insertEmoji={(id) => insertEmoji(id, caret)}
           openInOutline={openInOutline}
           removeSelected={removeSelected}
         />
@@ -405,6 +418,7 @@ interface CardMenuProps extends Pick<
 > {
   /** The selected card, when only one is. */
   only: string | undefined
+  insertEmoji: (id: string) => void
   close: () => void
 }
 
@@ -421,6 +435,7 @@ function CardMenu({
   viewportRef,
   close,
   editText,
+  insertEmoji,
   openInOutline,
   removeSelected,
 }: CardMenuProps): React.ReactElement {
@@ -435,6 +450,9 @@ function CardMenu({
       close()
       run()
     }
+  const pageStore = usePageBlockStoreApi()
+  const offersEmoji =
+    only !== undefined && takesEmoji(pageStore.getState().blocksById.get(only)?.content ?? '')
   const copyLink = (id: string) => {
     writeText(`((${id}))`)
       .then(() => notify.success(t('palette.copyLinkSuccess')))
@@ -481,6 +499,13 @@ function CardMenu({
                   {t('canvas.editText')}
                 </PopoverMenuItem>
               </li>
+              {offersEmoji && (
+                <li>
+                  <PopoverMenuItem onClick={choose(() => insertEmoji(only), true)}>
+                    {t('contextMenu.insertEmoji')}
+                  </PopoverMenuItem>
+                </li>
+              )}
               <li>
                 <PopoverMenuItem onClick={() => setList('connectTo')}>
                   {t('canvas.connectTo')}

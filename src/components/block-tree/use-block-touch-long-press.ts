@@ -47,7 +47,14 @@ interface TouchPress {
 }
 
 export interface UseBlockTouchLongPressOptions {
-  openContextMenu: (x: number, y: number, linkUrl?: string, pageLinkId?: string) => void
+  /** `clicked` is what a right-click landed on; a hold gives none. */
+  openContextMenu: (
+    x: number,
+    y: number,
+    linkUrl?: string,
+    pageLinkId?: string,
+    clicked?: EventTarget,
+  ) => void
   isDraggingRef?: React.RefObject<boolean>
 }
 
@@ -155,7 +162,7 @@ export function useBlockTouchLongPress({
       // the native menu through would be strictly worse than showing nothing.
       e.preventDefault()
       if (isDraggingRef?.current || press.current) return
-      openContextMenu(e.clientX, e.clientY, linkUrlAt(e.target), pageLinkIdAt(e.target))
+      openContextMenu(e.clientX, e.clientY, linkUrlAt(e.target), pageLinkIdAt(e.target), e.target)
     },
     [cancelPress, openContextMenu, isDraggingRef],
   )

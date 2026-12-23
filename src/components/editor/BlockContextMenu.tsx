@@ -33,6 +33,7 @@ import {
   Replace,
   Settings2,
   Signal,
+  Smile,
   Trash2,
   ZoomIn,
 } from 'lucide-react'
@@ -709,6 +710,21 @@ function buildCalloutRows(
   ]
 }
 
+/** *Insert emoji…*, on one block. */
+function buildInsertGroup(ctx: MenuGroupContext): MenuItem[] {
+  const { t, isBulk, handleAction, actions } = ctx
+  const { onInsertEmoji } = actions
+  if (isBulk || !onInsertEmoji) return []
+  return [
+    {
+      id: 'insertEmoji',
+      label: t('contextMenu.insertEmoji'),
+      icon: <Smile />,
+      action: () => handleAction(onInsertEmoji),
+    },
+  ]
+}
+
 /** #264 — "Turn into" disclosure group. */
 function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
   const {
@@ -772,14 +788,14 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
 /**
  * Assemble + filter the ordered menu groups. PURE — all reactive inputs arrive
  * via `ctx`. Ordered for calm scannability and mis-click safety:
- * contextual link actions · Tasks · Turn into · Block ops · View · History ·
+ * contextual link actions · Tasks · Insert emoji and Turn into · Block ops · View · History ·
  * Delete LAST.
  */
 function buildMenuGroups(ctx: MenuGroupContext): MenuItem[][] {
   const groups = [
     buildLinkGroup(ctx),
     buildTaskGroup(ctx),
-    buildTurnIntoGroup(ctx),
+    [...buildInsertGroup(ctx), ...buildTurnIntoGroup(ctx)],
     buildMoveGroup(ctx),
     buildCollapseGroup(ctx),
     ctx.readAloudRow === null ? [] : [ctx.readAloudRow],

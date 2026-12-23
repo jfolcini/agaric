@@ -21,6 +21,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
+import type { TextPoint } from '@/editor/click-caret'
 import type { OpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import type { TodoState } from '@/lib/task-states'
@@ -53,6 +54,8 @@ export interface BlockActions {
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onShowHistory?: ((blockId: string) => void) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined
+  /** Open the emoji picker, the block open for typing at `at`, else at its end; where the cursor is in one already open. */
+  onInsertEmoji?: ((blockId: string, at?: TextPoint) => void) | undefined
   /** Open the due or scheduled date picker for this block, from its date chip. */
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   onZoomIn?: ((blockId: string) => void) | undefined

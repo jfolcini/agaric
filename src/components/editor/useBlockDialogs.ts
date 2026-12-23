@@ -214,9 +214,9 @@ export function useBlockDialogs({
   // focused block, in a transition like the query builder. No
   // `preserveEmptyBlock`: the dialog is an editor portal, so there is no
   // focus-leave to skip (module docstring). ──────────────────────────────────
-  const openEmojiPicker = () => {
+  const openEmojiPicker = useCallback(() => {
     startTransition(() => setEmojiPickerOpen(true))
-  }
+  }, [])
   const openVoiceNoteRecorder = useCallback(
     (blockId: string) => {
       // The recording is attached to this block once it is saved.

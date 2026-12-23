@@ -28,6 +28,7 @@
 import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -68,6 +69,7 @@ import {
 } from '@/components/canvas/engine/useConnectSession'
 import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import type { NewCard, NewConnectedCard } from '@/components/canvas/useNewCard'
+import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { haptic } from '@/lib/haptics'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -100,19 +102,12 @@ interface Press {
   held: boolean
 }
 
-/** Where a double-click landed on a card's text as drawn: `root` is that text's element. */
-export interface CardClick {
-  root: Element
-  x: number
-  y: number
-}
-
 /** The card editor, as the gestures use it (`useCardEditor`). */
 export interface CardEditing {
   /** The card whose text is being edited, or null. */
   editingId: string | null
-  /** Open the editor in card `id`, its caret where `click` landed or, with none, at the end. */
-  begin: (id: string, click?: CardClick | null) => void
+  /** Open the editor in card `id`, its caret at `caret` or, with none, at the end. */
+  begin: (id: string, caret?: TextPoint | null) => void
   caretToEnd: () => void
   create: NewCard
   createConnected: NewConnectedCard
@@ -173,7 +168,7 @@ export function useCanvasGestures(
   /** Open connector `edge`'s label field. */
   editLabel: (edge: EdgeEnds) => void,
   /** Open the selected cards' menu (`SelectionToolbar`). */
-  openMenu: () => void,
+  openMenu: (caret?: TextPoint | null) => void,
   /** On a touch phone, where a finger pans and selects cards and does no more. */
   viewOnly: boolean,
 ): CanvasGestures {
@@ -417,9 +412,18 @@ export function useCanvasGestures(
   }
 
   /** Open card `id`'s editor, its caret where the press on `target` landed. */
-  const editAt = (id: string, target: Element, at: { clientX: number; clientY: number }): void => {
+  const editAt = (id: string, target: Element, at: { clientX: number; clientY: number }): void =>
+    editing.begin(id, textPointIn(id, target, at))
+
+  /** The place in card `id`'s text under a click at `at` on `target`, or null beside its text. */
+  const textPointIn = (
+    id: string,
+    target: Element,
+    at: { clientX: number; clientY: number },
+  ): TextPoint | null => {
     const root = target.closest('.block-static')
-    editing.begin(id, root && { root, x: at.clientX, y: at.clientY })
+    const content = pageStore.getState().blocksById.get(id)?.content ?? ''
+    return root && textPointAtClick(root, content, at.clientX, at.clientY)
   }
 
   /**
@@ -592,9 +596,24 @@ export function useCanvasGestures(
       if (e.target === e.currentTarget) drop(e)
     },
     onContextMenu: (e) => {
+      if (viewOnly) return
       // Android sends its own long-press menu as the hold lands (`use-block-touch-long-press.ts`),
       // over the card menu a tablet finger's hold opens.
-      if (press.current?.touch === true && !viewOnly) e.preventDefault()
+      if (press.current?.touch === true) {
+        e.preventDefault()
+        return
+      }
+      const target = e.target as Element
+      const cardId = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
+      // The open editor keeps the webview's own menu, with its Paste.
+      if (cardId === undefined || inCardEditor(target)) return
+      e.preventDefault()
+      // A Mac's Ctrl+click is a press too, whose release would take the card out of the selection.
+      press.current = null
+      const caret = textPointIn(cardId, target, e)
+      // The menu is the toolbar's, which shows only once a card is selected.
+      if (!store.selection.has(cardId)) flushSync(() => announcer.select([cardId]))
+      openMenu(caret)
     },
     onTouchEnd: (e) => {
       // A release the browser takes for a tap is followed by mouse events, whose `mousedown` takes
