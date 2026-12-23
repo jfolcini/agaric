@@ -1743,6 +1743,31 @@ mod space_command_tests {
         .expect("freshly created space must satisfy the blocks.space_id FK (#708)");
     }
 
+    /// A new page or tag is two ops, its create and its space. The caller's
+    /// cap on what one undo reverts has to count both.
+    #[tokio::test]
+    async fn a_new_page_and_a_new_tag_each_count_as_the_two_ops_they_write() {
+        use crate::commands::blocks::crud::create_tag_in_space_in_tx;
+        use crate::spaces::SPACE_PERSONAL_ULID as SPACE;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        bootstrap_spaces(&pool, DEV).await.unwrap();
+        let mut tx = CommandTx::begin_immediate(&pool, "test").await.unwrap();
+        tx.arm_engine_rollback(mat.loro_state());
+
+        create_page_in_space_in_tx(&mut tx, DEV, &mat, None, "Page".into(), SPACE, None)
+            .await
+            .unwrap();
+        assert_eq!(tx.pending_len(), 2, "a page");
+        create_tag_in_space_in_tx(&mut tx, DEV, &mat, "tag".into(), None, None, SPACE, None)
+            .await
+            .unwrap();
+        assert_eq!(tx.pending_len(), 4, "a tag after it");
+
+        tx.rollback().await.unwrap();
+        mat.shutdown();
+    }
+
     #[tokio::test]
     async fn create_space_with_accent_color_writes_all_three_properties() {
         let (pool, _dir) = test_pool().await;

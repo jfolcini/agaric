@@ -190,7 +190,7 @@ describe('KeyboardShortcuts', () => {
   })
 
   // The global `showShortcuts` keydown listener (default `?`) moved
-  // to `useAppDialogs`: App.tsx mounts this lazy sheet on its first opening,
+  // to `useAppDialogs`: App.tsx mounts this sheet on its first opening,
   // so an unmounted sheet could never open itself. The
   // open-via-`?` coverage (input/textarea/contenteditable guards, stray
   // modifiers, Settings rebind) lives in `useAppDialogs.test.ts`.

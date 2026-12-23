@@ -2,12 +2,11 @@
  * Insert a native emoji at the caret in plain-text surfaces.
  *
  * Unlike `editor/insert-emoji.ts` (which routes through the roving TipTap
- * editor's `insertContent` command), the page-title contentEditable and the
- * tag-name `<input>` are not editors — they hold plain Unicode text. These
- * helpers splice the emoji into the surface's current value at the caret
- * offset and return the new string plus the caret position *after* the
- * inserted emoji, so the caller can update its controlled state and restore
- * the selection.
+ * editor's `insertContent` command), the tag-name `<input>` is not an editor —
+ * it holds plain Unicode text. These helpers splice the emoji into its current
+ * value at the caret offset and return the new string plus the caret position
+ * *after* the inserted emoji, so the caller can update its controlled state and
+ * restore the selection.
  *
  * Both helpers are pure (they read the live selection but do not mutate the
  * DOM); the caller owns the state update + focus restoration. This keeps them

@@ -426,6 +426,8 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'en el título',
   'palette.linkModeBadge': 'Enlazando a una página — Enter inserta',
   'palette.noPageMatch': 'Ninguna página se llama “{{query}}”. Escribe más para afinar.',
+  'palette.linkNotInserted':
+    'No se insertó el enlace a «{{title}}»: el bloque donde iba ya no está.',
   'palette.escalateLabel': 'Buscar en todas las páginas con opciones',
   'palette.groupMatchesLabel': 'Coincidencias en {{pageTitle}}',
   'palette.moreInThisPage_one': '+{{count}} más en esta página',

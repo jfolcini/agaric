@@ -30,6 +30,7 @@ import {
   PartialPurgeError,
   purgeAllDeletedInSpace,
   readAttachment,
+  readProperties,
   restoreAllDeletedInSpace,
   searchBlocks,
   searchBlocksPartitioned,
@@ -966,4 +967,21 @@ it.each([
   [5, [[0, 1], [2, 3], [4]]],
 ])('inChunks splits %i items into runs of at most two', (length, chunks) => {
   expect(inChunks([...Array(length).keys()], 2)).toEqual(chunks)
+})
+
+it('readProperties reads more blocks than one call takes, and answers for all of them', async () => {
+  const calls: number[] = []
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands({
+      get_batch_properties: ({ blockIds }) => {
+        const chunk = blockIds as string[]
+        calls.push(chunk.length)
+        return Object.fromEntries([chunk[0], chunk.at(-1)].map((id) => [id, []]))
+      },
+    }),
+  )
+  const ids = [...Array(MAX_BATCH_BLOCK_IDS + 1).keys()].map(String)
+
+  expect(Object.keys(await readProperties(ids))).toEqual(['0', '4999', '5000'])
+  expect(calls).toEqual([MAX_BATCH_BLOCK_IDS, 1])
 })

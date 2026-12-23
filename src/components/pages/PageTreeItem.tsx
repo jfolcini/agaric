@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DuplicateTitleCue } from '@/components/common/DuplicateTitleCue'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import type { PageTreeNode } from '@/lib/page-tree'
@@ -49,10 +50,11 @@ export function PageTreeItem({ node, depth, onNavigate, onCreateUnder }: PageTre
           <NewTabTarget pageId={pageId} title={fullPath}>
             <button
               type="button"
-              className={cn(ROW_CLASS, isFolder ? 'px-1' : 'px-2')}
+              className={cn(ROW_CLASS, 'flex items-center gap-2', isFolder ? 'px-1' : 'px-2')}
               onClick={() => onNavigate(pageId, fullPath)}
             >
-              <TruncatedText text={node.name} className="block" data-page-title={fullPath}>
+              <PageIcon pageId={pageId} />
+              <TruncatedText text={node.name} data-page-title={fullPath}>
                 {node.name}
               </TruncatedText>
             </button>

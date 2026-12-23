@@ -12,6 +12,8 @@ import { makeBlockRow } from '@/__tests__/fixtures'
 import { type CommandReturns, strictInvokeFallback, stubInvoke } from '@/__tests__/helpers/invoke'
 import type { OpRef, PageBuffer } from '@/lib/bindings'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
+import { pageIconsQueryKey } from '@/lib/page-icons'
+import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
@@ -109,6 +111,19 @@ describe('page-blocks applyPageSource (#5140 Phase 4b)', () => {
     const page = useUndoStore.getState().pages.get('PAGE_1')
     expect(page?.undoStack).toEqual([])
     expect(page?.redoStack).toEqual([redoRef])
+  })
+
+  it('reads the page icons again, since the front matter can hold one', async () => {
+    const key = pageIconsQueryKey('SPACE_TEST')
+    queryClient.setQueryData(key, new Map())
+    stubInvoke(mockedInvoke, {
+      apply_page_source: () => report({ properties_set: 1 }),
+      load_page_subtree: emptySubtree,
+    })
+
+    await store.getState().applyPageSource('---\nicon: 🌳\n---\n', '', false, [null, null, null])
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
   })
 
   it('announces each created page and tag in the space the save was made in, not the one live when it replies', async () => {

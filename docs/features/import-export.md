@@ -41,6 +41,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   A value the property's type refuses stays in the block as text, with a warning; in front matter it is skipped.
   A ref property takes a page title, `[[Title]]` or a block id.
   Only YAML front matter is read; TOML and JSON front matter stay text.
+  An `icon` that is one emoji becomes the [page's icon](views.md#page-editor); any other text is kept on the page, unseen, and written back on export.
 - **Blocks.**
   A Markdown file reads by lines, as a paste and *Edit as Markdown* do ([editor.md](editor.md#edit-as-markdown)): list items are blocks, a heading owns nothing, and a trailing `^id` anchors its block.
   A Logseq page or `.org` file reads as an outline, where a heading owns its section ([editor-and-content.md](../architecture/editor-and-content.md#storage-format)).

@@ -913,10 +913,10 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// the template markers, the image layout,
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
-/// `saved_view`, which makes a page a saved view, and
+/// `saved_view`, which makes a page a saved view, `icon`, a page's emoji, and
 /// [`TAG_PROPERTIES_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
-pub const INTERNAL_PROPERTY_KEYS: [&str; 17] = [
+pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
     "repeat",
     "created_at",
     "completed_at",
@@ -933,6 +933,7 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 17] = [
     "attachments",
     "bookmark",
     "saved_view",
+    "icon",
     "tag_properties",
 ];
 
@@ -2971,6 +2972,7 @@ mod tests {
             "repeat",
             "bookmark",
             "saved_view",
+            "icon",
             "pdf_page",
             "tag_properties",
             "canvas",

@@ -250,6 +250,8 @@ async fn rename_refuses_a_locked_internal_taken_or_undeclared_key_5841() {
         ),
         ("project", "template", None),
         ("template", "area", None),
+        ("project", "icon", None),
+        ("icon", "area", None),
         ("project", "phase", None),
         ("project", "loose", None),
         ("project", "project", None),
@@ -740,6 +742,8 @@ async fn merge_refuses_a_stale_acknowledgement_and_a_type_mismatch_5841() {
         ),
         ("template", "phase", None),
         ("stage", "template", None),
+        ("icon", "phase", None),
+        ("stage", "icon", None),
     ] {
         match merge(&pool, &mat, from, into, 1, 1).await {
             Err(AppError::Validation { code: got, .. }) => assert_eq!(got, code, "{from}->{into}"),
