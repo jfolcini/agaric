@@ -1061,6 +1061,8 @@ describe('FormattingToolbar', () => {
       const toolbar = screen.getByTestId('formatting-toolbar')
       expect(toolbar.className).toContain('fixed')
       expect(toolbar.className).toContain('bottom-0')
+      // Solid: the notes under it do not show through.
+      expect(toolbar).toHaveClass('bg-muted')
       expect(toolbar.className).not.toContain('relative')
       expect(toolbar).toHaveAttribute('data-pinned', 'true')
     })
