@@ -403,7 +403,8 @@ describe('useUndoShortcuts', () => {
 
   it('does NOT fire while a question is open, which can be about the change it would undo', () => {
     const question = document.createElement('div')
-    question.setAttribute('role', 'alertdialog')
+    question.setAttribute('data-question', '')
+    question.setAttribute('data-state', 'open')
     const button = document.createElement('button')
     question.append(button)
     document.body.append(question)
@@ -411,11 +412,17 @@ describe('useUndoShortcuts', () => {
     const { unmount } = renderHook(() => useUndoShortcuts())
     onTestFinished(unmount)
 
-    fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
-    fireEvent.keyDown(button, { key: 'y', ctrlKey: true })
+    // `false`: the browser's own undo is stopped too.
+    expect(fireEvent.keyDown(button, { key: 'z', ctrlKey: true })).toBe(false)
+    expect(fireEvent.keyDown(button, { key: 'y', ctrlKey: true })).toBe(false)
 
     expect(mockUndo).not.toHaveBeenCalled()
     expect(mockRedo).not.toHaveBeenCalled()
+
+    // Answered, it holds the focus until it has slid away.
+    question.setAttribute('data-state', 'closed')
+    fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
+    expect(mockUndo).toHaveBeenCalledExactlyOnceWith('PAGE_1')
   })
 
   it('Cmd+Z works (metaKey for Mac)', () => {

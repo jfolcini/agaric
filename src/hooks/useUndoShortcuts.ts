@@ -314,8 +314,20 @@ export function useUndoShortcuts(): void {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (isEditableTarget(e.target)) return
-      // An open question can be about the change an undo would take back.
-      if ((e.target as Element).closest?.('[role="alertdialog"]')) return
+
+      // `undoLastPageOp` (Ctrl/Cmd+Z by default) and `redoLastUndoneOp` (Ctrl+Y /
+      // Ctrl+Shift+Z) — routed through `matchesShortcutBinding` so
+      // Settings rebinds are honoured. The undo binding carries no Shift
+      // requirement, so Ctrl+Shift+Z does not match it.
+      const undo = matchesShortcutBinding(e, 'undoLastPageOp')
+      if (!undo && !matchesShortcutBinding(e, 'redoLastUndoneOp')) return
+
+      // An open question can be about the change an undo would take back. The
+      // browser's own undo is stopped too: it would take back the page title.
+      if ((e.target as Element).closest?.('[data-question][data-state="open"]')) {
+        e.preventDefault()
+        return
+      }
 
       // Skip while the roving block editor is mounted. A `data-editor-portal`
       // overlay (context menu, date picker) can hold DOM focus on a plain
@@ -329,13 +341,6 @@ export function useUndoShortcuts(): void {
       if (useBlockStore.getState().focusedBlockId != null || blockPageHistoryRunning) {
         return
       }
-
-      // `undoLastPageOp` (Ctrl/Cmd+Z by default) and `redoLastUndoneOp` (Ctrl+Y /
-      // Ctrl+Shift+Z) — routed through `matchesShortcutBinding` so
-      // Settings rebinds are honoured. The undo binding carries no Shift
-      // requirement, so Ctrl+Shift+Z does not match it.
-      const undo = matchesShortcutBinding(e, 'undoLastPageOp')
-      if (!undo && !matchesShortcutBinding(e, 'redoLastUndoneOp')) return
 
       const pageId = historyPageId()
       if (pageId === null) {

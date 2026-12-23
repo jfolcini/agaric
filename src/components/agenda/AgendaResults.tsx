@@ -209,7 +209,7 @@ export function AgendaResults({
 
   const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
     itemCount: flatItems.length,
-    resetKey: JSON.stringify([filters, sortBy, groupBy]),
+    resetKey: JSON.stringify([currentSpaceId, filters, sortBy, groupBy]),
     homeEnd: true,
     pageUpDown: true,
     onSelect: (idx) => {
