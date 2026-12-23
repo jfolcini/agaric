@@ -82,7 +82,7 @@ describe('PageFilters', () => {
   it('on a phone switches the journal filter in the sheet, which has Add filter too', async () => {
     const user = userEvent.setup()
     const on = renderFilters({ place: 'header', filters: [STUB, JOURNAL] })
-    await user.click(screen.getByRole('button', { name: 'Filters, 2 active' }))
+    await user.click(screen.getByRole('button', { name: 'Filters, 1 active' }))
     const sheet = within(screen.getByRole('dialog', { name: 'Filters' }))
     expect(sheet.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
     expect(sheet.queryByRole('group', { name: /journal/i })).toBeNull()

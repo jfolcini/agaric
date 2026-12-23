@@ -1330,6 +1330,58 @@ async fn move_under_tombstoned_parent_converges_across_replay_orders_4112() {
         p2.1.is_some(),
         "precondition: P2 is tombstoned on both devices; got {p2:?}"
     );
+    let trashed_at = p2.1.map(|at| at.to_string());
+    for id in [C1A_ID, G1A_ID] {
+        assert_eq!(
+            engine_deleted_at(&state_a, id),
+            trashed_at,
+            "{id} is trashed in the doc too, or a peer shows it live"
+        );
+    }
+}
+
+/// A move to another parent changes two sibling groups. Both keep dense ranks,
+/// and boot replay records both for the re-rank it does at its end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_to_another_parent_ranks_the_group_it_left_and_the_one_it_joined() {
+    use crate::apply::kernel::{ApplyMode, ReplayDirtyParents, apply_op_tx_with_mode};
+
+    let (_dir, pool, state) = seed_engine_world("move_ranks.db").await;
+    let mv = append_move(&pool, C1A_ID, P2_ID, 1).await;
+    replay(&pool, &state, &mv).await;
+
+    let ranks: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT id, position FROM blocks WHERE parent_id IN (?1, ?2) \
+         ORDER BY parent_id = ?2, position, id",
+    )
+    .bind(P1_ID)
+    .bind(P2_ID)
+    .fetch_all(&pool)
+    .await
+    .expect("ranks");
+    assert_eq!(
+        ranks,
+        [(C1B_ID, 1), (C2A_ID, 1), (C1A_ID, 2), (C2B_ID, 3)].map(|(id, at)| (id.to_owned(), at))
+    );
+
+    let back = append_move(&pool, C1A_ID, P1_ID, 0).await;
+    let sink = ReplayDirtyParents::new();
+    let mut tx = pool.begin().await.expect("begin");
+    apply_op_tx_with_mode(
+        &mut tx,
+        &back,
+        None,
+        &state,
+        ApplyMode::ReplaySuppressed(sink.clone()),
+    )
+    .await
+    .expect("replay the move back");
+    tx.commit().await.expect("commit");
+    let mut recorded = sink.drain();
+    recorded.sort();
+    let mut groups = [P1_ID, P2_ID].map(|p| (SPACE_ID.to_owned(), Some(p.to_owned())));
+    groups.sort();
+    assert_eq!(recorded, groups);
 }
 
 /// #4112, the half of the local guard that must NOT be mirrored: a replayed

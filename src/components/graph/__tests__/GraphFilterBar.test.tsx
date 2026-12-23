@@ -844,7 +844,7 @@ describe('GraphFilterBar', () => {
       ])
       expect(screen.queryByRole('button', { name: 'Add filter' })).toBeNull()
 
-      await user.click(screen.getByRole('button', { name: 'Filters, 2 active' }))
+      await user.click(screen.getByRole('button', { name: 'Filters, 1 active' }))
       expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
       const toggle = screen.getByRole('switch', { name: 'Exclude journal pages' })
       expect(toggle).toBeChecked()

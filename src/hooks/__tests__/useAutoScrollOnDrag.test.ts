@@ -507,6 +507,26 @@ describe('useAutoScrollUnderPointer', () => {
     expect([inner.scrollTop, page.scrollTop]).toEqual([MAX_SPEED, 0])
   })
 
+  it('starts below what covers the top, and is at full speed over it', () => {
+    const at = (y: number) => {
+      const page = area(300)
+      document.body.append(page)
+      page.scrollTop = 100
+      page.style.setProperty('scroll-padding-top', '40px')
+      hold(page, 400, y)
+      page.remove()
+      return page.scrollTop - 100
+    }
+    expect([at(99), at(100), at(139), at(140), at(165), at(190)]).toEqual([
+      0,
+      -MAX_SPEED,
+      -MAX_SPEED,
+      -MAX_SPEED,
+      -MAX_SPEED / 2,
+      0,
+    ])
+  })
+
   it('scrolls the area around one that is at its end', () => {
     const inner = area(0)
     const page = area(300, inner)

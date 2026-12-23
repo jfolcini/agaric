@@ -489,3 +489,22 @@ rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str
 # snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
 rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
+# loro_apply: the root group is ranked again to the ranks it has
+rust	agaric-engine/src/apply/loro_apply.rs	replace && with || in prune_subtree_from_space_doc	if !detached.is_empty() && !matches!(&old_parent, Some(None)) {
+# loro_apply: only a replay reaches this arm; the purge commands purge the docs with `dispatch_purge_engine_fanout`
+rust	agaric-engine/src/apply/loro_apply.rs	replace match guard replay with true in apply_purge_block_via_loro	None if replay => state.registry.spaces_containing(p.block_id.as_str()),
+# loro_sync: the closure runs inline either way; `block_in_place` only lets a sibling worker run meanwhile
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete match arm Ok(RuntimeFlavor::MultiThread) in cpu_block_in_place	Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
+# loro_sync: the count of rounds only decides whether a warning is logged
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in resolve_changed_page_ids	rounds += 1;
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with < in resolve_changed_page_ids	if rounds > 1 {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with == in resolve_changed_page_ids	if rounds > 1 {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with >= in resolve_changed_page_ids	if rounds > 1 {
+# loro_sync: the report is a log line; the caller returns the error either way
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in report_parent_fk_violation	if !is_fk_violation {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace == with != in report_parent_fk_violation	.is_some_and(|code| code == "787");
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violation with ()	let is_fk_violation = err
+# loro_sync: the condition only decides whether a warning is logged
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
+# loro_sync: the count is a log field
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in account_unresolved_slot	out.quarantined += 1;

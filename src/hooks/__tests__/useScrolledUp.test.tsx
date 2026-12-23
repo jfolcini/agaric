@@ -1,10 +1,11 @@
 /** The direction the view was last scrolled in, for a bar that slides away. */
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useRef } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
-import { useScrolledUp } from '@/hooks/useScrolledUp'
+import { useScrolledUp, useScrollPast } from '@/hooks/useScrolledUp'
 
 function Probe(): React.ReactElement {
   return (
@@ -28,11 +29,11 @@ function scrollTo(testId: string, top: number): void {
 
 const direction = () => screen.getByRole('status').textContent
 
-beforeEach(() => {
-  render(<Probe />)
-})
-
 describe('useScrolledUp', () => {
+  beforeEach(() => {
+    render(<Probe />)
+  })
+
   it('is down after a scroll down, and up after a scroll up', () => {
     fireEvent.touchStart(screen.getByTestId('scroller'))
     scrollTo('scroller', 200)
@@ -93,5 +94,82 @@ describe('useScrolledUp', () => {
 
   it('stops listening once the bar is gone', () => {
     expect(listenersLeftBy(document, () => render(<Probe />).unmount())).toEqual([])
+  })
+})
+
+describe('useScrollPast', () => {
+  function Row(): React.ReactElement {
+    const row = useRef<HTMLDivElement>(null)
+    return (
+      <>
+        <output>{useScrollPast(row)}</output>
+        <div
+          ref={(el) => {
+            row.current = el
+            if (el) Object.defineProperty(el, 'offsetHeight', { value: 37 })
+          }}
+        />
+        <div id="main-content" data-testid="main">
+          <div data-testid="list" />
+        </div>
+      </>
+    )
+  }
+
+  const wheelTo = (testId: string, top: number) => {
+    fireEvent.wheel(screen.getByTestId(testId))
+    scrollTo(testId, top)
+  }
+
+  beforeEach(() => {
+    render(<Row />)
+  })
+
+  it("is at the top until the row's own height has scrolled by, whoever scrolls", () => {
+    wheelTo('main', 37)
+    expect(direction()).toBe('top')
+    wheelTo('main', 45)
+    expect(direction()).toBe('down')
+    wheelTo('main', 400)
+    wheelTo('main', 392)
+    expect(direction()).toBe('up')
+    wheelTo('main', 400)
+    fireEvent.click(document.body)
+    scrollTo('main', 37)
+    expect(direction()).toBe('top')
+  })
+
+  it("keeps its answer through the app's own scrolls", () => {
+    scrollTo('main', 500)
+    expect(direction()).toBe('up')
+    wheelTo('main', 600)
+    fireEvent.click(document.body)
+    scrollTo('main', 200)
+    expect(direction()).toBe('down')
+  })
+
+  it('leaves out a list with its own scroller', () => {
+    wheelTo('list', 300)
+    expect(direction()).toBe('top')
+  })
+
+  it.each([
+    ['PageDown', 'down'],
+    [' ', 'down'],
+    // Enter in Find in page goes to a match.
+    ['Enter', 'up'],
+  ])('after the key %j a scroll down reads as %s', (key, expected) => {
+    fireEvent.keyDown(document.body, { key })
+    scrollTo('main', 300)
+    expect(direction()).toBe(expected)
+  })
+
+  it.each([
+    ['the main button, which drags the scrollbar', 0, 'down'],
+    ["a mouse's own Back button", 3, 'up'],
+  ])('after %s a scroll down reads as such', (_, button, expected) => {
+    fireEvent.pointerDown(document.body, { button })
+    scrollTo('main', 300)
+    expect(direction()).toBe(expected)
   })
 })

@@ -79,6 +79,8 @@ describe('LoadingSkeleton', () => {
       expect(row).toHaveClass('list-row')
       expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
     }
+    // The card's own frame would flash too, not only the bars in it.
+    expect(container.firstElementChild).toHaveClass('appear-late')
   })
 
   it('wrapper has space-y-2 class', () => {
