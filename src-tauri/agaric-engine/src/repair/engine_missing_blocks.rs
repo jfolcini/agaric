@@ -46,7 +46,7 @@ struct Missing {
 /// block still to arrive, and without it the node would sit at the doc's root.
 ///
 /// A block in `sync_deferred_purges` is skipped: a sync import took it out
-/// of its doc and the next pull's sweep decides it. Boot replays the
+/// of its doc, or left it in two, and the next pull's sweep decides it. Boot replays the
 /// sync inbox before this runs, so a crashed import's tombstone can be there.
 pub async fn hydrate_engine_missing_blocks(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,

@@ -18,14 +18,14 @@ import { COLUMN_FILL_CLASS } from '@/components/agenda/outline-row'
 import { LinkedReferences } from '@/components/backlinks/LinkedReferences'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
-import { DateChip, type DateKind } from '@/components/common/DateChip'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { RestingDayContext } from '@/components/editor/resting-day'
+import { DayMenu } from '@/components/journal/DayMenu'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
-import { PageQuickActions } from '@/components/pages/PageQuickActions'
+import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -43,11 +43,8 @@ import { useJournalStore } from '@/stores/journal'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
-/** The agenda sources that are a date kind of their own; any other is a date property. */
-const DATE_KIND_OF_SOURCE: Record<string, DateKind | undefined> = {
-  'column:due_date': 'due',
-  'column:scheduled_date': 'scheduled',
-}
+/** The agenda sources the week lists as tasks under each day, so counts none of. */
+const LISTED_SOURCES = new Set(['column:due_date', 'column:scheduled_date'])
 
 /** Stable empty-map defaults so optional count props don't re-create `{}` each render. */
 const EMPTY_COUNTS: Record<string, number> = {}
@@ -106,10 +103,15 @@ interface DaySectionProps {
    * when the user starts writing in it.
    */
   templatePreview?: readonly JournalTemplatePreviewBlock[] | null | undefined
+  /** The week's list of this day's tasks from other pages, under its notes. */
+  otherTasks?: React.ReactElement | undefined
 }
 
 /** A panel of the day; one that lists nothing (yet) takes no gap. */
 const PANEL_CLASS = cn('not-has-[>section]:hidden', COLUMN_FILL_CLASS)
+
+/** A day's ⋮ or "+": its icon, not its box, ends at the column's right edge. */
+const DAY_BUTTON_CLASS = 'shrink-0 -mr-2 coarse:-mr-3'
 
 /** Placeholder min-height while a lazy day waits to enter the viewport. */
 const LAZY_PLACEHOLDER_MIN_HEIGHT = 200
@@ -188,6 +190,7 @@ function DaySectionInner({
   onVisible,
   mounted = false,
   templatePreview,
+  otherTasks,
 }: DaySectionProps): React.ReactElement {
   const { t } = useTranslation()
   /** Delegation container for this day's block-reference peek. */
@@ -309,15 +312,7 @@ function DaySectionInner({
   // In daily mode (heading hidden) the day page's bookmark sits on its title
   // row; the delete is in that row's *Page actions* menu.
   const dailyActions =
-    hideHeading && entry.pageId ? (
-      <PageQuickActions
-        pageId={entry.pageId}
-        title={entry.displayDate}
-        variant="header"
-        showDelete={false}
-        onDeleteRequest={handleRequestDayDelete}
-      />
-    ) : null
+    hideHeading && entry.pageId ? <PageBookmarkButton pageId={entry.pageId} /> : null
 
   return (
     <section
@@ -332,9 +327,7 @@ function DaySectionInner({
       // block row is itself `.sortable-block.group` and reveals its gutter
       // controls on `group-hover`; a `group` on this section (an ancestor of
       // every row) made hovering anywhere in the day reveal EVERY row's gutter
-      // controls at once. The section-level group is also unnecessary:
-      // `PageQuickActions variant="journal"` is `hoverReveal: false` (always
-      // visible), so nothing depended on it.
+      // controls at once.
       className="relative"
     >
       {/* Among many days, a rule marks today, left of what its rows hang and on a phone
@@ -348,102 +341,92 @@ function DaySectionInner({
       )}
       {/* Day heading — hidden in daily mode since header shows the date */}
       {!hideHeading && (
-        // On touch a wrapped line sits a hit area's overhang down, so the
-        // heading's and the chips' `touch-hit-area`s do not overlap.
+        // The heading and its counts wrap; the day's button keeps the right edge.
         <div
           className={cn(
-            'flex flex-wrap items-center gap-2 coarse:gap-y-6',
-            !emptyRow && !dayHeader && 'mb-2',
+            'flex items-center gap-2',
+            !dayHeader && (!emptyRow || otherTasks) && 'mb-2',
           )}
         >
-          <Heading
-            className={cn(
-              'font-note',
-              dayHeader
-                ? 'text-xl font-semibold tracking-tight'
-                : headingLevel === 'h2'
-                  ? 'text-base font-medium'
-                  : 'text-sm font-medium text-muted-foreground',
-              isToday && headingLevel === 'h3' && 'text-foreground',
-            )}
-          >
-            {isClickable ? (
-              <button
-                type="button"
-                className="touch-hit-area hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors focus-ring-visible"
-                onClick={() => navigateToDate(entry.date, 'daily')}
-                aria-label={t('journal.goToDailyView', { date: entry.displayDate })}
-              >
-                {entry.displayDate}
-              </button>
-            ) : (
-              entry.displayDate
-            )}
-            {isToday && (
-              <span className="ml-2 text-xs text-muted-foreground font-normal">
-                ({t('journal.today')})
-              </span>
-            )}
-          </Heading>
-          {/* Count badges for weekly/monthly modes */}
-          {mode !== 'daily' && mode !== 'agenda' && (
-            <>
-              {Object.entries(agendaCountsBySource[entry.dateStr] ?? {}).map(([source, count]) => {
-                const label = getSourceLabel(source)
-                const text = `${count > 99 ? '99+' : count} ${label}`
-                const props = {
-                  onClick: () => goToDateAndPanel(entry.date, 'due'),
-                  'aria-label': t('journal.agendaCountBadge', { count, label }),
-                }
-                // A due or a scheduled count is that date's own chip.
-                const kind = DATE_KIND_OF_SOURCE[source]
-                if (kind) {
-                  return (
-                    <DateChip key={source} kind={kind} {...props}>
-                      {text}
-                    </DateChip>
-                  )
-                }
-                return (
-                  <button
-                    key={source}
-                    type="button"
-                    className={cn(
-                      'touch-hit-area inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium leading-none focus-ring-visible hover:ring-1 hover:ring-ring',
-                      getSourceColor(source).light,
-                    )}
-                    {...props}
-                  >
-                    {text}
-                  </button>
-                )
-              })}
-              {entry.pageId && (backlinkCounts[entry.pageId] ?? 0) > 0 && (
+          {/* On touch a wrapped line sits a hit area's overhang down, so the
+            heading's and the chips' `touch-hit-area`s do not overlap. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 coarse:gap-y-6">
+            <Heading
+              className={cn(
+                'font-note',
+                dayHeader
+                  ? 'text-xl font-semibold tracking-tight'
+                  : headingLevel === 'h2'
+                    ? 'text-base font-medium'
+                    : 'text-sm font-medium text-muted-foreground',
+                isToday && headingLevel === 'h3' && 'text-foreground',
+              )}
+            >
+              {isClickable ? (
                 <button
                   type="button"
-                  className="touch-hit-area inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary/20 active:bg-primary/30 focus-ring-visible"
-                  onClick={() => goToDateAndPanel(entry.date, 'references')}
-                  aria-label={t('journal.backlinkCountBadge', {
-                    count: backlinkCounts[entry.pageId],
-                  })}
+                  className="touch-hit-area hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors focus-ring-visible"
+                  onClick={() => navigateToDate(entry.date, 'daily')}
+                  aria-label={t('journal.goToDailyView', { date: entry.displayDate })}
                 >
-                  {(backlinkCounts[entry.pageId] ?? 0) > 99 ? '99+' : backlinkCounts[entry.pageId]}{' '}
-                  {t('journal.refsBadge')}
+                  {entry.displayDate}
                 </button>
+              ) : (
+                entry.displayDate
               )}
-            </>
-          )}
-          {/*  Part A — star + delete. Guarded on `entry.pageId` so the
-              auto-create placeholder day (no note yet) doesn't show
-              destructive controls. Always visible (the 'journal'
-              variant of PageQuickActions). */}
-          {entry.pageId && (
-            <PageQuickActions
-              pageId={entry.pageId}
-              title={entry.displayDate}
-              variant="journal"
+              {isToday && (
+                <span className="ml-2 text-xs text-muted-foreground font-normal">
+                  ({t('journal.today')})
+                </span>
+              )}
+            </Heading>
+            {/* Count badges for weekly/monthly modes */}
+            {mode !== 'daily' && mode !== 'agenda' && (
+              <>
+                {Object.entries(agendaCountsBySource[entry.dateStr] ?? {})
+                  .filter(([source]) => !LISTED_SOURCES.has(source))
+                  .map(([source, count]) => {
+                    const label = getSourceLabel(source)
+                    return (
+                      <button
+                        key={source}
+                        type="button"
+                        className={cn(
+                          'touch-hit-area inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium leading-none focus-ring-visible hover:ring-1 hover:ring-ring',
+                          getSourceColor(source).light,
+                        )}
+                        onClick={() => goToDateAndPanel(entry.date, 'due')}
+                        aria-label={t('journal.agendaCountBadge', { count, label })}
+                      >
+                        {count > 99 ? '99+' : count} {label}
+                      </button>
+                    )
+                  })}
+                {entry.pageId && (backlinkCounts[entry.pageId] ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="touch-hit-area inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary/20 active:bg-primary/30 focus-ring-visible"
+                    onClick={() => goToDateAndPanel(entry.date, 'references')}
+                    aria-label={t('journal.backlinkCountBadge', {
+                      count: backlinkCounts[entry.pageId],
+                    })}
+                  >
+                    {(backlinkCounts[entry.pageId] ?? 0) > 99
+                      ? '99+'
+                      : backlinkCounts[entry.pageId]}{' '}
+                    {t('journal.refsBadge')}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          {dayPageId != null && (
+            <DayMenu
+              pageId={dayPageId}
+              displayDate={entry.displayDate}
               deleting={isDeletingThisDay}
-              onDeleteRequest={handleRequestDayDelete}
+              className={DAY_BUTTON_CLASS}
+              onDeleteRequest={() => handleRequestDayDelete(dayPageId)}
             />
           )}
           {emptyRow && (
@@ -454,6 +437,7 @@ function DaySectionInner({
                 size="icon-sm"
                 ariaLabel={t('agenda.day.addBlock')}
                 tooltip={t('agenda.day.addBlock')}
+                className={DAY_BUTTON_CLASS}
                 onClick={handleAddFirstBlock}
               >
                 <Plus />
@@ -563,6 +547,11 @@ function DaySectionInner({
               <AddBlockButton onClick={() => void onAddBlock(entry.dateStr)} />
             </div>
           )}
+
+          {otherTasks && entry.pageId && (
+            <p className="mt-2 text-xs text-muted-foreground">{t('journal.fromOtherPages')}</p>
+          )}
+          {otherTasks}
         </div>
 
         {/* DuePanel + DonePanel are date-keyed agenda queries — they

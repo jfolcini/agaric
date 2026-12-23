@@ -93,7 +93,7 @@ test.describe('References filters @pages @search', () => {
     await expect(showing).toHaveText('Showing 1 of 5 backlinks')
 
     // Clear all drops the source-page pill with the rest.
-    await references.getByRole('button', { name: 'Clear all filters and sort' }).click()
+    await references.getByRole('button', { name: 'Clear all', exact: true }).click()
     await expect(references.locator('[data-slot="filter-pill"]')).toHaveCount(0)
     await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /complement/])
     await expect(showing).toHaveCount(0)
@@ -214,7 +214,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     // Each filter is added only once Clear all has settled: an Add filter opened before that
     // closes again under it.
     const clearFilters = async () => {
-      await references.getByRole('button', { name: 'Clear all filters and sort' }).click()
+      await references.getByRole('button', { name: 'Clear all', exact: true }).click()
       await expect(showing).toHaveCount(0)
       await expect(rows).toHaveCount(5)
     }
@@ -288,7 +288,7 @@ test.describe(
         await references.getByRole('button', { name: 'Apply filter' }).click()
       }
       const clearFilters = async () => {
-        await references.getByRole('button', { name: 'Clear all filters and sort' }).click()
+        await references.getByRole('button', { name: 'Clear all', exact: true }).click()
         await expect(showing).toHaveCount(0)
         await expect(rows).toHaveCount(3)
       }

@@ -222,8 +222,8 @@ function emit(change: NameChange): void {
  *    date picker's own create.
  *  - a paste (`pasteBlocks`) creates a page for a pasted `[[Name]]` that did
  *    not exist. The strongest case: the name is already being used as a link.
- *  - `WelcomeModal.tsx` seeds the onboarding sample pages. Usually there is
- *    no warm cache to update (first boot), but "Show the welcome tour again"
+ *  - `WelcomeModal.tsx` makes the example page. Usually there is
+ *    no warm cache to update (first boot), but "Show the welcome again"
  *    re-runs the flow mid-session, so it is not unreachable.
  *
  * Deliberately NOT publishing: `useBlockResolve`'s own `onCreatePage` /
@@ -249,8 +249,9 @@ export function notifyPageAdded(pageId: string, title: string, spaceId: string):
  * A tag has just been CREATED and displays as `name`, in `spaceId`
  * (see `notifyPageAdded`). Call AFTER the backend write commits.
  * `notifyPageAdded`'s note applies verbatim; the out-of-hook tag creation
- * sites are `TagList.tsx` (the Tags view create form) and a paste
- * (`pasteBlocks`, a pasted `#tag` that did not exist).
+ * sites are `TagList.tsx` (the Tags view create form), `WelcomeModal.tsx` (the
+ * example page's tag) and a paste (`pasteBlocks`, a pasted `#tag` that did not
+ * exist).
  */
 export function notifyTagAdded(tagId: string, name: string, spaceId: string): void {
   emit({ kind: 'added', entity: 'tag', id: tagId, name, spaceId })

@@ -23,10 +23,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Debug-Modus',
   'settings.debugMode.description':
     'Zeigt technische Fehlercodes in den Fehlermeldungen von Dialogen und Panels an, etwa bei einer fehlgeschlagenen Kopplung. Lass dies im Alltag ausgeschaltet; schalte es ein, um den Code festzuhalten, wenn du ein Problem meldest.',
-  'settings.showWelcomeTour.title': 'Willkommenstour erneut anzeigen',
+  'settings.showWelcomeTour.title': 'Willkommensfenster erneut anzeigen',
   'settings.showWelcomeTour.description':
-    'Öffnet das Willkommensfenster des ersten Starts erneut, einschließlich der Option, die Beispielseiten zu erstellen.',
-  'settings.showWelcomeTour.button': 'Tour anzeigen',
+    'Öffnet das Willkommensfenster des ersten Starts erneut, mit seiner Beispielseite.',
+  'settings.showWelcomeTour.button': 'Anzeigen',
   'settings.tabGeneral': 'Allgemein',
   'settings.tabSpaces': 'Bereiche',
   'settings.spaces.description':
@@ -87,6 +87,11 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mittel',
   'settings.fontSizeLarge': 'Groß',
   'settings.makeItYours': 'Dein Stil',
+  'settings.accentLabel': 'Akzentfarbe',
+  'settings.accentHelp':
+    'Schaltflächen, Symbole, Links und ausgewählte Zeilen. Verlangt dein System mehr Kontrast, gelten die Farben des Designs.',
+  'settings.accentDefault': 'Wie im Design',
+  'settings.accentSpace': 'Je nach Bereich',
   'settings.noteFontLabel': 'Schriftart der Notizen',
   'settings.noteFontHelp':
     'Deine Notizen sowie Seiten- und Tagestitel. Schaltflächen, Menüs und Code behalten ihre.',
@@ -381,6 +386,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
   'settings.search.motion': 'Bewegung Effekte Übergänge',
@@ -405,7 +411,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
   'settings.search.history': 'Verlauf Versionen rückgängig',
   'settings.search.reportBug': 'Feedback Problem Absturz melden Fehlerbericht',
-  'settings.search.welcomeTour': 'Hilfe Einführung Tutorial',
+  'settings.search.welcomeTour': 'Hilfe Einführung Tutorial Tour',
   'settings.search.updates': 'Version Aktualisierung Update Updates',
   'settings.search.status': 'Integrität Prüfung Reparatur Probleme',
 }

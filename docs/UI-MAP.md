@@ -68,13 +68,13 @@ App
 | --- | --- | --- |
 | **Journal** | Eager-mounted; dated modes use the cursor to scope content, while Stream and Agenda hide the previous/next stepper and date display. | Sidebar |
 | **Search** | Debounced + cursor-paginated FTS; filter chips for page-path globs, tags and the other filter-DSL tokens. `Ctrl+Shift+F` also focuses it (`Ctrl+F` is in-page find, not this view). | Sidebar |
-| **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Tags and Query buttons. | Sidebar |
-| **Tags** | Tag CRUD + colour picker. | Sidebar, Pages header |
+| **Pages** | Virtualised list of all page blocks; multi-select + delete. Its header carries the Templates and Query buttons. | Sidebar |
+| **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
 | **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
-| **History** | Global op log; multi-select revert; diff toggle. | Settings › Data |
-| **Templates** | Template-tagged pages with first-block preview. | Settings › General |
+| **History** | Global op log; multi-select revert; diff toggle. | Trash |
+| **Templates** | Template-tagged pages with first-block preview. | Pages header, template picker |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |
 | **PageEditor** | Single page (title + BlockTree). Reached by navigation, not the sidebar. | — |
 
@@ -111,7 +111,7 @@ Composed from category sub-hooks under `src/components/block-tree/use-block-slas
 
 ## Navigation chrome
 
-- **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; Templates opens from Settings › General), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.
+- **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; Templates opens from the Pages header and the template picker), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state and width persist in localStorage.
 - **PageHeader** owns the page title, alias section, tag row ending in the Properties chip, the properties dialog it opens, and a kebab menu. See `docs/UX.md` § App-specific features → Kebab menu for the canonical action list.
 - **Keyboard shortcuts** live in `src/lib/keyboard-config/catalog.ts`; rebindable entries are user-customisable in Settings → Keyboard, while structural bindings and picker triggers are not. See [Keyboard](features/keyboard.md) and [Pickers & Slash Menu](features/pickers-and-slash.md#the-pickers) for the current catalogs.
 - **Search surfaces**: three distinct entry points:

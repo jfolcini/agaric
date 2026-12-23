@@ -21,10 +21,12 @@ The palette has no filter chips and no toggles.
 
 - **Empty input** lists your recent pages.
 - **Typed query** lists matching pages, each with a few of its matching blocks; a *+N more in this page* pill opens the rest.
+- **Commands**: from three letters on, up to three commands stand above the pages when the text begins a word of their name, or of another name they have: `set` lists *Open Settings*, `dark` the theme.
+  A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
+- **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
 - **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
   Close misspellings (`alfa` for *Alpha*) still rank well.
 - **No match**: *Create page "…"* offers the text as a new page.
-  When the text is the start of a word in a view's *Open …* command, that command comes first, so `trash` and `Enter` opens the Trash.
 - **Keyboard**: `↑` / `↓` walk the list, `Enter` opens the row, `Esc` closes.
 - **New tab**: `Ctrl+click` (`Cmd+click` on macOS) or `Ctrl+Enter` opens the row in a background tab.
 - **Row actions**: `Tab` on a row, or its `…` button, opens its actions: open, open in a new tab, reveal in the Pages view, copy a page or block link, bookmark, and remove from recents.
@@ -35,6 +37,9 @@ The palette has no filter chips and no toggles.
 - **Footer**: *Search in all pages* opens the Search view with the query filled in.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
+The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.
+Some are also found by everyday words: the theme by `dark`, `light` or `colours`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
+The field's grey text says what the mode looks for.
 
 ## In-page find
 
@@ -349,4 +354,4 @@ On a phone, or a tablet with no keyboard, a search button in the header opens on
 The sheet opens on This page while you read a page or the journal, and on All pages elsewhere.
 Long-press a segment to make it the one the sheet always opens on; long-press it again to go back to the automatic choice.
 The button is hidden in the Search view itself.
-On desktop the header's search button opens the palette.
+On desktop the header's *Go to…* button opens the palette.

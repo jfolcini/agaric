@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { useBootStore } from '@/stores/boot'
@@ -90,7 +91,9 @@ export function BootGate({ children }: { children: React.ReactNode }) {
             role="alert"
           >
             <AlertCircle className="size-8" />
-            <h2 className="text-lg font-semibold">{t('boot.failedToStart')}</h2>
+            <SectionHeading level={2} size="section">
+              {t('boot.failedToStart')}
+            </SectionHeading>
             <p className="max-w-sm text-center whitespace-pre-line">{error}</p>
             <Button
               variant="alert"

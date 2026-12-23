@@ -24,7 +24,8 @@ export interface PickerItem {
   label: string
   /**
    * A page's full title, namespace included, where `label` is its leaf. The
-   * `[[text]]` input rule matches on this, never on the leaf.
+   * `[[text]]` input rule matches on this, never on the leaf. On a create item,
+   * the journal day the pick makes a page for, shown like a page it has.
    */
   title?: string
   /** When true, selecting this item creates a new page instead of linking to an existing one. */
@@ -265,7 +266,7 @@ export const SuggestionList = ({
   }
 
   const renderItemContent = (item: PickerItem) => {
-    if (item.isCreate) {
+    if (item.isCreate && item.title === undefined) {
       return (
         <span className="flex items-center">
           <Plus className="mr-1 h-3.5 w-3.5 text-primary" />
@@ -350,7 +351,7 @@ export const SuggestionList = ({
         index === selectedIndex
           ? 'bg-accent text-accent-foreground'
           : 'hover:bg-accent hover:text-accent-foreground',
-        item.isCreate && 'border-t border-border/50',
+        item.isCreate && item.title === undefined && 'border-t border-border/50',
       )}
       data-testid="suggestion-item"
       onClick={() => selectItem(index)}

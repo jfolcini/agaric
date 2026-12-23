@@ -240,7 +240,7 @@ describe('DeviceManagement', () => {
     render(<DeviceManagement />)
 
     const pair = await screen.findByRole('button', { name: /Pair new device/i })
-    const list = await screen.findByText('Paired devices (2)')
+    const list = await screen.findByRole('heading', { name: 'Paired devices 2' })
     const relay = screen.getByRole('switch', { name: 'Local network, with an internet fallback' })
     const deviceId = screen.getByTestId('local-device-id-label')
     const follows = (earlier: Node, later: Node) =>
@@ -263,7 +263,7 @@ describe('DeviceManagement', () => {
     expect(screen.getByText('peer-def-098...')).toBeInTheDocument()
 
     // Show peer count
-    expect(screen.getByText('Paired devices (2)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Paired devices 2' })).toBeInTheDocument()
   })
 
   it('"Pair new device" button exists', async () => {

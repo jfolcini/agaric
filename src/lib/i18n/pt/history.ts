@@ -136,6 +136,8 @@ export const history: Record<string, string> = {
   'trash.batchPurgeTitle_other': 'Excluir permanentemente {{count}} itens?',
   'trash.batchRestoreConfirmTitle_one': 'Restaurar {{count}} item?',
   'trash.batchRestoreConfirmTitle_other': 'Restaurar {{count}} itens?',
+  'trash.editHistoryHint': 'Você alterou algo em vez de excluir? Veja todas as alterações.',
+  'trash.editHistoryButton': 'Histórico de edições',
   'trash.regionLabel': 'Lixeira',
   'trash.filterPlaceholder': 'Filtrar itens excluídos (conteúdo raiz)...',
   'trash.showingCount': 'Mostrando {{filtered}} de {{total}} itens excluídos',

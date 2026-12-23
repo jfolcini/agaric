@@ -2,9 +2,9 @@
  * Tests for ShowWelcomeTourRow + the onboarding re-entry path.
  *
  * Before this row existed, dismissing the first-run `WelcomeModal` by ANY
- * close path (Get started, click-outside, Escape / Android Back) set
+ * close path (Start writing, click-outside, Escape / Android Back) set
  * `agaric-onboarding-done` forever — nothing in the product could bring the
- * tour, or its "Create sample pages" action, back. These tests pin:
+ * tour, or the example page it makes, back. These tests pin:
  *  - the row renders and its button resets the WELCOME flag,
  *  - `resetOnboarding()` clears the flag,
  *  - and, end to end, that clicking it actually RE-OPENS the modal in the
@@ -72,7 +72,7 @@ describe('ShowWelcomeTourRow', () => {
   it('renders the row copy and button', () => {
     render(<ShowWelcomeTourRow />)
 
-    expect(screen.getByText('Show the welcome tour again')).toBeInTheDocument()
+    expect(screen.getByText('Show the welcome again')).toBeInTheDocument()
     expect(screen.getByTestId('show-welcome-tour-btn')).toBeInTheDocument()
   })
 
@@ -119,7 +119,7 @@ describe('welcome tour re-entry (#3308)', () => {
 
     // First run: the modal is up; dismiss it permanently.
     expect(screen.getByText('Welcome to Agaric')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Get started' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => {
       expect(screen.queryByText('Welcome to Agaric')).not.toBeInTheDocument()
     })

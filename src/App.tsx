@@ -40,6 +40,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useBottomSheetOpen } from '@/components/ui/sheet'
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
+import { useAccent } from '@/hooks/useAccent'
 import { useAndroidBackButton } from '@/hooks/useAndroidBackButton'
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
@@ -79,7 +80,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands, type PeerRef } from '@/lib/bindings'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
-import { openNewPageDialog } from '@/lib/overlay-events'
+import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
@@ -446,6 +447,7 @@ function App() {
   useFontSize()
   // Apply the note typeface from boot.
   useNoteFont()
+  useAccent()
   // Apply the interface zoom from boot.
   useInterfaceZoom()
   // Apply the user stylesheet from boot, unless its switch is off.
@@ -494,7 +496,7 @@ function App() {
   // session: when onboarding is already done the modal (and its chunk)
   // never mounts; when it isn't, the modal owns its own open/dismiss
   // lifecycle after mount.
-  // The gate is STATE now, so Settings → "Show the welcome tour
+  // The gate is STATE now, so Settings → "Show the welcome
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
@@ -607,9 +609,9 @@ function App() {
   // CLI argument BEFORE the React listener registers).  No-op outside
   // Tauri.
   useDeepLinkRouter()
-  // Text shared from another Android app; after `useAppDialogs`, whose
-  // listener opens Quick Capture.
-  useAndroidShareTarget()
+  // Text from another Android app and the shortcuts behind the app's icon;
+  // after `useAppDialogs`, whose listener opens Quick Capture.
+  useAndroidShareTarget(setQuickCaptureOpen)
 
   // ── App-level keyboard shortcuts ────────────────
   // All five in-app keydown listeners (journal, global, space,
@@ -670,6 +672,12 @@ function App() {
     // success; only this path may raise the "Sync complete" toast.
     void syncAll({ userInitiated: true })
   }, [syncAll, setShowNoPeersDialog])
+
+  useEffect(() => {
+    const onSyncNow = () => void handleSyncClick()
+    window.addEventListener(SYNC_NOW_EVENT, onSyncNow)
+    return () => window.removeEventListener(SYNC_NOW_EVENT, onSyncNow)
+  }, [handleSyncClick])
 
   const activePage = pageStack.at(-1) ?? null
 

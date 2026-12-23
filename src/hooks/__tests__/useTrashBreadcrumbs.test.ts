@@ -50,6 +50,15 @@ beforeEach(() => {
 })
 
 describe('useTrashBreadcrumbs', () => {
+  it('names a journal day as the rest of the app does', async () => {
+    mockedBatchResolve.mockResolvedValue([
+      { id: 'D', title: '2026-11-04', block_type: 'page', deleted: false },
+    ] satisfies ResolvedBlock[])
+    const blocks: BlockRow[] = [makeBlock({ id: 'A', page_id: 'D' })]
+    const { result } = renderHook(() => useTrashBreadcrumbs(blocks))
+    await waitFor(() => expect(result.current(blocks[0] as BlockRow)).toBe('Wed, Nov 4, 2026'))
+  })
+
   it('dispatches nothing while there is no active space, then resolves once one hydrates', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     mockedBatchResolve.mockResolvedValue([

@@ -244,7 +244,6 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         // step, the purge returns InvalidOperation: "must be soft-deleted
         // before purging" and the tag survives (BUG session 679).
         unwrap(await commands.deleteBlock(tagId))
-        unwrap(await commands.purgeBlock(tagId))
         setTags((prev) => prev.filter((tag) => tag.tag_id !== tagId))
         useResolveStore.getState().set(tagId, '(deleted)', true)
         // The `#` picker caches the tag list once per space and had
@@ -255,6 +254,13 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       } catch (error) {
         logger.error('TagList', 'failed to delete tag', { tagId }, error)
         notify.error(t('tags.deleteFailed'))
+        return
+      }
+      try {
+        unwrap(await commands.purgeBlock(tagId))
+      } catch (error) {
+        logger.error('TagList', 'failed to purge deleted tag', { tagId }, error)
+        notify.error(t('tags.purgeFailed'))
       }
     },
     [t],

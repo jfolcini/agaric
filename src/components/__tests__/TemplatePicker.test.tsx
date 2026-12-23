@@ -16,7 +16,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TemplatePicker } from '@/components/block-tree/TemplatePicker'
+import { t } from '@/lib/i18n'
 import { overlayBackHandler } from '@/stores/back-handlers'
+import { useNavigationStore } from '@/stores/navigation'
 
 const templatePages = [
   { id: 'T1', content: 'Meeting Notes', preview: 'Agenda, notes, action items' },
@@ -79,6 +81,18 @@ describe('TemplatePicker', () => {
 
     expect(onSelect).toHaveBeenCalledWith('T1')
     expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends with the way to the Templates view', async () => {
+    const user = userEvent.setup()
+    useNavigationStore.setState({ currentView: 'journal' })
+    render(<TemplatePicker templatePages={templatePages} onSelect={onSelect} onClose={onClose} />)
+
+    await user.click(screen.getByRole('button', { name: t('slash.manageTemplates') }))
+
+    expect(useNavigationStore.getState().currentView).toBe('templates')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('calls onClose when Escape is pressed', () => {
@@ -153,13 +167,17 @@ describe('TemplatePicker', () => {
     fireEvent.keyDown(document, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(buttons[2])
 
+    // ... then to Manage templates, the last row
+    fireEvent.keyDown(document, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(buttons[3])
+
     // ArrowDown wraps around to first
     fireEvent.keyDown(document, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(buttons[0])
 
     // ArrowUp wraps around to last
     fireEvent.keyDown(document, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(buttons[2])
+    expect(document.activeElement).toBe(buttons[3])
   })
 
   it('auto-focuses the first button on mount', () => {
@@ -183,6 +201,9 @@ describe('TemplatePicker', () => {
     fireEvent.keyDown(document, { key: 'Tab' })
     expect(document.activeElement).toBe(buttons[2])
 
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(buttons[3])
+
     // Wraps from the last focusable element back to the first.
     fireEvent.keyDown(document, { key: 'Tab' })
     expect(document.activeElement).toBe(buttons[0])
@@ -196,10 +217,10 @@ describe('TemplatePicker', () => {
 
     // Wraps from the first focusable element back to the last.
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(buttons[2])
+    expect(document.activeElement).toBe(buttons[3])
 
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(buttons[1])
+    expect(document.activeElement).toBe(buttons[2])
   })
 
   it('traps Shift+Tab as WebKitGTK reports it (key Unidentified, code Tab)', () => {
@@ -209,7 +230,7 @@ describe('TemplatePicker', () => {
     expect(document.activeElement).toBe(buttons[0])
 
     fireEvent.keyDown(document, { key: 'Unidentified', code: 'Tab', keyCode: 9, shiftKey: true })
-    expect(document.activeElement).toBe(buttons[2])
+    expect(document.activeElement).toBe(buttons[3])
   })
 
   it('restores focus to the previously focused element on close', () => {

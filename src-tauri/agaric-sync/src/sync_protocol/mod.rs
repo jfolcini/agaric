@@ -44,6 +44,8 @@ pub use types::*;
 #[cfg(test)]
 mod deferred_keep_tests;
 #[cfg(test)]
+mod latest_move_tests;
+#[cfg(test)]
 mod loro_sync_tests;
 #[cfg(test)]
 mod tests;

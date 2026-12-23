@@ -15,10 +15,10 @@ import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
+import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
 import { PageOutline } from '@/components/pages/PageOutline'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
-import { PageQuickActions } from '@/components/pages/PageQuickActions'
 import { PageTagSection } from '@/components/pages/PageTagSection'
 import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
@@ -660,13 +660,7 @@ export function PageHeader({
                 canvas={canvasView}
               />
             )}
-            <PageQuickActions
-              pageId={pageId}
-              title={title}
-              variant="header"
-              showDelete={false}
-              onDeleteRequest={handleRequestDelete}
-            />
+            <PageBookmarkButton pageId={pageId} />
             <PageHeaderMenu
               canRedo={canRedo}
               kebabOpen={kebabOpen}

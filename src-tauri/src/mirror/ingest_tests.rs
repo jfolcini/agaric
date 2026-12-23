@@ -1093,6 +1093,7 @@ async fn a_new_file_and_a_link_to_it_written_together_make_one_page() {
     );
 }
 
+#[cfg(unix)] // a link to itself is the unreadable file
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_file_that_cannot_be_read_stops_no_write() {
     let mut fx = Fx::new().await;
@@ -1107,6 +1108,7 @@ async fn a_new_file_that_cannot_be_read_stops_no_write() {
     assert!(fx.read().contains("uno"), "{}", fx.read());
 }
 
+#[cfg(unix)] // a link to itself is the unreadable file
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_file_that_cannot_be_read_is_listed_and_stops_no_other_new_file() {
     let mut fx = Fx::new().await;

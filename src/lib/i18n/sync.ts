@@ -210,7 +210,7 @@ export const sync: Record<string, string> = {
   'device.copyDeviceIdLabel': 'Copy device ID to clipboard',
 
   // Translators: Settings › Sync & devices: the button that opens the Pair device dialog; the
-  // heading of the device list (followed by the count, e.g. "Paired devices (2)"); the button that
+  // heading of the device list (followed by the count, e.g. "Paired devices 2"); the button that
   // syncs with every device (screen-reader label and text, shown with two or more devices); and the
   // empty state, which quotes the first button.
   'device.pairNewDeviceButton': 'Pair new device',

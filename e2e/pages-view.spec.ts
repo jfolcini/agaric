@@ -483,10 +483,10 @@ test.describe('clear-all @pages', () => {
     await addPathFilter(page, 'Meet')
     await expect(page.getByRole('group')).toHaveCount(2)
 
-    await page.getByRole('button', { name: 'Clear all filters' }).click()
+    await page.getByRole('button', { name: 'Clear all', exact: true }).click()
     await expect(page.getByRole('group')).toHaveCount(0)
     // The clear-all control hides once there are no chips.
-    await expect(page.getByRole('button', { name: 'Clear all filters' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Clear all', exact: true })).toHaveCount(0)
     // Full list is back.
     await expect(grid(page).getByText('Getting Started', { exact: true })).toBeVisible()
     await expect(countChip(page)).toHaveText('6 pages')

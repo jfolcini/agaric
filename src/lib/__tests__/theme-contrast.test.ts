@@ -854,7 +854,7 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Crimson, link and muted text in the default themes.
+// Crimson and muted text in the default themes.
 //
 // Only Light and Dark: the alternate themes keep their own --destructive and
 // --muted-foreground. The destructive label is pinned in every theme above.
@@ -862,7 +862,6 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
 
 const DEFAULT_THEME_PAIRS = [
   { pair: 'destructive text on the page', fg: 'destructive', bg: 'background' },
-  { pair: 'link text on the page', fg: 'foreground', bg: 'background' },
   { pair: 'muted text on --muted (tag chip)', fg: 'muted-foreground', bg: 'muted' },
   { pair: 'muted text on the page', fg: 'muted-foreground', bg: 'background' },
   { pair: 'muted text on a hovered row', fg: 'muted-foreground', bg: 'accent' },
@@ -881,7 +880,7 @@ const DEFAULT_CASES = [false, true].flatMap((highContrast) =>
   ),
 )
 
-describe('crimson, link and muted text clears WCAG AA in the default themes (#5332)', () => {
+describe('crimson and muted text clears WCAG AA in the default themes (#5332)', () => {
   it.each(DEFAULT_CASES)('$label — $pair', ({ theme, highContrast, fg, bg }) => {
     const ratio = contrastRatio(
       resolveToken(theme, highContrast, fg),
@@ -907,7 +906,8 @@ const ICON_CASES = THEMES.slice(2).flatMap((theme) =>
   ICON_GROUNDS.map((bg) => ({ theme, bg, label: theme.theme })),
 )
 
-const INK_ICON_CASES = [
+/** Where Light and Dark's own values show: in those two, and in every theme under more contrast. */
+const DEFAULT_LOOK_CASES = [
   ...THEMES.slice(0, 2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
   ...THEMES.map((theme) => ({
     theme,
@@ -922,7 +922,7 @@ describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
     expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
   })
 
-  it.each(INK_ICON_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
+  it.each(DEFAULT_LOOK_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
     expect(resolveDeclaration(theme, highContrast, 'icon')).toBe('currentColor')
   })
 })
@@ -945,6 +945,151 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
       expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
     },
   )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// Links.
+//
+// A web link, a page link and a block reference all take
+// `--block-ref-foreground` (`--color-link`), on whatever the note's text sits
+// on: the page, a card, a popover's preview, a table's header, the sidebar, a
+// hovered row, a callout, and a canvas card in a colour. Light and Dark's pair;
+// every theme takes theirs under more contrast, and its own otherwise.
+// ─────────────────────────────────────────────────────────────────────────
+
+describe('blue-green links read on every ground (#7593)', () => {
+  it.each(DEFAULT_LOOK_CASES)('$label — link text', ({ theme, highContrast }) => {
+    const link = resolveToken(theme, highContrast, 'block-ref-foreground')
+    const card = resolveToken(theme, highContrast, 'card')
+    const grounds = [
+      ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', ...CALLOUTS].map(
+        (bg) => [bg, resolveToken(theme, highContrast, bg)] as const,
+      ),
+      ...TAG_COLOR_PRESETS.map(({ name }) => {
+        const accent = resolveToken(theme, highContrast, `accent-${name}`)
+        return [`${name} card`, mixOklab(accent, theme.dark ? 0.09 : 0.2, card)] as const
+      }),
+    ]
+    const unreadable = grounds.flatMap(([bg, ground]) => {
+      const ratio = contrastRatio(link, ground)
+      return ratio < AA_NORMAL ? [`${bg} ${ratio.toFixed(2)}`] : []
+    })
+    expect(unreadable).toEqual([])
+  })
+
+  // Violet reads as a visited link.
+  it.each(DEFAULT_LOOK_CASES)(
+    '$label — links and their chip are blue-green',
+    ({ theme, highContrast }) => {
+      for (const token of ['block-ref-foreground', 'block-ref']) {
+        const hue = resolveToken(theme, highContrast, token)[2]
+        expect(hue, token).toBeGreaterThan(195)
+        expect(hue, token).toBeLessThan(230)
+      }
+    },
+  )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// The accent (`useAccent`): each of the seven colours over each theme. The
+// colour goes in as `--accent-seed`; what is made from it is read out of the two
+// `[data-accent]` rules, over the theme's own tokens.
+// ─────────────────────────────────────────────────────────────────────────
+
+const ACCENT_CASES = THEMES.flatMap((theme) =>
+  TAG_COLOR_PRESETS.map(({ name, value }) => ({
+    theme,
+    seed: value,
+    label: `${theme.theme}, ${name}`,
+  })),
+)
+
+function accentToken(theme: Theme, seed: string, token: string): Oklch {
+  if (token === 'accent-seed') return resolveToken(theme, false, seed)
+  const rules = [
+    ...(theme.selector === '.theme-one-dark-pro'
+      ? [themeBlock('.theme-one-dark-pro:where([data-accent])')]
+      : []),
+    ...(theme.dark ? [themeBlock('.dark:where([data-accent])')] : []),
+    themeBlock(':root:where([data-accent])'),
+  ]
+  for (const css of rules) {
+    const value = new RegExp(`--${token}:\\s*([^;]+);`).exec(css)?.[1]
+    if (value !== undefined) return evaluate(value, (name) => accentToken(theme, seed, name))
+  }
+  return evaluate(resolveDeclaration(theme, false, token), (name) => accentToken(theme, seed, name))
+}
+
+const ACCENT_PAIRS = [
+  ...THEME_PAIRS.map(({ fg, bg, min }) => [fg, bg, min] as const),
+  ['primary-foreground', 'primary', AA_NORMAL],
+  // Links and link-like buttons, on whatever note text sits on.
+  ...['background', 'card', 'popover', 'muted', 'sidebar', 'accent', 'sidebar-accent', ...CALLOUTS]
+    .concat('block-ref')
+    .map((bg) => ['block-ref-foreground', bg, AA_NORMAL] as const),
+  ...['background', 'popover', 'muted', 'accent', 'sidebar', 'sidebar-accent'].map(
+    (bg) => ['icon', bg, NON_TEXT] as const,
+  ),
+] as const
+
+const MIN_ACCENT_GAP = 0.035
+/** One Dark Pro's own highlight, the faintest a theme ships, is 1.09 on its popover. */
+const MIN_ACCENT_FILL = 1.08
+
+/** Distance in Oklab. */
+function distance(a: Oklch, b: Oklch): number {
+  const lab = ([L, C, h]: Oklch) => {
+    const rad = (h * Math.PI) / 180
+    return [L, C * Math.cos(rad), C * Math.sin(rad)] as const
+  }
+  const [x, y] = [lab(a), lab(b)]
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
+}
+
+describe('every accent reads in every theme (#7593)', () => {
+  it.each(ACCENT_CASES)('$label — text, icons and rings', ({ theme, seed }) => {
+    const unreadable = ACCENT_PAIRS.flatMap(([fg, bg, min]) => {
+      const ratio = contrastRatio(accentToken(theme, seed, fg), accentToken(theme, seed, bg))
+      return ratio < min ? [`${fg} on ${bg} ${ratio.toFixed(2)}`] : []
+    })
+    expect(unreadable).toEqual([])
+  })
+
+  // A light theme's popover is its page's colour, which the fill is mixed over.
+  const darkCases = ACCENT_CASES.filter(({ theme }) => theme.dark)
+  it.each(darkCases)('$label — a highlighted row shows on its surface', ({ theme, seed }) => {
+    const hidden = (
+      [
+        ['accent', 'background'],
+        ['accent', 'card'],
+        ['accent', 'popover'],
+        ['sidebar-accent', 'sidebar'],
+      ] as const
+    ).flatMap(([fill, surface]) => {
+      const ratio = contrastRatio(accentToken(theme, seed, fill), accentToken(theme, seed, surface))
+      return ratio < MIN_ACCENT_FILL ? [`${fill} on ${surface} ${ratio.toFixed(2)}`] : []
+    })
+    expect(hidden).toEqual([])
+  })
+
+  // Rose on One Dark Pro's overdue is the closest pair, near two just-noticeable steps.
+  it.each(THEMES)('$theme — rose and orange are not overdue, emerald is not done', (theme) => {
+    const close = (
+      [
+        ['accent-rose', 'alert-error-foreground'],
+        ['accent-orange', 'alert-error-foreground'],
+        ['accent-emerald', 'task-done'],
+        ['accent-emerald', 'status-done-foreground'],
+      ] as const
+    ).flatMap(([seed, status]) => {
+      const apart = distance(
+        accentToken(theme, seed, 'accent-ink'),
+        accentToken(theme, seed, status),
+      )
+      return apart < MIN_ACCENT_GAP ? [`${seed} and ${status} ${apart.toFixed(3)}`] : []
+    })
+    expect(close).toEqual([])
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────

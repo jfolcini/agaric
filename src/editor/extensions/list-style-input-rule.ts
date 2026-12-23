@@ -71,6 +71,8 @@ export const ListStyleInputRule = Extension.create<ListStyleInputRuleOptions>({
           if (listDepth !== 1) return null
           if (listItem?.type.name !== 'listItem') return null
           if (list?.type.name !== listTypeName || list.childCount !== 1) return null
+          // The one paragraph it becomes cannot hold a nested list.
+          if (listItem.childCount !== 1) return null
 
           const paragraphType = state.schema.nodes['paragraph']
           if (!paragraphType) return null

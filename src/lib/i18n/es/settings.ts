@@ -21,10 +21,10 @@ export const settings: Record<string, string> = {
   'settings.debugMode.label': 'Modo de depuración',
   'settings.debugMode.description':
     'Muestra códigos de error técnicos en los mensajes de error de diálogos y paneles, como un emparejamiento fallido. Déjalo desactivado para el uso diario; actívalo para anotar el código al informar de un problema.',
-  'settings.showWelcomeTour.title': 'Volver a mostrar el recorrido de bienvenida',
+  'settings.showWelcomeTour.title': 'Volver a mostrar la bienvenida',
   'settings.showWelcomeTour.description':
-    'Vuelve a abrir la ventana de bienvenida del primer inicio, con la opción de crear las páginas de ejemplo.',
-  'settings.showWelcomeTour.button': 'Mostrar recorrido',
+    'Vuelve a abrir la ventana de bienvenida del primer inicio, con su página de ejemplo.',
+  'settings.showWelcomeTour.button': 'Mostrar bienvenida',
   'settings.tabGeneral': 'General',
   'settings.tabSpaces': 'Espacios',
   'settings.spaces.description':
@@ -85,6 +85,11 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Mediano',
   'settings.fontSizeLarge': 'Grande',
   'settings.makeItYours': 'A tu gusto',
+  'settings.accentLabel': 'Color de acento',
+  'settings.accentHelp':
+    'Botones, iconos, enlaces y filas seleccionadas. Si tu sistema pide más contraste, se usan los colores del tema.',
+  'settings.accentDefault': 'El del tema',
+  'settings.accentSpace': 'El de cada espacio',
   'settings.noteFontLabel': 'Tipo de letra de las notas',
   'settings.noteFontHelp':
     'Tus notas y los títulos de páginas y días. Los botones, los menús y el código conservan el suyo.',
@@ -378,6 +383,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendario primer día domingo lunes',
   'settings.search.theme': 'oscuro claro noche modo colores',
   'settings.search.fontSize': 'fuente letra más grande pequeña',
+  'settings.search.accent': 'acento botones enlaces',
   'settings.search.noteFont': 'fuente letra serif tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño',
   'settings.search.motion': 'movimiento efectos transiciones',
@@ -401,7 +407,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'copia de seguridad respaldo backup restaurar',
   'settings.search.history': 'historial versiones deshacer',
   'settings.search.reportBug': 'comentarios problema error fallo',
-  'settings.search.welcomeTour': 'ayuda introducción tutorial',
+  'settings.search.welcomeTour': 'ayuda introducción tutorial recorrido',
   'settings.search.updates': 'versión nueva',
   'settings.search.status': 'integridad comprobar reparar problemas',
 }

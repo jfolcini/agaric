@@ -330,7 +330,7 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
     return section
   }
 
-  /** The views that show a day's Delete page. */
+  /** The views a day can be deleted from. */
   type DayView = 'daily' | 'weekly' | 'stream'
 
   async function deleteTodayPage(
@@ -338,13 +338,15 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
     mode: DayView = 'daily',
   ): Promise<void> {
     // The day view's delete is in its title row's Page actions menu;
-    // the multi-day views keep it on the day's heading.
+    // the multi-day views have it in the ⋮ on the day's heading.
     const day = within(todaySection())
     if (mode === 'daily') {
       await user.click(await day.findByRole('button', { name: t('pageHeader.pageActions') }))
       await user.click(await screen.findByRole('menuitem', { name: t('pageHeader.deletePage') }))
     } else {
-      await user.click(await day.findByRole('button', { name: t('pageHeader.deletePage') }))
+      const actions = new RegExp(t('journal.dayActions', { date: '' }))
+      await user.click(await day.findByRole('button', { name: actions }))
+      await user.click(await screen.findByRole('menuitem', { name: t('journal.dayMoveToTrash') }))
     }
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: t('action.moveToTrash') }))

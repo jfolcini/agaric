@@ -113,7 +113,10 @@ export function tableId(artefact: string): string | null {
 export function problemId(artefact: string): string {
   const [table, column] = segments(artefact)
   if (artefact === ID_FORM) return 'idForm'
-  if (divergenceKind(artefact) === 'engine') return column === 'row' ? 'engineRows' : 'engineValues'
+  if (divergenceKind(artefact) === 'engine') {
+    if (column === 'copies') return 'engineCopies'
+    return column === 'row' ? 'engineRows' : 'engineValues'
+  }
   if (table === 'fts_blocks' && column === 'stripped') return 'olderStrip'
   if (column === 'duplicate_row') return 'duplicate'
   if (column === 'row' || column === 'edge') return 'rows'

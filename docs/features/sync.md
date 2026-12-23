@@ -41,7 +41,7 @@ If the other device does not answer, the dialog says which address it is trying 
 A wrong passphrase is reported as such.
 
 Pressing Sync before any device is paired opens a *No devices paired* dialog whose *Pair a device* opens the pairing dialog.
-The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it reads *Pair with your computer* and comes first.
+The welcome dialog's *Connect my other device* (*Connect to my computer* on a phone) opens the same settings section.
 
 ## What the user sees
 
@@ -97,6 +97,12 @@ The welcome dialog offers *Pair a device* beside *Import notes*; on a phone it r
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.
+- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks. Text one of them wrote on the page after its own move and before that sync can be lost with the other copy.
+  If they move it to different spaces, the move made last wins on both devices and the page leaves the other space.
+  A move made on a device that had already received the other one counts as the later, whatever the two clocks read.
+  When neither move recorded a time (both made by a version older than this rule), the page ends in the space with the lowest id.
+  A tag that both devices refiled while apart is settled the same way.
+  A vault an older version left with a page in two spaces, or twice in one, keeps it that way until the page syncs again; the integrity check (Settings › App health) lists its blocks as *blocks the sync engine holds more than once*.
 
 ## Snapshot catch-up
 

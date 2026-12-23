@@ -15,7 +15,7 @@ import {
 
 /**
  * A due date and a task state reach the agenda. `/due` writes
- * `due_date`; today's Due panel and the week view's per-day count read
+ * `due_date`; today's Due panel reads
  * `agenda_cache`, which the real backend rebuilds in the background, so a date
  * that saved but never reached the agenda shows only on the bridge. A checkbox
  * changed in Edit as Markdown sets the task state the panel's row shows.
@@ -47,19 +47,17 @@ function duePanelMarker(page: Page, id: string) {
   )
 }
 
-/** Today's due count in the week view (`journal.agendaCountBadge`). */
-async function weekDueCount(page: Page): Promise<number> {
+/** Show the week, expect the task listed under today `times` times, and go back to the day. */
+async function expectInWeek(page: Page, times: number): Promise<void> {
   await page.getByRole('tab', { name: 'Weekly view' }).click()
-  const count = page
-    .locator(`section[id="journal-${todayStr()}"]`)
-    .getByRole('button', { name: /^\d+ Due items?, click to view$/ })
-  await expect(count).toBeVisible()
-  const n = Number(/^\d+/.exec((await count.getAttribute('aria-label')) ?? '')?.[0])
+  const listed = page.locator(`section[id="journal-${todayStr()}"]`).getByTestId('day-task')
+  // The seed has tasks due today: the list has been read.
+  await expect(listed.first()).toBeVisible()
+  await expect(listed.filter({ hasText: TASK })).toHaveCount(times)
   await page.getByRole('tab', { name: 'Daily view' }).click()
-  return n
 }
 
-test('/due today on a TODO lists it in the Due panel and the week count; a checkbox changed in Edit as Markdown shows on its row @journal @editor @markdown', async ({
+test('/due today on a TODO lists it in the Due panel and under today in the week; a checkbox changed in Edit as Markdown shows on its row @journal @editor @markdown', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -78,7 +76,7 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
   })
   await ipc(page, 'set_todo_state', { blockId: task.id, state: 'TODO' })
   await navigateToView(page, 'Journal')
-  const before = await weekDueCount(page)
+  await expectInWeek(page, 0)
   const todayBefore = await showTodayTab(page)
 
   await openPage(page, PAGE)
@@ -97,7 +95,7 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
   await navigateToView(page, 'Journal')
   expect(await showTodayTab(page)).toBe(todayBefore + 1)
   await expect(duePanelMarker(page, task.id)).toHaveAttribute('aria-label', /^Task: TODO\./)
-  expect(await weekDueCount(page)).toBe(before + 1)
+  await expectInWeek(page, 1)
 
   // The checkbox, written `- [ ]` in the page's Markdown, becomes `- [/]`.
   await openPage(page, PAGE)
@@ -129,8 +127,8 @@ test('/due today on a TODO lists it in the Due panel and the week count; a check
 /**
  * A date written under a key with no definition is text, on every device, so
  * it is no agenda date; declaring the key a date makes each such value one.
- * The task is due today as well: its Due count shows the day's counts are in
- * before the Review count is looked for.
+ * Another block has a date under a declared key: its count shows the day's
+ * counts are in before the Review count is looked for.
  */
 test('a date under a key with no definition reaches the agenda once the key is declared a date @journal @editor', async ({
   page,
@@ -141,37 +139,37 @@ test('a date under a key with no definition reaches the agenda once the key is d
     content: 'Undeclared date page',
     spaceId: SEED_IDS.SPACE_PERSONAL,
   })
-  const task = await ipc<{ id: string }>(page, 'create_block', {
-    blockType: 'content',
-    content: 'review the draft',
-    parentId: pageId,
-    index: null,
-    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-    blockId: null,
-  })
-  await ipc(page, 'set_due_date', { blockId: task.id, date: todayStr() })
-  await ipc(page, 'set_property', {
-    blockId: task.id,
-    key: 'review',
-    value: { value_date: todayStr() },
-  })
+  const declareDate = (key: string) =>
+    ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key,
+      valueType: 'date',
+      options: null,
+      multiple: null,
+      description: null,
+    })
+  await declareDate('deadline')
+  for (const key of ['deadline', 'review']) {
+    const block = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: `the draft's ${key}`,
+      parentId: pageId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await ipc(page, 'set_property', { blockId: block.id, key, value: { value_date: todayStr() } })
+  }
   await settleBackend(page)
 
   const today = page.locator(`section[id="journal-${todayStr()}"]`)
   const reviews = today.getByRole('button', { name: /^\d+ Review items?, click to view$/ })
   await navigateToView(page, 'Journal')
   await page.getByRole('tab', { name: 'Weekly view' }).click()
-  await expect(today.getByRole('button', { name: /^\d+ Due items?, click to view$/ })).toBeVisible()
+  await expect(today.getByRole('button', { name: '1 Deadline item, click to view' })).toBeVisible()
   await expect(reviews).toHaveCount(0)
 
-  await ipc(page, 'create_property_def', {
-    spaceId: SEED_IDS.SPACE_PERSONAL,
-    key: 'review',
-    valueType: 'date',
-    options: null,
-    multiple: null,
-    description: null,
-  })
+  await declareDate('review')
   await settleBackend(page)
   await navigateToView(page, 'Pages')
   await navigateToView(page, 'Journal')

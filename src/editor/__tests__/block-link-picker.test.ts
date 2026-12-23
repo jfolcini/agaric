@@ -13,12 +13,15 @@ import { BlockLink } from '@/editor/extensions/block-link'
 import {
   BlockLinkPicker,
   blockLinkNode,
+  itemsWithTypedDay,
   parseTypedLink,
   pickedLinkLabel,
 } from '@/editor/extensions/block-link-picker'
 import { type } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { typedDay } from '@/lib/typed-day'
 
 const link = (id: string, label?: string) => ({
   type: 'block_link',
@@ -644,5 +647,38 @@ describe('BlockLinkPicker suggestion command — a picked title holding a `|` (#
 
     vi.doUnmock('@tiptap/suggestion')
     vi.resetModules()
+  })
+})
+
+describe('itemsWithTypedDay', () => {
+  const page = (id: string, title: string): PickerItem => ({ id, label: title, title })
+  const create: PickerItem = { id: '__create__', label: 'typed', isCreate: true }
+  const day = typedDay('tomorrow') as string
+  const search =
+    (byQuery: Record<string, PickerItem[]>) =>
+    async (query: string): Promise<PickerItem[]> => [...(byQuery[query] ?? []), create]
+
+  it('puts a day without a page first, to be made under its date', async () => {
+    const plans = page('P', 'tomorrow plans')
+    const [first, ...rest] = await itemsWithTypedDay(search({ tomorrow: [plans] }), 'tomorrow')
+    expect(first).toMatchObject({ label: displayPageTitle(day), title: day, isCreate: true })
+    expect(rest).toEqual([plans, create])
+  })
+
+  it('puts the page a day has first, once', async () => {
+    const own = page('D', day)
+    expect(await itemsWithTypedDay(search({ [day]: [own] }), 'tomorrow')).toEqual([own, create])
+    expect(await itemsWithTypedDay(search({ [day]: [own] }), day)).toEqual([own, create])
+  })
+
+  it('leaves a page of the very name typed ahead of the day', async () => {
+    const named = page('N', 'Tomorrow')
+    const items = await itemsWithTypedDay(search({ tomorrow: [named] }), 'tomorrow')
+    expect(items.map((item) => item.title)).toEqual(['Tomorrow', day, undefined])
+  })
+
+  it('changes nothing for a text that names no day', async () => {
+    const roadmap = page('R', 'Roadmap')
+    expect(await itemsWithTypedDay(search({ road: [roadmap] }), 'road')).toEqual([roadmap, create])
   })
 })

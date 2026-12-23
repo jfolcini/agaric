@@ -508,11 +508,6 @@ export const references: Record<string, string> = {
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
   'backlink.selectTag': 'Select tag',
 
-  // Translators: References panel filter bar: button that removes every filter and the sort
-  // (aria-label, then visible text).
-  'backlink.clearAllLabel': 'Clear all filters and sort',
-  'backlink.clearAllButton': 'Clear all',
-
   // Translators: References panel sort control: aria-labels, the short "Sort:" prefix before the
   // current field, dropdown section headings (built-in fields vs the user's own property names),
   // and the built-in fields. "Completed" = completion date.
@@ -586,9 +581,7 @@ export const references: Record<string, string> = {
   'search.statusNoResults': 'No results',
   'search.statusCleared': 'Search cleared',
 
-  // Translators: Search view filter chip row: link-style button at its end that removes every chip,
-  // and the row's screen-reader name.
-  'search.clearAll': 'Clear all',
+  // Translators: Search view filter chip row: its screen-reader name.
   'search.filtersActive': 'Filters active',
 
   // Inline filter syntax + helper popover.
@@ -677,7 +670,6 @@ export const references: Record<string, string> = {
   // (keep it exactly as written: it matches the path: examples in the search help).
   'search.filterHelper.back': 'Back',
   'search.filterHelper.add': 'Add',
-  'search.filterHelper.tagResultsLabel': 'Tag suggestions',
   'search.filterHelper.pathPlaceholder': '2026-01-*',
 
   // Structural filter builder form strings.
@@ -729,9 +721,11 @@ export const references: Record<string, string> = {
   'search.searching': 'Searching\u2026',
 
   // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // deleting a tag in the Tags view, failed; the deleted tag could only be moved to the Trash, not
+  // deleted permanently; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
   'tags.deleteFailed': 'Failed to delete tag',
+  'tags.purgeFailed': 'The tag is in the Trash: it could not be deleted for good',
   'tags.createFailed': 'Failed to create tag',
 
   // Translators: Under a page (PageEditor): the small label heading its three reference sections
@@ -976,6 +970,10 @@ export const references: Record<string, string> = {
   // mode.
   'palette.searching': 'Searching…',
   'palette.commandsPlaceholder': 'Run a command…',
+  // Translators: Command palette input placeholder in tags mode, and in help mode, which lists the
+  // keyboard shortcuts.
+  'palette.tagsPlaceholder': 'Type to find a tag…',
+  'palette.helpPlaceholder': 'Type to find a shortcut…',
 
   // Translators: Command palette mode chip: short name of the current mode, and its aria-label
   // ({{mode}} = one of the mode names).
@@ -992,7 +990,11 @@ export const references: Record<string, string> = {
   // Translators: Command palette: navigation commands. "App health" is a Settings tab; "Query view"
   // is the advanced query builder; "…" means a further step follows.
   'palette.cmdGoJournal': 'Open Journal view',
+  // Translators: "Agenda", "Week", "Month" and "Stream" are the ways the Journal shows its days.
   'palette.cmdGoAgenda': 'Open Agenda',
+  'palette.cmdGoWeek': 'Open Week',
+  'palette.cmdGoMonth': 'Open Month',
+  'palette.cmdGoStream': 'Open Stream',
   'palette.cmdGoPages': 'Open Pages view',
   'palette.cmdGoTags': 'Open Tags view',
   'palette.cmdGoGraph': 'Open Graph view',
@@ -1004,6 +1006,18 @@ export const references: Record<string, string> = {
   'palette.cmdGoHistory': 'Open History',
   'palette.cmdGoSettings': 'Open Settings',
   'palette.cmdSearchEverywhere': 'Search across all pages…',
+  // Translators: Command palette: opens one section of Settings; {{name}} = the section's name.
+  'palette.cmdSettingsSection': 'Settings › {{name}}',
+  // Translators: Command palette: opens the space called {{name}}.
+  'palette.cmdSwitchSpace': 'Switch to space “{{name}}”',
+  // Translators: Command palette: opens the import buttons in Settings › Data.
+  'palette.cmdImport': 'Import…',
+  // Translators: everyday words that find a command, separated by spaces and never shown. Give the
+  // words people type in your language, not a translation: for the theme command, the Trash and the
+  // edit history.
+  'palette.keywords.theme': 'dark light color colors colour colours',
+  'palette.keywords.trash': 'bin deleted restore',
+  'palette.keywords.history': 'versions changes',
 
   // Global actions that already existed as keyboard shortcuts but
   // had no palette entry.
@@ -1024,6 +1038,8 @@ export const references: Record<string, string> = {
   'palette.cmdStopReading': 'Stop reading aloud',
   // Translators: Error toast when "Copy page as Markdown" runs with no page open.
   'palette.noActivePage': 'No page is open to copy',
+  // Translators: Error toast when "Bookmark this page" runs with no page open.
+  'palette.noPageToBookmark': 'No page is open to bookmark',
   // Translators: Command that opens the keyboard shortcuts list.
   'palette.cmdKeyboardShortcuts': 'Keyboard shortcuts',
   // Translators: Empty state of commands mode.
