@@ -263,7 +263,15 @@ const REAL_BACKEND_SPECS = [
 const LISTED = REAL_BACKEND_SPECS.map((spec) => `**/${spec}`)
 const browser = {
   ...devices['Desktop Chrome'],
-  ...(useCloudChromium ? { launchOptions: { executablePath: CLOUD_CHROMIUM } } : {}),
+  launchOptions: {
+    // Without it a page on a busy runner can stop drawing for good (#7697): when
+    // Chromium's best-effort raster job finishes the tile a frame waits for and
+    // yields its thread at once, it wakes nobody to show the frame
+    // (`CategorizedWorkerPoolJob::Run`). A press then waits for "stable" and a
+    // screenshot times out. The switch keeps that job from running.
+    args: ['--disable-best-effort-tasks'],
+    ...(useCloudChromium ? { executablePath: CLOUD_CHROMIUM } : {}),
+  },
 }
 
 export default defineConfig({
