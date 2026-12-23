@@ -27,6 +27,7 @@ import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
+import { useTabsStore } from '@/stores/tabs'
 
 const mockedInvoke = vi.mocked(invoke)
 const emptyPage = { items: [], next_cursor: null, has_more: false, total_count: null }
@@ -596,6 +597,69 @@ describe('AppSidebar', () => {
 
     const bookmarks = screen.getByRole('list', { name: t('bookmarks.title') })
     expect(within(bookmarks).getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
+  })
+
+  describe('the row of an open page', () => {
+    const current = () =>
+      [...document.querySelectorAll('[aria-current]')].map((row) => [
+        row.textContent,
+        row.getAttribute('aria-current'),
+      ])
+    const open = (pageId: string, title: string) =>
+      useTabsStore.setState({
+        // Reached from Beta, which has a bookmark too.
+        tabs: [
+          {
+            id: '0',
+            pageStack: [
+              { pageId: 'B', title: 'Beta' },
+              { pageId, title },
+            ],
+            label: title,
+          },
+        ],
+        activeTabIndex: 0,
+      })
+
+    beforeEach(() => {
+      seedBookmarks(
+        'SPACE_PERSONAL',
+        new Map([
+          ['A', 1],
+          ['B', 2],
+        ]),
+      )
+      useResolveStore.getState().batchSet([
+        { id: 'A', title: 'Alpha', deleted: false },
+        { id: 'B', title: 'Beta', deleted: false },
+      ])
+      open('A', 'Alpha')
+    })
+    afterEach(() => useTabsStore.setState(useTabsStore.getInitialState(), true))
+
+    it('is its bookmark', async () => {
+      const { container } = renderSidebar({ currentView: 'page-editor' })
+      expect(current()).toEqual([['Alpha', 'page']])
+      expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('data-active', 'true')
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('is Pages without a bookmark, or with the bookmarks folded away', async () => {
+      renderSidebar({ currentView: 'page-editor' })
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse Bookmarks' }))
+      expect(current()).toEqual([['Pages', 'true']])
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Expand Bookmarks' }))
+      act(() => {
+        open('C', 'Gamma')
+      })
+      expect(current()).toEqual([['Pages', 'true']])
+    })
+
+    it('is not marked once another view covers the page', () => {
+      renderSidebar({ currentView: 'tags' })
+      expect(current()).toEqual([['Tags', 'page']])
+    })
   })
 })
 

@@ -3,6 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
+The row of the view on screen is marked, and on an open page its bookmark, or *Pages* where it has none.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
@@ -285,6 +286,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
+While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
 When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).

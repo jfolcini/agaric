@@ -4,8 +4,7 @@
  * Validates:
  *  1. Renders truncated content text
  *  2. Renders metadata slot before content
- *  3. Renders breadcrumb with PageLink when breadcrumbAsLink=true (default)
- *  4. Renders breadcrumb as plain text when breadcrumbAsLink=false
+ *  3. Renders breadcrumb with PageLink
  *  5. Hides breadcrumb when pageId is null/undefined
  *  6. Calls onClick handler on click
  *  7. Calls onKeyDown handler on keydown
@@ -165,7 +164,7 @@ describe('BlockListItem', () => {
     expect(screen.getByText('Hello world task')).toBeInTheDocument()
   })
 
-  // 3. Renders breadcrumb with PageLink when breadcrumbAsLink=true (default)
+  // 3. Renders breadcrumb with PageLink
   it('renders breadcrumb with PageLink by default', () => {
     render(
       <ul>
@@ -180,38 +179,6 @@ describe('BlockListItem', () => {
 
     expect(screen.getByTestId('page-link-PAGE1')).toBeInTheDocument()
     expect(screen.getByText('My Page')).toBeInTheDocument()
-  })
-
-  // 4. Renders breadcrumb as plain text when breadcrumbAsLink=false
-  it('renders breadcrumb as plain text when breadcrumbAsLink=false', () => {
-    render(
-      <ul>
-        <BlockListItem
-          {...defaultProps({
-            pageId: 'PAGE1',
-            pageTitle: 'Plain Page',
-            breadcrumbAsLink: false,
-          })}
-        />
-      </ul>,
-    )
-
-    expect(screen.getByText(/Plain Page/)).toBeInTheDocument()
-    expect(screen.queryByTestId('page-link-PAGE1')).not.toBeInTheDocument()
-  })
-
-  it('shows a journal page breadcrumb in the journal date format (#6544)', () => {
-    localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
-    render(
-      <ul>
-        <BlockListItem
-          {...defaultProps({ pageId: 'DAY', pageTitle: '2026-11-11', breadcrumbAsLink: false })}
-        />
-      </ul>,
-    )
-
-    expect(screen.getByText(/11\/11\/2026/)).toBeInTheDocument()
-    expect(screen.queryByText(/2026-11-11/)).not.toBeInTheDocument()
   })
 
   // 5. Hides breadcrumb when pageId is null/undefined
@@ -393,9 +360,7 @@ describe('BlockListItem', () => {
   it('names the page with nothing before it', () => {
     render(
       <ul>
-        <BlockListItem
-          {...defaultProps({ pageId: 'P1', pageTitle: 'Arrow Page', breadcrumbAsLink: false })}
-        />
+        <BlockListItem {...defaultProps({ pageId: 'P1', pageTitle: 'Arrow Page' })} />
       </ul>,
     )
 
@@ -478,6 +443,34 @@ describe('BlockListItem', () => {
     )
 
     expect(screen.getByText('**bold** and [[link]]')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['DONE', true],
+    ['CANCELLED', true],
+    ['TODO', false],
+    ['DOING', false],
+    [null, false],
+  ])('strikes the text of a %s task through: %s', (taskState, struck) => {
+    render(
+      <ul>
+        <BlockListItem {...defaultProps({ content: 'Buy milk', taskState })} />
+      </ul>,
+    )
+    const text = screen.getByText('Buy milk').closest('.line-through.text-muted-foreground')
+    expect(text !== null).toBe(struck)
+  })
+
+  it('has the hand cursor, not the grab one', () => {
+    render(
+      <ul>
+        <BlockListItem {...defaultProps()} />
+      </ul>,
+    )
+
+    const li = screen.getByRole('listitem')
+    expect(li).toHaveClass('cursor-pointer')
+    expect(li).not.toHaveClass('cursor-grab')
   })
 })
 

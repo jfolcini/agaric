@@ -3692,7 +3692,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 @media (forced-colors: active) {
   :is(
     [role='radio'][aria-checked='true'],
-    [aria-selected='true']:not(.list-cursor),
+    [aria-selected='true']:not(.list-cursor, [data-elsewhere]),
     [aria-pressed='true']:not(.priority-badge),
     button[aria-current='true'],
     [data-slot='sidebar-menu-button'][data-active='true']
@@ -3708,7 +3708,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
   /* A transparent border is forced to the text colour like any other, which
      would underline every tab but the chosen one. */
-  [role='tab'][aria-selected='false'] {
+  [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
     border-color: Canvas;
   }
   [data-slot='switch-thumb'] {

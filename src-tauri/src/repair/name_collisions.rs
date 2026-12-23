@@ -295,7 +295,7 @@ fn merges_due(
         by_key.entry(key).or_default().push(id);
     }
     let mut due = Vec::new();
-    for mut ids in by_key.into_values().filter(|ids| ids.len() > 1) {
+    for mut ids in by_key.into_values() {
         ids.sort_unstable();
         let keeper = ids.remove(0);
         for later in ids {

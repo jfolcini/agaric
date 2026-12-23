@@ -343,7 +343,7 @@ impl ChunkAccumulator {
 /// same cohorts follows its commit.
 ///
 /// The cohort vec INCLUDES the seed `block_id` so the fan-out helper
-/// (`dispatch_restore_descendants`) is the canonical path for driving Loro on
+/// (`dispatch_restored`) is the canonical path for driving Loro on
 /// the whole subtree. The engine's `apply_restore_block` is idempotent, so the
 /// duplicate seed-apply is harmless. Empty for every op type other than
 /// `RestoreBlock`.
@@ -357,7 +357,7 @@ impl ChunkAccumulator {
 /// `resolve_block_space` filters `deleted_at IS NULL`: once the SQL UPDATE has
 /// stamped the cohort, a lookup would return `None` for every row. That is the
 /// asymmetry with `restored_cohort`, which is alive again after its UPDATE so
-/// `dispatch_restore_descendants` can resolve the space inline. Boot replay
+/// `dispatch_restored` can resolve the space inline. Boot replay
 /// takes both cohorts from the engine (`engine_cohort`) and the space from the
 /// seed's own `space_id`, when that space's engine holds the seed.
 #[derive(Debug, Default)]
@@ -372,7 +372,7 @@ pub struct ApplyEffects {
     /// the per-space engine's `apply_restore_block` is per-block-id, so without
     /// a symmetric upward fan-out the engine keeps the ancestors tombstoned and
     /// the next `reproject_block_deleted_at` RE-DELETES them in SQL
-    /// (self-perpetuating CRDT divergence). `dispatch_restore_ancestors` fans
+    /// (self-perpetuating CRDT divergence). `dispatch_restored` fans
     /// these onto the engine. Empty unless the op was `RestoreBlock` and an
     /// ancestor chain existed.
     pub restored_ancestors: Vec<String>,
@@ -803,7 +803,7 @@ async fn apply_restore_block_op(
     // is exactly what gets restored.
     //
     // Keep the seed in the cohort: the cohort fanout
-    // (`dispatch_restore_descendants`) is the canonical path
+    // (`dispatch_restored`) is the canonical path
     // that drives Loro for the entire cohort. Including the
     // seed makes the helper self-contained and avoids
     // depending on the `apply_restore_block_via_loro`

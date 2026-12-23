@@ -17,6 +17,7 @@ import {
   expect44,
   ipc,
   navigateToView,
+  scrollerOf,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -180,7 +181,7 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     const items = page.locator('[data-testid="agenda-results-item"]')
     await expect(items.first()).toBeVisible()
     expect((await rect(items.first())).top).toBeLessThan(FIRST_ROW_LIMIT)
-    await expect(page.locator('.agenda-results-scroll')).toHaveCount(0)
+    expect(await scrollerOf(page.locator('.agenda-results-list'))).toBe('main-content')
     await expectOneHiddenHeading(page, 'Agenda')
     expect(await items.count()).toBeLessThan(60)
 
