@@ -23,6 +23,7 @@ import { Trans, useTranslation } from 'react-i18next'
 
 import { DialogBody } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 
@@ -349,40 +350,37 @@ export function SearchHelpDialog({ open, onOpenChange }: SearchHelpDialogProps) 
         <Body>
           {/* Filter syntax section (populated). */}
           <section aria-labelledby="search-help-filter-syntax">
-            <h3 id="search-help-filter-syntax" className="text-base font-semibold leading-tight">
+            <SectionHeading level={3} id="search-help-filter-syntax" size="section">
               {t('search.help.section.filterSyntax')}
-            </h3>
+            </SectionHeading>
             <FilterSyntaxBody />
           </section>
           {/* Toggles. */}
           <section aria-labelledby="search-help-toggles">
-            <h3 id="search-help-toggles" className="text-base font-semibold leading-tight">
+            <SectionHeading level={3} id="search-help-toggles" size="section">
               {t('search.help.section.toggles')}
-            </h3>
+            </SectionHeading>
             <TogglesBody />
           </section>
           {/* Regex syntax. */}
           <section aria-labelledby="search-help-regex-syntax">
-            <h3 id="search-help-regex-syntax" className="text-base font-semibold leading-tight">
+            <SectionHeading level={3} id="search-help-regex-syntax" size="section">
               {t('search.help.section.regexSyntax')}
-            </h3>
+            </SectionHeading>
             <RegexSyntaxBody />
           </section>
           {/* Boolean operators. */}
           <section aria-labelledby="search-help-boolean-operators">
-            <h3
-              id="search-help-boolean-operators"
-              className="text-base font-semibold leading-tight"
-            >
+            <SectionHeading level={3} id="search-help-boolean-operators" size="section">
               {t('search.help.section.booleanOperators')}
-            </h3>
+            </SectionHeading>
             <BooleanOperatorsBody />
           </section>
           {/* Tips. */}
           <section aria-labelledby="search-help-tips">
-            <h3 id="search-help-tips" className="text-base font-semibold leading-tight">
+            <SectionHeading level={3} id="search-help-tips" size="section">
               {t('search.help.section.tips')}
-            </h3>
+            </SectionHeading>
             <TipsBody />
           </section>
         </Body>

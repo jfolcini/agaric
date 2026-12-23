@@ -22,6 +22,7 @@ import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { unwrap } from '@/lib/app-error'
 import { commands, type Integration } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -159,9 +160,9 @@ function GitLabServerForm({ initialHost }: { initialHost: string }): React.React
         void submit()
       }}
     >
-      <h3 id={headingId} className="text-sm font-medium">
+      <SectionHeading level={3} id={headingId} size="sub">
         {t('integrations.gitlab.addServer')}
-      </h3>
+      </SectionHeading>
       <div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">

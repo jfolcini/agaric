@@ -31,6 +31,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow } from '@/components/ui/setting-row'
 import { useBindExposure } from '@/hooks/useBindExposure'
 import { useIpcCommand } from '@/hooks/useIpcCommand'
@@ -339,24 +340,30 @@ export function DeviceManagement(): React.ReactElement {
 
               {/* Paired peers list */}
               <div className="device-peers mb-4">
-                <h2 className="text-sm font-medium mb-2">
-                  {t('device.pairedDevicesTitle')} ({peers.length})
-                </h2>
-
-                {peers.length >= 2 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="device-sync-all-btn mb-2"
-                    onClick={() => void handleSyncAll()}
-                    loading={syncingAll}
-                    disabled={syncingPeerId !== null}
-                    aria-label={t('device.syncAllLabel')}
-                  >
-                    <RefreshCw />
-                    {t('device.syncAllButton')}
-                  </Button>
-                )}
+                <SectionHeading
+                  level={2}
+                  size="sub"
+                  className="mb-2"
+                  count={peers.length}
+                  action={
+                    peers.length >= 2 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="device-sync-all-btn"
+                        onClick={() => void handleSyncAll()}
+                        loading={syncingAll}
+                        disabled={syncingPeerId !== null}
+                        aria-label={t('device.syncAllLabel')}
+                      >
+                        <RefreshCw />
+                        {t('device.syncAllButton')}
+                      </Button>
+                    )
+                  }
+                >
+                  {t('device.pairedDevicesTitle')}
+                </SectionHeading>
 
                 <ListViewState
                   loading={loading}
