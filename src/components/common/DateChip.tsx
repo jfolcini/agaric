@@ -58,6 +58,17 @@ function chipWords(
   return { text, label, name: named ? label : `${text}, ${label}`, daysLate }
 }
 
+/** The chip's name: its words, and the full date. */
+export function dateChipName(
+  kind: DateKind,
+  date: string,
+  today: string,
+  closed: boolean,
+  t: TFunction,
+): string {
+  return chipWords(date, today, closed, KIND[kind].labelKey, t).name
+}
+
 /** A button when it is given an `onClick` (a picker's trigger passes one), text otherwise. */
 export function DateChip({
   kind,
