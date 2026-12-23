@@ -488,6 +488,7 @@ export const properties: Record<string, string> = {
   // Translators: Settings › Properties: lock badge on a built-in (fixed) property, and the label
   // before the space dropdown that picks whose definitions are listed ("Definitions in [space]").
   'propertiesView.builtIn': 'Built-in',
+  'propertiesView.builtInHeading': 'Built-in properties',
   'propertiesView.definitionsIn': 'Definitions in',
 
   // Translators: Settings › Properties, the line under each built-in property's name saying what

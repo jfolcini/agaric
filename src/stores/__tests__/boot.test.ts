@@ -31,6 +31,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -57,7 +58,7 @@ vi.mock('@/stores/space', () => ({
 }))
 
 beforeEach(() => {
-  useBootStore.setState({ state: 'booting', error: null })
+  useBootStore.setState({ state: 'booting', error: null, advice: null })
   mockRefreshAvailableSpaces.mockClear()
   mockOutcome = { kind: 'ok' }
   mockLogSink.mockReset()
@@ -83,6 +84,16 @@ describe('useBootStore', () => {
 
     expect(useBootStore.getState().state).toBe('error')
     expect(useBootStore.getState().error).toBe('backend unreachable')
+    expect(useBootStore.getState().advice).toBeNull()
+  })
+
+  it("keeps a refusal's own words as the advice", async () => {
+    const refusal = 'Do not uninstall Agaric.'
+    mockOutcome = { kind: 'hard-error', error: new Error(`Invalid operation: ${refusal}`) }
+
+    await useBootStore.getState().boot()
+
+    expect(useBootStore.getState()).toMatchObject({ error: refusal, advice: refusal })
   })
 
   it('falls back to the generic boot.spacesLoadFailed copy for an unrecognized error value', async () => {
@@ -94,9 +105,8 @@ describe('useBootStore', () => {
     await useBootStore.getState().boot()
 
     expect(useBootStore.getState().state).toBe('error')
-    expect(useBootStore.getState().error).toBe(
-      'Could not load your spaces. Check your connection and try again.',
-    )
+    expect(useBootStore.getState().error).toBe(t('boot.spacesLoadFailed'))
+    expect(useBootStore.getState().advice).toBe(t('boot.spacesLoadFailed'))
   })
 
   it('retry: a subsequent successful boot() recovers from error to ready', async () => {

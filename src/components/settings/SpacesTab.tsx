@@ -1,7 +1,6 @@
 /**
- * SpacesTab — Settings › Spaces: the space this device opens in on
- * launch, one row per space (rename, delete, accent colour), and the create
- * form.
+ * SpacesTab — Settings › Spaces: one row per space (rename, delete, accent
+ * colour), and the create form.
  *
  * SettingsView mounts a tab only while it is active, so each visit probes
  * every space's emptiness afresh.
@@ -23,30 +22,16 @@ import { SpaceRowEditor } from '@/components/settings/SpacesTab/SpaceRowEditor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
-import { commands, type SpaceRow } from '@/lib/bindings'
+import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { listBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 const LOG_MODULE = 'components/settings/SpacesTab'
-
-/** `SelectItem` needs a non-empty value; this one stands for the stored `null`. */
-const LAST_USED = '__last_used__'
-
-const DEFAULT_SPACE_SELECT_ID = 'default-space-select'
 
 interface CreateSpaceFormProps {
   onCreated: () => Promise<void> | void
@@ -182,40 +167,6 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   )
 }
 
-/** "Open on launch": Last used (the default), or one space. Per device. */
-function DefaultSpaceRow({ spaces }: { spaces: SpaceRow[] }): React.ReactElement {
-  const { t } = useTranslation()
-  const [defaultSpace, setDefaultSpace] = usePreference(PREFERENCES.defaultSpace)
-  return (
-    <SettingRow
-      label={t('settings.spaces.openOnLaunchLabel')}
-      controlId={DEFAULT_SPACE_SELECT_ID}
-      description={t('settings.spaces.openOnLaunchHelp')}
-    >
-      <Select
-        value={defaultSpace ?? LAST_USED}
-        onValueChange={(value) => setDefaultSpace(value === LAST_USED ? null : value)}
-      >
-        <SelectTrigger
-          id={DEFAULT_SPACE_SELECT_ID}
-          className="sm:w-48"
-          aria-describedby={settingDescriptionId(DEFAULT_SPACE_SELECT_ID)}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={LAST_USED}>{t('settings.spaces.lastUsed')}</SelectItem>
-          {spaces.map((space) => (
-            <SelectItem key={space.id} value={space.id}>
-              {space.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </SettingRow>
-  )
-}
-
 export function SpacesTab(): React.ReactElement {
   const { t } = useTranslation()
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
@@ -289,7 +240,6 @@ export function SpacesTab(): React.ReactElement {
     <Card>
       <CardContent className="space-y-6">
         <p className="text-sm text-muted-foreground">{t('settings.spaces.description')}</p>
-        <DefaultSpaceRow spaces={availableSpaces} />
         <div>
           <div data-slot="space-manage-list">
             {availableSpaces.map((space) => (

@@ -144,6 +144,7 @@ test.describe('Settings at a desktop width @settings @editor', () => {
 
   test('a Properties row draws its metadata chips one way', async ({ page }) => {
     await openSettingsTab(page, 'Properties')
+    await page.getByRole('button', { name: 'Built-in properties' }).click()
     const row = page
       .getByTestId('settings-panel-properties')
       .getByRole('listitem')

@@ -12,31 +12,39 @@
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { HelpTab } from '@/components/settings/HelpTab'
+import * as clipboard from '@/lib/clipboard'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { t } from '@/lib/i18n'
 import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
 import { PREFERENCES, readPreference, type UpdateStatusValue } from '@/lib/preferences'
+import { queryClient } from '@/lib/query-client'
 
 // Stub the updater hook surface — the manual button shouldn't actually
 // reach into the Tauri updater plugin from inside a unit test, and the
 // persisted status is fed in directly via `useUpdateStatus` so each card
 // state can be rendered deterministically.
-const { mockCheckForUpdatesNow, mockUseUpdateStatus, mockUseSelfUpdateDisabled } = vi.hoisted(
-  () => ({
-    mockCheckForUpdatesNow: vi.fn(async () => undefined),
-    mockUseUpdateStatus: vi.fn<() => UpdateStatusValue>(),
-    mockUseSelfUpdateDisabled: vi.fn<() => boolean | undefined>(),
-  }),
-)
+const {
+  mockCheckForUpdatesNow,
+  mockUseUpdateStatus,
+  mockUseSelfUpdateDisabled,
+  mockResolveCurrentVersion,
+} = vi.hoisted(() => ({
+  mockResolveCurrentVersion: vi.fn<() => Promise<string | undefined>>(),
+  mockCheckForUpdatesNow: vi.fn(async () => undefined),
+  mockUseUpdateStatus: vi.fn<() => UpdateStatusValue>(),
+  mockUseSelfUpdateDisabled: vi.fn<() => boolean | undefined>(),
+}))
 
 vi.mock('@/hooks/useUpdateCheck', () => ({
   checkForUpdatesNow: mockCheckForUpdatesNow,
   useUpdateStatus: () => mockUseUpdateStatus(),
   useSelfUpdateDisabled: () => mockUseSelfUpdateDisabled(),
+  resolveCurrentVersion: mockResolveCurrentVersion,
 }))
 
 const { mockOpenUrl } = vi.hoisted(() => ({ mockOpenUrl: vi.fn(async () => true) }))
@@ -62,6 +70,10 @@ beforeEach(() => {
   setUserAgent(DESKTOP_UA)
   localStorage.clear()
   mockCheckForUpdatesNow.mockClear()
+  mockResolveCurrentVersion.mockResolvedValue('1.4.2')
+  queryClient.clear()
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   mockOpenUrl.mockClear()
   mockUseUpdateStatus.mockReset()
   mockUseUpdateStatus.mockReturnValue({ status: 'idle' })
@@ -123,6 +135,42 @@ describe('HelpTab', () => {
     expect(isOnboardingDone()).toBe(false)
   })
 
+  it('starts with the version, which its button copies', async () => {
+    const writeText = vi.spyOn(clipboard, 'writeText').mockResolvedValue()
+    const user = userEvent.setup()
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    expect(await screen.findByText(t('help.version', { version: '1.4.2' }))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('help.copyVersion') }))
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('1.4.2')
+    expect(toast.success).toHaveBeenCalledWith(t('help.versionCopied'))
+    expect(toast.error).not.toHaveBeenCalled()
+    writeText.mockRestore()
+  })
+
+  it('says so when the version could not be copied', async () => {
+    const writeText = vi.spyOn(clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+    const user = userEvent.setup()
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: t('help.copyVersion') }))
+
+    expect(toast.error).toHaveBeenCalledWith(t('help.versionCopyFailed'))
+    expect(toast.success).not.toHaveBeenCalled()
+    writeText.mockRestore()
+  })
+
+  it('names no version, and offers none to copy, while it is unknown', async () => {
+    mockResolveCurrentVersion.mockResolvedValue(undefined)
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    await waitFor(() => expect(queryClient.getQueryData(['app-version'])).toBeNull())
+
+    expect(screen.getByText('Agaric')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('help.copyVersion') })).not.toBeInTheDocument()
+  })
+
   it('renders the Updates card with the Check-now button on desktop', () => {
     render(<HelpTab onReportBugClick={vi.fn()} />)
 
@@ -135,7 +183,7 @@ describe('HelpTab', () => {
 
   it('on a copy a package manager installed, says where updates come from and offers no check', async () => {
     mockUseSelfUpdateDisabled.mockReturnValue(true)
-    mockUseUpdateStatus.mockReturnValue({ status: 'error', error: 'plugin not found' })
+    mockUseUpdateStatus.mockReturnValue({ status: 'error' })
     const { container } = render(<HelpTab onReportBugClick={vi.fn()} />)
 
     const updateRow = screen.getByText(t('help.updateTitle')).closest('[data-slot="setting-row"]')
@@ -340,25 +388,27 @@ describe('HelpTab', () => {
       )
     })
 
-    it('renders the captured error message (not swallowed) on a failed check', () => {
-      mockUseUpdateStatus.mockReturnValue({ status: 'error', error: 'network down' })
+    it('says a check failed, and Try again checks again', async () => {
+      const user = userEvent.setup()
+      mockUseUpdateStatus.mockReturnValue({ status: 'error' })
       render(<HelpTab onReportBugClick={vi.fn()} />)
-      expect(screen.getByRole('status')).toHaveTextContent(
-        t('help.updateCheckFailedLabel', { error: 'network down' }),
-      )
+      expect(screen.getByRole('status')).toHaveTextContent(t('help.updateCheckFailedLabel'))
+
+      await user.click(screen.getByRole('button', { name: t('help.updateTryAgain') }))
+
+      expect(mockCheckForUpdatesNow).toHaveBeenCalledTimes(1)
     })
 
     it('disables the button and shows "Checking…" while a check is in flight', () => {
       mockUseUpdateStatus.mockReturnValue({ status: 'checking' })
       render(<HelpTab onReportBugClick={vi.fn()} />)
-      expect(screen.getByRole('button', { name: t('help.updateCheckNowButton') })).toBeDisabled()
+      expect(screen.getByRole('button', { name: t('help.updateCheckingLabel') })).toBeDisabled()
       expect(screen.getByRole('status')).toHaveTextContent(t('help.updateCheckingLabel'))
     })
 
     it('has no a11y violations in the error state', async () => {
       mockUseUpdateStatus.mockReturnValue({
         status: 'error',
-        error: 'network down',
         lastCheckedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
       })
       const { container } = render(<HelpTab onReportBugClick={vi.fn()} />)

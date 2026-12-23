@@ -250,7 +250,7 @@ describe('AppearanceTab — note text size and interface zoom (#5646)', () => {
     expect(screen.getByLabelText(t('settings.zoomLabel'))).toHaveValue('1.25')
   })
 
-  it('hides the zoom on a phone, which follows the system font size', () => {
+  it('hides on a phone the zoom, which follows the system font size, and the tooltip delay', () => {
     const originalUA = navigator.userAgent
     Object.defineProperty(navigator, 'userAgent', {
       configurable: true,
@@ -260,6 +260,7 @@ describe('AppearanceTab — note text size and interface zoom (#5646)', () => {
       render(<AppearanceTab />)
       expect(screen.getByLabelText(t('settings.fontSizeLabel'))).toBeInTheDocument()
       expect(screen.queryByLabelText(t('settings.zoomLabel'))).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(t('settings.tooltipDelayLabel'))).not.toBeInTheDocument()
     } finally {
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => originalUA })
     }
@@ -269,11 +270,17 @@ describe('AppearanceTab — note text size and interface zoom (#5646)', () => {
 describe('AppearanceTab — custom CSS (#6558)', () => {
   const sheet = () => document.getElementById(CUSTOM_CSS_ELEMENT_ID)
 
-  it('describes the switch with the help text, which says selectors are no promise', () => {
+  it('says behind the ⓘ that selectors are no promise', async () => {
+    const user = userEvent.setup()
     render(<AppearanceTab />)
     const toggle = screen.getByRole('switch', { name: t('settings.customCssLabel') })
     expect(toggle).toHaveAccessibleDescription(t('settings.customCssHelp'))
-    expect(t('settings.customCssHelp')).toContain('selectors')
+    await user.click(
+      screen.getByRole('button', {
+        name: t('settings.moreAbout', { setting: t('settings.customCssLabel') }),
+      }),
+    )
+    expect(await screen.findByText(t('settings.customCssInfo'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('settings.customCssDocs') })).toBeInTheDocument()
   })
 

@@ -104,7 +104,9 @@ export const sync: Record<string, string> = {
     'Diese Synchronisierungsadresse bestätigen; der Hinweis erscheint wieder, wenn sich die Adresse ändert',
   'device.internetRelayLabel': 'Lokales Netzwerk, mit Ausweichverbindung über das Internet',
   'device.internetRelayDescription':
-    'Aus, solange du es nicht einschaltest. Wenn deine Geräte einander nicht direkt erreichen können, etwa hinter manchen VPNs, oder ein gekoppeltes Gerät nicht in diesem Netzwerk ist, weicht die Synchronisierung auf einen Verbindungsserver im Internet aus, der von n0 betrieben wird, den Entwicklern der Netzwerkbibliothek iroh. Deine Notizen bleiben verschlüsselt, sodass er sie nicht lesen kann, aber er sieht, welche deiner Geräte miteinander kommunizieren und wie viele Daten übertragen werden. Schalte dies auf beiden Geräten ein; es wird beim nächsten Start von Agaric wirksam.',
+    'Wenn deine Geräte einander nicht erreichen, verbinden sie sich über einen Server im Internet.',
+  'device.internetRelayInfo':
+    'Der Server wird von n0 betrieben, den Entwicklern der Netzwerkbibliothek iroh. Deine Notizen bleiben verschlüsselt, sodass er sie nicht lesen kann, aber er sieht, welche deiner Geräte miteinander kommunizieren und wie viele Daten übertragen werden. Schalte dies auf beiden Geräten ein; es wird beim nächsten Start von Agaric wirksam.',
   'device.internetRelayLoadFailed':
     'Die Einstellung für die Ausweichverbindung über das Internet konnte nicht geladen werden',
   'device.internetRelaySaveFailed':

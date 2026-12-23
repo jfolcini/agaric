@@ -284,6 +284,7 @@ export const properties: Record<string, string> = {
   'propertiesView.copyAction': 'In einen anderen Bereich kopieren…',
   'propertiesView.deleteAction': 'Eigenschaft löschen',
   'propertiesView.builtIn': 'Integriert',
+  'propertiesView.builtInHeading': 'Integrierte Eigenschaften',
   'propertiesView.definitionsIn': 'Definitionen in',
   'propertiesView.builtinDescription.todoState':
     'Der Aufgabenstatus: TODO, DOING, DONE oder CANCELLED. Ein Block mit Status ist eine Aufgabe, die die Agenda auflistet.',

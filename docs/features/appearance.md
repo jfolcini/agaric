@@ -4,7 +4,7 @@ How notes look: the theme, an accent colour, the note typeface, the text size an
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
-*Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* offers Instant, Fast and Default.
+*Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* (desktop) offers Instant, Fast and Default.
 
 ## Accent
 

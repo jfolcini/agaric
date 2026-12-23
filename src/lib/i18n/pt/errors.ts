@@ -61,7 +61,8 @@ export const errors: Record<string, string> = {
   'error.pasteBlocksFailed': 'Não foi possível colar os blocos',
   'error.settingsSaveFailed':
     'Não foi possível salvar suas alterações localmente — o armazenamento local pode estar cheio',
-  'error.internal': 'Algo deu errado (err: {{id}})',
+  'error.internal': 'Algo deu errado.',
+  'error.copyDetails': 'Copiar detalhes',
   'errorCode.invalidGlob': 'Esse padrão de nome de página não é válido.',
   'errorCode.invalidRegex': 'Essa expressão regular não é válida.',
   'errorCode.invalidDateFilter':

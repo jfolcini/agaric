@@ -356,8 +356,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.loadMore': 'Carregar mais',
   'pageBrowser.deleteSuccess': 'Página excluída',
   'pageBrowser.deleteButton': 'Excluir página',
-  'pageBrowser.loadFailed': 'Não foi possível carregar as páginas',
+  'pageBrowser.loadFailed': 'Não foi possível carregar suas páginas',
   'pageBrowser.createFailed': 'Não foi possível criar a página: {{error}}',
+  'pageBrowser.createBusy':
+    'Não foi possível criar a página. O Agaric está ocupado; tente de novo em instantes.',
   'pageBrowser.duplicateName': 'Já existe uma página com esse nome.',
   'pageBrowser.deleteFailed': 'Não foi possível excluir a página: {{error}}',
   'pageBrowser.spaceNotReady': 'Carregando espaços… tente novamente em instantes',

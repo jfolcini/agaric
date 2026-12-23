@@ -179,27 +179,30 @@ export function AppearanceTab(): React.ReactElement {
           {/* Tooltip delay (#2851). A separate axis from animation speed: how
             long to hover before a tooltip opens. Only affects the app-level
             baseline that most tooltips inherit — the deliberate per-surface
-            deviations (sidebar, toolbars, gutter) are unaffected. */}
-          <SettingRow
-            label={t('settings.tooltipDelayLabel')}
-            controlId="tooltip-delay-select"
-            description={t('settings.tooltipDelayHelp')}
-          >
-            <Select value={tooltipDelay} onValueChange={handleTooltipDelayChange}>
-              <SelectTrigger
-                id="tooltip-delay-select"
-                className={SELECT_TRIGGER_WIDTH}
-                aria-describedby={settingDescriptionId('tooltip-delay-select')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="instant">{t('settings.tooltipDelayInstant')}</SelectItem>
-                <SelectItem value="fast">{t('settings.tooltipDelayFast')}</SelectItem>
-                <SelectItem value="default">{t('settings.tooltipDelayDefault')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </SettingRow>
+            deviations (sidebar, toolbars, gutter) are unaffected. A finger does not
+            hover, so a phone has no such row. */}
+          {isMobilePlatform() ? null : (
+            <SettingRow
+              label={t('settings.tooltipDelayLabel')}
+              controlId="tooltip-delay-select"
+              description={t('settings.tooltipDelayHelp')}
+            >
+              <Select value={tooltipDelay} onValueChange={handleTooltipDelayChange}>
+                <SelectTrigger
+                  id="tooltip-delay-select"
+                  className={SELECT_TRIGGER_WIDTH}
+                  aria-describedby={settingDescriptionId('tooltip-delay-select')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="instant">{t('settings.tooltipDelayInstant')}</SelectItem>
+                  <SelectItem value="fast">{t('settings.tooltipDelayFast')}</SelectItem>
+                  <SelectItem value="default">{t('settings.tooltipDelayDefault')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingRow>
+          )}
 
           {/* Custom CSS (#6558): the switch comes first and stays reachable while
             a broken sheet is applied; `agaric://settings/safe-mode` is the way
@@ -209,6 +212,7 @@ export function AppearanceTab(): React.ReactElement {
               label={t('settings.customCssLabel')}
               controlId="custom-css-enabled"
               description={t('settings.customCssHelp')}
+              info={t('settings.customCssInfo')}
             >
               <div className="flex items-center gap-2">
                 <Button

@@ -1,14 +1,15 @@
 /**
  * KeyboardTab — keyboard shortcut customization panel.
- * The system-wide quick-capture chord comes first, then every in-app shortcut
- * grouped by category with inline editing.
+ * The system-wide quick-capture chord comes first, then the search field, then
+ * every in-app shortcut grouped by category with inline editing.
  */
 
-import { Check, Pencil, X } from 'lucide-react'
+import { Check, Pencil, Search, X } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { Badge } from '@/components/ui/badge'
@@ -21,11 +22,13 @@ import { Kbd } from '@/components/ui/kbd'
 import {
   findConflicts,
   getCurrentShortcuts,
+  normalizeBinding,
   resetAllShortcuts,
   resetShortcut,
   type ShortcutBinding,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
+import { shortcutMatches } from '@/lib/keyboard-config/filter'
 // Imported from the submodule (not the barrel) so the validator is
 // the SAME tokenizer the matcher parses with; a separate one would accept
 // formats (`Ctrl+E`/`Cmd + K`) the matcher saves dead.
@@ -41,6 +44,7 @@ export function KeyboardTab(): React.ReactElement {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
   const [confirmResetAll, setConfirmResetAll] = useState(false)
+  const [filter, setFilter] = useState('')
 
   // `getCurrentShortcuts()` reads from `localStorage`, a mutable
   // source outside React's reactive graph; `version` exists purely to force
@@ -56,15 +60,19 @@ export function KeyboardTab(): React.ReactElement {
   const grouped = useMemo(() => {
     const map = new Map<string, (ShortcutBinding & { isCustom: boolean })[]>()
     for (const s of shortcuts) {
+      if (!shortcutMatches(s, filter, t)) continue
       const existing = map.get(s.category) ?? []
       existing.push(s)
       map.set(s.category, existing)
     }
     return map
-  }, [shortcuts])
+  }, [shortcuts, filter, t])
 
-  // Same rationale as `shortcuts` above — computed plainly, not memoized.
-  const conflicts = findConflicts()
+  // Same rationale as `shortcuts` above — computed plainly, not memoized. The
+  // keys being typed count as set, so a taken key says so before it is saved.
+  const conflicts = findConflicts(
+    shortcuts.map((s) => (s.id === editingId ? { ...s, keys: normalizeBinding(editValue) } : s)),
+  )
   const customCount = shortcuts.filter((s) => s.isCustom).length
 
   // Validate the in-progress edit value (only meaningful while editing).
@@ -136,7 +144,26 @@ export function KeyboardTab(): React.ReactElement {
         </CardHeader>
         <CardContent className="space-y-4">
           <QuickCaptureRow />
+          <div className="flex items-center gap-2">
+            <Input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t('keyboard.filterPlaceholder')}
+              aria-label={t('keyboard.filterLabel')}
+            />
+            <Button
+              variant="outline"
+              className="shrink-0"
+              disabled={customCount === 0}
+              onClick={() => setConfirmResetAll(true)}
+            >
+              {t('keyboard.settings.resetAllButton')}
+            </Button>
+          </div>
           <div>
+            {grouped.size === 0 && (
+              <EmptyState compact icon={Search} message={t('keyboard.filterEmpty')} />
+            )}
             {[...grouped.entries()].map(([category, items]) => (
               <div key={category} className="mb-6">
                 <h2 className="text-xs font-medium text-muted-foreground mb-2">{t(category)}</h2>
@@ -186,7 +213,9 @@ export function KeyboardTab(): React.ReactElement {
                                       ? 'kbd-empty-binding-error'
                                       : inlineError
                                         ? `kbd-validation-error-${shortcut.id}`
-                                        : undefined
+                                        : conflictNames
+                                          ? `kbd-conflict-${shortcut.id}`
+                                          : undefined
                                   }
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
@@ -240,8 +269,11 @@ export function KeyboardTab(): React.ReactElement {
                             </span>
                           )}
 
-                          {conflictNames && conflictNames.length > 0 && !isEditing && (
-                            <div className="text-xs text-alert-warning-foreground mt-1">
+                          {conflictNames && conflictNames.length > 0 && (
+                            <div
+                              id={`kbd-conflict-${shortcut.id}`}
+                              className="text-xs text-alert-warning-foreground mt-1"
+                            >
                               {t('keyboard.settings.conflictWarning', {
                                 shortcuts: conflictNames.join(', '),
                               })}
@@ -296,17 +328,6 @@ export function KeyboardTab(): React.ReactElement {
               {t('keyboard.settings.emptyBinding')}
             </FieldError>
           )}
-
-          <div className="pt-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={customCount === 0}
-              onClick={() => setConfirmResetAll(true)}
-            >
-              {t('keyboard.settings.resetAllButton')}
-            </Button>
-          </div>
         </CardContent>
       </Card>
 

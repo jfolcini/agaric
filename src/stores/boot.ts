@@ -77,9 +77,17 @@ function logBootResolved(outcome: 'ready' | 'error'): void {
   )
 }
 
+/**
+ * A vault the backend refuses to open, in words written for the reader: they say
+ * that uninstalling would delete the notes, where the general advice cannot help.
+ */
+const REFUSAL = /^Error: Invalid operation: /
+
 interface BootStore {
   state: BootState
   error: string | null
+  /** What the error screen says in place of its general advice, when the failure has better. */
+  advice: string | null
   /**
    * Hydrate the space store and move to `ready`, or to `error` with a
    * display-ready message on a hard failure. Awaitable, so BootGate's retry
@@ -91,6 +99,7 @@ interface BootStore {
 export const useBootStore = create<BootStore>((set) => ({
   state: 'booting',
   error: null,
+  advice: null,
   boot: async () => {
     // `refreshAvailableSpaces` never rejects; it records a hard failure instead.
     applyStartupView()
@@ -98,10 +107,10 @@ export const useBootStore = create<BootStore>((set) => ({
     await useSpaceStore.getState().refreshAvailableSpaces()
     const outcome = useSpaceStore.getState().lastRefreshOutcome
     if (outcome.kind === 'hard-error') {
-      set({
-        state: 'error',
-        error: formatErrorForDisplay(outcome.error, { fallback: i18n.t('boot.spacesLoadFailed') }),
-      })
+      const spacesUnread = i18n.t('boot.spacesLoadFailed')
+      const error = formatErrorForDisplay(outcome.error, { fallback: spacesUnread })
+      const written = error === spacesUnread || REFUSAL.test(String(outcome.error))
+      set({ state: 'error', error, advice: written ? error : null })
       logBootResolved('error')
       return
     }

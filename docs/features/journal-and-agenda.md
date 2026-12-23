@@ -17,7 +17,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 
-Two switches in Settings › General shape Stream. *Stream: hide empty days* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
+Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
 The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.

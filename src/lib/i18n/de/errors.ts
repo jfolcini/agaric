@@ -61,7 +61,8 @@ export const errors: Record<string, string> = {
   'error.pasteBlocksFailed': 'Blöcke konnten nicht eingefügt werden',
   'error.settingsSaveFailed':
     'Deine Änderungen konnten nicht lokal gespeichert werden — der lokale Speicher ist möglicherweise voll',
-  'error.internal': 'Etwas ist schiefgelaufen (err: {{id}})',
+  'error.internal': 'Etwas ist schiefgelaufen.',
+  'error.copyDetails': 'Details kopieren',
   'errorCode.invalidGlob': 'Dieses Seitennamen-Muster ist ungültig.',
   'errorCode.invalidRegex': 'Dieser reguläre Ausdruck ist ungültig.',
   'errorCode.invalidDateFilter':

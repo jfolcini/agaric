@@ -183,6 +183,7 @@ Logseq, Evernote, Joplin and Org formats are import-only.
 The folder must be empty or one this device's mirror created (hidden files such as `.git` do not count); a folder another device mirrors to, a non-empty folder Agaric did not create, and the app's data folder are refused, with the reason shown.
 
 **What it writes.**
+The mirror's switches show once it has a folder.
 Every page of every mirrored space is a `.md` file, one folder per space with namespaces as subfolders, kept up to date as pages change.
 A file holds the page's front matter, then its blocks as *Edit as Markdown* writes them, with block ids only where something refers to the block.
 A file keeps its own formatting (`*` bullets, indents, key order) until a block is edited in Agaric, which rewrites only that block's lines.
@@ -236,7 +237,7 @@ The Data tab's *Daily snapshot* row says when the last one was taken; on desktop
 The notes it replaced are kept beside the database as `notes.db.pre-restore-<time>`, and files attached since the snapshot in `notes.db.pre-restore-<time>.attachments/`; both are deleted 30 days after the restore.
 The device keeps its pairings and starts a new sync identity, so at the next sync paired devices send back every edit this device had sent them since the snapshot; an edit that reached no other device is only in what was kept.
 A snapshot that is gone or will not open is not restored: Agaric starts as it was, and a message that stays until dismissed says what stopped the restore and which snapshot file it was; `logs/agaric.log` in the data folder has it too.
-A restore interrupted after the notes were moved aside ends in the *Agaric failed to start* dialog (on Android, the *Failed to start* screen), and the next start finishes it.
+A restore interrupted after the notes were moved aside ends in the *Agaric failed to start* dialog (on Android, the *Agaric couldn't open your notes.* screen), and the next start finishes it.
 
 After a restore the Markdown mirror pauses and *Read changes back* is turned off.
 Sync with your paired devices first, then choose the folder again to resume; files that differ from their pages are listed, not read in.

@@ -835,7 +835,7 @@ describe('TagList', () => {
 
       render(<TagList />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load tags')
+      expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.loadFailed'))
       expect(mockedToastError).not.toHaveBeenCalled()
     })
 

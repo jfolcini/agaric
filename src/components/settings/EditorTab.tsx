@@ -28,6 +28,7 @@ import { useExternalImageAllowlist, useExternalImagePolicy } from '@/hooks/useEx
 import { EMOJI_PICKER_ENABLED_KEY, TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { type ExternalImagePolicy, isExternalImagePolicy } from '@/lib/external-image-policy'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
+import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 
 export function EditorTab(): React.ReactElement {
@@ -100,19 +101,23 @@ export function EditorTab(): React.ReactElement {
 
         {/* #912 — accessibility opt-out: turn off Tab-indent to restore Tab as
             the focus-navigation key. Block indent stays on Ctrl/Cmd+Shift+Arrow. */}
-        <ToggleRow
-          id="tab-indent-toggle"
-          label={t('settings.editor.tabIndentLabel')}
-          description={t('settings.editor.tabIndentHelp')}
-          checked={tabIndents}
-          onCheckedChange={setTabIndents}
-          data-testid="tab-indent-toggle"
-        />
+        {!isMobilePlatform() && (
+          <ToggleRow
+            id="tab-indent-toggle"
+            label={t('settings.editor.tabIndentLabel')}
+            description={t('settings.editor.tabIndentHelp')}
+            info={t('settings.editor.tabIndentInfo')}
+            checked={tabIndents}
+            onCheckedChange={setTabIndents}
+            data-testid="tab-indent-toggle"
+          />
+        )}
 
         <ToggleRow
           id="reveal-markdown-toggle"
           label={t('settings.editor.revealMarkdownLabel')}
           description={t('settings.editor.revealMarkdownHelp')}
+          info={t('settings.editor.revealMarkdownInfo')}
           checked={revealMarkdown}
           onCheckedChange={setRevealMarkdown}
           data-testid="reveal-markdown-toggle"
@@ -127,6 +132,7 @@ export function EditorTab(): React.ReactElement {
           label={t('settings.editor.externalImageLabel')}
           controlId="external-image-policy-select"
           description={t('settings.editor.externalImageHelp')}
+          info={t('settings.editor.externalImageInfo')}
         >
           <Select value={policy} onValueChange={handlePolicyChange}>
             <SelectTrigger
@@ -175,14 +181,17 @@ export function EditorTab(): React.ReactElement {
 
         {/* #3684 — the hover/focus link-preview fetch is the only outbound
             request to a host chosen by note content rather than by the user. */}
-        <ToggleRow
-          id="link-preview-fetch-toggle"
-          label={t('settings.editor.linkPreviewLabel')}
-          description={t('settings.editor.linkPreviewHelp')}
-          checked={linkPreviewFetch}
-          onCheckedChange={setLinkPreviewFetch}
-          data-testid="link-preview-fetch-toggle"
-        />
+        {!isMobilePlatform() && (
+          <ToggleRow
+            id="link-preview-fetch-toggle"
+            label={t('settings.editor.linkPreviewLabel')}
+            description={t('settings.editor.linkPreviewHelp')}
+            info={t('settings.editor.linkPreviewInfo')}
+            checked={linkPreviewFetch}
+            onCheckedChange={setLinkPreviewFetch}
+            data-testid="link-preview-fetch-toggle"
+          />
+        )}
       </CardContent>
     </Card>
   )

@@ -48,6 +48,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     tab: 'general',
+    labelKey: 'settings.spaces.openOnLaunchLabel',
+    keywordsKey: 'settings.search.startup',
+  },
+  {
+    tab: 'general',
     labelKey: 'settings.weekStartLabel',
     keywordsKey: 'settings.search.weekStart',
   },
@@ -55,7 +60,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { tab: 'general', labelKey: 'settings.streamHideEmptyDaysLabel' },
   { tab: 'general', labelKey: 'settings.streamDayHeadersLabel' },
   { tab: 'general', labelKey: 'settings.journalTemplateLabel' },
-  { tab: 'general', labelKey: 'settings.templatesLabel' },
   {
     tab: 'general',
     labelKey: 'settings.autostart.label',
@@ -92,6 +96,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     tab: 'appearance',
     labelKey: 'settings.tooltipDelayLabel',
     keywordsKey: 'settings.search.tooltipDelay',
+    desktopOnly: true,
   },
   {
     tab: 'appearance',
@@ -112,6 +117,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     tab: 'editor',
     labelKey: 'settings.editor.tabIndentLabel',
+    desktopOnly: true,
   },
   {
     tab: 'editor',
@@ -126,6 +132,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     tab: 'editor',
     labelKey: 'settings.editor.linkPreviewLabel',
+    desktopOnly: true,
   },
 
   { tab: 'keyboard', labelKey: 'settings.tabKeyboard', keywordsKey: 'settings.search.keyboard' },
@@ -153,11 +160,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
 
   { tab: 'spaces', labelKey: 'settings.tabSpaces', keywordsKey: 'settings.search.spaces' },
-  {
-    tab: 'spaces',
-    labelKey: 'settings.spaces.openOnLaunchLabel',
-    keywordsKey: 'settings.search.startup',
-  },
 
   {
     tab: 'properties',
@@ -202,7 +204,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     tab: 'data',
     labelKey: 'data.mirrorFolderLabel',
-    keywordsKey: 'settings.search.mirror',
+    // Its switches show only while there is a folder, so they are found through this row.
+    keywordsKey: 'settings.search.mirrorFolder',
     desktopOnly: true,
   },
   {
@@ -211,26 +214,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     keywordsKey: 'settings.search.mirror',
     desktopOnly: true,
   },
-  {
-    tab: 'data',
-    labelKey: 'data.mirrorReadBackLabel',
-    keywordsKey: 'settings.search.mirror',
-    desktopOnly: true,
-  },
-  {
-    tab: 'data',
-    labelKey: 'data.mirrorAskMassChangeLabel',
-    keywordsKey: 'settings.search.mirror',
-    desktopOnly: true,
-  },
-  {
-    tab: 'data',
-    labelKey: 'data.mirrorCopyFilesLabel',
-    keywordsKey: 'settings.search.mirror',
-    desktopOnly: true,
-  },
   { tab: 'data', labelKey: 'data.snapshotLabel', keywordsKey: 'settings.search.snapshot' },
-  { tab: 'data', labelKey: 'settings.history.label', keywordsKey: 'settings.search.history' },
 
   { tab: 'help', labelKey: 'settings.tabHelp' },
   { tab: 'help', labelKey: 'help.reportBugTitle', keywordsKey: 'settings.search.reportBug' },

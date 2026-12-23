@@ -6,7 +6,9 @@
 
 export const common: Record<string, string> = {
   'boot.starting': 'Agaric wird gestartet…',
-  'boot.failedToStart': 'Start fehlgeschlagen',
+  'boot.failedToStart': 'Agaric konnte deine Notizen nicht öffnen',
+  'boot.failedToStartHint':
+    'Vielleicht ist mit ihnen alles in Ordnung. Versuche es erneut oder kehre zu einem täglichen Schnappschuss zurück.',
   'boot.preparingNotes':
     'Deine Notizen werden vorbereitet… Nach einem Update kann das ein paar Minuten dauern. Lass Agaric geöffnet.',
   'boot.recoveredDrafts_one': '{{count}} ungespeicherter Entwurf wiederhergestellt',
@@ -16,7 +18,7 @@ export const common: Record<string, string> = {
   'boot.copyDiagnosticsLabel': 'Diagnosedaten kopieren',
   'boot.copiedLabel': 'Kopiert!',
   'boot.recoveryDegradedBody':
-    'Ein Wiederherstellungsschritt beim Start wurde nicht abgeschlossen, daher werden neuere Änderungen möglicherweise noch nicht angezeigt. Deine Daten sind sicher — ein Neustart von Agaric behebt das meist. Nimm keine größeren Änderungen vor, bis das Problem behoben ist.',
+    'Deine Notizen sind sicher, aber die letzten Änderungen fehlen vielleicht, bis du neu startest.',
   'boot.syncQuarantinedBody_one':
     '{{count}} Änderung von einem anderen Gerät konnte nicht übernommen werden. Sie wurde aufbewahrt und ist nicht verloren.',
   'boot.syncQuarantinedBody_other':
@@ -24,7 +26,7 @@ export const common: Record<string, string> = {
   'boot.restoreGivenUp':
     'Der Schnappschuss wurde nicht wiederhergestellt, und deine Notizen sind wie zuvor. Was es verhindert hat: {{reason}}. Der Schnappschuss: {{snapshot}}',
   'boot.spacesLoadFailed':
-    'Deine Bereiche konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.',
+    'Agaric konnte deine Bereiche nicht lesen. Schließe die App und öffne sie erneut.',
   'sidebar.pages': 'Seiten',
   'sidebar.journal': 'Journal',
   'sidebar.newPage': 'Neue Seite',
@@ -429,6 +431,7 @@ export const common: Record<string, string> = {
   'data.exporting': 'Wird exportiert...',
   'data.exportSuccess': 'Export abgeschlossen',
   'data.exportFailed': 'Export fehlgeschlagen',
+  'data.exportNoSpace': 'Export nicht möglich: Auf diesem Gerät ist kein Speicherplatz mehr frei.',
   'data.exportPartial': 'Export abgeschlossen, einige Elemente wurden übersprungen: {{detail}}',
   'data.exportSkippedPages_one': '{{count}} Seite übersprungen',
   'data.exportSkippedPages_other': '{{count}} Seiten übersprungen',
@@ -440,11 +443,10 @@ export const common: Record<string, string> = {
   'data.exportingAllSpaces': 'Alle Bereiche werden exportiert...',
   'data.exportAllSpacesSuccess_one': '{{count}} Bereich exportiert',
   'data.exportAllSpacesSuccess_other': '{{count}} Bereiche exportiert',
-  'data.exportAllSpacesFailed': 'Export fehlgeschlagen',
   'data.savedToDownloads': '{{fileName}} in Downloads gespeichert',
   'data.snapshotLabel': 'Täglicher Schnappschuss',
   'data.snapshotDesc':
-    'Einmal am Tag speichert Agaric eine Kopie seiner Datenbank direkt daneben und behält die neuesten. Wiederherstellen setzt eine davon anstelle deiner Notizen ein.',
+    'Agaric speichert jeden Tag eine Kopie deiner Notizen; beim Wiederherstellen tritt sie an deren Stelle.',
   'data.snapshotLast': 'Letzter Schnappschuss: {{time}}',
   'data.snapshotNone':
     'Noch kein Schnappschuss. Der erste wird kurz nach dem Start von Agaric erstellt.',
@@ -462,16 +464,18 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'Der Schnappschuss wurde nicht wiederhergestellt: {{reason}}',
   'data.mirrorTitle': 'Markdown-Spiegel',
   'data.mirrorDesc':
-    'Agaric schreibt jede Seite als .md-Datei in einen Ordner deiner Wahl und hält ihn aktuell. Eine Datei, die du anderswo bearbeitest, wird in ihre Seite zurückgelesen; im Verlauf der Seite lässt sich das zurücknehmen. Wird eine Datei gelöscht, wandert ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht.',
+    'Hält jede Seite als .md-Datei in einem Ordner deiner Wahl und kann deine Änderungen daran zurücklesen.',
   'data.mirrorFolderLabel': 'Spiegelordner',
   'data.mirrorUnsupported':
-    'Auf diesem Gerät noch nicht verfügbar: Der Spiegel läuft nur in der Desktop-App. Schalte ihn auf deinem Computer ein; hier geschriebene Notizen gelangen per Synchronisierung in seinen Ordner.',
+    'Nur die Desktop-App hält diesen Ordner; hier geschriebene Notizen gelangen per Synchronisierung hinein.',
   'data.mirrorOff': 'Aus. Kein Ordner gewählt.',
   'data.mirrorChooseButton': 'Ordner wählen…',
   'data.mirrorTurnOffButton': 'Ausschalten',
   'data.mirrorAdoptLabel': 'Einen Notizordner öffnen',
   'data.mirrorAdoptDesc':
-    'Behalte einen Obsidian-Vault oder einen Ordner mit Markdown-Dateien, wo er ist: Seine Notizen werden in einen neuen Bereich importiert, und der Ordner wird zum Spiegelordner dieses Bereichs, ohne dass eine Datei umgeschrieben oder verschoben wird. Ein Logseq-Graph wird stattdessen importiert, wie Evernote- und Org-Dateien.',
+    'Importiert einen Obsidian-Vault oder einen Ordner mit Markdown-Dateien in einen neuen Bereich und lässt den Ordner, wo er ist.',
+  'data.mirrorAdoptInfo':
+    'Der Ordner wird zum Spiegelordner des neuen Bereichs, und keine Datei wird umgeschrieben oder verschoben. Ein Logseq-Graph wird stattdessen importiert, wie Evernote- und Org-Dateien.',
   'data.mirrorAdoptButton': 'Einen Notizordner öffnen…',
   'data.mirrorAdoptImporting': 'Importiere {{current}} von {{total}}…',
   'data.mirrorAdoptCancel': 'Abbrechen',
@@ -519,19 +523,23 @@ export const common: Record<string, string> = {
   'data.mirrorReadBackCreatedCount_other': '{{count}} neue Seiten',
   'data.mirrorReadBackLabel': 'Änderungen zurücklesen',
   'data.mirrorReadBackDesc':
-    'Bearbeitungen, neue Dateien, Umbenennungen und Verschiebungen, die außerhalb von Agaric an den Dateien vorgenommen werden, werden in Agaric zurückgelesen, und eine gelöschte Datei schickt ihre Seite in den Papierkorb. Ist die Option aus, schreibt Agaric die Dateien weiterhin und überschreibt nie eine Datei, die anderswo geändert wurde.',
+    'Was du im Ordner änderst, hinzufügst, umbenennst oder löschst, ändert sich auch in Agaric.',
+  'data.mirrorReadBackInfo':
+    'Im Verlauf einer Seite lässt sich eine eingelesene Änderung zurücknehmen. Eine gelöschte Datei schickt ihre Seite in den Papierkorb, der sie nach 90 Tagen endgültig löscht. Ist dies aus, schreibt Agaric die Dateien weiterhin und überschreibt nie eine Datei, die anderswo geändert wurde.',
   'data.mirrorReadBackFailed': 'Die Einstellung zum Zurücklesen wurde nicht geändert: {{reason}}',
   'data.mirrorSpacesHeading': 'Gespiegelte Bereiche',
   'data.mirrorSpaceFailed':
     'Die Auswahl der gespiegelten Bereiche wurde nicht geändert: {{reason}}',
   'data.mirrorCopyFilesLabel': 'Anhänge in den Ordner kopieren',
   'data.mirrorCopyFilesDesc':
-    'Bilder und Dateien, die deine Seiten verlinken, werden in einen assets-Ordner daneben kopiert, und die Seiten verlinken die Kopien. Eine Kopie, die du dort änderst, bleibt erhalten und wird unten aufgeführt.',
+    'Kopiert die Bilder und Dateien, die deine Seiten verlinken, in einen assets-Ordner daneben.',
   'data.mirrorCopyFilesFailed':
     'Die Einstellung zum Kopieren von Anhängen wurde nicht geändert: {{reason}}',
   'data.mirrorAskMassChangeLabel': 'Vor dem Einlesen vieler Änderungen fragen',
   'data.mirrorAskMassChangeDesc':
-    'Wenn sich viele Dateien eines Bereichs auf einmal ändern oder verschwinden, etwa weil ein Ordner gelöscht wurde, wird nichts zurückgelesen, bis du sie aufgelistet gesehen und das Einlesen gewählt hast. Schalte es aus, wenn du oft absichtlich viele Dateien änderst, zum Beispiel beim Umbenennen einer Notiz, auf die viele andere verlinken.',
+    'Wenn sich viele Dateien auf einmal ändern oder verschwinden, fragt Agaric vor dem Einlesen.',
+  'data.mirrorAskMassChangeInfo':
+    'Das schützt deine Notizen, wenn ein Ordner versehentlich gelöscht wird. Schalte es aus, wenn du oft absichtlich viele Dateien änderst, zum Beispiel beim Umbenennen einer Notiz, auf die viele andere verlinken.',
   'data.mirrorAskMassChangeFailed':
     'Die Einstellung zum Fragen vor dem Einlesen vieler Änderungen wurde nicht geändert: {{reason}}',
   'data.mirrorReadMassChangeDesc':
@@ -556,7 +564,7 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'Keine Bereiche zum Exportieren',
   'integrity.title': 'Integritätsprüfung',
   'integrity.description':
-    'Erstellt Seitenzählungen, Links, Tags und die Agenda aus deinen Notizen neu und meldet jede abweichende Zeile. Deine Notizen werden dabei nur gelesen; bei einem großen Bestand kann das eine Weile dauern.',
+    'Prüft, ob Zählungen, Links, Tags und die Agenda zu deinen Notizen passen, ohne sie zu ändern.',
   'integrity.runButton': 'Prüfung starten',
   'integrity.resultLabel': 'Ergebnis der Integritätsprüfung',
   'integrity.runFailed': 'Integritätsprüfung fehlgeschlagen',
@@ -667,7 +675,7 @@ export const common: Record<string, string> = {
   'integrity.rebuildFailed': 'Die Caches konnten nicht neu erstellt werden',
   'help.reportBugTitle': 'Fehler melden',
   'help.reportBugDescription':
-    'Ein Problem gefunden? Schick uns, was passiert ist, und — wenn du möchtest — die aktuellen Protokolle deines Geräts.',
+    'Schick uns, was passiert ist, und wenn du möchtest die aktuellen Protokolle dieses Geräts.',
   'help.reportBugButton': 'Fehler melden',
   'help.updateTitle': 'Aktualisierungen',
   'help.updateDescription':
@@ -679,7 +687,12 @@ export const common: Record<string, string> = {
   'help.updateUpToDateLabel': 'Auf dem neuesten Stand (v{{version}})',
   'help.updateUpToDateLabelNoVersion': 'Auf dem neuesten Stand',
   'help.updateAvailableStatus': 'Update verfügbar: v{{version}}',
-  'help.updateCheckFailedLabel': 'Letzte Prüfung fehlgeschlagen: {{error}}',
+  'help.updateCheckFailedLabel': 'Die Suche nach Updates hat nicht geklappt. Bist du online?',
+  'help.updateTryAgain': 'Erneut versuchen',
+  'help.version': 'Version {{version}}',
+  'help.copyVersion': 'Version kopieren',
+  'help.versionCopied': 'Version kopiert',
+  'help.versionCopyFailed': 'Die Version konnte nicht kopiert werden',
   'help.updateAvailableToast': 'Agaric {{version}} ist verfügbar',
   'help.updateInstallActionLabel': 'Installieren & neu starten',
   'help.updateLaterActionLabel': 'Später',
@@ -687,7 +700,7 @@ export const common: Record<string, string> = {
   'help.updateInstallFailedToast': 'Installation des Updates fehlgeschlagen',
   'help.updateInstallFailedReason': 'Installation des Updates fehlgeschlagen: {{reason}}',
   'help.updateMobileHint':
-    'Agaric aktualisiert sich unter Android nicht selbst. Einmal am Tag sucht es nach einer neueren Version und gibt dir Bescheid; installiere die neueste APK von der GitHub-Releases-Seite von Agaric.',
+    'Einmal am Tag sucht Agaric nach einer neueren Version; installiere sie von der GitHub-Releases-Seite.',
   'help.updateOpenReleasesButton': 'Releases-Seite öffnen',
   'help.updatePackageManagedHint':
     'Updates erhältst du über den App-Store oder Paketmanager, mit dem du Agaric installiert hast.',

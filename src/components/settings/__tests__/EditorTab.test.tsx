@@ -10,9 +10,16 @@ import { EXTERNAL_IMAGE_ALLOWLIST_KEY } from '@/lib/external-image-policy'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
+const { mockIsMobile } = vi.hoisted(() => ({ mockIsMobile: vi.fn(() => false) }))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMobilePlatform: mockIsMobile,
+}))
+
 describe('EditorTab', () => {
   afterEach(() => {
     vi.clearAllMocks()
+    mockIsMobile.mockReturnValue(false)
     localStorage.clear()
   })
 
@@ -34,6 +41,22 @@ describe('EditorTab', () => {
     localStorage.setItem(EMOJI_PICKER_ENABLED_KEY, 'false')
     render(<EditorTab />)
     expect(screen.getByTestId('emoji-picker-toggle')).not.toBeChecked()
+  })
+
+  it('leaves out Tab and the preview on hover on a phone, which has neither', () => {
+    const rows = () =>
+      [t('settings.editor.tabIndentLabel'), t('settings.editor.linkPreviewLabel')].filter(
+        (name) => screen.queryByRole('switch', { name }) !== null,
+      )
+    const { unmount } = render(<EditorTab />)
+    expect(rows()).toHaveLength(2)
+    unmount()
+    mockIsMobile.mockReturnValue(true)
+
+    render(<EditorTab />)
+
+    expect(rows()).toEqual([])
+    expect(screen.getByTestId('emoji-picker-toggle')).toBeInTheDocument()
   })
 
   it('link-preview hover-fetch toggle defaults to on', () => {

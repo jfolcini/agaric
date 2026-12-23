@@ -1,5 +1,5 @@
 /**
- * HelpTab — Report a bug, Debug mode, the welcome tour, and Updates.
+ * HelpTab — the app and its version, Report a bug, Debug mode, the welcome tour, and Updates.
  *
  * Debug mode sits under Report a bug because its own copy says to turn it on
  * when reporting a problem.
@@ -14,7 +14,7 @@
  *
  * The Updates row reads the persisted last-check outcome reactively via
  * `useUpdateStatus()` (owned by `useUpdateCheck`) so it always shows state —
- * "Up to date", "Update available", "Last check failed", or "Checking…" —
+ * "Up to date", "Update available", "Couldn't check for updates", or "Checking…" —
  * plus a relative "last checked" time, and calls `checkForUpdatesNow()` when
  * the user clicks the manual button (which also re-surfaces the install toast
  * when an update exists). Mobile builds replace the button with one that opens
@@ -31,6 +31,7 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AboutHeader } from '@/components/settings/AboutHeader'
 import { DebugModeRow } from '@/components/settings/DebugModeRow'
 import { ShowWelcomeTourRow } from '@/components/settings/ShowWelcomeTourRow'
 import { Button } from '@/components/ui/button'
@@ -64,9 +65,7 @@ function updateStatusLabel(status: UpdateStatusValue, checking: boolean, t: TFun
       return t('help.updateAvailableStatus', { version: status.availableVersion ?? '' })
     }
     case 'error': {
-      return t('help.updateCheckFailedLabel', {
-        error: status.error ?? t('help.updateInstallFailedToast'),
-      })
+      return t('help.updateCheckFailedLabel')
     }
     case 'idle': {
       // Nothing has been checked yet this install.
@@ -112,6 +111,7 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
     <div className="space-y-6">
       <Card>
         <CardContent className="space-y-6">
+          <AboutHeader />
           <SettingRow label={t('help.reportBugTitle')} description={t('help.reportBugDescription')}>
             <Button
               variant="outline"
@@ -137,9 +137,10 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
                     size="sm"
                     onClick={() => void handleCheckNow()}
                     disabled={busy}
-                    aria-label={t('help.updateCheckNowButton')}
                   >
-                    {busy ? t('help.updateCheckingLabel') : t('help.updateCheckNowButton')}
+                    {busy
+                      ? t('help.updateCheckingLabel')
+                      : t(isError ? 'help.updateTryAgain' : 'help.updateCheckNowButton')}
                   </Button>
                 ))}
             </SettingRow>

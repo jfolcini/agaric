@@ -1747,7 +1747,7 @@ describe('App', () => {
       await waitFor(() => {
         expect(screen.getByText(t('boot.failedToStart'))).toBeInTheDocument()
       })
-      expect(screen.getByText('Database corrupted')).toBeInTheDocument()
+      expect(screen.getByText(t('boot.failedToStartHint'))).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('action.retry') })).toBeInTheDocument()
     })
 

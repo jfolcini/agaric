@@ -150,7 +150,7 @@ export const references: Record<string, string> = {
   'graph.filter.priorityValue.2': 'Media (2)',
   'graph.filter.priorityValue.3': 'Baja (3)',
   'search.parentPage': 'en: {{title}}',
-  'tags.loadFailed': 'No se han podido cargar las etiquetas',
+  'tags.loadFailed': 'No se han podido cargar tus etiquetas',
   'tags.nameTooLong': 'El nombre de la etiqueta debe tener menos de 100 caracteres',
   'tags.duplicateName': 'Ya existe una etiqueta con ese nombre.',
   'tags.nameHasWhitespace':

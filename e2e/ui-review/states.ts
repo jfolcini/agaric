@@ -58,7 +58,7 @@ export async function states({ page, layout, shot }: Scene): Promise<void> {
     })
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 })
     await navigateToView(page, 'Tags')
-    await expect(page.getByText('Failed to load tags').first()).toBeVisible()
+    await expect(page.getByText("Couldn't load your tags").first()).toBeVisible()
   })
 }
 
@@ -222,7 +222,9 @@ export async function boot({ page, shot }: Scene): Promise<void> {
   await shot('boot-error', async () => {
     await page.addInitScript(breakSpaces, 'fail' as const)
     await page.goto('/')
-    await expect(page.getByRole('alert').filter({ hasText: 'Failed to start' })).toBeVisible()
+    await expect(
+      page.getByRole('alert').filter({ hasText: "Agaric couldn't open your notes" }),
+    ).toBeVisible()
   })
 }
 

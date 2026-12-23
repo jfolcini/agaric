@@ -6,7 +6,9 @@
 
 export const common: Record<string, string> = {
   'boot.starting': 'Iniciando o Agaric…',
-  'boot.failedToStart': 'Não foi possível iniciar',
+  'boot.failedToStart': 'O Agaric não conseguiu abrir suas notas',
+  'boot.failedToStartHint':
+    'Elas podem estar intactas. Tente de novo ou volte para um instantâneo diário.',
   'boot.preparingNotes':
     'Preparando as suas notas… Depois de uma atualização, isso pode levar alguns minutos. Mantenha o Agaric aberto.',
   'boot.recoveredDrafts_one': '{{count}} rascunho não salvo recuperado',
@@ -16,15 +18,14 @@ export const common: Record<string, string> = {
   'boot.copyDiagnosticsLabel': 'Copiar diagnóstico',
   'boot.copiedLabel': 'Copiado!',
   'boot.recoveryDegradedBody':
-    'Uma etapa de recuperação na inicialização não foi concluída, então edições recentes podem ainda não aparecer. Seus dados estão seguros — reiniciar o Agaric geralmente resolve isso. Evite fazer edições grandes até que isso seja resolvido.',
+    'Suas notas estão seguras, mas edições recentes podem faltar até você reiniciar.',
   'boot.syncQuarantinedBody_one':
     '{{count}} alteração de outro dispositivo não pôde ser aplicada. Ela foi mantida, não perdida.',
   'boot.syncQuarantinedBody_other':
     '{{count}} alterações de outro dispositivo não puderam ser aplicadas. Elas foram mantidas, não perdidas.',
   'boot.restoreGivenUp':
     'O instantâneo não foi restaurado, e as suas notas estão como estavam. O que impediu: {{reason}}. O instantâneo: {{snapshot}}',
-  'boot.spacesLoadFailed':
-    'Não foi possível carregar seus espaços. Verifique sua conexão e tente novamente.',
+  'boot.spacesLoadFailed': 'O Agaric não conseguiu ler seus espaços. Feche-o e abra-o de novo.',
   'sidebar.pages': 'Páginas',
   'sidebar.journal': 'Diário',
   'sidebar.newPage': 'Nova página',
@@ -427,6 +428,7 @@ export const common: Record<string, string> = {
   'data.exporting': 'Exportando...',
   'data.exportSuccess': 'Exportação concluída',
   'data.exportFailed': 'Não foi possível exportar',
+  'data.exportNoSpace': 'Não foi possível exportar: não há mais espaço neste dispositivo.',
   'data.exportPartial': 'Exportação concluída com alguns itens ignorados: {{detail}}',
   'data.exportSkippedPages_one': '{{count}} página ignorada',
   'data.exportSkippedPages_other': '{{count}} páginas ignoradas',
@@ -437,11 +439,10 @@ export const common: Record<string, string> = {
   'data.exportingAllSpaces': 'Exportando todos os espaços...',
   'data.exportAllSpacesSuccess_one': '{{count}} espaço exportado',
   'data.exportAllSpacesSuccess_other': '{{count}} espaços exportados',
-  'data.exportAllSpacesFailed': 'Não foi possível exportar',
   'data.savedToDownloads': '{{fileName}} salvo em Downloads',
   'data.snapshotLabel': 'Instantâneo diário',
   'data.snapshotDesc':
-    'Uma vez por dia, o Agaric salva uma cópia do banco de dados ao lado dele e mantém as mais recentes. Restaurar coloca uma no lugar das suas notas.',
+    'O Agaric salva uma cópia das suas notas todo dia; restaurar uma a coloca no lugar delas.',
   'data.snapshotLast': 'Último instantâneo: {{time}}',
   'data.snapshotNone':
     'Nenhum instantâneo ainda. O primeiro é feito pouco depois de o Agaric iniciar.',
@@ -458,16 +459,18 @@ export const common: Record<string, string> = {
   'data.snapshotRestoreFailed': 'O instantâneo não foi restaurado: {{reason}}',
   'data.mirrorTitle': 'Espelho Markdown',
   'data.mirrorDesc':
-    'O Agaric grava cada página como um arquivo .md em uma pasta que você escolhe e a mantém atualizada. Um arquivo que você edita em outro lugar é lido de volta para a página dele, e o histórico da página permite reverter a mudança. Excluir um arquivo manda a página dele para a Lixeira, que a exclui de vez após 90 dias.',
+    'Mantém cada página como um arquivo .md em uma pasta que você escolhe e pode ler de volta o que você mudar.',
   'data.mirrorFolderLabel': 'Pasta do espelho',
   'data.mirrorUnsupported':
-    'Ainda não disponível neste dispositivo: o espelho só funciona no aplicativo para desktop. Ative-o no seu computador; as notas escritas aqui chegam à pasta dele pela sincronização.',
+    'Só o aplicativo para desktop mantém esta pasta; as notas escritas aqui chegam a ela pela sincronização.',
   'data.mirrorOff': 'Desativado. Nenhuma pasta escolhida.',
   'data.mirrorChooseButton': 'Escolher pasta…',
   'data.mirrorTurnOffButton': 'Desativar',
   'data.mirrorAdoptLabel': 'Abrir uma pasta de notas',
   'data.mirrorAdoptDesc':
-    'Mantenha um cofre do Obsidian ou uma pasta de arquivos Markdown onde está: as notas são importadas para um novo espaço e a pasta passa a ser a pasta espelho desse espaço, sem reescrever nem mover nenhum arquivo. Um grafo do Logseq é importado em vez disso, como os arquivos do Evernote e do Org.',
+    'Importa um cofre do Obsidian ou uma pasta de arquivos Markdown para um novo espaço e deixa a pasta onde está.',
+  'data.mirrorAdoptInfo':
+    'A pasta passa a ser a pasta espelho do novo espaço, e nenhum arquivo é reescrito nem movido. Um grafo do Logseq é importado em vez disso, como os arquivos do Evernote e do Org.',
   'data.mirrorAdoptButton': 'Abrir uma pasta de notas…',
   'data.mirrorAdoptImporting': 'Importando {{current}} de {{total}}…',
   'data.mirrorAdoptCancel': 'Cancelar',
@@ -513,18 +516,22 @@ export const common: Record<string, string> = {
   'data.mirrorReadBackCreatedCount_other': '{{count}} páginas novas',
   'data.mirrorReadBackLabel': 'Ler alterações de volta',
   'data.mirrorReadBackDesc':
-    'Edições, novos arquivos, renomeações e movimentações feitas nos arquivos fora do Agaric são lidas de volta para o Agaric, e um arquivo excluído manda a página dele para a Lixeira. Com esta opção desativada, o Agaric continua gravando os arquivos e nunca sobrescreve um que foi alterado em outro lugar.',
+    'O que você muda, adiciona, renomeia ou exclui na pasta muda também no Agaric.',
+  'data.mirrorReadBackInfo':
+    'O histórico de uma página permite reverter uma mudança lida de volta. Um arquivo excluído manda a página dele para a Lixeira, que a exclui de vez após 90 dias. Com esta opção desativada, o Agaric continua gravando os arquivos e nunca sobrescreve um que foi alterado em outro lugar.',
   'data.mirrorReadBackFailed':
     'A configuração de leitura de alterações não foi modificada: {{reason}}',
   'data.mirrorSpacesHeading': 'Espaços espelhados',
   'data.mirrorSpaceFailed': 'A seleção de espaços espelhados não foi alterada: {{reason}}',
   'data.mirrorCopyFilesLabel': 'Copiar anexos para a pasta',
   'data.mirrorCopyFilesDesc':
-    'Imagens e arquivos vinculados nas suas páginas são copiados para uma pasta assets ao lado delas, e as páginas passam a apontar para as cópias. Uma cópia que você alterar lá é mantida e listada abaixo.',
+    'Copia as imagens e os arquivos vinculados nas suas páginas para uma pasta assets ao lado delas.',
   'data.mirrorCopyFilesFailed': 'A configuração de cópia de anexos não foi modificada: {{reason}}',
   'data.mirrorAskMassChangeLabel': 'Perguntar antes de ler muitas alterações',
   'data.mirrorAskMassChangeDesc':
-    'Quando muitos arquivos de um espaço mudam ou somem de uma vez, como ao excluir uma pasta, nada é lido de volta até você ver a lista e escolher lê-los. Desative se você costuma alterar muitos arquivos de propósito, como ao renomear uma nota para a qual muitas outras apontam.',
+    'Quando muitos arquivos mudam ou somem de uma vez, o Agaric pergunta antes de lê-los.',
+  'data.mirrorAskMassChangeInfo':
+    'Isso protege suas notas quando uma pasta é excluída por engano. Desative se você costuma alterar muitos arquivos de propósito, como ao renomear uma nota para a qual muitas outras apontam.',
   'data.mirrorAskMassChangeFailed':
     'A configuração de perguntar antes de ler muitas alterações não foi modificada: {{reason}}',
   'data.mirrorReadMassChangeDesc':
@@ -548,7 +555,7 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesNoSpaces': 'Nenhum espaço para exportar',
   'integrity.title': 'Verificação de integridade',
   'integrity.description':
-    'Reconstrói as contagens de páginas, os links, as etiquetas e a agenda a partir das suas notas e informa qualquer linha divergente. Ela apenas lê suas notas e pode demorar em um acervo grande.',
+    'Verifica se as contagens, os links, as etiquetas e a agenda batem com as suas notas, sem alterá-las.',
   'integrity.runButton': 'Executar verificação',
   'integrity.resultLabel': 'Resultado da verificação de integridade',
   'integrity.runFailed': 'A verificação de integridade falhou',
@@ -659,7 +666,7 @@ export const common: Record<string, string> = {
   'integrity.rebuildFailed': 'Não foi possível reconstruir os caches',
   'help.reportBugTitle': 'Relatar um bug',
   'help.reportBugDescription':
-    'Encontrou um problema? Envie para nós o que aconteceu e — se quiser — os registros recentes do seu dispositivo.',
+    'Envie para nós o que aconteceu e, se quiser, os registros recentes deste dispositivo.',
   'help.reportBugButton': 'Relatar um bug',
   'help.updateTitle': 'Atualizações',
   'help.updateDescription':
@@ -671,7 +678,12 @@ export const common: Record<string, string> = {
   'help.updateUpToDateLabel': 'Atualizado (v{{version}})',
   'help.updateUpToDateLabelNoVersion': 'Atualizado',
   'help.updateAvailableStatus': 'Atualização disponível: v{{version}}',
-  'help.updateCheckFailedLabel': 'A última verificação falhou: {{error}}',
+  'help.updateCheckFailedLabel': 'Não foi possível verificar atualizações. Você está online?',
+  'help.updateTryAgain': 'Tentar de novo',
+  'help.version': 'Versão {{version}}',
+  'help.copyVersion': 'Copiar versão',
+  'help.versionCopied': 'Versão copiada',
+  'help.versionCopyFailed': 'Não foi possível copiar a versão',
   'help.updateAvailableToast': 'O Agaric {{version}} está disponível',
   'help.updateInstallActionLabel': 'Instalar e reiniciar',
   'help.updateLaterActionLabel': 'Mais tarde',
@@ -679,7 +691,7 @@ export const common: Record<string, string> = {
   'help.updateInstallFailedToast': 'Não foi possível instalar a atualização',
   'help.updateInstallFailedReason': 'Não foi possível instalar a atualização: {{reason}}',
   'help.updateMobileHint':
-    'O Agaric não se atualiza sozinho no Android. Uma vez por dia, ele procura uma versão mais nova e avisa você; instale o APK mais recente pela página de versões do Agaric no GitHub.',
+    'Uma vez por dia, o Agaric procura uma versão mais nova; instale-a pela página de versões no GitHub.',
   'help.updateOpenReleasesButton': 'Abrir página de versões',
   'help.updatePackageManagedHint':
     'O Agaric é atualizado pela loja de aplicativos ou pelo gerenciador de pacotes usado para instalá-lo.',

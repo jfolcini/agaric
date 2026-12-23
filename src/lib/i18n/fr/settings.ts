@@ -12,7 +12,9 @@ export const settings: Record<string, string> = {
   'settings.autostart.toggleFailed': 'Impossible de modifier le lancement à l’ouverture de session',
   'settings.keepRunning.label': 'Continuer à fonctionner quand je ferme la fenêtre',
   'settings.keepRunning.description':
-    'Les rappels, la capture rapide et la synchronisation continuent, avec une icône dans la zone de notification. Si vous ne voyez pas d’icône, relancez Agaric pour retrouver la fenêtre.',
+    'Les rappels, la capture rapide et la synchronisation continuent, avec une icône dans la zone de notification.',
+  'settings.keepRunning.info':
+    'Si vous ne voyez pas d’icône, relancez Agaric pour retrouver la fenêtre.',
   'settings.keepRunning.failed':
     'Impossible de mettre à jour l’icône de la zone de notification : « Continuer à fonctionner quand je ferme la fenêtre » a repris son réglage précédent.',
   'tray.open': 'Ouvrir Agaric',
@@ -21,7 +23,7 @@ export const settings: Record<string, string> = {
   'tray.hiddenBody': 'Quittez-le depuis l’icône de la zone de notification.',
   'settings.debugMode.label': 'Mode débogage',
   'settings.debugMode.description':
-    'Afficher les codes d’erreur techniques dans les messages d’erreur des boîtes de dialogue et des panneaux, par exemple après l’échec d’une association. Laissez cette option désactivée au quotidien\u00A0; activez-la pour relever le code lorsque vous signalez un problème.',
+    'Ajoute des codes techniques aux messages d’erreur, pour le signalement d’un problème.',
   'settings.showWelcomeTour.title': 'Revoir la fenêtre de bienvenue',
   'settings.showWelcomeTour.description':
     'Rouvrir la fenêtre de bienvenue du premier lancement, avec sa page d’exemple.',
@@ -29,7 +31,7 @@ export const settings: Record<string, string> = {
   'settings.tabGeneral': 'Général',
   'settings.tabSpaces': 'Espaces',
   'settings.spaces.description':
-    'Les espaces séparent des contextes distincts, comme le travail et la vie personnelle. Les pages, les journaux, les étiquettes et les liens ne passent jamais d’un espace à l’autre. Changez d’espace depuis le haut de la barre latérale.',
+    'Les espaces séparent les notes, comme le travail et la vie personnelle\u00A0; pages, étiquettes et liens ne passent jamais de l’un à l’autre.',
   'settings.spaces.openOnLaunchLabel': 'Ouvrir au démarrage',
   'settings.spaces.openOnLaunchHelp':
     'L’espace dans lequel cet appareil s’ouvre au démarrage d’Agaric. Dernier utilisé conserve l’espace dans lequel vous étiez.',
@@ -39,21 +41,26 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Éditeur',
   'settings.editor.editModeLabel': 'Mode d’édition des pages',
   'settings.editor.editModeHelp':
-    'Blocs modifie un bloc à la fois\u00A0; Page modifie toute la page comme un seul document. L’en-tête d’une page change le mode de la page affichée (Ctrl+E).',
+    'Modifiez un bloc à la fois, ou toute la page comme un seul texte\u00A0; Ctrl+E change le mode de la page affichée.',
   'settings.editor.editModeBlocks': 'Blocs',
   'settings.editor.editModePage': 'Page',
   'settings.editor.emojiPickerLabel': 'Sélecteur d’emoji',
-  'settings.editor.emojiPickerHelp':
-    'Tapez : suivi d’un code court (p. ex. :joy) pour insérer un emoji dans le texte. Désactivez cette option pour taper un deux-points sans faire apparaître de fenêtre.',
+  'settings.editor.emojiPickerHelp': 'Tapez : et un nom, comme :joy, pour insérer un emoji.',
   'settings.editor.tabIndentLabel': 'Tab modifie le retrait des blocs',
   'settings.editor.tabIndentHelp':
-    'Tab et Shift+Tab augmentent et diminuent le retrait des blocs. Désactivez cette option pour réserver Tab au déplacement du focus et modifier le retrait avec Ctrl/Cmd+Shift+Arrow. Appuyez sur Escape pour quitter l’éditeur.',
+    'Tab et Shift+Tab changent le retrait des blocs, au lieu de déplacer le focus.',
+  'settings.editor.tabIndentInfo':
+    'Si l’option est désactivée, changez le retrait avec Ctrl/Cmd+Shift+Arrow. Dans les deux cas, Escape quitte l’éditeur.',
   'settings.editor.revealMarkdownLabel': 'Afficher la syntaxe Markdown autour du curseur',
   'settings.editor.revealMarkdownHelp':
-    'Lorsque le curseur se trouve dans du texte mis en forme, un titre ou un lien, afficher sa syntaxe Markdown\u00A0; à côté d’une pastille de page, d’étiquette ou de référence de bloc, afficher ses crochets en lecture seule. Supprimez un marqueur pour retirer la mise en forme, abaisser le niveau d’un titre ou retirer le lien du texte.',
+    'Affiche les signes Markdown d’un texte mis en forme, d’un titre ou d’un lien tant que le curseur s’y trouve.',
+  'settings.editor.revealMarkdownInfo':
+    'Supprimez un signe pour retirer la mise en forme, abaisser le niveau d’un titre ou retirer le lien du texte. À côté d’une page, d’une étiquette ou d’une référence de bloc, les crochets sont en lecture seule.',
   'settings.editor.externalImageLabel': 'Images externes',
   'settings.editor.externalImageHelp':
-    'Charger une image depuis un autre site web indique à ce site que vous avez ouvert la page. Choisir Charger sur une image bloquée mémorise son domaine pour la prochaine fois. Les images locales, collées et en pièce jointe ne sont jamais concernées.',
+    'Charger une image depuis un autre site web indique à ce site que vous avez ouvert la page.',
+  'settings.editor.externalImageInfo':
+    'Charger, sur une image bloquée, mémorise son site web pour la prochaine fois. Les images de cet appareil, collées ou jointes, ne sont jamais concernées.',
   'settings.editor.externalImageAlways': 'Toujours charger',
   'settings.editor.externalImageClick': 'Demander à chaque fois (recommandé)',
   'settings.editor.externalImageNever': 'Ne jamais charger',
@@ -61,13 +68,11 @@ export const settings: Record<string, string> = {
   'settings.editor.externalImageRemoveHost': 'Retirer {{host}}',
   'settings.editor.linkPreviewLabel': 'Charger l’aperçu des liens au survol',
   'settings.editor.linkPreviewHelp':
-    'Survoler un lien externe ou lui donner le focus récupère son titre et son icône, ce qui indique à ce site que vous avez ce lien. Si l’option est désactivée, les aperçus en cache restent affichés, et un lien que vous collez ou insérez est tout de même récupéré une fois.',
+    'Pointer un lien récupère son titre et son icône, ce qui indique à ce site que vous l’avez.',
+  'settings.editor.linkPreviewInfo':
+    'Si l’option est désactivée, les aperçus déjà récupérés restent affichés, et un lien que vous collez ou insérez est tout de même récupéré une fois.',
   'settings.tabSync': 'Synchronisation et appareils',
   'settings.tabData': 'Données',
-  'settings.history.label': 'Parcourir les modifications et revenir en arrière',
-  'settings.history.description':
-    'Consultez les modifications passées de vos notes et annulez celles de votre choix.',
-  'settings.history.openButton': 'Ouvrir l’historique des modifications',
   'settings.tabStatus': 'État de l’application',
   'settings.languageLabel': 'Langue',
   'settings.languageHelp': 'Système suit la langue de votre appareil.',
@@ -101,7 +106,9 @@ export const settings: Record<string, string> = {
   'settings.noteFontSample': 'Vos notes',
   'settings.customCssLabel': 'CSS personnalisé',
   'settings.customCssHelp':
-    'Votre propre feuille de style, appliquée après celle de l’application. Seuls les jetons documentés sont conservés d’une version à l’autre\u00A0; les sélecteurs, les noms de classe et la structure de la page peuvent changer. Si elle masque l’application, ouvrez agaric://settings/safe-mode pour la désactiver.',
+    'Votre propre feuille de style, appliquée après celle de l’application.',
+  'settings.customCssInfo':
+    'Seuls les jetons documentés sont conservés d’une version à l’autre\u00A0; les sélecteurs, les noms de classe et la structure de la page peuvent changer. Si elle masque l’application, ouvrez agaric://settings/safe-mode pour la désactiver.',
   'settings.customCssTextLabel': 'Feuille de style CSS personnalisée',
   'settings.customCssDocs': 'Référence des jetons',
   'settings.zoomLabel': 'Niveau de zoom',
@@ -109,14 +116,14 @@ export const settings: Record<string, string> = {
     'Met à l’échelle toute l’interface\u00A0: barre latérale, menus, boîtes de dialogue et notes.',
   'settings.motionLabel': 'Vitesse des animations',
   'settings.motionHelp':
-    'Un seul réglage pour la vitesse des animations. Système suit le réglage de réduction des animations de votre système d’exploitation, Rapides rend tout plus vif et Désactivées désactive les animations.',
+    'Système suit le réglage de réduction des animations de votre appareil, Rapides est plus vif et Désactivées les arrête.',
   'settings.motionSystem': 'Système',
   'settings.motionFull': 'Complètes',
   'settings.motionFast': 'Rapides',
   'settings.motionOff': 'Désactivées',
   'settings.tooltipDelayLabel': 'Délai des info-bulles',
   'settings.tooltipDelayHelp':
-    'Durée de survol avant l’ouverture d’une info-bulle. Instantané affiche les info-bulles immédiatement\u00A0; Rapide raccourcit l’attente\u00A0; Par défaut correspond au délai standard.',
+    'Combien de temps pointer un bouton avant que son info-bulle s’affiche.',
   'settings.tooltipDelayInstant': 'Instantané',
   'settings.tooltipDelayFast': 'Rapide',
   'settings.tooltipDelayDefault': 'Par défaut',
@@ -140,21 +147,20 @@ export const settings: Record<string, string> = {
     'Le texte du lien est plus long que ce qu’un bloc peut contenir, la capture rapide ne s’est donc pas ouverte.',
   'settings.tabHelp': 'À propos',
   'settings.tabNotifications': 'Tâches et rappels',
-  'notifications.description':
-    'Recevez une notification native du système le jour de l’échéance d’une tâche, et envoyez-vous un test pour vérifier qu’elles vous parviennent.',
+  'notifications.description': 'Agaric vous prévient le jour de l’échéance d’une tâche.',
   'notifications.enableLabel': 'Me rappeler les tâches arrivées à échéance',
   'notifications.enableDescription':
-    'Chaque tâche ouverte est annoncée une fois à sa date d’échéance, à l’heure de rappel ci-dessous, tant qu’Agaric est ouvert ou réduit. Les rappels sont propres à chaque appareil.',
+    'Annonce chaque tâche ouverte une fois, le jour de son échéance, tant qu’Agaric tourne sur cet appareil.',
   'notifications.stopOnClose': 'Les rappels s’arrêtent quand vous fermez Agaric.',
   'notifications.keepRunning': 'Continuer à fonctionner',
   'notifications.reminderTimeLabel': 'Heure du rappel',
   'notifications.reminderTimeDescription':
-    'Heure locale à laquelle une tâche arrivant à échéance aujourd’hui est annoncée. Si vous ouvrez Agaric plus tard dans la journée, elle est tout de même annoncée une fois.',
+    'Quand une tâche à échéance aujourd’hui est annoncée\u00A0; ouvrir Agaric plus tard ce jour-là l’annonce tout de même une fois.',
   'notifications.settingsLoadFailed': 'Impossible de charger les paramètres des rappels',
   'notifications.settingsSaveFailed': 'Impossible d’enregistrer les paramètres des rappels',
-  'notifications.permissionLabel': 'Autorisation du système',
+  'notifications.permissionLabel': 'Autorisation et test',
   'notifications.permissionDescription':
-    'Sur Android 13+, une autorisation unique est requise. Sur ordinateur, l’autorisation est automatique — utilisez le test ci-dessous pour le vérifier.',
+    'Android demande une fois si Agaric peut vous envoyer des notifications.',
   'notifications.requestPermissionButton': 'Demander l’autorisation',
   'notifications.permissionGranted': 'Autorisation des notifications accordée',
   'notifications.permissionDenied': 'L’autorisation des notifications n’a pas été accordée',
@@ -306,7 +312,7 @@ export const settings: Record<string, string> = {
     'Utilisez un nom de 128 caractères maximum, sans caractères de contrôle',
   'settings.tabIntegrations': 'GitHub et GitLab',
   'integrations.description':
-    'Affichez l’état des tickets, pull requests et demandes de fusion GitHub et GitLab à côté de leurs liens. Les jetons restent sur cet appareil et ne sont jamais synchronisés.',
+    'Affiche l’état des tickets et pull requests GitHub et GitLab à côté de leurs liens\u00A0; les jetons restent sur cet appareil.',
   'integrations.loadFailed': 'Impossible de charger les connexions GitHub et GitLab',
   'integrations.github.title': 'GitHub',
   'integrations.gitlab.title': 'GitLab',
@@ -315,7 +321,7 @@ export const settings: Record<string, string> = {
   'integrations.connectedWithToken': 'Connecté avec un jeton',
   'integrations.cancel': 'Annuler',
   'integrations.github.description':
-    'Un jeton en lecture seule suffit : un jeton à granularité fine (fine-grained) avec accès en lecture à vos dépôts. Pour voir "In progress", donnez-lui aussi l’accès en lecture à Projects.',
+    'Un jeton à granularité fine (fine-grained) avec accès en lecture à vos dépôts suffit\u00A0; "In progress" demande aussi l’accès en lecture à Projects.',
   'integrations.github.connect': 'Connecter',
   'integrations.github.replaceToken': 'Remplacer le jeton',
   'integrations.github.saveToken': 'Enregistrer le jeton',
@@ -326,7 +332,7 @@ export const settings: Record<string, string> = {
   'integrations.github.disconnected': 'GitHub déconnecté',
   'integrations.github.disconnectFailed': 'Impossible de déconnecter GitHub',
   'integrations.gitlab.description':
-    'Ajoutez gitlab.com ou un serveur auto-hébergé. Le jeton est facultatif : sans jeton, seuls les projets publics affichent leur état.',
+    'Ajoutez gitlab.com ou votre propre serveur\u00A0; sans jeton, seuls les projets publics affichent leur état.',
   'integrations.gitlab.empty': 'Aucun serveur GitLab pour l’instant',
   'integrations.gitlab.emptyDescription':
     'Ajoutez-en un ci-dessous pour voir l’état de ses tickets et demandes de fusion.',
@@ -350,6 +356,8 @@ export const settings: Record<string, string> = {
   'settings.backToSections': 'Retour à tous les paramètres',
   'settings.startupViewLabel': 'Ouvrir au démarrage',
   'settings.startupViewHelp': 'Ce qu’Agaric affiche au démarrage sur cet appareil.',
+  'settings.journalHeading': 'Journal',
+  'settings.moreAbout': 'En savoir plus sur «\u00A0{{setting}}\u00A0»',
   'settings.startupViewLast': 'Là où je m’étais arrêté',
   'settings.startupViewToday': 'Journal du jour',
   'settings.startupViewStream': 'Flux du journal',
@@ -361,19 +369,17 @@ export const settings: Record<string, string> = {
     'Un nouveau jour dans cet espace commence comme une copie de cette page.',
   'settings.journalTemplateNone': 'Aucun',
   'settings.journalTemplateOpen': 'Ouvrir',
-  'settings.templatesLabel': 'Pages modèles',
-  'settings.templatesOpen': 'Ouvrir les modèles',
   'settings.journalDateFormatLabel': 'Format de date du journal',
   'settings.journalDateFormatHelp':
-    'La façon dont les titres du journal sont affichés. Les pages sont toujours stockées au format AAAA-MM-JJ, ce réglage n’affecte donc jamais les journaux existants.',
+    'La façon dont les titres du journal sont affichés\u00A0; la changer ne touche jamais à vos pages.',
   'settings.journalDateFormatLocale': 'Localisé (p. ex. mer. 17 juin 2026)',
   'settings.journalDateFormatIso': 'AAAA-MM-JJ (p. ex. 2026-06-17)',
   'settings.journalDateFormatLong': 'Mois J, AAAA (p. ex. juin 17, 2026)',
   'settings.journalDateFormatSlash': 'JJ/MM/AAAA (p. ex. 17/06/2026)',
   'settings.journalDateFormatWeekday': 'Jjj, Mmm J (p. ex. mer., juin 17)',
-  'settings.streamHideEmptyDaysLabel': 'Flux : masquer les jours vides',
+  'settings.streamHideEmptyDaysLabel': 'Masquer les jours vides dans le flux',
   'settings.streamHideEmptyDaysHelp':
-    'Dans le flux du journal, ignorer les jours sans page, pour qu’après aujourd’hui vienne le dernier jour où vous avez écrit. Aujourd’hui reste toujours affiché.',
+    'Le flux ignore les jours sans page de journal\u00A0; aujourd’hui reste toujours affiché.',
   'settings.streamDayHeadersLabel': 'Flux : en-têtes par jour',
   'settings.streamDayHeadersHelp':
     'Ouvrir chaque jour du flux du journal par un grand en-tête de date suivi d’une ligne.',
@@ -406,8 +412,9 @@ export const settings: Record<string, string> = {
   'settings.search.import': 'importer importation',
   'settings.search.export': 'exporter exportation télécharger zip',
   'settings.search.mirror': 'miroir markdown fichiers',
+  'settings.search.mirrorFolder':
+    'miroir markdown fichiers réintégrer modifications demander copier pièces jointes',
   'settings.search.snapshot': 'sauvegarde copie backup restaurer',
-  'settings.search.history': 'historique versions annuler',
   'settings.search.reportBug': 'retour problème erreur plantage',
   'settings.search.welcomeTour': 'aide introduction tutoriel visite',
   'settings.search.updates': 'version nouvelle',

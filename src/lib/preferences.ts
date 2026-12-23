@@ -1204,8 +1204,6 @@ export interface UpdateStatusValue {
   currentVersion?: string | undefined
   /** The newer version offered by the updater — set only when `status === 'available'`. */
   availableVersion?: string | undefined
-  /** Failure message captured on `status === 'error'` (never swallowed). */
-  error?: string | undefined
   /** ISO timestamp of the last COMPLETED check attempt (success or failure). */
   lastCheckedAt?: string | undefined
 }
@@ -1248,7 +1246,6 @@ const UPDATE_STATUS_PREFERENCE: PreferenceDefinition<UpdateStatusValue> = {
     const result: UpdateStatusValue = { status: status as UpdateCheckStatus }
     if (typeof p['currentVersion'] === 'string') result.currentVersion = p['currentVersion']
     if (typeof p['availableVersion'] === 'string') result.availableVersion = p['availableVersion']
-    if (typeof p['error'] === 'string') result.error = p['error']
     if (typeof p['lastCheckedAt'] === 'string') result.lastCheckedAt = p['lastCheckedAt']
     return result
   },

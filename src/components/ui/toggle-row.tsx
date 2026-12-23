@@ -17,6 +17,8 @@ export interface ToggleRowProps {
   label: string
   /** Muted helper paragraph rendered below the label. */
   description?: string
+  /** What more there is to know, behind an ⓘ beside the label. */
+  info?: string
   /** Current toggle state. */
   checked: boolean
   /** Called with the next state when the user toggles the Switch. */
@@ -33,6 +35,7 @@ export function ToggleRow({
   id,
   label,
   description,
+  info,
   checked,
   onCheckedChange,
   disabled,
@@ -43,6 +46,7 @@ export function ToggleRow({
     <SettingRow
       label={label}
       description={description}
+      info={info}
       controlId={id}
       className="flex-row items-center gap-4 sm:flex-nowrap"
     >

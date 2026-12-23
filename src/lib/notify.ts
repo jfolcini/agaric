@@ -23,8 +23,10 @@
 import type { ExternalToast } from 'sonner'
 import { toast } from 'sonner'
 
-import { type ErrorOrCopy, formatErrorForDisplay } from '@/lib/error-display'
+import { writeText } from '@/lib/clipboard'
+import { type ErrorOrCopy, formatErrorForDisplay, hasCorrelationId } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 
 /** Message accepted by `notify` family methods. Strings only (i18n callers must call `t()` first). */
 type NotifyMessage = string | number
@@ -36,7 +38,8 @@ type OptionalOpts = [ExternalToast?]
  * `notify.error(t('…'))` shows the copy; `notify.error(err)` shows the error
  * through {@link formatErrorForDisplay}, so the debug-mode toggle is honoured at
  * this single chokepoint. An `Error` is also logged via `console.error`
- * for the devtools.
+ * for the devtools. An error whose cause only the log holds offers its code
+ * under *Copy details*, unless the caller gives the toast another action.
  *
  * Dedup: pass `{ id: 'category-id' }` to collapse rapid identical
  * errors from a recurring source (sync loops, IPC failures, auto-
@@ -50,7 +53,20 @@ type OptionalOpts = [ExternalToast?]
  */
 function notifyError<E>(errorOrCopy: ErrorOrCopy<E>, ...rest: OptionalOpts): string | number {
   if (errorOrCopy instanceof Error) console.error(errorOrCopy)
+  if (hasCorrelationId(errorOrCopy)) {
+    const { message } = errorOrCopy
+    const action = { label: t('error.copyDetails'), onClick: () => void copyDetails(message) }
+    return toast.error(formatErrorForDisplay(errorOrCopy), { action, ...rest[0] })
+  }
   return toast.error(formatErrorForDisplay(errorOrCopy), ...rest)
+}
+
+async function copyDetails(message: string): Promise<void> {
+  try {
+    await writeText(message)
+  } catch (err) {
+    logger.warn('notify', 'copying the error details failed', undefined, err)
+  }
 }
 
 /** Default callable: `notify('plain message', opts?)` mirrors `toast('plain message', opts?)`. */

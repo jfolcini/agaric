@@ -32,6 +32,11 @@ import { logger } from '@/lib/logger'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 import { queryClient } from '@/lib/query-client'
 
+const { mockIsMobile } = vi.hoisted(() => ({ mockIsMobile: vi.fn(() => false) }))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/platform')>()),
+  isMobilePlatform: mockIsMobile,
+}))
 vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
 }))
@@ -77,6 +82,7 @@ let keepRunning: boolean
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockIsMobile.mockReturnValue(false)
   queryClient.clear()
   stored = { enabled: false, time: '09:00' }
   keepRunning = false
@@ -120,7 +126,9 @@ describe('NotificationsTab', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByTestId('notifications-reminder-time')).toBeDisabled()
     expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('09:00')
-    expect(screen.getByTestId('notifications-request-permission-button')).toBeEnabled()
+    // A desktop grants it without asking.
+    expect(screen.queryByTestId('notifications-request-permission-button')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('notifications.permissionDescription'))).not.toBeInTheDocument()
   })
 
   it('names the tab once: no panel title repeats the tab label', async () => {
@@ -208,6 +216,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: success toasts on grant', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockResolvedValue(true)
     await renderLoaded()
@@ -219,6 +228,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: error toasts on denial', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockResolvedValue(false)
     await renderLoaded()
@@ -229,6 +239,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: error toasts when the call throws', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockRejectedValue(new Error('boom'))
     await renderLoaded()

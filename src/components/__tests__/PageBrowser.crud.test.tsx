@@ -424,7 +424,7 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
 
       expect(await screen.findByTestId('page-browser-error-state')).toHaveTextContent(
-        'Failed to load pages',
+        t('pageBrowser.loadFailed'),
       )
       expect(mockedToastError).not.toHaveBeenCalled()
     })

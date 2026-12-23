@@ -31,7 +31,8 @@ const mockResetShortcut = vi.fn()
 const mockResetAllShortcuts = vi.fn()
 const mockFindConflicts = vi.fn()
 
-vi.mock('@/lib/keyboard-config', () => ({
+vi.mock('@/lib/keyboard-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/keyboard-config')>()),
   getCurrentShortcuts: (...args: unknown[]) => mockGetCurrentShortcuts(...args),
   setCustomShortcut: (...args: unknown[]) => mockSetCustomShortcut(...args),
   resetShortcut: (...args: unknown[]) => mockResetShortcut(...args),
@@ -248,6 +249,53 @@ describe('KeyboardTab', () => {
 
     // Should show conflict warning with the description of the conflicting shortcut
     expect(screen.getAllByText(/Conflicts with:/i).length).toBeGreaterThan(0)
+  })
+
+  it('says that a key is taken before it is saved', async () => {
+    const { findConflicts } =
+      await vi.importActual<typeof import('@/lib/keyboard-config')>('@/lib/keyboard-config')
+    mockFindConflicts.mockImplementation(findConflicts)
+    const user = userEvent.setup()
+    render(<KeyboardTab />)
+    await user.click(
+      screen.getByRole('button', {
+        name: t('keyboard.settings.editShortcutFor', { action: t('keyboard.saveBlockAndClose') }),
+      }),
+    )
+    const input = screen.getByPlaceholderText(t('keyboard.settings.typeNewBinding'))
+    const warning = t('keyboard.settings.conflictWarning', { shortcuts: t('keyboard.indentBlock') })
+
+    await user.clear(input)
+    await user.type(input, 'ctrl+shift+Arrow Right')
+
+    expect(input).toHaveAccessibleDescription(warning)
+    expect(mockSetCustomShortcut).not.toHaveBeenCalled()
+    await user.type(input, '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}Left')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it('the search field keeps the shortcuts it matches, by action, key or category', async () => {
+    const user = userEvent.setup()
+    render(<KeyboardTab />)
+    const search = screen.getByRole('textbox', { name: t('keyboard.filterLabel') })
+    const shown = () =>
+      MOCK_SHORTCUTS.filter((s) => screen.queryByText(t(s.description)) !== null).map((s) => s.id)
+
+    await user.type(search, t('keyboard.indentBlock').toUpperCase())
+    expect(shown()).toEqual(['indentBlock'])
+
+    await user.clear(search)
+    await user.type(search, ' arrow up ')
+    expect(shown()).toEqual(['prevBlock'])
+
+    await user.clear(search)
+    await user.type(search, t('keyboard.category.editing'))
+    expect(shown()).toEqual(['saveBlock', 'indentBlock'])
+
+    await user.clear(search)
+    await user.type(search, 'no such thing')
+    expect(shown()).toEqual([])
+    expect(screen.getByText(t('keyboard.filterEmpty'))).toBeInTheDocument()
   })
 
   it('empty binding rejected (save disabled)', async () => {

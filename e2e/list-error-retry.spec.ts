@@ -72,7 +72,7 @@ test('a failed list load is reported once, by its alert and no toast @pages', as
     ),
   )
   await navigateToView(page, 'Tags')
-  await expect(page.getByTestId('list-error-state')).toContainText('Failed to load tags')
+  await expect(page.getByTestId('list-error-state')).toContainText("Couldn't load your tags")
   clearConsoleErrors(page)
   // Sonner mounts a toast a task after it is raised: let that task run, then
   // read once (a retrying `toHaveCount(0)` would pass before it mounts).

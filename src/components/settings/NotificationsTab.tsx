@@ -39,6 +39,7 @@ import type { ReminderSettings } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isMobilePlatform } from '@/lib/platform'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 
 /** Mirrors `ReminderSettings::default()` in `src-tauri/src/reminders.rs`. */
@@ -129,6 +130,8 @@ export function NotificationsTab(): React.ReactElement {
   }, [t])
 
   const { enabled, time } = settings
+  // A desktop grants it without asking.
+  const asksPermission = isMobilePlatform()
 
   return (
     <div className="notifications-tab space-y-6">
@@ -190,19 +193,23 @@ export function NotificationsTab(): React.ReactElement {
             <SectionHeading level={2} size="sub">
               {t('notifications.permissionLabel')}
             </SectionHeading>
-            <p className="text-xs text-muted-foreground">
-              {t('notifications.permissionDescription')}
-            </p>
+            {asksPermission && (
+              <p className="text-xs text-muted-foreground">
+                {t('notifications.permissionDescription')}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleRequestPermission()}
-                loading={requesting}
-                data-testid="notifications-request-permission-button"
-              >
-                {t('notifications.requestPermissionButton')}
-              </Button>
+              {asksPermission && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleRequestPermission()}
+                  loading={requesting}
+                  data-testid="notifications-request-permission-button"
+                >
+                  {t('notifications.requestPermissionButton')}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"

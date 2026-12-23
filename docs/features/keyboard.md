@@ -8,11 +8,12 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab, the Quick reference (`?`) and the shortcut hints across the app appear once a hardware keyboard has been used.
+The search field finds a shortcut by its action, its keys or its section.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
-A customised row also has *Reset to default*, and *Reset all to defaults* resets every row after a confirmation; it is off while nothing is customised.
+A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
-A shortcut that another action in the same context already uses is saved and flagged *Conflicts with: …* on its row.
+A shortcut that another action in the same context already uses is flagged *Conflicts with: …* as you type it; you can save it all the same.
 The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the sidebar outside it) is not a conflict.
 
 ## What's not rebindable
