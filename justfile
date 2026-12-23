@@ -115,6 +115,11 @@ e2e-coverage-map: _require-npm
 ui-review *ARGS: _require-npm
     node scripts/ui-review.mjs "$@"
 
+# Take the README's pictures again, into docs/screenshots/, or with `appimagehub` that listing's; needs pngquant (e2e/ui-review/pictures.ts).
+[group('test')]
+pictures KIND="readme": _require-npm
+    node scripts/ui-review.mjs --pictures {{KIND}}
+
 # Rust doc-tests, which nextest does not run. Needs the sqlx dev DB, same as `test-be`.
 [group('test')]
 test-doc:

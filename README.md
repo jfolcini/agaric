@@ -24,17 +24,17 @@ Agaric is a note-taking app for one person and their own devices. Notes are bloc
 It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-journal-light.png" alt="The daily journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with dates and priorities, and the tasks from other pages beside them" width="49%">
-  <img src="docs/screenshots/desktop-page-dark.png" alt="A page on desktop, Dark theme in the Spore print look: headings, nested blocks, tagged tasks and a quote" width="49%">
-  <img src="docs/screenshots/desktop-agenda-solarized-light.png" alt="The agenda on desktop, Solarized Light theme: open tasks grouped by page" width="49%">
-  <img src="docs/screenshots/desktop-search-dracula.png" alt="Full-text search on desktop, Dracula theme: matches grouped by page" width="49%">
+  <img src="docs/screenshots/desktop-day.png" alt="A day in the journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with priorities, and the tasks from other pages beside them" width="49%">
+  <img src="docs/screenshots/desktop-page.png" alt="A page on desktop, Dark theme in the Spore print look: an icon and a tag, headings, nested blocks, tasks with dates, a tip and a table" width="49%">
+  <img src="docs/screenshots/desktop-week.png" alt="The week on desktop, Light theme in the Spore print look: seven columns, each with the first words of the day and its tasks" width="49%">
+  <img src="docs/screenshots/desktop-month.png" alt="The month on desktop, Dark theme in the Spore print look: a calendar with the first words of each day and its tasks" width="49%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-journal-one-dark-pro.png" alt="The daily journal on a phone, One Dark Pro theme" width="24%">
-  <img src="docs/screenshots/phone-page-solarized-light.png" alt="A page on a phone, Solarized Light theme" width="24%">
-  <img src="docs/screenshots/phone-agenda-light.png" alt="The agenda on a phone, Light theme in the Spore print look" width="24%">
-  <img src="docs/screenshots/phone-page-solarized-dark.png" alt="A page on a phone, Solarized Dark theme" width="24%">
+  <img src="docs/screenshots/phone-day.png" alt="A day in the journal on a phone, Light theme in the Spore print look" width="24%">
+  <img src="docs/screenshots/phone-agenda.png" alt="The agenda on a phone, Dark theme in the Spore print look: overdue tasks first, then day by day" width="24%">
+  <img src="docs/screenshots/phone-page.png" alt="A page on a phone, Solarized Light theme" width="24%">
+  <img src="docs/screenshots/phone-search.png" alt="Search on a phone, Dracula theme: matches grouped by page" width="24%">
 </p>
 
 ## Who it is for

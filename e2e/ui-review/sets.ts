@@ -41,6 +41,25 @@ export const PROFILES = {
   ultrawide: { layout: 'desktop', viewport: { width: 2560, height: 1080 }, deviceScaleFactor: 1 },
   /** The interface zoom at 150%: the app's own setting zooms the Tauri window, which a browser lacks. */
   zoom150: { layout: 'desktop', viewport: { width: 960, height: 600 }, deviceScaleFactor: 1.5 },
+  /** The windows of the README's and AppImageHub's pictures (`pictures.ts`): 1920 × 1200, 720 × 1466 and 2000 × 1400 px. */
+  readme: { layout: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 4 / 3 },
+  /** The same picture of a wider window, where Week has room for its seven columns. */
+  'readme-wide': {
+    layout: 'desktop',
+    viewport: { width: 1600, height: 1000 },
+    deviceScaleFactor: 1.2,
+  },
+  'readme-phone': {
+    layout: 'phone',
+    viewport: { width: 360, height: 733 },
+    deviceScaleFactor: 2,
+    ...touch,
+  },
+  appimagehub: {
+    layout: 'desktop',
+    viewport: { width: 1250, height: 875 },
+    deviceScaleFactor: 1.6,
+  },
 } as const satisfies Record<string, Profile>
 
 export interface Look {

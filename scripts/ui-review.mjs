@@ -9,6 +9,7 @@
 //   node scripts/ui-review.mjs --report-only        # rebuild the report from the shots
 //   node scripts/ui-review.mjs --base main -- --grep "phone light"
 //   node scripts/ui-review.mjs --report-only --notes notes.json
+//   node scripts/ui-review.mjs --pictures readme    # take the README's pictures again (`just pictures`)
 //
 // Each tree is built with the e2e mock (`VITE_E2E=1 vite build`), served by
 // `vite preview` on a free port and toured by `e2e/ui-review/ui-review.tour.ts`
@@ -50,10 +51,22 @@ import { chromium } from '@playwright/test'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const CONFIG = 'e2e/ui-review/playwright.config.ts'
+/** Where the pictures of `e2e/ui-review/pictures.ts` are kept. */
+const PICTURE_DIRS = {
+  readme: 'docs/screenshots',
+  appimagehub: 'packaging/appimagehub/screenshots',
+}
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium'
 
 function parseArgs(argv) {
-  const opts = { base: null, out: 'ui-review-out', notes: null, reportOnly: false, playwright: [] }
+  const opts = {
+    base: null,
+    out: 'ui-review-out',
+    notes: null,
+    pictures: null,
+    reportOnly: false,
+    playwright: [],
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--') {
@@ -63,12 +76,16 @@ function parseArgs(argv) {
     if (arg === '--base') opts.base = argv[++i]
     else if (arg === '--out') opts.out = argv[++i]
     else if (arg === '--notes') opts.notes = argv[++i]
+    else if (arg === '--pictures') opts.pictures = argv[++i]
     else if (arg === '--report-only') opts.reportOnly = true
     else
       throw new Error(`ui-review: unknown argument ${arg} (arguments for Playwright go after --)`)
   }
   if (opts.base === undefined || opts.out === undefined || opts.notes === undefined) {
     throw new Error('ui-review: --base, --out and --notes each take a value')
+  }
+  if (opts.pictures !== null && !(opts.pictures in PICTURE_DIRS)) {
+    throw new Error(`ui-review: --pictures takes ${Object.keys(PICTURE_DIRS).join(' or ')}`)
   }
   return opts
 }
@@ -139,7 +156,7 @@ function buildRef(ref, dist) {
 }
 
 /** Serve `dist`, tour it into `shots`; returns Playwright's exit status. */
-async function tour(dist, shots, playwrightArgs) {
+async function tour(dist, shots, playwrightArgs, env = {}) {
   // Arguments pick some scenes; each clears its own folder, and the rest stay.
   if (playwrightArgs.length === 0) rmSync(shots, { recursive: true, force: true })
   const port = await freePort()
@@ -158,7 +175,7 @@ async function tour(dist, shots, playwrightArgs) {
     await waitForServer(url, server)
     return run('npx', ['playwright', 'test', '-c', CONFIG, ...playwrightArgs], {
       cwd: ROOT,
-      env: { ...process.env, UI_REVIEW_URL: url, UI_REVIEW_OUT: shots },
+      env: { ...process.env, UI_REVIEW_URL: url, UI_REVIEW_OUT: shots, ...env },
     })
   } finally {
     stop(server)
@@ -418,9 +435,36 @@ function readIfThere(file) {
   }
 }
 
+/** Take one set of `pictures.ts`, and put it in its folder in 256 colours. */
+async function takePictures(kind, out) {
+  if (spawnSync('pngquant', ['--version']).error) {
+    throw new Error('ui-review: --pictures needs pngquant (apt install pngquant)')
+  }
+  const dist = join(out, 'build', 'pictures')
+  const shots = join(out, 'shots', 'pictures')
+  build(ROOT, dist)
+  const status = await tour(dist, shots, [], { UI_REVIEW_PICTURES: kind })
+  const taken = [...readShots(shots).values()]
+  const failed = taken.filter((shot) => shot.failed)
+  if (status !== 0 || failed.length > 0 || taken.length === 0) {
+    throw new Error(
+      `ui-review: no picture replaced: ${failed.map((s) => `${s.name}: ${s.failed}`).join('\n')}`,
+    )
+  }
+  for (const { name, png } of taken) {
+    const picture = join(ROOT, PICTURE_DIRS[kind], `${name}.png`)
+    must('pngquant', ['--force', '--strip', '--speed', '1', '--output', picture, '256', png])
+    console.log(`ui-review: ${picture} ${Math.round(statSync(picture).size / 1024)} KiB`)
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const out = resolve(ROOT, opts.out)
+  if (opts.pictures !== null) {
+    await takePictures(opts.pictures, out)
+    return
+  }
   let status = 0
   if (!opts.reportOnly) {
     mkdirSync(out, { recursive: true })

@@ -70,6 +70,7 @@ import { access, bootInAnyLanguage, language, SIZE_SETS, sizes, themes } from '.
 import { menus } from './menus'
 import { listMenus } from './menus-lists'
 import { pageMenus } from './menus-page'
+import { PICTURES, pictures } from './pictures'
 import { NOW, seedShowcase } from './seed'
 import {
   seedCanvas,
@@ -469,7 +470,7 @@ interface SceneDef {
   boot?: (page: Page) => Promise<unknown>
 }
 
-const SCENES: Record<string, SceneDef> = {
+const TOUR: Record<string, SceneDef> = {
   views: { run: views, sets: EVERY_SET },
   content: { run: content, sets: EVERY_SET, tall: true },
   settings: { run: settings, sets: LIGHT_SETS, tall: true },
@@ -507,6 +508,12 @@ const SCENES: Record<string, SceneDef> = {
   },
   access: { run: access, sets: ['desktop-forced', 'desktop-contrast'] },
 }
+
+/** `just pictures` names the pictures to take; the tour leaves them out. */
+const wanted = process.env['UI_REVIEW_PICTURES'] as keyof typeof PICTURES | undefined
+const SCENES: Record<string, SceneDef> = wanted
+  ? { [wanted]: { run: pictures, sets: PICTURES[wanted].map((picture) => picture.set) } }
+  : TOUR
 
 // ── The runner ─────────────────────────────────────────────────────────
 
