@@ -50,3 +50,7 @@ One independent review found eight things; all are fixed.
 ## With main merged
 
 #7598 keeps a phone's toast where it is until a tap on its button has landed. With the bar instead of the floating button the toast's width no longer changes, so only the `bottom` half of that rule stays. Upright the toast now drops 8 px, which a tap survives; on its side it drops 24 px. The rule's test taps on a phone on its side, and is red without the rule.
+
+## Found while building PR 3
+
+The bar is mounted anew for each view. *Search* opens on its field, and took the focus after the new bar's first render and before its listeners: the bar stood over the keyboard until the field was left. `useTyping` looks once more after it listens. Red without that: the bar is visible under a focused field, in the unit test and in `phone-nav-bar.spec.ts`.

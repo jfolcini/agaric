@@ -1,6 +1,7 @@
 /** Whether a text field has focus: on a touch phone, whether the keyboard is up. */
 
 import { act, renderHook } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useTyping } from '@/hooks/useTyping'
@@ -38,6 +39,16 @@ describe('useTyping', () => {
   it('is true at once when the field has focus as it mounts', () => {
     mount(document.createElement('input')).focus()
     expect(renderHook(() => useTyping()).result.current).toBe(true)
+  })
+
+  // A view that opens on its field focuses it in an effect of the same commit.
+  it('is true when the field takes the focus while the hook mounts', () => {
+    const field = mount(document.createElement('input'))
+    const { result } = renderHook(() => {
+      useLayoutEffect(() => field.focus(), [])
+      return useTyping()
+    })
+    expect(result.current).toBe(true)
   })
 
   it('is false while a button has focus', () => {

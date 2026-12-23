@@ -16,6 +16,8 @@ export function useTyping(): boolean {
     }
     document.addEventListener('focusin', update)
     document.addEventListener('focusout', update)
+    // A view that opens on its field takes the focus between this mount's render and its listeners.
+    update()
     return () => {
       clearTimeout(leaving)
       document.removeEventListener('focusin', update)

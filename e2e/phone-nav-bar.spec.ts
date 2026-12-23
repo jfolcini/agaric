@@ -247,6 +247,13 @@ test.describe('The bottom bar on a phone held upright (#7609) @mobile @journal @
     expect(Math.abs((await box(row)).y - before)).toBeLessThanOrEqual(1)
   })
 
+  test('Search opens on its field, so without the bar', async ({ page }) => {
+    await openSearchSheet(page)
+    await page.getByTestId('palette-escalation-footer').tap()
+    await expect(page.getByPlaceholder('Search blocks...')).toBeFocused()
+    await expect(page.getByTestId('phone-nav-bar')).toBeHidden()
+  })
+
   // The tap blurs the field on its press: a bar back before the release would
   // stand between the finger and the row, and the row would miss its click.
   test('a tap on a row where the bar was, made while typing, opens the row', async ({ page }) => {
