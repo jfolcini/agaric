@@ -2,7 +2,7 @@
  * useEmojiRecents — localStorage-backed FREQUENTLY-USED emoji list.
  *
  * Shared by the browse-grid `<EmojiPicker>` dialog, the inline `:` picker, and
- * the page-title / tag emoji buttons so a "Frequently used" row can surface the
+ * the page icon and tag emoji buttons so a "Frequently used" row can surface the
  * emoji the user reaches for most. Each insertion bumps a per-emoji use count
  * (and a last-used timestamp); the list is ranked by count, with recency as the
  * tiebreak — so a long-favourite emoji stays near the front and isn't pushed
@@ -133,7 +133,7 @@ function sameOrder(a: readonly string[], b: readonly string[]): boolean {
 }
 
 // External store so every mounted picker reflects the same list and a push in
-// one surface (block editor) is seen by another (page title) without a prop
+// one surface (block editor) is seen by another (page icon) without a prop
 // drill. `useSyncExternalStore` also keeps the snapshot referentially stable
 // between notifications, so consumers don't re-render needlessly.
 const listeners = new Set<() => void>()

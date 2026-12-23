@@ -446,6 +446,37 @@ mod tests {
         assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
     }
 
+    /// What Android sets its alarms from.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_hand_over_command_answers_the_reminders() {
+        use tauri::Manager as _;
+        let dir = tempfile::TempDir::new().unwrap();
+        let pool = crate::db::init_pool(&dir.path().join("test.db"))
+            .await
+            .unwrap();
+        let on = ReminderSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        reminders::set_settings(&pool, &on).await.unwrap();
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, position, due_date)
+             VALUES ('01SOON', 'content', 'Pay rent', 1, date('now', 'localtime', '+3 days'))",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let app = tauri::test::mock_app();
+        app.manage(WritePool(pool));
+
+        let answered = hand_over_reminders(app.handle().clone(), app.state(), vec![], false)
+            .await
+            .unwrap();
+
+        let titles: Vec<&str> = answered.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(titles, ["Pay rent"]);
+    }
+
     #[test]
     fn block_id_round_trips_through_serde() {
         let json = r#"{"title":"t","body":"b","blockId":"01ABC"}"#;

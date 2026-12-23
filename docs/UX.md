@@ -368,6 +368,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
+  A skeleton shows only once the content is `--duration-normal` late (`appear-late`), so a fast view flashes none.
   Error states must include a way to retry or recover.
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
@@ -410,7 +411,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A property's name is a plain muted label, never a bordered chip, and a date field at rest reads as the date chips do ("Nov 25"), showing the ISO date to edit on focus.
   Blur-to-save semantics; add via `AddPropertyPopover`.
 - **Kebab menu.**
-  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, emoji), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then an *Export* submenu (copy link, Markdown, save file, print) that opens in place on a desktop and drills in on a phone's sheet, and Delete alone at the bottom.
+  `PageHeaderMenu` is the canonical placement for page-level actions, in separated groups: Add (alias, tag, properties, icon), View (outline, history, graph, new tab), Template, Edit (undo, redo, editing mode, Edit as Markdown, move to space), then an *Export* submenu (copy link, Markdown, save file, print) that opens in place on a desktop and drills in on a phone's sheet, and Delete alone at the bottom.
   Don't sprinkle these actions elsewhere.
 - **GraphView.** d3-force in a Web Worker (fallback to main thread).
   Keyboard nav + reduced-motion checks both honoured.

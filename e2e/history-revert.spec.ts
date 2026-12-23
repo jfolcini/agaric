@@ -136,8 +136,12 @@ test.describe('HistoryView batch revert @pages', () => {
 
     // Delete the first block via the context menu
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()
+    const deletedId = (await firstBlock.getAttribute('data-block-id')) ?? ''
     await deleteBlockViaContextMenu(page, firstBlock)
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(countBefore - 1)
+    // The row leaves before the delete is stored, and History reads once on
+    // opening: wait for the stored delete.
+    await expect.poll(() => blockState(page, deletedId)).toBe('deleted')
 
     // Navigate to History
     await navigateToView(page, 'History')

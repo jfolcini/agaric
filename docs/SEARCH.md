@@ -10,6 +10,7 @@ Agaric has three search surfaces:
 
 Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and results appear grouped by page.
 Matches are highlighted in each snippet, and a page header opens that page.
+A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
 On a phone **Add filter** and the toggles are in the **Filters** sheet, behind the button beside the box.

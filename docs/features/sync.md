@@ -33,6 +33,9 @@ Edits from different devices merge automatically, so there is no conflict dialog
    With no camera (a second desktop, say), press *Copy pairing code* on the first device and paste it into the first word box on the second; it works like a scan.
    The code contains the passphrase, so carry it privately.
 3. Press *Pair*; once the other device confirms, both show *Device paired successfully* and remember each other.
+   Pairing again with a device that is already listed says the same.
+   If that device runs an older version, the device that enters the code may instead report no response, although the two stay paired.
+   A listed device on an older version that has not connected yet can be taken for the one you are pairing, if it syncs while the dialog is open.
 4. The first sync starts at once and brings over the whole vault; later syncs send only what changed.
 
 While the pairing dialog is open the screen stays on, since Android cuts a sleeping app off the network.
@@ -92,8 +95,10 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Blocks you added under a page another device purged** are kept.
   If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
-  Only blocks that never reached the other device are kept; edits to blocks it already had go with the page.
-  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
+  A block the other device already had is kept the same way when you gave it a tag or an attachment in that time; an edit to its text alone goes with the page.
+  A tag or an attachment you only took off does not keep it, and one a third device added is kept by that device.
+  If both devices gave an untagged block its first tag (or a block with no file its first file) before one deleted the page, the block may go with the page: which of the two writes the doc keeps is not yours to choose.
+  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, tag or attach a file to, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
 - **A page another device moved to another space** takes with it what you did to it here before the two synced: the text you edited, the blocks you added and the blocks you dragged onto it are on the page in its new space, on both devices, with no toast.
   Where both devices edited one block, the text from the device that did not move the page is the one kept.
   A property, a tag or a task state you set on the page in that time, and a new order of its blocks, are not carried (#7586).

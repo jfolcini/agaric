@@ -56,6 +56,7 @@ vi.mock('lucide-react', () => ({
   Tag: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="tag-icon" {...props} />,
   Trash2: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="trash2-icon" {...props} />,
   Undo2: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="undo2-icon" {...props} />,
+  X: (props: React.SVGProps<SVGSVGElement>) => <svg data-testid="x-icon" {...props} />,
 }))
 
 const defaultProps: PageHeaderMenuProps = {
@@ -67,7 +68,9 @@ const defaultProps: PageHeaderMenuProps = {
   onRedo: vi.fn(),
   onOpenOutline: vi.fn(),
   onShowInGraph: vi.fn(),
-  onInsertEmoji: vi.fn(),
+  hasIcon: false,
+  onSetIcon: vi.fn(),
+  onRemoveIcon: vi.fn(),
   onKebabOpenChange: vi.fn(),
   onAddAlias: vi.fn(),
   onAddTag: vi.fn(),
@@ -134,7 +137,7 @@ describe('PageHeaderMenu rendering', () => {
 
     expect(screen.getByText(t('pageHeader.openOutline'))).toBeInTheDocument()
     expect(screen.getByText(t('pageHeader.showInGraph'))).toBeInTheDocument()
-    expect(screen.getByText(t('pageHeader.insertEmoji'))).toBeInTheDocument()
+    expect(screen.getByText(t('pageHeader.setIcon'))).toBeInTheDocument()
     expect(screen.getByText('Add alias')).toBeInTheDocument()
     expect(screen.getByText('Add tag')).toBeInTheDocument()
     expect(screen.getByText('Properties…')).toBeInTheDocument()
@@ -210,14 +213,31 @@ describe('PageHeaderMenu interaction', () => {
     expect(onShowInGraph).toHaveBeenCalledOnce()
   })
 
-  it('calls onInsertEmoji when "Insert emoji" is clicked', async () => {
-    const onInsertEmoji = vi.fn()
+  it('offers "Set icon…" and no "Remove icon" on a page without an icon', async () => {
+    const onSetIcon = vi.fn()
     const user = userEvent.setup()
 
-    renderMenu({ kebabOpen: true, onInsertEmoji })
+    renderMenu({ kebabOpen: true, onSetIcon })
 
-    await user.click(screen.getByRole('menuitem', { name: t('pageHeader.insertEmoji') }))
-    expect(onInsertEmoji).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('menuitem', { name: 'Remove icon' })).toBeNull()
+    await user.click(screen.getByRole('menuitem', { name: 'Set icon…' }))
+    expect(onSetIcon).toHaveBeenCalledOnce()
+  })
+
+  it('offers "Change icon…" with "Remove icon" below it on a page with an icon', async () => {
+    const onSetIcon = vi.fn()
+    const onRemoveIcon = vi.fn()
+    const user = userEvent.setup()
+
+    renderMenu({ kebabOpen: true, hasIcon: true, onSetIcon, onRemoveIcon })
+
+    await user.click(screen.getByRole('menuitem', { name: 'Change icon…' }))
+    expect(onSetIcon).toHaveBeenCalledOnce()
+    screen.getByRole('menuitem', { name: 'Change icon…' }).focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Remove icon' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onRemoveIcon).toHaveBeenCalledOnce()
   })
 
   it('calls onAddAlias when "Add alias" clicked', async () => {
@@ -412,7 +432,7 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
 
     const menu = screen.getByRole('menu', { name: /page actions/i })
     const items = within(menu).getAllByRole('menuitem')
-    // addAlias, addTag, addProperty, insertEmoji, openOutline, showInGraph,
+    // addAlias, addTag, addProperty, setIcon, openOutline, showInGraph,
     // toggleTemplate, toggleJournalTemplate, undo, redo, editSource, Export,
     // delete = 13 (no history / openInNewTab / move entry by default, and
     // Export's rows only once it opens).
@@ -725,7 +745,7 @@ describe('PageHeaderMenu sections', () => {
       t('pageHeader.sectionEdit'),
     ])
     expect(sections.map(names)).toEqual([
-      ['Add alias', 'Add tag', 'Properties…', t('pageHeader.insertEmoji')],
+      ['Add alias', 'Add tag', 'Properties…', t('pageHeader.setIcon')],
       [
         t('pageHeader.openOutline'),
         t('pageHeader.pageHistory'),

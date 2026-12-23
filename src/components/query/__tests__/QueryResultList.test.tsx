@@ -365,6 +365,58 @@ describe('QueryResultList', () => {
     },
   )
 
+  it('shows a task’s priority and dates, names its row with them, and changes them there', async () => {
+    const task = makeBlock({
+      id: 'A',
+      content: 'Task A',
+      todo_state: 'TODO',
+      priority: '1',
+      due_date: '2099-08-09',
+      page_id: 'P1',
+      parent_id: 'P1',
+    })
+    stubInvoke(vi.mocked(invoke), {
+      get_block: () => makeBlockRow(task),
+      set_property_batch: () => ({ updated: 1, op_refs: [] }),
+    })
+    const onNavigate = vi.fn()
+    const user = userEvent.setup()
+    const { container } = render(
+      <QueryResultList
+        results={[task, makeBlock({ id: 'B', content: 'Task B', priority: '2' })]}
+        pageTitles={new Map([['P1', 'Roadmap']])}
+        onNavigate={onNavigate}
+      />,
+    )
+    const rowA = screen.getByRole('listitem', { name: /^TODO Task A P1 .*Aug.* Roadmap$/ })
+    expect(rowA).toHaveTextContent(/Task A.*P1.*Aug 9.*Roadmap/)
+    expect(await axe(container)).toHaveNoViolations()
+
+    // From the keyboard: the row, its checkbox, its priority, its date.
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    const badge = within(rowA).getByTestId('priority-badge')
+    expect(badge).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith('“Task A” is priority 2', expect.anything()),
+    )
+    await user.tab()
+    expect(within(rowA).getByRole('button', { name: /Aug/ })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    const editor = await screen.findByTestId('due-date-popover')
+    // A click in the row's React tree but outside the row, as on a sheet's scrim.
+    fireEvent.click(editor.parentElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(onNavigate).not.toHaveBeenCalled()
+
+    // The other row's marks are not in the Tab order; the arrow keys reach its row from here.
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('listitem', { name: 'Task B P2' })).toHaveFocus()
+    expect(within(rowA).getByTestId('priority-badge')).toHaveAttribute('tabindex', '-1')
+  })
+
   it('keeps the cursor when a task before it leaves the list', async () => {
     const [a, b, c] = ['A', 'B', 'C'].map((id) => makeBlock({ id, content: `Task ${id}` }))
     const user = userEvent.setup()

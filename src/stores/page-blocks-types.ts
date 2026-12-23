@@ -181,14 +181,19 @@ export interface PageBlockState {
   edit: (
     blockId: string,
     content: string,
-    options?: { merge?: boolean; undoGroup?: string; baseText?: string; revertOnFailure?: boolean },
+    options?: {
+      merge?: boolean
+      undoGroup?: string
+      baseText?: string | undefined
+      revertOnFailure?: boolean
+    },
   ) => Promise<boolean>
   /**
-   * Show `content` in the block and write it as it is, after the block's
-   * unanswered saves. Rejects when the write failed, leaving the text shown for
-   * the caller to take back.
+   * Show `content` in the block and write it after the block's unanswered
+   * saves. `baseText` as for `edit`. Rejects when the write failed, leaving the
+   * text shown for the caller to take back.
    */
-  sendText: (blockId: string, content: string) => Promise<WithOps<BlockRow>>
+  sendText: (blockId: string, content: string, baseText: string) => Promise<WithOps<BlockRow>>
   /**
    * Resolves once no save of `blockId`'s text (`edit`, `sendText`, `splitOff`, or
    * `mergeInto` into it) is unanswered, a resend after `pool_busy` included: an
@@ -213,8 +218,13 @@ export interface PageBlockState {
    * Split `markdown` with newlines into blocks: the first line edits the
    * original, the rest are created below. `true` only when the plan fully
    * committed (a noop included), so the blur path can gate its draft discard.
+   * `baseText` as for `edit`.
    */
-  splitBlock: (blockId: string, markdown: string) => Promise<boolean>
+  splitBlock: (
+    blockId: string,
+    markdown: string,
+    options?: { baseText?: string },
+  ) => Promise<boolean>
 
   /**
    * Enter inside a block's text, as one `split_block` command and one undo

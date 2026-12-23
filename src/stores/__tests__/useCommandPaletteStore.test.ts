@@ -42,10 +42,10 @@ describe('useCommandPaletteStore — open / close', () => {
     expect(useCommandPaletteStore.getState().previousFocusedElement).toBeNull()
   })
 
-  it('opens in search mode regardless of prior mode', () => {
-    useCommandPaletteStore.setState({ mode: 'commands' })
+  it('opens in search mode, for the current tab, however it was used before', () => {
+    useCommandPaletteStore.setState({ mode: 'commands', newTab: true })
     useCommandPaletteStore.getState().open$()
-    expect(useCommandPaletteStore.getState().mode).toBe('search')
+    expect(useCommandPaletteStore.getState()).toMatchObject({ mode: 'search', newTab: false })
   })
 
   it('keeps what it shows while it closes', () => {

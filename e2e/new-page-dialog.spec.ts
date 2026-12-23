@@ -38,17 +38,6 @@ async function expectOnePageTitled(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('grid').getByText(title, { exact: true })).toHaveCount(1)
 }
 
-/**
- * Resolves once the dialog's code, which the app loads when idle after boot,
- * has run. `networkidle` cannot tell: once reached it stays reached, also when
- * the idle load starts later. The link is what vite adds as that load starts.
- */
-async function dialogPreloaded(page: Page): Promise<void> {
-  const link = page.locator('link[rel="modulepreload"][href*="/NewPageDialog-"]')
-  const href = await link.getAttribute('href')
-  await page.evaluate(`import(${JSON.stringify(href)})`)
-}
-
 async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(titleInput(page)).toBeFocused()
   await titleInput(page).fill(title)
@@ -130,21 +119,12 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
     })
   }
 
-  // The keys follow the chord at once, as a person's do: no wait for the field.
-  test('Ctrl+N and typing at once keeps every letter', async ({ page }) => {
-    await dialogPreloaded(page)
-    await page.keyboard.press('Control+n')
-    await page.keyboard.type('Weekly review', { delay: 40 })
-    await expect(titleInput(page)).toHaveValue('Weekly review')
-  })
-
   test('Ctrl+N from inside a block and typing at once leaves the block as it was', async ({
     page,
   }) => {
     await openPage(page, 'Getting Started')
     await focusBlock(page, 0)
     await replaceEditorText(page, 'Existing note')
-    await dialogPreloaded(page)
     await page.keyboard.press('Control+n')
     await page.keyboard.type('Weekly review', { delay: 40 })
     await expect(titleInput(page)).toHaveValue('Weekly review')

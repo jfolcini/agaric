@@ -61,7 +61,8 @@ const spread = (random: Random) => (random() + random() + random() + random() - 
 function wobble(random: Random, points: number): (angle: number) => number {
   const values = Array.from({ length: points }, random)
   return (angle) => {
-    const turn = (((angle / (Math.PI * 2)) % 1) + 1) % 1
+    // A turn on, since the first gill can stand just before 0.
+    const turn = angle / (Math.PI * 2) + 1
     const at = Math.floor(turn * points)
     const between = turn * points - at
     const ease = between * between * (3 - 2 * between)
@@ -148,9 +149,7 @@ export function drawSporePrint(
     const angle = random() * Math.PI * 2
     const out = 0.97 + random() ** 3.4 * 0.3
     const r = rim(angle) * out
-    const alpha = strength * (0.55 - (out - 0.97) * 1.5) * (0.35 + random() * 0.6)
-    if (alpha <= 0) continue
-    context.globalAlpha = alpha
+    context.globalAlpha = strength * (0.55 - (out - 0.97) * 1.5) * (0.35 + random() * 0.6)
     const size = 0.4 + random() * random() * 1.3
     context.beginPath()
     context.arc(Math.cos(angle) * r, Math.sin(angle) * r, size * 0.6, 0, Math.PI * 2)

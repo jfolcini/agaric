@@ -258,6 +258,7 @@ async fn batch_import_defers_reproject_and_counts_to_end_of_chunk() {
     // Reset the spies immediately before the measured chunk so only the chunk's
     // deferred flush is counted.
     crate::loro::projection::reproject_call_spy::reset();
+    crate::loro::engine::sibling_read_spy::reset();
     super::recompute_call_spy::reset();
 
     let task = crate::materializer::MaterializeTask::BatchApplyOps(Arc::new(records));
@@ -271,6 +272,11 @@ async fn batch_import_defers_reproject_and_counts_to_end_of_chunk() {
         crate::loro::projection::reproject_call_spy::count(),
         1,
         "chunk must reproject the single touched parent group ONCE, not once per block"
+    );
+    assert_eq!(
+        crate::loro::engine::sibling_read_spy::count(),
+        N,
+        "and read that group ONCE: per block, an import of N lines reads N * N / 2"
     );
     assert_eq!(
         super::recompute_call_spy::count(),

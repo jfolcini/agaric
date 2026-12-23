@@ -1,7 +1,17 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, getInvokeCalls, installIpcRecorder, openPage, test, waitForBoot } from './helpers'
+import {
+  activeDialog,
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  navigateToView,
+  openPage,
+  seedBulkPages,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The rows in view fetch their properties, attachments and link
@@ -123,4 +133,60 @@ test('opening and scrolling a 300-row page fetches its rows once (#5443) @pages 
   await expect(page.getByText(`row ${ROWS - 1} lorem`)).toBeInViewport()
   const scrolled = await settle(page)
   for (const cmd of ROW_FETCHES) expect(scrolled[cmd], cmd).toBeLessThanOrEqual(SCROLLED_MAX)
+})
+
+/** The pages asked for in each read a page icon could cause: the space's icons, and their rows. */
+async function iconReads(page: Page): Promise<{ lists: number; rows: number[] }> {
+  const lists = (await getInvokeCalls(page, 'query_by_property')).filter(
+    (args) => (args['request'] as { key: string }).key === 'icon',
+  )
+  const rows = (await getInvokeCalls(page, 'get_batch_properties')).map(
+    (args) => (args['blockIds'] as string[]).length,
+  )
+  return { lists: lists.length, rows }
+}
+
+test('a Pages list of 1,000 icons reads none of them per row @pages', async ({ page }) => {
+  await waitForBoot(page)
+  // Opened first: among the others it is a row to scroll to.
+  await openPage(page, 'Quick Notes')
+  await seedBulkPages(page, 1000)
+  await page.evaluate(async (spaceId) => {
+    const { invoke } = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
+      }
+    ).__TAURI_INTERNALS__
+    const pages = (await invoke('list_all_pages_in_space', {
+      scope: { kind: 'active', space_id: spaceId },
+    })) as Array<{ id: string; content: string }>
+    for (const { id, content } of pages)
+      if (content.startsWith('Bulk Page'))
+        await invoke('set_property', { blockId: id, key: 'icon', value: { value_text: '🌱' } })
+  }, SEED_IDS.SPACE_PERSONAL)
+  await installIpcRecorder(page)
+
+  // Setting one icon reads the space's again, in one go, and so does the mock's change feed,
+  // which names every domain for every write.
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Set icon…', exact: true }).click()
+  await activeDialog(page).getByRole('gridcell').first().click()
+  await expect
+    .poll(async () => (await iconReads(page)).rows.filter((rows) => rows === 1001))
+    .toHaveLength(2)
+  const before = await iconReads(page)
+  expect(before.lists).toBe(2)
+
+  await navigateToView(page, 'Pages')
+  const icons = page.locator('[data-page-item] [data-page-icon]')
+  await expect(icons.nth(10)).toHaveText('🌱')
+  await page.locator('[data-page-item]').nth(5).hover()
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.wheel(0, 1200)
+    // A user's wheel cadence, as above.
+    await page.waitForTimeout(50)
+  }
+  await expect(page.locator('[data-page-item]', { hasText: 'Bulk Page 001' })).toHaveCount(0)
+  await expect(icons.nth(10)).toHaveText('🌱')
+  expect(await iconReads(page)).toEqual(before)
 })

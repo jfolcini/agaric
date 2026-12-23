@@ -122,7 +122,7 @@ export interface UnmountFlushDeps {
   changed: string
   /**
    * The editor's `storedMarkdown`, read before `unmount()` resets it: the
-   * plain edit is rebased from it when the block holds another text by then.
+   * writes are rebased from it when the block holds another text by then.
    */
   base: string
   edit: (
@@ -130,7 +130,11 @@ export interface UnmountFlushDeps {
     content: string,
     options?: { baseText?: string },
   ) => Promise<boolean> | void
-  splitBlock: (blockId: string, content: string) => Promise<boolean> | void
+  splitBlock: (
+    blockId: string,
+    content: string,
+    options?: { baseText?: string },
+  ) => Promise<boolean> | void
   rootParentId: string | null
   /** Needed only for the checkbox branch's optimistic write. */
   pageStore?: PageBlockStoreLike | undefined
@@ -162,7 +166,7 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
   if (classified.kind === 'split') {
     bumpFlushSeq(blockId)
     onWillSplit?.()
-    const outcome = invokeSync(() => splitBlock(blockId, changed))
+    const outcome = invokeSync(() => splitBlock(blockId, changed, { baseText: base }))
     if (outcome && deps.rootParentId !== null) trackPageFlush(deps.rootParentId, outcome)
     return { kind: 'split', outcome }
   }
@@ -205,19 +209,21 @@ async function commitTyped(
   mySeq: number,
   invokeSync: <T>(fn: () => T) => T,
 ): Promise<boolean> {
-  const { blockId, loaded, changed, edit, pageStore, rootParentId, dedupe } = deps
+  const { blockId, loaded, changed, base, edit, pageStore, rootParentId, dedupe } = deps
   // The user can switch spaces while a step saves.
   const spaceId = useSpaceStore.getState().currentSpaceId
   const folded = classified.kind === 'checkbox' ? classified.cleanContent : changed
   const added = addedInlineProperties(loaded, folded)
   let content = stripPropertyLines(folded, new Set(added.map((prop) => prop.lineIndex)))
   let lastWrite =
-    dedupe?.content === content ? dedupe.outcome : invokeSync(() => edit(blockId, content))
+    dedupe?.content === content
+      ? dedupe.outcome
+      : invokeSync(() => edit(blockId, content, { baseText: base }))
   // The text each step writes is the next step's; the same text twice is one write.
   const write = (id: string, next: string): Promise<boolean> | void => {
     if (next === content) return lastWrite
+    lastWrite = edit(id, next, { baseText: content })
     content = next
-    lastWrite = edit(id, next)
     return lastWrite
   }
   const current = () => readFlushSeq(blockId) === mySeq

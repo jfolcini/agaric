@@ -12,6 +12,7 @@ import type React from 'react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import {
   VirtualizedBlockList,
   type VirtualRowContext,
@@ -68,7 +69,8 @@ export const GROUP_HEADER_CLASS =
  * A group's rows, inset so their text starts under the header's title and ends
  * where its count does: the header's `px-3`, less a row's own `px-2`.
  */
-export const GROUP_LIST_CLASS = 'mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
+export const GROUP_LIST_CLASS =
+  '@container/task-list mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */
@@ -211,16 +213,19 @@ function CollapsibleGroupListInner<G extends GroupItem>({
           display.breadcrumb === undefined ? displayPageTitle(display.label) : display.label
         const toggleLabel = isExpanded ? t('group.collapseGroup') : t('group.expandGroup')
         const titleText = (
-          <span className="flex min-w-0 flex-col">
-            <TruncatedText>{label}</TruncatedText>
-            {display.breadcrumb !== undefined && (
-              <TruncatedText
-                className="text-xs font-normal text-muted-foreground"
-                data-testid="group-header-breadcrumb"
-              >
-                {display.breadcrumb}
-              </TruncatedText>
-            )}
+          <span className="flex min-w-0 items-center gap-2">
+            <PageIcon pageId={group.page_id} />
+            <span className="flex min-w-0 flex-col">
+              <TruncatedText>{label}</TruncatedText>
+              {display.breadcrumb !== undefined && (
+                <TruncatedText
+                  className="text-xs font-normal text-muted-foreground"
+                  data-testid="group-header-breadcrumb"
+                >
+                  {display.breadcrumb}
+                </TruncatedText>
+              )}
+            </span>
           </span>
         )
         return (

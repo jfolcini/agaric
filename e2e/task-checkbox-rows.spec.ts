@@ -5,6 +5,8 @@
  * `task-rows-undo.spec.ts`.
  */
 
+import type { Locator } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
@@ -77,6 +79,70 @@ test('the Agenda checkbox ticks the task like a block @journal @editor', async (
     .toBe('DONE')
   // The click ticked in place: the journal is still showing the Agenda.
   await expect(page.getByTestId('agenda-view')).toBeVisible()
+})
+
+test('in a narrow window only a tag row with a date takes two lines @pages', async ({ page }) => {
+  await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', due: 0, tagIds: [SEED_IDS.TAG_IDEA] },
+    { content: 'Ask about the boiler', tagIds: [SEED_IDS.TAG_IDEA] },
+  ])
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  await page.setViewportSize({ width: 412, height: 900 })
+  const middle = async (part: Locator) => {
+    const box = await part.boundingBox()
+    if (!box) throw new Error('no box')
+    return box.y + box.height / 2
+  }
+  const row = (text: string) =>
+    page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: text })
+  const plain = row('Ask about the boiler')
+  const chevron = plain.getByRole('button').first()
+  const text = plain.locator('.linked-reference-item-text')
+  expect(Math.abs((await middle(text)) - (await middle(chevron)))).toBeLessThan(1)
+  const task = row(TASK)
+  expect(await middle(task.getByRole('button', { name: /Today/ }))).toBeGreaterThan(
+    (await middle(task.locator('.linked-reference-item-text'))) + 10,
+  )
+})
+
+test('beside the side pane a task keeps its text: its dates go under it @pages @search @sidepane', async ({
+  page,
+}) => {
+  const [, link] = (await seedSearchBlocks(page, [
+    {
+      content: `${TASK} about the boiler`,
+      todo: 'TODO',
+      priority: '1',
+      due: 0,
+      scheduled: 0,
+      tagIds: [SEED_IDS.TAG_IDEA],
+      props: { context: 'boiler' },
+    },
+    { content: `See [[${SEED_IDS.PAGE_MEETINGS}]]` },
+    { content: '{{query type:property key:context value:boiler}}' },
+  ])) as [string, string, string]
+  await openPage(page, 'Projects')
+  await page
+    .locator(`[data-testid="sortable-block"][data-block-id="${link}"] [data-type="block-link"]`)
+    .click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('complementary', { name: /^Side pane: / })).toBeVisible()
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const datesUnderText = async (row: Locator) => {
+    const text = await row.getByText('about the boiler').first().boundingBox()
+    const date = await row.locator('.due-date-chip').boundingBox()
+    if (!text || !date) throw new Error('no box')
+    expect(date.y).toBeGreaterThan(text.y + text.height / 2)
+  }
+
+  await datesUnderText(page.getByTestId('query-result-item').filter({ hasText: TASK }))
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  const tagged = page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: TASK })
+  await datesUnderText(tagged)
+  await navigateToView(page, 'Search')
+  await page.getByPlaceholder('Search blocks...').fill('plumber')
+  await datesUnderText(page.getByRole('option').filter({ hasText: 'about the boiler' }))
 })
 
 for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {

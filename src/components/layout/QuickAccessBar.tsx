@@ -4,8 +4,7 @@
  * A single `<nav>` holding the MRU **recents scroller**: the existing
  * recents list — `<ScrollArea orientation="horizontal">`, wheel-to-horizontal
  * handler, overflow mask, MRU exclusion of the currently-open page. Click →
- * `navigateToPage`, Ctrl/Cmd/middle → a background tab. Recents are per-space
- *. Chips stay text-only (history).
+ * `navigateToPage`, Ctrl/Cmd/middle → a background tab. Recents are per-space.
  *
  * The former "destinations cluster" (a hard-coded Pages/Tags/Graph/Search
  * allowlist) was removed (#83): those four entries duplicated the left sidebar
@@ -24,6 +23,9 @@
  *     the always-present destinations zone is gone).
  *   - Settings → null: opening a page from inside Settings is not wanted;
  * the tab bar stays as the way back.
+ *
+ * The row slides under the top bar as the reader scrolls down: `data-recents` in
+ * `index.css`, which also moves the header below it and the scroller behind both.
  */
 
 import type React from 'react'
@@ -31,6 +33,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { RecentPageChip } from '@/components/ui/recent-page-chip'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -38,6 +41,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useScrollPast } from '@/hooks/useScrolledUp'
 import { displayPageTitle } from '@/lib/date-utils'
 import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
@@ -53,8 +57,10 @@ export function QuickAccessBar(): React.ReactElement | null {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const recentPages = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
 
-  // Currently-open pageId so we can exclude it from the recents zone.
+  // The page on screen is left out. In every other view the open tab's page is one the user left.
+  const onPage = useNavigationStore((s) => s.currentView === 'page-editor')
   const activePageId = useTabsStore((s) => {
+    if (!onPage) return undefined
     const tabs = selectTabsForSpace(s, currentSpaceId)
     const idx = selectActiveTabIndexForSpace(s, currentSpaceId)
     const active = tabs[idx]
@@ -125,6 +131,9 @@ export function QuickAccessBar(): React.ReactElement | null {
     }
   }, [])
 
+  const rowRef = useRef<HTMLElement>(null)
+  const scrollPast = useScrollPast(rowRef)
+
   // Right-edge fade when the recents zone overflows.
   const viewportRef = useRef<HTMLDivElement>(null)
   const [hasOverflow, setHasOverflow] = useState(false)
@@ -144,7 +153,9 @@ export function QuickAccessBar(): React.ReactElement | null {
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- roving-tabindex keyboard navigation: the <nav> intercepts arrow keys delegated up from its focused recent chips to move focus between them. The chips are the interactive controls; the <nav> only routes keys.
     <nav
+      ref={rowRef}
       aria-label={t('recent.ariaLabel')}
+      data-recents={scrollPast}
       className="border-b border-border/40 bg-background"
       data-testid="quick-access-bar"
       onKeyDown={(e) => {
@@ -189,6 +200,7 @@ export function QuickAccessBar(): React.ReactElement | null {
                     className="justify-start"
                     onClick={(e) => handleRecentClick(ref, e)}
                   >
+                    <PageIcon pageId={ref.pageId} />
                     <TruncatedText text={fullTitle}>{displayTitle}</TruncatedText>
                   </RecentPageChip>
                 </NewTabTarget>

@@ -542,16 +542,36 @@ describe('graphLocal', () => {
   })
 })
 
-describe('sidebarOpen', () => {
-  it('is open until this device folds it', () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    onTestFinished(() => warn.mockRestore())
-    expect(readPreference(PREFERENCES.sidebarOpen)).toBe(true)
-    localStorage.setItem('agaric:sidebarOpen', 'false')
-    expect(readPreference(PREFERENCES.sidebarOpen)).toBe(false)
-    // A preference of a space or a page warns when read without its id.
-    expect(warn).not.toHaveBeenCalled()
-  })
+describe('a choice kept on this device', () => {
+  const choice =
+    <T>(pref: PreferenceDefinition<T>, start: T, other: T) =>
+    (key: string) => {
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      onTestFinished(() => warn.mockRestore())
+      expect(readPreference(pref)).toBe(start)
+      for (const value of [other, start]) {
+        writePreference(pref, value)
+        expect(localStorage.getItem(key)).toBe(String(value))
+        expect(readPreference(pref)).toBe(value)
+      }
+      // A preference of a space or a page warns when read without its id.
+      expect(warn).not.toHaveBeenCalled()
+      localStorage.setItem(key, 'no longer offered')
+      expect(readPreference(pref)).toBe(start)
+    }
+
+  // The keys are spelled out: under another one, what the user chose is lost.
+  it.each([
+    ['agaric:sidebarOpen', choice(PREFERENCES.sidebarOpen, true, false)],
+    ['tag-fields-collapsed', choice(PREFERENCES.tagFieldsCollapsed, true, false)],
+    ['agaric:keep-running-explained', choice(PREFERENCES.keepRunningExplained, false, true)],
+    ['agaric:look', choice(PREFERENCES.look, 'default', 'spore')],
+    ['agaric:note-font', choice(PREFERENCES.noteFont, 'default', 'literata')],
+    ['agaric:accent', choice(PREFERENCES.accent, 'default', 'accent-rose')],
+    ['agaric:agenda:groupBy', choice(PREFERENCES.agendaGroupBy, 'date', 'none')],
+    ['agaric:agenda:sortBy', choice(PREFERENCES.agendaSortBy, 'priority', 'page')],
+    ['agaric:agenda:oldDefaultDropped', choice(PREFERENCES.agendaOldDefaultDropped, false, true)],
+  ])('%s starts as it should, and is read back as it was left', (key, check) => check(key))
 })
 
 describe('debugMode', () => {

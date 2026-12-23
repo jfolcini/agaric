@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -16,10 +17,13 @@ import { reloadMeetingLink } from '@/components/attachments/meeting-link'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
+import { KeyboardShortcuts } from '@/components/common/KeyboardShortcuts'
 import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
 import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
+import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
+import { QuickCaptureDialog } from '@/components/dialogs/QuickCaptureDialog'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
@@ -38,6 +42,7 @@ import { PhoneNavBar } from '@/components/mobile/PhoneNavBar'
 import { SearchSheetTrigger } from '@/components/mobile/SearchSheetTrigger'
 import { BootGate } from '@/components/pages/BootGate'
 import { useHeaderLabel, ViewDispatcher } from '@/components/pages/ViewDispatcher'
+import { InPageFind } from '@/components/query/InPageFind'
 import { useHasImported } from '@/components/settings/useImportRunner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useBottomSheetOpen } from '@/components/ui/sheet'
@@ -96,12 +101,15 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
-// `KeyboardShortcuts` and `WelcomeModal` are top-level overlays mounted
-// outside the view dispatcher; the rest of the lazy-loaded view chunks
-// And the shared `<ViewFallback>` Suspense skeleton live in
-// `./components/ViewDispatcher`.
-const KeyboardShortcuts = lazyWithPreload(() =>
-  import('@/components/common/KeyboardShortcuts').then((m) => ({ default: m.KeyboardShortcuts })),
+// The overlays loaded apart from the app. Until its chunk has run, an overlay has
+// no field, and the keys that follow its shortcut are lost, so the ones a shortcut
+// opens for typing are plain imports. The palette, and the search sheet that shows
+// it, are too large for the boot path: they load once the app is idle.
+const CommandPalette = lazyWithPreload(() =>
+  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+)
+const SearchSheet = lazyWithPreload(() =>
+  import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
 )
 const WelcomeModal = lazy(() =>
   import('@/components/pages/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
@@ -110,22 +118,9 @@ const WelcomeModal = lazy(() =>
 const GestureCoachMark = lazy(() =>
   import('@/components/mobile/GestureCoachMark').then((m) => ({ default: m.GestureCoachMark })),
 )
-// PERF: code-splitting the shell-level dialogs, which `LazyOverlay` mounts on
-// their first opening, keeps `BugReportDialog → bug-report-zip.ts → jszip` (≈96 KB
-// `export-graph` chunk) and the `QuickCaptureDialog` editor surface off
-// the critical path until the user actually triggers each one. Each
-// component is a named export, so the dynamic-import re-export shape is
-// required for `React.lazy`.
+// Keeps `BugReportDialog → bug-report-zip.ts → jszip` off the critical path.
 const BugReportDialog = lazy(() =>
   import('@/components/dialogs/BugReportDialog').then((m) => ({ default: m.BugReportDialog })),
-)
-const QuickCaptureDialog = lazyWithPreload(() =>
-  import('@/components/dialogs/QuickCaptureDialog').then((m) => ({
-    default: m.QuickCaptureDialog,
-  })),
-)
-const NewPageDialog = lazyWithPreload(() =>
-  import('@/components/dialogs/NewPageDialog').then((m) => ({ default: m.NewPageDialog })),
 )
 const ImportQuestions = lazy(() =>
   import('@/components/settings/ImportQuestions').then((m) => ({ default: m.ImportQuestions })),
@@ -133,35 +128,10 @@ const ImportQuestions = lazy(() =>
 const MeetingDialog = lazy(() =>
   import('@/components/attachments/MeetingDialog').then((m) => ({ default: m.MeetingDialog })),
 )
-// The three search overlays (`SearchOverlays` below mounts them): the
-// in-page find toolbar (Ctrl+F), the Cmd/Ctrl+K command palette, and the
-// mobile unified search sheet. The sheet's header trigger
-// (`<SearchSheetTrigger />`) is the touch-only entry point; keyboard users
-// still go through Ctrl+F / Cmd+K / Ctrl+Shift+F.
-const InPageFind = lazyWithPreload(() =>
-  import('@/components/query/InPageFind').then((m) => ({ default: m.InPageFind })),
-)
-const CommandPalette = lazyWithPreload(() =>
-  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette })),
-)
-const SearchSheet = lazyWithPreload(() =>
-  import('@/components/mobile/SearchSheet').then((m) => ({ default: m.SearchSheet })),
-)
 
-/**
- * Loads the chunks of the overlays a shortcut opens for typing, so the first
- * open renders without suspending: a key pressed before a held-back overlay
- * has the focus goes to whatever had it.
- */
-function preloadTypedOverlays(): void {
-  for (const overlay of [
-    InPageFind,
-    CommandPalette,
-    SearchSheet,
-    NewPageDialog,
-    QuickCaptureDialog,
-    KeyboardShortcuts,
-  ]) {
+/** Loads the palette's chunks, so that its first open renders without suspending. */
+function preloadPalette(): void {
+  for (const overlay of [CommandPalette, SearchSheet]) {
     overlay.preload().catch((err: unknown) => {
       logger.warn('App', 'overlay preload failed', undefined, err)
     })
@@ -307,9 +277,8 @@ function syncStateLine(
 
 /**
  * The App-level search overlays, each mounted once its store's `open` flag is
- * set: all three render nothing while closed, so mounting them at boot fetched
- * and evaluated their chunks on the boot path. They load on the first idle
- * period instead, so the first Cmd+K or sheet tap does not wait on the chunk.
+ * set: the in-page find toolbar (Ctrl+F), the Ctrl+K palette and the phone's
+ * search sheet, which `<SearchSheetTrigger />` opens.
  *
  * Mutual exclusion: when the mobile search sheet shows a segment it mounts that
  * segment's body itself, so the matching App-level overlay hides rather than
@@ -326,8 +295,8 @@ function SearchOverlays(): ReactElement {
   const sheetOpen = useSearchSheetStore((s) => s.open)
   const sheetShowsPalette = useSearchSheetStore((s) => s.open && s.mode === 'all-pages')
   useEffect(() => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadTypedOverlays)
-    else setTimeout(preloadTypedOverlays, 0)
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadPalette)
+    else setTimeout(preloadPalette, 0)
   }, [])
   return (
     <>
@@ -374,9 +343,7 @@ function FindBar({ variant }: { variant: 'header' | 'overlay' }): ReactElement |
   if (!findOpen || sheetShowsFind || phoneLayout !== (variant === 'overlay')) return null
   return (
     <FeatureErrorBoundary name="Find in page" nameKey="errorBoundary.section.findInPage">
-      <Suspense fallback={null}>
-        <InPageFind variant={variant} />
-      </Suspense>
+      <InPageFind variant={variant} />
     </FeatureErrorBoundary>
   )
 }
@@ -708,60 +675,16 @@ function App() {
   // soon as the boot-gated viewport mounts, not on the first navigation.
   useScrollRestore(mainContentEl, viewKey)
 
-  // ── View transition fade ─────────────────────────────────────────
-  // The pane hides synchronously when the view key changes and fades back in
-  // via CSS once the new view has had a beat to load.
-  //
-  // `fadeVisible` is DERIVED from which view key has been faded in, never held
-  // as its own boolean. The boolean version re-armed the fade-in from
-  // `useEffect(…, [fadeVisible])`, and an effect only sees values React
-  // COMMITS: when a second view change coalesced with the pending
-  // `setFadeVisible(true)`, the committed value went `false → false`, the
-  // effect was skipped, no timer was re-armed, and the pane stayed `opacity-0`
-  // until the next navigation — a blank app under a correct header and
-  // sidebar. Keying on `viewKey` removes the class rather than narrowing the
-  // window, since the deps provably change on every switch however React
-  // batches. Computing it during render keeps the hide in the same commit as
-  // the view change.
-  //
-  // Keying on the view has two consequences that the boolean did not have.
-  // Both are deliberate and both are pinned in `viewTransition.test.tsx`:
-  //
-  //  1. The beat is measured from the LAST switch, not the first. The effect
-  //     clears and re-arms whenever `viewKey` changes, so clicking through
-  //     views faster than 150ms keeps the pane blank until the user pauses.
-  //     That is the intent: the view that ends up on screen is the
-  //     one that gets its load beat. The boolean armed a single timer on the
-  //     first switch and then revealed whichever view happened to be current
-  //     when it fired, typically one that had had far less than 150ms.
-  //  2. Re-entering a view inside its own fade window (A → B → A) skips the
-  //     hide: B's timer never fired, so `visibleKey` is still A and
-  //     `fadeVisible` is true on the return render. Note this is NOT
-  //     "the DOM still holds A" — `ViewDispatcher` switches on `currentView`,
-  //     so A is genuinely unmounted and remounted, and views that load into
-  //     local state (TagList, PageBrowser, TrashView) re-fetch and can show a
-  //     skeleton frame. We take that over 150ms more blankness: the pane is
-  //     already `opacity-0` at that instant so nothing is flashed away, A has
-  //     already earned one beat, and this is what BOUNDS (1) — an oscillating
-  //     user always has a view that comes back at once instead of a pane that
-  //     stays blank for as long as they keep clicking.
-  //
-  // With motion off there is no fade for content to land in the middle of, so
-  // the pane shows at once instead of standing blank for the beat. The effect
-  // still records the key, so turning motion back on cannot strand a hidden pane.
-  const [visibleKey, setVisibleKey] = useState(viewKey)
-  const fadeVisible = visibleKey === viewKey || shouldReduceMotion()
-
-  useEffect(() => {
-    if (visibleKey === viewKey) return undefined
-    // Delay fade-in by 150ms to allow page content to load from SQLite
-    // before the opacity transition begins, preventing CLS from skeleton
-    // placeholders being replaced by actual content mid-fade.
-    const id = setTimeout(() => {
-      setVisibleKey(viewKey)
-    }, 150)
-    return () => clearTimeout(id)
-  }, [viewKey, visibleKey])
+  // ── View change fade ─────────────────────────────────────────────
+  // Started by hand: one page after another changes no element here.
+  const viewRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const view = viewRef.current
+    if (!view || shouldReduceMotion()) return
+    view.classList.remove('view-enter')
+    view.getBoundingClientRect() // Without a layout between the two, nothing starts again.
+    view.classList.add('view-enter')
+  }, [viewKey])
 
   return (
     <BootGate>
@@ -904,12 +827,8 @@ function App() {
               />
               <ViewToolbarSlot room={currentView === 'journal' || currentView === 'page-editor'} />
               <div
-                className={cn(
-                  'flex flex-1 min-h-0 flex-col pr-(--side-room)',
-                  fadeVisible
-                    ? 'opacity-100 transition-opacity duration-normal ease-smooth'
-                    : 'opacity-0',
-                )}
+                ref={viewRef}
+                className="flex flex-1 min-h-0 flex-col pr-(--side-room)"
                 data-testid="view-transition-wrapper"
               >
                 <ViewDispatcher
@@ -985,21 +904,17 @@ function App() {
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the phone's bottom bar, the
           sidebar's row on a tablet, and `agaric://capture` links (#6555).
-          Lazy-loaded on its first open, so the editor surface stays off the
-          critical path until the chord fires, and mounted from then on: it
-          holds the unsaved text. */}
+          Mounted from its first open on: it holds the unsaved text. */}
       {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
-          <Suspense fallback={null}>
-            <QuickCaptureDialog
-              open={quickCaptureOpen}
-              onOpenChange={(open) => {
-                setQuickCaptureOpen(open)
-                if (!open) setQuickCapturePrefill(null)
-              }}
-              prefill={quickCapturePrefill}
-            />
-          </Suspense>
+          <QuickCaptureDialog
+            open={quickCaptureOpen}
+            onOpenChange={(open) => {
+              setQuickCaptureOpen(open)
+              if (!open) setQuickCapturePrefill(null)
+            }}
+            prefill={quickCapturePrefill}
+          />
         </FeatureErrorBoundary>
       )}
       {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}

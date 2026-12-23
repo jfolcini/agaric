@@ -1,8 +1,8 @@
 /**
  * Recent-pages store: the MRU behind the "Recently visited" strip,
  * SearchPanel, CommandPalette and the PageBrowser sort and grouping, the one
- * source of truth for recent pages. Visits come from the tabs store's
- * `navigateToPage`; a revisit moves the entry to the front with the new title.
+ * source of truth for recent pages. Visits come from the tabs store, for each
+ * page it shows; a revisit moves the entry to the front with the new title.
  *
  * Visits are partitioned by space (`recentPagesBySpace`, `__legacy__` for no
  * space); the flat `recentPages` mirrors the active space. On hydration the

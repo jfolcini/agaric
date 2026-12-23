@@ -5,11 +5,10 @@
  * the redo.
  */
 
-const held = new Map<string, Set<Promise<void>>>()
+const held = new Map<string | null, Set<Promise<void>>>()
 
 /** Make undos and redos of `pageId` pressed from now on wait until the returned function is called. */
 export function holdUndo(pageId: string | null): () => void {
-  if (pageId === null) return () => undefined
   const page = held.get(pageId) ?? new Set()
   held.set(pageId, page)
   let release: () => void = () => undefined
@@ -19,8 +18,20 @@ export function holdUndo(pageId: string | null): () => void {
   page.add(recorded)
   return () => {
     page.delete(recorded)
-    if (page.size === 0 && held.get(pageId) === page) held.delete(pageId)
     release()
+  }
+}
+
+/** `holdUndo` over all the writes of one action: an undo between two of them would take back half. */
+export async function holdUndoWhile(
+  pageId: string | null,
+  writes: () => Promise<void>,
+): Promise<void> {
+  const recorded = holdUndo(pageId)
+  try {
+    await writes()
+  } finally {
+    recorded()
   }
 }
 

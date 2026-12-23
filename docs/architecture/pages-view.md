@@ -5,7 +5,7 @@ The shape of the Pages browser — the list view that fronts every page in the a
 
 ## Overview
 
-The Pages view is the canonical "show me every page in this space" surface. It feeds the in-app navigator (starred + namespace tree + flat tail).
+The Pages view is the canonical "show me every page in this space" surface. It feeds the in-app navigator (bookmarks, then the pages, those in a folder under it).
 
 Four strands of work compose here, and all of them hang off one seam — the `list_pages_with_metadata` IPC, which returns the shared metadata columns once so no consumer has to re-query for them:
 
@@ -34,17 +34,16 @@ Every Pages-view list render walks the same four stages. The IPC is the only asy
              │
              ▼
 ┌──────────────────────────┐
-│  usePageBrowserGrouping  │  Folds the flat row list into the Starred + Namespace-tree +
-│   .buildMultiPageBranch  │  Pages layout, keeping the server's order: a namespace root
-│                          │  sits where its first page arrived.
+│  usePageBrowserGrouping  │  Lays the flat row list out as Bookmarks, then Pages, each
+│   .buildMultiPageBranch  │  page of a folder under it. Keeps the server's order: a
+│                          │  folder sits where its first page arrived.
 └────────────┬─────────────┘
              │
              ▼
 ┌──────────────────────────┐
-│  <PageRow>               │  Pages-specific leaf row (see "Page rows" below). Reads
-│   src/components/        │  typed primitive props for memoisation. Tree-page rows still
-│   PageBrowser/           │  use the recursive `PageTreeItem`.
-│   PageRow.tsx            │
+│  <PageRow>, <FolderRow>  │  A page, at any depth, and a folder that is no page itself
+│   src/components/        │  (see "Page rows" below). Both read typed primitive props
+│   PageBrowser/           │  for memoisation.
 └──────────────────────────┘
 ```
 
@@ -79,7 +78,9 @@ Each sort reads its rows in order from an index and stops at the page size inste
 
 ## Page rows
 
-A page row shows the title, starting at the row's padding, with the first matched `has-*` flag chip (if any) beside it; then a metadata column of `inbound_link_count` (link icon), `child_block_count` (list icon) and relative time, each in a fixed slot and named in a tooltip, so the column holds still from row to row; then the select, bookmark and delete controls. The virtualizer estimates every row at `PAGE_ROW_HEIGHT` (next to `HEADER_ROW_HEIGHT` in `src/components/PageBrowser.tsx`); `measureElement` corrects it to the rendered height.
+A page row shows the page's icon, if it has one, and the title, starting at the row's padding; then a metadata column of `inbound_link_count` (link icon), `child_block_count` (list icon) and relative time, each in a fixed slot and named in a tooltip, so the column holds still from row to row; then the select and bookmark controls. What else a page offers is in the row's menu (`usePageRowMenu.tsx`). The virtualizer estimates every row at `PAGE_ROW_HEIGHT` (next to `HEADER_ROW_HEIGHT` in `src/components/PageBrowser.tsx`); `measureElement` corrects it to the rendered height.
+
+A page in a folder is the same row, indented by its depth and named by the last part of its path. A page that holds pages, and a folder that is no page, carry an arrow and the number of pages under them, counted over the whole space (`usePageBrowserFolders`, from the page index) so the number does not grow as the list loads, nor shrink in a search. The folded folders are a preference of the space (`PREFERENCES.pagesFolded`); a search shows every match, folded or not. The page's *Pages tree* (`PageTreeItem`) is another list and keeps its own rows.
 
 `<PageRow>` is **Pages-specific** and lives at `src/components/PageBrowser/PageRow.tsx`. TrashView and HistoryView have different row shapes (`TrashRow.descendants_affected`, `HistoryEntry`'s op-log payload), so extracting prematurely couples three views to a single primitive that has to grow optional props for each one's metadata. If a second consumer needs this shape, propose an extraction PR first rather than importing across surfaces.
 
@@ -98,14 +99,13 @@ A cursor whose `position` slot does not match the requested sort is rejected by 
 
 ## Metadata aggregation
 
-`PageWithMetadataRow` extends `BlockRow` with four columns, projected by `list_pages_with_metadata_inner`'s SELECT. `last_modified_at` and the two count columns are read from `pages_cache` (see "Materialised counts"); the flags are computed inline.
+`PageWithMetadataRow` extends `BlockRow` with three columns, projected by `list_pages_with_metadata_inner`'s SELECT. All three are read from `pages_cache` (see "Materialised counts").
 
 | Column | Definition | Index |
 |--------|------------|-------|
 | `last_modified_at` | `pages_cache.last_edited_ms`: the newest op on the page or any block on it, else the page's ULID creation time; kept when compaction prunes the ops. | `idx_pages_cache_space_edited` (migration 0124) |
 | `inbound_link_count` | Canonical definition: `COUNT(DISTINCT block_links.source_id)` where the target is the page or any of its descendants (walked via `blocks.page_id`) and the source is a live block on another page in the page's space (`src.space_id IS page.space_id` — a `block_links` row survives a move to another space). Served from `pages_cache`. | `idx_block_links_target` (migration 0001) |
 | `child_block_count` | Canonical definition: `COUNT(*)` non-deleted descendants where `page_id = page.id AND id != page.id`. Served from `pages_cache`. | `idx_blocks_page_id` |
-| `flags: PagePropertyFlags` | Typed struct with `has_tags` / `has_todo` / `has_scheduled` / `has_due` — each an `EXISTS` subquery that short-circuits on first match. | `idx_block_tags_block_id`, `idx_blocks_page_id` |
 
 ### Materialised counts
 

@@ -11,7 +11,6 @@ import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
-import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { PhonePageBar } from '@/components/mobile/PhonePageBar'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
@@ -22,42 +21,38 @@ import { PageOutline } from '@/components/pages/PageOutline'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { PageTagSection } from '@/components/pages/PageTagSection'
 import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
+import { PageTitleIcon } from '@/components/pages/PageTitleIcon'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { useBlockTags } from '@/hooks/useBlockTags'
-import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
+import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
-import { unwrap, validationCode } from '@/lib/app-error'
 import { saveBlob } from '@/lib/attachment-utils'
-import { commands } from '@/lib/bindings'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
-import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
-import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
+import { renameFailureKey, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 export interface PageHeaderProps {
@@ -79,18 +74,6 @@ export interface PageHeaderProps {
   canvasView?: EditModeSwitchProps['canvas']
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
-}
-
-/**
- * The message for each refusal of a rename that is the user's to resolve: a
- * title clash, a tag name holding whitespace, a page
- * renamed across a tag's path and a tag whose page cannot follow.
- */
-const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
-  [ValidationCode.DuplicatePageTitle]: 'pageHeader.renameDuplicateTitle',
-  [ValidationCode.TagNameWhitespace]: 'tags.nameHasWhitespace',
-  [ValidationCode.ReservedTagPageTitle]: 'tags.pageTitleReserved',
-  [ValidationCode.TagPageTitleTaken]: 'tags.pageTitleTaken',
 }
 
 /** A title typed in the header, for the page and space it was typed in. */
@@ -158,14 +141,9 @@ export function PageHeader({
   const unsavedTitleRef = useRef<TitleDraft | null>(null)
   const typedTitle = draft?.pageId === pageId ? draft : null
   const editableTitle = typedTitle?.text ?? title
-  // Caret offset (JS string index) within the title's plain text, captured
-  // while the title is focused so the emoji picker can splice at the caret
-  // even after focus moves to the dialog. Falls back to end-of-text.
-  const titleCaretRef = useRef<number | null>(null)
-  const emojiPickedRef = useRef(false)
-  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
+  const hasIcon = usePageIcon(pageId) !== undefined
+  const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
-  const { push: pushEmojiRecent } = useEmojiRecents()
   const [tagQuery, setTagQuery] = useState('')
   const [showTagPicker, setShowTagPicker] = useState(false)
   const [forceTagSection, setForceTagSection] = useState(false)
@@ -351,11 +329,16 @@ export function PageHeader({
     navigation.setView('history')
   }, [pageId, editableTitle, title])
 
-  const handleKebabInsertEmoji = () => {
-    // A dismissed picker hands focus back to what held it; the menu row is gone by then.
+  const handleKebabSetIcon = () => {
+    // The picker hands focus back to what held it; the menu row is gone by then.
     kebab.current?.focus()
-    setEmojiPickerOpen(true)
+    setIconPickerOpen(true)
     setKebabOpen(false)
+  }
+
+  const handleKebabRemoveIcon = () => {
+    setKebabOpen(false)
+    void setPageIcon(pageId, null)
   }
 
   // The outline sheet has no trigger of its own to return focus to.
@@ -471,28 +454,6 @@ export function PageHeader({
     }
   }, [title, typedTitle])
 
-  // Read the caret offset within the title contentEditable as a plain-text
-  // index. In edit mode the title is a single text node, so the collapsed
-  // selection's `startOffset` is the JS string index; returns null when the
-  // selection is outside the title or unavailable.
-  const readTitleCaret = useCallback((): number | null => {
-    const el = titleRef.current
-    if (!el) return null
-    const sel = window.getSelection()
-    if (!sel || sel.rangeCount === 0) return null
-    const range = sel.getRangeAt(0)
-    if (!el.contains(range.startContainer)) return null
-    return range.startOffset
-  }, [])
-
-  // Only overwrite the stored caret when a live offset is readable — on blur
-  // the selection is gone (`readTitleCaret` → null) and we must keep the last
-  // in-edit caret so a subsequent emoji insert lands where the user left off.
-  const captureTitleCaret = useCallback(() => {
-    const caret = readTitleCaret()
-    if (caret !== null) titleCaretRef.current = caret
-  }, [readTitleCaret])
-
   const typeTitle = useCallback(
     (text: string) => {
       const typed: TitleDraft = {
@@ -511,14 +472,9 @@ export function PageHeader({
   const handleTitleInput = useCallback(
     (e: React.InputEvent<HTMLDivElement>) => {
       typeTitle(e.currentTarget.textContent ?? '')
-      captureTitleCaret()
     },
-    [typeTitle, captureTitleCaret],
+    [typeTitle],
   )
-
-  const handleTitleKeyUp = useCallback(() => {
-    captureTitleCaret()
-  }, [captureTitleCaret])
 
   // Saves the typed title to the page it was typed for, then drops it, so an
   // empty, unchanged or refused one gives way to the page's title.
@@ -527,36 +483,16 @@ export function PageHeader({
     if (typed === null) return
     unsavedTitleRef.current = null
     const newTitle = typed.text.trim()
-    const recorded = holdUndo(typed.pageId)
     try {
       if (!newTitle || newTitle === typed.savedTitle) return
-      // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
-      const resp = unwrap(await commands.editBlock(typed.pageId, newTitle, null))
-      const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
-      useUndoStore.getState().onNewAction(typed.pageId, resp.op_refs, coalesceKey)
-      // One fan-out to every store that holds a title copy (tabs +
-      // recents + resolve); see `@/stores/page-rename`.
-      renamePage(typed.pageId, newTitle, typed.spaceId)
-      // A second op ref is the tag or page renamed with it.
-      if (resp.op_refs.length > 1) {
-        void renameTagPagePartner(resp.block_type, typed.savedTitle, newTitle, typed.spaceId)
-      }
+      const done = await savePageTitle(typed.pageId, typed.savedTitle, newTitle, typed.spaceId)
       notify.success(t('pageHeader.pageRenamed'))
-      void renameNested({
-        blockType: resp.block_type,
-        from: typed.savedTitle,
-        to: newTitle,
-        spaceId: typed.spaceId,
-        undo: { pageId: typed.pageId, coalesceKey },
-      })
+      void renameNested(done)
     } catch (err) {
       logger.error('PageHeader', 'Failed to rename page', { pageId: typed.pageId }, err)
-      // The refusals that are the user's to resolve are named.
-      const code = validationCode(err)
-      notify.error(t((code && RENAME_REFUSALS[code]) ?? 'pageHeader.renameFailed'))
+      notify.error(t(renameFailureKey(err)))
     } finally {
       setDraft((shown) => (shown === typed ? null : shown))
-      recorded()
     }
   }, [t])
 
@@ -564,40 +500,8 @@ export function PageHeader({
   useEffect(() => () => void saveTitle(), [pageId, saveTitle])
 
   const handleTitleBlur = useCallback(() => {
-    captureTitleCaret()
     void saveTitle()
-  }, [saveTitle, captureTitleCaret])
-
-  // Insert a picked emoji into the title at the last-known caret (or append)
-  // and persist immediately — the title contentEditable has already blurred
-  // (the picker button stole focus), so there is no blur to save on.
-  const handleTitleEmojiSelect = useCallback(
-    (char: string) => {
-      pushEmojiRecent(char)
-      const caret = titleCaretRef.current
-      const { value, caret: nextCaret } = spliceEmojiIntoText(
-        editableTitle,
-        char,
-        caret ?? editableTitle.length,
-        caret ?? editableTitle.length,
-      )
-      typeTitle(value)
-      titleCaretRef.current = nextCaret
-      if (titleRef.current) titleRef.current.textContent = value
-      emojiPickedRef.current = true
-      void saveTitle()
-    },
-    [editableTitle, typeTitle, saveTitle, pushEmojiRecent],
-  )
-
-  // Typing goes on behind the picked emoji.
-  const focusTitleAfterPick = () => {
-    const el = titleRef.current
-    if (!emojiPickedRef.current || !el) return
-    emojiPickedRef.current = false
-    el.focus()
-    window.getSelection()?.collapse(el.firstChild, titleCaretRef.current ?? 0)
-  }
+  }, [saveTitle])
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
@@ -663,7 +567,9 @@ export function PageHeader({
         onOpenOutline={handleKebabOpenOutline}
         onFindInPage={onPhone ? handleKebabFindInPage : undefined}
         onShowInGraph={handleKebabShowInGraph}
-        onInsertEmoji={handleKebabInsertEmoji}
+        hasIcon={hasIcon}
+        onSetIcon={handleKebabSetIcon}
+        onRemoveIcon={handleKebabRemoveIcon}
         onKebabOpenChange={setKebabOpen}
         onAddAlias={handleKebabAddAlias}
         onAddTag={handleKebabAddTag}
@@ -695,7 +601,7 @@ export function PageHeader({
   return (
     <>
       {onPhone && (
-        <PhonePageBar name={title} titleElement={titleRow}>
+        <PhonePageBar pageId={pageId} name={title} titleElement={titleRow}>
           {pageActions}
         </PhonePageBar>
       )}
@@ -710,6 +616,11 @@ export function PageHeader({
               row, the controls wrap right-aligned below it; the title keeps
               its minimum width (`PageTitleEditor`). */}
           <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
+            <PageTitleIcon
+              pageId={pageId}
+              pickerOpen={iconPickerOpen}
+              onPickerOpenChange={setIconPickerOpen}
+            />
             <PageTitleEditor
               title={typedTitle?.renderedTitle ?? title}
               editableTitle={editableTitle}
@@ -717,7 +628,6 @@ export function PageHeader({
               onInput={handleTitleInput}
               onBlur={handleTitleBlur}
               onKeyDown={handleTitleKeyDown}
-              onKeyUp={handleTitleKeyUp}
             />
             {onEditModeChange && !onPhone && (
               <EditModeSwitch
@@ -798,17 +708,6 @@ export function PageHeader({
         open={outlineOpen}
         onOpenChange={setOutlineOpen}
         onCloseAutoFocus={focusKebabOnOutlineClose}
-      />
-
-      {/* #286 — page-title emoji picker. The title contentEditable blurs
-          (saving any pending edit) before the picker opens, so this inserts
-          the chosen emoji at the last-known title caret and persists. Shared
-          dialog primitive (#319). */}
-      <EmojiPickerDialog
-        open={emojiPickerOpen}
-        onOpenChange={setEmojiPickerOpen}
-        onSelect={handleTitleEmojiSelect}
-        onClosed={focusTitleAfterPick}
       />
     </>
   )
