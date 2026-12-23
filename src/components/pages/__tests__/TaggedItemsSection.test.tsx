@@ -100,6 +100,8 @@ function stub(byType: { page: Answer; content: Answer }, outline: BlockRow[] = H
         { id: WORK, title: 'Work', block_type: 'page', deleted: false },
         { id: TAG, title: 'idea', block_type: 'tag', deleted: false },
       ],
+      // The tag has no fields, so it shows its two lists.
+      get_properties: () => [],
       // The child rows read their properties in one batch; these carry none.
       get_batch_properties: () => ({}),
       load_page_subtree: (args) => {
@@ -110,6 +112,8 @@ function stub(byType: { page: Answer; content: Answer }, outline: BlockRow[] = H
   )
 }
 
+/** The panel once the tag's fields are read, which say how it shows its rows. */
+const findPanel = (name: string) => screen.findByRole('region', { name })
 const pagesPanel = () => screen.getByRole('region', { name: 'Pages' })
 const blocksPanel = () => screen.getByRole('region', { name: 'Blocks' })
 
@@ -129,8 +133,10 @@ describe('TaggedItemsSection', () => {
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    expect(await within(pagesPanel()).findByText('Plans')).toBeInTheDocument()
-    expect(await within(blocksPanel()).findByText('Call the plumber')).toBeInTheDocument()
+    expect(await within(await findPanel('Pages')).findByText('Plans')).toBeInTheDocument()
+    expect(
+      await within(await findPanel('Blocks')).findByText('Call the plumber'),
+    ).toBeInTheDocument()
     expect(within(pagesPanel()).queryByText('Call the plumber')).not.toBeInTheDocument()
     expect(within(blocksPanel()).queryByText('Plans')).not.toBeInTheDocument()
   })
@@ -165,7 +171,7 @@ describe('TaggedItemsSection', () => {
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    await within(blocksPanel()).findByText(/^Work/)
+    await within(await findPanel('Blocks')).findByText(/^Work/)
     const text = blocksPanel().textContent ?? ''
     expect(text.indexOf('Home')).toBeLessThan(text.indexOf('Work'))
     expect(text.indexOf('Call the plumber')).toBeLessThan(text.indexOf('Fix the sink'))
@@ -177,7 +183,7 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER, REPORT]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" onNavigateToPage={vi.fn()} />)
-    await within(blocksPanel()).findByText(/^Work/)
+    await within(await findPanel('Blocks')).findByText(/^Work/)
 
     await user.click(
       within(blocksPanel()).getAllByRole('button', { name: 'Collapse group' })[0] as HTMLElement,
@@ -197,7 +203,7 @@ describe('TaggedItemsSection', () => {
     await user.click(await screen.findByText('Plans'))
     expect(onNavigateToPage).toHaveBeenLastCalledWith(PLANS.id, 'Plans')
 
-    await within(blocksPanel()).findByText('Home')
+    await within(await findPanel('Blocks')).findByText('Home')
     within(blocksPanel()).getByRole('group').focus()
     await user.keyboard('{Enter}')
     expect(onNavigateToPage).toHaveBeenLastCalledWith(HOME, 'Home', PLUMBER.id)
@@ -221,7 +227,7 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER, REPORT]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Work/)
+    await within(await findPanel('Blocks')).findByText(/^Work/)
 
     const group = within(blocksPanel()).getByRole('group')
     group.focus()
@@ -230,16 +236,47 @@ describe('TaggedItemsSection', () => {
     expect(group).toHaveAttribute('aria-activedescendant', `tagged-block-${REPORT.id}`)
   })
 
-  it('leaves out the panel that has no rows', async () => {
+  it('does not say a tag is on nothing when only blocks carry it', async () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    expect(await within(blocksPanel()).findByText('Call the plumber')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Pages' })).not.toBeInTheDocument(),
-    )
+    expect(
+      await within(await findPanel('Blocks')).findByText('Call the plumber'),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
+  })
+
+  it('leaves out the blocks when there are none, and keeps New under the pages', async () => {
+    stub({ page: () => response([]), content: () => response([]) })
+
+    render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
+
+    await screen.findByText(/^Nothing has this tag yet/)
+    expect(screen.queryByRole('region', { name: 'Blocks' })).not.toBeInTheDocument()
+    expect(
+      within(pagesPanel()).getByRole('textbox', { name: 'New page with #idea' }),
+    ).toBeInTheDocument()
+  })
+
+  it('puts New below the blocks until there is a page, and keeps what is typed in it', async () => {
+    const user = userEvent.setup()
+    const pages: BlockRow[] = []
+    stub({ page: () => response([...pages]), content: () => response([PLUMBER]) })
+
+    render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
+    await findPanel('Blocks')
+    const field = within(pagesPanel()).getByRole('textbox', { name: 'New page with #idea' })
+    await waitFor(() => expect(blocksPanel()).toAppearBefore(pagesPanel()))
+
+    await user.type(field, 'Next')
+    pages.push(PLANS)
+    act(() => invalidateNameCaches())
+
+    expect(await screen.findByText('Plans')).toBeInTheDocument()
+    expect(pagesPanel()).toAppearBefore(blocksPanel())
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('Next')
   })
 
   it.each([
@@ -253,7 +290,6 @@ describe('TaggedItemsSection', () => {
     expect(
       await screen.findByText(`Nothing has this tag yet. Write ${written} in a note to use it.`),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -262,7 +298,7 @@ describe('TaggedItemsSection', () => {
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    expect(await within(pagesPanel()).findByRole('alert')).toBeInTheDocument()
+    expect(await within(await findPanel('Pages')).findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
   })
 
@@ -288,7 +324,7 @@ describe('TaggedItemsSection', () => {
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    expect(await within(pagesPanel()).findByRole('alert')).toHaveTextContent(
+    expect(await within(await findPanel('Pages')).findByRole('alert')).toHaveTextContent(
       'Failed to load what this tag is on.',
     )
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
@@ -300,7 +336,7 @@ describe('TaggedItemsSection', () => {
 
     fail = false
     await user.click(within(pagesPanel()).getByRole('button', { name: 'Retry' }))
-    expect(await within(pagesPanel()).findByText('Plans')).toBeInTheDocument()
+    expect(await within(await findPanel('Pages')).findByText('Plans')).toBeInTheDocument()
   })
 
   it('loads the next page of blocks through the cursor', async () => {
@@ -351,13 +387,13 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" onNavigateToPage={onNavigateToPage} />)
-    await within(blocksPanel()).findByText('Home')
+    await within(await findPanel('Blocks')).findByText('Home')
 
     const show = within(blocksPanel()).getByRole('button', { name: 'Show child blocks' })
     expect(show).toHaveAttribute('aria-expanded', 'false')
     await user.click(show)
 
-    const bolts = (await within(blocksPanel()).findByText('Buy bolts')).closest('li')
+    const bolts = (await within(await findPanel('Blocks')).findByText('Buy bolts')).closest('li')
     const wrench = within(blocksPanel()).getByText('Borrow a wrench').closest('li')
     expect(bolts).toHaveAttribute('aria-level', '1')
     expect(wrench).toHaveAttribute('aria-level', '2')
@@ -378,12 +414,12 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" onNavigateToPage={onNavigateToPage} />)
-    await within(blocksPanel()).findByText('Home')
+    await within(await findPanel('Blocks')).findByText('Home')
 
     within(blocksPanel()).getByRole('button', { name: 'Show child blocks' }).focus()
     await user.keyboard('{Enter}')
 
-    expect(await within(blocksPanel()).findByText('Buy bolts')).toBeInTheDocument()
+    expect(await within(await findPanel('Blocks')).findByText('Buy bolts')).toBeInTheDocument()
     expect(onNavigateToPage).not.toHaveBeenCalled()
   })
 
@@ -396,10 +432,12 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) }, outline)
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Home/)
+    await within(await findPanel('Blocks')).findByText(/^Home/)
     await user.click(within(blocksPanel()).getByRole('button', { name: 'Show child blocks' }))
 
-    const child = (await within(blocksPanel()).findByText(/^Ask/)).closest('li') as HTMLElement
+    const child = (await within(await findPanel('Blocks')).findByText(/^Ask/)).closest(
+      'li',
+    ) as HTMLElement
     await waitFor(() => {
       expect(within(child).getByText('Work')).toBeInTheDocument()
       expect(within(child).getByTestId('tag-ref-chip')).toHaveTextContent('idea')
@@ -420,10 +458,10 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) }, [PLUMBER, ...many])
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Home/)
+    await within(await findPanel('Blocks')).findByText(/^Home/)
     await user.click(within(blocksPanel()).getByRole('button', { name: 'Show child blocks' }))
 
-    expect(await within(blocksPanel()).findByText(/^4 more blocks/)).toBeInTheDocument()
+    expect(await within(await findPanel('Blocks')).findByText(/^4 more blocks/)).toBeInTheDocument()
     expect(within(blocksPanel()).getAllByText(/^Child \d+$/)).toHaveLength(EMBED_MOUNT_LIMIT)
   })
 
@@ -432,10 +470,12 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([REPORT]) })
 
     render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Work/)
+    await within(await findPanel('Blocks')).findByText(/^Work/)
     await user.click(within(blocksPanel()).getByRole('button', { name: 'Show child blocks' }))
 
-    expect(await within(blocksPanel()).findByText('No child blocks.')).toBeInTheDocument()
+    expect(
+      await within(await findPanel('Blocks')).findByText('No child blocks.'),
+    ).toBeInTheDocument()
   })
 
   it('has no a11y violations with a block expanded', async () => {
@@ -443,9 +483,9 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([]), content: () => response([PLUMBER]) })
 
     const { container } = render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Home/)
+    await within(await findPanel('Blocks')).findByText(/^Home/)
     await user.click(within(blocksPanel()).getByRole('button', { name: 'Show child blocks' }))
-    await within(blocksPanel()).findByText('Buy bolts')
+    await within(await findPanel('Blocks')).findByText('Buy bolts')
 
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
@@ -456,7 +496,7 @@ describe('TaggedItemsSection', () => {
     stub({ page: () => response([PLANS]), content: () => response([PLUMBER, REPORT]) })
 
     const { container } = render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
-    await within(blocksPanel()).findByText(/^Work/)
+    await within(await findPanel('Blocks')).findByText(/^Work/)
 
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()

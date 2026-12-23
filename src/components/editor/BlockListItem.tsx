@@ -30,7 +30,12 @@ import { Badge } from '@/components/ui/badge'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { StatusIcon } from '@/components/ui/status-icon'
-import { type RescheduleField, useBlockReschedule } from '@/hooks/useBlockReschedule'
+import {
+  RESCHEDULE_FIELDS,
+  RESCHEDULE_FIELDS_DRAG_TYPE,
+  type RescheduleField,
+  useBlockReschedule,
+} from '@/hooks/useBlockReschedule'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useSetRowTaskState } from '@/hooks/useSetRowTaskState'
@@ -336,6 +341,8 @@ export interface BlockListItemProps {
    * calendar button stands in for it.
    */
   headingDate?: string
+  /** The dates that put the row where it is: a drag or the row's calendar moves these. */
+  placedBy?: readonly RescheduleField[]
   /** When `true`, renders a leading `CheckCircle2` icon (DonePanel). */
   showCompletedIcon?: boolean
   /** Extra classes for the completion icon. */
@@ -385,19 +392,21 @@ export interface BlockListItemProps {
 }
 
 /**
- * What a row's calendar opens on and moves: the dates its heading says, which
- * have no chip, else the block's own choice of one (`fields` undefined).
+ * What a row's calendar opens on and moves: the dates that put the row where it
+ * is, else those its heading says, which have no chip, else the block's own
+ * choice of one (`fields` undefined).
  */
 function calendarOf(
-  dueDate: string | null | undefined,
-  scheduledDate: string | null | undefined,
+  dates: Record<RescheduleField, string | null | undefined>,
   headingDate: string | undefined,
-): { calendarDate: string | null | undefined; fields?: RescheduleField[] } {
-  const fields: RescheduleField[] = []
-  if (headingDate !== undefined && dueDate === headingDate) fields.push('due_date')
-  if (headingDate !== undefined && scheduledDate === headingDate) fields.push('scheduled_date')
-  if (fields.length > 0) return { calendarDate: headingDate, fields }
-  return { calendarDate: dueDate || scheduledDate }
+  placedBy: readonly RescheduleField[] | undefined,
+): { calendarDate: string | null | undefined; fields?: readonly RescheduleField[] } {
+  const fields = placedBy?.length
+    ? placedBy
+    : RESCHEDULE_FIELDS.filter((field) => headingDate && dates[field] === headingDate)
+  const [first] = fields
+  if (first) return { calendarDate: dates[first], fields }
+  return { calendarDate: dates.due_date || dates.scheduled_date }
 }
 
 function BlockListItemInner({
@@ -414,6 +423,7 @@ function BlockListItemInner({
   dueDateBlockId,
   onDateChanged,
   headingDate,
+  placedBy,
   showCompletedIcon,
   completedIconClassName,
   dependencyBlockId,
@@ -477,7 +487,11 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
-  const { calendarDate, fields } = calendarOf(dueDate, scheduledDate, headingDate)
+  const { calendarDate, fields } = calendarOf(
+    { due_date: dueDate, scheduled_date: scheduledDate },
+    headingDate,
+    placedBy,
+  )
   const calendarOnly = calendarDate ? calendarDate === headingDate : !!taskState
 
   const handleDateSelect = async (id: string, date: Date): Promise<void> => {
@@ -553,6 +567,9 @@ function BlockListItemInner({
       onDragStart={(e) => {
         if (blockId) {
           e.dataTransfer.setData('application/x-block-reschedule', blockId)
+          if (placedBy?.length) {
+            e.dataTransfer.setData(RESCHEDULE_FIELDS_DRAG_TYPE, placedBy.join(','))
+          }
           e.dataTransfer.effectAllowed = 'move'
         }
       }}
@@ -574,6 +591,8 @@ function BlockListItemInner({
         id={textId}
         className={cn(
           'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
+          // With nothing under the title, the button over the row's corner is beside its last line.
+          'not-coarse:in-data-week-columns:has-[+.reschedule-btn:last-child]:pr-6',
           contentClassName,
         )}
       >
@@ -603,7 +622,11 @@ function BlockListItemInner({
               // made every row two targets tall.
               className={cn(
                 'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
-                calendarOnly ? 'hover-reveal aria-expanded:opacity-100' : 'not-coarse:hidden',
+                calendarOnly
+                  ? // A week's column is too narrow for it beside a page's name: it lies over the
+                    // row's corner, not on an empty line of its own.
+                    'hover-reveal aria-expanded:opacity-100 not-coarse:in-data-week-columns:absolute not-coarse:in-data-week-columns:right-3 not-coarse:in-data-week-columns:bottom-1.5 not-coarse:in-data-week-columns:bg-background'
+                  : 'not-coarse:hidden',
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
@@ -645,7 +668,7 @@ function BlockListItemInner({
             // shortens before it wraps onto a line of its own. The padding,
             // taken back by the margin, holds the link's focus ring (a 2 px
             // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
+            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:-ml-[5px] two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
             breadcrumbClassName,
           )}
         >

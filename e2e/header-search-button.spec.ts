@@ -1,11 +1,11 @@
 /**
- * E2E — the desktop header's Search button opens the Ctrl+K palette, so a
+ * E2E — the desktop header's Go to… button opens the Ctrl+K palette, so a
  * user who has never heard of the shortcut can still go to a page.
  */
 
 import { expect, test, waitForBoot } from './helpers'
 
-test.describe('header search button (desktop) @search', () => {
+test.describe('header Go to… button (desktop) @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -32,11 +32,11 @@ test.describe('header search button (desktop) @search', () => {
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
 
     const button = page.getByTestId('header-search-button')
-    await expect(button).toHaveAccessibleName('Search')
+    await expect(button).toHaveAccessibleName('Go to…')
     await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+K')
     await button.hover()
     const tooltip = page.getByRole('tooltip')
-    await expect(tooltip).toContainText('Search')
+    await expect(tooltip).toContainText('Go to…')
     await expect(tooltip).toContainText('Find in page')
   })
 })

@@ -77,11 +77,11 @@ jobs:
     uses: ./.github/workflows/_validate.yml
 
   # ---------------------------------------------------------------------------
-  # Linux smoke build. Catches Tauri-config drift early without burning
-  # macOS/Windows runner minutes (~10× the Linux cost) on every PR. The
-  # full desktop matrix is built only at release time by `release.yml`
-  # on tag push, which is the only place macOS/Windows artifacts must
-  # actually ship.
+  # Linux smoke build. Catches Tauri-config drift early. Windows and macOS are
+  # not built here because their builds are the slowest and each would hold one
+  # of the account's job slots, which every PR shares, for all of it. The
+  # weekly `desktop-boot` lane of `scheduled-deep-checks.yml` builds and starts
+  # them, and `release.yml` builds the full matrix on a tag.
   #
   # Path-gated on `validate.outputs.desktop == 'true'` (the classifier is
   # `scripts/classify-changes.sh`, run by `_validate.yml` and riding out as a
@@ -91,12 +91,9 @@ jobs:
   # build script, the bundling scripts, this workflow and its composites.
   # Ordinary Rust source is the suites' job; a `main` run builds every time.
   #
-  # If a Tauri / wry / cargo-tauri bump breaks a non-Linux target, the
-  # tag-push release will surface it — the solo maintainer tagging the
-  # release notices immediately and either patches forward or rolls
-  # back the bump. Multi-maintainer projects that want PR-time signal
-  # on non-Linux platforms can add a label-gated re-add or a scheduled
-  # nightly job (see the README for the rationale).
+  # A Tauri / wry / cargo-tauri bump that breaks a non-Linux target shows in
+  # that weekly lane; dispatch it on the bump's branch (`lanes=desktop-boot`)
+  # to know before the merge.
   #
   # `needs: [validate]` is a DELIBERATE fail-fast-vs-latency choice
   # (#819 (5)): the build consumes nothing from validate, so removing

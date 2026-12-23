@@ -13,7 +13,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
-import { useStarredPages } from '@/hooks/useStarredPages'
+import { setPageBookmarked, useStarredPages } from '@/hooks/useStarredPages'
 import { t } from '@/lib/i18n'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
@@ -56,6 +56,19 @@ beforeEach(() => {
 })
 
 describe('useStarredPages', () => {
+  it('setPageBookmarked sets the bookmark, and setting it twice does not take it away', async () => {
+    const { result } = renderHook(() => useStarredPages())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    act(() => setPageBookmarked(QN, true))
+    await waitFor(() => expect(storedOrder(QN)).toBeTypeOf('number'))
+    act(() => setPageBookmarked(QN, true))
+    expect(result.current.isStarred(QN)).toBe(true)
+
+    act(() => setPageBookmarked(QN, false))
+    await waitFor(() => expect(storedOrder(QN)).toBeUndefined())
+  })
+
   it('lists the space bookmarks by number, then title, then id, reading an imported numeric text', async () => {
     // Two devices can each make a "Meetings" page while apart.
     const MEET_TWIN = '00000000000000000000PAGE00'

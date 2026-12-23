@@ -140,7 +140,7 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
     page,
   }) => {
     await page.getByRole('button', { name: 'Bookmark this page', exact: true }).click()
-    const bookmark = page.locator('[data-page-quick-actions] button[aria-pressed="true"]')
+    const bookmark = page.locator('button[data-starred="true"]')
     await expect(bookmark).toHaveCount(1)
     await page.mouse.move(0, 0)
     const atRest = await settledLook(bookmark)

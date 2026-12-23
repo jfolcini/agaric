@@ -8,8 +8,8 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
+import { pageOnScreen } from '@/stores/page-on-screen'
 import { useSpaceStore } from '@/stores/space'
-import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 /**
  * GraphView seeds local mode from the active tab's top page and reads the
@@ -17,8 +17,7 @@ import { selectPageStack, useTabsStore } from '@/stores/tabs'
  * switching view is the whole action.
  */
 export function showPageInGraph(): void {
-  const hasPage = selectPageStack(useTabsStore.getState()).length > 0
-  if (useNavigationStore.getState().currentView !== 'page-editor' || !hasPage) {
+  if (pageOnScreen() === undefined) {
     notify.error(t('graph.local.noPage'))
     return
   }

@@ -3,8 +3,8 @@
  *
  * Search first: under the title, the first row is the search input,
  * the count, the sort dropdown, saved views and the New page button that
- * opens the New page dialog; below it, the named buttons that open Tags and Advanced query.
- * Graph, Templates and Trash are in the app sidebar.
+ * opens the New page dialog; below it, the named buttons that open Templates and Advanced query.
+ * Tags, Graph and Trash are in the app sidebar.
  * A phone gets one row: search, sort as an icon, a ⋮ menu holding
  * saved views and the view buttons, and New page as an outlined icon.
  * The search input is the view's primary focus only with a fine pointer, so
@@ -46,7 +46,7 @@ import { useNavigationStore } from '@/stores/navigation'
 /** Registered on touch so the view falls back to its container, not the search input. */
 const NO_PRIMARY_FOCUS: RefObject<HTMLElement | null> = { current: null }
 
-const VIEW_BUTTONS = (['tags', 'query'] as const).flatMap((view) =>
+const VIEW_BUTTONS = (['templates', 'query'] as const).flatMap((view) =>
   NAV_ITEMS.filter((item) => item.id === view),
 )
 

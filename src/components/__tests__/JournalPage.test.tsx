@@ -2173,7 +2173,7 @@ describe('JournalPage', () => {
         { id: 'DP-TUE', dateStr: tuesdayStr },
       ]
       const agendaCountsBySource = opts?.agendaCountsBySource ?? {
-        [mondayStr]: { 'column:due_date': 3 },
+        [mondayStr]: { 'property:deadline': 3 },
       }
       const backlinkCounts = opts?.backlinkCounts ?? { 'DP-MON': 5 }
 
@@ -2206,7 +2206,7 @@ describe('JournalPage', () => {
 
     it('badges render with correct counts in weekly mode', async () => {
       setupBadgeMocks({
-        agendaCountsBySource: { [mondayStr]: { 'column:due_date': 3 } },
+        agendaCountsBySource: { [mondayStr]: { 'property:deadline': 3 } },
         backlinkCounts: { 'DP-MON': 5 },
       })
 
@@ -2214,7 +2214,7 @@ describe('JournalPage', () => {
       renderJournal()
 
       await waitFor(() => {
-        expect(screen.getByText(/3\s+Due/)).toBeInTheDocument()
+        expect(screen.getByText(/3\s+Deadline/)).toBeInTheDocument()
         expect(screen.getByText(/5\s+refs/)).toBeInTheDocument()
       })
     })
@@ -2234,14 +2234,14 @@ describe('JournalPage', () => {
       })
 
       // No badge buttons should be rendered (legend shows "Due" without a count prefix)
-      expect(screen.queryByText(/\d+\s+Due/)).toBeNull()
+      expect(screen.queryByText(/\d+\s+Deadline/)).toBeNull()
       expect(screen.queryByText(/\d+\s+refs/)).toBeNull()
     })
 
     it('badge click navigates to daily view', async () => {
       const user = userEvent.setup()
       setupBadgeMocks({
-        agendaCountsBySource: { [mondayStr]: { 'column:due_date': 3 } },
+        agendaCountsBySource: { [mondayStr]: { 'property:deadline': 3 } },
         backlinkCounts: {},
       })
 
@@ -2249,11 +2249,11 @@ describe('JournalPage', () => {
       renderJournal()
 
       await waitFor(() => {
-        expect(screen.getByText(/3\s+Due/)).toBeInTheDocument()
+        expect(screen.getByText(/3\s+Deadline/)).toBeInTheDocument()
       })
 
-      const dueBadge = screen.getByText(/3\s+Due/)
-      await user.click(dueBadge)
+      const deadlineBadge = screen.getByText(/3\s+Deadline/)
+      await user.click(deadlineBadge)
 
       // After clicking, mode should change to daily
       await waitFor(() => {
@@ -2295,8 +2295,8 @@ describe('JournalPage', () => {
           { id: 'DP-WED', dateStr: wednesdayStr },
         ],
         agendaCountsBySource: {
-          [mondayStr]: { 'column:due_date': 2 },
-          [tuesdayStr]: { 'column:due_date': 7 },
+          [mondayStr]: { 'property:deadline': 2 },
+          [tuesdayStr]: { 'property:deadline': 7 },
         },
         backlinkCounts: { 'DP-MON': 1, 'DP-TUE': 0, 'DP-WED': 12 },
       })
@@ -2305,12 +2305,12 @@ describe('JournalPage', () => {
       renderJournal()
 
       await waitFor(() => {
-        // Monday: 2 due, 1 ref
-        expect(screen.getByText(/2\s+Due/)).toBeInTheDocument()
+        // Monday: 2 deadlines, 1 ref
+        expect(screen.getByText(/2\s+Deadline/)).toBeInTheDocument()
         expect(screen.getByText(/1\s+refs/)).toBeInTheDocument()
-        // Tuesday: 7 due (0 refs hidden)
-        expect(screen.getByText(/7\s+Due/)).toBeInTheDocument()
-        // Wednesday: 0 due hidden, 12 refs
+        // Tuesday: 7 deadlines (0 refs hidden)
+        expect(screen.getByText(/7\s+Deadline/)).toBeInTheDocument()
+        // Wednesday: 0 deadlines hidden, 12 refs
         expect(screen.getByText(/12\s+refs/)).toBeInTheDocument()
       })
     })
@@ -2336,7 +2336,7 @@ describe('JournalPage', () => {
 
     it('"99+" cap for counts over 99', async () => {
       setupBadgeMocks({
-        agendaCountsBySource: { [mondayStr]: { 'column:due_date': 150 } },
+        agendaCountsBySource: { [mondayStr]: { 'property:deadline': 150 } },
         backlinkCounts: { 'DP-MON': 200 },
       })
 
@@ -2345,8 +2345,8 @@ describe('JournalPage', () => {
 
       await waitFor(() => {
         // Both badges should show "99+" instead of the actual count
-        const dueBadge = screen.getByLabelText(/150 Due items/)
-        expect(dueBadge).toHaveTextContent(/99\+\s+Due/)
+        const deadlineBadge = screen.getByLabelText(/150 Deadline items/)
+        expect(deadlineBadge).toHaveTextContent(/99\+\s+Deadline/)
 
         const refsBadge = screen.getByLabelText(/200 references/)
         expect(refsBadge).toHaveTextContent(/99\+\s+refs/)
@@ -2355,7 +2355,7 @@ describe('JournalPage', () => {
 
     it('badges have aria-labels with counts', async () => {
       setupBadgeMocks({
-        agendaCountsBySource: { [mondayStr]: { 'column:due_date': 3 } },
+        agendaCountsBySource: { [mondayStr]: { 'property:deadline': 3 } },
         backlinkCounts: { 'DP-MON': 5 },
       })
 
@@ -2363,7 +2363,7 @@ describe('JournalPage', () => {
       renderJournal()
 
       await waitFor(() => {
-        expect(screen.getByLabelText('3 Due items, click to view')).toBeInTheDocument()
+        expect(screen.getByLabelText('3 Deadline items, click to view')).toBeInTheDocument()
         expect(screen.getByLabelText('5 references, click to view')).toBeInTheDocument()
       })
     })
