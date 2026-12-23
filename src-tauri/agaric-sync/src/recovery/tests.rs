@@ -1849,7 +1849,7 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
     assert_eq!(seq, b_edit.seq, "should return device B's edit seq");
 }
 
-/// M6: when there is NO local-device head among a multi-device
+/// When there is NO local-device head among a multi-device
 /// frontier, the tie-break must be deterministic — `max` on the full
 /// `(device_id, seq)` key — rather than the old causally-meaningless
 /// `max(seq)`. This branch does not occur during normal local crash

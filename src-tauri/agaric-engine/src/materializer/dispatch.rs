@@ -584,41 +584,73 @@ pub async fn seed_inbound_sync_rebuilds_tx(
 /// Persist the `RebuildTagInheritanceCache` an import owes, in the transaction
 /// that commits its projection: the import refreshes `block_tag_inherited`
 /// itself once that has committed, and a kill in between would leave the cache
-/// stale. Returns whether the rebuild was owed already. That one is an
-/// earlier import's, over blocks this import's refresh need not reach, so the
-/// caller refreshes the whole cache before it clears the row
-/// ([`clear_inbound_tag_inheritance_rebuild`]).
+/// stale. The row holds the import's own `marker` in `last_error`, by which it
+/// is cleared ([`clear_inbound_tag_inheritance_rebuild`]).
+///
+/// Returns whether the rebuild was owed already. That one is over blocks this
+/// import's refresh need not reach, so the import takes the row over and
+/// refreshes the whole cache before it clears it.
 ///
 /// # Errors
-/// Returns [`AppError`] if the insert fails.
+/// Returns [`AppError`] if a statement fails.
 pub async fn seed_inbound_tag_inheritance_rebuild_tx(
     conn: &mut sqlx::SqliteConnection,
+    marker: &str,
 ) -> Result<bool, AppError> {
-    let seeded = super::retry_queue::seed_obligation_tx(
-        conn,
-        &super::retry_queue::RetryKind::RebuildTagInheritanceCache,
-        super::retry_queue::GLOBAL_TASK_SENTINEL,
-        super::retry_queue::SEED_INBOUND_SYNC_LAST_ERROR,
+    use super::retry_queue::{GLOBAL_TASK_SENTINEL, RetryKind, seed_obligation_tx};
+
+    let kind = RetryKind::RebuildTagInheritanceCache;
+    if seed_obligation_tx(&mut *conn, &kind, GLOBAL_TASK_SENTINEL, marker).await? {
+        return Ok(false);
+    }
+    let task_kind = kind.task_kind_str();
+    let task_kind: &str = task_kind.as_ref();
+    sqlx::query!(
+        "UPDATE materializer_retry_queue SET last_error = ? WHERE block_id = ? AND task_kind = ?",
+        marker,
+        GLOBAL_TASK_SENTINEL,
+        task_kind,
     )
+    .execute(conn)
     .await?;
-    Ok(!seeded)
+    Ok(true)
+}
+
+/// A `marker` for one import's row, unlike any other's.
+#[must_use]
+pub fn inbound_tag_inheritance_marker() -> String {
+    format!(
+        "{} [{}]",
+        super::retry_queue::SEED_INBOUND_SYNC_LAST_ERROR,
+        agaric_core::ulid::BlockId::new()
+    )
 }
 
 /// Delete the row [`seed_inbound_tag_inheritance_rebuild_tx`] seeded, for the
-/// import whose own refresh of `block_tag_inherited` has succeeded.
+/// import whose own refresh of `block_tag_inherited` has succeeded. A row that
+/// no longer holds `marker` stays: a rebuild failed since, or a later import
+/// owes its own refresh.
 ///
 /// # Errors
 /// Returns [`AppError`] if the delete fails.
 pub async fn clear_inbound_tag_inheritance_rebuild(
     pool: &sqlx::SqlitePool,
+    marker: &str,
 ) -> Result<(), AppError> {
-    super::retry_queue::clear_obligation(
-        pool,
-        &super::retry_queue::RetryKind::RebuildTagInheritanceCache,
-        super::retry_queue::GLOBAL_TASK_SENTINEL,
-        None,
+    use super::retry_queue::{GLOBAL_TASK_SENTINEL, RetryKind};
+
+    let task_kind = RetryKind::RebuildTagInheritanceCache.task_kind_str();
+    let task_kind: &str = task_kind.as_ref();
+    sqlx::query!(
+        "DELETE FROM materializer_retry_queue \
+         WHERE block_id = ? AND task_kind = ? AND last_error = ?",
+        GLOBAL_TASK_SENTINEL,
+        task_kind,
+        marker,
     )
-    .await
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 impl Materializer {

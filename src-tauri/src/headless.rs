@@ -113,6 +113,7 @@ impl HeadlessApp {
                 materializer.clone(),
             ),
         );
+        crate::commands::pages::emit_left_out_values(headless.app.handle(), &materializer);
         let feed = crate::change_feed::spawn(headless.app.handle(), read, materializer);
         headless.tasks = vec![feed, mirror];
         // The app asks for it as it boots.

@@ -15,8 +15,8 @@ use agaric_core::error::AppError;
 use agaric_store::op::BUILTIN_PROPERTY_DEFS;
 
 /// Move to `value_text` every `value_date` under a key that neither a built-in
-/// nor the block's space declares, and every `value_ref` under a key neither
-/// declares a ref. Returns how many dates it moved; the caller rebuilds
+/// nor the block's space declares a date, and every `value_ref` under a key
+/// neither declares a ref. Returns how many dates it moved; the caller rebuilds
 /// `agenda_cache`, which lists a property's `value_date`.
 ///
 /// # Errors
@@ -34,7 +34,7 @@ pub async fn move_dates_and_refs_to_text(
                SELECT 1 FROM blocks b \
                LEFT JOIN blocks p ON p.id = b.page_id \
                JOIN property_definitions d \
-                 ON d.key = block_properties.key \
+                 ON d.key = block_properties.key AND d.value_type IN ('date', 'datetime') \
                 AND d.space_id IN (COALESCE(b.space_id, p.space_id), b.id) \
                WHERE b.id = block_properties.block_id)",
         builtin,
@@ -73,7 +73,8 @@ mod tests {
         let (pool, _tmp) = pool_with_spaces().await;
         sqlx::query(
             "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
-             VALUES (?, 'deadline', 'date', 'T')",
+             VALUES (?1, 'deadline', 'date', 'T'), (?1, 'starts', 'datetime', 'T'), \
+                    (?1, 'note', 'text', 'T')",
         )
         .bind(SPACE_PERSONAL_ULID)
         .execute(&pool)
@@ -97,6 +98,8 @@ mod tests {
         }
         let held = [
             (personal.as_str(), "deadline"),
+            (personal.as_str(), "starts"),
+            (personal.as_str(), "note"),
             (personal.as_str(), "when"),
             (personal.as_str(), "repeat-until"),
             (work.as_str(), "deadline"),
@@ -116,7 +119,7 @@ mod tests {
 
         sqlx::query(
             "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
-             VALUES (?, 'owner', 'ref', 'T'), (?, 'note', 'text', 'T')",
+             VALUES (?, 'owner', 'ref', 'T'), (?, 'notes', 'text', 'T')",
         )
         .bind(SPACE_PERSONAL_ULID)
         .bind(SPACE_PERSONAL_ULID)
@@ -125,7 +128,7 @@ mod tests {
         .unwrap();
         let refs = [
             (personal.as_str(), "owner"),
-            (personal.as_str(), "note"),
+            (personal.as_str(), "notes"),
             (personal.as_str(), "link"),
             (personal.as_str(), "repeat-origin"),
             (work.as_str(), "owner"),
@@ -141,7 +144,7 @@ mod tests {
         }
 
         let mut conn = pool.acquire().await.unwrap();
-        assert_eq!(move_dates_and_refs_to_text(&mut conn).await.unwrap(), 2);
+        assert_eq!(move_dates_and_refs_to_text(&mut conn).await.unwrap(), 3);
         assert_eq!(
             move_dates_and_refs_to_text(&mut conn).await.unwrap(),
             0,
@@ -151,7 +154,7 @@ mod tests {
 
         let held_refs: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
             "SELECT block_id, key, value_text, value_ref FROM block_properties \
-             WHERE value_date IS NULL AND key IN ('owner', 'note', 'link', 'repeat-origin') \
+             WHERE value_date IS NULL AND key IN ('owner', 'notes', 'link', 'repeat-origin') \
              ORDER BY block_id = ?1 DESC, key",
         )
         .bind(&personal)
@@ -163,7 +166,7 @@ mod tests {
             held_refs,
             vec![
                 (personal.clone(), "link".to_owned(), target(), None),
-                (personal.clone(), "note".to_owned(), target(), None),
+                (personal.clone(), "notes".to_owned(), target(), None),
                 (personal.clone(), "owner".to_owned(), None, target()),
                 (personal.clone(), "repeat-origin".to_owned(), target(), None),
                 (work.clone(), "owner".to_owned(), target(), None),
@@ -173,7 +176,7 @@ mod tests {
 
         let mut rows: Vec<Held> = sqlx::query_as(
             "SELECT block_id, key, value_text, value_date FROM block_properties \
-             WHERE key <> 'is_space' AND (value_date IS NOT NULL OR key IN ('when', 'deadline'))",
+             WHERE key <> 'is_space' AND (value_date IS NOT NULL OR key IN ('when', 'deadline', 'note'))",
         )
         .fetch_all(&pool)
         .await
@@ -183,6 +186,8 @@ mod tests {
         let row = |id: &str, key: &str, text, date| (id.to_owned(), key.to_owned(), text, date);
         let mut want = vec![
             row(&personal, "deadline", None, day()),
+            row(&personal, "starts", None, day()),
+            row(&personal, "note", day(), None),
             row(&personal, "repeat-until", None, day()),
             row(&personal, "when", day(), None),
             row(&work, "deadline", day(), None),
