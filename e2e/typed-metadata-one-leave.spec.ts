@@ -144,7 +144,7 @@ test('a reword left with a property line survives reopening the block before the
   await expect(row.getByTestId('block-static')).toHaveText('reworded text X')
 })
 
-test('a due date typed as a property shows its chip the moment the block is left @editor @properties', async ({
+test('a due date typed as a property shows its chip the moment the block is left @editor', async ({
   page,
 }) => {
   await waitForBoot(page)

@@ -132,7 +132,7 @@ function chipsUnderToolbar(page: Page): Promise<number> {
   })
 }
 
-test.describe('the chips of the task being edited, with the keyboard up @mobile @editor @properties', () => {
+test.describe('the chips of the task being edited, with the keyboard up @mobile @editor', () => {
   test.use(pixel7)
 
   const { width, height } = pixel7.viewport
