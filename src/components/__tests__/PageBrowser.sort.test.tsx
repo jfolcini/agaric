@@ -12,6 +12,7 @@ import { makePage } from '@/__tests__/fixtures'
 import { pageList, stubPageRowInvoke } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { PageBrowser } from '@/components/PageBrowser'
+import { t } from '@/lib/i18n'
 import { usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
 
@@ -215,7 +216,7 @@ describe('PageBrowser', () => {
       await user.selectOptions(screen.getByRole('combobox', { name: /sort order/i }), 'created')
 
       expect(await screen.findByTestId('page-browser-error-state')).toHaveTextContent(
-        'Failed to load pages',
+        t('pageBrowser.loadFailed'),
       )
     })
 

@@ -16,7 +16,7 @@ import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import type { PagesViewTuple } from '@/lib/saved-pages-views'
-import { encodeSavedView, saveView } from '@/lib/saved-views'
+import { deleteSavedView, encodeSavedView, restoreSavedView, saveView } from '@/lib/saved-views'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, seedBlocks } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -76,7 +76,7 @@ describe('useSavedPagesViews', () => {
     expect(saved).toBe(false)
   })
 
-  it('deleteView moves the view to the Trash and drops it; restoreView lists it again', async () => {
+  it('drops a view once it is deleted, and lists it again once it is restored', async () => {
     await saveView(SPACE, 'Doomed', { kind: 'pages', ...BASE_TUPLE })
     const { result } = renderHook(() => useSavedPagesViews(BASE_TUPLE))
     await waitFor(() => expect(names(result.current.views)).toEqual(['Doomed']))
@@ -84,14 +84,14 @@ describe('useSavedPagesViews', () => {
 
     let deletedAt = 0
     await act(async () => {
-      deletedAt = await result.current.deleteView(id)
+      deletedAt = await deleteSavedView(id)
     })
 
     await waitFor(() => expect(result.current.views).toEqual([]))
     expect(blocks.get(id)?.['deleted_at']).not.toBeNull()
 
     await act(async () => {
-      await result.current.restoreView(id, deletedAt)
+      await restoreSavedView(id, deletedAt)
     })
 
     await waitFor(() => expect(names(result.current.views)).toEqual(['Doomed']))

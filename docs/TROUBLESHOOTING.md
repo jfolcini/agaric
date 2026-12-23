@@ -258,8 +258,8 @@ details* copies the version, the platform, the error and this section's
 address. Paste them before you close the dialog: on Linux the copy can go when
 Agaric quits.
 
-On Android Agaric stays open on a *Failed to start* screen that shows the
-error. *Retry* there gets the same answer: to start again, remove Agaric from
+On Android Agaric stays open on an *Agaric couldn't open your notes.* screen,
+with the error under *Show details*. *Retry* there gets the same answer: to start again, remove Agaric from
 the recent apps and open it. The error also follows
 `fatal error during application setup` in `adb logcat | grep RustStdoutStderr`,
 which works on a release build.

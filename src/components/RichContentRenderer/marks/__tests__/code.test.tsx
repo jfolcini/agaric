@@ -98,6 +98,13 @@ describe('renderCodeBlock — highlight size cap (#747 item 3)', () => {
     await waitFor(() => expect(hljsSpans(container).length).toBeGreaterThan(0))
   })
 
+  it('keeps the text of code in which no language is found', async () => {
+    const { container } = render(<>{renderCodeBlock(codeBlock('hello world', null), 'k')}</>)
+
+    await waitFor(() => expect(peekHighlightCache('hello world', '')).not.toBeUndefined())
+    expect(container.querySelector('code')).toHaveTextContent('hello world')
+  })
+
   it('auto-highlights a block whose info string names no grammar (#6277 C3)', async () => {
     const block = codeBlock('def greet():\n    return "hi"\n', 'py title="hi.py"')
     const { container } = render(<>{renderCodeBlock(block, 'k')}</>)

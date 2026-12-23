@@ -9,9 +9,9 @@
  *   type ({@link ErrorOrCopy}); one thrown at runtime renders verbatim.
  * - **A coded validation error, or a sanitized internal error, renders its
  *   translated sentence** ({@link translatedErrorSentence}), because the
- *   backend writes its messages in English. The internal sentence keeps the
- *   `(err: <id>)` correlation code `sanitize_internal_error` embeds, so a
- *   user can read it back and an operator can grep the daily log.
+ *   backend writes its messages in English. The `(err: <id>)` correlation code
+ *   `sanitize_internal_error` embeds stays in the backend's message, which the
+ *   toast's *Copy details* copies and which names the line in the daily log.
  * - **Every other error renders its own message**, with the cosmetic Rust
  *   `Xxx error:` display prefix stripped: it explains this one failure in a
  *   way no generic sentence could.
@@ -25,7 +25,7 @@
  * per-call-site discipline.
  */
 
-import { isAppError, isValidation, type ValidationCode } from '@/lib/app-error'
+import { isAppError, isValidation, type TypedAppError, type ValidationCode } from '@/lib/app-error'
 import { t, type UiCopy } from '@/lib/i18n'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 
@@ -57,8 +57,10 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   MoveTooDeep: 'errorCode.moveTooDeep',
 }
 
-/** The `(err: <id>)` that ends a message `sanitize_internal_error` wrote. */
-const CORRELATION_ID = /\(err: (\w+)\)$/
+/** Whether the backend hid the cause and wrote it to its log under a code (`sanitize_internal_error`). */
+export function hasCorrelationId(err: unknown): err is TypedAppError {
+  return isAppError(err) && err.kind === 'internal' && /\(err: \w+\)$/.test(err.message)
+}
 
 /**
  * The translated sentence for a backend error, or `null` when it has none
@@ -70,9 +72,7 @@ function translatedErrorSentence(err: unknown): string | null {
     const key = VALIDATION_CODE_KEYS[err.code]
     return key === null ? null : t(key)
   }
-  if (err.kind !== 'internal') return null
-  const id = CORRELATION_ID.exec(err.message)?.[1]
-  return id === undefined ? null : t('error.internal', { id })
+  return hasCorrelationId(err) ? t('error.internal') : null
 }
 
 /**

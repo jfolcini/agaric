@@ -58,7 +58,7 @@ let previewHeld: Promise<void> | undefined
 /** The notes in the folder to open. */
 let listed: FolderFile[]
 let spaceCreated: string | Promise<string>
-let copyFilesSet: Promise<MirrorStatus>
+let folderSet: Promise<MirrorStatus>
 
 const mirrorStatus = (): MirrorStatus => ({
   supported: true,
@@ -110,7 +110,7 @@ beforeEach(() => {
     list_adoption_folder: () => listed,
     read_adoption_file: () => btoa('- x'),
     create_space: () => spaceCreated,
-    set_mirror_copy_files: () => copyFilesSet,
+    set_mirror_folder: () => folderSet,
     preview_mirror_adoption: async () => {
       await previewHeld
       if (previewFails) return Promise.reject({ kind: 'validation', message: 'folder gone' })
@@ -533,7 +533,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     spaceCreated = new Promise((resolve) => {
       created = () => resolve('NEW')
     })
-    copyFilesSet = new Promise(() => {})
+    folderSet = new Promise(() => {})
     const user = userEvent.setup()
     const progress = () => screen.queryByText(/^Importing(?! file).* of/)
     render(
@@ -561,7 +561,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     await waitFor(() => expect(button).toBeEnabled())
 
     // Nor does a folder open while the card changes another setting.
-    await user.click(screen.getByRole('switch', { name: t('data.mirrorCopyFilesLabel') }))
+    await user.click(screen.getByRole('button', { name: t('data.mirrorChooseButton') }))
     expect(button).toBeDisabled()
   })
 

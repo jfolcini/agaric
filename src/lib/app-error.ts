@@ -25,6 +25,9 @@ export type { AppError, AppErrorKind, ValidationCode } from '@/lib/bindings'
  */
 export type TypedAppError = AppError
 
+/** Why a phone's backend never started (`get_boot_failure`): only a new start of the app helps. */
+export class BootFailure extends Error {}
+
 /**
  * Predicate: did this error come from the IPC layer? Tauri rejects
  * with the serialised `AppError` shape, but `.catch(err)` types `err`

@@ -210,6 +210,15 @@ describe('usePageCreation', () => {
     )
   })
 
+  it('says the app is busy when the write waited its turn too long', async () => {
+    mockedCreate.mockRejectedValue({ kind: 'pool_busy', message: 'database is locked' })
+
+    const { result, created } = await create('Doomed')
+
+    expect(created).toBeNull()
+    expect(result.current.createError).toBe(t('pageBrowser.createBusy'))
+  })
+
   it('maps a conflict to the duplicate-name message', async () => {
     const conflict = { kind: 'conflict', message: 'dup' }
     expect(isConflict(conflict)).toBe(true)

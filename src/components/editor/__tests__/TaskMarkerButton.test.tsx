@@ -3,7 +3,7 @@
  * that a right-click, a hold and the menu keys open.
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -71,6 +71,56 @@ describe('a click on the checkbox', () => {
     expect(marker).toHaveAccessibleName(name)
     await userEvent.setup().hover(marker)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(`${todoState}. ${says}`)
+  })
+})
+
+describe('the drawing of a tick', () => {
+  const view = (todoState: string) => (
+    <TooltipProvider>
+      <TaskMarkerButton blockId="B1" todoState={todoState} onSetTodo={onSetTodo} />
+    </TooltipProvider>
+  )
+  const marker = () => screen.getByTestId('task-marker')
+
+  it('runs once, for the click that ticked it', async () => {
+    const { rerender } = render(view('TODO'))
+    expect(marker()).not.toHaveClass('task-ticked')
+    await userEvent.setup().click(marker())
+    rerender(view('DONE'))
+    expect(marker()).toHaveClass('task-ticked')
+
+    fireEvent.animationEnd(marker(), { animationName: 'task-fill' })
+    expect(marker()).toHaveClass('task-ticked')
+    fireEvent.animationEnd(marker(), { animationName: 'icon-draw' })
+    expect(marker()).not.toHaveClass('task-ticked')
+  })
+
+  it('does not run with Animations off', async () => {
+    localStorage.setItem('agaric-motion', 'off')
+    render(view('TODO'))
+    await userEvent.setup().click(marker())
+    expect(onSetTodo).toHaveBeenCalledOnce()
+    expect(marker()).not.toHaveClass('task-ticked')
+    localStorage.removeItem('agaric-motion')
+  })
+
+  it('runs for a tick picked from the menu', async () => {
+    render(view('TODO'))
+    fireEvent.contextMenu(marker())
+    fireEvent.click(within(await menu()).getByRole('button', { name: 'DONE' }))
+    await waitFor(() => expect(marker()).toHaveClass('task-ticked'))
+  })
+
+  it('does not run for a state that arrives, a remount or a task opened again', async () => {
+    const { rerender, unmount } = render(view('TODO'))
+    rerender(view('DONE'))
+    expect(marker()).not.toHaveClass('task-ticked')
+    unmount()
+
+    render(view('DONE'))
+    expect(marker()).not.toHaveClass('task-ticked')
+    await userEvent.setup().click(marker())
+    expect(marker()).not.toHaveClass('task-ticked')
   })
 })
 
