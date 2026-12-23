@@ -109,7 +109,7 @@ test('a deleted empty block is in neither the Trash nor its count, one with a fi
 
   await navigateToView(page, 'Trash')
   await expect(sidebarTrash(page)).toHaveAccessibleName('Trash, 1 item')
-  await expect(page.getByTestId('trash-item')).toHaveAttribute('data-block-id', withFile)
+  await expect(page.getByTestId('trash-item')).toHaveAttribute('id', `trash-item-${withFile}`)
 
   await page.getByTestId('trash-empty-trash-btn').click()
   await activeAlertDialog(page).getByRole('button', { name: 'Empty Trash', exact: true }).click()
