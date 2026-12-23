@@ -1,5 +1,5 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { LucideIcon } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -316,17 +316,21 @@ describe('BlockGutterControls multi-select checkbox (B1, #217)', () => {
     expect(checkbox.className).not.toContain('opacity-0')
   })
 
-  it('renders the checkbox on touch only when selected (feedback, not chrome)', () => {
+  // Touch has no hover: while something is selected, every row shows its checkbox.
+  it('shows the checkbox on every row on touch while blocks are being picked', () => {
     const original = setMatchMedia(true)
-    // An active selection, which on a desktop would reveal the checkbox on hover.
-    useBlockStore.setState({ selectedBlockIds: ['OTHER'] })
+    useBlockStore.getState().setSelected(['OTHER'])
     try {
       const { rerender } = renderWithTooltip(
         <BlockGutterControls blockId="B1" onSelect={vi.fn()} />,
       )
-      // Unselected on touch: no checkbox, so it holds no room in the row.
       expect(screen.queryByTestId('block-select-checkbox')).not.toBeInTheDocument()
-      // Selected on touch: shown.
+
+      act(() => useBlockStore.getState().toggleSelected('ANOTHER'))
+      const checkbox = screen.getByTestId('block-select-checkbox')
+      expect(checkbox).not.toBeChecked()
+      expect(checkbox).toHaveClass('opacity-100')
+      expect(checkbox).not.toHaveClass('opacity-0')
       rerender(
         <TooltipProvider>
           <BlockGutterControls blockId="B1" onSelect={vi.fn()} isSelected />

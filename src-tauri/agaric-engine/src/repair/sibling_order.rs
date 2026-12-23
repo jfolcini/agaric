@@ -59,8 +59,8 @@ pub async fn rank_siblings_by_engine(
     Ok(ranked)
 }
 
-/// `(block, parent, rank)` of every block the engine holds, deleted ones
-/// included: they keep their slot.
+/// `(block, parent, rank)` of every block the engine holds, the
+/// soft-deleted ones included, which keep their slot; a purged one is gone.
 fn engine_ranks(engine: &LoroEngine) -> Result<Vec<(String, Option<String>, i64)>, AppError> {
     let ids = engine.live_blocks_preorder();
     let ids: Vec<&str> = ids.iter().map(BlockId::as_str).collect();

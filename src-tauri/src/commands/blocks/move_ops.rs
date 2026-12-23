@@ -87,6 +87,28 @@ async fn validate_new_parent_in_tx(tx: &mut CommandTx, pid: &str) -> Result<(), 
     Ok(())
 }
 
+/// Each space has its own synced document, so a move from one to another
+/// would change this device's rows and nothing else: the engine would keep the
+/// block where it was, and no other device would see the move. The same two
+/// resolved spaces the undo of a move compares (`reverse_move_preflight`).
+async fn refuse_a_parent_in_another_space(
+    tx: &mut CommandTx,
+    block_id: &str,
+    pid: &str,
+) -> Result<(), AppError> {
+    use agaric_store::space::resolve_block_space;
+    let block_space = resolve_block_space(&mut ***tx, &BlockId::from_trusted(block_id)).await?;
+    let parent_space = resolve_block_space(&mut ***tx, &BlockId::from_trusted(pid)).await?;
+    if let (Some(block_space), Some(parent_space)) = (block_space, parent_space)
+        && block_space != parent_space
+    {
+        return Err(AppError::validation(format!(
+            "cannot move block '{block_id}' under '{pid}': it is in another space"
+        )));
+    }
+    Ok(())
+}
+
 /// Validate ONE move against the CURRENT in-tx state WITHOUT mutating
 /// anything: self-parent, block liveness, target-parent liveness, cycle, and
 /// depth-cap checks — the read-only validation phase extracted verbatim from
@@ -119,20 +141,24 @@ async fn validate_move_in_tx(
 
     // Validate block exists and is not deleted (TOCTOU-safe)
     let existing = sqlx::query!(
-        r#"SELECT 1 as "v: i32" FROM blocks WHERE id = ? AND deleted_at IS NULL"#,
+        "SELECT parent_id FROM blocks WHERE id = ? AND deleted_at IS NULL",
         block_id
     )
     .fetch_optional(&mut ***tx)
     .await?;
-    if existing.is_none() {
+    let Some(existing) = existing else {
         return Err(AppError::NotFound(format!(
             "block '{block_id}' (not found or deleted)"
         )));
-    }
+    };
 
     // Validate new parent is live and can hold children (TOCTOU-safe)
     if let Some(pid) = new_parent_id {
         validate_new_parent_in_tx(tx, pid).await?;
+        // A reorder under the parent it already has changes no space.
+        if existing.parent_id.as_deref() != Some(pid) {
+            refuse_a_parent_in_another_space(tx, block_id, pid).await?;
+        }
 
         // Cycle detection: the SHARED
         // `block_descendants::move_would_cycle` probe — the SAME helper the

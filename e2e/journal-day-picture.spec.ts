@@ -139,6 +139,26 @@ for (const [place, { use, region }] of Object.entries(PLACES)) {
   })
 }
 
+test.describe('the day’s picture on a phone @journal @settings', () => {
+  const { defaultBrowserType: _landscape, ...PIXEL_7_ON_ITS_SIDE } = devices['Pixel 7 landscape']
+
+  for (const [held, phone] of Object.entries({
+    upright: PIXEL_7,
+    'on its side': PIXEL_7_ON_ITS_SIDE,
+  })) {
+    test.describe(held, () => {
+      test.use(phone)
+
+      test('it runs off the edge of the screen', async ({ page }) => {
+        await openDay(page)
+        await expect(picture(page)).toHaveAttribute('data-day-picture', 'phone')
+        const print = await boxOf(page, '[data-day-picture] canvas')
+        expect(print.x + print.width).toBeCloseTo(phone.viewport.width, 0)
+      })
+    })
+  }
+})
+
 test.describe('the day’s picture @journal @settings', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 

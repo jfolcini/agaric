@@ -7,7 +7,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -537,6 +537,21 @@ describe('SearchPanel replace across pages', () => {
     await user.type(input, ' needle')
     await user.keyboard('{Control>}h{/Control}')
     expect(screen.getByTestId('search-replace-input')).toHaveFocus()
+  })
+
+  // WebKit on macOS leaves the focus where it was when a button is clicked.
+  it('the button closes the row, also with the cursor still in the search', async () => {
+    stubVault()
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+    await user.type(screen.getByRole('combobox', { name: t('search.searchLabel') }), 'needle')
+    const toggle = screen.getByTestId('search-replace-toggle')
+    fireEvent.click(toggle)
+    act(() => screen.getByRole('combobox', { name: t('search.searchLabel') }).focus())
+
+    fireEvent.click(toggle)
+
+    expect(screen.queryByTestId('search-replace-bar')).not.toBeInTheDocument()
   })
 
   it('has no a11y violations with the preview and with the confirmation open', async () => {

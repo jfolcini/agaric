@@ -35,6 +35,12 @@ const { mockedListBlocks, mockedBatchResolve, mockedQueryByProperty, mockedListP
     mockedQueryByProperty: vi.fn(),
     mockedListProjectedAgenda: vi.fn(),
   }))
+// The template pages are read by the same command; these tests queue the answers of the tasks.
+vi.mock('@/lib/template-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/template-utils')>()),
+  loadTemplatePages: vi.fn(async () => []),
+}))
+
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -100,6 +106,7 @@ vi.mock('lucide-react', () => ({
 import { toast } from 'sonner'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { DuePanel } from '@/components/agenda/DuePanel'
 import { NO_DATE } from '@/hooks/useDropDay'
@@ -1601,6 +1608,7 @@ describe('DuePanel', () => {
           .map((el) => el.querySelector('.due-panel-item-text')?.textContent)
           .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
       const user = userEvent.setup()
+      seedPageIcons('SPACE_1', { P_A: '🌱' })
       render(<DuePanel date={TODAY} />)
       expect(await oneLine()).toEqual([])
 
@@ -1610,6 +1618,8 @@ describe('DuePanel', () => {
       await waitFor(async () =>
         expect(await oneLine()).toEqual(['Due and planned today', 'Due today', 'Undated']),
       )
+      const heading = screen.getAllByRole('heading', { name: 'Alpha page' })[0]
+      expect(heading?.querySelector('[data-page-icon]')).toHaveTextContent('🌱')
       localStorage.removeItem('agaric:duePanel:groupBy')
     })
 

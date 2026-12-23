@@ -19,6 +19,9 @@
  *    space switch and a calendar invalidation fetch the full window and
  *    replace the map; a page created mid-window renders from the caller's
  *    `createdPages`.
+ *  - With empty days hidden, a growth that finds no page shows nothing, so the
+ *    next one is twice as long: a journal of a few old days is walked in a
+ *    handful of fetches, not one per fortnight.
  *  - `MIN_JOURNAL_DATE` caps how far back the stream can load, matching the
  *    navigable horizon of the other journal surfaces.
  */
@@ -35,7 +38,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
 
-/** Number of days revealed per `loadOlder()` call (one "batch"). */
+/** Number of days revealed per `loadOlder()` call (one "batch"), at the least. */
 export const STREAM_BATCH_DAYS = 14
 
 /** Number of days shown on first mount (today + the preceding span). */
@@ -60,7 +63,7 @@ export interface UseStreamDatesResult {
   loadingOlder: boolean
   /** True once the oldest loaded day reaches `MIN_JOURNAL_DATE`. */
   reachedEnd: boolean
-  /** Reveal another `STREAM_BATCH_DAYS` of older days. */
+  /** Reveal another batch of older days. */
   loadOlder: () => void
 }
 
@@ -69,7 +72,7 @@ export interface UseStreamDatesResult {
  * date list (today → oldest), the page-id lookup for that window, and the
  * `loadOlder` extension that drives infinite scroll.
  */
-export function useStreamDates(): UseStreamDatesResult {
+export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
@@ -96,9 +99,11 @@ export function useStreamDates(): UseStreamDatesResult {
 
   const reachedEnd = oldestOffset >= maxOffset
 
+  const batchDaysRef = useRef(STREAM_BATCH_DAYS)
   const loadOlder = useCallback(() => {
-    setOldestOffset((prev) => Math.min(prev + STREAM_BATCH_DAYS, maxOffset))
-  }, [maxOffset])
+    const days = hideEmptyDays ? batchDaysRef.current : STREAM_BATCH_DAYS
+    setOldestOffset((prev) => Math.min(prev + days, maxOffset))
+  }, [maxOffset, hideEmptyDays])
 
   const [pageMap, setPageMap] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
@@ -170,6 +175,8 @@ export function useStreamDates(): UseStreamDatesResult {
           if (b.content) map.set(b.content, b.id)
         }
         loadedRef.current = { basis, oldestOffset }
+        batchDaysRef.current =
+          growOnly && map.size === 0 ? batchDaysRef.current * 2 : STREAM_BATCH_DAYS
         if (growOnly) {
           if (map.size > 0) setPageMap((prev) => new Map([...prev, ...map]))
         } else {

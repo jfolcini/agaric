@@ -414,6 +414,28 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect(page.locator('html')).toHaveAttribute('data-look', 'plain')
   })
 
+  test('each look’s card has that look’s corners, whichever look the app wears', async ({
+    page,
+  }) => {
+    await openAppearance(page)
+    const corners = () =>
+      Promise.all(
+        ['Plain', 'Spore print'].map((name) =>
+          lookCard(page, name)
+            .locator('[data-look]')
+            .evaluate((el) => getComputedStyle(el).borderTopLeftRadius),
+        ),
+      )
+    for (const theme of ['Light', 'Dark']) {
+      await pickTheme(page, theme)
+      for (const look of ['Plain', 'Spore print']) {
+        await lookCard(page, look).click()
+        await expect(lookCard(page, look)).toBeChecked()
+        expect.soft(await corners(), `${theme}, ${look}`).toEqual(['6px', '4px'])
+      }
+    }
+  })
+
   test('a look leaves the last letter of a day’s name whole', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))
     await page.reload()

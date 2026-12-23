@@ -99,6 +99,7 @@ interface ProjectedEntryRowProps {
    */
   pageTitle: string
   isFocused: boolean
+  rowIndex: number
   onNavigateToPage: NavigateToPageFn | undefined
   onTagClick: (id: string) => void
   projectedBadgeLabel: string
@@ -122,6 +123,7 @@ function ProjectedEntryRowInner({
   entry,
   pageTitle,
   isFocused,
+  rowIndex,
   onNavigateToPage,
   onTagClick,
   projectedBadgeLabel,
@@ -145,6 +147,7 @@ function ProjectedEntryRowInner({
     <ListItem
       ref={rowRef}
       data-block-list-item
+      data-row-index={rowIndex}
       data-testid="projected-entry"
       // Roving tabindex, mirroring the host's `BlockListItem` rows: only
       // the keyboard-focused projected entry is a tab stop so the list keeps a
@@ -232,6 +235,7 @@ export function ProjectedEntriesSection({
                 : ''
             }
             isFocused={focusedIndex === firstFlatIndex + i}
+            rowIndex={firstFlatIndex + i}
             onNavigateToPage={onNavigateToPage}
             dayInHeading={entry.projected_date === headingDate}
             onTagClick={onTagClick}

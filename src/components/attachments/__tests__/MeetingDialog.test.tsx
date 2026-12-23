@@ -69,6 +69,7 @@ function Harness({
   if (!open) return null
   return (
     <MeetingDialog
+      open
       linkBlockId={blockId}
       onCreated={onCreated}
       onClose={() => {
@@ -367,7 +368,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     const user = userEvent.setup()
     const onClose = vi.fn()
     const onCreated = vi.fn()
-    render(<MeetingDialog onClose={onClose} onCreated={onCreated} />)
+    render(<MeetingDialog open onClose={onClose} onCreated={onCreated} />)
     fireEvent.change(await dateInput(), { target: { value: '2031-04-01' } })
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
@@ -678,7 +679,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
   it('dates a meeting with no block today, with nothing to log', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2030, 0, 2, 10, 0))
-    render(<MeetingDialog onClose={vi.fn()} onCreated={vi.fn()} />)
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
     await waitFor(() => expect(templateOptions()).toContain(SEED_IDS.PAGE_TMPL_MEETING))
     await settle()
 
@@ -744,7 +745,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
       if (cmd === 'query_by_property' && scope?.space_id === SEED_IDS.SPACE_PERSONAL) await held
       return dispatch(cmd, args)
     })
-    render(<MeetingDialog onClose={vi.fn()} onCreated={vi.fn()} />)
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
 
     await act(() => useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_WORK }))
     await waitFor(() => expect(templateOptions()).toEqual(['none', work]))
@@ -758,7 +759,7 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
 
   it('cannot be sent before a space is chosen', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
-    render(<MeetingDialog onClose={vi.fn()} onCreated={vi.fn()} />)
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
     await settle()
 
     expect(screen.getByRole('button', { name: t('meeting.create') })).toBeDisabled()

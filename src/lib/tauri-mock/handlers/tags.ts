@@ -9,7 +9,7 @@
  * store.
  */
 
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, OpRef } from '@/lib/bindings'
 import { dashedTagName, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import {
@@ -230,7 +230,7 @@ export const tagsHandlers = {
 
   // #81 / bulk add one tag to N blocks. The tag must be a live `tag` block
   // (`ensure_tag_block_in_tx`); lenient skip of missing / deleted / self /
-  // already-tagged blocks; returns the count newly tagged.
+  // already-tagged blocks; returns the count newly tagged and the ops' refs.
   add_tags_by_ids: (args) => {
     const a = args as Record<string, unknown>
     const inputIds = (a['blockIds'] as string[]) ?? []
@@ -239,7 +239,7 @@ export const tagsHandlers = {
       throw validationRejection('block_ids list cannot be empty')
     }
     liveTagBlock(tagId)
-    let count = 0
+    const op_refs: OpRef[] = []
     for (const blockId of inputIds) {
       const b = blocks.get(blockId)
       if (!b || b['deleted_at'] || blockId === tagId) continue
@@ -247,10 +247,10 @@ export const tagsHandlers = {
       const tags = blockTags.get(blockId)
       if (tags?.has(tagId)) continue
       tags?.add(tagId)
-      pushOp('add_tag', { block_id: blockId, tag_id: tagId })
-      count++
+      const { device_id, seq } = pushOp('add_tag', { block_id: blockId, tag_id: tagId })
+      op_refs.push({ device_id, seq })
     }
-    return count
+    return { tagged: op_refs.length, op_refs }
   },
 
   // `query_by_tags` evaluates the expression `query_by_tags_inner` builds:

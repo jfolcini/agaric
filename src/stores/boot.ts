@@ -84,13 +84,11 @@ function logBootResolved(outcome: 'ready' | 'error'): void {
  */
 const WRITTEN_FAILURE = /^(Invalid operation|Snapshot error): /
 
-/** What the error screen says for `err` in place of its general advice, or `null`. */
-function adviceFor(err: unknown): string | null {
-  const spacesUnread = i18n.t('boot.spacesLoadFailed')
-  const text = formatErrorForDisplay(err, { fallback: spacesUnread })
-  if (text === spacesUnread) return text
-  if (!(err instanceof BootFailure)) return null
-  return WRITTEN_FAILURE.test(err.message) ? text : i18n.t('boot.failedToStartHintPhone')
+/** What the error screen says for a failed start in place of its general advice. */
+function startAdvice(err: BootFailure): string {
+  return WRITTEN_FAILURE.test(err.message)
+    ? formatErrorForDisplay(err)
+    : i18n.t('boot.failedToStartHintPhone')
 }
 
 interface BootStore {
@@ -118,11 +116,11 @@ export const useBootStore = create<BootStore>((set) => ({
     await useSpaceStore.getState().refreshAvailableSpaces()
     const outcome = useSpaceStore.getState().lastRefreshOutcome
     if (outcome.kind === 'hard-error') {
-      const error = formatErrorForDisplay(outcome.error, {
-        fallback: i18n.t('boot.spacesLoadFailed'),
-        debug: true,
-      })
-      set({ state: 'error', error, advice: adviceFor(outcome.error) })
+      const fallback = i18n.t('boot.spacesLoadFailed')
+      const error = formatErrorForDisplay(outcome.error, { fallback, debug: true })
+      let advice: string | null = error === fallback ? error : null
+      if (outcome.error instanceof BootFailure) advice = startAdvice(outcome.error)
+      set({ state: 'error', error, advice })
       logBootResolved('error')
       return
     }

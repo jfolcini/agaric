@@ -10,6 +10,7 @@ import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { Kbd } from '@/components/ui/kbd'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
@@ -316,7 +317,13 @@ export const SuggestionList = ({
     if (Icon) {
       return (
         <span className={cn('flex min-w-0 items-center', item.breadcrumb && 'items-start')}>
-          <Icon className="mr-2 mt-0.5 h-4 w-4 shrink-0 text-muted-foreground coarse:h-[18px] coarse:w-[18px]" />
+          <PageIcon
+            pageId={item.id}
+            className="mr-2 mt-0.5 coarse:size-[18px]"
+            fallback={
+              <Icon className="mr-2 mt-0.5 h-4 w-4 shrink-0 text-muted-foreground coarse:h-[18px] coarse:w-[18px]" />
+            }
+          />
           {labelNode}
         </span>
       )

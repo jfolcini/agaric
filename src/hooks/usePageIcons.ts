@@ -6,7 +6,7 @@
  * backend; a failed one toasts, with the backend's reason when it refused, and re-reads what the backend holds.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { QueryObserver, queryOptions, useQuery } from '@tanstack/react-query'
 
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -16,25 +16,47 @@ import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
+function pageIconsOptions(spaceId: string | null) {
+  return queryOptions({
+    queryKey: pageIconsQueryKey(spaceId ?? ''),
+    queryFn: async () => {
+      try {
+        return await loadPageIcons(spaceId ?? '')
+      } catch (err) {
+        logger.warn('usePageIcons', 'reading the page icons failed', { spaceId }, err)
+        throw err
+      }
+    },
+    enabled: spaceId != null,
+  })
+}
+
+const pageIconOptions = (spaceId: string | null, pageId: string) => ({
+  ...pageIconsOptions(spaceId),
+  select: (icons: ReadonlyMap<string, string>) => icons.get(pageId),
+})
+
+/** The icon of every page of the active space that has one: re-renders on each change. */
+export function usePageIcons(): ReadonlyMap<string, string> | undefined {
+  const spaceId = useSpaceStore((s) => s.currentSpaceId)
+  return useQuery(pageIconsOptions(spaceId), queryClient).data
+}
+
 /** The page's icon, `undefined` for a page without one or of another space. */
 export function usePageIcon(pageId: string): string | undefined {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  return useQuery(
-    {
-      queryKey: pageIconsQueryKey(spaceId ?? ''),
-      queryFn: async () => {
-        try {
-          return await loadPageIcons(spaceId ?? '')
-        } catch (err) {
-          logger.warn('usePageIcons', 'reading the page icons failed', { spaceId }, err)
-          throw err
-        }
-      },
-      select: (icons) => icons.get(pageId),
-      enabled: spaceId != null,
-    },
-    queryClient,
-  ).data
+  return useQuery(pageIconOptions(spaceId, pageId), queryClient).data
+}
+
+/** Tell `onIcon` the page's icon now and whenever it changes, outside React; returns the stop. */
+export function watchPageIcon(
+  pageId: string,
+  onIcon: (icon: string | undefined) => void,
+): () => void {
+  const { currentSpaceId } = useSpaceStore.getState()
+  const observer = new QueryObserver(queryClient, pageIconOptions(currentSpaceId, pageId))
+  onIcon(observer.getCurrentResult().data)
+  return observer.subscribe(({ data }) => onIcon(data))
 }
 
 /** Give a page of the active space `icon`, or remove its icon with `null`. */

@@ -12,6 +12,7 @@
 import type React from 'react'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { displayPageTitle } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
@@ -24,7 +25,7 @@ export interface PageLinkProps {
   title: string
   /** Optional CSS class name. */
   className?: string
-  /** Optional children — defaults to the title as `displayPageTitle` shows it. */
+  /** Optional children — defaults to the page's icon and its title as `displayPageTitle` shows it. */
   children?: React.ReactNode
 }
 
@@ -70,7 +71,12 @@ export function PageLink({
           className,
         )}
       >
-        {children ?? displayPageTitle(title)}
+        {children ?? (
+          <>
+            <PageIcon pageId={pageId} className="me-1 align-[-1px]" />
+            {displayPageTitle(title)}
+          </>
+        )}
       </span>
     </NewTabTarget>
   )

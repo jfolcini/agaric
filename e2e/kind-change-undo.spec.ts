@@ -5,6 +5,7 @@ import { runSlashCommand } from './domain'
 import {
   activeSuggestionPopup,
   blurEditors,
+  chooseForSelection,
   expect,
   focusBlockById,
   ipc,
@@ -349,7 +350,7 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
     }
     const toolbar = page.getByTestId('batch-toolbar')
     await expect(toolbar).toContainText('2 selected')
-    await toolbar.getByRole('button', { name: 'TODO' }).click()
+    await chooseForSelection(page, 'State', 'TODO')
     for (const [id, text] of [
       [alpha, 'alpha'],
       [beta, 'beta'],
@@ -357,6 +358,7 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
       await expect.poll(() => kindOf(page, id)).toEqual({ text, listStyle: null, todo: 'TODO' })
       expect(await stampedOf(page, id)).toBe(true)
     }
+    await page.keyboard.press('Escape')
     await expect(toolbar).toHaveCount(0)
     await laterWrite(page, alpha)
 

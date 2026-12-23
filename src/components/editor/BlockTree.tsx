@@ -100,6 +100,7 @@ import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
@@ -581,6 +582,7 @@ export function BlockTree({
   )
 
   const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
   // ── Context-aware placeholder for the editor ────────────────────────
   // The default placeholder advertises the slash-command palette. The page's
   // first block, empty, says what it says at rest (`StaticBlock`), so focusing
@@ -740,6 +742,8 @@ export function BlockTree({
     setBatchDeleteConfirm,
     handleBatchSetTodo,
     handleBatchSetPriority,
+    handleBatchSetDate,
+    handleBatchAddTag,
     handleBatchDelete,
   } = useBlockMultiSelect({
     selectedBlockIds,
@@ -1543,11 +1547,24 @@ export function BlockTree({
   // Bulk-delete the active multi-selection from the long-press / right-click
   // context menu (batch delete + undo toast).
   const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
+  // A row's own delete, by swipe or menu. A deleted block left in the selection would keep the page
+  // in selection mode, where a tap ticks a row, with no bar to end it.
+  const handleDeleteRow = useCallback(
+    async (blockId: string) => {
+      const before = pageStore.getState().blocksById
+      await remove(blockId)
+      const after = pageStore.getState().blocksById
+      const selected = useBlockStore.getState().selectedBlockIds
+      const left = selected.filter((id) => after.has(id) || !before.has(id))
+      if (left.length < selected.length) setSelected(left)
+    },
+    [remove, pageStore, setSelected],
+  )
   const handleOpenLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
   const { blockActions, blockResolvers } = useBlockTreeContextBags({
     onNavigate: handleNavigateAction,
     onOpenLinkInNewTab: handleOpenLinkInNewTab,
-    onDelete: remove,
+    onDelete: handleDeleteRow,
     onIndent: handleIndentById,
     onDedent: handleDedentById,
     onMoveUp: handleMoveUpById,
@@ -1639,6 +1656,22 @@ export function BlockTree({
     )
   }
 
+  const selectionBar = (
+    <BlockBatchActionMenu
+      selectedBlockIds={selectedBlockIds}
+      batchInProgress={batchInProgress}
+      batchDeleteConfirm={batchDeleteConfirm}
+      onBatchSetTodo={handleBatchSetTodo}
+      onBatchSetPriority={handleBatchSetPriority}
+      onBatchSetDate={handleBatchSetDate}
+      onBatchAddTag={handleBatchAddTag}
+      onMoveToPage={() => openMoveToPage(selectedBlockIds)}
+      onBatchDelete={handleBatchDelete}
+      onSetBatchDeleteConfirm={setBatchDeleteConfirm}
+      onClearSelection={clearSelected}
+    />
+  )
+
   return (
     <EditorSurfaceContext.Provider value={editorSurface}>
       {editorHost}
@@ -1656,6 +1689,7 @@ export function BlockTree({
             invalidationKey={batchPropertiesInvalidationKey}
           >
             <BlockZoomBar
+              pageId={rootParentId}
               breadcrumbs={zoomBreadcrumb}
               onNavigate={handleZoomIn}
               onZoomToRoot={zoomToRoot}
@@ -1667,17 +1701,7 @@ export function BlockTree({
                 {t('blockTree.truncatedNotice', { shown: blocks.length, total: truncatedTotal })}
               </Alert>
             )}
-            <BlockBatchActionMenu
-              selectedBlockIds={selectedBlockIds}
-              batchInProgress={batchInProgress}
-              batchDeleteConfirm={batchDeleteConfirm}
-              onBatchSetTodo={handleBatchSetTodo}
-              onBatchSetPriority={handleBatchSetPriority}
-              onMoveToPage={() => openMoveToPage(selectedBlockIds)}
-              onBatchDelete={handleBatchDelete}
-              onSetBatchDeleteConfirm={setBatchDeleteConfirm}
-              onClearSelection={clearSelected}
-            />
+            {!phoneLayout && selectionBar}
             <DndContext
               sensors={dnd.sensors}
               collisionDetection={dnd.collisionDetection}
@@ -1731,6 +1755,8 @@ export function BlockTree({
                 settles={dnd.dropSettles}
               />
             </DndContext>
+            {/* Above the list it would push the held row away from under the finger. */}
+            {phoneLayout && selectionBar}
 
             {/* Floating date picker for /DATE slash command */}
             {datePickerOpen && (

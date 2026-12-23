@@ -17,7 +17,7 @@
  */
 
 import { act, fireEvent, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import {
@@ -42,6 +42,26 @@ describe('useListKeyboardNavigation', () => {
     })
 
     expect(result.current.focusedIndex).toBe(1)
+  })
+
+  // The focus of a jump still scrolling to its row is on the row it left.
+  it('a key on a row moves from the cursor, a key on a control in one from that row', () => {
+    const row = document.createElement('li')
+    row.tabIndex = -1
+    row.dataset['rowIndex'] = '1'
+    const control = document.createElement('button')
+    row.append(control)
+    document.body.append(row)
+    onTestFinished(() => row.remove())
+    const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 9, homeEnd: true }))
+    row.addEventListener('keydown', (e) => result.current.handleKeyDown(e))
+    fireEvent.keyDown(row, { key: 'End' })
+    fireEvent.keyDown(row, { key: 'ArrowUp' })
+    expect(result.current.focusedIndex).toBe(7)
+
+    fireEvent.keyDown(control, { key: 'ArrowDown' })
+    expect(result.current.focusedIndex).toBe(2)
+    expect(row).toHaveFocus()
   })
 
   it('ArrowUp decrements focusedIndex', () => {

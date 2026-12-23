@@ -6,6 +6,7 @@ import {
   activeAlertDialog,
   activeMenu,
   blurEditors,
+  chooseForSelection,
   expect,
   focusBlockById,
   ipc,
@@ -19,9 +20,9 @@ import {
 
 /**
  * Multi-select batch actions other than TODO: the batch toolbar's
- * Delete and Cycle priority, and Indent from the bulk context menu (the
+ * Delete and Priority, and Indent from the bulk context menu (the
  * toolbar has no indent button). `batch-operations.spec.ts` covers selection
- * and the TODO buttons. Each test re-reads the page after navigating away, so
+ * and the State menu. Each test re-reads the page after navigating away, so
  * the effect is the stored state, not the optimistic render. The bulk Move
  * and Indent run once on the selection's roots, and a selection larger than
  * one batch command takes goes in chunks.
@@ -85,11 +86,11 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     for (const id of ids) await expect(page.locator(`#trash-item-${id}`)).toBeVisible()
   })
 
-  test('batch Cycle priority sets P1 on every selected block', async ({ page }) => {
+  test('batch Priority sets P1 on every selected block', async ({ page }) => {
     await selectBlocks(page, [GS_1, GS_3])
 
-    await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Cycle priority' }).click()
-    await expect(page.getByTestId('batch-toolbar')).toHaveCount(0)
+    await chooseForSelection(page, 'Priority', 'Priority 1 (high)')
+    await expect(row(page, GS_3).getByTestId('priority-badge')).toHaveText('P1')
 
     await reopenPage(page, PAGE)
     await expect(row(page, GS_1).getByTestId('priority-badge')).toHaveText('P1')
@@ -163,8 +164,11 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
     const toolbar = page.getByTestId('batch-toolbar')
 
     await selectAll(page)
-    await toolbar.getByRole('button', { name: 'TODO' }).click()
-    await expect(toolbar).toHaveCount(0, { timeout: BULK_WRITE_MS })
+    await chooseForSelection(page, 'State', 'TODO')
+    // *Delete* is off while the batch is written.
+    await expect(toolbar.getByRole('button', { name: 'Delete' })).toBeEnabled({
+      timeout: BULK_WRITE_MS,
+    })
     await reopenPage(page, title)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
     await expect.poll(() => childStates(page, pageId)).toEqual({ count: 5001, todo: 5001 })

@@ -148,11 +148,39 @@ test('only the chosen view of the journal is marked, not the others underlined @
   page,
 }) => {
   const other = await seen(page.getByRole('tab', { name: 'Weekly view' }))
-  expect(other.border.split(' ')).toEqual([expect.any(String), other.fill])
+  expect(other.border).toBe('- -')
   await expectApart(
     page.getByRole('tab', { name: 'Daily view' }),
     page.getByRole('tab', { name: 'Weekly view' }),
   )
+})
+
+test('the line under the tabs of Tasks has no gaps @journal', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Agenda view' }).click()
+  const list = page.locator('[data-slot="tabs-list"]').first()
+  const other = list.getByRole('tab', { selected: false }).first()
+  await expect(other).toBeVisible()
+  // What a tab paints over the list's bottom border, in the border's own pixels.
+  const [line, tab] = await Promise.all([list.boundingBox(), other.boundingBox()])
+  if (!line || !tab) throw new Error('no tabs on screen')
+  const strip = await page.screenshot({
+    clip: { x: tab.x, y: line.y + line.height - 1, width: tab.width, height: 1 },
+  })
+  const colours = await page.evaluate(
+    async (png) => {
+      const image = await createImageBitmap(await (await fetch(png)).blob())
+      const context = document.createElement('canvas').getContext('2d')
+      if (!context) throw new Error('no 2d context')
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, 1)
+      const pixels = Array.from({ length: image.width }, (_, i) =>
+        data.slice(i * 4, i * 4 + 3).join(','),
+      )
+      return [...new Set(pixels)]
+    },
+    `data:image/png;base64,${strip.toString('base64')}`,
+  )
+  expect(colours).toEqual(['0,0,0'])
 })
 
 test('the current choice of a menu stands out @journal', async ({ page }) => {

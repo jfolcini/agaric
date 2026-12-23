@@ -91,6 +91,8 @@ export interface NodeActions {
 export interface NodeMarks {
   currentPageId: string | null
   selectedId: string | null
+  /** Page icons, which only the tooltip shows. */
+  icons?: ReadonlyMap<string, string>
 }
 
 const NO_MARKS: NodeMarks = { currentPageId: null, selectedId: null }
@@ -189,7 +191,7 @@ function labelText(d: GraphNode, selectedId: string | null): string {
  * accent; every other node takes its kind's tone, journal pages apart from
  * the rest.
  */
-export function markNodes(node: NodeSel, { currentPageId, selectedId }: NodeMarks): void {
+export function markNodes(node: NodeSel, { currentPageId, selectedId, icons }: NodeMarks): void {
   const accented = selectedId ?? currentPageId
   node.attr('aria-current', (d) => (d.id === currentPageId ? 'page' : null))
   node.attr('aria-selected', (d) => String(d.id === selectedId))
@@ -198,6 +200,10 @@ export function markNodes(node: NodeSel, { currentPageId, selectedId }: NodeMark
     return d.is_journal ? 'var(--graph-journal)' : 'var(--graph-node)'
   })
   node.select<SVGTextElement>('text').text((d) => labelText(d, selectedId))
+  node.select<SVGTitleElement>('title').text((d) => {
+    const icon = icons?.get(d.id)
+    return icon === undefined ? d.label : `${icon} ${d.label}`
+  })
 }
 
 /**
@@ -282,7 +288,6 @@ function drawNodes(
     // readers).
     .attr('aria-label', (d) => d.label)
 
-  node.select<SVGTitleElement>('title').text((d) => d.label)
   node.select<SVGCircleElement>('circle:nth-child(2)').attr('r', radiusOf)
   node.select<SVGTextElement>('text').attr('dx', (d) => radiusOf(d) + LABEL_GAP)
   markNodes(node, marks)

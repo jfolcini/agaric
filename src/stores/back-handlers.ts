@@ -27,9 +27,14 @@ const OPEN_OVERLAY_SELECTOR = [
   '[role="listbox"][data-state="open"]',
 ].join(', ')
 
-/** Whether a dialog, menu or list is open over the view. */
+/**
+ * Whether a dialog, menu or list is open over the view. One inside a popover
+ * goes with it, so it is not while the popover's closing animation plays.
+ */
 export function isOverlayOpen(): boolean {
-  return document.querySelector(OPEN_OVERLAY_SELECTOR) !== null
+  return [...document.querySelectorAll(OPEN_OVERLAY_SELECTOR)].some(
+    (overlay) => overlay.closest('[role="dialog"][data-state="closed"]') === null,
+  )
 }
 
 /**

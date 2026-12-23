@@ -104,7 +104,7 @@ if grep -q '^src/lib/bindings\.ts$' <<<"$CHANGED"; then
   EXTRA="$EXTRA
 $(fs_readers "bindings\.ts['\"]")"
 fi
-if grep -qE '^src/.*__tests__/.*\.test\.tsx?$' <<<"$CHANGED"; then
+if grep -qE '^src/.*\.test\.tsx?$' <<<"$CHANGED"; then
   EXTRA="$EXTRA
 src/__tests__/hand-stub-ratchet.test.ts"
 fi

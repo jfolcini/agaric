@@ -15,11 +15,12 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **AppHeader** | The top bar. While an open page's title is off the screen it holds the page's name, bookmark and ⋮ (`PageBar`). On a touch phone it always holds a page's or a day's bookmark and ⋮ (`HeaderBar`), and on a page Back. | `App.tsx`, `layout/PageBar.tsx` |
 | **PhoneNavBar** | A touch phone's bar at the bottom: Journal, Agenda, Capture, Pages, Search. Hides while typing and gives its place to a pinned toolbar or a selection's actions. | `mobile/PhoneNavBar.tsx` |
 | **TabBar** | Hoisted tab strip above the view. Hidden on a touch phone and when only one tab is open. | `TabBar.tsx` |
-| **PageHeader** | The head of an open page, which scrolls away with its text (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
+| **PageHeader** | The head of an open page, which scrolls away with its text (the path of a page in a folder, title, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
 | **ViewDispatcher** | Single source of truth for which view renders. Store-driven (no router). | `ViewDispatcher.tsx` |
 | **JournalPage** | The default view — dated journal, continuous history stream, and task agenda. **Only eager view**; everything else is React.lazy. | `JournalPage.tsx` |
 | **PageEditor** | Single-page editor (title + BlockTree). Opened via link / nav, not in the sidebar. | `PageEditor.tsx` |
 | **BlockTree** | The editor render tree. Owns DnD + keyboard + multi-select + history wiring. | `BlockTree.tsx` |
+| **Selection bar** | What can be done with the selected blocks: State, Priority, Date, Tag, Move to page, Delete. Above the list; on a touch phone it sticks to the foot in the PhoneNavBar's place, or under the last block of a short page. | `block-tree/BlockBatchActionMenu.tsx` |
 | **EditableBlock** | The block that currently hosts the **roving** TipTap editor. | `EditableBlock.tsx` |
 | **StaticBlock** | Every non-focused block — renders read-only markup via RichContentRenderer. | `StaticBlock.tsx` |
 | **RichContentRenderer** | Read-only renderer dispatching markdown nodes to per-type mark / block components. | `RichContentRenderer/` |

@@ -9,9 +9,10 @@
  * 3. The page map is built from `list_journal_pages_in_range` rows.
  * 4. `reachedEnd` flips true once the window reaches MIN_JOURNAL_DATE
  *    (and `loadOlder` then clamps).
- * 5. A calendar page-dates invalidation re-fetches the window in place.
- * 6. After midnight the window starts at the new day.
- * 7. A space switch blanks the last space's days, whether or not the new
+ * 5. With empty days hidden, a growth that finds no page doubles the next.
+ * 6. A calendar page-dates invalidation re-fetches the window in place.
+ * 7. After midnight the window starts at the new day.
+ * 8. A space switch blanks the last space's days, whether or not the new
  *    space's fetch succeeds.
  */
 
@@ -66,7 +67,7 @@ afterEach(() => {
 
 describe('useStreamDates', () => {
   it('starts with today first, descending, STREAM_INITIAL_DAYS long', async () => {
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
@@ -84,7 +85,7 @@ describe('useStreamDates', () => {
       { id: 'p-20', content: '2026-06-20' },
       { id: 'p-18', content: '2026-06-18' },
     ])
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     expect(result.current.pageMap.get('2026-06-20')).toBe('p-20')
@@ -95,7 +96,7 @@ describe('useStreamDates', () => {
   // Each growth fetches only the revealed days, not the span from today.
   it('loadOlder fetches only the newly revealed days and merges them', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-20'))
     const initialLen = result.current.dates.length
 
@@ -119,9 +120,30 @@ describe('useStreamDates', () => {
     expect(result.current.pageMap.get('2026-06-01')).toBe('p-01')
   })
 
+  it.each([
+    [true, [14, 28, 56, 14]],
+    [false, [14, 14, 14, 14]],
+  ])(
+    'with empty days hidden (%s), growths that find no page reveal %j days',
+    async (hide, days) => {
+      const { result } = renderHook(() => useStreamDates(hide))
+      await waitFor(() => expect(result.current.loading).toBe(false))
+
+      const revealed: number[] = []
+      for (const page of [[], [], [{ id: 'p-1', content: '2026-04-01' }], []]) {
+        const before = result.current.dates.length
+        listJournalPagesInRange.mockResolvedValueOnce(page)
+        act(() => result.current.loadOlder())
+        await waitFor(() => expect(result.current.loadingOlder).toBe(false))
+        revealed.push(result.current.dates.length - before)
+      }
+      expect(revealed).toEqual(days)
+    },
+  )
+
   it('the growth after a failed one fetches the days that one missed too', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-20'))
 
     listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
@@ -142,7 +164,7 @@ describe('useStreamDates', () => {
   })
 
   it('a growth that coincides with an invalidation re-fetches the whole window', async () => {
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     act(() => {
@@ -161,7 +183,7 @@ describe('useStreamDates', () => {
   it('re-fetches the window in place when the calendar page dates are invalidated', async () => {
     const busySeen: boolean[] = []
     const { result } = renderHook(() => {
-      const stream = useStreamDates()
+      const stream = useStreamDates(false)
       busySeen.push(stream.loading || stream.loadingOlder)
       return stream
     })
@@ -177,7 +199,7 @@ describe('useStreamDates', () => {
   })
 
   it('starts at the new day once midnight passes', async () => {
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.loading).toBe(false))
     listJournalPagesInRange.mockResolvedValue([{ id: 'p-21', content: '2026-06-21' }])
 
@@ -193,7 +215,7 @@ describe('useStreamDates', () => {
 
   it('a re-fetch that finds the same pages keeps the same pageMap', async () => {
     listJournalPagesInRange.mockResolvedValue([{ id: 'p-19', content: '2026-06-19' }])
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.pageMap.get('2026-06-19')).toBe('p-19'))
     const before = result.current.pageMap
 
@@ -212,7 +234,7 @@ describe('useStreamDates', () => {
 
     it('blanks the last space’s days behind the skeleton until the new ones land', async () => {
       listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
-      const { result, rerender } = renderHook(() => useStreamDates())
+      const { result, rerender } = renderHook(() => useStreamDates(false))
       await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
 
       let answer: (rows: unknown[]) => void = () => {}
@@ -234,7 +256,7 @@ describe('useStreamDates', () => {
 
     it('keeps them off the screen when the new space’s fetch fails', async () => {
       listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
-      const { result, rerender } = renderHook(() => useStreamDates())
+      const { result, rerender } = renderHook(() => useStreamDates(false))
       await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
 
       listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
@@ -246,7 +268,7 @@ describe('useStreamDates', () => {
 
     it('fetches the whole window on the way back, though the window grew meanwhile', async () => {
       listJournalPagesInRange.mockResolvedValueOnce(dayOf('p-1'))
-      const { result, rerender } = renderHook(() => useStreamDates())
+      const { result, rerender } = renderHook(() => useStreamDates(false))
       await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-1'))
 
       listJournalPagesInRange.mockRejectedValue(new Error('fetch failed'))
@@ -274,7 +296,7 @@ describe('useStreamDates', () => {
     // by the backend); the pageMap stays empty and loading resolves.
     spaceRef.current = null
 
-    const { result } = renderHook(() => useStreamDates())
+    const { result } = renderHook(() => useStreamDates(false))
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     expect(result.current.pageMap.size).toBe(0)

@@ -628,6 +628,18 @@ describe('BlockListItem — reschedule button', () => {
     expect(screen.getByTestId('reschedule-btn')).toBeInTheDocument()
   })
 
+  it('keeps Enter and Space, which would open the row’s block', async () => {
+    const onKeyDown = vi.fn()
+    render(
+      <ul>
+        <BlockListItem {...defaultProps({ blockId: 'block-1', onKeyDown })} />
+      </ul>,
+    )
+    screen.getByTestId('reschedule-btn').focus()
+    await userEvent.setup().keyboard('{Enter} ')
+    expect(onKeyDown).not.toHaveBeenCalled()
+  })
+
   it('does not render reschedule button when blockId is absent', () => {
     render(
       <ul>

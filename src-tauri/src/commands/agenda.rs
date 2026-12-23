@@ -20,7 +20,9 @@ use super::*;
 ///
 /// Returns a nested map: `date -> source -> count`. Leaves out soft-deleted
 /// blocks and finished or cancelled tasks, which the day's Tasks panel does
-/// not list either.
+/// not list either. A task due or scheduled on the date counts under that
+/// column, as the views list it by it, whatever else dates it; `agenda_cache`
+/// has it under a property or a tag of the same date.
 ///
 /// `scope` restricts the count to blocks whose owning page carries
 /// `space = ?space_id`.
@@ -48,7 +50,11 @@ pub async fn count_agenda_batch_by_source_inner(
     // ?2 (space filter) drives the shared space-filter clause.
     // Filters on the first-class `b.space_id` column (migration 0086).
     let rows = sqlx::query!(
-        "SELECT ac.date, ac.source, COUNT(*) AS \"cnt!: i64\" \
+        "SELECT ac.date, ac.source, COUNT(*) AS \"cnt!: i64\", \
+           COUNT(*) FILTER (WHERE b.todo_state IS NOT NULL AND b.due_date = ac.date) \
+             AS \"due!: i64\", \
+           COUNT(*) FILTER (WHERE b.todo_state IS NOT NULL AND b.scheduled_date = ac.date \
+             AND b.due_date IS NOT ac.date) AS \"scheduled!: i64\" \
          FROM agenda_cache ac \
          JOIN blocks b ON b.id = ac.block_id \
          WHERE ac.date IN (SELECT value FROM json_each(?1)) \
@@ -63,12 +69,17 @@ pub async fn count_agenda_batch_by_source_inner(
     .await?;
     let mut result: HashMap<String, HashMap<String, usize>> = HashMap::new();
     for row in rows {
-        // cnt is a non-negative count from SQL; safe to convert
-        result.entry(row.date).or_default().insert(
-            row.source,
-            usize::try_from(row.cnt)
-                .expect("COUNT(*) is non-negative and fits in usize on 64-bit targets"),
-        );
+        let day = result.entry(row.date).or_default();
+        for (source, count) in [
+            (row.source, row.cnt - row.due - row.scheduled),
+            ("column:due_date".to_owned(), row.due),
+            ("column:scheduled_date".to_owned(), row.scheduled),
+        ] {
+            if count > 0 {
+                *day.entry(source).or_default() += usize::try_from(count)
+                    .expect("COUNT(*) is non-negative and fits in usize on 64-bit targets");
+            }
+        }
     }
     Ok(result)
 }

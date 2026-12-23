@@ -944,21 +944,26 @@ async fn prefetch_batch_state(
 }
 
 /// Tauri command: add ONE tag to N blocks (#81). Delegates to
-/// [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged.
+/// [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged and the
+/// refs of the ops it appended, so the frontend undoes the batch by those refs.
 #[tauri::command]
 #[specta::specta]
 pub async fn add_tags_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
     tag_id: BlockId,
-) -> Result<i64, AppError> {
-    add_tags_by_ids_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        block_ids,
-        tag_id,
-    )
+) -> Result<WithOps<TagBatch>, AppError> {
+    capture_op_refs(async {
+        add_tags_by_ids_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            block_ids,
+            tag_id,
+        )
+        .await
+        .map(|tagged| TagBatch { tagged })
+    })
     .await
     .map_err(sanitize_internal_error)
 }

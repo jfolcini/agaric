@@ -37,7 +37,7 @@ import type { PageResponse, PageWithMetadataRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { openNewPageDialog } from '@/lib/overlay-events'
-import { buildPageTree, type PageTreeNode } from '@/lib/page-tree'
+import { buildPageTree, descendantGlob, type PageTreeNode } from '@/lib/page-tree'
 import { LIST_PAGES_WITH_METADATA_LIMIT } from '@/lib/safe-limit'
 import { useSpaceStore } from '@/stores/space'
 
@@ -45,39 +45,6 @@ import { useSpaceStore } from '@/stores/space'
 interface PageRef {
   id: string
   content: string | null
-}
-
-/**
- * Characters that would change how the backend parses a glob entry:
- * `prepare_globs` splits an entry on top-level commas, brace-expands
- * `{a,b}`, treats `[...]` as a character class, REJECTS unbalanced
- * brackets / nested braces / escapes with a `Validation` error, and
- * TRIMS each entry. A page title is arbitrary user text, so
- * interpolating it verbatim would make `Notes, drafts` silently match
- * two unrelated globs, `Notes [2026]` fail the IPC outright, and a
- * leading-space title lose the space the real row still carries.
- * Whitespace is in the set for that last reason: `?` is not trimmed.
- */
-const GLOB_SIGNIFICANT = /[\s,{}[\]\\*?]/g
-
-/**
- * A glob matching AT LEAST every page under `pageTitle`'s namespace.
- *
- * Each glob-significant character is replaced by `?` (exactly one
- * character), which can only ever widen the match — never drop a real
- * descendant. Matching is also case-insensitive on the backend
- * (`LOWER(title) GLOB ?`). Both are fine because the result is still run
- * through `filterDescendantPages`, the exact prefix test this component
- * already applied to the whole-space list; the glob is a server-side
- * pre-filter, not the predicate.
- *
- * One case the widening does not cover: a title longer than
- * `MAX_GLOB_LEN` (1024 bytes) is rejected by `prepare_globs`, so the
- * fetch rejects and the panel stays hidden — the same outcome any other
- * IPC failure has always produced here.
- */
-function descendantGlob(pageTitle: string): string {
-  return `${pageTitle.replace(GLOB_SIGNIFICANT, '?')}/*`
 }
 
 /**

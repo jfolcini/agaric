@@ -254,6 +254,19 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
     expect([rowOf(A)['due_date'], rowOf(B)['due_date']]).toEqual(['2026-01-10', null])
   })
 
+  it('#7603 — add_tags_by_ids returns the ref of each op it appends, and undoing them untags only what it tagged', () => {
+    const tagsOf = (blockId: string) => dispatch('list_tags_for_block', { blockId })
+    dispatch('add_tag', { blockId: A, tagId: TAG })
+    const added = dispatch('add_tags_by_ids', { blockIds: [A, B], tagId: TAG }) as WithOpsResp
+    expect(added['tagged']).toBe(1)
+    expect(added.op_refs).toEqual(opLog.slice(-1).map(({ device_id, seq }) => ({ device_id, seq })))
+    expect(tagsOf(B)).toEqual([TAG])
+
+    dispatch('undo_ops', { ops: added.op_refs.toReversed() })
+
+    expect([tagsOf(A), tagsOf(B)]).toEqual([[TAG], []])
+  })
+
   it('#6156 — set_todo_state returns the refs of every op it appends, the stamps’ among them, and undoing them takes the state and its stamp back', () => {
     const stamp = () => dispatch('get_property', { blockId: A, key: 'created_at' })
     const set = dispatch('set_todo_state', { blockId: A, state: 'TODO' }) as WithOpsResp

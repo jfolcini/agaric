@@ -75,7 +75,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   `var(--duration-fast | --duration-normal | --duration-moderate)` for durations, and `--duration-icon` for a button icon's move; `var(--ease-out | --ease-in-out)` for easings.
   Reduced-motion overrides apply globally.
   The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal` (and a `transition-*` without a curve `--ease-out`), so the Animations setting reaches all of them.
-  An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`.
+  An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`. One opened for something (a block's id) keeps it with `useLast` while it leaves.
 - **Indent width.**
   `var(--indent-width)` — narrower in a phone's window (under `md`, the phone rule's width).
   JS DnD calculations multiply by this CSS variable, not a literal.
@@ -121,7 +121,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
-  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height.
+  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height; the bar of selected blocks (`BlockBatchActionMenu`) is pinned there under its list.
   Tapping the lit cell scrolls the view to its top.
   On a phone on its side it is 48 px of icons that slides away on a scroll down.
 - **`100dvh`, not `100vh`.**
@@ -199,6 +199,7 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
+  In the Agenda and the other lists of `BlockListItem` rows, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
 
 Shortcuts are drawn by `Kbd` (`src/components/ui/kbd.tsx`) from the catalog's `Ctrl + Shift + F` format: one keycap per alternative, `⌘⇧F` on macOS and `Ctrl+Shift+F` elsewhere, arrows as glyphs.
 A menu row's hint is muted secondary text (`tone="muted"`), not a keycap (#7155).
@@ -224,9 +225,12 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
   Never leave the UI in a state that diverges from the backend.
 - **Multi-select.**
   `Ctrl/Cmd+click` toggles, `Shift+click` extends, `Ctrl+A` selects all visible.
+  On touch the block menu's *Select* starts one; every row then shows its checkbox and a tap anywhere on it ticks it.
+  The one block `Escape` leaves selected starts none: on a phone or tablet with a keyboard the next tap still edits (`selectIsPicking`).
+  A change keeps the selection; `Escape`, the bar's ✕, a click elsewhere in the view, a delete or a move ends it.
   A selected block shows only its checked selection checkbox in the gutter, centred on its first line; the row draws no highlight of its own (#7165).
   Batch operations must filter out descendants of already-selected ancestors to avoid double-deletes.
-  Guard against concurrent batch invocations with a `batchInProgress` ref.
+  Batches run one after the other (`inTurn` in `use-block-multi-select.ts`); what takes the blocks away waits for them.
 - **Multi-select drag = contiguous-run drop.**
   Dragging a multi-selection moves the whole selection as ONE contiguous run, in document order, spliced among the target parent's non-selected children (`move_blocks_batch` remove-then-splice).
   `newIndex` is the run's base position over the non-moving siblings, not a per-block slot.
