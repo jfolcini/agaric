@@ -426,6 +426,60 @@ test.describe('Journal template setting @editor @pages @settings @journal', () =
     expect(attendees?.parent_id).toBe(dayPage?.id)
     expect(nested?.parent_id).toBe(attendees?.id)
   })
+
+  // The mock copies content and nesting only.
+  test(
+    'a new day is made without a value its property no longer takes, and says so',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const review = await ipc<Row>(page, 'create_block', {
+        blockType: 'content',
+        content: 'Review',
+        parentId: SEED_IDS.PAGE_TMPL_MEETING,
+        index: null,
+        scope: SPACE_SCOPE,
+        blockId: null,
+      })
+      const person = await ipc<string>(page, 'create_page_in_space', {
+        parentId: null,
+        content: 'Ana',
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+      await ipc(page, 'create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'mentor',
+        valueType: 'ref',
+        options: null,
+        multiple: false,
+      })
+      await ipc(page, 'set_property', {
+        blockId: review.id,
+        key: 'mentor',
+        value: {
+          value_text: null,
+          value_num: null,
+          value_date: null,
+          value_ref: person,
+          value_bool: null,
+        },
+      })
+      await ipc(page, 'move_blocks_to_space', {
+        blockIds: [person],
+        spaceId: SEED_IDS.SPACE_WORK,
+        acknowledgedLoss: null,
+      })
+      await pickJournalTemplate(page, 'Meeting Notes Template')
+
+      await navigateToView(page, 'Journal')
+      await page.getByRole('button', { name: 'Next day' }).click()
+      await page.getByRole('button', { name: 'Add your first block' }).click()
+
+      await expect(page.getByText('Left out “mentor: Ana” from the template')).toBeVisible()
+      await expect(
+        page.locator('[data-testid="sortable-block"]', { hasText: 'Review' }),
+      ).toBeVisible()
+    },
+  )
 })
 
 /**

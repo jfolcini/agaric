@@ -2260,6 +2260,18 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(onMoveToPage).toHaveBeenCalledExactlyOnceWith(ids)
   })
 
+  it('offers Insert emoji on one block and not on a selection', () => {
+    const onInsertEmoji = vi.fn()
+    const { unmount } = renderMenu({ actions: { onInsertEmoji } }, onPage())
+    fireEvent.click(screen.getByText(t('contextMenu.insertEmoji')))
+    expect(onInsertEmoji).toHaveBeenCalledExactlyOnceWith('BLOCK_01')
+    unmount()
+
+    renderMenu({ selectedBlockIds: SELECTION, actions: { onInsertEmoji } }, onPage())
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText(t('contextMenu.insertEmoji'))).toBeNull()
+  })
+
   it('keeps a single block’s move on the per-block action when the bag has a batch one', async () => {
     const user = userEvent.setup()
     const onBatchMove = vi.fn()

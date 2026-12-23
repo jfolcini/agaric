@@ -30,6 +30,7 @@ import { WeeklyView } from '@/components/journal/WeeklyView'
 import { LinkPreviewTooltip } from '@/components/LinkPreviewTooltip'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
@@ -76,10 +77,14 @@ const TASKS_BESIDE_MIN_WIDTH = 1200
 /** 1280 px of content, where a week's day is about 145 px wide, and the pane's two 24 px gutters. */
 const WEEK_COLUMNS_MIN_WIDTH = 1328
 
-/** What a view has beside its narrow layout, by the width of the pane. */
+/**
+ * What a view has beside its narrow layout, by the width of the pane. Focus mode keeps the narrow
+ * one: the day without its tasks, and the week as the list that holds the notes.
+ */
 function usePaneLayout(mode: JournalMode) {
-  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily'
-  const weekColumns = usePaneAtLeast(WEEK_COLUMNS_MIN_WIDTH) && mode === 'weekly'
+  const { on } = useFocusMode()
+  const tasksBeside = usePaneAtLeast(TASKS_BESIDE_MIN_WIDTH) && mode === 'daily' && !on
+  const weekColumns = usePaneAtLeast(WEEK_COLUMNS_MIN_WIDTH) && mode === 'weekly' && !on
   // The month grid and the week's columns take the pane's width and height.
   return { tasksBeside, weekColumns, fillsPane: mode === 'monthly' || weekColumns }
 }

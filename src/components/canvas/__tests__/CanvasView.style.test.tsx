@@ -314,6 +314,7 @@ describe('CanvasView selection toolbar: menu', () => {
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('contextMenu.insertEmoji'),
       t('canvas.connectTo'),
       t('canvas.connections'),
       t('palette.actionCopyBlockLink'),
@@ -341,6 +342,7 @@ describe('CanvasView selection toolbar: menu', () => {
 
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('contextMenu.insertEmoji'),
       t('canvas.connectTo'),
       t('canvas.connections'),
       t('palette.actionCopyBlockLink'),
@@ -382,6 +384,7 @@ describe('CanvasView selection toolbar: menu', () => {
 
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('contextMenu.insertEmoji'),
       t('canvas.connectTo'),
       t('canvas.connections'),
       t('canvas.openInOutline'),

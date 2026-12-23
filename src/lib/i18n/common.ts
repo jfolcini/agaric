@@ -420,6 +420,9 @@ export const common: Record<string, string> = {
   // Translators: generic error toast when a menu or toolbar action fails.
   'contextMenu.actionFailed': 'Action failed',
 
+  // Translators: block and page title menus, and a canvas card's: opens the emoji picker.
+  'contextMenu.insertEmoji': 'Insert emoji…',
+
   // Translators: "Turn into" submenu that changes a block's type (block context menu,
   // FormattingToolbar, Edit as Markdown toolbar), then the type names; "Text" = a plain paragraph.
   'contextMenu.turnInto': 'Turn into',
@@ -574,6 +577,19 @@ export const common: Record<string, string> = {
   'sidePane.close': 'Close side pane',
   'sidePane.resize': 'Resize side pane',
   'sidePane.emptyPage': 'This page has no blocks.',
+
+  // Translators: Focus mode hides everything around a page's notes. Always the full name, as
+  // "focus" alone reads as the keyboard focus. exit: the button that leaves it, always at the top
+  // right. enteredKeys / enteredTouch: the message on entering it, with the keys that leave it
+  // ({{escape}} = Esc, {{toggle}} = F11, or what the user set) or, without a keyboard, the button.
+  // left: an Announcer message (spoken by the screen reader). wrongView: shown where it cannot be
+  // turned on; Day, Week and Stream are the journal's tabs (`journal.dayTab`, …).
+  'focusMode.exit': 'Exit Focus mode',
+  'focusMode.enteredKeys': 'Focus mode. Press {{escape}} or {{toggle}} to leave.',
+  'focusMode.enteredTouch': 'Focus mode. Leave with the button at the top right.',
+  'focusMode.left': 'Focus mode off',
+  'focusMode.tooNarrow': 'The window is too narrow for Focus mode',
+  'focusMode.wrongView': 'Focus mode works on a page and in the journal’s Day, Week and Stream',
 
   // Translators: TabBar (strip of open editor tabs above the view) and its tab-switcher pop-up:
   // fallback tab name, screen-reader names, the switcher's filter placeholder and no-match message,

@@ -11,7 +11,7 @@ mod tests;
 use agaric_store::op_log::OpRecord;
 #[cfg(test)]
 use consumer::process_single_foreground_task;
-pub use coordinator::{BackgroundEnqueueOutcome, Materializer};
+pub use coordinator::{BackgroundEnqueueOutcome, LeftOutValue, Materializer};
 #[cfg(test)]
 use dedup::dedup_tasks;
 // Test-only: lets the inbound-purge parity test build a local-purge oracle DB.
@@ -46,8 +46,8 @@ pub use coordinator::INBOUND_REBUILD_DEBOUNCE;
 pub use dispatch::CommitOp;
 pub use dispatch::FULL_CACHE_REBUILD_TASKS;
 pub use dispatch::{
-    clear_inbound_tag_inheritance_rebuild, seed_inbound_sync_rebuilds_tx,
-    seed_inbound_tag_inheritance_rebuild_tx,
+    clear_inbound_tag_inheritance_rebuild, inbound_tag_inheritance_marker,
+    seed_inbound_sync_rebuilds_tx, seed_inbound_tag_inheritance_rebuild_tx,
 };
 // The `move_same_page` hint producer; the local move command is its caller. It
 // lives next to `invalidations_for_op`'s `MoveBlock` arm because the condition

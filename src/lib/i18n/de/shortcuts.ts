@@ -128,6 +128,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.findInPagePrev': 'Vorheriger Treffer auf der Seite',
   'keyboard.condition.findInPageOpen': 'Wenn die Suchleiste geöffnet ist',
   'keyboard.toggleSidebar': 'Seitenleiste ein-/ausblenden',
+  'keyboard.toggleFocusMode': 'Fokusmodus ein-/ausschalten',
   'keyboard.createNewPage': 'Neue Seite erstellen',
   'keyboard.showKeyboardShortcuts': 'Tastenkürzel anzeigen',
   'keyboard.exportPageMarkdown': 'Seite als Markdown kopieren',

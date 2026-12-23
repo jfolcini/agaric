@@ -107,10 +107,10 @@ async function handleToggleBlock(
  * Discard straight after would drop it. Flush the pending commit
  * first, through the same `flushActiveDraft` bridge export uses: it
  * is the editor's own commit path (`debounced.cancel()` + `commitNow()`), not
- * a second mechanism, and it is a no-op when nothing is pending. It is also
- * a no-op for a block carrying an inline `key:: value` line (`commitNow`'s
- * carve-out), so Discard after a slash command still drops typed
- * text there.
+ * a second mechanism. It saves nothing for a block carrying an inline
+ * `key:: value` line (`commitNow`'s carve-out), so Discard after a slash
+ * command still drops typed text there. With nothing to save it still waits
+ * for the block's create, which the property write would otherwise overtake.
  *
  * This is the one place that argument is written out. Every property-writing
  * slash command has the same shape and carries the same line against this

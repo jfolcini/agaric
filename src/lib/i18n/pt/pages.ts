@@ -37,6 +37,10 @@ export const pages: Record<string, string> = {
   'journal.addBlockFailed': 'Não foi possível adicionar o bloco',
   'journal.newTemplate': 'Novo modelo de diário',
   'journal.templatePageTitle': 'Modelo de diário',
+  'journal.templateValuesLeftOut_one':
+    '“{{value}}” do modelo foi omitido: a propriedade não aceita mais esse valor.',
+  'journal.templateValuesLeftOut_other':
+    '{{count}} valores do modelo foram omitidos: as propriedades deles não os aceitam mais.',
   'journal.prevDay': 'Dia anterior',
   'journal.prevWeek': 'Semana anterior',
   'journal.prevMonth': 'Mês anterior',
@@ -107,6 +111,9 @@ export const pages: Record<string, string> = {
   'pageHeader.done': 'Concluído',
   'pageHeader.edit': 'Editar',
   'pageHeader.removeAlias': 'Remover alias {{alias}}',
+  'pageHeader.cut': 'Cortar',
+  'pageHeader.copy': 'Copiar',
+  'pageHeader.paste': 'Colar',
   'pageHeader.insertEmoji': 'Inserir emoji',
   'pageHeader.addTag': 'Adicionar etiqueta',
   'pageHeader.removeTag': 'Remover etiqueta {{name}}',

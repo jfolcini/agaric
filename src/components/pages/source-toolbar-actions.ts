@@ -133,6 +133,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   copySelectionContent: 'It copies selected blocks; the buffer selects text, which copies as text.',
   dueDate: 'The toolbar’s *Date* menu writes it as the block’s `due_date:: value` line.',
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
+  insertEmoji: 'The toolbar this menu opens from has its own emoji button.',
   merge:
     'Backspace at the start of a line is the buffer’s merge: it joins the line to the one above, keeping that block.',
   moveToPage: 'It moves saved blocks; the buffer’s lines are cut and pasted into the other page.',

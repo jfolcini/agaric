@@ -6,7 +6,8 @@ import { axe } from 'vitest-axe'
 
 import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (original) => ({
+  ...(await original<typeof import('lucide-react')>()),
   AlertTriangle: () => <svg data-testid="alert-triangle-icon" />,
   ArrowLeft: () => <svg data-testid="arrow-left-icon" />,
   Info: () => <svg data-testid="info-icon" />,

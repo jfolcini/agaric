@@ -12,10 +12,10 @@
  *  8. A11y audit passes (axe)
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subDays } from 'date-fns'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
@@ -118,6 +118,7 @@ import { formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 
 /** Shared factory + domain defaults for AgendaResults tests. */
@@ -1003,6 +1004,44 @@ describe('AgendaResults', () => {
     await waitFor(() => {
       expect(mockGetBatchProperties).toHaveBeenCalledTimes(2)
     })
+  })
+
+  it('keeps the keyboard on its row when a tick reloads the tasks, and starts over on other filters', async () => {
+    const user = userEvent.setup()
+    const load = () => ['B1', 'B2', 'B3'].map((id) => makeBlock({ id, content: `Task ${id}` }))
+    const open = [{ dimension: 'status' as const, values: ['TODO'] }]
+    const props = (filters: typeof open) => ({ ...defaultProps({ blocks: load() }), filters })
+    const { rerender } = render(<AgendaResults {...props(open)} />)
+    const tabStop = () => document.querySelector('[data-block-list-item][tabindex="0"]')
+    act(() => (tabStop() as HTMLElement).focus())
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(tabStop()).toHaveTextContent('Task B3')
+
+    rerender(<AgendaResults {...props([...open])} />)
+    expect(tabStop()).toHaveTextContent('Task B3')
+    expect(tabStop()).toHaveFocus()
+
+    rerender(<AgendaResults {...props([{ dimension: 'status', values: ['DONE'] }])} />)
+    expect(tabStop()).toHaveTextContent('Task B1')
+  })
+
+  it('starts over in another space, whose filters can be the same', async () => {
+    const user = userEvent.setup()
+    const blocks = ['B1', 'B2', 'B3'].map((id) => makeBlock({ id, content: `Task ${id}` }))
+    render(<AgendaResults {...defaultProps({ blocks })} />)
+    const tabStop = () => document.querySelector('[data-block-list-item][tabindex="0"]')
+    act(() => (tabStop() as HTMLElement).focus())
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(tabStop()).toHaveTextContent('Task B3')
+
+    const { currentSpaceId } = useSpaceStore.getState()
+    onTestFinished(() => {
+      useSpaceStore.setState({ currentSpaceId })
+    })
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
+    })
+    expect(tabStop()).toHaveTextContent('Task B1')
   })
 
   // The due date chip is the one date chip: its 44 px target is the

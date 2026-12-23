@@ -19,8 +19,8 @@ interface OptimisticWriteDeps {
   set: StoreApi<PageBlockState>['setState']
   get: () => PageBlockState
   holdLoads: PageBlockState['holdLoads']
-  /** What the write waits for before it goes out, or `null`. */
-  inTurn: () => Promise<unknown> | null
+  /** What a write to the block waits for before it goes out, or `null`. */
+  inTurn: (blockId: string) => Promise<unknown> | null
 }
 
 export function createOptimisticWrite({
@@ -92,7 +92,7 @@ export function createOptimisticWrite({
       const release = holdLoads()
       let answer: Answer
       try {
-        const turn = inTurn()
+        const turn = inTurn(blockId)
         if (turn) await turn
         answer = await write.send()
       } catch (err) {

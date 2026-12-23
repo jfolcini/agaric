@@ -210,6 +210,7 @@ export const common: Record<string, string> = {
   'contextMenu.selectionContentCopied': 'Sélection copiée dans le presse-papiers',
   'contextMenu.copyContentFailed': 'Impossible de copier le contenu',
   'contextMenu.actionFailed': 'Échec de l’action',
+  'contextMenu.insertEmoji': 'Insérer un emoji…',
   'contextMenu.turnInto': 'Transformer en',
   'contextMenu.turnIntoType.paragraph': 'Texte',
   'contextMenu.turnIntoType.h1': 'Titre 1',
@@ -291,6 +292,15 @@ export const common: Record<string, string> = {
   'sidePane.close': 'Fermer le panneau latéral',
   'sidePane.resize': 'Redimensionner le panneau latéral',
   'sidePane.emptyPage': 'Cette page ne contient aucun bloc.',
+
+  'focusMode.exit': 'Quitter le mode concentration',
+  'focusMode.enteredKeys':
+    'Mode concentration. Appuyez sur {{escape}} ou {{toggle}} pour le quitter.',
+  'focusMode.enteredTouch': 'Mode concentration. Quittez-le avec le bouton en haut à droite.',
+  'focusMode.left': 'Mode concentration désactivé',
+  'focusMode.tooNarrow': 'La fenêtre est trop étroite pour le mode concentration',
+  'focusMode.wrongView':
+    'Le mode concentration fonctionne sur une page et dans Jour, Semaine et Flux du journal',
   'tabs.untitled': 'Sans titre',
   'tabs.tabList': 'Onglets de l’éditeur',
   'tabs.switcher': 'Changer d’onglet',

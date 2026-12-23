@@ -31,6 +31,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'setTodo',
   'dueDate',
   'cyclePriority',
+  'insertEmoji',
   'turnInto',
   'moveArrange',
   'indent',
@@ -79,7 +80,7 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, `onMoveToPage`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
+   * `onBatchMove`, `onMoveToPage`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined

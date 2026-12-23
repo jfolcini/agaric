@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE block_properties SET value_text = value_date, value_date = NULL WHERE value_date IS NOT NULL AND key NOT IN (SELECT value FROM json_each(?1)) AND NOT EXISTS ( SELECT 1 FROM blocks b LEFT JOIN blocks p ON p.id = b.page_id JOIN property_definitions d ON d.key = block_properties.key AND d.value_type IN ('date', 'datetime') AND d.space_id IN (COALESCE(b.space_id, p.space_id), b.id) WHERE b.id = block_properties.block_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "64f38bfd35613e8c9cf039d4c39612de543b1da067bfb755425d787ba4f14938"
+}

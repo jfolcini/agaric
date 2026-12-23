@@ -13,6 +13,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { allPaletteCommands, type PaletteCommandSpec } from '@/hooks/palette-commands'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useIsReadingAloud, useReadAloudSupported } from '@/hooks/useReadAloud'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { getShortcutKeys } from '@/lib/keyboard-config/storage'
@@ -61,6 +62,7 @@ function useOfferedCommands(
   const speech = useReadAloudSupported()
   const reading = useIsReadingAloud()
   const keyboard = useKeyboardHints()
+  const phoneLayout = usePhoneLayout()
   const online = useOnlineStatus()
   const syncing = useSyncStore((s) => s.state === 'syncing')
   const { isStarred } = useStarredPages()
@@ -72,6 +74,7 @@ function useOfferedCommands(
       reading,
       keyboard,
       desktop: !isMobilePlatform(),
+      notPhone: !phoneLayout,
       canSync: online && !syncing,
       pageWithBookmark: bookmarked === true,
       pageWithoutBookmark: bookmarked === false,
@@ -90,7 +93,7 @@ function useOfferedCommands(
         if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
         return rendered
       })
-  }, [t, onEscalate, onClose, speech, reading, keyboard, online, syncing, bookmarked])
+  }, [t, onEscalate, onClose, speech, reading, keyboard, phoneLayout, online, syncing, bookmarked])
 }
 
 /** Remembers the command for the recents before it closes the palette. */

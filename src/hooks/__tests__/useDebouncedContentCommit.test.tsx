@@ -50,7 +50,10 @@ function makeHandle(init: {
   return { handle, state, markCommitted }
 }
 
-type Props = Parameters<typeof useDebouncedContentCommit>[0]
+type Props = Omit<Parameters<typeof useDebouncedContentCommit>[0], 'whenEditsSettle'>
+
+/** No block here is still being created. */
+const whenEditsSettle = async (): Promise<void> => undefined
 
 /**
  * The hook no longer takes a `liveContent` prop: it returns an
@@ -59,7 +62,9 @@ type Props = Parameters<typeof useDebouncedContentCommit>[0]
  * calling `schedule()`; the commit re-reads `state.markdown` at fire time.
  */
 function renderCommit(props: Props) {
-  return renderHook((p: Props) => useDebouncedContentCommit(p), { initialProps: props })
+  return renderHook((p: Props) => useDebouncedContentCommit({ ...p, whenEditsSettle }), {
+    initialProps: props,
+  })
 }
 
 describe('useDebouncedContentCommit (#2600 / #2938)', () => {

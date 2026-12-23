@@ -37,6 +37,7 @@ import {
   FilePlus2,
   FileSearch,
   FileText,
+  Focus,
   Funnel,
   Import,
   Keyboard,
@@ -73,6 +74,7 @@ import {
   SHOW_SHORTCUTS_EVENT,
   SYNC_NOW_EVENT,
   TOGGLE_PAGE_MODE_EVENT,
+  TOGGLE_FOCUS_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
 import { SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
@@ -123,6 +125,7 @@ export interface PaletteCommandSpec {
     | 'reading'
     | 'keyboard'
     | 'desktop'
+    | 'notPhone'
     | 'canSync'
     | 'pageWithBookmark'
     | 'pageWithoutBookmark'
@@ -422,6 +425,19 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     run: ({ onClose }) => {
       window.dispatchEvent(new CustomEvent(TOGGLE_SIDEBAR_EVENT))
       onClose()
+    },
+  },
+  {
+    id: 'toggle-focus-mode',
+    labelKey: 'palette.cmdToggleFocusMode',
+    keywordsKey: 'palette.keywords.focusMode',
+    category: 'action',
+    icon: Focus,
+    shortcutId: 'toggleFocusMode',
+    requires: 'notPhone',
+    run: ({ onClose }) => {
+      onClose()
+      window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
     },
   },
   {

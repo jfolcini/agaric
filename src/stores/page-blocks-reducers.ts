@@ -25,6 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { i18n } from '@/lib/i18n'
@@ -208,7 +209,12 @@ export function createReducers({
   | 'applyPageSource'
   | 'appendBlock'
 > {
-  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads, inTurn: () => inTurn([]) })
+  const optimisticWrite = createOptimisticWrite({
+    set,
+    get,
+    holdLoads,
+    inTurn: (blockId) => inTurn([heldBlocks.get(blockId)]),
+  })
 
   /** The newest unanswered save of each block's text; the older ones settle before it. */
   const savesInFlight = new Map<string, Promise<SavedText>>()
@@ -505,7 +511,10 @@ export function createReducers({
       }
     },
 
-    whenEditsSettle: savesSettled,
+    whenEditsSettle: async (blockId: string) => {
+      await heldBlocks.get(blockId)
+      await savesSettled(blockId)
+    },
 
     editInFlight: (blockId: string) => savesInFlight.has(blockId),
 
@@ -1287,7 +1296,9 @@ export function createReducers({
         await get().load()
       } catch (err) {
         logger.error('page-blocks', 'Failed to duplicate block', { blockId }, err)
-        notify.error(i18n.t('blockTree.duplicateFailed'))
+        notify.error(i18n.t('blockTree.duplicateFailed'), {
+          description: formatErrorForDisplay(err),
+        })
       }
     },
 

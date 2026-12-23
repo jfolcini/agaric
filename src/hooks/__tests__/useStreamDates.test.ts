@@ -10,7 +10,8 @@
  * 4. `reachedEnd` flips true once the window reaches MIN_JOURNAL_DATE
  *    (and `loadOlder` then clamps).
  * 5. A calendar page-dates invalidation re-fetches the window in place.
- * 6. A space switch blanks the last space's days, whether or not the new
+ * 6. After midnight the window starts at the new day.
+ * 7. A space switch blanks the last space's days, whether or not the new
  *    space's fetch succeeds.
  */
 
@@ -173,6 +174,21 @@ describe('useStreamDates', () => {
     await waitFor(() => expect(result.current.pageMap.get('2026-06-19')).toBe('p-19'))
     expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
     expect(busySeen).not.toContain(true)
+  })
+
+  it('starts at the new day once midnight passes', async () => {
+    const { result } = renderHook(() => useStreamDates())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    listJournalPagesInRange.mockResolvedValue([{ id: 'p-21', content: '2026-06-21' }])
+
+    act(() => {
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000)
+    })
+
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-21')).toBe('p-21'))
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS)
+    expect(formatDate(result.current.dates[0] as Date)).toBe('2026-06-21')
+    expect(formatDate(result.current.dates[1] as Date)).toBe('2026-06-20')
   })
 
   it('a re-fetch that finds the same pages keeps the same pageMap', async () => {

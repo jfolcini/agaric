@@ -49,23 +49,25 @@ export interface UseBlockPropertiesReturn {
  * Set block `blockId`'s priority to `level`, as the priority keys
  * (Ctrl+Shift+1/2/3) do in block mode and page mode.
  */
-export async function setBlockPriority(
+export function setBlockPriority(
   pageStore: StoreApi<PageBlockState>,
   rootParentId: string | null,
   blockId: string,
   level: string,
 ): Promise<void> {
-  try {
-    const release = pageStore.getState().holdLoads()
-    unwrap(await commands.setPriority(blockId, level).finally(release))
-    if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
-    pageStore.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, priority: level } : b)),
-    }))
-  } catch (err) {
-    logger.error('BlockTree', 'Failed to set priority', { blockId, priority: level }, err)
-    notify.error(i18n.t('blockTree.setPriorityFailed'))
-  }
+  return pageStore.getState().optimisticWrite(blockId, () => ({
+    patch: { priority: level },
+    send: async () => {
+      unwrap(await commands.setPriority(blockId, level))
+    },
+    failed: (err: unknown) => {
+      logger.error('BlockTree', 'Failed to set priority', { blockId, priority: level }, err)
+      notify.error(i18n.t('blockTree.setPriorityFailed'))
+    },
+    commit: () => {
+      if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
+    },
+  }))
 }
 
 /**

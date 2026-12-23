@@ -113,6 +113,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   setTodo: 'onBatchSetTodo',
   dueDate: 'onOpenDatePicker',
   cyclePriority: 'onTogglePriority',
+  insertEmoji: 'onInsertEmoji',
   turnInto: 'onTurnInto',
   moveArrange: null,
   indent: 'onIndent',
@@ -276,6 +277,7 @@ describe('the block menu', () => {
         openHistory: vi.fn(),
         openMoveToPage: vi.fn(),
         turnInto: vi.fn(),
+        command: vi.fn(),
       },
     }
     render(

@@ -255,6 +255,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
           onLoadMore={() => void loadMoreAgenda()}
           onNavigateToPage={onNavigateToPage}
           hasActiveFilters={isNonDefaultAgendaFilters(agendaFilters)}
+          filters={agendaFilters}
           onClearFilters={() => setAgendaFilters(DEFAULT_AGENDA_FILTERS)}
           pageTitles={agendaPageTitles}
           groupBy={agendaGroupBy}

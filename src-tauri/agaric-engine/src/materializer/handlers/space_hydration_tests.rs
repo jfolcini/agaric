@@ -19,10 +19,11 @@
 //! the mechanism.
 
 use crate::loro::engine::PropertyValue;
-use agaric_core::ulid::BlockId;
+use agaric_core::ulid::{AttachmentId, BlockId};
 use agaric_store::op::{
-    AddPageAliasPayload, AddTagPayload, CreateBlockPayload, DeleteBlockPayload, EditBlockPayload,
-    MoveBlockPayload, OpPayload, SPACE_PROPERTY_KEY, SetPropertyPayload,
+    AddAttachmentPayload, AddPageAliasPayload, AddTagPayload, CreateBlockPayload,
+    DeleteBlockPayload, EditBlockPayload, MoveBlockPayload, OpPayload, SPACE_PROPERTY_KEY,
+    SetPropertyPayload,
 };
 use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
@@ -1768,9 +1769,29 @@ fn set_property_op(block_id: &str, key: &str, value: &str) -> OpPayload {
     })
 }
 
+fn tag_op(block_id: &str) -> OpPayload {
+    OpPayload::AddTag(AddTagPayload {
+        block_id: BlockId::from_trusted(block_id),
+        tag_id: BlockId::from_trusted(TAG_ID),
+    })
+}
+
+fn attachment_op(block_id: &str) -> OpPayload {
+    OpPayload::AddAttachment(AddAttachmentPayload {
+        attachment_id: AttachmentId::from_trusted("01HZ00000000000000000000F1"),
+        block_id: BlockId::from_trusted(block_id),
+        mime_type: "image/png".into(),
+        filename: "added.png".into(),
+        size_bytes: 5,
+        fs_path: "attachments/added.png".into(),
+        content_hash: None,
+    })
+}
+
 /// A local edit of a block whose purge waits for the sweep finds no engine
 /// node and reaches SQL alone. Each kind that does marks the block, so the
-/// sweep keeps it: its text, a property, its task state, a date.
+/// sweep keeps it: its text, a property, its task state, a date. So do a tag
+/// and an attachment.
 #[tokio::test]
 async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
     for (block, op) in [
@@ -1787,8 +1808,11 @@ async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
             set_property_op(CHILD_ID, "scheduled_date", "2026-05-01"),
         ),
         (CHILD_ID, set_property_op(CHILD_ID, "priority", "A")),
+        (CHILD_ID, tag_op(CHILD_ID)),
+        (CHILD_ID, attachment_op(CHILD_ID)),
     ] {
         let (pool, _dir, state) = page_awaiting_its_purge().await;
+        apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
         assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
 
         apply(&pool, &state, op.clone()).await;
@@ -1827,8 +1851,11 @@ async fn a_replayed_edit_of_a_block_awaiting_its_purge_does_not_mark_it() {
     for op in [
         edit_op(CHILD_ID, "edited before the purge"),
         set_property_op(CHILD_ID, "note", "hi"),
+        tag_op(CHILD_ID),
+        attachment_op(CHILD_ID),
     ] {
         let (pool, _dir, state) = page_awaiting_its_purge().await;
+        apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, op)
             .await
             .expect("append op");

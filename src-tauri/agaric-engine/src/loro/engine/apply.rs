@@ -965,8 +965,8 @@ impl LoroEngine {
     }
     /// Mirrors `PurgeBlock` — hard-removes the block's tree node
     /// (`tree.delete`), plus its `block_properties`, `block_tags`,
-    /// `page_aliases` and `block_attachments` entries (matches the SQL purge cascade in
-    /// `materializer/handlers.rs::apply_purge_block_tx`).
+    /// `page_aliases` and `block_attachments` entries (matches the SQL purge
+    /// cascade in `apply::loro_apply::purge_block_sql_cascade`).
     ///
     /// Note: the purge command emits a *single* `PurgeBlock` op for the
     /// seed and SQL-cascades its descendants — it does NOT fan a purge op
