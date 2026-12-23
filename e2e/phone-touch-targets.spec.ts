@@ -15,6 +15,7 @@ import {
   attachFile,
   expect,
   expect44,
+  fingerTap,
   hits44,
   ipc,
   navigateToView,
@@ -22,8 +23,10 @@ import {
   openPage,
   openPageMobile,
   openSettingsTab,
+  pageTitle,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
@@ -267,9 +270,41 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
       .getByTestId('agenda-results-item')
       .getByRole('button', { name: /^Due / })
       .first()
-    await expect44(dateChip, 'agenda date chip')
     await expectSmallBox(dateChip, 'agenda date chip')
   })
+
+  // A task's dates sit right under its title and right above the next row. Chrome
+  // gives a tap that covers both to the date, so the date's area starts at its own
+  // top edge and is 32 px tall, not 44 (`touch-hit-below`).
+  for (const view of ['Agenda', 'Due panel'] as const) {
+    test(`a tap on a task's title opens the task, and one on its date the date (${view})`, async ({
+      page,
+    }) => {
+      const editor = page.getByRole('textbox', { name: 'Type a date' })
+      const row = page
+        .getByTestId(view === 'Agenda' ? 'agenda-results-item' : 'due-panel-item')
+        .filter({ hasText: 'Ship v2.0 release' })
+      const chip = row.getByRole('button', { name: /^Due / })
+      await waitForBoot(page)
+      if (view === 'Agenda') await chooseMode(page, /^Agenda/)
+
+      await fingerTap(page, chip)
+      await expect(editor).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+
+      const title = await row.getByText('Ship v2.0 release').boundingBox()
+      const date = await chip.boundingBox()
+      if (!title || !date) throw new Error('the row has no box')
+      // Mid-title, above the date, which sits left under it.
+      await withTouch(page, async (touch) => {
+        await touch.start(date.x + date.width / 2, title.y + title.height / 2)
+        await touch.end()
+      })
+      await expect(pageTitle(page)).toHaveText('Projects')
+      await expect(editor).toBeHidden()
+    })
+  }
 })
 
 // A tag chip on its own row's line (the Tags browser, agenda and task

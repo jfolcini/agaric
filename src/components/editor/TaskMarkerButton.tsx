@@ -5,7 +5,7 @@
 
 import { Check, X } from 'lucide-react'
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -82,7 +82,7 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
   return (
     <div
       className={cn(
-        'task-checkbox size-[1em] rounded-sm border-2 coarse:size-[1.125em]',
+        'task-checkbox size-[1em] rounded-[4px] border-2 coarse:size-[1.125em]',
         style.className,
       )}
       data-testid={style.testId}
@@ -189,13 +189,17 @@ function menuEvents(onClose: () => void) {
 export function TaskMarkerButton({
   blockId,
   todoState,
+  textId,
   onSetTodo,
 }: {
   blockId: string
   todoState: string
+  /** The element holding the task's text, so each checkbox is announced with its own. */
+  textId?: string | undefined
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
+  const id = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const longPress = useLongPress({
@@ -212,6 +216,7 @@ export function TaskMarkerButton({
         <TooltipTrigger asChild>
           <button
             ref={buttonRef}
+            id={id}
             type="button"
             // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
             // pushed the text away and hung the box below its line.
@@ -252,6 +257,7 @@ export function TaskMarkerButton({
               }
             }}
             aria-label={t(taskMarkerNameKey(todoState), { state: todoState })}
+            aria-labelledby={textId && `${id} ${textId}`}
             // Only while it is open, which keeps the tooltip shut: a click opens no menu.
             {...(menuOpen && { 'aria-haspopup': 'dialog', 'aria-expanded': true })}
           >

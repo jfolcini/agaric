@@ -161,9 +161,9 @@ A page's kebab → *Export* → *Copy app link* copies its `agaric://page/<id>` 
 
 The capture link takes one parameter, `text`, URL-encoded (`encodeURIComponent`).
 A bookmarklet that captures the page you are reading: `javascript:location.href='agaric://capture?text='+encodeURIComponent(document.title+' '+location.href)`.
-Without `text` Quick Capture opens empty.
+Without `text` Quick Capture opens as you left it.
 Newlines, `[[links]]` and `#tags` arrive as plain text, as if typed.
-If Quick Capture is already open, the text goes below what you typed.
+If Quick Capture already holds text, the link's goes below it.
 A malformed link opens nothing; a text too long for one block opens nothing and says so.
 
 On **Android** no link opens the app yet: the scheme is not registered there.

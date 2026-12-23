@@ -18,8 +18,9 @@ use super::*;
 
 /// Count agenda items per (date, source) for a batch of dates.
 ///
-/// Returns a nested map: `date -> source -> count`. Only includes entries
-/// whose owning block is not soft-deleted.
+/// Returns a nested map: `date -> source -> count`. Leaves out soft-deleted
+/// blocks and finished or cancelled tasks, which the day's Tasks panel does
+/// not list either.
 ///
 /// `scope` restricts the count to blocks whose owning page carries
 /// `space = ?space_id`.
@@ -52,6 +53,7 @@ pub async fn count_agenda_batch_by_source_inner(
          JOIN blocks b ON b.id = ac.block_id \
          WHERE ac.date IN (SELECT value FROM json_each(?1)) \
            AND b.deleted_at IS NULL \
+           AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED')) \
            AND (?2 IS NULL OR b.space_id = ?2) \
          GROUP BY ac.date, ac.source",
         dates_json,

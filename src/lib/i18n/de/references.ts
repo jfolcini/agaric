@@ -416,8 +416,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 Treffer',
   'search.matchCountInGroupPlural': '{{count}} Treffer',
   'search.matchCountInGroupNameOnly': '1 Treffer (im Namen)',
-  'search.groupCollapsedLabel': 'Treffer in {{pageTitle}} anzeigen',
-  'search.groupExpandedLabel': 'Treffer in {{pageTitle}} ausblenden',
   'search.helpButtonLabel': 'Suchhilfe',
   'search.help.description':
     'Grundlagen der Suche: seitenweise geladene Volltextsuche über Blöcke und Seiten.',

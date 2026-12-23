@@ -33,6 +33,8 @@ import { parseEmbedToken } from '@/lib/embed-token'
 
 export interface StaticBlockProps {
   blockId: string
+  /** The id its text takes: not its attachments, nor an embed's or a query's results. */
+  textId?: string | undefined
   content: string
   /** Called on a click that starts editing, with where in the text it landed. */
   onFocus: (blockId: string, caret?: TextPoint) => void
@@ -59,6 +61,7 @@ export interface StaticBlockProps {
 
 function StaticBlockInner({
   blockId,
+  textId,
   content,
   onFocus,
   onNavigate,
@@ -175,6 +178,7 @@ function StaticBlockInner({
           buttons retain their own role/tabIndex/keyboard handling. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons */}
       <div
+        id={textId}
         className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-1 leading-normal coarse:min-h-(--touch-target)"
         data-testid="block-static"
         data-block-id={blockId}

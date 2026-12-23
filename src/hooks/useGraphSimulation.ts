@@ -32,7 +32,7 @@
  * rebuilding them all (visible as flicker on every filter click).
  */
 
-import { zoomTransform } from 'd3-zoom'
+import { type ZoomTransform, zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -157,20 +157,30 @@ export function useGraphSimulation({
     stateRef.current?.rendered.highlight.placeLabels()
   }, [])
 
-  // A first layout is fitted once it settles; a kept one comes back with the
-  // viewport it was left with, which the fit must not override. The
+  // A first layout is fitted at its first frame, and again once it settles
+  // unless the user has moved the view meanwhile; a kept one comes back with the
+  // viewport it was left with, which a fit must not override. The
   // fit's zoom end chooses the labels, so none flash in at the pre-fit zoom.
   const fitOnSettleRef = useRef(false)
+  const earlyFitRef = useRef<ZoomTransform | null>(null)
+  const onFrame = useCallback(
+    (movingNodes: readonly GraphNode[]) => {
+      if (fitOnSettleRef.current && earlyFitRef.current === null) {
+        earlyFitRef.current = fitNodesToView(movingNodes)
+      }
+    },
+    [fitNodesToView],
+  )
   const onSettled = useCallback(
     (settledNodes: readonly GraphNode[]) => {
-      if (!fitOnSettleRef.current) {
-        placeLabels()
-        return
-      }
+      const svg = svgRef.current
+      const earlyFit = earlyFitRef.current
+      const unmoved = earlyFit === null || (svg !== null && zoomTransform(svg) === earlyFit)
+      if (!fitOnSettleRef.current || !unmoved) placeLabels()
+      else fitNodesToView(settledNodes)
       fitOnSettleRef.current = false
-      fitNodesToView(settledNodes)
     },
-    [fitNodesToView, placeLabels],
+    [svgRef, fitNodesToView, placeLabels],
   )
 
   // `setupKey` is bumped by the patch effect when it detects that
@@ -228,7 +238,10 @@ export function useGraphSimulation({
     }
     const detachZoom = attachZoom(svg, rendered.g, fitToView, placeLabels, kept?.transform)
     // A re-setup after a worker failure reads back the layout it kept; a fit still owed stays owed.
-    if (kept === null) fitOnSettleRef.current = true
+    if (kept === null) {
+      fitOnSettleRef.current = true
+      earlyFitRef.current = null
+    }
 
     const prefersReducedMotion = shouldReduceMotion()
 
@@ -242,6 +255,7 @@ export function useGraphSimulation({
       height: rendered.height,
       prefersReducedMotion,
       keptSettled,
+      onFrame,
       onSettled,
     }
 
@@ -294,7 +308,17 @@ export function useGraphSimulation({
       detachZoom()
       stateRef.current = null
     }
-  }, [svgRef, workerFailed, attachZoom, runWorker, setupKey, fitToView, placeLabels, onSettled])
+  }, [
+    svgRef,
+    workerFailed,
+    attachZoom,
+    runWorker,
+    setupKey,
+    fitToView,
+    placeLabels,
+    onFrame,
+    onSettled,
+  ])
 
   // ── Patch effect ─────────────────────────────────────────────────
   // Runs on filter changes (any `nodes`/`edges` identity flip without
@@ -404,6 +428,7 @@ export function useGraphSimulation({
       height,
       prefersReducedMotion: state.prefersReducedMotion,
       keptSettled: false,
+      onFrame,
       onSettled,
     }
 

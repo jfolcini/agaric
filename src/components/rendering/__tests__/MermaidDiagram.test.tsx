@@ -165,6 +165,13 @@ describe('MermaidDiagram', () => {
       doneLine: '#a0f0c0',
       crit: '#402020',
       critLine: '#f0a0a0',
+      blue: '#5080f0',
+      orange: '#f09040',
+      emerald: '#40d0a0',
+      violet: '#a060f0',
+      amber: '#f0c040',
+      rose: '#f06080',
+      slate: '#90a0b0',
     })
     mockedRender.mockResolvedValue({
       svg: '<svg><text>X</text></svg>',

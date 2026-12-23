@@ -485,7 +485,8 @@ export function AgendaFilterBuilder({
                       </EditFilterPopover>
                       <button
                         type="button"
-                        className="ml-0.5 inline-flex items-center justify-center rounded-sm p-0.5 hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
+                        // Its 24 px box hangs over the pill's edges, as `FilterPill`'s does.
+                        className="-my-1 -me-1 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
                         onClick={() => handleRemove(idx)}
                         aria-label={t('agendaFilter.removeFilterLabel', {
                           label: isProperty ? pillLabel : dimensionLabel(filter.dimension),

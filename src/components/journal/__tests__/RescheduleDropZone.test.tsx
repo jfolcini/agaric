@@ -251,6 +251,57 @@ describe('RescheduleDropZone', () => {
     }
   })
 
+  // A drag that starts in a day's own rows
+  describe('a row dragged from this day', () => {
+    const twoDays = (first: string, second: string) => (
+      <>
+        <RescheduleDropZone dateStr={first}>
+          <span>Task of {first}</span>
+        </RescheduleDropZone>
+        <RescheduleDropZone dateStr={second}>
+          <span>Task of {second}</span>
+        </RescheduleDropZone>
+      </>
+    )
+
+    /** A drag that starts on `startDay`'s row, in zones that showed other days before. */
+    function dragFrom(startDay: string) {
+      const { rerender } = render(twoDays('2025-01-08', '2025-01-09'))
+      rerender(twoDays('2025-01-15', '2025-01-16'))
+      const data = new Map([[RESCHEDULE_DRAG_TYPE, 'block-1']])
+      const dataTransfer = {
+        get types() {
+          return [...data.keys()]
+        },
+        getData: (type: string) => data.get(type) ?? '',
+        setData: (type: string, value: string) => data.set(type, value),
+        dropEffect: 'none',
+        effectAllowed: 'uninitialized',
+      }
+      fireEvent.dragStart(screen.getByText(`Task of ${startDay}`), { dataTransfer })
+      return dataTransfer
+    }
+
+    it('is not taken: no highlight and no date', () => {
+      const dataTransfer = dragFrom('2025-01-15')
+      const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
+      expect(fireEvent.dragOver(zone, { dataTransfer }), 'the browser refuses the drop').toBe(true)
+      expect(zone.className).not.toContain('ring-2')
+      fireEvent.drop(zone, { dataTransfer })
+      expect(mockGetBlock).not.toHaveBeenCalled()
+      expect(mockSetDueDate).not.toHaveBeenCalled()
+    })
+
+    it('is taken by another day', async () => {
+      const dataTransfer = dragFrom('2025-01-16')
+      const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
+      expect(fireEvent.dragOver(zone, { dataTransfer })).toBe(false)
+      expect(zone.className).toContain('ring-2')
+      fireEvent.drop(zone, { dataTransfer })
+      await waitFor(() => expect(mockSetDueDate).toHaveBeenCalledWith('block-1', '2025-01-15'))
+    })
+  })
+
   // 7. Has no a11y violations
   it('a11y: no violations', async () => {
     const { container } = render(

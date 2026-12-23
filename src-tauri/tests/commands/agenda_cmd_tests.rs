@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use agaric_store::space::{SpaceId, SpaceScope};
+use std::collections::HashMap;
 
 // ======================================================================
 // list_blocks with agenda_source filter
@@ -561,6 +562,55 @@ async fn count_agenda_batch_by_source_excludes_deleted() {
         day.get("column:due_date"),
         Some(&1),
         "only non-deleted block should be counted"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn count_agenda_batch_by_source_leaves_out_finished_and_cancelled_tasks() {
+    let (pool, _dir) = test_pool().await;
+
+    // The second date holds finished tasks only, so it has no entry at all.
+    for (id, date, state) in [
+        ("BSC_NONE", "2025-09-03", None),
+        ("BSC_TODO", "2025-09-03", Some("TODO")),
+        ("BSC_DOING", "2025-09-03", Some("DOING")),
+        ("BSC_DONE", "2025-09-03", Some("DONE")),
+        ("BSC_CANCELLED", "2025-09-03", Some("CANCELLED")),
+        ("BSC_DONE_2", "2025-09-04", Some("DONE")),
+        ("BSC_CANCELLED_2", "2025-09-04", Some("CANCELLED")),
+    ] {
+        insert_block(&pool, id, "content", "task", None, None).await;
+        sqlx::query("UPDATE blocks SET todo_state = ? WHERE id = ?")
+            .bind(state)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO agenda_cache (date, block_id, source) VALUES (?, ?, ?)")
+            .bind(date)
+            .bind(id)
+            .bind("column:due_date")
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    assign_all_to_test_space(&pool).await;
+    let result = count_agenda_batch_by_source_inner(
+        &pool,
+        vec!["2025-09-03".into(), "2025-09-04".into()],
+        &test_space_scope(),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        result,
+        HashMap::from([(
+            "2025-09-03".to_owned(),
+            HashMap::from([("column:due_date".to_owned(), 3)])
+        )]),
+        "only the undone tasks and the plain dated block count"
     );
 }
 

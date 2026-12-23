@@ -228,9 +228,8 @@ beforeEach(() => {
     has_more: false,
     total_count: null,
   })
-  // Clear localStorage for sort/group preferences
-  localStorage.removeItem('agaric:agenda:groupBy')
-  localStorage.removeItem('agaric:agenda:sortBy')
+  // The view keeps its filters, grouping and sorting there.
+  localStorage.clear()
 })
 
 type Page1 = Awaited<ReturnType<typeof executeAgendaFilters>>
@@ -247,6 +246,27 @@ describe('AgendaView', () => {
     expect(screen.getByTestId('agenda-filter-builder')).toBeInTheDocument()
     expect(screen.getByTestId('agenda-sort-group-controls')).toBeInTheDocument()
     expect(screen.getByTestId('agenda-results')).toBeInTheDocument()
+  })
+
+  it('keeps its filters while a task is open, and each space its own', async () => {
+    const queried = () => mockedExecuteAgendaFilters.mock.lastCall
+    const priority = [{ dimension: 'priority' as const, values: ['1'] }]
+    const first = render(<AgendaView />)
+    await waitFor(() => expect(filterChangeRef.current).not.toBeNull())
+    act(() => filterChangeRef.current?.(priority))
+    await waitFor(() => expect(queried()).toEqual([priority, 'SPACE_1']))
+    // Opening a task unmounts the view.
+    first.unmount()
+    mockedExecuteAgendaFilters.mockClear()
+
+    render(<AgendaView />)
+    await waitFor(() => expect(queried()).toEqual([priority, 'SPACE_1']))
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_2' })
+    })
+    await waitFor(() =>
+      expect(queried()).toEqual([[{ dimension: 'status', values: ['TODO', 'DOING'] }], 'SPACE_2']),
+    )
   })
 
   // 2. Loading state on initial mount
