@@ -55,7 +55,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { InPageReplaceRow } from '@/components/query/InPageReplaceRow'
 import { type ReplaceCursor, useInPageReplace } from '@/components/query/use-in-page-replace'
-import { SearchToggleRow, TOGGLE_CUE } from '@/components/search/SearchToggleRow'
+import { SearchToggleRow } from '@/components/search/SearchToggleRow'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
@@ -577,7 +577,7 @@ export function InPageFind({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className={TOGGLE_CUE}
+          aria-pressed={replaceOpen}
           aria-expanded={replaceOpen}
           // The binding stays in the name: the replace row's own button is also named Replace.
           ariaLabel={`${t('findInPage.toggleReplace')} (${replaceKeys})`}

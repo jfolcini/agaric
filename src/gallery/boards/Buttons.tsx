@@ -1,4 +1,4 @@
-import { Bold, Plus, Settings, Trash2 } from 'lucide-react'
+import { Bold, Italic, Plus, Settings, Trash2 } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -59,6 +59,40 @@ export function Buttons(): ReactElement {
         </IconButton>
         <IconButton tooltip="Small" ariaLabel="Small" variant="ghost" size="icon-xs">
           <Bold />
+        </IconButton>
+      </Row>
+      <Row label="on, off and under the pointer">
+        <Button variant="outline" size="sm" aria-pressed>
+          Not
+        </Button>
+        <Button variant="outline" size="sm" aria-pressed data-force="hover">
+          Not
+        </Button>
+        <Button variant="outline" size="sm" aria-pressed={false}>
+          Not
+        </Button>
+        <IconButton tooltip="Bold" ariaLabel="Bold" variant="ghost" size="icon-xs" aria-pressed>
+          <Bold />
+        </IconButton>
+        <IconButton
+          tooltip="Bold"
+          ariaLabel="Bold, hover"
+          variant="ghost"
+          size="icon-xs"
+          aria-pressed
+          data-force="hover"
+        >
+          <Bold />
+        </IconButton>
+        <IconButton
+          tooltip="Italic"
+          ariaLabel="Italic"
+          variant="ghost"
+          size="icon-xs"
+          aria-pressed={false}
+          data-force="hover"
+        >
+          <Italic />
         </IconButton>
       </Row>
       <Row label="loading">

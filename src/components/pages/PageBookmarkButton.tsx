@@ -21,7 +21,8 @@ export function PageBookmarkButton({ pageId }: { pageId: string }): React.ReactE
       aria-pressed={starred}
       data-starred={starred}
       onClick={() => toggle(pageId)}
-      className="shrink-0 coarse:h-(--touch-target) coarse:w-(--touch-target) text-muted-foreground hover:text-star data-[starred=true]:text-star"
+      // Its filled icon says it is set, so it takes no pressed box, only the hover's fill.
+      className="shrink-0 coarse:h-(--touch-target) coarse:w-(--touch-target) text-muted-foreground hover:text-star data-[starred=true]:text-star aria-pressed:inset-ring-0 aria-pressed:not-hover:bg-transparent aria-pressed:hover:bg-accent dark:aria-pressed:not-hover:bg-transparent dark:aria-pressed:hover:bg-accent/50"
     >
       <Bookmark fill={starred ? 'currentColor' : 'none'} />
     </IconButton>

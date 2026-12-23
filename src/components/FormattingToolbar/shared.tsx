@@ -12,17 +12,13 @@ import type { Editor } from '@tiptap/react'
 import type React from 'react'
 
 import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
-import {
-  MARK_TOGGLE_SHORTCUT_IDS,
-  toolbarActiveClass,
-} from '@/components/FormattingToolbar/toolbar-config'
+import { MARK_TOGGLE_SHORTCUT_IDS } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Kbd } from '@/components/ui/kbd'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { getShortcutKeys } from '@/lib/keyboard-config'
-import { cn } from '@/lib/utils'
 
 /** Render mode for each toolbar item. */
 export type RenderMode = 'inline' | 'overflow' | 'sentinel'
@@ -171,7 +167,6 @@ export function renderConfigButton(
     size: 'icon-xs',
     'aria-pressed': btn.activeKey ? isActive : undefined,
     disabled,
-    className: cn(isActive && toolbarActiveClass),
     ...toolbarPressHandlers(btn.action),
   } as const
   // The sentinel is only measured, and a tooltip adds no width.

@@ -14,7 +14,7 @@
  * Buttons act through `toolbarPressHandlers`: a press is `preventDefault`ed on
  * `pointerdown`, so it never takes focus from the editor; a mouse acts on the
  * press, a finger on its release, a keyboard on its click. Active marks
- * get `aria-pressed="true"` + `bg-accent`.
+ * get `aria-pressed="true"`.
  */
 
 import type { Rect } from '@floating-ui/dom'
@@ -34,7 +34,6 @@ import {
   bubbleMenuClass,
   createMarkToggles,
   MARK_TOGGLE_SHORTCUT_IDS,
-  toolbarActiveClass,
   withShortcutHint,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
@@ -44,7 +43,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
-import { cn } from '@/lib/utils'
 
 interface SelectionBubbleMenuProps {
   editor: Editor
@@ -413,7 +411,6 @@ export function SelectionBubbleMenu({
               aria-pressed={active}
               aria-keyshortcuts={ariaKeyshortcutsFor(btn.label)}
               disabled={disabled}
-              className={cn(active && toolbarActiveClass)}
               {...toolbarPressHandlers(btn.action)}
             >
               <btn.icon />
@@ -443,7 +440,6 @@ export function SelectionBubbleMenu({
           size="icon-xs"
           aria-label={t('toolbar.link')}
           aria-pressed={state.link}
-          className={cn(state.link && toolbarActiveClass)}
           {...toolbarPressHandlers(() => {
             if (linkPopoverOpen) {
               setLinkPopoverOpen(false)
