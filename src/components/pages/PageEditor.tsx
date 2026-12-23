@@ -439,14 +439,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       )}
 
       {isTagPage === true && (
-        <FeatureErrorBoundary name="TagPropertiesSection">
-          <TagPropertiesSection tagId={pageId} />
+        <FeatureErrorBoundary name="TaggedItemsSection">
+          <TaggedItemsSection tagId={pageId} tagName={title} onNavigateToPage={onNavigateToPage} />
         </FeatureErrorBoundary>
       )}
 
       {isTagPage === true && (
-        <FeatureErrorBoundary name="TaggedItemsSection">
-          <TaggedItemsSection tagId={pageId} tagName={title} onNavigateToPage={onNavigateToPage} />
+        <FeatureErrorBoundary name="TagPropertiesSection">
+          <TagPropertiesSection tagId={pageId} />
         </FeatureErrorBoundary>
       )}
 

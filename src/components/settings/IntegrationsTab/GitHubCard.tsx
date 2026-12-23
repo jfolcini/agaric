@@ -16,6 +16,7 @@ import {
 } from '@/components/settings/IntegrationsTab/useSaveIntegration'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { unwrap } from '@/lib/app-error'
@@ -164,26 +165,24 @@ function GitHubTokenForm({
         <Label htmlFor={tokenId} muted={false}>
           {t('integrations.tokenLabel')}
         </Label>
-        <Input
-          id={tokenId}
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the replace form takes the place of the Replace token button that opened it, so focus moves into it
-          autoFocus={onCancel !== undefined}
-          value={token}
-          onChange={(event) => {
-            setToken(event.target.value)
-            clearError()
-          }}
-          aria-invalid={error !== null ? true : undefined}
-          aria-describedby={error !== null ? errorId : undefined}
-        />
-        {error !== null && (
-          <p id={errorId} className="text-xs text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        <div>
+          <Input
+            id={tokenId}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the replace form takes the place of the Replace token button that opened it, so focus moves into it
+            autoFocus={onCancel !== undefined}
+            value={token}
+            onChange={(event) => {
+              setToken(event.target.value)
+              clearError()
+            }}
+            aria-invalid={error !== null ? true : undefined}
+            aria-describedby={error !== null ? errorId : undefined}
+          />
+          {error !== null && <FieldError id={errorId}>{error}</FieldError>}
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" loading={pending} disabled={token.trim() === ''}>

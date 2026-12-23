@@ -268,7 +268,7 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
     await chooseMode(page, /^Agenda/)
     const dateChip = page
       .getByTestId('agenda-results-item')
-      .getByRole('button', { name: /^Due / })
+      .getByRole('button', { name: /, Due / })
       .first()
     await expectSmallBox(dateChip, 'agenda date chip')
   })
@@ -284,7 +284,7 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
       const row = page
         .getByTestId(view === 'Agenda' ? 'agenda-results-item' : 'due-panel-item')
         .filter({ hasText: 'Ship v2.0 release' })
-      const chip = row.getByRole('button', { name: /^Due / })
+      const chip = row.getByRole('button', { name: /, Due / })
       await waitForBoot(page)
       if (view === 'Agenda') await chooseMode(page, /^Agenda/)
 

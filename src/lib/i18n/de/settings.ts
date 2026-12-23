@@ -86,6 +86,15 @@ export const settings: Record<string, string> = {
   'settings.fontSizeSmall': 'Klein',
   'settings.fontSizeMedium': 'Mittel',
   'settings.fontSizeLarge': 'Groß',
+  'settings.makeItYours': 'Dein Stil',
+  'settings.noteFontLabel': 'Schriftart der Notizen',
+  'settings.noteFontHelp':
+    'Deine Notizen sowie Seiten- und Tagestitel. Schaltflächen, Menüs und Code behalten ihre.',
+  'settings.noteFontInter': 'Inter',
+  'settings.noteFontLiterata': 'Literata',
+  'settings.noteFontHyperlegible': 'Hyperlegible',
+  'settings.noteFontSystem': 'Systemschrift',
+  'settings.noteFontSample': 'Deine Notizen',
   'settings.customCssLabel': 'Benutzerdefiniertes CSS',
   'settings.customCssHelp':
     'Dein eigenes Stylesheet, angewendet nach dem der App. Nur die dokumentierten Tokens bleiben von Version zu Version erhalten; Selektoren, Klassennamen und die Seitenstruktur können sich ändern. Wenn es die App unbenutzbar macht, öffne agaric://settings/safe-mode, um es auszuschalten.',
@@ -379,6 +388,7 @@ export const settings: Record<string, string> = {
   'settings.search.theme':
     'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
   'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
+  'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner',
   'settings.search.motion': 'Bewegung Effekte Übergänge',
   'settings.search.tooltipDelay': 'Hinweise Mauszeiger',

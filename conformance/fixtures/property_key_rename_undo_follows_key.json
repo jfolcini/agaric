@@ -112,14 +112,16 @@
       "code": null,
       "error": null,
       "name": "undo_the_set_over_a",
-      "returns": ["undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_the_set_from_absent",
       "returns": [
-        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B3"
       ]
     }
   ],

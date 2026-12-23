@@ -607,7 +607,7 @@ pub async fn quick_capture_block_inner(
     tx.enqueue_background(op_record);
     let task = set_todo_state_in_tx(
         &mut tx,
-        materializer.loro_state(),
+        materializer,
         device_id,
         block.id.into_string(),
         &PriorTaskState::default(),

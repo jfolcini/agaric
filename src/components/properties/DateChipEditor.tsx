@@ -9,12 +9,12 @@
  *   - Calls onSuccess so the parent can close the popover and refresh
  */
 
-import { AlertCircle } from 'lucide-react'
 import type React from 'react'
-import { useCallback } from 'react'
+import { useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useBlockReschedule } from '@/hooks/useBlockReschedule'
 import { useDateInput } from '@/hooks/useDateInput'
@@ -23,7 +23,6 @@ import { formatDate } from '@/lib/date-utils'
 import { notify } from '@/lib/notify'
 import { parseDate } from '@/lib/parse-date'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { cn } from '@/lib/utils'
 
 export type DateType = 'due' | 'scheduled'
 
@@ -45,6 +44,7 @@ export function DateChipEditor({
   onSuccess,
 }: DateChipEditorProps): React.ReactElement {
   const { t } = useTranslation()
+  const errorId = useId()
   const { setDueDate, setScheduledDate } = useBlockReschedule()
 
   // Date input hook — manages input state + NL preview.
@@ -113,7 +113,6 @@ export function DateChipEditor({
       <div>
         <Input
           type="text"
-          className={cn('text-sm', parseError && 'border-destructive')}
           placeholder={t('dateChip.placeholder')}
           value={dateInput}
           onChange={handleChange}
@@ -127,23 +126,20 @@ export function DateChipEditor({
           }}
           aria-label={t('dateChip.inputLabel')}
           aria-invalid={parseError}
+          aria-describedby={parseError ? errorId : undefined}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- date-chip editor opens inside a Popover; focus the natural-language date input on open so the user can type a date immediately
           autoFocus
         />
-        {edited && (datePreview !== null || parseError) && (
+        {edited && datePreview !== null && (
           <p className="mt-1 text-xs text-muted-foreground">
-            {datePreview ? (
-              <>
-                {t('datePicker.parsed')} <strong>{datePreview}</strong> (
-                {t('datePicker.pressEnter')})
-              </>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-destructive">
-                <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                {t('property.dateParseError')}
-              </span>
-            )}
+            {t('datePicker.parsed')} <strong>{datePreview}</strong> ({t('datePicker.pressEnter')})
           </p>
+        )}
+        {parseError && (
+          // Comes and goes with every pause while a date is typed, so not announced.
+          <FieldError id={errorId} role={undefined}>
+            {t('property.dateParseError')}
+          </FieldError>
         )}
       </div>
 

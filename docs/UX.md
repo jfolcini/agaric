@@ -53,11 +53,11 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
   Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
-  Callouts via `--alert-{tip,note,info,warning,error}` token families.
+  A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**
   Headings use the Tailwind size utilities (`text-2xl`, `text-3xl`, …) backed by the `--text-*` tokens.
   Responsive shrink is handled by the tokens themselves, not by a per-element utility: under 768 px (`@media (width < 48rem)`, the phone rule's width) the `--text-2xl` and `--text-3xl` variables are redefined one step smaller (`src/index.css`), so any element using those sizes shrinks automatically in a window that narrow — no markup change needed.
-  Body text relies on `font-sans`; code on `font-mono`.
+  The interface relies on `font-sans`, code on `font-mono`, and note text and page and day titles on `font-note` (`text-block-sm` includes it), which follows *Note typeface*.
   The `text-base → md:text-sm` pattern on inputs prevents iOS zoom on focus.
 - **Radius.**
   `rounded-sm / rounded-md / rounded-lg / rounded-xl` — match the surrounding context, don't introduce new radii; bare `rounded` is the same 4 px as `rounded-sm`, so use `rounded-sm`.
@@ -172,6 +172,7 @@ Representative scope rules (see [Keyboard](features/keyboard.md) for the current
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
   The page level stops at the start of the visit to the page.
+  It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
 
@@ -241,8 +242,15 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A control that must show regardless (a set bookmark) leaves it off.
 - **Button** (`src/components/ui/`) — `loading` while its action runs: it disables the button, marks it `aria-busy` and spins in the icon's place, or over the label when there is no icon, so the button keeps its width.
   Leave the label as it is; never put a `Spinner` in a button by hand.
+- **Alert** (`src/components/ui/`) — a message that stays in the page: `tone="info" | "warning" | "error" | "note"` fixes its tint, its icon and its live role (`error` interrupts, the others wait their turn), then an optional `title`, the body and an `action` at the end (`<Button variant="alert" size="sm">`).
+  `size="sm"` is one line above a list; `live={false}` is for a box inside another live region, or one that holds a list to work through.
+  A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.
 - **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons.
   A call site sets a width, never a height, padding or text size.
+- **FieldError** (`src/components/ui/`) — the red line under a field, or what a dialog's action failed on: 12 px (14 px on touch), 4 px below the field, announced when it appears.
+  Give it an `id`, point the field's `aria-describedby` at it and set `aria-invalid`, which paints the border; never paint one by hand.
+  In a `gap` or `space-y` stack, wrap the field and its error in one plain `<div>`.
+  An error that shows from the first letter of a value still being typed takes `role={undefined}`.
 - **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes.
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
@@ -251,6 +259,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.
 - **ToggleGroup** (`src/components/ui/`) — the segmented control for picking one of a few values (`type="single"`): a `radiogroup` whose arrow keys move the selection.
+  `variant="cards"` with `ToggleGroupCard` picks by picture, as the theme cards do.
   Its `sm` size is 28 px on a fine pointer, for a row of `xs` buttons and `sm` selects (the Incoming links controls); both sizes are 36 px on a coarse one.
   On a phone (`useIsTouch() && usePhoneLayout()`) a group of up to four segments fills the room its row leaves it, in equal segments; elsewhere segments hug their labels (#7155).
   A lone on/off choice is a `Switch`.
@@ -264,6 +273,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.
 - **DateChip** (`src/components/common/`) — the one drawing of a due or a scheduled date: on a block, in a task row and as a day's count in the Week headers.
+  It says the date in words near today (*9d ago*, *Tomorrow*, *Friday*) and the full date in its tooltip and name.
+  Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.

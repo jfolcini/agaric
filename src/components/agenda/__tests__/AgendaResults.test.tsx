@@ -31,7 +31,8 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: mockInvalidationKey })),
 }))
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Circle: (props: Record<string, unknown>) => <svg data-testid="icon-todo" {...props} />,
   Clock: (props: Record<string, unknown>) => <svg data-testid="icon-doing" {...props} />,
   CheckCircle2: (props: Record<string, unknown>) => <svg data-testid="icon-done" {...props} />,
@@ -200,8 +201,7 @@ describe('AgendaResults', () => {
 
     render(<AgendaResults {...defaultProps({ blocks })} />)
 
-    // The due date should be formatted compactly ("Apr 15" same year, or "Apr 15, 2025")
-    expect(screen.getByText(/Apr 15/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Due Tuesday, April 15, 2025/ })).toBeInTheDocument()
 
     // The no-deadline block should NOT have a date chip
     const noDueDateItem = screen.getByText('No deadline').closest('li')
@@ -523,8 +523,10 @@ describe('AgendaResults', () => {
     render(<AgendaResults {...defaultProps({ blocks })} groupBy="date" />)
 
     // Should see group headers
-    expect(screen.getByText(/Overdue/)).toBeInTheDocument()
-    expect(screen.getByText(/Today/)).toBeInTheDocument()
+    expect(screen.getAllByTestId('agenda-group-header').map((h) => h.textContent)).toEqual([
+      expect.stringContaining('Overdue'),
+      expect.stringContaining('Today'),
+    ])
   })
 
   // `GROUP_I18N` (the label → i18n-key lookup for grouped headers)

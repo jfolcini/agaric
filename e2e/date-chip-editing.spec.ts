@@ -33,7 +33,7 @@ import {
  * lives in `e2e/`.
  *
  * The clock is pinned to Wednesday 2026-03-11 so every parsed date is fixed:
- * `+3d` is Mar 14, `next monday` Mar 16, `Apr 15` this year's Apr 15. The
+ * `+3d` is Saturday, Mar 14, `next monday` Mar 16, `Apr 15` this year's Apr 15. The
  * clock is the browser's only, so each Agenda and Due panel test dates the
  * tasks it edits itself: "Submit report" (BLOCK_OVERDUE_1) due yesterday,
  * Mar 10.
@@ -56,7 +56,7 @@ function submitReportChip(page: Page): Locator {
   return page
     .getByTestId('agenda-results-item')
     .filter({ hasText: 'Submit report' })
-    .getByRole('button', { name: /^Due / })
+    .locator('.due-date-chip')
 }
 
 /** Open the chip's editor and type `input`, waiting for the parse preview. */
@@ -87,13 +87,13 @@ test.describe('Agenda due-date chip editor @editor @journal', () => {
   })
 
   for (const { input, parsed, chip } of [
-    { input: '+3d', parsed: '2026-03-14', chip: 'Mar 14' },
-    { input: 'next monday', parsed: '2026-03-16', chip: 'Mar 16' },
+    { input: '+3d', parsed: '2026-03-14', chip: 'Saturday' },
+    { input: 'next monday', parsed: '2026-03-16', chip: 'Monday' },
     { input: 'Apr 15', parsed: '2026-04-15', chip: 'Apr 15' },
   ]) {
     test(`"${input}" + Enter moves the due date and it persists`, async ({ page }) => {
       await openAgenda(page)
-      await expect(submitReportChip(page)).toHaveText('Mar 10')
+      await expect(submitReportChip(page)).toHaveText('Yesterday')
 
       const popover = await typeIntoChipEditor(page, input, parsed)
       await page.keyboard.press('Enter')
@@ -107,15 +107,15 @@ test.describe('Agenda due-date chip editor @editor @journal', () => {
 
   test('Escape closes the editor without changing the due date', async ({ page }) => {
     await openAgenda(page)
-    await expect(submitReportChip(page)).toHaveText('Mar 10')
+    await expect(submitReportChip(page)).toHaveText('Yesterday')
 
     const popover = await typeIntoChipEditor(page, '+3d', '2026-03-14')
     await page.keyboard.press('Escape')
     await expect(popover).toBeHidden()
-    await expect(submitReportChip(page)).toHaveText('Mar 10')
+    await expect(submitReportChip(page)).toHaveText('Yesterday')
 
     await leaveAndReturnToAgenda(page)
-    await expect(submitReportChip(page)).toHaveText('Mar 10')
+    await expect(submitReportChip(page)).toHaveText('Yesterday')
   })
 })
 
@@ -136,9 +136,9 @@ test.describe('Due panel row date chips @editor @journal', () => {
     await leaveAndReturnToJournal(page)
   })
 
-  for (const { task, before, after } of [
-    { task: 'Submit report', before: 'Due Mar 10', after: 'Due Mar 11' },
-    { task: 'Design new dashboard', before: 'Scheduled Mar 9', after: 'Scheduled Mar 11' },
+  for (const { task, before } of [
+    { task: 'Submit report', before: 'Yesterday' },
+    { task: 'Design new dashboard', before: '2d ago' },
   ]) {
     test(`an Overdue row's "${before}" chip set to "today" moves the task to the Today tab and it persists`, async ({
       page,
@@ -154,7 +154,7 @@ test.describe('Due panel row date chips @editor @journal', () => {
       }
 
       await showTab('Overdue')
-      await row.getByRole('button', { name: before, exact: true }).click()
+      await row.getByText(before, { exact: true }).click()
       const popover = activePopover(page)
       const field = popover.getByRole('textbox', { name: 'Type a date' })
       await expect(field).toBeFocused()
@@ -167,7 +167,9 @@ test.describe('Due panel row date chips @editor @journal', () => {
       for (const pass of ['now', 'after a remount']) {
         if (pass !== 'now') await leaveAndReturnToJournal(page)
         await showTab('Today')
-        await expect(row.getByRole('button', { name: after, exact: true })).toBeVisible()
+        // Its heading says the date, so the row does not.
+        await expect(row).toBeVisible()
+        await expect(row.locator('time')).toHaveCount(0)
         await showTab('Overdue')
         await expect(row).toHaveCount(0)
       }
@@ -191,7 +193,7 @@ test('toolbar Set scheduled date: the picked day becomes a scheduled chip that p
   await picker.locator('[role="gridcell"][data-day="2026-03-20"]').getByRole('button').click()
   await expect(picker).toBeHidden()
 
-  const chip = page.getByRole('button', { name: 'Scheduled Mar 20', exact: true })
+  const chip = page.getByRole('button', { name: /Scheduled .*March 20/ })
   await expect(chip).toBeVisible()
 
   await reopenPage(page, 'Getting Started')

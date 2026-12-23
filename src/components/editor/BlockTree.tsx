@@ -84,6 +84,7 @@ import { useEmbedRowEditorValue } from '@/components/editor/embed/use-embed-row-
 import { useBlockDialogs } from '@/components/editor/useBlockDialogs'
 import { useFocusedBlockActions } from '@/components/editor/useFocusedBlockActions'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
+import { Alert } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
@@ -1634,12 +1635,9 @@ export function BlockTree({
             {/* The backend caps a page at PAGE_SUBTREE_MAX_BLOCKS; this
           non-blocking notice says the page is only partially displayed. */}
             {truncatedTotal != null && (
-              <output
-                data-testid="page-truncated-notice"
-                className="mb-2 block rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground"
-              >
+              <Alert tone="warning" className="mb-2" data-testid="page-truncated-notice">
                 {t('blockTree.truncatedNotice', { shown: blocks.length, total: truncatedTotal })}
-              </output>
+              </Alert>
             )}
             <BlockBatchActionMenu
               selectedBlockIds={selectedBlockIds}

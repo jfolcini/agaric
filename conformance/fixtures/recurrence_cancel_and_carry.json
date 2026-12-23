@@ -234,10 +234,23 @@
       },
       {
         "block_type": "content",
+        "content": "a step",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B17",
+        "page_id": "B1",
+        "parent_id": "B16",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
         "content": "batch",
         "deleted_at": "DELETED",
         "due_date": "2025-06-22",
-        "id": "B17",
+        "id": "B18",
         "page_id": "B1",
         "parent_id": "B1",
         "position": 11,
@@ -250,7 +263,7 @@
         "content": "done twice",
         "deleted_at": null,
         "due_date": "2025-06-29",
-        "id": "B18",
+        "id": "B19",
         "page_id": "B1",
         "parent_id": "B1",
         "position": 10,
@@ -260,7 +273,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 83,
+      "count": 84,
       "ops": [
         {
           "key": "repeat",
@@ -466,6 +479,9 @@
           "op_type": "set_property"
         },
         {
+          "op_type": "create_block"
+        },
+        {
           "op_type": "set_todo_state"
         },
         {
@@ -660,25 +676,25 @@
         "value_type": "Text"
       },
       {
-        "block_id": "B17",
+        "block_id": "B18",
         "key": "repeat",
         "value": "weekly",
         "value_type": "Text"
       },
       {
-        "block_id": "B17",
+        "block_id": "B18",
         "key": "repeat-origin",
         "value": "00000000000000000000000S11",
         "value_type": "Text"
       },
       {
-        "block_id": "B18",
+        "block_id": "B19",
         "key": "repeat",
         "value": "weekly",
         "value_type": "Text"
       },
       {
-        "block_id": "B18",
+        "block_id": "B19",
         "key": "repeat-origin",
         "value": "000000000000000000000000S5",
         "value_type": "Text"
@@ -828,7 +844,7 @@
         "B11#parent_id=B1#page_id=B1#position=6#deleted_at=null",
         "B12#parent_id=B1#page_id=B1#position=7#deleted_at=null",
         "B15#parent_id=B1#page_id=B1#position=8#deleted_at=null",
-        "B18#parent_id=B1#page_id=B1#position=10#deleted_at=null"
+        "B19#parent_id=B1#page_id=B1#position=10#deleted_at=null"
       ],
       "total_count": null
     },

@@ -201,7 +201,7 @@ Settings are rows, with the label and description on the left and the control on
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, note typeface, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised; also the OS permission and a test notification.

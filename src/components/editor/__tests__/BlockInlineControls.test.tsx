@@ -519,8 +519,8 @@ describe('BlockMetadataRow', () => {
   // A chip keeps focus where it was, so it must name its own block rather than
   // go through the focus-keyed command bus.
   it.each([
-    ['due', { dueDate: '2099-03-15' }, 'Due Mar 15, 2099'],
-    ['schedule', { scheduledDate: '2099-07-01' }, 'Scheduled Jul 1, 2099'],
+    ['due', { dueDate: '2099-03-15' }, /Due Sunday, March 15, 2099/],
+    ['schedule', { scheduledDate: '2099-07-01' }, /Scheduled Wednesday, July 1, 2099/],
   ] as const)('opens the %s picker for its own block on click', async (mode, dates, name) => {
     const user = userEvent.setup()
     const onOpenDatePicker = vi.fn()
