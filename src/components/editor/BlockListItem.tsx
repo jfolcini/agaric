@@ -619,7 +619,7 @@ function BlockListItemInner({
               // Its 44 px target is the invisible hit area: as a 44 px box it
               // made every row two targets tall.
               className={cn(
-                'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
+                'reschedule-btn inline-flex shrink-0 items-center justify-center rounded-md p-0.5 coarse:order-last two-line:ml-auto text-muted-foreground hover:text-foreground hover:bg-accent touch-hit-area two-line:touch-hit-below focus-ring-visible',
                 calendarOnly
                   ? // A week's column is too narrow for it beside a page's name: it lies over the
                     // row's corner, not on an empty line of its own.
