@@ -76,6 +76,7 @@ async function bindShareBridge(page: Page, started: Pending = {}): Promise<void>
         takePendingText: () => take('text'),
         takePendingAction: () => take('action'),
         setShortcutLabels: () => {},
+        showKeyboard: () => {},
       },
     })
   }, started)

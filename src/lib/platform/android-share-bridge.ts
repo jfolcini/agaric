@@ -21,6 +21,7 @@ export interface AndroidShareBridge {
   /** The action of the shortcut that opened the app, or `null`; reading it clears it. */
   takePendingAction: () => string | null
   setShortcutLabels: (capture: string, today: string, search: string) => void
+  showKeyboard: () => void
 }
 
 declare global {
@@ -65,4 +66,13 @@ export function setShortcutLabels(capture: string, today: string, search: string
   callBridge("naming the icon's shortcuts failed", (b) =>
     b.setShortcutLabels(capture, today, search),
   )
+}
+
+/**
+ * Open Android's on-screen keyboard for the focused field. Chromium opens it by
+ * itself only once the page has been touched, and *New note* behind the icon
+ * can start the app right into a field.
+ */
+export function showKeyboard(): void {
+  callBridge('opening the keyboard failed', (b) => b.showKeyboard())
 }

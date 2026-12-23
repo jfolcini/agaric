@@ -140,6 +140,9 @@ class MainActivity : TauriActivity() {
    */
   private var contentHost: ViewGroup? = null
 
+  /** The webview, for [ShareBridge.showKeyboard]. */
+  private var attachedWebView: WebView? = null
+
   /**
    * The last colour [ThemeBridge.applyBackground] received, re-applied to
    * [contentHost] if it is (re)assigned afterwards — guards the startup race
@@ -187,6 +190,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    attachedWebView = webView
     // Registered once per webview creation. `addJavascriptInterface` binds
     // `ThemeBridge` to THIS webview instance, so it survives every later
     // navigation — see the class doc's "WEB -> NATIVE call" note.
@@ -323,6 +327,21 @@ class MainActivity : TauriActivity() {
         shortcut("today", today, R.drawable.ic_shortcut_today),
         shortcut("search", search, R.drawable.ic_shortcut_search),
       )
+    }
+
+    /**
+     * Opens the on-screen keyboard for the field that has the page's focus.
+     * Chromium does so by itself only once the page has been touched, and a
+     * shortcut that starts the app opens a field before that; the webview has
+     * not got the window's focus by then either.
+     */
+    @JavascriptInterface
+    fun showKeyboard() {
+      runOnUiThread {
+        val webView = attachedWebView ?: return@runOnUiThread
+        webView.requestFocus()
+        WindowCompat.getInsetsController(window, webView).show(WindowInsetsCompat.Type.ime())
+      }
     }
 
     private fun shortcut(name: String, label: String, icon: Int) =

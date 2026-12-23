@@ -71,6 +71,7 @@ beforeEach(() => {
     setShortcutLabels: (...names) => {
       labels = names
     },
+    showKeyboard: () => {},
   }
   window.addEventListener(OPEN_QUICK_CAPTURE_EVENT, recordOpen)
 })
@@ -138,6 +139,9 @@ describe('useAndroidShareTarget', () => {
         throw failure
       },
       setShortcutLabels: () => {
+        throw failure
+      },
+      showKeyboard: () => {
         throw failure
       },
     }
