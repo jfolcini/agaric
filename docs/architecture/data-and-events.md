@@ -440,7 +440,7 @@ The queue carries **two structurally different payload classes**, and only one o
    - `ApplyOp` tasks reach the foreground queue on **every replay boot** (see "Apply-cursor semantics"): the local command path applies with `advance_cursor = false`, so `materialized_through_seq` moves past local ops only when a snapshot pass persists the engines.
      That boot's replay re-enqueues the local ops committed after the last pass as `ReplayApplyOps` chunks of at most `REPLAY_CHUNK_SIZE` records, cut after every delete or restore because their descendant cohort reaches the engine only after commit (`src-tauri/agaric-sync/src/recovery/replay.rs`), each chunk applied and cursor-advanced in one transaction.
      A chunk that fails is re-applied one op at a time, so one bad op still lands in the retry queue on its own while its siblings apply.
-   - `advance_apply_cursor` is `MAX(materialized_through_seq, seq)`.
+   - `advance_apply_cursor` is `MAX(materialized_through_seq, seq)`, and stops at the newest locally-authored op.
      If op *N* exhausts its in-memory retry budget but op *N+1* in the same replay batch succeeds, the cursor jumps to *N+1* — and the next boot's `WHERE seq > cursor` query can **never see op *N* again**.
      The persisted row is the only remaining record that the op was never materialized, and the `SupersededByPurge` / `SupersededByAncestorPurge` / `SupersededByEdit` guards in `retry_queue.rs` make a late, out-of-order re-apply of such a row safe rather than a data-resurrection bug.
      Losing this class silently drops a user's write, not a cache entry.

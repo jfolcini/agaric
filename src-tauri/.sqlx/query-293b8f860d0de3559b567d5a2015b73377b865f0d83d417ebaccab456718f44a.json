@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE materializer_apply_cursor SET materialized_through_seq = MAX( materialized_through_seq, MIN(?, (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE is_replicated = 0))), updated_at = ? WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "293b8f860d0de3559b567d5a2015b73377b865f0d83d417ebaccab456718f44a"
+}

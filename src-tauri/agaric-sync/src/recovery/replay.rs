@@ -80,10 +80,10 @@ pub struct ReplayReport {
 ///
 /// # Boot-time sanity check
 ///
-/// The cursor advance path (`materializer/handlers.rs::advance_apply_cursor`)
-/// is gated by `MAX(materialized_through_seq, ?)` and only ever bumps the
-/// cursor up to `op_log.seq` values that exist. Therefore the invariant
-/// `cursor <= MAX(op_log.seq)` holds for every successful apply. If at
+/// The cursor advance (`apply::kernel::advance_apply_cursor`) never lowers the
+/// cursor and stops at the newest locally-authored op, and compaction clamps
+/// the cursor in its purge transaction. Therefore the invariant
+/// `cursor <= MAX(op_log.seq)` holds after every write of either. If at
 /// boot we observe `cursor > MAX(op_log.seq)`, the cursor is in an
 /// impossible state — most likely a hand-edit, a partial restore, or a
 /// rolled-back op_log without a matching rolled-back cursor. Left alone,

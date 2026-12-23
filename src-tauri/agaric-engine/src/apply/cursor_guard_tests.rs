@@ -192,3 +192,61 @@ async fn command_path_without_cursor_advance_skips_the_guard() {
 
     assert_eq!(read_cursor(&pool).await, 0);
 }
+
+/// A caller chooses the seq before it writes, and a compaction in between can
+/// purge that op. The cursor then stops at the newest locally-authored op that
+/// is left, and a replicated row above it is no ceiling.
+#[tokio::test]
+async fn advance_stops_at_the_newest_local_op() {
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let local = agaric_store::op_log::append_local_op(
+        &pool,
+        LOCAL_DEVICE,
+        create_block_payload(LOCAL_BLOCK_ID),
+    )
+    .await
+    .expect("append local op");
+    ingest_foreign_audit_record(&pool, local.seq + 500).await;
+
+    let mut conn = pool.acquire().await.expect("acquire");
+    crate::apply::kernel::advance_apply_cursor(&mut conn, local.seq + 100)
+        .await
+        .expect("advance");
+
+    assert_eq!(read_cursor(&pool).await, local.seq);
+}
+
+/// A purge that emptied the log leaves nothing to stand on: the cursor stays
+/// at 0 and the caller's transaction is not failed.
+#[tokio::test]
+async fn advance_over_an_empty_log_leaves_the_cursor_at_zero() {
+    let (pool, _dir) = fresh_pool_with_page().await;
+
+    let mut conn = pool.acquire().await.expect("acquire");
+    crate::apply::kernel::advance_apply_cursor(&mut conn, 7)
+        .await
+        .expect("advance over an empty log");
+
+    assert_eq!(read_cursor(&pool).await, 0);
+}
+
+/// The cursor never moves down: an op below it, as a retried one is, leaves
+/// it where it was.
+#[tokio::test]
+async fn advance_to_a_lower_seq_leaves_the_cursor() {
+    let (pool, _dir) = fresh_pool_with_page().await;
+    for block_id in [LOCAL_BLOCK_ID, FOREIGN_BLOCK_ID] {
+        agaric_store::op_log::append_local_op(&pool, LOCAL_DEVICE, create_block_payload(block_id))
+            .await
+            .expect("append local op");
+    }
+
+    let mut conn = pool.acquire().await.expect("acquire");
+    for seq in [2, 1] {
+        crate::apply::kernel::advance_apply_cursor(&mut conn, seq)
+            .await
+            .expect("advance");
+    }
+
+    assert_eq!(read_cursor(&pool).await, 2);
+}

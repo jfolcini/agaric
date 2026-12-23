@@ -148,6 +148,12 @@ pub async fn apply_op_projected_with_mode(
 /// (or mixed-direction batches) are no-ops, and re-applying an already-applied
 /// op leaves it unchanged. The single-row table is seeded by migration `0040`;
 /// this UPDATE always targets `id = 1`.
+///
+/// It stops at the newest locally-authored op: a caller decides `seq` before
+/// it writes, and a compaction that purges that op in between
+/// (`snapshot::create::compact_op_log`) has already clamped the cursor to the
+/// log that is left. The ceiling is the one that clamp and boot's
+/// `read_apply_cursor` use.
 pub async fn advance_apply_cursor(
     conn: &mut sqlx::SqliteConnection,
     seq: i64,
@@ -155,7 +161,9 @@ pub async fn advance_apply_cursor(
     let updated_at = agaric_store::db::now_ms();
     sqlx::query!(
         "UPDATE materializer_apply_cursor \
-         SET materialized_through_seq = MAX(materialized_through_seq, ?), \
+         SET materialized_through_seq = MAX( \
+                 materialized_through_seq, \
+                 MIN(?, (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE is_replicated = 0))), \
              updated_at = ? \
          WHERE id = 1",
         seq,

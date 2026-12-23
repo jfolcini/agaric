@@ -200,6 +200,77 @@ async fn a_purge_after_a_boot_that_left_ops_out_removes_no_history_6525() {
     materializer.shutdown();
 }
 
+/// The periodic tick, the daily snapshot job, suspend and exit all run
+/// `compact_when_due`, which reads the op-log head, waits for the background
+/// queue, and then moves the apply cursor up to the head it read. A purge that
+/// empties the log during that wait clamps the cursor to 0, and the pass must
+/// not put it back above the log.
+///
+/// Single-threaded on purpose: the pass is polled by hand, and the consumer
+/// that answers its drain runs only while this test yields, so the pass cannot
+/// reach its cursor write before the purge commits.
+#[tokio::test]
+async fn a_pass_that_read_the_head_before_a_purge_leaves_the_cursor_on_the_log_6518() {
+    use std::future::Future;
+    use std::sync::atomic::Ordering;
+
+    let (pool, _dir) = test_pool().await;
+    for seq in 1..=3_i64 {
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, op_type, payload, hash, created_at) \
+             VALUES (?, ?, 'create_block', '{}', 'fakehash' || ?, 1704067200000)",
+        )
+        .bind(DEV)
+        .bind(seq)
+        .bind(seq)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let materializer = Materializer::new(pool.clone());
+    materializer.flush_background().await.unwrap();
+
+    let mut pass = std::pin::pin!(agaric_engine::loro::snapshot::compact_when_due(
+        &pool,
+        &materializer
+    ));
+    // The pass reads the head before it asks the queue to drain, so the
+    // consumer counting that request says the head is read.
+    let drains = || materializer.metrics().bg_processed.load(Ordering::Relaxed);
+    let drains_before = drains();
+    while drains() == drains_before {
+        let polled = std::future::poll_fn(|cx| std::task::Poll::Ready(pass.as_mut().poll(cx)));
+        assert!(
+            polled.await.is_pending(),
+            "the pass finished before the purge ran"
+        );
+        tokio::task::yield_now().await;
+    }
+
+    let purge = compaction::save_engines_then_compact(&pool, &materializer, 90)
+        .await
+        .unwrap();
+    assert_eq!(
+        purge.ops_deleted, 3,
+        "every op is past the retention window"
+    );
+    pass.await;
+
+    let (cursor, frontier): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT materialized_through_seq FROM materializer_apply_cursor WHERE id = 1), \
+                (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE is_replicated = 0)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (cursor, frontier),
+        (0, 0),
+        "the cursor stands on the emptied log"
+    );
+    materializer.shutdown();
+}
+
 #[tokio::test]
 async fn compact_op_log_cmd_noop_when_no_old_ops() {
     let (pool, _dir) = test_pool().await;

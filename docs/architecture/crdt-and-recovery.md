@@ -70,7 +70,9 @@ op older than `DEFAULT_RETENTION_DAYS` (90), bounded by the per-device frontier 
 its own `DEFERRED` read transaction. The purge commits in one
 `BEGIN IMMEDIATE` transaction together with the `materializer_apply_cursor`
 clamp that keeps a purged-to-empty log from reading as an impossible state at
-the next boot.
+the next boot. A snapshot pass that read the log's head before the purge
+cannot put the cursor back above it: the cursor's advance stops at the newest
+locally-authored op.
 
 The purge also deletes ops above the apply cursor, the ones a replay boot
 restores an engine from, so both triggers (the job and the History card's

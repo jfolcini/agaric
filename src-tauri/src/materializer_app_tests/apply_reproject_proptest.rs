@@ -2346,11 +2346,12 @@ async fn delete_restore_local_matches_remote() {
         "LOCAL delete/restore took an sql_only fallback"
     );
 
-    // The cursor is the ONE thing that differs: REMOTE advances to the restore
-    // seq (4); LOCAL leaves it at the migration seed (0) so boot replay stays
-    // idempotent.
+    // The cursor is the ONE thing that differs: REMOTE advances to the log's
+    // head (2, the two creates: the minted delete and restore have no op_log
+    // row for it to stand on); LOCAL leaves it at the migration seed (0) so
+    // boot replay stays idempotent.
     assert_eq!(
-        remote.cursor, 4,
+        remote.cursor, 2,
         "REMOTE (advance_cursor=true) must advance the apply cursor"
     );
     assert_eq!(
