@@ -3,9 +3,9 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useTagKeys, useTagKeysWrite } from '@/components/pages/use-tag-fields'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
-import { useTagKeys, useTagKeysWrite } from '@/hooks/useTagFields'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 
 export function AddTagField({
@@ -15,11 +15,12 @@ export function AddTagField({
   tagId: string
   /** A bare plus, as at the end of the table's headings. */
   iconOnly?: boolean
-}): React.ReactElement {
+}): React.ReactElement | null {
   const { t } = useTranslation()
-  const keys = useTagKeys(tagId) ?? []
+  const { data: keys } = useTagKeys(tagId)
   const write = useTagKeysWrite(tagId)
   const { data: definitions = [] } = useSpacePropertyDefList()
+  if (keys === undefined) return null
   return (
     <AddPropertyPopover
       iconOnly={iconOnly}

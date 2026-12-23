@@ -3,7 +3,7 @@
  * which the blocks tagged with it are offered, and the write of that list.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
@@ -17,8 +17,10 @@ import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
+/** Every query about a tag's fields starts with this. */
+export const TAG_FIELDS_KEY = ['tagProperties'] as const
+
 const KEY = 'tag_properties'
-const QUERY_ROOT = 'tagProperties'
 const NONE: string[] = []
 
 function listedKeys(rows: PropertyRow[] | undefined): string[] {
@@ -26,25 +28,24 @@ function listedKeys(rows: PropertyRow[] | undefined): string[] {
   return list.filter((item): item is string => typeof item === 'string')
 }
 
-/** The keys `tagId` itself lists; `undefined` until they are read. */
-export function useTagKeys(tagId: string): string[] | undefined {
+/** The keys `tagId` itself lists. Unread ones are no empty list: a write replaces the whole of it. */
+export function useTagKeys(tagId: string): UseQueryResult<string[]> {
   const { t } = useTranslation()
-  const { data } = useQuery(
+  return useQuery(
     {
-      queryKey: [QUERY_ROOT, tagId],
+      queryKey: [...TAG_FIELDS_KEY, tagId],
       staleTime: 0,
       queryFn: async (): Promise<string[]> => {
         try {
           return listedKeys(unwrap(await commands.getProperties(tagId)))
         } catch (err) {
-          reportIpcError('useTagFields', 'tagProperties.loadFailed', err, t, { tagId })
-          return []
+          reportIpcError('useTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
+          throw err
         }
       },
     },
     queryClient,
   )
-  return data
 }
 
 /**
@@ -58,7 +59,7 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
   const nested = tagName.includes('/')
   const { data } = useQuery(
     {
-      queryKey: [QUERY_ROOT, tagId, 'parents', spaceId, tagName],
+      queryKey: [...TAG_FIELDS_KEY, tagId, 'parents', spaceId, tagName],
       staleTime: 0,
       enabled: nested,
       queryFn: async (): Promise<string[]> => {
@@ -73,7 +74,7 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
           const rows = unwrap(await commands.getBatchProperties(parents))
           return parents.flatMap((id) => listedKeys(rows[id]))
         } catch (err) {
-          reportIpcError('useTagFields', 'tagProperties.loadFailed', err, t, { tagId })
+          reportIpcError('useParentTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
           return []
         }
       },
@@ -87,14 +88,14 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
 export function useTagKeysWrite(tagId: string): (next: string[], message: UiCopy) => Promise<void> {
   const { t } = useTranslation()
   // Every tag's: a nested tag reads its parents' lists too.
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: [QUERY_ROOT] })
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
   return async (next, message) => {
     try {
       const refs = await savePropertyList(tagId, KEY, next)
       notifyDefinitionWrite(message, refs, refresh)
       refresh()
     } catch (err) {
-      reportIpcErrorWithReason('useTagFields', 'tagProperties.saveFailed', err, t, { tagId })
+      reportIpcErrorWithReason('useTagKeysWrite', 'tagProperties.saveFailed', err, t, { tagId })
     }
   }
 }

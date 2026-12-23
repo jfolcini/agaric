@@ -283,6 +283,24 @@ test('a nested tag also has its parents’ columns, and + adds one of its own @p
   await page.keyboard.press('Enter')
   await expect(headings).toHaveText(['Title', 'Series', 'Effort', 'Author', 'Rating', ''])
   await expect(titles(table)).toHaveText(['Dune'])
+
+  // Written elsewhere, by a sync or an MCP client.
+  await setProperty(page, novel, 'tag_properties', { value_list: ['effort'] })
+  await expect(headings).toHaveText(['Title', 'Effort', 'Author', 'Rating', ''])
+})
+
+test('a long title uses the room its column has @pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [RATING])
+  const long = 'The Strange Case of Dr Jekyll and Mr Hyde, and Other Stories'
+  await tag(page, await createPage(page, long), book)
+
+  const title = titles(await openTag(page, 'book'))
+  await expect(title).toHaveText(long)
+  expect(
+    await title.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0)
 })
 
 test('120 pages load in batches, and a sort says what it covers @pages', async ({ page }) => {
@@ -332,4 +350,19 @@ test('on a phone the table scrolls inside its own area @pages', async ({ page })
   await expectNoHorizontalOverflow(page)
   const inner = table.locator('[data-slot="scroll-area-viewport"]')
   expect(await inner.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100)
+})
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('a tap anywhere in a row’s height opens its page @pages', async ({ page }) => {
+    await waitForBoot(page)
+    const book = await createTag(page, 'book', [RATING])
+    await tag(page, await createPage(page, 'Dune'), book)
+    const table = await openTag(page, 'book')
+    const row = table.getByRole('row').filter({ hasText: 'Dune' })
+    const box = await row.boundingBox()
+    if (box === null) throw new Error('the row has no box')
+    await page.touchscreen.tap(box.x + 30, box.y + 4)
+    await expect(pageTitle(page)).toHaveText('Dune')
+  })
 })

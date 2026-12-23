@@ -186,7 +186,12 @@ export function QueryResultTable({
                     {col.key === 'content' ? (
                       <button
                         type="button"
-                        className="text-left hover:underline truncate max-w-[300px] block"
+                        className={cn(
+                          'touch-hit-area block max-w-[300px] text-left hover:underline',
+                          // A title asks for 300 px at most, and takes the whole
+                          // of its column: at layout the minimum wins.
+                          roomy && 'min-w-full',
+                        )}
                         // See `resolveBlockDisplay` for why this string is
                         // safe as a name.
                         aria-label={title}
@@ -196,11 +201,14 @@ export function QueryResultTable({
                           else handleBlockNavigation(block, onNavigate)
                         }}
                       >
-                        {displayMarkdown !== null ? (
-                          <QueryResultRowContent content={displayMarkdown} />
-                        ) : (
-                          title
-                        )}
+                        {/* Inside, for a clipped button would clip its touch area too. */}
+                        <span className="block truncate">
+                          {displayMarkdown !== null ? (
+                            <QueryResultRowContent content={displayMarkdown} />
+                          ) : (
+                            title
+                          )}
+                        </span>
                       </button>
                     ) : (
                       <ValueCell

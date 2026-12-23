@@ -92,6 +92,8 @@ describe('TagPropertiesSection', () => {
     const restore = refuseInvoke(mockedInvoke, ['get_properties'])
     const { unmount } = render(<TagPropertiesSection tagId={WORK} />)
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('tagProperties.loadFailed')))
+    // Adding to a list that is not known would write over it.
+    expect(screen.queryByRole('button', { name: t('property.addProperty') })).toBeNull()
     restore()
     unmount()
 

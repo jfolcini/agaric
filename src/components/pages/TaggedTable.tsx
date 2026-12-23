@@ -31,6 +31,7 @@ import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
 
@@ -52,23 +53,30 @@ async function activeRow(id: string): Promise<BlockRow[]> {
 }
 
 /** The pages tagged in the last row: one that existed can be older than any row loaded. */
-function useMadePages(tagId: string, ids: string[]): Rows {
-  const { data } = useQuery(
+function useMadePages(tagId: string, ids: string[]) {
+  const { data, isError, refetch } = useQuery(
     {
       queryKey: [...TAGGED_ITEMS_KEY, 'made', tagId, ids],
       enabled: ids.length > 0,
       queryFn: async (): Promise<Rows> => {
-        const [rows, properties] = await Promise.all([
-          Promise.all(ids.map(activeRow)),
-          commands.getBatchProperties(ids).then(unwrap),
-        ])
-        return { rows: rows.flat(), properties }
+        try {
+          const [rows, properties] = await Promise.all([
+            Promise.all(ids.map(activeRow)),
+            commands.getBatchProperties(ids).then(unwrap),
+          ])
+          return { rows: rows.flat(), properties }
+        } catch (err) {
+          logger.error('TaggedTable', 'failed to load the pages tagged here', { tagId }, err)
+          throw err
+        }
       },
       placeholderData: keepPreviousData,
     },
     queryClient,
   )
-  return data ?? NO_ROWS
+  // With none left, `keepPreviousData` still holds the one just undone.
+  const made = (ids.length > 0 && data) || NO_ROWS
+  return { made, failed: isError, refetch }
 }
 
 export interface TaggedTableProps {
@@ -90,7 +98,7 @@ export function TaggedTable({
   const [madeIds, setMadeIds] = useState<string[]>([])
   // The ones made since the last sort, which stand last.
   const [lastIds, setLastIds] = useState<string[]>([])
-  const made = useMadePages(tagId, madeIds)
+  const { made, failed: madeFailed, refetch: readMade } = useMadePages(tagId, madeIds)
 
   const { placed, last, properties } = useMemo(() => {
     const byId = new Map(query.rows.map((row) => [row.id, row]))
@@ -112,7 +120,8 @@ export function TaggedTable({
   const rows = useMemo(() => [...sortedResults, ...last], [sortedResults, last])
 
   // A row can leave the table, or move in it, by the write of the cell being
-  // edited, so the rows stand still until its editor is gone.
+  // edited, so the rows stand still until its editor is gone. The focus goes
+  // with a row that leaves; the next Tab goes on from its place.
   const [editing, setEditing] = useState(false)
   const [held, setHeld] = useState(rows)
   if (!editing && held !== rows) setHeld(rows)
@@ -142,8 +151,15 @@ export function TaggedTable({
   }, [])
 
   if (query.isPending) return <LoadingSkeleton count={3} height="h-10" />
-  const error = query.isError && !query.isFetching && (
-    <ListErrorState error={t('taggedItems.loadFailed')} onRetry={() => void query.refetch()} />
+  const failed = query.isError && !query.isFetching
+  const error = (failed || madeFailed) && (
+    <ListErrorState
+      error={t('taggedItems.loadFailed')}
+      onRetry={() => {
+        if (failed) void query.refetch()
+        if (madeFailed) void readMade()
+      }}
+    />
   )
   if (error && query.data === undefined) return error
   return (

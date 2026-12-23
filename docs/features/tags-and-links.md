@@ -49,6 +49,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A tag on nothing says in one line how to use it.
   **New**, below the pages, makes a page with the title you type and the tag; `Enter` makes it and leaves the field empty for the next one, `Escape` empties it.
   A page that has the title already gets the tag instead, with Undo.
+  **Search everything under #tag** opens Search on `under:#tag`, which also finds blocks that inherit the tag or carry a tag nested under it.
 - **The table of a tag**: a tag with *Properties for tagged blocks*, its own or those of the tags it nests under (`book` for `book/novel`), shows a table in place of those panels.
   Its columns are the title and those properties, the tag's own first; its rows are the tagged pages, and the tagged blocks that hold a value in one of them, with the page each is on.
   The other tagged blocks stay in a list below it, *Also tagged*: a to-do that only mentions `#book` is not a book.
@@ -56,7 +57,6 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A title opens the page or the block, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, over the rows loaded so far.
   A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
-  **Search everything under #tag** opens Search on `under:#tag`, which also finds blocks that inherit the tag or carry a tag nested under it.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
   The Tags view indents a tag under its parent; a parent that is not itself a tag shows as a plain row.

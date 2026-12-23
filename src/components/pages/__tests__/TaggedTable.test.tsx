@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,10 +15,15 @@ import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import type { BlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+
+vi.mock('@/lib/logger', () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
 
 const mockedInvoke = vi.mocked(invoke)
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -138,6 +143,58 @@ describe('a tag with fields', () => {
     await user.type(await findField(), 'Old one{Enter}')
     await waitFor(() => expect(titles().at(-1)).toBe('Old one'))
     expect(titles()).toHaveLength(51)
+  })
+
+  it('takes the only page tagged here out again on Undo', async () => {
+    const user = userEvent.setup()
+    await createPage('Old one')
+    show()
+
+    await user.type(await findField(), 'Old one{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Old one']))
+    const options = vi.mocked(toast.success).mock.lastCall?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    act(() => options.action.onClick())
+    await waitFor(() => expect(titles()).toEqual([]))
+  })
+
+  it('says so when a page tagged here cannot be read, and reads it again', async () => {
+    const user = userEvent.setup()
+    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    await createPage('Old one')
+    show()
+    const field = await findField()
+    const restore = refuseInvoke(mockedInvoke, ['get_block'])
+
+    await user.type(field, 'Old one{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(titles()).toHaveLength(50)
+    expect(logger.error).toHaveBeenCalledWith(
+      'TaggedTable',
+      'failed to load the pages tagged here',
+      expect.anything(),
+      expect.anything(),
+    )
+    restore()
+    await user.click(within(alert).getByRole('button', { name: t('action.retry') }))
+    await waitFor(() => expect(titles().at(-1)).toBe('Old one'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('offers no write of its fields while they could not be read, and reads them again', async () => {
+    const user = userEvent.setup()
+    const id = await createTag('book/novel', ['project'])
+    const restore = refuseInvoke(mockedInvoke, ['get_properties'])
+    show(id, 'book/novel')
+
+    const alert = await screen.findByRole('alert')
+    expect(screen.queryByTestId('tagged-table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('property.addProperty') })).toBeNull()
+    restore()
+    await user.click(within(alert).getByRole('button', { name: t('action.retry') }))
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Project', 'Effort', 'Context', ''])
   })
 
   it('opens a page from its title, and a block on the page it is on', async () => {

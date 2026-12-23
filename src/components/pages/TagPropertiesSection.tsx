@@ -18,10 +18,10 @@ import { useTranslation } from 'react-i18next'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
+import { useTagKeys, useTagKeysWrite } from '@/components/pages/use-tag-fields'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
-import { useTagKeys, useTagKeysWrite } from '@/hooks/useTagFields'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { formatPropertyName } from '@/lib/property-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -48,7 +48,7 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
 
 function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
   const { t } = useTranslation()
-  const keys = useTagKeys(tagId) ?? []
+  const { data: keys = [] } = useTagKeys(tagId)
   const { data: definitions = [], error: defsError } = useSpacePropertyDefList()
   useEffect(() => {
     if (defsError) reportIpcError('TagPropertiesSection', 'tagProperties.loadFailed', defsError, t)

@@ -28,12 +28,13 @@ import {
   BacklinkGroupRenderer,
   type BlockChildren,
 } from '@/components/backlinks/BacklinkGroupRenderer'
-import { ListViewState } from '@/components/common/ListViewState'
+import { ListErrorState, ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { TaggedBlockChildren } from '@/components/pages/TaggedBlockChildren'
 import { TaggedTable } from '@/components/pages/TaggedTable'
+import { TAG_FIELDS_KEY, useParentTagKeys, useTagKeys } from '@/components/pages/use-tag-fields'
 import {
   TAGGED_ITEMS_KEY,
   type TaggedPart,
@@ -50,7 +51,6 @@ import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { useParentTagKeys, useTagKeys } from '@/hooks/useTagFields'
 import type { BacklinkGroup, BlockRow, QueryResultRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -91,14 +91,18 @@ export function TaggedItemsSection({
   // A value written or removed moves a block into the table or out of it.
   const { invalidationKey } = useBlockPropertyEvents()
   useInvalidateOnCounter(invalidationKey, TAGGED_ITEMS_KEY)
+  // The tag's own list of fields is a property too, which a sync can change.
+  useInvalidateOnCounter(invalidationKey, TAG_FIELDS_KEY)
 
-  const own = useTagKeys(tagId)
+  const { data: own, isLoadingError, refetch } = useTagKeys(tagId)
   const parents = useParentTagKeys(tagId, tagName)
   const keys = useMemo(() => own && parents && [...new Set([...own, ...parents])], [own, parents])
 
   return (
     <div className="space-y-6" data-testid="tagged-items">
-      {keys === undefined ? (
+      {isLoadingError ? (
+        <ListErrorState error={t('taggedItems.loadFailed')} onRetry={() => void refetch()} />
+      ) : keys === undefined ? (
         <LoadingSkeleton count={3} height="h-10" />
       ) : keys.length > 0 ? (
         <Fragment key={tagId}>
