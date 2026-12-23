@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { samePageMap, useCalendarPageDatesEpoch } from '@/hooks/useCalendarPageDates'
+import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
@@ -75,14 +76,8 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
-  // Anchor `today` once per mount so the column doesn't reshuffle if the
-  // wall clock ticks past midnight mid-session (the daily surfaces have a
-  // dedicated `useToday` for that; the stream re-anchors on remount).
-  const [today] = useState(() => {
-    const d = new Date()
-    d.setHours(0, 0, 0, 0)
-    return d
-  })
+  const todayStr = useToday()
+  const today = useMemo(() => new Date(`${todayStr}T00:00`), [todayStr])
 
   // `oldestOffset` = how many days before today the window currently
   // extends. Grows by STREAM_BATCH_DAYS per `loadOlder`, clamped so the

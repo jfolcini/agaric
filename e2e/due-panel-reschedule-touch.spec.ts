@@ -1,8 +1,8 @@
 /**
- * E2E — the Due panel's touch reschedule popover.
+ * E2E — the Due panel's reschedule sheet on a phone.
  *
  * The row's reschedule button only shows on coarse pointers, and the calendar
- * inside its popover is lazy-loaded on first open. A first tap must show the
+ * inside its sheet is lazy-loaded on first open. A first tap must show the
  * calendar and a picked day must land on the block.
  */
 
@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { activePopover, expect, test, waitForBoot } from './helpers'
+import { activeSheet, expect, test, waitForBoot } from './helpers'
 
 // SEED_IDS.BLOCK_PROJ_2 (src/lib/tauri-mock/seed.ts): "Fix login bug" on Projects, due
 // today with no scheduled date, so a reschedule writes its due date.
@@ -29,7 +29,7 @@ async function dueDate(page: Page): Promise<string | null> {
   }, FIX_LOGIN_BUG)
 }
 
-test.describe('Due panel reschedule popover (touch) @journal @mobile @editor', () => {
+test.describe('Due panel reschedule sheet (touch) @journal @mobile @editor', () => {
   test.use({
     viewport: iPhone13.viewport,
     hasTouch: iPhone13.hasTouch,
@@ -47,7 +47,7 @@ test.describe('Due panel reschedule popover (touch) @journal @mobile @editor', (
     await row.getByTestId('reschedule-btn').tap()
 
     // Any in-month day other than today (the current due date) is a real change.
-    const day = activePopover(page)
+    const day = activeSheet(page)
       .locator('[role="gridcell"]:not([data-outside]):not([data-today])')
       .first()
     await expect(day).toBeVisible()

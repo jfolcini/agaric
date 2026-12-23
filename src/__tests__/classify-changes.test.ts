@@ -966,6 +966,7 @@ describe('classify-changes.sh', () => {
     'src-tauri/scripts/appimage-xdg-open.sh',
     '.cargo/config.toml.example',
     'scripts/fix-appimage-icons.sh',
+    'scripts/in-jammy.sh',
     'scripts/prepare-external-bins.mjs',
     'package.json',
     'package-lock.json',

@@ -12,14 +12,6 @@ use agaric_engine::draft::{self, DraftWrite};
 
 use super::*;
 
-/// The refusal of a draft whose text is over `MAX_CONTENT_LENGTH`.
-fn oversized(len: usize) -> AppError {
-    AppError::validation(format!(
-        "draft content {len} exceeds maximum {}",
-        super::MAX_CONTENT_LENGTH
-    ))
-}
-
 /// Flush a draft: write its stored text back as an `edit_block` op and delete
 /// the draft row, inside a single `BEGIN IMMEDIATE` transaction.
 ///
@@ -85,7 +77,7 @@ pub async fn flush_draft_inner(
     match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
         DraftWrite::Superseded => tx.commit_without_dispatch().await?,
         // Dropping `tx` without commit keeps the row: the user can edit it down.
-        DraftWrite::Oversized(len) => return Err(oversized(len)),
+        DraftWrite::Oversized(len) => return Err(draft::oversized_draft(len)),
         DraftWrite::Written { record, .. } => {
             // `edit_block_inner`'s projection: `blocks.content` and the engine
             // change with the op, and the background task rebuilds the

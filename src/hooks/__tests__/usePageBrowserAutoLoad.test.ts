@@ -8,18 +8,20 @@ type Params = Parameters<typeof usePageBrowserAutoLoad>[0]
 
 function setup(params: Partial<Params>) {
   const loadMore = vi.fn()
-  renderHook(() =>
-    usePageBrowserAutoLoad({
-      hasMore: true,
-      isError: false,
-      loading: false,
-      loadMore,
-      lastVisibleIndex: 0,
-      virtualItemCount: 50,
-      ...params,
-    }),
+  const { rerender } = renderHook(
+    (over: Partial<Params>) =>
+      usePageBrowserAutoLoad({
+        hasMore: true,
+        isError: false,
+        loading: false,
+        loadMore,
+        lastVisibleIndex: 0,
+        virtualItemCount: 50,
+        ...over,
+      }),
+    { initialProps: params },
   )
-  return { loadMore }
+  return { loadMore, rerender }
 }
 
 const HELD_BACK: [string, Partial<Params>][] = [
@@ -36,6 +38,15 @@ describe('usePageBrowserAutoLoad', () => {
     ['the rows are not measured yet', { lastVisibleIndex: undefined }, 0],
   ])('when %s, loads %o → %i', (_when, params, calls) => {
     expect(setup(params).loadMore).toHaveBeenCalledTimes(calls)
+  })
+
+  it('goes on loading while the pages it gets leave no rows to show', () => {
+    const none = { lastVisibleIndex: undefined, virtualItemCount: 0 }
+    const { loadMore, rerender } = setup(none)
+    rerender({ ...none, loading: true })
+    expect(loadMore).toHaveBeenCalledTimes(1)
+    rerender(none)
+    expect(loadMore).toHaveBeenCalledTimes(2)
   })
 
   it.each(HELD_BACK)('does not load while %s', (_when, params) => {

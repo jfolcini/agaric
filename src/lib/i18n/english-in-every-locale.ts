@@ -9,7 +9,6 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   'block.collapseKeyshortcuts',
   // Example input for `parse-date.ts`, which reads English words only.
   'dateChip.placeholder',
-  'property.datePlaceholder',
   // Literal examples, notation, and names.
   'filters.example.priority',
   'linkEdit.urlPlaceholder',

@@ -37,6 +37,10 @@ export const pages: Record<string, string> = {
   'journal.addBlockFailed': 'Impossible d’ajouter le bloc',
   'journal.newTemplate': 'Nouveau modèle de journal',
   'journal.templatePageTitle': 'Modèle de journal',
+  'journal.templateValuesLeftOut_one':
+    '“{{value}}” du modèle n’a pas été repris\u00A0: la propriété n’accepte plus cette valeur.',
+  'journal.templateValuesLeftOut_other':
+    '{{count}} valeurs du modèle n’ont pas été reprises\u00A0: leurs propriétés ne les acceptent plus.',
   'journal.prevDay': 'Jour précédent',
   'journal.prevWeek': 'Semaine précédente',
   'journal.prevMonth': 'Mois précédent',
@@ -569,7 +573,6 @@ export const pages: Record<string, string> = {
   'journal.datePickerLabel': 'Sélecteur de date',
   'journal.viewModeLabel': 'Mode d’affichage du journal',
   'journal.viewModeMenuLabel': 'Mode d’affichage du journal\u00A0: {{mode}}',
-  'journal.typeDateLabel': 'Saisir une date',
   'journal.chooseMonth': 'Choisir le mois',
   'journal.chooseYear': 'Choisir l’année',
   'journal.goToWeek': 'Aller à la semaine {{weekNum}}',

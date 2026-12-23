@@ -1251,7 +1251,6 @@ describe('restoring a space file', () => {
       { propertyDefinitions: [], titles: {}, tags: {} },
       'not a space file',
     ],
-
     [
       'a flag that is not a boolean',
       {

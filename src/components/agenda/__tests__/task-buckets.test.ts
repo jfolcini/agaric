@@ -300,6 +300,11 @@ describe('placedInPanel', () => {
     expect(placedInPanel(row, PAST, null)).toEqual({ task: row, fields: [DUE] })
   })
 
+  it('is nothing on a coming day’s page for a task dated between today and that day', () => {
+    const dates = { day: FRIDAY, today: TODAY, weekEnd: WEEK_END }
+    expect(placedInPanel(task('T', null, '2026-11-26'), FRIDAY, dates)).toBeUndefined()
+  })
+
   it('is nothing for a line that is no task, or a task another property lists', () => {
     const line = makeBlock({ todo_state: null, due_date: PAST })
     expect(placedInPanel(line, PAST, null)).toBeUndefined()

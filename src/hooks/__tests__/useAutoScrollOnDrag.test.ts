@@ -268,6 +268,14 @@ describe('useAutoScrollOnDrag', () => {
     expect(container.scrollTop).toBe(initialScrollTop)
   })
 
+  it.each([99, 601])('does not scroll with the pointer past its edge, at %i', (clientY) => {
+    const container = makeContainer({ top: 100, bottom: 600 })
+    renderHook(() => useAutoScrollOnDrag({ current: container }, true))
+    act(() => firePointerMove(clientY))
+    act(() => flushRAF(1))
+    expect(container.scrollTop).toBe(200)
+  })
+
   // 6. No scroll when active is false
   it('does not scroll when drag is not active', () => {
     const container = makeContainer({ top: 100, bottom: 600 })

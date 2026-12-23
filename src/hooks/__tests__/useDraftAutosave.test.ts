@@ -283,19 +283,22 @@ describe('useDraftAutosave', () => {
     expect(mockedFlushDraft).toHaveBeenCalledWith('BLOCK_1')
   })
 
-  it('does not save when blockId is null', () => {
+  it('writes and deletes no draft when blockId is null', async () => {
     const { ref } = makeEditor({ markdown: 'content' })
     const { result } = renderAutosave(ref, null)
     act(() => {
       result.current.onContentChange()
+      result.current.discardDraft()
     })
 
     act(() => {
       vi.advanceTimersByTime(3000)
     })
+    await flushMicrotasks()
 
     expect(mockedSaveDraft).not.toHaveBeenCalled()
     expect(mockedFlushDraft).not.toHaveBeenCalled()
+    expect(mockedDeleteDraft).not.toHaveBeenCalled()
   })
 
   it('does not save when content is empty', () => {

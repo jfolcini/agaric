@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE materializer_retry_queue SET last_error = ? WHERE block_id = ? AND task_kind = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "72f42f6648e636052410bf0821260bb3819eccc8904887d4ba59a862bf639b6d"
+}

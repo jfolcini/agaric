@@ -11,7 +11,8 @@
  * - **journal** — `prevDayWeekMonth`, `nextDayWeekMonth`, `goToToday`.
  *   Listens at `document` (everything else listens at `window`); only
  *   fires while `currentView === 'journal'`.
- * - **global** — `focusSearch`, `createNewPage`, the palette chords, Back / Forward.
+ * - **global** — `focusSearch`, `createNewPage`, the palette chords, Back / Forward,
+ *   Focus mode.
  * Routed through `matchesShortcutBinding` so Settings rebinding
  *   works for every entry.
  * - **space** — `switchSpace1` … `switchSpace9` digit hotkeys.
@@ -19,7 +20,8 @@
  * - **mouse** — the mouse's back and forward buttons step Back / Forward.
  * - **close-overlays** — the rebindable `closeOverlays` shortcut
  *   (Escape by default). Dispatches `CLOSE_ALL_OVERLAYS_EVENT` on `window`
- *   so any non-Radix overlay can listen and close itself.
+ *   so any non-Radix overlay can listen and close itself. In Focus mode, with
+ *   nothing open, it leaves that instead.
  * - **tab** — `openInNewTab`, `closeActiveTab`, `reopenClosedTab`, `previousTab`, `nextTab`,
  *   `selectTab1` … `selectTab8`, `selectLastTab`.
  *   Off on a touch phone, where the TabBar is hidden.
@@ -36,14 +38,20 @@
  */
 
 import { addDays, addMonths, addWeeks, subDays, subMonths, subWeeks } from 'date-fns'
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
 import { getPaletteCommand } from '@/hooks/palette-commands'
+import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
-import { CLOSE_ALL_OVERLAYS_EVENT, openNewPageDialog } from '@/lib/overlay-events'
+import {
+  CLOSE_ALL_OVERLAYS_EVENT,
+  isPopupOpen,
+  openNewPageDialog,
+  TOGGLE_FOCUS_MODE_EVENT,
+} from '@/lib/overlay-events'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -386,6 +394,29 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
   return true
 }
 
+/** `toggleFocusMode` (F11) — while typing too, and in a field. */
+function tryFocusMode(e: KeyboardEvent): boolean {
+  if (!matchesShortcutBinding(e, 'toggleFocusMode')) return false
+  e.preventDefault()
+  window.dispatchEvent(new CustomEvent(TOGGLE_FOCUS_MODE_EVENT))
+  return true
+}
+
+/**
+ * Escape in Focus mode: it closes what is open, else it leaves. `true` once it is dealt with; an
+ * open popup is left to `CLOSE_ALL_OVERLAYS_EVENT`.
+ */
+function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
+  // Something nearer took the key: a block, a selection, a zoom, a menu.
+  if (e.defaultPrevented) return true
+  if (isPopupOpen()) return false
+  e.preventDefault()
+  const find = useInPageFindStore.getState()
+  if (find.open) find.close()
+  else leave()
+  return true
+}
+
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -398,6 +429,11 @@ export interface UseAppKeyboardShortcutsParams {
 }
 
 export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShortcutsParams): void {
+  const focusMode = useFocusMode()
+  // Reads Focus mode at the press: Escape may follow F11 at once.
+  const escapesFocusMode = useEffectEvent(
+    (e: KeyboardEvent) => focusMode.on && tryLeaveFocusMode(e, focusMode.leave),
+  )
   // ── Journal navigation shortcuts (Alt+Arrow, Alt+T) ────────────────
   // Uses keyboard-config matchers so users can rebind these.
   // Dispatches through JOURNAL_SHORTCUTS so the handler stays well under
@@ -422,7 +458,8 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
   }, [t])
 
   // ── Global shortcuts (findInPage, focusSearch, runLastCommand, paletteOpen,
-  //    quickSwitcher, commandPalette, Back / Forward, interface zoom, createNewPage) ──
+  //    quickSwitcher, commandPalette, Back / Forward, interface zoom, Focus mode,
+  //    createNewPage) ──
   // All go through matchesShortcutBinding so rebinding in Settings takes
   // Effect. Each shortcut's action lives in a module-level `try*`
   // helper that returns true once it consumes the event, keeping this
@@ -439,6 +476,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (tryPaletteMode(e)) return
       if (tryHistoryNav(e)) return
       if (tryInterfaceZoom(e)) return
+      if (tryFocusMode(e)) return
       tryCreateNewPage(e)
     }
     window.addEventListener('keydown', handleGlobalShortcuts)
@@ -502,6 +540,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (e.repeat) return
       if (!matchesShortcutBinding(e, 'closeOverlays')) return
       if (isTypingInField(e.target as HTMLElement | null)) return
+      if (escapesFocusMode(e)) return
       e.preventDefault()
       window.dispatchEvent(new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))
       announce(t('announce.overlaysClosed'))

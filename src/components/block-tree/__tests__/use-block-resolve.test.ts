@@ -3646,6 +3646,7 @@ describe('searchBlockRefs — icons', () => {
       items: [
         { ...row, id: 'DAY', block_type: 'page', content: '2026-11-04', parent_id: null },
         { ...row, id: 'B', block_type: 'content', content: '2026-11-04', parent_id: 'DAY' },
+        { ...row, id: 'C', block_type: 'content', content: 'Nested', parent_id: 'NOT_CACHED' },
       ],
       next_cursor: null,
       has_more: false,
@@ -3659,6 +3660,8 @@ describe('searchBlockRefs — icons', () => {
     expect(items.map(({ label, breadcrumb }) => [label, breadcrumb])).toEqual([
       ['Wed, Nov 4, 2026', undefined],
       ['2026-11-04', 'Wed, Nov 4, 2026'],
+      // A parent whose title is not known yet leaves the row its text alone.
+      ['Nested', ''],
     ])
   })
 

@@ -319,20 +319,16 @@ pub async fn reindex_restored_cohort_links(
         .map(String::as_str)
         .filter(|id| seen.insert(id))
         .collect();
-    let repaired =
-        super::task_handlers::run_reindex_block_links_batch(pool, None, &members, None).await;
-    let cleared = match repaired {
-        Ok(()) => {
-            crate::materializer::retry_queue::clear_obligations(
-                pool,
-                &crate::materializer::retry_queue::RetryKind::ReindexBlockLinks,
-                &members,
-            )
-            .await
-        }
-        Err(e) => Err(e),
+    let repaired = async {
+        super::task_handlers::run_reindex_block_links_batch(pool, None, &members, None).await?;
+        crate::materializer::retry_queue::clear_obligations(
+            pool,
+            &crate::materializer::retry_queue::RetryKind::ReindexBlockLinks,
+            &members,
+        )
+        .await
     };
-    if let Err(e) = cleared {
+    if let Err(e) = repaired.await {
         tracing::warn!(
             members = members.len(),
             error = %e,
@@ -410,7 +406,9 @@ async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec
 /// cohort join the pass, so a restored target's name comes back to
 /// them. One pass, so the tag/page reference maps are loaded once rather than
 /// per member. Infallible / log-only, like its link counterpart, and like it
-/// clears the rows a restore seeded for `cohort` once the pass has succeeded.
+/// clears the rows a restore seeded for `cohort` once the pass has succeeded. A
+/// move seeds none: it clears a row an earlier change left owed, which the pass
+/// has just repaired.
 pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) {
     let referrers = cohort_referrers(pool, cohort).await;
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -420,18 +418,16 @@ pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohor
         .chain(referrers)
         .filter(|id| seen.insert(id.clone()))
         .collect();
-    let cleared = match agaric_store::fts::reindex_fts_for_ids(pool, &ids).await {
-        Ok(()) => {
-            crate::materializer::retry_queue::clear_obligations(
-                pool,
-                &crate::materializer::retry_queue::RetryKind::UpdateFtsBlock,
-                cohort,
-            )
-            .await
-        }
-        Err(e) => Err(e),
+    let repaired = async {
+        agaric_store::fts::reindex_fts_for_ids(pool, &ids).await?;
+        crate::materializer::retry_queue::clear_obligations(
+            pool,
+            &crate::materializer::retry_queue::RetryKind::UpdateFtsBlock,
+            cohort,
+        )
+        .await
     };
-    if let Err(e) = cleared {
+    if let Err(e) = repaired.await {
         tracing::warn!(
             cohort_len = ids.len(),
             error = %e,

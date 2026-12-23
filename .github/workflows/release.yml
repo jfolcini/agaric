@@ -506,9 +506,8 @@ jobs:
       # `publish-release` need this job, so a build that does not start gets no
       # updater signature and no `latest.json`, and stays a draft.
       #
-      # Linux only for now. macOS and Windows runners do have a session, but
-      # whether the WebView initialises headlessly there needs its own spike
-      # before a release is gated on it (#4080 records this).
+      # Linux only. The weekly `desktop-boot` lane of
+      # `scheduled-deep-checks.yml` starts the Windows and macOS builds.
       - name: Smoke-boot the repacked AppImage (Xvfb)
         if: matrix.platform == 'ubuntu-24.04'
         env:

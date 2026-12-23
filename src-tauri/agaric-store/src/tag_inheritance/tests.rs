@@ -1193,8 +1193,8 @@ async fn rebuild_all_split_serialises_with_concurrent_add_tag() {
     // Race partner: simulate the materializer's `AddTag` path —
     // INSERT into block_tags + propagate inheritance, atomically in
     // one transaction. This mirrors the production `apply_op` shape
-    // for `OpType::AddTag` (handlers.rs ~line 113 opens a tx, runs
-    // the INSERT, then dispatches `apply_op_tag_inheritance`).
+    // for `OpType::AddTag` (it runs the INSERT, then dispatches
+    // `apply_op_tag_inheritance`).
     let pool_for_add = pool.clone();
     let add_tag_handle = tokio::spawn(async move {
         let mut tx = pool_for_add.begin().await.unwrap();

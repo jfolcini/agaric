@@ -192,10 +192,11 @@ function applyTheme(resolved: ResolvedTheme, look: Look) {
  * read as one of the first and drop to Plain.
  */
 export function applyStoredTheme(): void {
+  const preference = getPreferenceSnapshot()
   if (readPreference(PREFERENCES.look) === 'default') {
-    writePreference(PREFERENCES.look, getPreferenceSnapshot() === 'auto' ? 'spore' : 'plain')
+    writePreference(PREFERENCES.look, preference === 'auto' ? 'spore' : 'plain')
   }
-  const resolved = resolveTheme(getPreferenceSnapshot(), getSystemDark())
+  const resolved = resolveTheme(preference, getSystemDark())
   applyTheme(resolved, shownLook(resolved, readLook()))
 }
 

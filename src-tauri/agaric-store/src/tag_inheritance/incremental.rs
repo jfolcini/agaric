@@ -4,7 +4,7 @@
 //! [`super::apply_op_tag_inheritance`] and are also called directly from a
 //! handful of command handlers (`commands/blocks/crud.rs`,
 //! `commands/blocks/move_ops.rs`, `commands/tags.rs`) and the materializer
-//! (`materializer/handlers.rs`). They are `pub(crate)` because the documented
+//! (`agaric_engine::apply`). They are `pub(crate)` because the documented
 //! single entry point is [`super::apply_op_tag_inheritance`]; in-crate
 //! call-sites that pre-date the consolidation continue to invoke specific
 //! helpers directly.

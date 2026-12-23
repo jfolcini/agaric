@@ -297,7 +297,9 @@ export function BlockPropertyEditor({
     // without hanging a keyboard listener on the non-interactive grouping
     // element (jsx-a11y/no-noninteractive-element-interactions).
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingProp(null)
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setEditingProp(null)
     }
 
     // Defer registration by a frame so the click that opened the popup

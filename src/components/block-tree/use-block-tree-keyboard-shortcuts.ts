@@ -30,6 +30,7 @@ import {
 } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isPopupOpen } from '@/lib/overlay-events'
 import { outlineOf, withFoldedSections } from '@/lib/section-fold'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
@@ -551,10 +552,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       if (state.focusedBlockId) return
       if (cursorIsShown(pageStore, selectCursorBlockId(state))) return
       // Respect open suggestion popups / overlays
-      const popupOpen = document.querySelector(
-        '.suggestion-renderer, [role="dialog"][data-state="open"], [data-radix-popper-content-wrapper]',
-      )
-      if (popupOpen) return
+      if (isPopupOpen()) return
       e.preventDefault()
       zoomToRoot()
     }

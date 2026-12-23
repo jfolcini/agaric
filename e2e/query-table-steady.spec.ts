@@ -1,7 +1,7 @@
 /**
  * Opening a query table's cell moves nothing around it: its column keeps its
  * width, its row its height, and the field fills the cell, shows its whole value
- * and draws its focus ring inside. What does not fit a cell (a list's items, a date with a time)
+ * and draws its focus ring inside. What does not fit a cell (a list's items, a date)
  * opens over the table.
  */
 
@@ -131,12 +131,9 @@ for (const [where, viewport] of [
 test('the field fills its cell, with its focus ring inside @editor @pages', async ({ page }) => {
   const table = await openTable(page)
   const row = table.getByRole('row').filter({ hasText: 'Dune' })
-  await row.getByRole('button', { name: /^Edit Bought/i }).press('Enter')
-  const field = row.getByRole('textbox', { name: /^Bought value$/i })
+  await row.getByRole('button', { name: /^Edit Author/i }).press('Enter')
+  const field = row.getByRole('textbox', { name: /^Author value$/i })
   await expect(field).toBeFocused()
-  // What the words mean shows beside the field, not in its place.
-  await field.fill('tomorrow')
-  await expect(row.locator('p')).toBeVisible()
   const { inset, ring } = await field.evaluate((el) => {
     const cell = (el.closest('td') as HTMLElement).getBoundingClientRect()
     const box = el.getBoundingClientRect()

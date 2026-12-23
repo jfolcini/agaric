@@ -37,6 +37,10 @@ export const pages: Record<string, string> = {
   'journal.addBlockFailed': 'Não foi possível adicionar o bloco',
   'journal.newTemplate': 'Novo modelo de diário',
   'journal.templatePageTitle': 'Modelo de diário',
+  'journal.templateValuesLeftOut_one':
+    '“{{value}}” do modelo foi omitido: a propriedade não aceita mais esse valor.',
+  'journal.templateValuesLeftOut_other':
+    '{{count}} valores do modelo foram omitidos: as propriedades deles não os aceitam mais.',
   'journal.prevDay': 'Dia anterior',
   'journal.prevWeek': 'Semana anterior',
   'journal.prevMonth': 'Mês anterior',
@@ -563,7 +567,6 @@ export const pages: Record<string, string> = {
   'journal.datePickerLabel': 'Seletor de data',
   'journal.viewModeLabel': 'Modo de visualização do diário',
   'journal.viewModeMenuLabel': 'Modo de visualização do diário: {{mode}}',
-  'journal.typeDateLabel': 'Digite uma data',
   'journal.chooseMonth': 'Escolher mês',
   'journal.chooseYear': 'Escolher ano',
   'journal.goToWeek': 'Ir para a semana {{weekNum}}',

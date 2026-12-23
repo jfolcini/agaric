@@ -36,6 +36,10 @@ export const pages: Record<string, string> = {
   'journal.addBlockFailed': 'Block konnte nicht hinzugefügt werden',
   'journal.newTemplate': 'Neue Journalvorlage',
   'journal.templatePageTitle': 'Journalvorlage',
+  'journal.templateValuesLeftOut_one':
+    '“{{value}}” aus der Vorlage wurde weggelassen: Die Eigenschaft nimmt diesen Wert nicht mehr an.',
+  'journal.templateValuesLeftOut_other':
+    '{{count}} Werte aus der Vorlage wurden weggelassen: Ihre Eigenschaften nehmen sie nicht mehr an.',
   'journal.prevDay': 'Vorheriger Tag',
   'journal.prevWeek': 'Vorherige Woche',
   'journal.prevMonth': 'Vorheriger Monat',
@@ -572,7 +576,6 @@ export const pages: Record<string, string> = {
   'journal.datePickerLabel': 'Datumsauswahl',
   'journal.viewModeLabel': 'Journal-Ansichtsmodus',
   'journal.viewModeMenuLabel': 'Journal-Ansichtsmodus: {{mode}}',
-  'journal.typeDateLabel': 'Datum eingeben',
   'journal.chooseMonth': 'Monat wählen',
   'journal.chooseYear': 'Jahr wählen',
   'journal.goToWeek': 'Zu Woche {{weekNum}}',
