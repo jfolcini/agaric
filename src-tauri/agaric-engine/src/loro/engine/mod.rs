@@ -4745,8 +4745,8 @@ mod tag_convergence_tests {
             .expect("create another tag");
         a.apply_add_tag(BLOCK_A, TAG_Z).expect("A adds it");
         // B's removal is written after A's add.
-        for (n, id) in [BLOCK_B, "01HZ0000000000000000000B03"].iter().enumerate() {
-            b.apply_create_block(id, "content", "written meanwhile", None, 4 + n as i64)
+        for (id, position) in [(BLOCK_B, 4), ("01HZ0000000000000000000B03", 5)] {
+            b.apply_create_block(id, "content", "written meanwhile", None, position)
                 .expect("B writes on");
         }
         b.apply_remove_tag(BLOCK_A, TAG_Y).expect("B removes soon");

@@ -49,4 +49,4 @@ A third condition, that the holder is another tag than the one added, survived i
 
 ## Suites run
 
-`cargo nextest run --workspace` (8949 passed, 19 skipped), `just clippy`, the pre-commit hooks over the changed files. `just e2e-related` picks the whole bridge and WebdriverIO lanes for an engine file, so those are the PR's CI run. No end-to-end spec is added: the fault needs two devices, which the Rust two-device test has and the bridge does not.
+`cargo nextest run --workspace` on the branch merged with `main` (8973 passed, 19 skipped), `just clippy`, the pre-commit hooks over the changed files. `just e2e-related` picks the whole bridge and WebdriverIO lanes for an engine file, so those are the PR's CI run. No end-to-end spec is added: the fault needs two devices, which the Rust two-device test has and the bridge does not.
