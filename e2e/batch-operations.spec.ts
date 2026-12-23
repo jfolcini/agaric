@@ -516,6 +516,12 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
     await expect(bar).toContainText('2 selected')
 
     await chooseForSelection(page, 'State', 'DOING')
+    // The toast leaves the bar free for the next change.
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    const [toastBox, barBox] = [await toast.boundingBox(), await bar.boundingBox()]
+    if (toastBox === null || barBox === null) throw new Error('no layout box')
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(barBox.y)
     await chooseForSelection(page, 'Priority', 'Priority 2 (medium)')
     await expect(row(third).getByTestId('priority-badge')).toHaveText('P2')
     const stored = await Promise.all(

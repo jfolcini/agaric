@@ -242,25 +242,24 @@ export function useBlockMultiSelect({
 
   const handleBatchDelete = useCallback(async () => {
     if (deleting.current) return
+    // A folded heading takes the siblings its fold hides.
+    const ids = [
+      ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
+    ]
+    // Captured HERE, alongside `ids` and before the
+    // turn and the `removeMany` await below, not read fresh off the store after it. Same
+    // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
+    // prop above is for: a reload or navigation mid-flight can replace the
+    // store's rows before the delete answers, and the page-subset fan-out
+    // (below) classifies `ids` through this snapshot. A swapped-in store
+    // holds a different id space, so a stale lookup could only drop an id
+    // from that subset, never add a wrong one; `affected_page_ids` already
+    // reports every page the delete removed, and this snapshot only adds
+    // ids the backend SKIPPED (missing, or soft-deleted by a concurrent
+    // write), which were not live pages anyway.
+    const { blocks, blocksById } = pageStore.getState()
     deleting.current = true
-    setRunning((n) => n + 1)
-    try {
-      // A folded heading takes the siblings its fold hides.
-      const ids = [
-        ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
-      ]
-      // Captured HERE, alongside `ids` and before the
-      // `removeMany` await below, not read fresh off the store after it. Same
-      // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
-      // prop above is for: a reload or navigation mid-flight can replace the
-      // store's rows before the delete answers, and the page-subset fan-out
-      // (below) classifies `ids` through this snapshot. A swapped-in store
-      // holds a different id space, so a stale lookup could only drop an id
-      // from that subset, never add a wrong one; `affected_page_ids` already
-      // reports every page the delete removed, and this snapshot only adds
-      // ids the backend SKIPPED (missing, or soft-deleted by a concurrent
-      // write), which were not live pages anyway.
-      const { blocks, blocksById } = pageStore.getState()
+    await inTurn(async () => {
       // Only the roots go to the backend, which cascades each root's subtree:
       // a selected descendant would cost an id of the batch cap and an op the
       // toast's Undo would then fail to take back after its ancestor's.
@@ -333,11 +332,19 @@ export function useBlockMultiSelect({
       } else {
         notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }
-    } finally {
+    }).finally(() => {
       deleting.current = false
-      setRunning((n) => n - 1)
-    }
-  }, [selectedBlockIds, clearSelected, rootParentId, t, pageStore, currentSpaceId, foldedSiblings])
+    })
+  }, [
+    inTurn,
+    selectedBlockIds,
+    clearSelected,
+    rootParentId,
+    t,
+    pageStore,
+    currentSpaceId,
+    foldedSiblings,
+  ])
 
   return {
     batchDeleteConfirm,

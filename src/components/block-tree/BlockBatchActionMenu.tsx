@@ -23,8 +23,10 @@ import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
+import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { SheetTrigger } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { TagCacheRow } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
@@ -67,17 +69,33 @@ interface BarMenuProps {
 /** A button of the bar and the choices it opens. Modal: the click that closes it keeps the selection. */
 function BarMenu({ label, children }: BarMenuProps): React.ReactElement {
   const [open, setOpen] = useState(false)
+  const phoneLayout = usePhoneLayout()
+  const button = (
+    <Button variant="outline" size="xs">
+      {label}
+    </Button>
+  )
+  const rows = (
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={label}>
+      {children(() => setOpen(false))}
+    </ul>
+  )
+  if (phoneLayout)
+    return (
+      <MenuSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={label}
+        trigger={<SheetTrigger asChild>{button}</SheetTrigger>}
+      >
+        {rows}
+      </MenuSheet>
+    )
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="xs">
-          {label}
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
       <MenuPopoverContent align="start" className="w-48" aria-label={label}>
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={label}>
-          {children(() => setOpen(false))}
-        </ul>
+        {rows}
       </MenuPopoverContent>
     </Popover>
   )
@@ -116,8 +134,8 @@ function SelectionBar({
     <>
       <div
         // Above the block list, which stacks its rows at z-10, and opaque: rows
-        // scroll under it and must not show through. On a phone it stands at the foot of the
-        // screen, past the scroller's own room there.
+        // scroll under it and must not show through. On a phone it sticks to the foot of the
+        // screen, past the scroller's own room there, or under the last block of a short page.
         className={cn(
           'batch-toolbar sticky z-20 flex flex-wrap items-center rounded-lg border bg-background shadow-(--shadow-resting)',
           phoneLayout

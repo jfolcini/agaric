@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profiler } from 'react'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -327,6 +327,7 @@ import { RestingDayContext } from '@/components/editor/resting-day'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { getTodayString } from '@/lib/date-utils'
+import { t } from '@/lib/i18n'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -4869,6 +4870,40 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
     expect(overlay.className).toContain('text-destructive')
     // No "Release to delete" hint until the threshold is crossed.
     expect(screen.queryByTestId('swipe-release-hint')).not.toBeInTheDocument()
+  })
+
+  it('the revealed trash button deletes while another block is selected, and ticks nothing', () => {
+    mockUseBlockSwipeActions.mockImplementation(() => ({
+      translateX: -80,
+      isRevealed: true,
+      thresholdCrossed: false,
+      gestureIntent: 'delete' as const,
+      handlers: { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() },
+      reset: vi.fn(),
+    }))
+    const [onDelete, onSelect] = [vi.fn(), vi.fn()]
+    act(() => useBlockStore.setState({ selectedBlockIds: ['OTHER'] }))
+    try {
+      render(
+        <TestBlockActionsOverride actions={{ onDelete, onSelect }}>
+          <SortableBlock
+            blockId="BLOCK_SWIPE"
+            content="swipe test"
+            isFocused={false}
+            rovingEditor={makeRovingEditor()}
+          />
+        </TestBlockActionsOverride>,
+      )
+      fireEvent.click(
+        within(screen.getByTestId('swipe-delete-action')).getByRole('button', {
+          name: t('block.delete'),
+        }),
+      )
+      expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_SWIPE')
+      expect(onSelect).not.toHaveBeenCalled()
+    } finally {
+      act(() => useBlockStore.setState({ selectedBlockIds: [] }))
+    }
   })
 
   it("the revealed trash button deletes with the swipe's Undo toast", () => {

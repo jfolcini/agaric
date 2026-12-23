@@ -128,6 +128,7 @@ function SwipeAffordances({
               : 'bg-destructive/10 text-destructive',
           )}
           style={{ width: thresholdCrossed ? '100%' : 80 }}
+          data-swipe-delete=""
           data-testid="swipe-delete-action"
           data-threshold-crossed={thresholdCrossed ? 'true' : 'false'}
         >
@@ -799,7 +800,10 @@ function SortableBlockInner({
     if (!isTouchDevice || !onSelect || useBlockStore.getState().selectedBlockIds.length === 0)
       return
     // The block menu's clicks arrive here through the React tree.
-    if (!e.currentTarget.contains(e.target as Node)) return
+    const target = e.target as Element
+    if (!e.currentTarget.contains(target)) return
+    // A swipe opened it, and it still deletes the row.
+    if (target.closest('[data-swipe-delete]') !== null) return
     e.preventDefault()
     e.stopPropagation()
     onSelect(blockId, 'toggle')

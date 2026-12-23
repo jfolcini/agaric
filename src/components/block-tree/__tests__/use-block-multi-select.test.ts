@@ -1207,6 +1207,30 @@ describe('useBlockMultiSelect one batch at a time', () => {
     expect(result.current.batchInProgress).toBe(false)
   })
 
+  // The block menu's bulk Delete is not off while a change is being written, as the bar's is.
+  it('deletes after the change before it has answered', async () => {
+    const first = deferred<CommandReturns['set_todo_state_batch']>()
+    stubMultiSelectInvoke({ set_todo_state_batch: () => first.promise })
+    const sentCommands = () => mockedInvoke.mock.calls.map(([cmd]) => cmd)
+
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+    let both: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      both = Promise.all([
+        result.current.handleBatchSetTodo('TODO'),
+        result.current.handleBatchDelete(),
+      ])
+    })
+    expect(sentCommands()).not.toContain('delete_blocks_by_ids')
+
+    await act(async () => {
+      first.resolve({ updated: 1, op_refs: [BATCH_REF] })
+      await both
+    })
+    expect(sentCommands()).toContain('delete_blocks_by_ids')
+  })
+
   it('rejects a concurrent handleBatchDelete call while another is in flight', async () => {
     const first = deferred<CommandReturns['delete_blocks_by_ids']>()
     stubMultiSelectInvoke({ delete_blocks_by_ids: () => first.promise })

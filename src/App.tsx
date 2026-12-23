@@ -89,6 +89,7 @@ import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
+import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -182,7 +183,9 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
   const phoneLayout = usePhoneLayout()
   const toolbarPinned = usePinnedToolbarShown()
   const bottomSheetOpen = useBottomSheetOpen()
-  const toTop = phoneLayout && bottomSheetOpen
+  // The bar for selected blocks stands where a toast would, and is needed again after each change.
+  const blocksSelected = useBlockStore((s) => s.selectedBlockIds.length > 0)
+  const toTop = phoneLayout && (bottomSheetOpen || blocksSelected)
   const mobile = toTop
     ? { top: 'calc(0.5rem + var(--safe-area-top))', left: '1rem', right: '1rem' }
     : {

@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -99,6 +99,19 @@ describe('BlockBatchActionMenu', () => {
     vi.mocked(usePhoneLayout).mockReturnValue(true)
     renderToolbar({ selectedBlockIds: ['A'] })
     expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-0')
+  })
+
+  it('opens State as a bottom sheet on a phone, which a pick closes', async () => {
+    vi.mocked(usePhoneLayout).mockReturnValue(true)
+    const { props } = renderToolbar()
+    await userEvent.click(screen.getByRole('button', { name: t('blockContext.state') }))
+    const sheet = await screen.findByRole('dialog', { name: t('blockContext.state') })
+    expect(sheet).toHaveAttribute('data-slot', 'sheet-content')
+    expect(await axe(sheet)).toHaveNoViolations()
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'DOING' }))
+    expect(props.onBatchSetTodo).toHaveBeenCalledExactlyOnceWith('DOING')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   // One block selected in each of two journal days is a selection of two.
