@@ -1,5 +1,5 @@
 /**
- * AppearanceTab — theme cards and note text size, the note typeface, then
+ * AppearanceTab — theme cards and note text size, the accent and note typeface, then
  * interface zoom, animation speed, tooltip delay, and the custom CSS stylesheet
  * with its switch.
  *
@@ -12,6 +12,7 @@ import type React from 'react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AccentPicker } from '@/components/settings/AccentPicker'
 import { NoteFontCards } from '@/components/settings/NoteFontCards'
 import { ThemeCards } from '@/components/settings/ThemeCards'
 import { Button } from '@/components/ui/button'
@@ -115,7 +116,8 @@ export function AppearanceTab(): React.ReactElement {
         <CardHeader>
           <CardTitle>{t('settings.makeItYours')}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
+          <AccentPicker />
           <NoteFontCards />
         </CardContent>
       </Card>

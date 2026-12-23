@@ -61,7 +61,9 @@ test.describe('palette rows and modes @search @pages', () => {
     await waitForBoot(page)
   })
 
-  test('a view’s name that no page has opens the view, above Create page', async ({ page }) => {
+  test('a command’s name that no page has runs the command, above Create page', async ({
+    page,
+  }) => {
     await openPalette(page, 'trash')
     const createPage = page.getByTestId('palette-create-page')
     await expect(createPage).toBeVisible()

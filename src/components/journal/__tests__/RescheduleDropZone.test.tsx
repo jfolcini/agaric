@@ -11,7 +11,7 @@
  *  7. Has no a11y violations
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -144,11 +144,17 @@ describe('RescheduleDropZone', () => {
     fireEvent.dragOver(zone, { dataTransfer: makeDataTransfer('block-1') })
     expect(zone.className).toContain('ring-2')
 
-    // Drag leave to clear (relatedTarget outside the container)
-    fireEvent.dragLeave(zone, {
-      dataTransfer: makeDataTransfer('block-1'),
-      relatedTarget: document.body,
-    })
+    // happy-dom's drag event drops a `relatedTarget` given in its init.
+    const leaveFor = (relatedTarget: Element) => {
+      const leave = createEvent.dragLeave(zone, { dataTransfer: makeDataTransfer('block-1') })
+      Object.defineProperty(leave, 'relatedTarget', { value: relatedTarget })
+      fireEvent(zone, leave)
+    }
+    // Moving onto a child is not leaving.
+    leaveFor(screen.getByText('Content'))
+    expect(zone.className).toContain('ring-2')
+
+    leaveFor(document.body)
     expect(zone.className).not.toContain('ring-2')
   })
 
@@ -162,7 +168,10 @@ describe('RescheduleDropZone', () => {
 
     const zone = screen.getByTestId('reschedule-drop-zone-2025-01-15')
 
-    fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-abc') })
+    fireEvent.dragOver(zone, { dataTransfer: makeDataTransfer('block-abc') })
+    // `fireEvent` returns false for an event whose default was prevented.
+    expect(fireEvent.drop(zone, { dataTransfer: makeDataTransfer('block-abc') })).toBe(false)
+    expect(zone.className).not.toContain('ring-2')
 
     await waitFor(() => {
       expect(mockSetDueDate).toHaveBeenCalledWith('block-abc', '2025-01-15')

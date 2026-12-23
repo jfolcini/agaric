@@ -8,6 +8,7 @@ import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { DEBOUNCE_MS, recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -162,6 +163,7 @@ describe('useOpenTasks', () => {
 
   it('says that a read failed, until the next one', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(notify, 'error')
     let fails = true
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
@@ -174,6 +176,9 @@ describe('useOpenTasks', () => {
     })
     await waitFor(() => expect(result.current.failed).toBe(true))
     expect(result.current).toMatchObject({ tasks: [], loading: false })
+    expect(error).toHaveBeenCalledExactlyOnceWith('Failed to load agenda', {
+      id: 'due-panel-load-failed',
+    })
     rerender({ on: false })
     expect(result.current.failed).toBe(false)
 
@@ -182,5 +187,6 @@ describe('useOpenTasks', () => {
     await waitFor(() => expect(result.current.tasks).toHaveLength(1))
     expect(result.current.failed).toBe(false)
     warn.mockRestore()
+    error.mockRestore()
   })
 })

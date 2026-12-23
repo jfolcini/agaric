@@ -27,6 +27,7 @@
 import { type Content, type Editor, Extension, InputRule, type Range } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { PluginKey } from '@tiptap/pm/state'
+import { Calendar } from 'lucide-react'
 
 import {
   createPickerPlugin,
@@ -36,10 +37,12 @@ import {
 import { storableLinkLabel } from '@/editor/markdown-common'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { displayPageTitle } from '@/lib/date-utils'
 import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { type LinkReading, linkBodyReadings, nameKey } from '@/lib/name-tokens'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
+import { typedDay } from '@/lib/typed-day'
 
 export const blockLinkPickerPluginKey = new PluginKey('blockLinkPicker')
 
@@ -87,6 +90,34 @@ export function matchBlockLinkItem(items: PickerItem[], text: string): PickerIte
       ),
     )
   )
+}
+
+/**
+ * The rows for `query`, with the journal day it names (`tomorrow`, `fri`) ahead
+ * of all but a page of that very name. A day without a page yet is a create
+ * item whose `title` is the page to make.
+ */
+export async function itemsWithTypedDay(
+  items: BlockLinkPickerOptions['items'],
+  query: string,
+): Promise<PickerItem[]> {
+  const day = typedDay(query)
+  if (day === null) return items(query)
+  const [found, ofDay] = await Promise.all([items(query), items(day)])
+  const dayItem = ofDay.find((item) => item.title === day) ?? {
+    id: '__create_day__',
+    label: displayPageTitle(day),
+    title: day,
+    icon: Calendar,
+    isCreate: true,
+  }
+  const others = found.filter((item) => item.id !== dayItem.id)
+  const named = matchBlockLinkItem(others, query)
+  return [
+    ...(named === undefined ? [] : [named]),
+    dayItem,
+    ...others.filter((item) => item !== named),
+  ]
 }
 
 /** What a typed `[[…]]` body means (#5160 D9, D10). */
@@ -400,7 +431,8 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
         editor: this.editor,
         // The popup searches the base name: a `|label` or `#anchor` typed after
         // it is not part of any title.
-        items: (query) => extensionOptions.items(parseTypedLink(query)?.base ?? query),
+        items: (query) =>
+          itemsWithTypedDay(extensionOptions.items, parseTypedLink(query)?.base ?? query),
         command: ({ editor, range, props }) => {
           const item = props as PickerItem
           const body = typedBodyAt(editor, range)
@@ -411,7 +443,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
           const anchor = body === null ? undefined : pickedLinkAnchor(item, body)
           const { findAnchor } = extensionOptions
           if (item.isCreate && extensionOptions.onCreate) {
-            const label = typed?.base ?? item.label
+            const label = item.title ?? typed?.base ?? item.label
             resolveRangeToPickerToken({
               editor,
               range: replaced,

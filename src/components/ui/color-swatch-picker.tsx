@@ -1,6 +1,7 @@
 /**
  * ColorSwatchPicker — a row of colour swatches, a "no colour" swatch, and a
- * custom colour behind a disclosure.
+ * custom colour behind a disclosure. `namedChoices` go before the swatches, in
+ * words, for what no single colour shows; one of them can stand for "no colour".
  *
  * The swatches are a Radix ToggleGroup, `type="single"`: a `radiogroup` of
  * `radio`s with roving focus. An arrow key moves focus only; Enter, Space or
@@ -69,18 +70,22 @@ interface CustomColorProps {
   hexError: string
 }
 
+/** The custom colour's props, all or none. */
+type CustomColorChoice = CustomColorProps | { [K in keyof CustomColorProps]?: undefined }
+
 interface ClearProps {
   /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
   onClear: () => void
   clearLabel: string
 }
 
-/** A part's props, all or none. */
-type AllOrNone<T> = T | { [K in keyof T]?: undefined }
+/** The "no colour" swatch's props, all or none. */
+type ClearChoice = ClearProps | { [K in keyof ClearProps]?: undefined }
 
-export type ColorSwatchPickerProps = AllOrNone<CustomColorProps> &
-  AllOrNone<ClearProps> & {
+export type ColorSwatchPickerProps = CustomColorChoice &
+  ClearChoice & {
     swatches: readonly ColorSwatch[]
+    namedChoices?: readonly { value: string; label: string }[]
     /**
      * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
      * matches no swatch and is not unset, such as several cards' different colours.
@@ -99,6 +104,7 @@ export type ColorSwatchPickerProps = AllOrNone<CustomColorProps> &
 function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
   const {
     swatches,
+    namedChoices = [],
     value,
     onValueChange,
     onPickAgain,
@@ -110,7 +116,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
   } = props
   return (
     <div data-slot="color-swatch-picker" className={cn('flex flex-col gap-2', className)}>
-      <div className="flex items-center gap-1 coarse:gap-2">
+      <div className="flex flex-wrap items-center gap-1 coarse:gap-2">
         <ToggleGroupPrimitive.Root
           type="single"
           aria-label={ariaLabel}
@@ -121,38 +127,53 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
             if (next === '') onPickAgain?.()
             else onValueChange(next)
           }}
-          className="flex items-center gap-1 coarse:gap-2"
+          className="flex flex-wrap items-center gap-1 coarse:gap-x-2 coarse:gap-y-4"
         >
-          {swatches.map((swatch) => {
-            const item = (
-              <ToggleGroupPrimitive.Item
-                key={swatch.value}
-                value={swatch.value}
-                aria-label={swatch.label}
-                className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
-              >
-                <span
-                  aria-hidden
-                  className="flex size-full items-center justify-center rounded-full ring-1 ring-foreground/10 ring-inset"
-                  style={{ backgroundColor: swatch.color }}
-                >
-                  {swatch.value === value && (
-                    <Check
-                      strokeWidth={3}
-                      className="size-3 text-white drop-shadow-(--shadow-accent-stroke)"
-                    />
+          {namedChoices.map((choice) => (
+            <ToggleGroupPrimitive.Item
+              key={choice.value}
+              value={choice.value}
+              className="inline-flex h-7 items-center rounded-full border px-3 text-xs transition-colors touch-hit-area focus-ring-visible hover:bg-accent aria-checked:border-foreground aria-checked:font-medium aria-checked:ring-1 aria-checked:ring-foreground"
+            >
+              {choice.label}
+            </ToggleGroupPrimitive.Item>
+          ))}
+          {/* Together on one line when the named choices fill the first. */}
+          <div className="flex items-center gap-1 coarse:gap-2">
+            {swatches.map((swatch) => {
+              const item = (
+                <ToggleGroupPrimitive.Item
+                  key={swatch.value}
+                  value={swatch.value}
+                  aria-label={swatch.label}
+                  className={cn(
+                    SWATCH_CLASSES,
+                    'hover:border-border aria-checked:border-foreground',
                   )}
-                </span>
-              </ToggleGroupPrimitive.Item>
-            )
-            if (!tooltips) return item
-            return (
-              <Tooltip key={swatch.value}>
-                <TooltipTrigger asChild>{item}</TooltipTrigger>
-                <TooltipContent>{swatch.label}</TooltipContent>
-              </Tooltip>
-            )
-          })}
+                >
+                  <span
+                    aria-hidden
+                    className="flex size-full items-center justify-center rounded-full ring-1 ring-foreground/10 ring-inset"
+                    style={{ backgroundColor: swatch.color }}
+                  >
+                    {swatch.value === value && (
+                      <Check
+                        strokeWidth={3}
+                        className="size-3 text-white drop-shadow-(--shadow-accent-stroke)"
+                      />
+                    )}
+                  </span>
+                </ToggleGroupPrimitive.Item>
+              )
+              if (!tooltips) return item
+              return (
+                <Tooltip key={swatch.value}>
+                  <TooltipTrigger asChild>{item}</TooltipTrigger>
+                  <TooltipContent>{swatch.label}</TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
         </ToggleGroupPrimitive.Root>
         {onClear !== undefined && (
           <>

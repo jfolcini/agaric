@@ -85,8 +85,10 @@
 //   4. `throw new Error`                  — common inside async
 //                                           `mockImplementation` blocks
 //                                           (e.g. BugReportDialog.test)
+//   5. `refuseInvoke(`                    — the shared helper that rejects
+//                                           named commands
 //
-// `throw new Error` is the most permissive of the four; in practice
+// `throw new Error` is the most permissive of the five; in practice
 // every test file that uses it does so inside an async mock to
 // simulate IPC failure. The cost of a false-positive (a test that
 // throws for unrelated reasons but lacks a real rejection mock) is
@@ -255,7 +257,7 @@ function callsIpc(src) {
 }
 
 /**
- * True if the test file contains any of the four allowed
+ * True if the test file contains any of the five allowed
  * rejection-coverage patterns. See the header for rationale on
  * the `throw new Error` permissive case.
  */
@@ -264,6 +266,7 @@ function hasRejectionCoverage(testSrc) {
   if (/mockRejectedValue\(/.test(testSrc)) return true
   if (testSrc.includes('Promise.reject')) return true
   if (/throw new Error/.test(testSrc)) return true
+  if (testSrc.includes('refuseInvoke(')) return true
   return false
 }
 

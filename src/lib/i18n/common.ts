@@ -1192,6 +1192,7 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'values out of date',
   'integrity.problem.engineRows': 'rows only one side holds',
   'integrity.problem.engineValues': 'values that differ from the sync engine',
+  'integrity.problem.engineCopies': 'blocks the sync engine holds more than once',
 
   // Translators: example values (monospace) under an integrity problem; {{value}} = the expected /
   // found value; {{found}} / {{expected}} = an id as stored / in standard form; {{keys}} = example
@@ -1312,7 +1313,7 @@ export const common: Record<string, string> = {
   // Translators: desktop header button that opens the command palette (Ctrl+K): its short visible
   // label and screen-reader label.
   // Desktop header button that opens the Ctrl+K palette; the shortcut shows in its tooltip.
-  'headerSearch.label': 'Search',
+  'headerSearch.label': 'Go to…',
 
   // Translators: phone search sheet (a panel sliding up from the bottom) with two tabs: the open
   // page or all pages. Screen-reader label of the header icon that opens it, hidden title and
