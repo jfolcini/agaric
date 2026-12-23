@@ -147,6 +147,9 @@ function notifyNothingLeft(pageId: string): void {
 
 type Direction = 'undo' | 'redo'
 
+/** Counts the presses, so one that finishes after a later one leaves the message to it. */
+let presses = 0
+
 /** What the message's button would take: the newest step to redo after an undo, and the reverse. */
 function buttonTarget(pageId: string, direction: Direction): unknown {
   if (direction === 'redo') return latestUndoEntry(pageId)
@@ -184,6 +187,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   // point before the first `await` and the space the user decided to undo IN.
   // See `@/stores/page-rename`.
   const spaceId = useSpaceStore.getState().currentSpaceId
+  const press = ++presses
   const before = blocksOf(pageId)
   const step = await useUndoStore.getState()[direction](pageId)
   if (step === NOTHING_LEFT) notifyNothingLeft(pageId)
@@ -196,7 +200,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   )
   if (elsewhere.length > 0) await refreshTitles(elsewhere, spaceId)
   const stands = () => buttonTarget(pageId, direction) === target
-  if (target === undefined || !stands()) return true
+  if (target === undefined || press !== presses || !stands()) return true
 
   // The step may have taken the block off the page, or emptied it.
   const textIn = (blocks: typeof before) =>

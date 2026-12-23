@@ -6,6 +6,8 @@
 
 **Trap.** An empty page makes its first block after it opens and gives it the focus. A spec that fills the title or switches the tab before that writes into the block, or leaves a focus behind on a page that is gone, and the page's Ctrl+Z then does nothing. That race is older than this change; the spec opens pages that have a note.
 
+**Also fixed.** The related specs showed two things from #7599. *Nothing left to undo from this visit* could be replaced at once by the message of the press before it, when that one reloaded the page slower; a press now leaves the message to a later one. And the spec for it clicked *Open history* while the old message was still sliding out beside the new one; it now takes the one that stays.
+
 **Tests.** `e2e/rename-nested.spec.ts` runs on the real commands. Shown red there: the undo without the titles read again, and the batch in the other order. Stryker over the changed lines leaves log texts, the listener's removal from a dialog that never unmounts, and the half-`Tag/` renames the backend refuses.
 
 Ran: `just check-fe`, the new spec eight times over on the bridge, and the tour's overlays for the pictures.
