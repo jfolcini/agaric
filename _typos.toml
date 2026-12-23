@@ -122,3 +122,5 @@ intoto = "intoto"
 # column layout the guard parses, and once in a self-test fixture that has to
 # stay byte-identical to real `readelf -lW` output to be worth anything.
 Siz = "Siz"
+# `Vor 9 Tagen` — the German date chip ("9 days ago") in `DateChip.test.tsx`.
+Vor = "Vor"

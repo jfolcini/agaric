@@ -8,6 +8,8 @@ import {
   eachDayOfInterval,
   endOfWeek,
   format,
+  isValid,
+  parseISO,
   startOfWeek,
 } from 'date-fns'
 
@@ -72,6 +74,13 @@ export function formatDateDisplay(d: Date): string {
     month: 'short',
     day: 'numeric',
   }).format(d)
+}
+
+/** A day in full, its weekday first: "Wednesday, November 25, 2026". */
+export function formatFullDate(date: Date): string {
+  return dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    date,
+  )
 }
 
 /** Some languages write weekdays, months and "today" in lower case; a title or a label opens with a capital. */
@@ -161,37 +170,15 @@ export function formatWeekRange(d: Date): string {
 }
 
 /**
- * Locale-aware short month name ("Jan" in `en`, "ene" in `es`), for compact
- * date display.
- *
- * No hardcoded English month table, as in `agenda-sort.ts`'s
- * `formatGroupDate`: resolve through the app's date locale. `monthIndex1` is 1-12 (the caller checks the range); a fractional one falls back to 1
- * ("Jan") rather than indexing out of bounds.
- */
-function monthShortLabel(monthIndex1: number): string {
-  const safeIndex = Number.isInteger(monthIndex1) ? monthIndex1 : 1
-  return format(new Date(2000, safeIndex - 1, 1), 'MMM', { locale: getDateLocale() })
-}
-
-/**
- * Format a YYYY-MM-DD date string compactly.
- * Same year → "Apr 15", different year → "Apr 15, 2025".
+ * A YYYY-MM-DD date in short, as the app's language writes it: "Apr 15",
+ * "15. Apr."; with its year when that is not this one. Any other text is
+ * returned as it is.
  */
 export function formatCompactDate(dateStr: string): string {
-  const parts = dateStr.split('-')
-  if (parts.length !== 3) return dateStr
-  // The defaults only narrow `noUncheckedIndexedAccess`: three parts always exist.
-  const [y = Number.NaN, m = Number.NaN, d = Number.NaN] = parts.map(Number)
-  if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return dateStr
-  if (m < 1 || m > 12 || d < 1 || d > 31) return dateStr
-  // The fallback-to-1 branch inside `monthShortLabel` is live: a fractional
-  // month such as "2026-1.5-05" passes the range check above yet is not an
-  // integer month index.
-  const month = monthShortLabel(m)
-  const day = d
-  const now = new Date()
-  if (y === now.getFullYear()) return `${month} ${day}`
-  return `${month} ${day}, ${y}`
+  const date = parseISO(dateStr)
+  if (!isValid(date) || formatDate(date) !== dateStr) return dateStr
+  const year = date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
+  return dateFormatter({ month: 'short', day: 'numeric', ...year }).format(date)
 }
 
 /**

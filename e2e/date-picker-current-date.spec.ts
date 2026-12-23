@@ -48,7 +48,7 @@ for (const { kind, label, title } of [
 
     await openPage(page, 'Quick Notes')
     await row(page, blockId)
-      .getByRole('button', { name: `${label} May 20`, exact: true })
+      .getByRole('button', { name: new RegExp(`${label} .*May 20`) })
       .click()
 
     const picker = activeDialog(page)

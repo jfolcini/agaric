@@ -113,7 +113,7 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
       const scale = textPx / MEDIUM.text
       const checkbox = await width(row.getByTestId('task-checkbox-doing'))
       expect(checkbox, 'checkbox').toBeCloseTo(MEDIUM.checkbox * scale, 1)
-      const chipIcon = await width(row.getByRole('button', { name: /^Due / }).locator('svg'))
+      const chipIcon = await width(row.getByRole('button', { name: /\bDue / }).locator('svg'))
       expect(chipIcon, 'due-date chip icon').toBeCloseTo(MEDIUM.chipIcon * scale, 1)
 
       const sidebarIcon = page
@@ -213,7 +213,7 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
       expect(await fontSize(priority), 'priority badge').toBe(chipText)
       expect(await height(priority), 'priority badge height').toBeCloseTo(chipHeight, 1)
       expect(
-        await fontSize(blockRow(page, task).getByRole('button', { name: /^Due / })),
+        await fontSize(blockRow(page, task).getByRole('button', { name: /\bDue / })),
         'due chip',
       ).toBe(chipText)
       expect(await fontSize(blockRow(page, task).locator('.repeat-indicator')), 'repeat chip').toBe(

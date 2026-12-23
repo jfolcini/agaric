@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Spinner } from '@/components/ui/spinner'
 import type { SpaceMoveConfirmation } from '@/hooks/useSpaceMove'
 import { unwrap } from '@/lib/app-error'
@@ -176,9 +177,7 @@ function LossValues({
       {isPending ? (
         <Spinner label />
       ) : isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('spaceMove.valuesFailed')}
-        </p>
+        <FieldError>{t('spaceMove.valuesFailed')}</FieldError>
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
           {rows.map((row) => (

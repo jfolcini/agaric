@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import {
   Select,
   SelectContent,
@@ -152,11 +153,7 @@ export function MergePropertyDefinition({
           ))}
         </SelectContent>
       </Select>
-      {askedAgain && (
-        <p role="alert" className="text-destructive">
-          {t('propertiesView.mergeCountsChanged')}
-        </p>
-      )}
+      {askedAgain && <FieldError>{t('propertiesView.mergeCountsChanged')}</FieldError>}
       {into !== null && counts !== null && (
         <div className="space-y-1" data-testid="property-merge-counts">
           <p>{t('propertiesView.mergeMoves', { count: counts.moved, into })}</p>

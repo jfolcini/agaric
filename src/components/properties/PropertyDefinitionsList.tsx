@@ -25,6 +25,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { FieldError } from '@/components/ui/field-error'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -220,6 +221,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
     }
   }, [deleteTarget, handleDelete])
 
+  const duplicate = definitions.some((d) => d.key === newKey.trim())
   // Hidden from the list only: the duplicate-key check still sees it.
   const visibleDefs = definitions.filter((d) => d.key !== SPACE_MARKER_KEY)
   // Unicode-aware fold.
@@ -281,11 +283,8 @@ export function PropertyDefinitionsList(): React.ReactElement {
           // the name to nothing.
           className="sm:min-w-48 sm:flex-1"
           aria-label={t('propertiesView.createKey')}
-          aria-describedby={
-            newKey.trim() && definitions.some((d) => d.key === newKey.trim())
-              ? 'duplicate-key-warning'
-              : undefined
-          }
+          aria-invalid={duplicate}
+          aria-describedby={duplicate ? 'duplicate-key-warning' : undefined}
         />
         <Select value={newType} onValueChange={setNewType}>
           <SelectTrigger className="sm:w-36" aria-label={t('propertiesView.createType')}>
@@ -327,17 +326,15 @@ export function PropertyDefinitionsList(): React.ReactElement {
           disabled={
             !newKey.trim() ||
             isCreating ||
-            definitions.some((d) => d.key === newKey.trim()) ||
+            duplicate ||
             (newType === 'select' && newOptionsJson === null)
           }
         >
           <Plus /> {t('propertiesView.create')}
         </Button>
       </form>
-      {newKey.trim() && definitions.some((d) => d.key === newKey.trim()) && (
-        <p id="duplicate-key-warning" className="text-xs text-destructive">
-          {t('propertiesView.duplicateKey')}
-        </p>
+      {duplicate && (
+        <FieldError id="duplicate-key-warning">{t('propertiesView.duplicateKey')}</FieldError>
       )}
 
       <ListViewState

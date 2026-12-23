@@ -14,6 +14,7 @@ import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
@@ -218,15 +219,11 @@ export function KeyboardTab(): React.ReactElement {
                                 </IconButton>
                               </div>
                               {inlineError && (
-                                <p
-                                  className="text-xs text-destructive mt-1"
-                                  role="alert"
-                                  id={`kbd-validation-error-${shortcut.id}`}
-                                >
+                                <FieldError id={`kbd-validation-error-${shortcut.id}`}>
                                   {validationError === 'unknownKey'
                                     ? t('keyboard.settings.validationUnknownKey')
                                     : t('keyboard.settings.validationModifierOnly')}
-                                </p>
+                                </FieldError>
                               )}
                               <p className="text-xs text-muted-foreground mt-1">
                                 {t('keyboard.settings.formatHint')}
@@ -295,9 +292,9 @@ export function KeyboardTab(): React.ReactElement {
 
           {/* Empty binding validation message */}
           {editingId && !editValue.trim() && (
-            <p id="kbd-empty-binding-error" className="text-xs text-destructive">
+            <FieldError id="kbd-empty-binding-error">
               {t('keyboard.settings.emptyBinding')}
-            </p>
+            </FieldError>
           )}
 
           <div className="pt-2">

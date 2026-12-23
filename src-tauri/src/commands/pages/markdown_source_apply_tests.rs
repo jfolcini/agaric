@@ -907,6 +907,55 @@ fn a_done_tasks_check_line_leaves_its_done_date_to_the_task_state() {
     });
 }
 
+/// A date no next occurrence can be counted from refuses the save, naming the
+/// line of the task that holds it.
+#[test]
+fn a_ticked_repeat_that_cannot_be_shifted_names_its_line() {
+    Runtime::new().unwrap().block_on(async {
+        let fx = fixture().await;
+        let task = |content: &str, due_date: &str| BlockSpec {
+            level: 0,
+            content: content.to_string(),
+            todo_state: Some("TODO".to_string()),
+            priority: None,
+            scheduled_date: None,
+            due_date: Some(due_date.to_string()),
+            list_style: None,
+            properties: BTreeMap::from([("repeat".to_string(), ("++1d".to_string(), false))]),
+        };
+        let forest = [task("near", "2026-10-05"), task("far", "1950-01-01")];
+        let ids = create_forest(&fx, &forest).await;
+        write_metadata(&fx.pool, &ids, &forest).await;
+        let buffer = get_page_buffer_inner(&fx.pool, &fx.page).await.unwrap();
+        let edited = buffer.text.replace("- [ ] ", "- [x] ");
+        let line = 1 + edited
+            .lines()
+            .position(|line| line.contains("far"))
+            .unwrap();
+
+        let refused = apply_page_source_inner(
+            &fx.pool,
+            DEV,
+            &fx.materializer,
+            &fx.page,
+            edited,
+            buffer.source,
+            SourceSaveFlags {
+                merge: false,
+                line_ids: buffer.line_ids,
+            },
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+
+        assert!(
+            refused.contains(&format!("line {line}: recurrence ++ cap exceeded")),
+            "{refused}"
+        );
+    });
+}
+
 /// A repeating task ticked in the buffer makes its next occurrence as a click
 /// does; one with neither date makes none, and the save's report says why.
 #[test]
@@ -923,7 +972,12 @@ fn a_ticked_repeat_with_no_date_makes_no_occurrence_and_warns() {
             list_style: None,
             properties: BTreeMap::from([("repeat".to_string(), ("daily".to_string(), false))]),
         };
-        let forest = [task("dated", Some("2026-10-05")), task("undated", None)];
+        // Two dated ones, or a warning for the dated task alone would pass.
+        let forest = [
+            task("dated", Some("2026-10-05")),
+            task("dated too", Some("2026-10-05")),
+            task("undated", None),
+        ];
         let ids = create_forest(&fx, &forest).await;
         write_metadata(&fx.pool, &ids, &forest).await;
         let buffer = get_page_buffer_inner(&fx.pool, &fx.page).await.unwrap();
@@ -936,12 +990,12 @@ fn a_ticked_repeat_with_no_date_makes_no_occurrence_and_warns() {
             ["a repeating task has no due or scheduled date, so no next occurrence was made"]
         );
         let open: Vec<String> = sqlx::query_scalar(
-            "SELECT content FROM blocks WHERE todo_state = 'TODO' AND deleted_at IS NULL",
+            "SELECT content FROM blocks WHERE todo_state = 'TODO' AND deleted_at IS NULL ORDER BY content",
         )
         .fetch_all(&fx.pool)
         .await
         .unwrap();
-        assert_eq!(open, ["dated"]);
+        assert_eq!(open, ["dated", "dated too"]);
     });
 }
 

@@ -107,7 +107,7 @@ export async function listMenus({ page, layout, shot }: Scene): Promise<void> {
     () =>
       page
         .getByTestId('agenda-results-item')
-        .getByRole('button', { name: /^Due / })
+        .getByRole('button', { name: /\bDue / })
         .first()
         .click(),
     popover,

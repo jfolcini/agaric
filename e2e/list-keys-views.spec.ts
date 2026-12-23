@@ -54,7 +54,7 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     await expectCursorAt(page, rows, count - 2)
     await page.keyboard.press('ArrowDown')
     await expectCursorAt(page, rows, count - 1)
-    await expect(rows.nth(count - 1)).toContainText('→ Projects')
+    await expect(rows.nth(count - 1)).toContainText('Projects')
 
     await page.keyboard.press('Enter')
     await expect(pageTitle(page)).toHaveText('Projects')
