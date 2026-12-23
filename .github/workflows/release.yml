@@ -1687,7 +1687,8 @@ jobs:
   # the Android files, then writes the `latest.json` the in-app updater reads.
   # It runs no build, installs no npm or cargo package and restores no cache:
   # its tools are prebuilt, and it signs a file only after the file's
-  # attestation shows that this workflow built it for this tag. Keep it so.
+  # attestation shows that this workflow built it for this tag and commit.
+  # Keep it so.
   # ---------------------------------------------------------------------------
   sign:
     needs: [verify-version, validate, build-and-release, android-build-and-release]
@@ -1737,7 +1738,8 @@ jobs:
           for file in "$RUNNER_TEMP"/desktop/* "$RUNNER_TEMP"/unsigned/*; do
             gh attestation verify "$file" --repo "$REPO" \
               --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG" \
-              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG (gh's error is above). Nothing was signed."; exit 1; }
+              --source-digest "$GITHUB_SHA" \
+              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG at $GITHUB_SHA (gh's error is above). Nothing was signed."; exit 1; }
           done
 
       - name: Sign Android APK and App Bundle
@@ -2225,9 +2227,10 @@ jobs:
       REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
-      - name: Verify the build provenance of every asset on the draft
+      - name: Verify the build provenance of every attested asset on the draft
         # Here and not in an earlier job: the assets can wait on the draft for
-        # days before the approval.
+        # days before the approval, and a moved tag lets a newer run replace
+        # them. So the commit has to match too, not only the tag.
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/assets"
@@ -2241,7 +2244,8 @@ jobs:
             esac
             gh attestation verify "$file" --repo "$REPO" \
               --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG" \
-              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG (gh's error is above). The release stays a draft."; exit 1; }
+              --source-digest "$GITHUB_SHA" \
+              || { echo "::error::Could not verify $(basename "$file") as built by release.yml for $TAG at $GITHUB_SHA (gh's error is above). The release stays a draft."; exit 1; }
             verified=$((verified + 1))
           done
           [ "$verified" -gt 0 ] || { echo "::error::The draft holds no attested file, so nothing was verified."; exit 1; }

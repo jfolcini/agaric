@@ -375,9 +375,9 @@ Publishing offers the build to every install at once, and an app that cannot sta
 
    Take the files for a device or two you have at hand: the `.AppImage` or `.deb`, the `-setup.exe`, the `.dmg`, the `.apk`.
 2. **Install over the version you use**, as an update would, and start it. Your notes are there; type into a block, quit, start again, and the text is still there; two devices on the draft sync.
-3. **Approve**: run page › *Review deployments* › `release-publish`, or `gh api` as in the header of `scripts/release.sh`. The job verifies the build provenance of every file on the draft again and publishes it.
+3. **Approve**: run page › *Review deployments* › `release-publish`, or `gh api` as in the header of `scripts/release.sh`. The job verifies the build provenance of every attested file on the draft and publishes it.
 
-**Reject** it, or let 30 days pass (GitHub then fails the job), and nothing is published: fix `main` and [move the tag](#if-the-tags-ci-fails-after-the-bump-landed). A device that tried the draft stays on it until the next release, because an older version may not open a vault a newer one has migrated.
+**Reject** it, or let 30 days pass (GitHub then fails the job), and nothing is published: fix `main` and [move the tag](#if-the-tags-ci-fails-after-the-bump-landed). A device that tried the draft stays on it, because an older version may not open a vault a newer one has migrated. If you publish the fix under the same version, install it there by hand: the device sees no newer version.
 
 ### After the release is published
 
