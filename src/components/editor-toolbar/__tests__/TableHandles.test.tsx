@@ -137,6 +137,28 @@ describe('TableHandles', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('a menu the caret left stays closed when the caret comes back', async () => {
+    const user = userEvent.setup()
+    const ed = setup()
+    render(<TableHandles editor={ed} />)
+    caretIn(ed, 'a')
+    await user.click(screen.getByRole('button', { name: 'Row actions' }))
+    caretIn(ed, 'b')
+    caretIn(ed, 'a')
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Row actions' }))
+    expect(screen.getByRole('menu', { name: 'Row actions' })).toBeInTheDocument()
+    caretIn(ed, '1')
+    caretIn(ed, 'a')
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Row actions' }))
+    act(() => ed.view.dom.blur())
+    caretIn(ed, 'a')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
   it("a press on the column handle opens the column's operations", async () => {
     const user = userEvent.setup()
     const ed = setup()

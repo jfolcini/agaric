@@ -292,6 +292,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Um einen Tab zu verschieben, drücke die Leertaste, um ihn aufzunehmen, verschiebe ihn mit den Pfeiltasten nach links und rechts und drücke erneut die Leertaste, um ihn abzulegen. Drücke Escape zum Abbrechen.',
   'quickCapture.fabLabel': 'Schnellerfassung',
+  'launcherShortcut.newNote': 'Neue Notiz',
   'gestures.coachmark.title': 'Touch-Gesten',
   'gestures.coachmark.description':
     'Agaric hat einige versteckte Touch-Gesten. Hier sind die wichtigsten.',

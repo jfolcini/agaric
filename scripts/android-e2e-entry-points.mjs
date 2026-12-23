@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+// Android on-device check of the ways into the app besides its icon (#7613):
+// the three shortcuts behind a long press on the icon, and *Agaric* in another
+// app's text selection menu.
+//
+// The launcher and the selection menu are other apps' UI, so this starts what
+// they start: the intents `dumpsys shortcut` lists, and `ACTION_PROCESS_TEXT`.
+// It fails unless each one opens the right thing with the app closed, behind
+// another app and in front, a running app keeps its process and the text being
+// typed, and an activity Android rebuilds does not repeat the entry it was
+// started with.
+//
+// The strings it drives on are read from the English catalogs; see
+// `android-e2e-persist.mjs`.
+//
+// Run by `.github/workflows/android-launch-smoke.yml` after the launch smoke,
+// which installs the APK. Needs one booted, unlocked device or emulator on adb.
+//
+// Usage: node scripts/android-e2e-entry-points.mjs
+
+import {
+  ACTIVITY,
+  adb,
+  appOnTop,
+  fail,
+  KEYCODE_BACK,
+  KEYCODE_HOME,
+  PKG,
+  pidOf,
+  sleep,
+  tap,
+  waitFor,
+} from './android-device.mjs'
+import { english } from './android-ui-labels.mjs'
+
+const ADD_BLOCK = english('action.addBlock')
+/** Quick capture's submit button: the floating button carries the sheet's title. */
+const CAPTURE = english('quickCapture.saveButton')
+const ALL_PAGES = english('searchSheet.segmentAllPages')
+const MENU = english('sidebar.openMenu')
+const PAGES = english('sidebar.pages')
+/** The shortcuts in the order the launcher lists them. */
+const SHORTCUTS = [
+  { label: english('launcherShortcut.newNote'), opens: 'capture' },
+  { label: english('journal.today'), opens: 'today' },
+  { label: english('sidebar.search'), opens: 'search' },
+]
+/** `Intent.FLAG_ACTIVITY_CLEAR_TASK`: it would destroy the running app and the text in it. */
+const FLAG_ACTIVITY_CLEAR_TASK = 0x8000
+const KEYBOARD_TIMEOUT_MS = 10_000
+/** Long enough after Home for the activity to stop, so `am kill` takes the process. */
+const BACKGROUND_MS = 3000
+
+const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
+
+/** What each entry must put on screen. */
+const OPENED = {
+  capture: labelled(CAPTURE),
+  today: labelled(ADD_BLOCK),
+  search: (nodes) => nodes.find((n) => n.label === ALL_PAGES && n.checked),
+}
+
+/** The app's launcher shortcuts from `dumpsys shortcut`, by rank. */
+function publishedShortcuts() {
+  const dump = adb(['shell', 'dumpsys', 'shortcut'])
+  const shortcuts = dump
+    .split('ShortcutInfo {')
+    .slice(1)
+    .filter((entry) => entry.includes(`packageName=${PKG}\n`) || entry.includes(`${PKG}/`))
+    .map((entry) => ({
+      label: /shortLabel=(.*?), resId=/.exec(entry)?.[1],
+      rank: Number(/rank=(\d+)/.exec(entry)?.[1]),
+      action: /act=(\S+)/.exec(entry)?.[1],
+      flags: Number(/flg=(0x[0-9a-f]+)/.exec(entry)?.[1] ?? 0),
+    }))
+    .toSorted((a, b) => a.rank - b.rank)
+  return { dump, shortcuts }
+}
+
+function start(...args) {
+  const out = adb(['shell', 'am', 'start', '-W', ...args])
+  if (/^Error/m.test(out)) fail(`am start ${args.join(' ')} failed`, out)
+}
+
+const startAction = (action) => start('-n', ACTIVITY, '-a', action)
+const openFromIcon = () =>
+  start(
+    '-n',
+    ACTIVITY,
+    '-a',
+    'android.intent.action.MAIN',
+    '-c',
+    'android.intent.category.LAUNCHER',
+  )
+
+async function stop() {
+  adb(['shell', 'am', 'force-stop', PKG])
+  for (let t = 0; t < 10 && pidOf(); t++) await sleep(1000)
+  if (pidOf()) fail(`${PKG} was still running 10s after am force-stop`)
+}
+
+async function goHome() {
+  adb(['shell', 'input', 'keyevent', KEYCODE_HOME])
+  for (let t = 0; t < 10 && appOnTop(); t++) await sleep(500)
+  if (appOnTop()) fail('the app was still on screen after Home')
+}
+
+async function expectKeyboard(when) {
+  const deadline = Date.now() + KEYBOARD_TIMEOUT_MS
+  let dump = ''
+  while (Date.now() < deadline) {
+    dump = adb(['shell', 'dumpsys', 'input_method'])
+    if (/mInputShown=true/.test(dump)) return
+    await sleep(500)
+  }
+  const shown = dump.split('\n').filter((line) => /InputShown|mServedView|mCurFocused/.test(line))
+  fail(`Quick capture opened without the keyboard ${when}`, shown.join('\n'))
+}
+
+/** Close the sheet an entry opened and leave the journal for the Pages view. */
+async function leaveForPages() {
+  for (let n = 0; n < 5; n++) {
+    const menu = await waitFor(
+      'neither the menu button nor a sheet showed',
+      (nodes) => labelled(MENU)(nodes) ?? OPENED.capture(nodes) ?? OPENED.search(nodes),
+    )
+    if (menu.label === MENU) {
+      tap(menu)
+      tap(await waitFor(`the menu never showed '${PAGES}'`, labelled(PAGES)))
+      await waitFor(`'${PAGES}' did not leave the journal`, (nodes) =>
+        labelled(ADD_BLOCK)(nodes) ? undefined : labelled(MENU)(nodes),
+      )
+      return
+    }
+    adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+    await sleep(500)
+  }
+  fail('Back did not close the open sheet')
+}
+
+async function main() {
+  adb(['wait-for-device'])
+  // The emulator types through a hardware keyboard, which hides the on-screen one.
+  adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'])
+  await stop()
+  openFromIcon()
+  await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+
+  const { dump, shortcuts } = publishedShortcuts()
+  const labels = shortcuts.map((s) => s.label)
+  if (labels.join('|') !== SHORTCUTS.map((s) => s.label).join('|')) {
+    const at = dump.indexOf(`Package: ${PKG}`)
+    fail(
+      `the icon lists [${labels.join(', ')}], not [${SHORTCUTS.map((s) => s.label).join(', ')}]`,
+      at < 0 ? `dumpsys shortcut has no entry for ${PKG}` : dump.slice(at, at + 4000),
+    )
+  }
+  const clearing = shortcuts.find((s) => s.flags & FLAG_ACTIVITY_CLEAR_TASK)
+  if (clearing) fail(`'${clearing.label}' starts with CLEAR_TASK, which restarts a running app`)
+  console.log(`OK: the icon lists ${labels.join(', ')}`)
+
+  for (const [i, { label, opens }] of SHORTCUTS.entries()) {
+    const action = shortcuts[i]?.action
+    await leaveForPages()
+    await stop()
+    startAction(action)
+    await waitFor(`'${label}' with the app closed did not open ${opens}`, OPENED[opens])
+    if (opens === 'capture') await expectKeyboard('with the app closed')
+
+    for (const where of ['behind another app', 'in front']) {
+      await leaveForPages()
+      const pid = pidOf()
+      if (where !== 'in front') await goHome()
+      startAction(action)
+      await waitFor(`'${label}' with the app ${where} did not open ${opens}`, OPENED[opens])
+      if (opens === 'capture') await expectKeyboard(`with the app ${where}`)
+      const after = pidOf()
+      if (after !== pid) fail(`'${label}' ${where} restarted the app: pid ${pid} became ${after}`)
+    }
+    console.log(`OK: '${label}' opens ${opens} with the app closed, behind another and in front`)
+  }
+
+  // The activity Android rebuilds is handed the intent that first started it.
+  const captureAction = shortcuts[0]?.action
+  await stop()
+  startAction(captureAction)
+  await waitFor('Quick capture did not open', OPENED.capture)
+  adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+  await goHome()
+  await sleep(BACKGROUND_MS)
+  adb(['shell', 'am', 'kill', PKG])
+  for (let t = 0; t < 10 && pidOf(); t++) await sleep(1000)
+  if (pidOf()) fail('am kill left the process running, so the rebuilt activity was not checked')
+  openFromIcon()
+  // Anything but the sheet: the last view is not pinned here.
+  await waitFor('the rebuilt activity showed no app', labelled(MENU))
+  await sleep(BACKGROUND_MS)
+  await waitFor('the rebuilt activity opened Quick capture again', labelled(MENU))
+  console.log('OK: an activity Android rebuilt does not repeat its shortcut')
+
+  const typed = `agaricentry${Date.now()}`
+  const selected = `agaricselected${Date.now()}`
+  startAction(shortcuts[1]?.action)
+  tap(await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
+  adb(['shell', 'input', 'text', typed])
+  await waitFor(`the typed '${typed}' never appeared`, (nodes) =>
+    nodes.find((n) => n.label.includes(typed)),
+  )
+  const pid = pidOf()
+  await goHome()
+  const PROCESS_TEXT = 'android.intent.action.PROCESS_TEXT'
+  const EXTRA = 'android.intent.extra.PROCESS_TEXT'
+  // By package, not by activity: the intent filter is part of what is checked.
+  start('-a', PROCESS_TEXT, '-t', 'text/plain', '-p', PKG, '--es', EXTRA, selected)
+  await waitFor(`Quick capture did not open holding '${selected}'`, (nodes) =>
+    OPENED.capture(nodes) ? nodes.find((n) => n.label.includes(selected)) : undefined,
+  )
+  if (pidOf() !== pid) fail(`selected text restarted the app: pid ${pid} became ${pidOf()}`)
+  // The first Back can be spent on the keyboard.
+  await waitFor(`'${typed}' was gone from the page under the sheet`, (nodes) => {
+    const block = nodes.find((n) => n.label.includes(typed))
+    if (!block) adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+    return block
+  })
+  console.log('OK: selected text opens Quick capture over the page, with its text kept')
+}
+
+await main()

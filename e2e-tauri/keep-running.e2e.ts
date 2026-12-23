@@ -181,6 +181,10 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
   it('hides on close and says so, and a second launch brings it back in the same process with the line being typed', async () => {
     const pid = theApp()
     const win = xdotool('getactivewindow')
+    // The first key xdotool presses makes openbox let go of its shortcuts and
+    // take them again, and an Alt+F4 in between goes to the page. The move below
+    // is answered once it has them back.
+    xdotool('key', 'shift')
     // Away from where openbox puts a new window.
     xdotool('windowmove', '--sync', win, '140', '90')
     const place = xdotool('getwindowgeometry', win)

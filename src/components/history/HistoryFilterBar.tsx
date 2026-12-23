@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { InfoPopover } from '@/components/ui/info-popover'
+import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
   SelectContent,
@@ -97,7 +98,9 @@ export function HistoryFilterBar({
         ariaLabel={t('history.opTypeLegendLabel')}
         content={
           <>
-            <h4 className="text-sm font-semibold mb-2">{t('history.opTypeLegendTitle')}</h4>
+            <SectionHeading level={4} size="sub" className="mb-2">
+              {t('history.opTypeLegendTitle')}
+            </SectionHeading>
             <dl className="text-xs space-y-1.5">
               {OP_TYPES.map((opType) => (
                 <div key={opType.value} className="flex gap-2">

@@ -95,9 +95,7 @@ async function writeTodoStates(
   const madeTasks = new Set(
     state === null ? [] : ids.filter((id) => (blocksById.get(id)?.todo_state ?? null) === null),
   )
-  // Optimistic FE update — flip the badge instantly while the
-  // batch round-trips. On failure the toast below says so;
-  // the next page load will re-read the truthful state from the backend.
+  // Optimistic: flip the badge at once, while the batch round-trips.
   const release = pageStore.getState().holdLoads()
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) => (idSet.has(b.id) ? { ...b, todo_state: state } : b)),
@@ -121,11 +119,12 @@ async function writeTodoStates(
   } finally {
     release()
   }
-  // Cancelling a repeating task trashes the occurrence made from it, which may be on this page.
-  if (state === 'CANCELLED') await pageStore.getState().load()
   // An id the backend silently skipped (missing / already-deleted) counts as
   // a fail too, so the user sees an honest summary.
   const failCount = ids.length - successCount
+  // Put back the badge of a block the batch did not write. Cancelling a repeating task
+  // trashes the occurrence made from it, which may be on this page.
+  if (failCount > 0 || state === 'CANCELLED') await pageStore.getState().load()
   // A block's write appends more than one op (its timestamps, its list style).
   const recordUndo = () => {
     if (!rootParentId) return
