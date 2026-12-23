@@ -208,6 +208,8 @@ frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	1	1	[handle
 # use-block-link-resolve: text that names nothing stands in for a title that is not there.
 frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	75	1	const named = titleRefIds(currentCache.get(keyFor(spaceId, id))?.title ?? '')
 frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	71	1	.flatMap((id) => titleRefIds(cache.get(keyFor(spaceId, id))?.title ?? ''))
+# helpers: with the block gone by then, the failure has been told and there is no text to put back.
+frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	OptionalChaining	17	1	const inStore = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	22	1	if (!agendaCursor || agendaSignal?.aborted) return
 frontend	src/components/journal/AgendaView.tsx	OptionalChaining	5	1	if (agendaSignal?.aborted) return
@@ -280,6 +282,18 @@ frontend	src/hooks/useVirtualizedGroupedRows.ts	ArrayDeclaration	1	1	[listRef],
 frontend	src/hooks/useSyncTrigger.ts	UpdateOperator	1	1	syncGenerationRef.current++
 # useDuePanelData: the first read clears it as the panel mounts, and an unread panel shows the same for either.
 frontend	src/hooks/useDuePanelData.ts	BooleanLiteral	46	1	const [readFailed, setReadFailed] = useState(false)
+# useAutoScrollOnDrag: any axis but x scrolls down.
+frontend	src/hooks/useAutoScrollOnDrag.ts	StringLiteral	19	1	axis: 'x' | 'y' = 'y',
+# useAutoScrollOnDrag: adding 0 scrolls nowhere.
+frontend	src/hooks/useAutoScrollOnDrag.ts	ConditionalExpression	5	1	if (speed !== 0) container.scrollLeft += speed
+frontend	src/hooks/useAutoScrollOnDrag.ts	ConditionalExpression	5	1	if (speed !== 0) container.scrollTop += speed
+# useAutoScrollOnDrag: each caller passes one container and one axis for good.
+frontend	src/hooks/useAutoScrollOnDrag.ts	ArrayDeclaration	1	1	[axis, containerRef],
+# useRescheduleDragSource: the one sensor of a view of days is the pointer's.
+frontend	src/hooks/useRescheduleDragSource.ts	OptionalChaining	49	1	if (e.currentTarget.contains(e.target as Node)) listeners['onPointerDown']?.(e)
+# useAutoScrollOnDrag: at the zone's own edge the speed is 0.
+frontend	src/hooks/useAutoScrollOnDrag.ts	EqualityOperator	5	1	if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
+frontend	src/hooks/useAutoScrollOnDrag.ts	EqualityOperator	5	1	if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) {
 # SpaceMoveConfirmDialog: the name only labels the query; the ask's number after it already makes the key one of a kind
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
@@ -328,6 +342,13 @@ frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (le
 frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (let i = 0; i < 12; i++) {
 # mermaid-theme: the remainder is always inside the list, so the fallback is for the indexed type.
 frontend	src/components/rendering/mermaid-theme.ts	StringLiteral	49	1	const tint = mix(c[SERIES[i % SERIES.length] ?? 'blue'], share, c.background)
+# useCardEditor: a canvas is a page's, so its store has a root.
+frontend	src/components/canvas/useCardEditor.ts	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+# meta-chip: class names.
+frontend	src/components/ui/meta-chip.ts	StringLiteral	29	1	export const NEUTRAL_CHIP = 'bg-chip text-chip-foreground'
+frontend	src/components/ui/meta-chip.ts	StringLiteral	1	1	'inline-flex h-(--block-chip-height) shrink-0 items-center justify-center gap-1 rounded-sm px-1.5 text-block-chip leading-none font-medium tabular-nums select-none',
+frontend	src/components/ui/meta-chip.ts	ObjectLiteral	1	1	{
+frontend	src/components/ui/meta-chip.ts	ObjectLiteral	11	1	variants: {
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
