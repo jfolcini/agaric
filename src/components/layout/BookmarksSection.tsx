@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { reorderAccessibility, useReorderSensors } from '@/components/layout/reorder-dnd'
 import {
   SidebarGroup,
@@ -102,7 +103,7 @@ function SortableBookmark({ pageId, title, onOpen, onRemove }: SortableBookmarkP
           {...listeners}
           onClick={() => onOpen(pageId, title)}
         >
-          <Bookmark />
+          <PageIcon pageId={pageId} fallback={<Bookmark />} />
           <TruncatedText text={fullTitle}>{label}</TruncatedText>
         </SidebarMenuButton>
       </NewTabTarget>

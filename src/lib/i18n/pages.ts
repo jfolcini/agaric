@@ -187,8 +187,7 @@ export const pages: Record<string, string> = {
   'pageHeader.edit': 'Edit',
   'pageHeader.removeAlias': 'Remove alias {{alias}}',
 
-  // Translators: PageHeader kebab menu item (adds an emoji to the page title), also the aria-label
-  // of the emoji button in the tag picker.
+  // Translators: aria-label of the emoji button in the page's tag picker.
   'pageHeader.insertEmoji': 'Insert emoji',
 
   // Translators: PageHeader tag row: aria-label of the "+" button that opens the tag picker, and of
@@ -228,6 +227,16 @@ export const pages: Record<string, string> = {
   'pageHeader.menuAddAlias': 'Add alias',
   'pageHeader.menuAddTag': 'Add tag',
   'pageHeader.menuProperties': 'Properties…',
+
+  // Translators: a page's icon, one emoji before its name: the PageHeader kebab menu's items, the
+  // screen-reader name of the icon before the title (a button that opens the emoji picker), the
+  // picker's heading, and the toast when storing it fails.
+  'pageHeader.setIcon': 'Set icon…',
+  'pageHeader.menuChangeIcon': 'Change icon…',
+  'pageHeader.changeIcon': 'Change icon',
+  'pageHeader.removeIcon': 'Remove icon',
+  'pageHeader.pageIcon': 'Page icon',
+  'pageHeader.iconFailed': 'Could not save the icon',
 
   // Translators: PageHeader kebab menu: screen-reader names of its groups of items: adding things
   // to the page, ways to view it, its template status, and editing it. "Export" is the item that

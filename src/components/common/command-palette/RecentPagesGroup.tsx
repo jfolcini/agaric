@@ -14,6 +14,7 @@ import { Bookmark, Clock } from 'lucide-react'
 import type React from 'react'
 import type { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { displayPageTitle } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
@@ -49,16 +50,25 @@ export function RecentPagesGroup({
             {/* Bookmarked entries swap the
                 history glyph for a filled `Bookmark`, signalling
                 their sticky-at-top state without a separate
-                group heading. */}
-            {isBookmarked ? (
-              <Bookmark
-                className="h-3.5 w-3.5 shrink-0 text-foreground"
-                fill="currentColor"
-                aria-hidden="true"
-              />
-            ) : (
-              <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            )}
+                group heading. The page's icon takes the glyph's place. */}
+            <PageIcon
+              pageId={page.id}
+              className="w-3.5"
+              fallback={
+                isBookmarked ? (
+                  <Bookmark
+                    className="h-3.5 w-3.5 shrink-0 text-foreground"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Clock
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )
+              }
+            />
             <span className="flex-1 truncate">{title}</span>
             {/* Inline bookmark-toggle button. Stops
                 propagation so the row's onSelect does not

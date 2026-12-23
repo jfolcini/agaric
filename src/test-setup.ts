@@ -168,6 +168,10 @@ afterEach(() => {
   queryClient.clear()
 })
 
+// No page has an icon unless a suite gives it one: every row that names a page reads the space's
+// icons, and a suite about such rows is not about them. A suite that is sets these defaults to {}.
+queryClient.setQueryDefaults(['pageIcons'], { initialData: new Map() })
+
 // Defensive cleanup for `window.visualViewport`. jsdom does not provide this
 // API (it stays `undefined`), but several positioning tests redefine it as a
 // plain `{ height, width }` object — without an `addEventListener` method —

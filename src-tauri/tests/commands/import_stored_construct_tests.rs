@@ -876,3 +876,16 @@ async fn import_stores_a_joplin_note_with_its_to_do_note_link_and_resources() {
     assert_eq!(result.warnings, Vec::<String>::new());
     mat.shutdown();
 }
+
+/// Logseq names a page's icon in a line above its first bullet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_stores_a_logseq_page_icon() {
+    let (pool, dir, mat) = fixture().await;
+    let md = "icon:: \u{1f333}\n\n- body\n";
+    let result = import(&pool, &mat, dir.path(), "Grove.md", md, LOGSEQ, None).await;
+    assert_eq!(
+        properties(&pool, &result.page_id).await,
+        [("icon".to_owned(), "\u{1f333}".to_owned())]
+    );
+    assert_eq!(result.warnings, Vec::<String>::new());
+}

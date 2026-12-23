@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { DuplicateTitleCue } from '@/components/common/DuplicateTitleCue'
 import { HighlightMatch } from '@/components/common/HighlightMatch'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { Button } from '@/components/ui/button'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -62,7 +63,10 @@ export function PageTreeItem({
             className="-my-1 flex flex-1 items-center self-stretch gap-3 border-none bg-transparent px-0 py-1 text-left text-sm cursor-pointer rounded-sm focus-ring-visible coarse:min-h-(--touch-target)"
             onClick={() => onNavigate(leafId, node.fullPath)}
           >
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <PageIcon
+              pageId={leafId}
+              fallback={<FileText className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            />
             <TruncatedText text={node.name} data-page-title={node.fullPath}>
               <HighlightMatch text={node.name} filterText={filterText} />
             </TruncatedText>
@@ -151,10 +155,11 @@ export function PageTreeItem({
         <NewTabTarget pageId={hybridId} title={node.fullPath}>
           <button
             type="button"
-            className="min-w-0 flex-1 text-left px-1 py-1 text-sm hover:bg-accent/50 active:bg-accent/70 rounded-sm focus-ring-visible coarse:min-h-(--touch-target)"
+            className="flex min-w-0 flex-1 items-center gap-2 text-left px-1 py-1 text-sm hover:bg-accent/50 active:bg-accent/70 rounded-sm focus-ring-visible coarse:min-h-(--touch-target)"
             onClick={() => onNavigate(hybridId, node.fullPath)}
           >
-            <TruncatedText text={node.name} className="block" data-page-title={node.fullPath}>
+            <PageIcon pageId={hybridId} />
+            <TruncatedText text={node.name} data-page-title={node.fullPath}>
               <HighlightMatch text={node.name} filterText={filterText} />
             </TruncatedText>
           </button>

@@ -33,6 +33,7 @@ import { clearListStyle, contentShowsListMarker } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
+import { invalidatePageIcons } from '@/lib/page-icons'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildIndexById, type FlatBlock, getDragDescendants } from '@/lib/tree-utils'
 import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
@@ -1297,6 +1298,8 @@ export function createReducers({
       )
       notifyUndoNewAction(rootParentId, resp.op_refs)
       announceCreatedNames(resp.names_created, spaceId)
+      // The front matter holds the page's icon.
+      invalidatePageIcons()
       await get().load()
       return resp
     },

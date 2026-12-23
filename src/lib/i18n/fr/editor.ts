@@ -354,7 +354,7 @@ export const editor: Record<string, string> = {
   'imageAlign.right': 'Aligner à droite',
   'imageAlign.saveFailed': 'Impossible d’enregistrer l’alignement de l’image',
   'emojiPicker.title': 'Insérer un emoji',
-  'emojiPicker.dialogDescription': 'Recherchez et choisissez un emoji à insérer.',
+  'emojiPicker.dialogDescription': 'Recherchez et choisissez un emoji.',
   'emojiPicker.search': 'Rechercher un emoji',
   'emojiPicker.grid': 'Emojis',
   'emojiPicker.recents': 'Récents',

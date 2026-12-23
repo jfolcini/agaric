@@ -11,6 +11,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import {
   Command,
   CommandEmpty,
@@ -81,6 +82,7 @@ export function TabSwitcherList({
                 </>
               ) : null}
             </span>
+            <PageIcon pageId={tab.pageStack.at(-1)?.pageId ?? ''} />
             <span className="flex min-w-0 flex-1 flex-col">
               <TruncatedText>{title}</TruncatedText>
               {parentPath !== undefined && (

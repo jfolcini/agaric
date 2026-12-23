@@ -3,10 +3,8 @@
  *
  * Renders the picker in a centred `Dialog` on pointer/desktop and a bottom
  * `Sheet` on mobile (coarse pointer / narrow viewport), mirroring how
- * `BlockPropertyDrawer` adapts. Surface integrations (block editor toolbar,
- * page-title button, tag-rename button) open this and forward `onSelect` to
- * insert at their caret — that wiring is the remaining sub-issue
- * and intentionally lives in each surface, not here.
+ * `BlockPropertyDrawer` adapts. What a pick does (insert at the caret, set the
+ * page's icon) lives in each surface, not here.
  *
  * Closing on select is the default (most callers insert one emoji and dismiss)
  * but can be disabled via `closeOnSelect={false}` for a "keep picking" flow.
@@ -42,26 +40,22 @@ export interface EmojiPickerDialogProps {
   onOpenChange: (open: boolean) => void
   /** Called with the chosen native emoji `char` (skin tone already applied). */
   onSelect: (char: string) => void
+  /** What the picked emoji is for; without one, it is inserted. */
+  heading?: string
   /** Dismiss the dialog/sheet after a selection (default true). */
   closeOnSelect?: boolean
-  /** Runs once the picker is gone; the focus it takes is kept from the opener. */
-  onClosed?: () => void
 }
 
 export function EmojiPickerDialog({
   open,
   onOpenChange,
   onSelect,
+  heading,
   closeOnSelect = true,
-  onClosed,
 }: EmojiPickerDialogProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
   const returnFocus = useReturnFocus(open)
-  const handleCloseAutoFocus = () => {
-    onClosed?.()
-    returnFocus()
-  }
 
   const handleSelect = useCallback(
     (char: string) => {
@@ -74,9 +68,9 @@ export function EmojiPickerDialog({
   if (phoneLayout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" data-editor-portal="" onCloseAutoFocus={handleCloseAutoFocus}>
+        <SheetContent side="bottom" data-editor-portal="" onCloseAutoFocus={returnFocus}>
           <SheetHeader>
-            <SheetTitle>{t('emojiPicker.title')}</SheetTitle>
+            <SheetTitle>{heading ?? t('emojiPicker.title')}</SheetTitle>
             <SheetDescription className="sr-only">
               {t('emojiPicker.dialogDescription')}
             </SheetDescription>
@@ -94,10 +88,10 @@ export function EmojiPickerDialog({
       <DialogContent
         className="sm:max-w-sm coarse:sm:max-w-md"
         data-editor-portal=""
-        onCloseAutoFocus={handleCloseAutoFocus}
+        onCloseAutoFocus={returnFocus}
       >
         <DialogHeader>
-          <DialogTitle>{t('emojiPicker.title')}</DialogTitle>
+          <DialogTitle>{heading ?? t('emojiPicker.title')}</DialogTitle>
           <DialogDescription className="sr-only">
             {t('emojiPicker.dialogDescription')}
           </DialogDescription>

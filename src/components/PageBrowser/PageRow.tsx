@@ -4,7 +4,8 @@
  * Pages-view leaf row for one page: the title, with the first property-flag
  * badge (if any) beside it, then a metadata column — inbound link count
  * (`Link2`), child-block count (`List`), relative modified time — then the
- * select, bookmark and delete controls. The title starts at the row's padding.
+ * select, bookmark and delete controls. The title, or the page's icon before it,
+ * starts at the row's padding.
  * Each metadata value keeps a fixed slot, so the column holds still
  * from row to row, and names itself in a tooltip and to screen readers. The
  * counts' icons are SVG in `currentColor`, not text glyphs a system may draw as
@@ -23,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { DuplicateTitleCue } from '@/components/common/DuplicateTitleCue'
 import { HighlightMatch } from '@/components/common/HighlightMatch'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -402,6 +404,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
             onBlur={prefetchIntent.cancel}
           >
             <span className="flex items-center gap-2 min-w-0">
+              <PageIcon pageId={pageId} />
               <TruncatedText
                 text={title}
                 className="page-browser-item-title"

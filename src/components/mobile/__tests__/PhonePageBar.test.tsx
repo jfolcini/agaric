@@ -44,7 +44,7 @@ const name = () => screen.queryByTestId('phone-page-name')
 const title = document.createElement('div')
 const renderBar = (text = 'Projects') =>
   render(
-    <PhonePageBar name={text} titleElement={title}>
+    <PhonePageBar pageId="P1" name={text} titleElement={title}>
       <button type="button">More</button>
     </PhonePageBar>,
   )

@@ -615,7 +615,7 @@ export const editor: Record<string, string> = {
   // loadFailed shows with a retry button.
   // Emoji picker dialog (browse grid)
   'emojiPicker.title': 'Insert emoji',
-  'emojiPicker.dialogDescription': 'Search and pick an emoji to insert.',
+  'emojiPicker.dialogDescription': 'Search and pick an emoji.',
   // Translators: placeholder and aria-label of the search field.
   'emojiPicker.search': 'Search emoji',
   'emojiPicker.grid': 'Emoji',
