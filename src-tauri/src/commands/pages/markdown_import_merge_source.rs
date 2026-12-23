@@ -110,11 +110,14 @@ pub(super) fn merge_source(
             }
             body
         }
-        // Two rules around text open the file: the first is a block, written
-        // as the buffer's writer writes it, or the save reads front matter.
+        // A `---` line and a later one around text open the file. The first
+        // is a block, marked as the buffer's writer marks it, or the save
+        // reads front matter; a rule ends its block, text after `---` does not.
         None => match text.split_once('\n') {
-            Some((rule, rest)) if import::front_matter_fence(text).is_some() => {
-                source.text.push_str(&format!("+ {rule}\n\n"));
+            Some((first, rest)) if import::front_matter_fence(text).is_some() => {
+                let rule = first.trim_end().bytes().all(|byte| byte == b'-');
+                source.text.push_str(&format!("+ {first}\n"));
+                source.text.push_str(if rule { "\n" } else { "" });
                 rest
             }
             _ => text,

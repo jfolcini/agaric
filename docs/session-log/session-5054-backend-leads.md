@@ -25,9 +25,10 @@ Issue #7588 listed eleven low-severity backend leads found by reading. Each was 
 
 ## The independent review
 
-Five findings, none against a fix's correctness.
+Five findings, none against a fix's correctness, and one more on the second look.
 
 - The import fix covered a first import only: a second import of the same file was refused, and a paste still dropped the text. Fixed here, as above; red `a_file_opening_with_two_rules_around_text_imports_twice` and `text_between_two_rules_at_the_top_of_a_paste_is_pasted`.
+- Second look: the merge added its blank line after any first line starting `---`, so a file with text on that line had its first block split by a second import. The blank line now follows a bare rule only; the re-import test has both files.
 - Two comments in the mock still said `setReservedColumnProperty` writes `from_value: null`. Corrected.
 - Lead 6 was handed over in this log alone. It is now a comment on #7586 with the diagnosis and the failing test.
 - The dropped leads were not yet in #7588. They go there when the PR merges.
