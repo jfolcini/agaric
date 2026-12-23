@@ -285,7 +285,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
   // bookmark and delete.
   const phoneLayout = usePhoneLayout()
   const touchSelect = isTouch && phoneLayout
-  const items = menuItems({ id: pageId, title, starred, holdsPages: isFolder })
+  const items = menuItems({ id: pageId, title: rawTitle ?? '', starred, holdsPages: isFolder })
   if (touchSelect && !multiSelected) {
     items.unshift({
       label: t('pageBrowser.rowMenu.select'),

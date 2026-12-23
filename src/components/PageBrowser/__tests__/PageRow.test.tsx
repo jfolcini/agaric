@@ -324,6 +324,13 @@ describe('PageRow', () => {
       }
     })
 
+    it('tells its menu that a page without a title has none', () => {
+      const menuItems = vi.fn(() => [])
+      render(<PageRow {...baseProps({ pageId: 'p', title: null, menuItems })} />)
+      expect(screen.getByText('Untitled')).toBeInTheDocument()
+      expect(menuItems).toHaveBeenCalledWith(expect.objectContaining({ id: 'p', title: '' }))
+    })
+
     it('with a mouse, a click opens the page while a selection is on', () => {
       vi.mocked(useIsMobile).mockReturnValue(false)
       vi.mocked(useIsTouch).mockReturnValue(false)

@@ -27,6 +27,7 @@ import { useTabsStore } from '@/stores/tabs'
 
 export interface PageRowMenuPage {
   id: string
+  /** Empty for a page without one. */
   title: string
   starred: boolean
   /** Other pages stand under this one. */
@@ -58,6 +59,7 @@ export function usePageRowMenu({
 
   const menuItems = useCallback(
     ({ id, title, starred, holdsPages }: PageRowMenuPage): TargetMenuItem[] => {
+      const shownTitle = title || t('pageBrowser.untitled')
       // A space's own page moves nowhere.
       const canMove = spaces.length > 1 && !spaces.some((space) => space.id === id)
       return [
@@ -89,11 +91,11 @@ export function usePageRowMenu({
           ? [
               {
                 label: t('pageBrowser.rowMenu.moveToSpace'),
-                onSelect: () => setMoving({ id, title }),
+                onSelect: () => setMoving({ id, title: shownTitle }),
               },
             ]
           : []),
-        { label: t('action.delete'), onSelect: () => onDeleteRequest({ id, name: title }) },
+        { label: t('action.delete'), onSelect: () => onDeleteRequest({ id, name: shownTitle }) },
       ]
     },
     [spaces, t, onCreateUnder, onToggleStar, onDeleteRequest],

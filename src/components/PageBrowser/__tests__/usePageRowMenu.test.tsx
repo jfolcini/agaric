@@ -240,6 +240,18 @@ describe('usePageRowMenu', () => {
     })
   })
 
+  it('starts the rename of a page without a title empty, and calls it Untitled elsewhere', async () => {
+    const user = userEvent.setup()
+    renderMenu({ title: '' })
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(actions.onDeleteRequest.mock.calls).toEqual([[{ id: 'P1', name: 'Untitled' }]])
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByRole('textbox', { name: 'Page title' })).toHaveValue('')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Move to space…' }))
+    expect(await screen.findByRole('dialog', { name: 'Move “Untitled” to' })).toBeInTheDocument()
+  })
+
   describe('Move to space…', () => {
     const openMove = async (user: ReturnType<typeof userEvent.setup>) => {
       renderMenu()
