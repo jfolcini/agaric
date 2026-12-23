@@ -15,7 +15,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 // Mock lucide-react icons so we don't pull in the full icon library in tests.
@@ -354,6 +354,20 @@ describe('WelcomeModal', () => {
       await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
 
       await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('B1'))
+    })
+
+    it('puts the focus in an editor that opened behind the welcome and never got it', async () => {
+      renderOverPage()
+      const row = document.createElement('div')
+      row.innerHTML =
+        '<div data-testid="block-editor"><div contenteditable="true" tabindex="0"></div></div>'
+      document.body.append(row)
+      onTestFinished(() => row.remove())
+      useBlockStore.setState({ focusedBlockId: 'B1' })
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Get started' }))
+
+      await waitFor(() => expect(row.querySelector('[contenteditable]')).toHaveFocus())
     })
 
     it('leaves it alone when no page on screen holds that block', async () => {

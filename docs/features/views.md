@@ -3,7 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
-On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold).
+On desktop, drag the sidebar's edge to resize it, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
 History opens from the *Edit history* button in the Trash, or for one page from its menu.
@@ -59,7 +59,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
-To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing.
+To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.
 Each opens the **New page** dialog; the last fills in the search text.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
@@ -103,13 +103,14 @@ A dedicated builder for queries too complex for the search box.
 
 Soft-deleted pages and blocks.
 Deletes don't purge immediately — they land here.
+Trash deletes items for good after 90 days, and says so under its title and when it is empty.
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together.
 - **Search** the trash with a text field.
 - **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore All* and *Empty Trash* sit in the header.
   Every purge asks first, and so does restoring more than five items at once.
-- Each row names the page the block was deleted from; a page in the Trash too is named and marked *(deleted)*.
+- A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
 - **Edit history**, under the header, opens [History](#history), for something you changed rather than deleted.
 
@@ -124,6 +125,7 @@ Opened from the Trash's *Edit history* button.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is purged.
 - **Filter bar**: filter by op type.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
@@ -172,7 +174,7 @@ A force-directed graph of pages and the links between them.
   *Show in graph* in the page menu (palette: *Show this page in graph*, `Ctrl+Shift+G`) opens it from the page; mode and depth are remembered per space, and a page the filters hide says so.
   Coming back to the graph shows the layout and zoom as they were left, for the session.
 - **Zoom / pan** with mouse / trackpad / touch.
-  A fresh layout is fitted to the view once it settles; *Fit to view* (`0`) frames every node again.
+  A fresh layout is fitted to the view as it appears, and again once it settles unless you have moved it; *Fit to view* (`0`) frames every node again.
 - **Labels** stay the same size on screen at every zoom, with a halo in the background colour so they read over edges.
   The open page, the hovered, focused and selected nodes, and their neighbours are always labelled; other nodes are labelled once they are big enough on screen, so hubs come first and more appear as you zoom in, and a label that would overlap one already shown is hidden.
 - **Select, then open**: a click or tap selects a node, which takes the accent, keeps its neighbourhood highlighted and shows its full title.
@@ -192,9 +194,12 @@ No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
 
 - **Workspace**
-  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), week start, journal date format, the space's journal template, *Template pages* (opens Templates), launch at login (desktop).
+  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), week start, journal date format, the space's journal template, *Template pages* (opens Templates), launch at login and *Keep running when I close the window* (desktop).
     The journal date format changes how journal pages are named everywhere a title is shown.
     The page is still stored and searched as `YYYY-MM-DD`, and a link already in a block's text keeps the title it was written with.
+    *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
+    An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
+    Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
   - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
@@ -264,6 +269,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
 A click on a tab opens it, and a middle click closes it.
+When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 

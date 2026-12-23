@@ -128,6 +128,29 @@ describe('PALETTE_COMMANDS — toggle-theme and go-status (#5269)', () => {
   })
 })
 
+describe('PALETTE_COMMANDS — go-agenda', () => {
+  it('opens the journal in agenda mode, as the sidebar row does', () => {
+    useNavigationStore.setState({ currentView: 'pages' })
+    useJournalStore.setState({ mode: 'daily' })
+    const onClose = vi.fn()
+
+    getPaletteCommand('go-agenda')?.run({ onClose, onEscalate: vi.fn() })
+
+    expect(useNavigationStore.getState().currentView).toBe('journal')
+    expect(useJournalStore.getState().mode).toBe('agenda')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['agenda', 'daily'],
+    ['weekly', 'weekly'],
+  ] as const)('go-journal, from the %s mode, opens the %s one', (from, to) => {
+    useJournalStore.setState({ mode: from })
+    getPaletteCommand('go-journal')?.run({ onClose: vi.fn(), onEscalate: vi.fn() })
+    expect(useJournalStore.getState().mode).toBe(to)
+  })
+})
+
 // One action from the open page lands on its local graph. GraphView
 // seeds local mode from the active tab's top page and reads the per-space mode
 // on mount, so the persisted mode plus the view are the whole observable effect.

@@ -6,14 +6,9 @@
  * or muted helper text `--muted-foreground` on `--background`). WCAG 2.x
  * requires a contrast ratio of at least 4.5:1 for normal-size text.
  *
- * Two pairs previously failed:
- *   - `--primary-foreground` on `--primary` (light + dark) = 4.09:1
- *   - Solarized Light `--muted-foreground` on `--background` = 3.89:1
- *
  * This test recomputes contrast from scratch (OKLCH → linear sRGB →
- * relative luminance → WCAG ratio) so a real regression — not a guessed
- * number — fails the suite. The token values below are mirrored from
- * `src/index.css`; if a value there changes, update it here too.
+ * relative luminance → WCAG ratio) from the declarations in `src/index.css`,
+ * so a real regression, not a guessed number, fails the suite.
  */
 
 import { readdirSync, readFileSync } from 'node:fs'
@@ -21,9 +16,15 @@ import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import {
+  DIAGRAM_TOKENS,
+  type DiagramColors,
+  mermaidThemeVariables,
+} from '@/components/rendering/mermaid-theme'
 import { dueDateColor, getTodayString } from '@/lib/date-utils'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight-colors'
-import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
+import { accentInitialFill, accentVar } from '@/lib/space-accent'
+import { TAG_COLOR_PRESETS, tagColorStyle } from '@/lib/tag-colors'
 
 type Oklch = readonly [L: number, C: number, h: number]
 
@@ -69,69 +70,6 @@ const AA_NORMAL = 4.5
 /** WCAG 1.4.11 minimum for a non-text indicator such as the focus ring. */
 const NON_TEXT = 3
 
-// Body-text token pairs mirrored from src/index.css. `min` is the WCAG ratio
-// the pair must clear for the text size it renders at (all normal text → 4.5).
-const PAIRS: ReadonlyArray<{
-  name: string
-  fg: Oklch
-  bg: Oklch
-  min: number
-}> = [
-  // ── Fixed in #744; ink since #5332 ─────────────────────────────────
-  {
-    name: 'light: --primary-foreground on --primary (Button label)',
-    fg: [0.985, 0.004, 70],
-    bg: [0.22, 0.01, 70],
-    min: AA_NORMAL,
-  },
-  {
-    name: 'dark: --primary-foreground on --primary (Button label)',
-    fg: [0.2, 0.006, 70],
-    bg: [0.86, 0.008, 70],
-    min: AA_NORMAL,
-  },
-  {
-    name: 'Solarized Light: --muted-foreground on --background',
-    fg: [0.5, 0.02, 210],
-    bg: [0.97, 0.02, 85],
-    min: AA_NORMAL,
-  },
-  // ── Passing calibration pairs (left unchanged in #744) ─────────────
-  {
-    name: 'default: --muted-foreground on --background',
-    fg: [0.51, 0.02, 70],
-    bg: [0.99, 0.004, 70],
-    min: AA_NORMAL,
-  },
-  // ── #1097: dark-family card/popover surfaces are tonally lifted above
-  //    --background; --card-foreground/--popover-foreground must still clear AA
-  //    on the brighter (lower-contrast) surface. ──────────────────────────
-  {
-    name: 'dark: --card-foreground on lifted --card',
-    fg: [0.955, 0.004, 70],
-    bg: [0.235, 0.006, 70],
-    min: AA_NORMAL,
-  },
-  {
-    name: 'Solarized Dark: --card-foreground on lifted --card',
-    fg: [0.68, 0.01, 195],
-    bg: [0.27, 0.04, 210],
-    min: AA_NORMAL,
-  },
-  {
-    name: 'Dracula: --card-foreground on lifted --card',
-    fg: [0.96, 0.01, 90],
-    bg: [0.32, 0.03, 275],
-    min: AA_NORMAL,
-  },
-  {
-    name: 'One Dark Pro: --card-foreground on lifted --card',
-    fg: [0.75, 0.02, 255],
-    bg: [0.33, 0.02, 260],
-    min: AA_NORMAL,
-  },
-]
-
 describe('theme OKLCH contrast (WCAG AA)', () => {
   it('reproduces a known WCAG ratio (sanity-checks the math)', () => {
     // Pure black on pure white is exactly 21:1.
@@ -139,21 +77,12 @@ describe('theme OKLCH contrast (WCAG AA)', () => {
     // The pre-fix --primary pair (L 0.55) was the documented 4.09:1 failure.
     expect(contrastRatio([0.911, 0.04, 84.583], [0.55, 0.188, 28.71])).toBeCloseTo(4.09, 1)
   })
-
-  it.each(PAIRS)('$name clears its WCAG ratio', ({ fg, bg, min }) => {
-    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(min)
-  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Live-CSS guard.
-//
-// The PAIRS table above mirrors token values by hand, so a tweak in
-// `src/index.css` can silently drift below AA while this suite stays green.
-// The block below instead parses the *actual* OKLCH declarations out of
-// `src/index.css` per theme selector and asserts the contrast guarantees the
-// CSS comments themselves document — so a regression in the stylesheet fails
-// CI, not just a stale copy.
+// Documented ratios: the block below parses the OKLCH declarations out of
+// `src/index.css` per theme selector and asserts the contrast its comments
+// document.
 // ─────────────────────────────────────────────────────────────────────────
 
 // Resolved from the project root (vitest cwd) so it stays valid regardless of
@@ -205,7 +134,7 @@ function readOklch(block: string, token: string): Oklch {
  * names `selector`, concatenated in source order so `findOklch` sees the
  * cascade winner last.
  */
-function highContrastBody(selector: ':root' | '.dark' | '*'): string {
+function highContrastBody(selector: ':root' | ':root:not(.dark)' | '.dark' | '*'): string {
   const css = CSS_SOURCE.replace(/\/\*[\s\S]*?\*\//g, '')
   let out = ''
   for (const media of css.matchAll(/@media \(prefers-contrast: more\) \{/g)) {
@@ -282,13 +211,13 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
     documented: 5.11,
   },
   {
-    // index.css ~466-468: "muted-foreground … L 0.58 → 0.50 raises it to ≈5.45:1"
-    name: 'Solarized Light — --muted-foreground on --background ≈5.45:1',
+    // index.css .theme-solarized-light --muted-foreground: "5.9:1 on --background"
+    name: 'Solarized Light — --muted-foreground on --background ≈5.94:1',
     selector: '.theme-solarized-light',
     fg: 'muted-foreground',
     bg: 'background',
     min: AA_NORMAL,
-    documented: 5.45,
+    documented: 5.94,
   },
 ]
 
@@ -318,8 +247,8 @@ describe('documented CSS contrast guarantees hold in src/index.css (#1684)', () 
 //
 // Each token resolves through the cascade the page sees: a `prefers-contrast:
 // more` override first (a `*` rule sets the token on every element below the
-// root, so it beats the inherited theme value; the `:root` / `.dark` rules come
-// later in index.css than every theme block), then the theme's own block, then
+// root, so it beats the inherited theme value; the `:root`, `:root:not(.dark)`
+// and `.dark` rules come later in index.css than every theme block), then the theme's own block, then
 // `.dark` for the dark themes (`useTheme` sets both classes), then `:root`.
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -335,13 +264,14 @@ const THEMES = [
 type Theme = (typeof THEMES)[number]
 
 const HIGH_CONTRAST_ROOT = highContrastBody(':root')
+const HIGH_CONTRAST_LIGHT = highContrastBody(':root:not(.dark)')
 const HIGH_CONTRAST_DARK = highContrastBody('.dark')
 const HIGH_CONTRAST_EVERY_ELEMENT = highContrastBody('*')
 
 function cascade(theme: Theme, highContrast: boolean): string[] {
   const highContrastLayers = theme.dark
     ? [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_DARK, HIGH_CONTRAST_ROOT]
-    : [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_ROOT]
+    : [HIGH_CONTRAST_EVERY_ELEMENT, HIGH_CONTRAST_LIGHT, HIGH_CONTRAST_ROOT]
   return [
     ...(highContrast ? highContrastLayers : []),
     themeBlock(theme.selector),
@@ -351,14 +281,42 @@ function cascade(theme: Theme, highContrast: boolean): string[] {
 }
 
 function resolveToken(theme: Theme, highContrast: boolean, token: string): Oklch {
-  // A token that names another (`--graph-accent: var(--brand)`) takes its value.
-  const alias = /^var\(--([\w-]+)\)$/.exec(resolveDeclaration(theme, highContrast, token))?.[1]
-  if (alias !== undefined) return resolveToken(theme, highContrast, alias)
-  for (const css of cascade(theme, highContrast)) {
-    const value = findOklch(css, token)
-    if (value) return value
+  return evaluate(resolveDeclaration(theme, highContrast, token), (name) =>
+    resolveToken(theme, highContrast, name),
+  )
+}
+
+/**
+ * A colour the stylesheet or an inline style spells, in OKLCH. `transparent`
+ * stands for the surface under a translucent fill, which `ground` gives.
+ */
+function evaluate(css: string, token: (name: string) => Oklch, ground?: Oklch): Oklch {
+  if (css === 'black') return [0, 0, 0]
+  if (css === 'white') return [1, 0, 0]
+  if (css === 'transparent' && ground) return ground
+  const oklch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(css)
+  if (oklch) return [Number(oklch[1]), Number(oklch[2]), Number(oklch[3])]
+  const name = /^var\(--([\w-]+)(?:, .+)?\)$/.exec(css)?.[1]
+  if (name !== undefined) return token(name)
+  const mixed = /^color-mix\(in oklab, (.+) (\d+)%, (.+)\)$/.exec(css)
+  if (mixed) {
+    const [a, b] = [mixed[1] ?? '', mixed[3] ?? ''].map((part) => evaluate(part, token, ground))
+    if (a && b) return mixOklab(a, Number(mixed[2]) / 100, b)
   }
-  throw new Error(`--${token} resolves to no oklch() value for ${theme.theme}`)
+  throw new Error(`not a colour this suite reads: ${css}`)
+}
+
+/** `color-mix(in oklab, a share, b)`, back in OKLCH. */
+function mixOklab(a: Oklch, share: number, b: Oklch): Oklch {
+  const lab = ([L, C, h]: Oklch) => {
+    const rad = (h * Math.PI) / 180
+    return [L, C * Math.cos(rad), C * Math.sin(rad)] as const
+  }
+  const [la, aa, ba] = lab(a)
+  const [lb, ab, bb] = lab(b)
+  const mix = (x: number, y: number) => share * x + (1 - share) * y
+  const [L, A, B] = [mix(la, lb), mix(aa, ab), mix(ba, bb)]
+  return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180) / Math.PI]
 }
 
 /** The raw value of the cascade-winning `--token` declaration, oklch() or not. */
@@ -371,8 +329,12 @@ function resolveDeclaration(theme: Theme, highContrast: boolean, token: string):
   throw new Error(`--${token} is not declared for ${theme.theme}`)
 }
 
-const THEME_PAIRS = [
+const CALLOUTS = ['alert-info', 'alert-warning', 'alert-tip', 'alert-error', 'alert-note']
+
+const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: number }> = [
   { pair: 'focus ring on the page', fg: 'ring', bg: 'background', min: NON_TEXT },
+  { pair: 'focus ring in the sidebar', fg: 'ring', bg: 'sidebar', min: NON_TEXT },
+  { pair: 'focus ring on the active nav row', fg: 'ring', bg: 'sidebar-accent', min: NON_TEXT },
   // --brand is inherited from :root / .dark by every theme.
   { pair: 'brand mark label (FAB)', fg: 'brand-foreground', bg: 'brand', min: AA_NORMAL },
   // Every theme: Button and Badge paint the fill opaque in dark themes too.
@@ -439,6 +401,32 @@ const THEME_PAIRS = [
   { pair: 'muted text / code comment', fg: 'muted-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'muted text on hover', fg: 'muted-foreground', bg: 'accent', min: AA_NORMAL },
   { pair: 'muted text on secondary', fg: 'muted-foreground', bg: 'secondary', min: AA_NORMAL },
+  {
+    pair: 'muted text on the active nav row',
+    fg: 'muted-foreground',
+    bg: 'sidebar-accent',
+    min: AA_NORMAL,
+  },
+  // Body text in a hovered row, a muted panel and each callout, and muted text in one.
+  ...['accent', 'muted', ...CALLOUTS].map((bg) => ({
+    pair: `body text on --${bg}`,
+    fg: 'foreground',
+    bg,
+    min: AA_NORMAL,
+  })),
+  ...CALLOUTS.map((bg) => ({
+    pair: `muted text on --${bg}`,
+    fg: 'muted-foreground',
+    bg,
+    min: AA_NORMAL,
+  })),
+  // A menu's Delete row, at rest and under the cursor.
+  ...['popover', 'accent', 'muted'].map((bg) => ({
+    pair: `destructive text on --${bg}`,
+    fg: 'destructive',
+    bg,
+    min: AA_NORMAL,
+  })),
   // `Badge`'s `metadata` tone: a type label or a count in a list's card.
   { pair: 'type label on a list card', fg: 'muted-foreground', bg: 'card', min: AA_NORMAL },
   // A callout's label and icon on its tinted fill.
@@ -461,7 +449,7 @@ const THEME_PAIRS = [
   // The sync dot on the phone header's drawer button.
   { pair: 'sync dot, idle', fg: 'sync-idle', bg: 'background', min: NON_TEXT },
   { pair: 'sync dot, syncing', fg: 'sync-active', bg: 'background', min: NON_TEXT },
-] as const
+]
 
 const CASES = [false, true].flatMap((highContrast) =>
   THEMES.flatMap((theme) =>
@@ -481,6 +469,9 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
   it('the high-contrast reader finds the overrides, not the base theme', () => {
     // Without this, a parser that found nothing would re-measure the base
     // theme under every "(high contrast)" label and pass.
+    expect(readOklch(HIGH_CONTRAST_LIGHT, 'accent-blue')).not.toEqual(
+      readOklch(themeBlock(':root'), 'accent-blue'),
+    )
     expect(readOklch(HIGH_CONTRAST_ROOT, 'status-active')).not.toEqual(
       readOklch(themeBlock(':root'), 'status-active'),
     )
@@ -555,6 +546,186 @@ const THEME_CASES = [false, true].flatMap((highContrast) =>
   })),
 )
 
+/** WCAG ratio of two tokens as `theme` resolves them. */
+function tokenRatio(theme: Theme, highContrast: boolean, fg: string, bg: string): number {
+  return contrastRatio(resolveToken(theme, highContrast, fg), resolveToken(theme, highContrast, bg))
+}
+
+/** The tokens `dueDateColor` paints a date due today with (`bg-x text-x-foreground`). */
+const DUE_TODAY = [...dueDateColor(getTodayString()).matchAll(/(?:bg|text)-([\w-]+)/g)].map(
+  (m) => m[1] ?? '',
+)
+
+const DARK_THEME_CASES = THEME_CASES.filter(({ theme }) => theme.dark)
+
+describe('text and surfaces keep their order in every theme', () => {
+  // Below about 1.4 a side note reads as loud as the text it annotates.
+  it.each(THEME_CASES)('$label — body text beats muted text by 1.4', ({ theme, highContrast }) => {
+    const body = tokenRatio(theme, highContrast, 'foreground', 'background')
+    const muted = tokenRatio(theme, highContrast, 'muted-foreground', 'background')
+    expect(body / muted).toBeGreaterThanOrEqual(1.4)
+  })
+
+  it.each(
+    THEMES.flatMap((theme) =>
+      ['foreground', 'muted-foreground', ...TAG_COLOR_PRESETS.map(({ value }) => value)].map(
+        (token) => ({ theme, token, label: theme.theme }),
+      ),
+    ),
+  )('$label — more contrast never lowers --$token on the page', ({ theme, token }) => {
+    expect(tokenRatio(theme, true, token, 'background')).toBeGreaterThanOrEqual(
+      tokenRatio(theme, false, token, 'background'),
+    )
+  })
+
+  it.each(THEME_CASES)(
+    '$label — a chip due today stands off the page at least as far as a plain one',
+    ({ theme, highContrast }) => {
+      expect(
+        tokenRatio(theme, highContrast, DUE_TODAY[0] ?? '', 'background'),
+      ).toBeGreaterThanOrEqual(tokenRatio(theme, highContrast, 'secondary', 'background'))
+    },
+  )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// Edges on a dark popover: its surface is a step lighter than the page, which
+// the page's own hairlines sink into. A field there fills with `bg-input/30`.
+// ─────────────────────────────────────────────────────────────────────────
+
+const POPOVER_BLOCK = themeBlock(':where(.dark .bg-popover)')
+
+function popoverEdge(theme: Theme, highContrast: boolean, token: 'border' | 'input'): Oklch {
+  const css = highContrast ? HIGH_CONTRAST_EVERY_ELEMENT : POPOVER_BLOCK
+  const value = new RegExp(`--${token}: ([^;]+);`).exec(css)?.[1] ?? ''
+  return evaluate(value, (name) => resolveToken(theme, highContrast, name))
+}
+
+describe('a dark popover shows its borders and fields', () => {
+  it.each(DARK_THEME_CASES)('$label — borders and field outlines', ({ theme, highContrast }) => {
+    const surface = resolveToken(theme, highContrast, 'popover')
+    for (const token of ['border', 'input'] as const) {
+      expect(
+        contrastRatio(popoverEdge(theme, highContrast, token), surface),
+      ).toBeGreaterThanOrEqual(1.5)
+    }
+  })
+
+  it.each(DARK_THEME_CASES.filter(({ highContrast }) => !highContrast))(
+    '$label — a placeholder on the fill',
+    ({ theme }) => {
+      const surface = resolveToken(theme, false, 'popover')
+      const fill = mixOklab(popoverEdge(theme, false, 'input'), 0.3, surface)
+      expect(
+        contrastRatio(resolveToken(theme, false, 'muted-foreground'), fill),
+      ).toBeGreaterThanOrEqual(AA_NORMAL)
+    },
+  )
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// A tag chip's text on its tint, and the white initial on a space's colour,
+// measured from the inline styles the app writes.
+// ─────────────────────────────────────────────────────────────────────────
+
+const TAG_COLORS: ReadonlyArray<{ name: string; color: string }> = [
+  ...TAG_COLOR_PRESETS.map(({ name, value }) => ({ name, color: accentVar(value) })),
+  { name: 'custom white', color: 'white' },
+  { name: 'custom yellow', color: 'oklch(0.968 0.211 109.8)' },
+  { name: 'custom magenta', color: 'oklch(0.702 0.322 328.4)' },
+]
+
+describe('a tag or space colour keeps its text readable in every theme', () => {
+  it.each(
+    THEME_CASES.flatMap((c) =>
+      TAG_COLORS.map(({ name, color }) => ({
+        theme: c.theme,
+        highContrast: c.highContrast,
+        label: c.label,
+        name,
+        color,
+      })),
+    ),
+  )('$label — $name tag chip', ({ theme, highContrast, color }) => {
+    const style = tagColorStyle('any')
+    const token = (name: string): Oklch =>
+      name === 'tag-color' ? evaluate(color, token) : resolveToken(theme, highContrast, name)
+    for (const surface of ['background', 'card', 'popover']) {
+      const fill = evaluate(style?.backgroundColor ?? '', token, token(surface))
+      expect(contrastRatio(evaluate(style?.color ?? '', token), fill)).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      )
+    }
+  })
+
+  it.each(
+    THEME_CASES.flatMap((c) =>
+      [...TAG_COLOR_PRESETS.map(({ value }) => value), null].map((value) => ({
+        theme: c.theme,
+        highContrast: c.highContrast,
+        label: c.label,
+        value,
+      })),
+    ),
+  )('$label — white initial on $value', ({ theme, highContrast, value }) => {
+    const fill = evaluate(accentInitialFill(value), (name) =>
+      resolveToken(theme, highContrast, name),
+    )
+    expect(contrastRatio([1, 0, 0], fill)).toBeGreaterThanOrEqual(AA_NORMAL)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// The series colours of a Mermaid diagram: text on a tinted slice or section,
+// a branch's line on the page, its label on it, and a slice's outline.
+// ─────────────────────────────────────────────────────────────────────────
+
+const luminance = (hex: string): number => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+    const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+const hexRatio = (a: string, b: string): number => {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+const toHex = (color: Oklch): string =>
+  `#${oklchToLinearSrgb(color)
+    .map((v) => {
+      const s = clamp01(v)
+      const encoded = s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055
+      return Math.round(encoded * 255)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`
+
+describe('a diagram’s slices, sections and branches read in every theme', () => {
+  it.each(THEME_CASES)('$label', ({ theme, highContrast }) => {
+    const colors = Object.fromEntries(
+      Object.entries(DIAGRAM_TOKENS).map(([key, name]) => [
+        key,
+        toHex(resolveToken(theme, highContrast, name.slice(2))),
+      ]),
+    ) as DiagramColors
+    const vars = mermaidThemeVariables(colors, theme.dark, 'Inter')
+    const v = (name: string) => String(vars[name])
+    for (let i = 0; i < 12; i++) {
+      expect(hexRatio(colors.text, v(`pie${i + 1}`))).toBeGreaterThanOrEqual(AA_NORMAL)
+      expect(hexRatio(colors.text, v(`cScale${i}`))).toBeGreaterThanOrEqual(AA_NORMAL)
+    }
+    for (let i = 0; i < 8; i++) {
+      expect(hexRatio(v(`git${i}`), colors.background)).toBeGreaterThanOrEqual(NON_TEXT)
+      expect(hexRatio(v('branchLabelColor'), v(`git${i}`))).toBeGreaterThanOrEqual(AA_NORMAL)
+    }
+    expect(hexRatio(v('pieStrokeColor'), colors.background)).toBeGreaterThanOrEqual(NON_TEXT)
+  })
+})
+
 describe('priority is an ink scale apart from every status hue (#7040)', () => {
   it.each(THEME_CASES)(
     '$label — P1, P2 and P3 carry no hue and step down from solid',
@@ -592,11 +763,6 @@ const NO_HUE = 0.04
 const MIN_HUE_GAP = 30
 const MIN_LIGHTNESS_GAP = 0.08
 const MIN_SURFACE_STEP = 0.03
-
-/** The tokens `dueDateColor` paints a date due today with (`bg-x text-x-foreground`). */
-const DUE_TODAY = [...dueDateColor(getTodayString()).matchAll(/(?:bg|text)-([\w-]+)/g)].map(
-  (m) => m[1] ?? '',
-)
 
 const HUE_ROLES = {
   P1: ['priority-urgent', 'priority-urgent-foreground'],
@@ -859,19 +1025,6 @@ describe('every foreground token clears WCAG on its background in every theme (#
 // 40%, --foreground)`. The card's text must read on every tint, and the edge
 // must show on the canvas (`--background`).
 // ─────────────────────────────────────────────────────────────────────────
-
-/** `color-mix(in oklab, a share, b)`, back in OKLCH. */
-function mixOklab(a: Oklch, share: number, b: Oklch): Oklch {
-  const lab = ([L, C, h]: Oklch) => {
-    const rad = (h * Math.PI) / 180
-    return [L, C * Math.cos(rad), C * Math.sin(rad)] as const
-  }
-  const [la, aa, ba] = lab(a)
-  const [lb, ab, bb] = lab(b)
-  const mix = (x: number, y: number) => share * x + (1 - share) * y
-  const [L, A, B] = [mix(la, lb), mix(aa, ab), mix(ba, bb)]
-  return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180) / Math.PI]
-}
 
 const CANVAS_COLOR_CASES = [false, true].flatMap((highContrast) =>
   THEMES.flatMap((theme) =>

@@ -765,6 +765,11 @@ export async function navigateToView(page: Page, view: string) {
     await navigateToView(page, 'Pages')
     // A phone's Pages header keeps these in its ⋮ menu.
     const more = page.getByTestId('page-browser-more')
+    const button = page
+      .locator('.page-browser-header')
+      .getByRole('button', { name: headerButtonName, exact: true })
+    // Which of the two it is shows only once the header has mounted.
+    await more.or(button).first().waitFor()
     if (await more.isVisible()) {
       await more.click()
       await page
@@ -773,10 +778,7 @@ export async function navigateToView(page: Page, view: string) {
         .click()
       return
     }
-    await page
-      .locator('.page-browser-header')
-      .getByRole('button', { name: headerButtonName, exact: true })
-      .click()
+    await button.click()
     return
   }
   if (view === 'Status') {

@@ -1,11 +1,10 @@
 /**
  * Tests for useBlockPropertyIpc hook — typed wrappers around the
- * getProperties / listPropertyDefs / setProperty IPC trio used by the
+ * getProperties / setProperty IPCs used by the
  * BlockPropertyDrawer surface.
  *
  * Validates:
  * - getProperties forwards blockId to the get_properties IPC and returns rows
- * - listPropertyDefs invokes list_property_defs for the active space and returns the page
  * - setProperty maps the param object to the positional bindings call
  * - errors propagate from the IPC layer (no swallowing)
  */
@@ -17,11 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
-import { unwrap } from '@/lib/app-error'
-import type { PageResponse, PropertyDefinition, PropertyRow } from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
-import { paginationLimit } from '@/lib/safe-limit'
-import { useSpaceStore } from '@/stores/space'
+import type { PropertyRow } from '@/lib/bindings'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -34,8 +29,6 @@ const setPropertyResult = withOps(makeBlockRow({ id: 'BLOCK_1' }))
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The definitions listed are the active space's.
-  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
 afterEach(() => {
@@ -80,140 +73,6 @@ describe('useBlockPropertyIpc.getProperties', () => {
         await result.current.getProperties('BLOCK_1')
       }),
     ).rejects.toBe(cause)
-  })
-})
-
-describe('useBlockPropertyIpc.listPropertyDefs', () => {
-  it('invokes list_property_defs and returns the PageResponse envelope', async () => {
-    // `list_property_defs` is now cursor-paginated, so the IPC
-    // response shape is `{ items, next_cursor, has_more }`.
-    const defs: PropertyDefinition[] = [
-      {
-        key: 'effort',
-        value_type: 'number',
-        options: null,
-        created_at: '2026-01-01T00:00:00Z',
-        builtin: false,
-      },
-    ]
-    const page = { items: defs, next_cursor: null, has_more: false, total_count: null }
-    stubInvoke({ list_property_defs: () => page })
-
-    const { result } = renderHook(() => useBlockPropertyIpc())
-
-    let returned: unknown
-    await act(async () => {
-      returned = await result.current.listPropertyDefs()
-    })
-
-    // The wrapper threads `cursor` + `limit` (both null by default) so
-    // the bindings call site stays type-safe under the new signature.
-    expect(mockedInvoke).toHaveBeenCalledWith('list_property_defs', {
-      spaceId: 'SPACE_1',
-      cursor: null,
-      limit: null,
-    })
-    expect(returned).toEqual(page)
-  })
-
-  // The single-page happy path above only covers
-  // `has_more=false` / `next_cursor=null`. These pin the pagination
-  // contract: a NON-terminal page (`has_more=true` + a `next_cursor`) must be
-  // surfaced verbatim so a consumer can detect there are more pages.
-  it('surfaces a non-terminal page (has_more=true with next_cursor) verbatim', async () => {
-    const page = {
-      items: [
-        {
-          key: 'effort',
-          value_type: 'number',
-          options: null,
-          created_at: '2026-01-01T00:00:00Z',
-          builtin: false,
-        },
-      ],
-      next_cursor: 'cursor-page-2',
-      has_more: true,
-      total_count: null,
-    }
-    stubInvoke({ list_property_defs: () => page })
-
-    const { result } = renderHook(() => useBlockPropertyIpc())
-
-    let returned: unknown
-    await act(async () => {
-      returned = await result.current.listPropertyDefs()
-    })
-
-    expect(returned).toEqual(page)
-  })
-
-  // #976 finding 8 (2) — iterating through cursor-paginated results. The hook
-  // exposes a single-page fetch; the cursor continuation lives in the
-  // `tauri.ts` wrapper the hook delegates to (`list_property_defs` accepts
-  // `cursor`/`limit`). This drives the loop directly against that wrapper with
-  // a cursor-conditional `mockImplementation`, asserting both IPC invocations
-  // chain the cursor correctly and the loop terminates on `has_more=false`.
-  it('iterates through paginated results, chaining next_cursor until has_more=false', async () => {
-    const pageA = {
-      items: [
-        {
-          key: 'effort',
-          value_type: 'number',
-          options: null,
-          created_at: '2026-01-01T00:00:00Z',
-          builtin: false,
-        },
-      ],
-      next_cursor: 'cursor-2',
-      has_more: true,
-      total_count: null,
-    }
-    const pageB = {
-      items: [
-        {
-          key: 'status',
-          value_type: 'select',
-          options: '["todo","done"]',
-          created_at: '2026-01-02T00:00:00Z',
-          builtin: false,
-        },
-      ],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    }
-
-    // Cursor-conditional: the FIRST page is requested with `cursor: null`; the
-    // SECOND with the `next_cursor` the first returned.
-    stubInvoke({
-      list_property_defs: (args) => {
-        const cursor = (args as { cursor: string | null }).cursor
-        if (cursor === null) return pageA
-        if (cursor === 'cursor-2') return pageB
-        throw new Error(`unexpected cursor ${String(cursor)}`)
-      },
-    })
-
-    // Consumer-side iteration loop (what a paginating caller does).
-    const limit = paginationLimit(50)
-    const collected: unknown[] = []
-    let cursor: string | null = null
-    do {
-      const resp: PageResponse<PropertyDefinition> = unwrap(
-        await commands.listPropertyDefs('SPACE_A', cursor, limit),
-      )
-      collected.push(...resp.items)
-      cursor = resp.has_more ? resp.next_cursor : null
-    } while (cursor !== null)
-
-    // Two pages fetched; both items collected in order.
-    expect(collected).toEqual([...pageA.items, ...pageB.items])
-
-    // Both IPC invocations chained the cursor correctly.
-    const calls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_property_defs')
-    expect(calls).toHaveLength(2)
-    expect(calls[0]?.[1]).toEqual({ spaceId: 'SPACE_A', cursor: null, limit: 50 })
-    expect(calls[1]?.[1]).toEqual({ spaceId: 'SPACE_A', cursor: 'cursor-2', limit: 50 })
   })
 })
 

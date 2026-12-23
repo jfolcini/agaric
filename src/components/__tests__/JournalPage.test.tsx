@@ -250,6 +250,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   __resetCalendarPageDatesForTests()
   filterChangeRef.current = null
+  // The Agenda keeps its filters there.
+  localStorage.clear()
   useBlockStore.setState({
     focusedBlockId: null,
     selectedBlockIds: [],

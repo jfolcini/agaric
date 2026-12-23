@@ -151,6 +151,9 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     category: 'navigate',
     icon: Calendar,
     run: ({ onClose }) => {
+      // The Agenda has its own command, so this one opens a dated mode, as the sidebar row does.
+      const journal = useJournalStore.getState()
+      if (journal.mode === 'agenda') journal.setMode('daily')
       useNavigationStore.getState().setView('journal')
       onClose()
     },

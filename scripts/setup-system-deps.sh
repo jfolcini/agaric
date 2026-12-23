@@ -37,8 +37,7 @@ set -euo pipefail
 #   * `mold` is the project linker (CI installs it too, and setup.sh wires it
 #     through ensure_fast_linker). Like patchelf it is not needed to compile or
 #     test, so a miss of only the two is exit 42, not a hard failure.
-# Deliberately NOT included: `libappindicator3-dev` (AppImage tray bundling
-# only).
+# Deliberately NOT included: `libayatana-appindicator3-dev` (bundling only).
 readonly -a BUILD_PACKAGES=(
   libwebkit2gtk-4.1-dev
   libgtk-3-dev

@@ -10,17 +10,23 @@
  * so it's exercised with `getByLabelText` + `userEvent.selectOptions`.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { i18n, t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
 
 const LANGUAGE_KEY = 'agaric-language'
+
+beforeEach(() => {
+  vi.mocked(invoke).mockImplementation(mockInvokeCommands({ get_keep_running: () => false }))
+})
 
 afterEach(async () => {
   await act(async () => {
@@ -46,6 +52,13 @@ describe('GeneralTab', () => {
   it('has no a11y violations', async () => {
     const { container } = render(<GeneralTab />)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('has the keep-running switch, which only a desktop shows', async () => {
+    render(<GeneralTab />)
+    expect(
+      await screen.findByRole('switch', { name: t('settings.keepRunning.label') }),
+    ).not.toBeChecked()
   })
 
   // Templates left the sidebar; Settings is its way in.

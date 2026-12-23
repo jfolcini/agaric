@@ -333,6 +333,8 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // Same shape: one `app_settings` row, observed by the
     // `get_sync_relay_settings` step that follows.
     ("set_sync_relay_settings", HEADED_ID_KEY, &[], &[]),
+    // The same, observed by `get_keep_running`.
+    ("set_keep_running", HEADED_ID_KEY, &[], &[]),
     // Its `(block_id, key)` echo is the caller's own args; the row it removed
     // is the snapshot's to pin.
     ("delete_property", HEADED_ID_KEY, &[], &[]),

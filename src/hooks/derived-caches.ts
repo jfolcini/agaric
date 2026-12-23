@@ -27,9 +27,15 @@ import { queryClient } from '@/lib/query-client'
 export const TRASH_QUERY_ROOT = 'trash'
 export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
 export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
+export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
 
 function invalidateBlockQueries(): void {
-  for (const root of [TRASH_QUERY_ROOT, TRASH_COUNT_QUERY_ROOT, BLOCK_REF_PEEK_QUERY_ROOT]) {
+  for (const root of [
+    TRASH_QUERY_ROOT,
+    TRASH_COUNT_QUERY_ROOT,
+    BLOCK_REF_PEEK_QUERY_ROOT,
+    SUGGESTED_PROPERTIES_QUERY_ROOT,
+  ]) {
     void queryClient.invalidateQueries({ queryKey: [root] })
   }
 }
@@ -43,7 +49,7 @@ function invalidateBlockQueries(): void {
 const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
   // Links: the Graph, the references panels and query blocks. Pages: the Pages
   // list, and the journal's day-to-page map. Blocks: the Trash list and its
-  // badge, and the `((ref))` peek.
+  // badge, the `((ref))` peek, and the keys a block's tags offer it.
   structure: [
     recordGraphStructureChange,
     invalidatePageBrowserData,

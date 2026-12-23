@@ -23,16 +23,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDateInput } from '@/hooks/useDateInput'
 import { parseDate } from '@/lib/parse-date'
 
-// Mock parseDate to make tests deterministic
-vi.mock('@/lib/parse-date', () => ({
-  parseDate: vi.fn((input: string) => {
-    const lower = input.trim().toLowerCase()
-    if (lower === 'tomorrow') return '2025-07-02'
-    if (lower === 'today') return '2025-07-01'
-    if (lower === 'next week') return '2025-07-08'
-    return null
-  }),
-}))
+// Fixed answers for the words that depend on today; the rest is the real parser.
+vi.mock('@/lib/parse-date', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/parse-date')>()
+  return {
+    parseDate: vi.fn((input: string) => {
+      const lower = input.trim().toLowerCase()
+      if (lower === 'tomorrow') return '2025-07-02'
+      if (lower === 'today') return '2025-07-01'
+      if (lower === 'next week') return '2025-07-08'
+      return actual.parseDate(input)
+    }),
+  }
+})
 
 const mockedParseDate = vi.mocked(parseDate)
 
@@ -99,6 +102,20 @@ describe('useDateInput handleChange', () => {
     expect(result.current.datePreview).toBe('2025-04-15')
   })
 
+  it('previews nothing for a date that does not exist', () => {
+    const { result } = renderHook(() => useDateInput())
+
+    act(() => {
+      result.current.handleChange(makeChangeEvent('2025-02-28'))
+    })
+    act(() => {
+      result.current.handleChange(makeChangeEvent('2025-02-30'))
+    })
+
+    expect(result.current.datePreview).toBeNull()
+    expect(result.current.isParsing).toBe(false)
+  })
+
   it('sets datePreview for NL dates via parseDate (after debounce)', () => {
     const { result } = renderHook(() => useDateInput())
 
@@ -155,9 +172,25 @@ describe('useDateInput handleChange', () => {
 
     flushDebounce()
 
-    // Parse failed — datePreview is not updated (stays null), no error flag
+    // Parse failed — datePreview stays null, no error flag
     expect(result.current.datePreview).toBeNull()
     expect(result.current.dateError).toBe(false)
+  })
+
+  it('drops the preview once the text no longer parses', () => {
+    const { result } = renderHook(() => useDateInput())
+
+    act(() => {
+      result.current.handleChange(makeChangeEvent('tomorrow'))
+    })
+    flushDebounce()
+    expect(result.current.datePreview).toBe('2025-07-02')
+
+    act(() => {
+      result.current.handleChange(makeChangeEvent('tomorrowzz'))
+    })
+    flushDebounce()
+    expect(result.current.datePreview).toBeNull()
   })
 
   it('clears datePreview when input is empty', () => {

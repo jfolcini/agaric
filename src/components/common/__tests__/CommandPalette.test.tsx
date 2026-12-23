@@ -30,7 +30,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
 import type React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
@@ -42,8 +42,8 @@ import { setActiveEditor } from '@/editor/active-editor'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
-import { t } from '@/lib/i18n'
-import { setLocale } from '@/lib/i18n/set-locale'
+import { i18n, t } from '@/lib/i18n'
+import { loadLocale, setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
@@ -935,7 +935,7 @@ describe('CommandPalette — keyboard navigation', () => {
     render(<CommandPalette />)
     openPalette()
     const input = screen.getByTestId('command-palette-input')
-    fireEvent.change(input, { target: { value: 'pages' } })
+    fireEvent.change(input, { target: { value: 'zzz' } })
     await waitFor(() => {
       expect(screen.getByTestId('palette-page-header-PAGE_A')).toBeInTheDocument()
       expect(screen.getByTestId('palette-page-header-PAGE_B')).toBeInTheDocument()
@@ -1493,7 +1493,7 @@ describe('CommandPalette — commands mode', () => {
     })
   })
 
-  it('renders all 17 commands with navigate / action group containers (#2942)', async () => {
+  it('renders the commands with navigate / action group containers (#2942)', async () => {
     render(<CommandPalette />)
     openPalette()
     fireEvent.click(screen.getByTestId('palette-mode-chip'))
@@ -1503,8 +1503,10 @@ describe('CommandPalette — commands mode', () => {
     expect(screen.getByTestId('palette-commands-action')).toBeInTheDocument()
     for (const id of [
       // navigate — one per NAV_ITEMS destination except `search` (see
-      // `search-everywhere` below), plus `go-status` (a Settings tab).
+      // `search-everywhere` below), plus `go-agenda` (a Journal mode) and
+      // `go-status` (a Settings tab).
       'go-journal',
+      'go-agenda',
       'go-pages',
       'go-tags',
       'go-graph',
@@ -2307,6 +2309,10 @@ describe('CommandPalette —  regressions', () => {
     // `go-settings` is the only command whose label contains "set"
     // (case-insensitive). It must render.
     expect(screen.getByTestId('palette-cmd-go-settings')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'tra' } })
+    expect(screen.getByTestId('palette-cmd-go-trash')).toBeInTheDocument()
+    expect(screen.queryByTestId('palette-cmd-go-settings')).toBeNull()
   })
 
   it.each([
@@ -2640,6 +2646,120 @@ describe('CommandPalette — Create page when nothing matches', () => {
     }
     expect(opened).toEqual(['Roadmap 2027'])
     expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
+  const commandIds = () =>
+    screen.queryAllByTestId(/^palette-cmd-(?!shortcut-)/).map((row) => row.dataset['testid'])
+
+  it.each([
+    ['trash', ['go-trash']],
+    ['open TRASH', ['go-trash']],
+    ['agen', ['go-agenda', 'settings-agent']],
+    ['back', ['navigate-back']],
+    // Its other names find it as well, below the commands it names.
+    ['theme', ['toggle-theme']],
+    ['restore', ['go-trash']],
+  ])('lists the commands %j names above Create page', async (query, ids) => {
+    await typeQuery(query)
+    expect(commandIds()).toEqual(ids.map((id) => `palette-cmd-${id}`))
+    const rows = screen.getAllByRole('option')
+    expect(rows[0]).toHaveAttribute('data-testid', `palette-cmd-${ids[0]}`)
+    expect(rows[ids.length]).toHaveAttribute('data-testid', 'palette-create-page')
+    await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+    expect(await axe(screen.getByTestId('command-palette'))).toHaveNoViolations()
+  })
+
+  it.each([
+    ['fr', 'historique', 'go-history'],
+    ['fr', "l'agenda", 'go-agenda'],
+    ['de', 'zustand', 'go-status'],
+  ] as const)(
+    'finds, in %s, the word %j after an apostrophe or a hyphen',
+    async (language, query, id) => {
+      await loadLocale(language)
+      await i18n.changeLanguage(language)
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en')
+      })
+      await typeQuery(query)
+      expect(commandIds()).toEqual([`palette-cmd-${id}`])
+    },
+  )
+
+  // "pen" is inside "Open", and "tr" is too short: Enter must not run a command.
+  it.each(['Roadmap', 'pen', 'tr'])(
+    'offers only Create page for %j, which names no command',
+    async (query) => {
+      await typeQuery(query)
+      expect(commandIds()).toEqual([])
+      expect(screen.queryByTestId('palette-commands-empty')).toBeNull()
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-testid', 'palette-create-page')
+    },
+  )
+
+  it('lists no more than three commands', async () => {
+    await typeQuery('open')
+    expect(commandIds()).toHaveLength(3)
+  })
+
+  it('lists the commands named so before those with another name for it', async () => {
+    await typeQuery('colour')
+    expect(commandIds()).toEqual(['palette-cmd-toggle-theme'])
+  })
+
+  it.each([
+    [
+      'a page of the very name typed',
+      'Settings',
+      ['palette-page-header-P', 'palette-cmd-go-settings'],
+    ],
+    [
+      'no page of that name',
+      'Settings of old',
+      ['palette-cmd-go-settings', 'palette-cmd-settings-general'],
+    ],
+  ])(
+    'puts the commands, for %s, where Enter opens the better match',
+    async (_case, title, first) => {
+      let resolve!: (r: ReturnType<typeof partitionedResp>) => void
+      mockedSearchBlocksPartitioned.mockReturnValue(
+        new Promise((r) => {
+          resolve = r
+        }),
+      )
+      render(<CommandPalette />)
+      openPalette()
+      fireEvent.change(screen.getByTestId('command-palette-input'), {
+        target: { value: 'settings' },
+      })
+      await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+      expect(commandIds()).toEqual([])
+      await act(async () => resolve(partitionedResp([makePageRow('P', title)], [])))
+      const rows = screen.getAllByRole('option')
+      expect(rows.slice(0, 2).map((row) => row.dataset['testid'])).toEqual(first)
+      await waitFor(() => expect(rows[0]).toHaveAttribute('aria-selected', 'true'))
+      expect(screen.getByTestId('palette-page-header-P')).toBeInTheDocument()
+    },
+  )
+
+  it('moves the choice from a command to the page of the very name when that page arrives', async () => {
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('OLD', 'Settings of old')], []),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    const input = screen.getByTestId('command-palette-input')
+    fireEvent.change(input, { target: { value: 'setting' } })
+    await screen.findByTestId('palette-page-header-OLD')
+    const command = screen.getByTestId('palette-cmd-go-settings')
+    await waitFor(() => expect(command).toHaveAttribute('aria-selected', 'true'))
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('P', 'Settings'), makePageRow('OLD', 'Settings of old')], []),
+    )
+    fireEvent.change(input, { target: { value: 'settings' } })
+    const page = await screen.findByTestId('palette-page-header-P')
+    expect(screen.getAllByRole('option')[0]).toBe(page)
+    await waitFor(() => expect(page).toHaveAttribute('aria-selected', 'true'))
   })
 
   it('offers no Create page while the query matches something', async () => {

@@ -62,6 +62,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     keywordsKey: 'settings.search.startup',
     desktopOnly: true,
   },
+  { tab: 'general', labelKey: 'settings.keepRunning.label', desktopOnly: true },
 
   { tab: 'appearance', labelKey: 'settings.tabAppearance' },
   { tab: 'appearance', labelKey: 'settings.themeLabel', keywordsKey: 'settings.search.theme' },

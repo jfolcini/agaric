@@ -47,7 +47,7 @@ import {
   type ActionMenuRowType,
   buildActionMenuActions,
 } from '@/components/palette/action-menu-actions'
-import { CommandsModeBody } from '@/components/palette/CommandsModeBody'
+import { CommandsModeBody, MatchingCommands } from '@/components/palette/CommandsModeBody'
 import {
   BLOCK_QUERY_LIMIT,
   LINK_MODE_BLOCK_LIMIT,
@@ -658,12 +658,16 @@ export function PaletteBody({
     return { type: value.slice(0, idx), id: value.slice(idx + 1) }
   }
 
+  // The row Enter runs, `value` of its CommandItem.
+  const [choice, setChoice] = useState('')
+
   // cmdk's `onValueChange` fires whenever the active row changes (arrow keys OR
-  // mouse hover, uncontrolled). `page:`/`recent:` values carry a page id
+  // mouse hover). `page:`/`recent:` values carry a page id
   // directly; every other row type (`block:`, `more:`, `cmd:`, `tag:`, `help:`,
   // `__escalate__`) is left alone: it is not a direct page navigation, or
   // would need an extra id→page lookup.
   function handlePaletteValueChange(value: string): void {
+    setChoice(value)
     const parsed = parseRowValue(value)
     if (parsed && (parsed.type === 'page' || parsed.type === 'recent')) {
       paletteRowPrefetchIntent.schedule(parsed.id)
@@ -916,6 +920,36 @@ export function PaletteBody({
   // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
+  // Commands wait for the first answer: before it, Enter would run one where a page of the very
+  // name typed may be about to come. Such a page stands above them, so Enter opens it.
+  const exactPageId =
+    groups[0]?.pageTitle.toLowerCase() === liveQueryLower ? groups[0].pageId : null
+  const exactFirst = exactPageId !== null
+  // cmdk keeps its choice when rows come in above it, so such a page has to take it.
+  const [chosenPageId, setChosenPageId] = useState(exactPageId)
+  if (exactPageId !== chosenPageId) {
+    setChosenPageId(exactPageId)
+    if (exactPageId !== null) setChoice(`page:${exactPageId}`)
+  }
+  const answered = debouncedQuery !== '' && !(loading && groups.length === 0)
+  const matchingCommands = !linkMode && answered && (
+    <MatchingCommands typed={trimmedQuery} onEscalate={escalate} onClose={onClose} t={t} />
+  )
+  const renderGroups = (shown: typeof groups) => (
+    <SearchModeGroups
+      groups={shown}
+      linkMode={linkMode}
+      onNavigatePage={(pageId, pageTitle) =>
+        handleNavigateToPage(pageId, pageTitle, consumeNewTab())
+      }
+      onNavigateBlock={(blockId, pageId, pageTitle) =>
+        handleNavigateToBlock(blockId, pageId, pageTitle, consumeNewTab())
+      }
+      onEscalateToMore={() => escalate(query.trim())}
+      t={t}
+    />
+  )
+
   return (
     // shouldFilter={false} — debounced FTS + Rust-side ranking already
     // produced the visible list; cmdk's fuzzy rescore would double-
@@ -923,6 +957,7 @@ export function PaletteBody({
     <Command
       shouldFilter={false}
       loop
+      value={choice}
       className="search-palette flex flex-col"
       onValueChange={handlePaletteValueChange}
     >
@@ -997,6 +1032,7 @@ export function PaletteBody({
           <HelpModeBody onClose={onClose} t={t} />
         ) : (
           <>
+            {!exactFirst && matchingCommands}
             {showRecentSearches && (
               <RecentSearchesGroup
                 recentSearches={filteredRecentSearches}
@@ -1042,19 +1078,14 @@ export function PaletteBody({
                 {t('palette.noPageMatch', { query: linkQuery })}
               </div>
             )}
-            {groups.length > 0 && (
-              <SearchModeGroups
-                groups={groups}
-                linkMode={linkMode}
-                onNavigatePage={(pageId, pageTitle) =>
-                  handleNavigateToPage(pageId, pageTitle, consumeNewTab())
-                }
-                onNavigateBlock={(blockId, pageId, pageTitle) =>
-                  handleNavigateToBlock(blockId, pageId, pageTitle, consumeNewTab())
-                }
-                onEscalateToMore={() => escalate(query.trim())}
-                t={t}
-              />
+            {exactFirst ? (
+              <>
+                {renderGroups(groups.slice(0, 1))}
+                {matchingCommands}
+                {renderGroups(groups.slice(1))}
+              </>
+            ) : (
+              renderGroups(groups)
             )}
             {showEscalationFooter && !phoneLayout && (
               <>

@@ -63,7 +63,8 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): (block: BlockRow) => st
 
   return useCallback(
     (block: BlockRow): string | null => {
-      if (!block.page_id) return null
+      // A page is its own owning page: it was deleted from nowhere.
+      if (!block.page_id || block.page_id === block.id) return null
       const resolved = pageMap.get(block.page_id)
       if (resolved === undefined) return null // not yet loaded
       // A page in the Trash too still has its title; only a purged one is unnamed.

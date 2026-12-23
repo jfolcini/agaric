@@ -2882,8 +2882,8 @@ describe('App — header search trigger', () => {
   })
 })
 
-// A capture link's text belongs to the opening it caused: Quick Capture
-// opened afterwards by the floating button (or the hotkey, the same setter) starts empty.
+// Cancel drops a capture link's text: Quick Capture opened afterwards by the
+// floating button (or the hotkey, the same setter) starts empty.
 describe('App — Quick Capture after a capture link', () => {
   it('opens empty from the floating button after a link-filled capture was cancelled', async () => {
     mockedUseIsMobile.mockReturnValue(true)

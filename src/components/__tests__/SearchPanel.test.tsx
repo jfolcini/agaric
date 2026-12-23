@@ -1397,13 +1397,11 @@ describe('SearchPanel', () => {
 
   // the flat listbox was replaced with per-group
   // listboxes (one per page), wrapped in a `role="region"` with the
-  // localised label. The per-group listbox `aria-label` resolves via
-  // `t('search.groupExpandedLabel', { pageTitle: ... })`. We assert
-  // both surfaces here to lock in the a11y model rather than the old
-  // single-listbox label.
-  it('results region + per-group listbox aria-labels resolve via t() ()', async () => {
+  // localised label.
+  it('names the results region, and each listbox by its page', async () => {
     stubInvoke({
-      search_blocks: () => searchPage([makeSearchResult()]),
+      search_blocks: () =>
+        searchPage([makeSearchResult({ block_type: 'page', content: 'Owning Page' })]),
     })
 
     render(<SearchPanel />)
@@ -1415,7 +1413,7 @@ describe('SearchPanel', () => {
         screen.getByRole('region', { name: t('search.resultsRegionLabel') }),
       ).toBeInTheDocument()
     })
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.getByRole('listbox', { name: 'Owning Page' })).toBeInTheDocument()
   })
 
   // =========================================================================
