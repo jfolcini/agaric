@@ -25,6 +25,7 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { getActiveEditor } from '@/editor/active-editor'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { focusIsFree, useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { untitledOr } from '@/lib/block-title'
 import { displayPageTitle } from '@/lib/date-utils'
@@ -36,7 +37,8 @@ const SEARCH_DEBOUNCE_MS = 300
 /** The page picked: one there is, or one to make by this title. */
 export type PagePick = { id: string; title: string } | { create: string }
 
-interface MoveToPageDialogProps {
+/** What the window asks with, while it is open. */
+export interface MoveToPageRequest {
   /** Pages the blocks cannot go to: the one they are on, and themselves. */
   excludedIds: readonly string[]
   searchPages: (query: string) => Promise<PickerItem[]>
@@ -57,14 +59,15 @@ function recentPages(): PickerItem[] {
 }
 
 export function MoveToPageDialog({
+  open,
   excludedIds,
   searchPages,
   onPick,
   onClose,
-}: MoveToPageDialogProps): React.ReactElement {
+}: MoveToPageRequest & { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
   const { Root, Content, Header, Title, Description } = useDialogOrSheet('dialog')
-  const returnFocus = useReturnFocus(true)
+  const returnFocus = useReturnFocus(open)
   const checkboxId = useId()
   const [typed, setTyped] = useState('')
   const offered = (query: string, items: PickerItem[]) => ({
@@ -78,11 +81,11 @@ export function MoveToPageDialog({
   const query = typed.trim()
   const latestQuery = useRef('')
 
-  const giveFocusBack = () => {
+  useFocusOnClose(open, () => {
     returnFocus()
     // The block menu's row that opened the window is gone, the editor under it is not.
-    if (document.activeElement === document.body) getActiveEditor()?.commands.focus()
-  }
+    if (focusIsFree()) getActiveEditor()?.commands.focus()
+  })
 
   const show = (wanted: string, answer: PickerItem[]) => {
     const next = offered(wanted, answer)
@@ -125,8 +128,8 @@ export function MoveToPageDialog({
   }
 
   return (
-    <Root open onOpenChange={(open) => !open && onClose()}>
-      <Content data-editor-portal="" onCloseAutoFocus={giveFocusBack}>
+    <Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <Content data-editor-portal="">
         <Header>
           <Title>{t('moveToPage.title')}</Title>
           <Description className="sr-only">{t('moveToPage.description')}</Description>
