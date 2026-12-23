@@ -123,7 +123,11 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
         .await
         .expect("the sweep");
 
-    let mut changed: Vec<&str> = swept.changed.iter().map(|id| id.as_str()).collect();
+    let mut changed: Vec<&str> = swept
+        .changed
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
     changed.sort_unstable();
     assert_eq!(
         changed,

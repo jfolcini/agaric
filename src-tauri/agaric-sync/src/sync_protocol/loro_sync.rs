@@ -1698,7 +1698,7 @@ pub struct Swept {
 /// its imports took out of a doc (Pass D) that no engine holds now that every
 /// space's doc has landed. Every recorded row is cleared: an id an engine
 /// holds was claimed by its new doc's import, which owns its rows, and one
-/// that two hold is left to the doc moved to last ([`keep_latest_moves`]).
+/// that two hold is left to the doc moved to last (`keep_latest_moves`).
 /// Returns the purged ids, for the caller's cache fan-out, with the blocks it
 /// kept: a block written here under a purged one, which no purging device saw
 /// (`deferred_keep`).
