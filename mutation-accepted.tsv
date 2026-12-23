@@ -106,10 +106,6 @@ frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onCh
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
-# #5965 template-utils: `ids[null]` is undefined, which the next guard drops; the outer check is for the index type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorIndex !== null) {
-# #5965 template-utils: `create_blocks_batch` returns one row per spec and `cursorIndex` indexes a spec, so the id is always there; the guard is for the indexed type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
 # #5965 template-utils: a null format throws in `toDateFnsPattern`, inside the try whose catch returns the same fallback; the guard narrows the type
 frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null) return fallback
 # #3763 to-search-filter: `invalid` is the one kind that projects to nothing; switch-exhaustiveness-check requires its case, and a case that does nothing is not missed when emptied or unmatched
@@ -249,13 +245,15 @@ frontend	src/stores/tabs.ts	OptionalChaining	41	1	closedTabs.some(({ tab }, i) =
 frontend	src/stores/useCommandPaletteStore.ts	BooleanLiteral	9	1	newTab: false,
 # page-blocks-reducers: `false` arm, the others are killed: the text of a block just written is never null in the answer; the test is for the row's type
 frontend	src/stores/page-blocks-reducers.ts	ConditionalExpression	5	1	if (typeof written !== 'string' || written === sent || !save.isNewest()) return
-# page-blocks-reducers: a slash command's block is in the store, with a text: the `?.` and the `?? ''` are for the types
-frontend	src/stores/page-blocks-reducers.ts	OptionalChaining	33	1	const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
-frontend	src/stores/page-blocks-reducers.ts	StringLiteral	75	1	const save = queueSave(blockId, get().blocksById.get(blockId)?.content ?? '')
 # page-blocks-reducers: with nothing to wait for, the command goes out a tick later; no gesture makes two changes in one tick
-frontend	src/stores/page-blocks-reducers.ts	ConditionalExpression	5	2	if (held) await held
 frontend	src/stores/page-blocks-reducers.ts	ArrayDeclaration	21	1	const turn = inTurn([])
 frontend	src/stores/page-blocks-reducers.ts	ConditionalExpression	5	3	if (turn) await turn
+# space: the lengths are compared first, so `b[i]` is always there; the `?.` is for the indexed type
+frontend	src/stores/space.ts	OptionalChaining	20	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+frontend	src/stores/space.ts	OptionalChaining	43	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+frontend	src/stores/space.ts	OptionalChaining	76	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+# space: with no default space set, removing the preference changes nothing
+frontend	src/stores/space.ts	ConditionalExpression	5	1	if (defaultSpace !== null && !spaces.some((s) => s.id === defaultSpace)) {
 # picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
 frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }

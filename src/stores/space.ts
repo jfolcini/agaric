@@ -98,8 +98,7 @@ function reconcileCurrentSpaceId(
   defaultSpace: string | null,
   launching: boolean,
 ): string | null {
-  const exists = (id: string | null): id is string =>
-    id !== null && available.some((s) => s.id === id)
+  const exists = (id: string | null): id is string => available.some((s) => s.id === id)
   if (launching && exists(defaultSpace)) return defaultSpace
   if (exists(current)) return current
   if (exists(defaultSpace)) return defaultSpace
@@ -132,9 +131,8 @@ export const useSpaceStore = create<SpaceState>()(
 
         getCurrentAccent: () => {
           const { currentSpaceId, availableSpaces } = get()
-          if (currentSpaceId === null) return DEFAULT_ACCENT_TOKEN
           const active = availableSpaces.find((s) => s.id === currentSpaceId)
-          // Unset, empty, or the row is gone: the default, so the chip never blanks.
+          // No space, no accent or an empty one: the default, so the chip never blanks.
           const token = active?.accent_color
           if (token == null || token === '') return DEFAULT_ACCENT_TOKEN
           return token
@@ -143,20 +141,6 @@ export const useSpaceStore = create<SpaceState>()(
         refreshAvailableSpaces: async () => {
           try {
             const raw = await listSpacesOnceBackendStarted()
-            // A non-array response reads as no spaces, so a shape mismatch cannot crash the UI.
-            if (!Array.isArray(raw)) {
-              logger.warn(
-                LOG_MODULE,
-                'list_spaces returned a non-array response; treating as empty',
-              )
-              set({
-                availableSpaces: [],
-                currentSpaceId: null,
-                isReady: true,
-                lastRefreshOutcome: { kind: 'ok' },
-              })
-              return
-            }
             // Every sync tick refreshes; an unchanged list keeps its
             // identity so subscribers don't re-render for nothing.
             const prev = get().availableSpaces
@@ -182,11 +166,7 @@ export const useSpaceStore = create<SpaceState>()(
             // The active space vanished (deleted on another device): say why
             // it changed, once. Not on first boot, nor when a launch opens the
             // default space, nor with no space to fall back to.
-            if (
-              prevCurrent !== null &&
-              nextCurrent !== null &&
-              !spaces.some((s) => s.id === prevCurrent)
-            ) {
+            if (prevCurrent !== null && !spaces.some((s) => s.id === prevCurrent)) {
               const newSpace = spaces.find((s) => s.id === nextCurrent)
               if (newSpace) {
                 notify.warning(i18n.t('space.activeDeletedNotification', { space: newSpace.name }))
