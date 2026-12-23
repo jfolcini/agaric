@@ -1,4 +1,4 @@
-# Session 5064 — drawings for empty screens
+# Session 5066 — drawings for empty screens
 
 Third of four PRs for #7594. In the Spore print look an empty Trash shows a basket, an empty Agenda a mushroom under the moon, and empty Pages a young one with its roots.
 

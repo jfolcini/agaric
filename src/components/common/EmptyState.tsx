@@ -48,13 +48,10 @@ function EmptyStateIcon({
 
 function EmptyStatePicture({
   screen,
-  icon,
-}: {
-  screen: EmptyScreen
-  icon: EmptyStateProps['icon']
-}): React.ReactElement {
+  ...icon
+}: Pick<EmptyStateProps, 'icon' | 'compact'> & { screen: EmptyScreen }): React.ReactElement {
   const svg = LOOKS[useTheme().look].empty?.[screen]
-  if (svg === undefined) return <EmptyStateIcon icon={icon} />
+  if (svg === undefined) return <EmptyStateIcon {...icon} />
   return (
     <div
       data-empty-picture={screen}
@@ -81,7 +78,7 @@ export function EmptyState({
       className={cn('text-center text-sm text-muted-foreground', compact ? 'p-6' : 'p-8')}
     >
       {picture ? (
-        <EmptyStatePicture screen={picture} icon={icon} />
+        <EmptyStatePicture screen={picture} icon={icon} compact={compact} />
       ) : (
         <EmptyStateIcon icon={icon} compact={compact} />
       )}
