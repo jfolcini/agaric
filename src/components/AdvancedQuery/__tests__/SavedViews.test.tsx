@@ -335,23 +335,34 @@ describe('SavedViews', () => {
     expect(mockedWriteText).toHaveBeenLastCalledWith('{{query budget state:TODO}}')
   })
 
-  it('turns the row off for a view that fits in no block, and a screen reader hears why', async () => {
-    const filter = { type: 'Not', child: TODO_SPEC.filter } as const
-    await saveView(SPACE_ID, 'Unfit', { kind: 'query', spec: { ...TODO_SPEC, filter } })
-    renderPicker()
-    const user = userEvent.setup()
-    const menu = await openActions(user, 'Unfit')
-    const row = copyRow(menu)
-    expect(row).toHaveAttribute('aria-disabled', 'true')
-    expect(row).toHaveAccessibleDescription(
+  it.each([
+    [
+      'words beside a NOT',
+      { ...TODO_SPEC, filter: { type: 'Not', child: TODO_SPEC.filter } as const },
       'Search words and these conditions do not fit in one block',
-    )
-    expect(await axe(menu)).toHaveNoViolations()
+    ],
+    [
+      'only the words [[Page]]',
+      { ...TODO_SPEC, filter: { type: 'And', children: [] } as const, fulltext: '[[Page]]' },
+      'These search words do not fit in a block',
+    ],
+  ])(
+    'turns the row off for a view with %s, and a screen reader hears why',
+    async (_name, spec, why) => {
+      await saveView(SPACE_ID, 'Unfit', { kind: 'query', spec })
+      renderPicker()
+      const user = userEvent.setup()
+      const menu = await openActions(user, 'Unfit')
+      const row = copyRow(menu)
+      expect(row).toHaveAttribute('aria-disabled', 'true')
+      expect(row).toHaveAccessibleDescription(why)
+      expect(await axe(menu)).toHaveNoViolations()
 
-    await user.click(row)
-    expect(mockedWriteText).not.toHaveBeenCalled()
-    expect(menu).toBeInTheDocument()
-  })
+      await user.click(row)
+      expect(mockedWriteText).not.toHaveBeenCalled()
+      expect(menu).toBeInTheDocument()
+    },
+  )
 
   it('shows the error of opening it for a view that cannot be read', async () => {
     await saveView(SPACE_ID, 'No filter', { kind: 'query', spec: { sort: [] } })

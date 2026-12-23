@@ -7,6 +7,9 @@ import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { filterToQueryText, unescapeQueryText } from '@/lib/query-text'
 import { parseQuerySpec } from '@/stores/advancedQuery'
 
+/** Why no line holds a view, as the i18n key that says it: its words alone, or beside its conditions. */
+export type ViewUnfit = 'copyUnfitWords' | 'copyUnfit'
+
 /** What a view can have that a query block cannot. */
 export type ViewOnlyPart = 'order' | 'groups' | 'summaries' | 'board'
 
@@ -30,15 +33,18 @@ function pastable(line: string): string | null {
 }
 
 /**
- * The line for the saved view `payload`, or `null` when no line holds both its
- * words and its conditions: the coded form has no place for words. Throws, as
+ * The line for the saved view `payload`, or why no line
+ * holds its words: the coded form has no place for them. Throws, as
  * opening the view does, when the payload cannot be read.
  */
-export function viewQueryBlock(payload: unknown): ViewQueryBlock | null {
+export function viewQueryBlock(payload: unknown): ViewQueryBlock | ViewUnfit {
   const spec = parseQuerySpec(payload)
   const text = filterToQueryText(spec.filter, spec.fulltext)
   const readable = text === null ? null : pastable(`{{query ${text}}}`)
-  if (readable === null && spec.fulltext.trim() !== '') return null
+  if (readable === null && spec.fulltext.trim() !== '') {
+    const { filter } = spec
+    return filter.type === 'And' && filter.children.length === 0 ? 'copyUnfitWords' : 'copyUnfit'
+  }
   const coded = encodeInlineQueryPayload({ filter: spec.filter, table: false })
   const has: Record<ViewOnlyPart, boolean> = {
     order: spec.sort.length > 0,
