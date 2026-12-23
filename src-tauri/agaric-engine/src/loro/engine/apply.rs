@@ -812,8 +812,10 @@ impl LoroEngine {
     /// under both keys, or a genuine same-name coalesce (LWW decides on
     /// insert). A key held by a tag that is itself moving away is free, so
     /// every stale key is deleted before any entry is written: a chain of
-    /// renames moves whole. The degraded raw-id key is a tag's current key
-    /// while its block is unresolvable, so nothing moves off it.
+    /// renames moves whole. Nothing moves off a tag's own id: no other tag
+    /// can take that key, and a move back under the name would put a tag
+    /// [`Self::apply_add_tag`] kept there under a key that another device's
+    /// removal of the name's later holder deletes (#7627).
     pub(super) fn rekey_stale_tag_entries(
         &self,
         block_id: &str,
@@ -834,8 +836,8 @@ impl LoroEngine {
         let mut moves: Vec<(&str, String, &str)> = Vec::new(); // (old_key, new_key, tag_id)
         for (key, tag_id) in &entries {
             let current_key = self.tag_map_key_for(tag_id);
-            if &current_key == key {
-                continue; // already under its current name — nothing to do
+            if &current_key == key || key == tag_id {
+                continue; // under its current name, or under its own id
             }
             let held_by_its_name = holders
                 .get(current_key.as_str())

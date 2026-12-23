@@ -4692,9 +4692,9 @@ mod tag_convergence_tests {
         );
     }
 
-    /// A tag in the Trash does not hold its name: a new tag of that name
-    /// added to the same block takes the name key, and the trashed tag's
-    /// entry moves to its id instead of being written over (#7627).
+    /// A new tag that takes a trashed tag's name on a block writes the trashed
+    /// tag's entry under its id before it takes the name key, where it wrote
+    /// over it before (#7627).
     #[test]
     fn a_new_tag_under_a_trashed_tags_name_keeps_the_trashed_tag_on_the_block() {
         let mut a = LoroEngine::with_peer_id("device-7627-a").expect("peer a");
@@ -4714,6 +4714,56 @@ mod tag_convergence_tests {
             vec![TAG_X.to_string(), TAG_Y.to_string()],
             "the block carries the trashed tag and the new one"
         );
+    }
+
+    /// A tag kept under its id stays there after it is restored. Moved back
+    /// to its name by a later add, it would sit under a key another device's
+    /// removal of the tag that took the name deletes: X carries a restored
+    /// `#urgent` under its id and the renamed `#soon` under the stale
+    /// "urgent"; A adds a tag to X while B, apart, takes `#soon` off it.
+    #[test]
+    fn a_restored_tag_kept_under_its_id_is_not_moved_back_to_its_name() {
+        const TAG_Z: &str = "01HZ0000000000000000000T03";
+        let mut a = LoroEngine::with_peer_id("device-7627-e").expect("peer a");
+        let mut b = LoroEngine::with_peer_id("device-7627-f").expect("peer b");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "urgent", None, 1)
+            .expect("create the first urgent");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add it");
+        a.apply_delete_block(TAG_X, "1700000000000")
+            .expect("trash it");
+        a.apply_create_block(TAG_Y, "tag", "urgent", None, 2)
+            .expect("create the second urgent");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add it");
+        a.apply_edit_via_diff_splice(TAG_Y, "soon")
+            .expect("rename the second");
+        a.apply_restore_block(TAG_X).expect("restore the first");
+        sync(&a, &mut b);
+
+        a.apply_create_block(TAG_Z, "tag", "later", None, 3)
+            .expect("create another tag");
+        a.apply_add_tag(BLOCK_A, TAG_Z).expect("A adds it");
+        // B's removal is written after A's add.
+        for (n, id) in [BLOCK_B, "01HZ0000000000000000000B03"].iter().enumerate() {
+            b.apply_create_block(id, "content", "written meanwhile", None, 4 + n as i64)
+                .expect("B writes on");
+        }
+        b.apply_remove_tag(BLOCK_A, TAG_Y).expect("B removes soon");
+
+        let (a_bytes, b_bytes) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
+        a.import(&b_bytes).expect("a imports b");
+        b.import(&a_bytes).expect("b imports a");
+
+        for engine in [&a, &b] {
+            assert!(
+                engine
+                    .read_tags(BLOCK_A)
+                    .expect("read tags")
+                    .contains(&TAG_X.to_string()),
+                "the restored #urgent stays on the block"
+            );
+        }
     }
 
     /// An add that takes no trashed tag's name leaves the trashed tag's
