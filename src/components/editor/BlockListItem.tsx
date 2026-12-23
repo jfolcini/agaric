@@ -54,11 +54,6 @@ const DateEditor = lazy(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 
-/** A key on a control in the row is not the row's, but Escape still ends a drag. */
-function keepFromRow(e: React.KeyboardEvent): void {
-  if (e.key !== 'Escape') e.stopPropagation()
-}
-
 /** The row's leading control: a task's checkbox, which writes its state from here. */
 function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string }) {
   if (!task?.todo_state) return null
@@ -166,6 +161,8 @@ export interface BlockListItemProps {
   blockId?: string
   /** Whether this item is focused via keyboard navigation. */
   isFocused?: boolean
+  /** Its place in that navigation, which a key on one of its controls moves on from. */
+  rowIndex?: number
   /**
    * Optional inline `style` —
    * `@tanstack/react-virtual` consumers (AgendaResults, HistoryListView,
@@ -284,6 +281,7 @@ function BlockListItemInner({
   testId,
   blockId,
   isFocused,
+  rowIndex,
   style,
   liRef,
   dataIndex,
@@ -393,6 +391,7 @@ function BlockListItemInner({
       )}
       data-testid={testId}
       data-block-list-item
+      data-row-index={rowIndex}
       id={testId || blockId ? `block-item-${blockId}` : undefined}
       tabIndex={rovingTabIndex}
       onClick={(e) => {
@@ -455,7 +454,10 @@ function BlockListItemInner({
               )}
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={keepFromRow}
+              // The row opens its block on Enter or Space; every other key is the list's from here too.
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+              }}
               data-testid="reschedule-btn"
             >
               <CalendarDays className="h-4 w-4" />

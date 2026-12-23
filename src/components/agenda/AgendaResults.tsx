@@ -382,6 +382,7 @@ export function AgendaResults({
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
         isFocused={focusedIndex === currentFlatIndex}
+        rowIndex={currentFlatIndex}
       />
     )
   }

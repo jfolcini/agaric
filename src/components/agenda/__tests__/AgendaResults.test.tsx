@@ -1025,6 +1025,43 @@ describe('AgendaResults', () => {
     expect(tabStop()).toHaveTextContent('Task B1')
   })
 
+  it.each([
+    ['checkbox', '.task-marker'],
+    ['priority', '.priority-badge'],
+    ['date', '.due-date-chip'],
+    ['reschedule button', '.reschedule-btn'],
+  ])('an arrow key on a row’s %s goes to the row beside that one', async (_name, control) => {
+    const user = userEvent.setup()
+    const blocks = ['B1', 'B2', 'B3', 'B4'].map((id) =>
+      makeBlock({
+        id,
+        content: `Task ${id}`,
+        todo_state: 'TODO',
+        priority: '1',
+        due_date: control === '.reschedule-btn' ? null : '2025-06-15',
+      }),
+    )
+    render(<AgendaResults {...defaultProps({ blocks })} />)
+    const rows = screen.getAllByTestId('agenda-results-item')
+    const press = async (row: number, key: string) => {
+      act(() => rows[row]?.querySelector<HTMLElement>(control)?.focus())
+      await user.keyboard(key)
+    }
+
+    // The cursor is still on the first row.
+    await press(2, '{ArrowDown}')
+    expect(rows[3]).toHaveFocus()
+    expect(rows[3]).toHaveAttribute('tabindex', '0')
+
+    await press(2, '{ArrowUp}')
+    expect(rows[1]).toHaveFocus()
+
+    // Beside the cursor's own row.
+    await press(0, '{ArrowDown}')
+    expect(rows[1]).toHaveFocus()
+    expect(rows.filter((row) => row.tabIndex === 0)).toEqual([rows[1]])
+  })
+
   it('starts over in another space, whose filters can be the same', async () => {
     const user = userEvent.setup()
     const blocks = ['B1', 'B2', 'B3'].map((id) => makeBlock({ id, content: `Task ${id}` }))

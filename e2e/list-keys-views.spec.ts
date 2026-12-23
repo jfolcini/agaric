@@ -60,6 +60,40 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     await expect(pageTitle(page)).toHaveText('Projects')
   })
 
+  // Only a real browser scrolls. The cursor is on the first row throughout, as after a click.
+  test('Agenda results: an arrow key on a control of the last row in view goes to the next row and scrolls to it', async ({
+    page,
+  }) => {
+    await seedSearchBlocks(
+      page,
+      Array.from({ length: 40 }, (_, i) => ({
+        content: `long task ${String(i).padStart(2, '0')}`,
+        todo: 'TODO',
+        due: 0,
+      })),
+    )
+    const rows = page.getByTestId('agenda-results-item')
+    const focused = page.locator('[data-testid="agenda-results-item"]:focus')
+    for (const control of ['.task-marker', '.due-date-chip']) {
+      await navigateToView(page, 'Pages')
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Agenda view' }).click()
+      await expect(rows.first()).toBeInViewport()
+      const last = await rows.evaluateAll((all) =>
+        all.findLastIndex((row) => row.getBoundingClientRect().bottom <= window.innerHeight),
+      )
+      const next = rows.nth(last + 1)
+      await expect(next).not.toBeInViewport({ ratio: 0.9 })
+      const nextText = (await next.textContent()) ?? ''
+
+      await rows.nth(last).locator(control).focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(focused).toHaveText(nextText)
+      await expect(focused).toHaveClass(/list-cursor/)
+      await expect(focused).toBeInViewport({ ratio: 0.9 })
+    }
+  })
+
   test('Done panel: arrows, Home and End move the cursor, Enter opens the row’s page', async ({
     page,
   }) => {

@@ -386,6 +386,7 @@ export function DonePanel({
                     onClick={rowHandlers.onClick}
                     onKeyDown={rowHandlers.onKeyDown}
                     isFocused={focusedIndex === row.flatItemIndex}
+                    rowIndex={row.flatItemIndex}
                   />
                 )
               })}

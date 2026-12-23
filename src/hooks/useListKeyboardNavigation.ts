@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 export interface UseListKeyboardNavigationOptions {
   /** Number of items in the list */
@@ -217,6 +218,23 @@ export function showListCursor(): void {
   })
 }
 
+/**
+ * A key that moves the cursor, pressed on a control in a row (its checkbox, its
+ * date), moves it from that row: the row takes the focus and the cursor first,
+ * so both go on to the next one and it scrolls into view.
+ */
+function cursorToPressedRow(
+  e: React.KeyboardEvent | KeyboardEvent,
+  setIndex: Dispatch<SetStateAction<number>>,
+): void {
+  if (!(e.target instanceof Element)) return
+  const row = e.target.closest<HTMLElement>('[data-row-index]')
+  // Pressed on a row, the cursor may be ahead of the focus: a jump is still scrolling to it.
+  if (row === null || row === e.target) return
+  row.focus({ preventScroll: true })
+  flushSync(() => setIndex(Number(row.dataset['rowIndex'])))
+}
+
 export function useListKeyboardNavigation(
   options: UseListKeyboardNavigationOptions,
 ): UseListKeyboardNavigationReturn {
@@ -276,8 +294,11 @@ export function useListKeyboardNavigation(
     for (const rule of KEY_RULES) {
       if (!rule.matches(e, opts)) continue
       if (rule.preventDefault) e.preventDefault()
+      if (!rule.selects) {
+        cursorToPressedRow(e, setFocusedIndex)
+        showListCursor()
+      }
       rule.apply(setFocusedIndex, opts, focusedIndex)
-      if (!rule.selects) showListCursor()
       if (!document.activeElement?.closest(OVERLAY_SELECTOR)) {
         options.listRef?.current?.focus({ preventScroll: true })
       }

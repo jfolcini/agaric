@@ -1033,7 +1033,7 @@ function PageModeDocument({
     }
     actions.current = {
       cycle: (id) => afterSave(id, () => cycleTask(id)),
-      setTask: (id, state) => void afterSave(id, () => setTask(id, state)),
+      setTask: (id, state) => afterSave(id, () => setTask(id, state)),
       // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
         void afterSaveAll(ids, async (saved) => {

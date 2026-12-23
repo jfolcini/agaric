@@ -87,6 +87,7 @@ export function DayTaskList({
               className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
               testId="day-task"
               isFocused={focusedIndex === index}
+              rowIndex={index}
               {...getRowHandlers(task)}
             />
           )
