@@ -36,6 +36,7 @@ import {
   openPageMobile,
   openSearchSheet,
   saveBlock,
+  scrollerOf,
   settleBackend,
   test,
   touchLongPress,
@@ -597,7 +598,7 @@ test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @ed
     ).toHaveCount(0)
     await navigateMobile(page, 'Agenda')
     await expect(page.getByTestId('agenda-results-item').first()).toBeVisible()
-    await expect(page.locator('.agenda-results-scroll')).toHaveCount(0)
+    expect(await scrollerOf(page.locator('.agenda-results-list'))).toBe('main-content')
   })
 
   test('a toast sits above the bottom bar', async ({ page }) => {

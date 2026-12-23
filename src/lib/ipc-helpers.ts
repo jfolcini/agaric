@@ -144,14 +144,15 @@ export async function readProperties(
  * `list_trash`'s cursor chain to completion — independent of whatever page
  * / cursor position the caller's own UI list happens to be showing.
  * Shared by {@link restoreAllDeletedInSpace} and
- * {@link purgeAllDeletedInSpace}.
+ * {@link purgeAllDeletedInSpace}, which alone also takes the empty blocks the
+ * Trash does not list (`includeEmpty`).
  */
-async function collectAllTrashRootIds(spaceId: string): Promise<string[]> {
+async function collectAllTrashRootIds(spaceId: string, includeEmpty: boolean): Promise<string[]> {
   const ids: string[] = []
   let cursor: string | null = null
   for (;;) {
     const page: PageResponse<BlockRow> = unwrap(
-      await commands.listTrash(cursor, PAGINATION_LIMIT, requireActiveScope(spaceId)),
+      await commands.listTrash(cursor, PAGINATION_LIMIT, requireActiveScope(spaceId), includeEmpty),
     )
     ids.push(...page.items.map((b: BlockRow) => b.id))
     if (!page.has_more || page.next_cursor == null) break
@@ -178,7 +179,7 @@ async function collectAllTrashRootIds(spaceId: string): Promise<string[]> {
  * shows the failure.
  */
 export async function restoreAllDeletedInSpace(spaceId: string): Promise<BulkTrashResponse> {
-  const ids = await collectAllTrashRootIds(spaceId)
+  const ids = await collectAllTrashRootIds(spaceId, false)
   let affectedCount = 0
   // This chunk loop depends on the ORDER of `ids`:
   // `restore_blocks_by_ids` REFUSES a live id, and
@@ -263,7 +264,7 @@ export class PartialPurgeError extends Error {
  * that progress is not discarded from the caller's view of the outcome.
  */
 export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrashResponse> {
-  const ids = await collectAllTrashRootIds(spaceId)
+  const ids = await collectAllTrashRootIds(spaceId, true)
   let affectedCount = 0
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
     try {

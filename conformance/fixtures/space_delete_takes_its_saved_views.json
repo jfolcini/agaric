@@ -174,7 +174,8 @@
         "scope": {
           "kind": "active",
           "space_id": "C1"
-        }
+        },
+        "includeEmpty": false
       },
       "command": "list_trash",
       "comment": "The view is a trash root of its space.",

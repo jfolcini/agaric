@@ -153,7 +153,7 @@ async function rowsOf(page: Page, pageId: string, task: string): Promise<TaskRow
 async function tick(page: Page, id: string): Promise<void> {
   const marker = page.locator(`[data-block-id="${id}"] [data-testid="task-marker"]`)
   await marker.click()
-  await expect(marker).toHaveAttribute('aria-label', /^Task: DONE\./)
+  await expect(marker).toHaveAttribute('aria-label', 'Done')
 }
 
 /** The texts of the projected entries in the Due panel of journal day `day`. */

@@ -102,7 +102,7 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
 /// Returns a fresh, per-test `LoroState`. #2249: an ordinary value, not a
 /// process-global — the ENGINE STATE itself is per-instance and cannot
 /// leak between tests. HOWEVER,
-/// `dispatch_restore_descendants_parse_failure_bumps_divergence_metric`
+/// `dispatch_restored_parse_failure_bumps_divergence_metric`
 /// below asserts an exact delta on `descendant_fanout_dropped`, a
 /// process-global counter that `apply.rs` bumps from several sites
 /// reachable by the other tests in this binary. For why that read is
@@ -223,12 +223,12 @@ async fn restore_block_dispatches_to_loro_for_each_descendant() {
     }
 }
 
-/// Direct-helper test — exercises `dispatch_restore_descendants`
+/// Direct-helper test — exercises `dispatch_restored`
 /// in isolation, bypassing the full `apply_op` path.  Asserts the
 /// helper's empty-input fast path AND the per-descendant fanout
 /// shape.
 #[tokio::test]
-async fn dispatch_restore_descendants_empty_list_is_noop() {
+async fn dispatch_restored_empty_list_is_noop() {
     let (pool, _dir) = fresh_pool().await;
     seed_deleted_subtree(&pool).await;
     let state = fresh_loro_state();
@@ -254,7 +254,7 @@ async fn dispatch_restore_descendants_empty_list_is_noop() {
 
     // Empty descendant list — no engine mutations expected.
     let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restore_descendants(&mut conn, &root, &[], &state).await;
+    super::dispatch_restored(&mut conn, &root, &[], None, &state).await;
 
     // Engine state unchanged: every block is still deleted (we
     // seeded them deleted in seed_engine_with_deleted_subtree).
@@ -267,7 +267,7 @@ async fn dispatch_restore_descendants_empty_list_is_noop() {
     }
 }
 
-/// A malformed root payload makes `dispatch_restore_descendants`
+/// A malformed root payload makes `dispatch_restored`
 /// abort the fan-out (warn + early-return), leaving the engine
 /// divergent from the SQL restore. The
 /// `descendant_fanout_dropped` counter must bump exactly once on that
@@ -275,14 +275,14 @@ async fn dispatch_restore_descendants_empty_list_is_noop() {
 /// replay.
 ///
 /// Drives the parse-failure skip path: a real `&LoroState` is passed (#2249
-/// — `dispatch_restore_descendants` takes it as a required parameter, so
+/// — `dispatch_restored` takes it as a required parameter, so
 /// there is no "engine not installed" early-return to avoid), and the
 /// cohort is non-empty (so the empty-list fast path is not taken), but the
 /// root record's payload is not valid JSON — so the
 /// `serde_json::from_str::<RestoreBlockPayload>` parse fails and the
 /// helper bumps the counter and returns.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn dispatch_restore_descendants_parse_failure_bumps_divergence_metric() {
+async fn dispatch_restored_parse_failure_bumps_divergence_metric() {
     let (pool, _dir) = fresh_pool().await;
     seed_deleted_subtree(&pool).await;
     // A real `&LoroState` is always passed (#2249: required parameter,
@@ -303,7 +303,7 @@ async fn dispatch_restore_descendants_parse_failure_bumps_divergence_metric() {
     };
 
     // Non-empty cohort so the empty-list fast path is not taken.
-    let cohort = [PAGE_ID.to_string(), CHILD_1.to_string()];
+    let cohort = [PAGE_ID, CHILD_1];
 
     // Sample the process-global counter as a delta rather than an absolute:
     // it is monotonic, and under plain `cargo test` (one process, tests on
@@ -312,7 +312,7 @@ async fn dispatch_restore_descendants_parse_failure_bumps_divergence_metric() {
     // between the two reads.
     let before = super::descendant_fanout_dropped::count();
     let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restore_descendants(&mut conn, &root, &cohort, &state).await;
+    super::dispatch_restored(&mut conn, &root, &cohort, None, &state).await;
     let after = super::descendant_fanout_dropped::count();
 
     assert_eq!(
@@ -426,4 +426,53 @@ async fn a_restore_whose_repair_failed_still_owes_it() {
             .collect();
         assert_eq!(owed_repairs(&pool).await, owed, "without {table}");
     }
+}
+
+/// A note's search text spells out the page it mentions. It loses the name
+/// with the deleted page and gets it back with the restored one.
+#[tokio::test]
+async fn a_deleted_and_restored_page_leaves_and_rejoins_the_text_that_mentions_it() {
+    const TARGET: &str = "01HZ0000000000000000000TGT";
+    const NOTE: &str = "01HZ000000000000000000NTE1";
+    let (pool, _dir) = fresh_pool().await;
+    for (id, block_type, content) in [
+        (TARGET, "page", "Roadmap".to_owned()),
+        (NOTE, "content", format!("see [[{TARGET}]]")),
+    ] {
+        sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, ?, ?)")
+            .bind(id)
+            .bind(block_type)
+            .bind(content)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    agaric_store::cache::reindex_block_links(&pool, NOTE)
+        .await
+        .unwrap();
+    agaric_store::fts::rebuild_fts_index(&pool).await.unwrap();
+    let set_deleted_at = async |deleted_at: Option<i64>| {
+        sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
+            .bind(deleted_at)
+            .bind(TARGET)
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    let note_text = async || {
+        sqlx::query_scalar::<_, String>("SELECT stripped FROM fts_blocks WHERE block_id = ?")
+            .bind(NOTE)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(note_text().await, "see Roadmap", "seed");
+
+    set_deleted_at(Some(1)).await;
+    super::apply::remove_deleted_cohort_fts(&pool, &[TARGET]).await;
+    assert_eq!(note_text().await, "see ");
+
+    set_deleted_at(None).await;
+    super::apply::reindex_restored_cohort_fts(&pool, &[TARGET]).await;
+    assert_eq!(note_text().await, "see Roadmap");
 }

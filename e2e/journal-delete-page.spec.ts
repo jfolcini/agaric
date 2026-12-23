@@ -18,7 +18,7 @@ test('Delete page empties today at once, and the blocks stay gone @journal @page
   await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash', exact: true }).click()
 
   // No reload and no navigation: the empty state replaces the deleted blocks.
-  await expect(page.getByRole('heading', { name: /^No blocks for/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Nothing written on/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add your first block' })).toBeVisible()
   await expect(deleted).toHaveCount(0)
 

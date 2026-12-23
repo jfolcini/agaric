@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import JSZip from 'jszip'
 
+import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   closePageProperties,
@@ -23,6 +24,7 @@ import {
   switchToSpace,
   test,
   waitForBoot,
+  TASK_STATE_NAME,
 } from './helpers'
 
 /**
@@ -724,10 +726,10 @@ async function pageIdTitled(page: Page, title: string): Promise<string> {
 }
 
 /** The task marker of `text`'s row reads `state`. */
-async function expectTaskState(page: Page, text: string, state: string) {
+async function expectTaskState(page: Page, text: string, state: TodoState) {
   await expect(rowOf(page, text).getByTestId('task-marker')).toHaveAttribute(
     'aria-label',
-    new RegExp(`^Task: ${state}`),
+    TASK_STATE_NAME[state],
   )
 }
 

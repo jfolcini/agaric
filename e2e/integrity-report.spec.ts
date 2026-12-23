@@ -79,7 +79,7 @@ test.describe('Integrity report in plain words @settings', () => {
 
     await panel.getByRole('button', { name: 'Rebuild caches' }).click()
 
-    await expect(panel.getByText('Everything matches')).toBeVisible()
+    await expect(panel.getByText('Everything is in order')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Rebuild caches' })).toHaveCount(0)
   })
 

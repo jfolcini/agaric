@@ -185,14 +185,11 @@ export function useSyncEvents(): void {
     EVENT_SYNC_COMPLETE,
     (event) => {
       try {
-        const { ops_received, ops_sent, changed_page_ids, changed_blocks } = event.payload
+        const { changed_page_ids, changed_blocks } = event.payload
         const store = useSyncStore.getState()
-        // The store writes are unconditional: `ops_*` feed the status panel's
-        // sync-message counters, and `lastSynced` is the liveness signal that
-        // makes silence safe.
+        // The store writes are unconditional: `lastSynced` is the liveness signal
+        // that makes silence safe.
         store.setState('idle')
-        store.setOpsReceived(ops_received)
-        store.setOpsSent(ops_sent)
         store.updateLastSynced(new Date().toISOString())
 
         // A converged sync that moved nothing reloads nothing: `changed_blocks`

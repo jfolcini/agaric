@@ -43,6 +43,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 it('has a text for the label of every command', () => {
   const unnamed = allPaletteCommands().filter((cmd) => !i18n.exists(cmd.labelKey))
@@ -102,6 +103,25 @@ describe('PALETTE_COMMANDS — create-new-page opens the New page dialog', () =>
     }
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(opened).toEqual([''])
+  })
+
+  it('is for a new tab only from a palette that is open for one, not when it is repeated', () => {
+    const newTabs: boolean[] = []
+    const listener = (e: Event) => newTabs.push((e as CustomEvent<NewPageRequest>).detail.newTab)
+    const run = () =>
+      getPaletteCommand('create-new-page')?.run({ onClose: vi.fn(), onEscalate: vi.fn() })
+    const palette = useCommandPaletteStore.getState()
+    window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+    try {
+      palette.open$()
+      useCommandPaletteStore.setState({ newTab: true })
+      run()
+      palette.close()
+      run()
+    } finally {
+      window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+    }
+    expect(newTabs).toEqual([true, false])
   })
 })
 

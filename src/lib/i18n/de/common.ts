@@ -553,11 +553,9 @@ export const common: Record<string, string> = {
   'integrity.runButton': 'Prüfung starten',
   'integrity.resultLabel': 'Ergebnis der Integritätsprüfung',
   'integrity.runFailed': 'Integritätsprüfung fehlgeschlagen',
-  'integrity.cleanTitle': 'Alles stimmt überein',
-  'integrity.cleanDetail_one':
-    'Alle abgeleiteten Tabellen am {{date}} aus {{count}} Block neu erstellt, keine Abweichungen gefunden.',
-  'integrity.cleanDetail_other':
-    'Alle abgeleiteten Tabellen am {{date}} aus {{count}} Blöcken neu erstellt, keine Abweichungen gefunden.',
+  'integrity.cleanTitle': 'Alles ist in Ordnung',
+  'integrity.cleanDetail_one': '{{count}} Block geprüft.',
+  'integrity.cleanDetail_other': '{{count}} Blöcke geprüft.',
   'integrity.divergedSummary_one':
     '{{count}} Zeile stimmt nicht mit einer frischen Neuerstellung überein ({{blocks}} Blöcke geprüft, {{date}}).',
   'integrity.divergedSummary_other':

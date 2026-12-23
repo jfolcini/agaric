@@ -124,8 +124,6 @@ const { mockSyncStoreState } = vi.hoisted(() => {
     errorPeerId: null as string | null,
     peers: [],
     lastSyncedAt: null,
-    opsReceived: 0,
-    opsSent: 0,
     setState: vi.fn((newState: string, error?: string | null, errorPeerId?: string | null) => {
       state.state = newState
       state.error = error ?? null

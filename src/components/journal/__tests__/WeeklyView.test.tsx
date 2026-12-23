@@ -22,7 +22,6 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
@@ -75,7 +74,6 @@ vi.mock('@/components/journal/DaySection', () => ({
         data-mode={props['mode'] as string}
         data-has-navigate={String(!!props['onNavigateToPage'])}
         data-lazy-mount={String(!!props['lazyMount'])}
-        data-reschedule-drag-enabled={String(useRescheduleDragSourceEnabled())}
         aria-label={`Journal for ${entry.displayDate}`}
       >
         <span>{entry.displayDate}</span>
@@ -285,16 +283,6 @@ describe('WeeklyView', () => {
       // DaySection should be inside the drop zone
       const daySection = screen.getByTestId(`day-section-${dateStr}`)
       expect(dropZone).toContainElement(daySection)
-    }
-  })
-
-  it('lets every day’s notes give their tasks to another day', () => {
-    render(<WeeklyView makeDayEntry={makeDayEntry} onAddBlock={vi.fn()} />)
-
-    const sections = screen.getAllByTestId(/^day-section-/)
-    expect(sections).toHaveLength(7)
-    for (const section of sections) {
-      expect(section).toHaveAttribute('data-reschedule-drag-enabled', 'true')
     }
   })
 })

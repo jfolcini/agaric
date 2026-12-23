@@ -1,14 +1,14 @@
 /**
- * StatusPanel — shows materializer status info (p2-t15, p2-t16).
+ * StatusPanel — the Settings › App health tab: one sentence on whether the
+ * app has caught up, then the integrity check (its children), then the
+ * materializer's counters, folded, for a bug report. It renders no `<h1>` of
+ * its own: SettingsView owns the page heading. Polls getStatus() every 5
+ * seconds.
  *
- * The Settings › App health tab's body, below the integrity check,
- * so it renders no `<h1>` of its own: SettingsView owns the
- * page heading. Polls getStatus() every 5 seconds.
- * Displays 6 metrics: foreground queue depth, background queue depth,
- * grand-total ops dispatched (foreground + background combined), the
- * background-only dispatched count, and the two counts of writes the sync
- * engine missed (`sql_only_fallback_count`, `descendant_fanout_dropped`),
- * which stay at zero unless a block has stopped syncing.
+ * Two of the counters are writes the sync engine missed
+ * (`sql_only_fallback_count`, `descendant_fanout_dropped`). They stay at zero
+ * unless a block has stopped syncing, so the sentence names them when they
+ * do not.
  *
  * SyncStatusCard — the overall sync state, at the top of Settings › Sync &
  * devices (below any quarantined sync changes) once a device is paired.
@@ -22,9 +22,10 @@
 import type { TFunction } from 'i18next'
 import { AlertCircle, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
 import type React from 'react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -188,7 +189,7 @@ function BoundedStalenessNotice({ status }: { status: StatusInfo }): React.React
   return (
     <Alert
       tone="warning"
-      className="status-panel-stale mt-4"
+      className="status-panel-stale"
       data-testid="status-panel-stale"
       title={t('status.bgStaleMessage', { count: retryPending })}
     >
@@ -197,7 +198,7 @@ function BoundedStalenessNotice({ status }: { status: StatusInfo }): React.React
   )
 }
 
-function ExportRefusedNotice({ className }: { className?: string }): React.ReactElement | null {
+function ExportRefusedNotice(): React.ReactElement | null {
   const { t } = useTranslation()
   const refused = useSyncStore((s) => s.exportRefusedSpaces)
   const spaces = useSpaceStore((s) => s.availableSpaces)
@@ -207,7 +208,6 @@ function ExportRefusedNotice({ className }: { className?: string }): React.React
   return (
     <Alert
       tone="warning"
-      className={className}
       data-testid="export-refused-notice"
       title={t('status.exportRefusedMessage', { count: names.length, spaces: names.join(', ') })}
     >
@@ -216,8 +216,108 @@ function ExportRefusedNotice({ className }: { className?: string }): React.React
   )
 }
 
-export function StatusPanel(): React.ReactElement {
+/** What the poll says in one sentence. An alert takes its place, but for the missed changes, which no alert names. */
+function healthSentence(status: StatusInfo, missed: number, t: TFunction): string {
+  if (missed > 0) return t('status.missedChanges', { count: missed })
+  const pending =
+    status.foreground_queue_depth +
+    status.background_queue_depth +
+    (status.retry_queue_pending ?? 0)
+  return pending > 0 ? t('status.workingThrough', { count: pending }) : t('status.upToDate')
+}
+
+function StatusCounters({ status }: { status: StatusInfo }): React.ReactElement {
   const { t } = useTranslation()
+  return (
+    <dl className="grid grid-cols-2 gap-4">
+      <MetricCard
+        className={cn('status-metric', queueHealthClasses(status.foreground_queue_depth))}
+        value={<span className="status-metric-value">{status.foreground_queue_depth}</span>}
+        labelSlot={
+          <MetricLabel
+            label={t('status.foregroundQueueLabel')}
+            info={t('status.foregroundQueueInfo')}
+          />
+        }
+        footer={
+          <>
+            {t('status.peakLabel')} {status.fg_high_water}
+          </>
+        }
+      />
+
+      <MetricCard
+        className={cn('status-metric', queueHealthClasses(status.background_queue_depth))}
+        value={<span className="status-metric-value">{status.background_queue_depth}</span>}
+        labelSlot={
+          <MetricLabel
+            label={t('status.backgroundQueueLabel')}
+            info={t('status.backgroundQueueInfo')}
+          />
+        }
+        footer={
+          <>
+            {t('status.peakLabel')} {status.bg_high_water}
+          </>
+        }
+      />
+
+      <MetricCard
+        className="status-metric"
+        value={
+          <span className="status-metric-value">
+            {/* Grand total: foreground ops + background tasks dispatched
+                      (the next card breaks out the background-only figure). */}
+            {status.total_ops_dispatched + status.total_background_dispatched}
+          </span>
+        }
+        labelSlot={
+          <MetricLabel
+            label={t('status.opsDispatchedLabel')}
+            info={t('status.opsDispatchedInfo')}
+          />
+        }
+      />
+
+      <MetricCard
+        className="status-metric"
+        value={<span className="status-metric-value">{status.total_background_dispatched}</span>}
+        labelSlot={
+          <MetricLabel
+            label={t('status.backgroundDispatchedLabel')}
+            info={t('status.backgroundDispatchedInfo')}
+          />
+        }
+      />
+
+      <MetricCard
+        className="status-metric"
+        value={<span className="status-metric-value">{status.sql_only_fallback_count}</span>}
+        labelSlot={
+          <MetricLabel
+            label={t('status.sqlOnlyFallbackLabel')}
+            info={t('status.sqlOnlyFallbackInfo')}
+          />
+        }
+      />
+
+      <MetricCard
+        className="status-metric"
+        value={<span className="status-metric-value">{status.descendant_fanout_dropped}</span>}
+        labelSlot={
+          <MetricLabel
+            label={t('status.fanoutDroppedLabel')}
+            info={t('status.fanoutDroppedInfo')}
+          />
+        }
+      />
+    </dl>
+  )
+}
+
+export function StatusPanel({ children }: { children?: React.ReactNode }): React.ReactElement {
+  const { t } = useTranslation()
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const queryFn = useCallback(() => commands.getStatus().then(unwrap), [])
   const {
     data: status,
@@ -227,131 +327,38 @@ export function StatusPanel(): React.ReactElement {
     intervalMs: 5000,
     errorMessage: t('status.loadFailed'),
   })
+  const refused = useSyncStore((s) => s.exportRefusedSpaces.length > 0)
 
   const fgErrors = status?.fg_errors ?? 0
   const bgErrors = status?.bg_errors ?? 0
   const hasErrors = fgErrors > 0 || bgErrors > 0
+  const missed = (status?.sql_only_fallback_count ?? 0) + (status?.descendant_fanout_dropped ?? 0)
 
   return (
-    <Card className="status-panel">
-      <CardHeader>
-        <CardTitle className="status-panel-title">{t('status.materializerStatusTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <div className="status-panel space-y-6">
+      <div className="space-y-4">
         {loading && !status && (
           <LoadingSkeleton
-            count={6}
-            height="h-20"
+            count={1}
+            height="h-6"
             loading
             ariaLabel={t('status.loadingLabel')}
-            className="status-panel-loading grid grid-cols-2 gap-4 space-y-0"
+            className="status-panel-loading"
           />
         )}
 
         {error && <p className="status-panel-error text-sm text-destructive">{error}</p>}
 
-        {status && (
-          <div
-            className="status-panel-metrics"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps a <dl>
-            role="status"
-          >
-            <dl className="grid grid-cols-2 gap-4">
-              <MetricCard
-                className={cn('status-metric', queueHealthClasses(status.foreground_queue_depth))}
-                value={<span className="status-metric-value">{status.foreground_queue_depth}</span>}
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.foregroundQueueLabel')}
-                    info={t('status.foregroundQueueInfo')}
-                  />
-                }
-                footer={
-                  <>
-                    {t('status.peakLabel')} {status.fg_high_water}
-                  </>
-                }
-              />
-
-              <MetricCard
-                className={cn('status-metric', queueHealthClasses(status.background_queue_depth))}
-                value={<span className="status-metric-value">{status.background_queue_depth}</span>}
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.backgroundQueueLabel')}
-                    info={t('status.backgroundQueueInfo')}
-                  />
-                }
-                footer={
-                  <>
-                    {t('status.peakLabel')} {status.bg_high_water}
-                  </>
-                }
-              />
-
-              <MetricCard
-                className="status-metric"
-                value={
-                  <span className="status-metric-value">
-                    {/* Grand total: foreground ops + background tasks dispatched
-                          (the next card breaks out the background-only figure). */}
-                    {status.total_ops_dispatched + status.total_background_dispatched}
-                  </span>
-                }
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.opsDispatchedLabel')}
-                    info={t('status.opsDispatchedInfo')}
-                  />
-                }
-              />
-
-              <MetricCard
-                className="status-metric"
-                value={
-                  <span className="status-metric-value">{status.total_background_dispatched}</span>
-                }
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.backgroundDispatchedLabel')}
-                    info={t('status.backgroundDispatchedInfo')}
-                  />
-                }
-              />
-
-              <MetricCard
-                className="status-metric"
-                value={
-                  <span className="status-metric-value">{status.sql_only_fallback_count}</span>
-                }
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.sqlOnlyFallbackLabel')}
-                    info={t('status.sqlOnlyFallbackInfo')}
-                  />
-                }
-              />
-
-              <MetricCard
-                className="status-metric"
-                value={
-                  <span className="status-metric-value">{status.descendant_fanout_dropped}</span>
-                }
-                labelSlot={
-                  <MetricLabel
-                    label={t('status.fanoutDroppedLabel')}
-                    info={t('status.fanoutDroppedInfo')}
-                  />
-                }
-              />
-            </dl>
-          </div>
+        {status && (missed > 0 || (!hasErrors && !refused)) && (
+          <output className="block font-medium" data-testid="status-sentence">
+            {healthSentence(status, missed, t)}
+          </output>
         )}
 
         {hasErrors && (
           <Alert
             tone="error"
-            className="status-panel-errors mt-4"
+            className="status-panel-errors"
             title={errorSummaryText({ fgErrors, bgErrors }, t)}
           >
             {bgErrors > 0 && t('status.cacheStaleHint')}
@@ -359,9 +366,25 @@ export function StatusPanel(): React.ReactElement {
         )}
         {status && <BoundedStalenessNotice status={status} />}
 
-        <ExportRefusedNotice className="mt-4" />
-      </CardContent>
-    </Card>
+        <ExportRefusedNotice />
+      </div>
+
+      {children}
+
+      {status && (
+        <div className="space-y-2">
+          <CollapsiblePanelHeader
+            // Its chevron, not its padding, starts the edge.
+            className="-ml-3 w-[calc(100%+0.75rem)]"
+            isCollapsed={!detailsOpen}
+            onToggle={() => setDetailsOpen((open) => !open)}
+          >
+            {t('status.details')}
+          </CollapsiblePanelHeader>
+          {detailsOpen && <StatusCounters status={status} />}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -371,8 +394,6 @@ export function SyncStatusCard(): React.ReactElement | null {
   const waitingFor = useSyncStore((s) => s.waitingFor)
   const syncPeers = useSyncStore((s) => s.peers)
   const syncLastSynced = useSyncStore((s) => s.lastSyncedAt)
-  const syncOpsReceived = useSyncStore((s) => s.opsReceived)
-  const syncOpsSent = useSyncStore((s) => s.opsSent)
   const now = useMinuteClock()
 
   const { t } = useTranslation()
@@ -436,23 +457,6 @@ export function SyncStatusCard(): React.ReactElement | null {
                   label={t('status.lastSyncedLabel')}
                   info={t('status.lastSyncedInfo')}
                 />
-              }
-            />
-
-            <MetricCard
-              value={<span className="sync-ops-received">{syncOpsReceived}</span>}
-              labelSlot={
-                <MetricLabel
-                  label={t('status.opsReceivedLabel')}
-                  info={t('status.opsReceivedInfo')}
-                />
-              }
-            />
-
-            <MetricCard
-              value={<span className="sync-ops-sent">{syncOpsSent}</span>}
-              labelSlot={
-                <MetricLabel label={t('status.opsSentLabel')} info={t('status.opsSentInfo')} />
               }
             />
           </dl>

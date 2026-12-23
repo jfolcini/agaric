@@ -771,14 +771,16 @@ describe('TabBar', () => {
       expect(inactive).not.toHaveClass('bg-background')
     })
 
-    it('active tab keeps the attached shape with muted text while currentView !== "page-editor"', () => {
+    it('active tab lies on the strip, in ink after a dot, while currentView !== "page-editor"', async () => {
       setupThreeTabs('journal')
-      render(<TabBar />)
+      const { container } = render(<TabBar />)
 
-      const active = screen.getAllByRole('tab')[0] as HTMLElement
-      expect(active).toHaveClass(...ATTACHED, 'text-muted-foreground')
-      expect(active).not.toHaveClass('font-medium')
-      expect(active.className).not.toMatch(/sidebar-accent|\brounded/)
+      const [active, inactive] = screen.getAllByRole('tab') as HTMLElement[]
+      expect(active).toHaveAttribute('aria-selected', 'true')
+      expect(active).toHaveClass('border-t-transparent', 'text-foreground', 'before:size-1')
+      expect(active).not.toHaveClass('bg-background', 'font-medium')
+      expect(inactive).not.toHaveClass('before:size-1')
+      expect(await axe(container)).toHaveNoViolations()
     })
 
     it('clicking a non-active tab from a non-editor view switches tab and flips to page-editor', async () => {

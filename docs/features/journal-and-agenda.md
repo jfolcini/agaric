@@ -41,14 +41,6 @@ Notes are not edited in the columns, and the two counts of the list's day header
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
-With a mouse, dragging a task in the Week view changes its date, in either layout.
-Drag a list's row from anywhere on it, or a task in the day's notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
-The day under the pointer is outlined, and the week scrolls at its edges.
-Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
-*No date* clears both dates, and takes a task folded or open.
-`Escape`, letting go anywhere else, *Overdue* too, and dropping a task on the day it came from change nothing.
-A toast names the task and its new date, and offers *Undo*.
-
 Every space has its own date and mode, so switching spaces returns you to where you left off.
 
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date link or picker, or an agent ([spaces.md](spaces.md)).
@@ -73,6 +65,23 @@ Clicking a week number in the picker opens that week.
 In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
 On a touch screen, swiping left or right over the days changes the month.
 
+## Dragging a task to another day
+
+With a mouse, dragging a task changes its date. The day under the pointer is outlined, and the view scrolls at its edges.
+
+| View | What you drag | Where it can go |
+| --- | --- | --- |
+| **Week** | A row of a list, or a task in the notes | A day, or *No date*, folded or open |
+| **Agenda**, grouped by date | A row | The heading or a row of a date, or *No date* |
+| **Day** | A row of *Tasks*, or a task in the notes | The tab or the heading of the day shown, *No date*, or the ‹ › arrows for the day before and after |
+| Each of them, and Stream | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
+
+A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
+Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
+Out of *Overdue*, every date that has passed moves. *No date* clears both dates.
+`Escape`, letting go anywhere else (*Overdue*, *This week* and *Later* are not one day), and dropping a task on the day it came from change nothing.
+A toast names the task and its new date, and offers *Undo*.
+
 ## Tasks panel (Day view)
 
 The Day view's *Tasks* panel lists the day's open tasks.
@@ -80,7 +89,7 @@ It shows only when there are some, and leaves out tasks written on the day's own
 
 Where the view is at least 1200 px wide, without the sidebar and the side pane, *Tasks* and *Completed* stand in a column beside the notes and stay in view while the notes scroll.
 There the tabs take two rows and each task two lines, and a day with no tasks says *No tasks here.*, so the notes keep their place from day to day.
-In a narrower view both panels are under the notes.
+In a narrower view both panels are under the notes, and scroll with them.
 
 - **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count.
   A task is under one tab at most.
@@ -100,6 +109,8 @@ In a narrower view both panels are under the notes.
 A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
 
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
+- A finished or cancelled task is struck through and muted, as on its page.
+- Under a heading that names the page, a row does not name it again.
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
@@ -120,9 +131,13 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
 - **Status filter**: opens on TODO and DOING.
   Edit or remove the Status chip, or press *Clear all*, to see DONE and CANCELLED too.
   When no task matches, *Clear all filters* brings the default view back.
-- **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
-- **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
+- **Default grouping**: by date: *Overdue*, *Today*, *Tomorrow*, then each day.
+- **Default sort**: by priority, then by date.
+  The sort also orders the tasks inside each group.
 - **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states. The rest of the row: [Task rows](#task-rows).
+
+Grouped by page, tasks without a page collect in a "No page" group at the end.
+The list scrolls with the page.
 
 Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 

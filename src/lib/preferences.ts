@@ -1690,6 +1690,55 @@ const STARTUP_VIEW_PREFERENCE: PreferenceDefinition<StartupView> = {
 }
 
 /**
+ * `agaric:agenda:oldDefaultDropped` — set once the Agenda's stored grouping and
+ * sorting were checked for the default they had until #7603
+ * (`useAgendaPreferences`): a later choice of that pair is a choice.
+ */
+const AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'agaric:agenda:oldDefaultDropped',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: String,
+}
+
+// Defined here and re-exported by `agenda-sort`, as `SortOption` is by its hook.
+export type AgendaSortBy = 'date' | 'priority' | 'state' | 'page'
+export type AgendaGroupBy = AgendaSortBy | 'none'
+
+const AGENDA_GROUP_BYS: readonly AgendaGroupBy[] = ['date', 'priority', 'state', 'page', 'none']
+const AGENDA_SORT_BYS: readonly AgendaSortBy[] = ['date', 'priority', 'state', 'page']
+
+function oneOf<T extends string>(values: readonly T[]): (raw: string) => T {
+  return (raw) => {
+    const value = values.find((v) => v === raw)
+    if (value === undefined) throw new Error(`not one of ${values.join(', ')}: ${raw}`)
+    return value
+  }
+}
+
+/** `agaric:agenda:groupBy` — what heads the Agenda's groups. */
+const AGENDA_GROUP_BY_PREFERENCE: PreferenceDefinition<AgendaGroupBy> = {
+  key: 'agaric:agenda:groupBy',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'date',
+  parse: oneOf(AGENDA_GROUP_BYS),
+  serialize: identity,
+}
+
+/** `agaric:agenda:sortBy` — the order inside a group. */
+const AGENDA_SORT_BY_PREFERENCE: PreferenceDefinition<AgendaSortBy> = {
+  key: 'agaric:agenda:sortBy',
+  scope: 'device',
+  version: 1,
+  defaultValue: 'priority',
+  parse: oneOf(AGENDA_SORT_BYS),
+  serialize: identity,
+}
+
+/**
  * Central registry of every localStorage-backed app preference. New keys go
  * here (see module docstring) so preferences stay discoverable in one place.
  */
@@ -1746,4 +1795,7 @@ export const PREFERENCES = {
   pageSourceDraft: PAGE_SOURCE_DRAFT_PREFERENCE,
   editMode: EDIT_MODE_PREFERENCE,
   startupView: STARTUP_VIEW_PREFERENCE,
+  agendaGroupBy: AGENDA_GROUP_BY_PREFERENCE,
+  agendaSortBy: AGENDA_SORT_BY_PREFERENCE,
+  agendaOldDefaultDropped: AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE,
 } as const

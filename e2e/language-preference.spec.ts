@@ -110,7 +110,10 @@ test.describe('Language preference @settings @editor @journal', () => {
     await expect(page.getByRole('button', { name: 'Ir a hoy' })).toBeVisible()
     await focusBlock(page, 0)
     await expect(
-      page.getByTestId('formatting-toolbar').getByRole('button', { name: 'Convertir en' }),
+      page.getByTestId('formatting-toolbar').getByRole('button', {
+        name: 'Convertir en',
+        exact: true,
+      }),
     ).toBeVisible()
 
     // A dialog: the shortcuts sheet `?` opens.

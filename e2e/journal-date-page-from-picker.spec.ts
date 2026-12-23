@@ -2,7 +2,7 @@ import { expect, focusBlock, test, typeSlashCommand, waitForBoot } from './helpe
 
 /**
  * A date page created from a block's `/date` picker reaches the open journal:
- * navigating to that day shows its page, not "No blocks for". The journal's
+ * navigating to that day shows its page, not "Nothing written on". The journal's
  * mounted page map re-fetches only on an invalidation, a range change or a
  * remount, so without one the day stayed empty for as long as the journal
  * stayed on that month.
@@ -35,5 +35,5 @@ test('a date page created from the block date picker shows in Day mode @editor @
   await page.getByRole('button', { name: 'Next day' }).click()
   const day = page.locator(`section[id="journal-${TARGET}"]`)
   await expect(day.getByTestId('block-tree')).toBeVisible()
-  await expect(day.getByText('No blocks for')).toHaveCount(0)
+  await expect(day.getByText('Nothing written on')).toHaveCount(0)
 })

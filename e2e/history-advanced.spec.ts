@@ -222,7 +222,7 @@ test.describe('HistoryView — filter bar @pages', () => {
   })
 })
 
-/** Each op type option of the History filter, by its label, but Purge: `history-purge.spec.ts`. */
+/** Each op type option of the History filter, by its label, but Deleted for good: `history-purge.spec.ts`. */
 const OP_TYPE_OPTIONS = [
   ['Edit', 'edit_block'],
   ['Create', 'create_block'],
@@ -377,8 +377,8 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
   })
 
   // On the bridge every op was written by a command, now, so none is past the
-  // 90-day window: Compact now removes nothing, and the ops stay.
-  test('compaction card shows live total ops and Compact now keeps fresh ops', async ({ page }) => {
+  // 90-day window: Remove… removes nothing, and the ops stay.
+  test('compaction card shows live total ops and Remove… keeps fresh ops', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Add block' }).click()
     await expect(page.locator('[data-testid="sortable-block"]').last()).toBeVisible()
@@ -389,7 +389,7 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     // leads with the operations, not with a destructive button.
     const toggle = page.getByRole('button', { name: 'Remove old history' })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByRole('button', { name: 'Compact now' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Remove…' })).toBeHidden()
     await toggle.click()
     const totalOps = page.getByTestId('compaction-total-ops')
     await expect(totalOps).toBeVisible()
@@ -398,7 +398,7 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     const totalBefore = await totalOps.textContent()
 
     await clearInvokeCalls(page)
-    await page.getByRole('button', { name: 'Compact now' }).click()
+    await page.getByRole('button', { name: 'Remove…' }).click()
     await expect(activeAlertDialog(page)).toBeVisible()
     await expect(page.getByText('Remove history older than 90 days?')).toBeVisible()
 
@@ -406,7 +406,7 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     await expect(activeAlertDialog(page)).not.toBeVisible()
 
     expect(await getInvokeCalls(page, 'compact_op_log_cmd')).toHaveLength(1)
-    await expect(page.getByText('Compacted 0 operations')).toBeVisible()
+    await expect(page.getByText('Removed 0 old changes')).toBeVisible()
     await expect(totalOps).toHaveText(totalBefore ?? '')
   })
 
@@ -416,7 +416,7 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
     await page.getByRole('button', { name: 'Remove old history' }).click()
 
     const error = page.getByTestId('compaction-load-error')
-    await expect(error).toContainText('Failed to load compaction status')
+    await expect(error).toContainText("Couldn't check the old history")
     await error.getByRole('button', { name: 'Retry' }).click()
     await expect(page.getByTestId('compaction-total-ops')).toHaveText(/^[1-9]\d*$/)
     await expect(error).toHaveCount(0)

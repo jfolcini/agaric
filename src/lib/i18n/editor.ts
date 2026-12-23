@@ -450,8 +450,8 @@ export const editor: Record<string, string> = {
   // blockRef = the block list (opened by ((), emoji = the emoji list; noResults = any other.
   // minChars shows in the block list until 2 characters are typed.
   'suggestion.noResults': 'No results',
-  'suggestion.noResults.atTag': 'No results — press Enter to create a new tag',
-  'suggestion.noResults.blockLink': 'No results — press Enter to create a new page',
+  'suggestion.noResults.atTag': 'Type a name to make a tag',
+  'suggestion.noResults.blockLink': 'Type a name to link a page or make one',
   'suggestion.noResults.blockRef':
     'No results — block references can only point at existing blocks',
   'suggestion.noResults.emoji': 'No emoji match',

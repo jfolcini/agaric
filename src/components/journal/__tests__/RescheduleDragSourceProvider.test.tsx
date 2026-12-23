@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { dragToTarget, moveOver, releasePointer } from '@/__tests__/helpers/pointer-drag'
+import {
+  dragToTarget,
+  moveOver,
+  putUnderPointer,
+  releasePointer,
+} from '@/__tests__/helpers/pointer-drag'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
@@ -32,13 +37,10 @@ const TASK: PlacedTask = {
   fields: ['scheduled_date'],
 }
 
-let under: Element | null = null
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(useIsTouch).mockReturnValue(false)
-  under = null
-  // The test DOM lays nothing out, so nothing is under a pointer.
-  document.elementFromPoint = () => under
+  putUnderPointer(null)
 })
 
 const onNavigateToPage = vi.fn()
@@ -67,9 +69,10 @@ const zone = (date: string) => screen.getByTestId(`reschedule-drop-zone-${date}`
 const row = () => screen.getByTestId('day-task')
 
 /** Presses the row and carries it over `target`, still held. */
-async function carry(target: Element): Promise<void> {
-  under = target
-  await act(async () => dragToTarget(row(), target))
+async function carry(target: Element, from: HTMLElement = row()): Promise<void> {
+  putUnderPointer(from)
+  await act(async () => dragToTarget(from, target))
+  putUnderPointer(target)
   // The drag's own listeners are there once it has begun.
   await act(async () => moveOver(target))
 }
@@ -78,8 +81,8 @@ const letGo = () => act(async () => releasePointer())
 describe('a task dragged to a day', () => {
   it('leaves its row at half strength, follows the pointer as a card, and outlines the day', async () => {
     const { container } = renderDays()
-    under = screen.getByText('Saturday')
-    await act(async () => moveOver(under as Element))
+    putUnderPointer(screen.getByText('Saturday'))
+    await act(async () => moveOver(screen.getByText('Saturday')))
     expect(container.querySelector('[data-drop-over]')).toBeNull()
 
     await carry(screen.getByText('Saturday'))
@@ -106,8 +109,9 @@ describe('a task dragged to a day', () => {
   it.each(['Overdue', 'hinges'])('is where it was after a drop on %s', async (text) => {
     const { container } = renderDays()
     await carry(screen.getByText('Saturday'))
-    under = screen.getAllByText(text)[0] as Element
-    await act(async () => moveOver(under as Element))
+    const target = screen.getAllByText(text)[0] as Element
+    putUnderPointer(target)
+    await act(async () => moveOver(target))
     expect(container.querySelector('[data-drop-over]')).toBeNull()
     await letGo()
     expect(moveTasks).not.toHaveBeenCalled()
@@ -117,7 +121,7 @@ describe('a task dragged to a day', () => {
     renderDays()
     await carry(screen.getByText('Saturday'))
     // What `elementFromPoint` answers there.
-    under = null
+    putUnderPointer(null)
     await act(async () => moveOver(document.body))
     await letGo()
     expect(moveTasks).not.toHaveBeenCalled()
@@ -127,9 +131,7 @@ describe('a task dragged to a day', () => {
   it('is where it was after Escape', async () => {
     const { container } = renderDays()
     const chip = row().querySelector('[data-date-kind="due"]') as HTMLElement
-    under = screen.getByText('Saturday')
-    await act(async () => dragToTarget(chip, under as Element))
-    await act(async () => moveOver(under as Element))
+    await carry(screen.getByText('Saturday'), chip)
     expect(zone(NEXT)).toHaveAttribute('data-drop-over')
     await act(async () => fireEvent.keyDown(chip, { key: 'Escape', code: 'Escape' }))
     expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
@@ -141,10 +143,10 @@ describe('a task dragged to a day', () => {
   it('lands on the day that is under the pointer when it is let go, though the page moved', async () => {
     renderDays()
     await carry(screen.getByText('Saturday'))
-    under = screen.getByText('No date')
+    putUnderPointer(screen.getByText('No date'))
     await act(async () => fireEvent.scroll(document))
     expect(zone(NO_DATE)).toHaveAttribute('data-drop-over')
-    under = screen.getByText('Saturday')
+    putUnderPointer(screen.getByText('Saturday'))
     await letGo()
     expect(moveTasks).toHaveBeenCalledExactlyOnceWith([TASK], NEXT)
   })
@@ -158,8 +160,7 @@ describe('a task dragged to a day', () => {
       expect(button).toHaveAttribute('aria-expanded', 'true')
     })
     const calendar = await screen.findByRole('dialog')
-    under = screen.getByText('Saturday')
-    await act(async () => dragToTarget(calendar, under as Element))
+    await carry(screen.getByText('Saturday'), calendar)
     expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
     await letGo()
     expect(moveTasks).not.toHaveBeenCalled()

@@ -286,16 +286,6 @@ pub async fn start_replay_boot(pool: &SqlitePool) -> Result<(), AppError> {
     Ok(tx.commit().await?)
 }
 
-/// Delete every row, for a test fixture whose materializer wrote engines the
-/// test does not keep.
-#[cfg(any(test, feature = "test-util"))]
-pub async fn clear_deltas(pool: &SqlitePool) -> Result<(), sqlx::Error> {
-    sqlx::query!("DELETE FROM loro_doc_delta")
-        .execute(pool)
-        .await?;
-    Ok(())
-}
-
 /// Every row's bytes by space, each space's in `id` order: what boot imports
 /// after the space's snapshot.
 pub(crate) async fn load_deltas(
@@ -457,7 +447,6 @@ fn non_empty_roots(doc: &loro::LoroDoc) -> std::collections::BTreeMap<String, lo
         .filter(|(_, value)| match value {
             loro::LoroValue::Map(map) => !map.is_empty(),
             loro::LoroValue::List(list) => !list.is_empty(),
-            loro::LoroValue::String(text) => !text.is_empty(),
             _ => true,
         })
         .map(|(root, value)| (root.clone(), value.clone()))

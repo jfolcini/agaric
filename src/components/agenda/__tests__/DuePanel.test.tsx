@@ -102,6 +102,7 @@ import { toast } from 'sonner'
 import { makeBlock } from '@/__tests__/fixtures'
 import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { DuePanel } from '@/components/agenda/DuePanel'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useNavigationStore } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -1491,6 +1492,25 @@ describe('DuePanel', () => {
       await userEvent.setup().keyboard(key)
       expect(mockedMoveToToday).toHaveBeenCalledOnce()
       expect(onNavigateToPage).not.toHaveBeenCalled()
+    })
+
+    it('takes a dragged task on Today and No date: their tabs, their groups on All, their lists (#7616)', async () => {
+      const { container } = render(<DuePanel date={TODAY} />)
+      await findRows(6)
+      const days = (root: ParentNode) =>
+        [...root.querySelectorAll<HTMLElement>('[data-drop-date]')].map(
+          (el) => el.dataset['dropDate'],
+        )
+      const TABS = [TODAY, NO_DATE]
+      expect(days(screen.getByRole('tablist'))).toEqual(TABS)
+      expect(days(container)).toEqual([...TABS, ...TABS])
+
+      const user = userEvent.setup()
+      const list = () => container.querySelector<HTMLElement>('.due-panel-content')
+      await user.click(screen.getByRole('tab', { name: /^Today/ }))
+      expect(list()?.dataset['dropDate']).toBe(TODAY)
+      await user.click(screen.getByRole('tab', { name: /^Later/ }))
+      expect(list()).not.toHaveAttribute('data-drop-date')
     })
 
     it('says how late a task is once, and leaves today out of the rows under Today (#7590)', async () => {

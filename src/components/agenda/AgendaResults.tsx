@@ -12,12 +12,13 @@
 
 import { CalendarCheck, FilterX } from 'lucide-react'
 import type React from 'react'
-import type { RefObject } from 'react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
+import { placedInAgenda } from '@/components/agenda/task-buckets'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
@@ -25,15 +26,16 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { listCardVariants, listHeaderVariants } from '@/components/ui/list-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import type { AgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useListScroller } from '@/hooks/useListScroller'
+import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import {
   type AgendaGroup,
@@ -119,13 +121,6 @@ export function groupI18nKey(
 
 // ── Component ──────────────────────────────────────────────────────────
 
-/** App's main scroll viewport (`id="main-content"`, set in App.tsx). */
-const MAIN_SCROLLER: RefObject<HTMLDivElement | null> = {
-  get current() {
-    return document.getElementById('main-content') as HTMLDivElement | null
-  },
-}
-
 export function AgendaResults({
   blocks,
   loading,
@@ -168,48 +163,9 @@ export function AgendaResults({
   // ── Keyboard navigation ────────────────────────────────────
   const listRef = useRef<HTMLDivElement>(null)
   useKeepListFocus(listRef)
-  // Scroll container ref for the
-  // virtualizer. Distinct from `listRef` (the keyboard-nav container
-  // that holds the result-count `role="status"` and the
-  // `LoadMoreButton`); the virtualizer needs to scroll the inner
-  // flat-row container, while keyboard arrow keys still target the
-  // outer `listRef`.
-  const scrollParentRef = useRef<HTMLDivElement>(null)
-  // In the phone layout the list has no scroller of its own: a box
-  // nested in the page's scroll trapped the swipe and kept the header pinned.
-  // The virtualizer windows against App's main scroller instead, offset by
-  // where the list sits in it.
-  const phoneLayout = usePhoneLayout()
-  const [listEl, setListEl] = useState<HTMLUListElement | null>(null)
-  const [listOffset, setListOffset] = useState(0)
-  useLayoutEffect(() => {
-    const scroller = MAIN_SCROLLER.current
-    if (!phoneLayout || listEl == null || scroller == null) return
-    const measure = () =>
-      setListOffset(
-        Math.round(
-          listEl.getBoundingClientRect().top -
-            scroller.getBoundingClientRect().top +
-            scroller.scrollTop,
-        ),
-      )
-    measure()
-    // Anything above the list that changes height (the filter bar, the
-    // notice) resizes the scroller's content.
-    const observer = new ResizeObserver(measure)
-    observer.observe(scroller.firstElementChild ?? scroller)
-    return () => observer.disconnect()
-  }, [phoneLayout, listEl])
-  const scrollMargin = phoneLayout ? listOffset : 0
+  const { setListEl, scrollParentRef, scrollMargin } = useListScroller()
 
-  // Sort once for the flat (no-group) display path. The grouping helpers
-  // (groupByDate / groupByPriority / groupByState / groupByPage) all re-sort
-  // internally with their own group-specific key chains, so feeding them a
-  // Pre-sorted list would just be thrown away. Per we picked option
-  // (a) — keep the helpers' internal sort and feed every grouping branch
-  // raw `blocks` — because option (b) would require changing helper sort
-  // behaviour, which the task forbids. `sortedBlocks` is therefore consumed
-  // only by the flat fallback below.
+  // The groups keep this order.
   const sortedBlocks = useMemo(
     () => sortAgendaBlocksBy(blocks, sortBy, pageTitles),
     [blocks, sortBy, pageTitles],
@@ -217,12 +173,12 @@ export function AgendaResults({
 
   // Compute groups for display (needed before flatItems)
   const groups = useMemo(() => {
-    if (groupBy === 'date') return groupByDate(blocks)
-    if (groupBy === 'priority') return groupByPriority(blocks)
-    if (groupBy === 'state') return groupByState(blocks)
-    if (groupBy === 'page') return groupByPage(blocks, pageTitles)
+    if (groupBy === 'date') return groupByDate(sortedBlocks)
+    if (groupBy === 'priority') return groupByPriority(sortedBlocks)
+    if (groupBy === 'state') return groupByState(sortedBlocks)
+    if (groupBy === 'page') return groupByPage(sortedBlocks, pageTitles)
     return null
-  }, [blocks, groupBy, pageTitles])
+  }, [sortedBlocks, groupBy, pageTitles])
 
   const projectedEntries = useMemo(() => projected?.entries ?? [], [projected?.entries])
 
@@ -234,6 +190,12 @@ export function AgendaResults({
       ...projectedEntries.map((e) => e.block),
     ],
     [groups, sortedBlocks, projectedEntries],
+  )
+
+  const today = useToday()
+  const placed = useMemo(
+    () => new Map(blocks.map((block) => [block.id, placedInAgenda(block, today)])),
+    [blocks, today],
   )
 
   // Stable list of block IDs for the BatchPropertiesProvider. The
@@ -313,7 +275,8 @@ export function AgendaResults({
     headerHeight: 36,
     itemHeight: 56,
     focusedIndex,
-    scrollParentRef: phoneLayout ? MAIN_SCROLLER : scrollParentRef,
+    listRef,
+    scrollParentRef,
     scrollMargin,
   })
 
@@ -410,6 +373,7 @@ export function AgendaResults({
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
         dueDateBlockId={block.id}
+        placed={placed.get(block.id)}
         {...(onDateChanged !== undefined && { onDateChanged })}
         dependencyBlockId={block.id}
         pageId={block.page_id}
@@ -417,6 +381,8 @@ export function AgendaResults({
         className="agenda-results-item hover:bg-accent/50 active:bg-accent/70 focus-visible:-outline-offset-3"
         contentClassName="agenda-results-text"
         breadcrumbClassName="agenda-results-breadcrumb"
+        // The group's heading names the page.
+        hideBreadcrumb={groupBy === 'page'}
         testId="agenda-results-item"
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}
@@ -447,6 +413,14 @@ export function AgendaResults({
       aria-label={t('agenda.agendaResults')}
       style={{ height: `${totalSize}px` }}
     >
+      {groupBy === 'date' && (
+        <DropDayBoxes
+          rows={virtualRows}
+          measurements={virtualizer.measurementsCache}
+          dayOf={(group) => (group.special === 'No date' ? NO_DATE : (group.date ?? null))}
+          offset={scrollMargin}
+        />
+      )}
       {virtualItems.map((virtualRow) => {
         const row = virtualRows[virtualRow.index]
         if (!row) return null
@@ -536,14 +510,11 @@ export function AgendaResults({
               - `filtered_blocks_query` (src-tauri/src/commands/queries.rs)
             all end in `ORDER BY b.id ASC`. So the fetched 200 rows are the 200
             oldest-created matches — a set uncorrelated with due date. `'date'`
-            (this component's prop default; the SHIPPED default from
-            `useAgendaPreferences` is `'state'`) therefore orders an arbitrary
-            window exactly as `'priority'` does, and exempting it would promise
+            therefore orders an arbitrary window exactly as `'priority'` does, and exempting it would promise
             a completeness the backend never provides. Truncation, not the
             choice of sort key, is the whole defect.
 
-            Rendered above the list (not next to the Load more button, which
-            sits below a scrolling viewport) so it is adjacent to the item
+            Rendered above the list, not at the Load more button below it, so it is adjacent to the item
             whose primacy it qualifies. Mirrors the SearchPanel 5000-item
             capped notice: same `role="status"` polite live region, announced
             on appearance, never blocking. */}
@@ -557,27 +528,7 @@ export function AgendaResults({
               </Alert>
             )}
 
-            {phoneLayout ? (
-              resultsList
-            ) : (
-              <ScrollArea
-                viewportRef={scrollParentRef}
-                // The 10 px scrollbar (`src/index.css`) hangs in the page's margin, so the
-                // card ends where the controls above it do.
-                className="-me-2.5"
-                // The vertical budget grows by the notice's own height when the
-                // notice is shown. Without this the notice pushes `LoadMoreButton`
-                // — the exact control its copy tells the user to press — further
-                // down the page, which is self-defeating. Nothing is clipped either
-                // way (`App.tsx` wraps the main content in a scroller), so this is
-                // about keeping the button where the user last saw it.
-                viewportClassName={`agenda-results-scroll ${
-                  hasMore ? 'max-h-[calc(100dvh-300px)]' : 'max-h-[calc(100dvh-260px)]'
-                }`}
-              >
-                {resultsList}
-              </ScrollArea>
-            )}
+            {resultsList}
 
             {/* Load more */}
             <LoadMoreButton

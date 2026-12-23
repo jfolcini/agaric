@@ -16,8 +16,7 @@ export const agenda: Record<string, string> = {
   'donePanel.retry': 'Réessayer',
   'donePanel.retryLabel': 'Réessayer de charger les éléments terminés',
   'agenda.loadingTasks': 'Chargement des tâches...',
-  'agenda.noTasks':
-    'Aucune tâche trouvée. Attribuez un état de tâche à vos blocs pour les voir ici.',
+  'agenda.noTasks': 'Aucune tâche pour l’instant. Tapez /todo dans un bloc et il apparaîtra ici.',
   'agenda.noMatch': 'Aucun bloc ne correspond à vos filtres.',
   'agenda.loadFailed': 'Impossible de charger l’agenda',
   'agenda.loadFailedBody': 'Un problème est survenu lors du chargement de votre agenda. Réessayez.',
@@ -113,6 +112,6 @@ export const agenda: Record<string, string> = {
   'datePicker.dueTitle': 'Date d’échéance',
   'datePicker.scheduledTitle': 'Date planifiée',
   'datePicker.clearDate': 'Effacer la date',
-  'agenda.day.empty': 'Aucun bloc pour {{date}}.',
+  'agenda.day.empty': 'Rien d’écrit le {{date}}.',
   'agenda.day.addBlock': 'Ajouter un bloc',
 }

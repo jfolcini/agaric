@@ -141,7 +141,7 @@ describe('key existence', () => {
     // Block
     'block.reorder',
     'block.delete',
-    'block.taskComplete',
+    'block.taskState.todo',
     'block.dueDate',
     'block.scheduledDate',
 
@@ -285,7 +285,7 @@ describe('key existence', () => {
 describe('interpolation', () => {
   it('interpolates {{date}} in journal.noBlocks', () => {
     const result = i18n.t('journal.noBlocks', { date: '2025-06-15' })
-    expect(result).toBe('No blocks for 2025-06-15.')
+    expect(result).toBe('Nothing written on 2025-06-15.')
     expect(result).not.toContain('{{')
   })
 
@@ -304,8 +304,7 @@ describe('interpolation', () => {
     expect(result).toBe('Set effort to 2h')
   })
 
-  it('interpolates {{state}} in the task checkbox name and tooltip', () => {
-    expect(i18n.t('block.taskComplete', { state: 'TODO' })).toBe('Task: TODO. Click to complete.')
+  it('interpolates {{state}} in the task checkbox tooltip', () => {
     expect(i18n.t('block.taskReopenTip', { state: 'DONE' })).toBe('DONE. Click to open again')
   })
 

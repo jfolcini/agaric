@@ -54,6 +54,6 @@ test('the week lists a task under the day it was just made due, without leaving 
     .locator('[data-testid="sortable-block"]', { hasText: TASK })
     .getByTestId('task-marker')
   await marker.click()
-  await expect(marker).toHaveAccessibleName(/^Task: DONE\./)
+  await expect(marker).toHaveAttribute('aria-label', 'Done')
   await expect(listed).toHaveCount(0)
 })

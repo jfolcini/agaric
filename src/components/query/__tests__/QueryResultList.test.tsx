@@ -107,7 +107,7 @@ describe('QueryResultList', () => {
     const checkboxes = screen.getAllByTestId('task-marker')
     expect(checkboxes).toHaveLength(3)
     for (const [i, text] of ['TODO task', 'DONE task', 'DOING task'].entries()) {
-      expect(checkboxes[i]).toHaveAccessibleName(new RegExp(`${text}$`))
+      expect(checkboxes[i]).toHaveAccessibleName(new RegExp(`^${text} `))
     }
   })
 

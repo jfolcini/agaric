@@ -11,6 +11,7 @@ import {
   openSettingsTab,
   test,
   waitForBoot,
+  openHealthDetails,
 } from './helpers'
 
 /**
@@ -265,6 +266,7 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
     await expect
       .poll(() => textLeft(page.getByTestId('integrity-panel-title')), 'App health card')
       .toBe(GUTTER)
+    await openHealthDetails(page)
     // The metric tiles are the only box left on the phone: their edge is the gutter.
     const tile = page.locator('[data-slot="metric-card"]').first()
     await expect(tile).toBeVisible()

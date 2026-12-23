@@ -1066,7 +1066,7 @@ async fn list_excludes_soft_deleted_blocks_and_trash_shows_only_deleted() {
     .unwrap();
     assert_eq!(live.items.len(), 3, "should show 3 live blocks");
 
-    let trash = list_trash_inner(&pool, None, Some(50), TEST_SPACE_ID.into())
+    let trash = list_trash_inner(&pool, None, Some(50), TEST_SPACE_ID.into(), false)
         .await
         .unwrap();
     assert_eq!(

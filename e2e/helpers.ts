@@ -5,6 +5,7 @@ import { basename, join, relative } from 'node:path'
 import { test as baseTest, expect, type Locator, type Page } from '@playwright/test'
 
 import { UNDO_GROUP_WINDOW_MS } from '../src/lib/constants'
+import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { BRIDGE_BINARY, type Bridge, startBridge } from './bridge'
 import { COVERAGE_DIR, recordCoverage } from './coverage'
@@ -802,6 +803,11 @@ async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
   }).toPass({ timeout: 20_000 })
 }
 
+/** The id of what scrolls `list`: `main-content` when that is the page. */
+export function scrollerOf(list: Locator): Promise<string | undefined> {
+  return list.evaluate((el) => el.closest('[data-slot="scroll-area-viewport"]')?.id)
+}
+
 /**
  * Navigate to a top-level view at mobile widths. A touch phone's bottom bar has
  * Journal, Agenda and Pages, and Search as a sheet that leads on to the view.
@@ -1013,6 +1019,19 @@ export async function axeViolations(
   options?: AxeRunOptions,
 ): Promise<string[]> {
   return (await runAxe(page, scope, options)).violations.map((v) => v.id)
+}
+
+/** What a task checkbox is called in each state: its accessible name, after the block's text. */
+export const TASK_STATE_NAME: Record<TodoState, string> = {
+  TODO: 'To do',
+  DOING: 'In progress',
+  DONE: 'Done',
+  CANCELLED: 'Cancelled',
+}
+
+/** Unfold the counters of Settings › App health. */
+export async function openHealthDetails(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Expand Details for a bug report' }).click()
 }
 
 /**

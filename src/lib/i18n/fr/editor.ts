@@ -267,8 +267,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.sourceLabel': 'Ouvrir {{filename}} à la page {{page}}',
   'pdfViewer.sourceUnknownLabel': 'Ouvrir le PDF à la page {{page}}',
   'suggestion.noResults': 'Aucun résultat',
-  'suggestion.noResults.atTag': 'Aucun résultat — appuyez sur Enter pour créer une étiquette',
-  'suggestion.noResults.blockLink': 'Aucun résultat — appuyez sur Enter pour créer une page',
+  'suggestion.noResults.atTag': 'Saisissez un nom pour créer une étiquette',
+  'suggestion.noResults.blockLink': 'Saisissez un nom pour lier une page ou en créer une',
   'suggestion.noResults.blockRef':
     'Aucun résultat — les références de bloc ne peuvent pointer que vers des blocs existants',
   'suggestion.noResults.emoji': 'Aucun emoji correspondant',

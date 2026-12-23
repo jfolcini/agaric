@@ -76,14 +76,12 @@ function findTrashButton(row: HTMLElement): HTMLButtonElement {
 /** The `list_pages_with_metadata` response shape for a set of pages. */
 /** Mounts the New page dialog the way App does: on `openNewPageDialog`. */
 function DialogHost({ onOpenPage }: { onOpenPage: (pageId: string, title: string) => void }) {
-  const { newPage, setNewPage } = useAppDialogs()
-  if (newPage === null) return null
+  const { newPageOpen, setNewPageOpen, newPage } = useAppDialogs()
+  if (!newPageOpen) return null
   return (
     <NewPageDialog
       open
-      onOpenChange={(open) => {
-        if (!open) setNewPage(null)
-      }}
+      onOpenChange={setNewPageOpen}
       initialTitle={newPage.title}
       onOpenPage={onOpenPage}
     />

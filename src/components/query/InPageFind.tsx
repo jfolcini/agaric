@@ -511,7 +511,8 @@ export function InPageFind({
     return t('findInPage.counter', { current: currentIndex + 1, total: totalMatches })
   })()
 
-  if (!open) return null
+  // Embedded, the search sheet unmounts it, once its exit has ended.
+  if (!open && variant !== 'embedded') return null
 
   const replaceKeys = getShortcutKeys('replaceInPage')
   const prevKeys = getShortcutKeys('findInPagePrev')

@@ -3,6 +3,7 @@
 
 Agaric has a fixed set of views, plus a **Page Editor** view that's reached by navigation.
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
+The row of the view on screen is marked, and on an open page its bookmark, or *Pages* where it has none.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
 A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
@@ -116,15 +117,16 @@ A dedicated builder for queries too complex for the search box.
 
 ## Trash
 
-Soft-deleted pages and blocks.
-Deletes don't purge immediately — they land here.
+Deleted pages and blocks.
+A delete doesn't remove anything for good — it lands here.
 Trash deletes items for good after 90 days, and says so under its title and when it is empty.
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
-  Restoring the root brings the whole tree back together.
+  Restoring the root brings the whole tree back together, and the message after it says where it went and offers to open it.
+- **An empty block** (no text, children, files, properties, tags, task state, priority or dates) is not listed or counted; *Empty Trash* removes it with the rest.
 - **Search** the trash with a text field.
-- **Restore** or **Purge** (permanently delete) a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
-  Every purge asks first, and so does restoring more than five items at once.
+- **Restore** or **Delete for good** a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
+  Every delete asks first, and so does restoring more than five items at once.
 - A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows a count badge.
 - **Edit history**, under the header, opens [History](#history), for something you changed rather than deleted.
@@ -140,18 +142,18 @@ Opened from the Trash's *Edit history* button.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
-  A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is purged.
+  A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
 - **Filter bar**: filter by op type.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.
-- **Reset to this point**: an entry's reset button (*Reset* on touch) undoes every operation after it, after a confirmation.
-- **Purged blocks** keep their history: a purge is listed in the space its block was in, and in the history of the page it was purged from, with the earlier operations of that block and of the blocks purged with it.
-  A purged block's operations cannot be reverted: reverting one is refused, and *Reset to this point* skips them.
-  The reset also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was purged.
+- **Go back to here**: an entry's button (*Go back* on touch) undoes every operation after it, after a confirmation.
+- **Blocks deleted for good** keep their history: *Deleted for good* is listed in the space its block was in, and in the history of the page it was deleted from, with the earlier operations of that block and of the blocks deleted with it.
+  Those operations cannot be reverted: reverting one is refused, and *Go back to here* skips them.
+  It also skips, and counts, an edit or move of a block another device has deleted, and a tag or link whose target was deleted for good.
 - **Keys**: `j` / `k` for next / previous; `Home` / `End` for first / last; `PageDown` / `PageUp` to page.
 - **Remove old history**: operations older than 90 days are removed in a daily pass while the app is idle.
-  The collapsed card at the top of the whole log shows how many are eligible, and *Compact now* removes them after a confirmation.
+  The collapsed card at the top of the whole log shows how many are old enough, and *Remove…* removes them after a confirmation.
 
 ## Templates
 
@@ -160,8 +162,8 @@ Pages marked as templates.
 - **Browse**: each template is a page; the row shows a preview of its first child block, rendered as text without its Markdown.
   A search field narrows the list, and each row is badged *Journal template* or *Page template*.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
-- **Create** a template from the name field and its *Create template* button beside it; *Remove template status* on a row keeps the page.
-- **Make a page a template**: the page menu's *Save as template*; *Remove template status* undoes it.
+- **Create** a template from the name field and its *Create template* button beside it; *Stop using … as a template* on a row keeps the page.
+- **Make a page a template**: the page menu's *Use as template*; *Stop using as template* undoes it.
 - **Start a page from a template**: *Start from* in the [New page dialog](#pages).
   The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
   One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
@@ -237,8 +239,9 @@ Settings are rows, with the label and description on the left and the control on
   - **About** — *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
-  - **App health** — the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)), then the background-work metrics: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
-    Those last two stay at zero; anything else is worth an integrity check.
+  - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
+    *Details for a bug report*, closed at first, holds the counters: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
+    Those last two stay at zero; otherwise the sentence says that changes may not reach your other devices, and to run the check.
     A tap, click or Enter on a metric's name explains it.
 
 Open a tab directly with `agaric://settings/<tab>`; the ids are `general`, `appearance`, `editor`, `keyboard`, `notifications`, `spaces`, `properties`, `agent`, `integrations`, `sync`, `data`, `help` (About) and `status` (App health).
@@ -276,7 +279,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   See [editor.md](editor.md).
 - **Outline**: a slide-out sheet, opened from the page menu, showing the page's heading hierarchy, each heading with its links, tags and block refs by title and its formatting rendered.
 - **References** below the page's own content, after a rule: *Incoming links*, *Incoming mentions* and *Outgoing links*, then a muted *words · blocks · created* line; see [tags-and-links.md](tags-and-links.md#references).
-- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Set icon…); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
+- **Page menu** (⋮), its rows in separated groups: Add (Add alias, Add tag, Properties…, Set icon…); View (Open outline, Page history, Show in graph, Open in new tab); Template (Use as template, Set as journal template, Canvas); Edit (Undo last page action and Redo last page action, for [what changed on this visit](editor.md#pitfalls-to-know), Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space when there is another space; on a phone also Edit as page / Edit as blocks).
   Then *Export*, a submenu that opens in place on a desktop and drills in on a phone's menu sheet: Copy app link (the page's `agaric://page/<id>` link; see [agent-access.md](agent-access.md#agaric-deep-links)), Copy as Markdown, Save as Markdown file (see [import-export.md](import-export.md#per-page-export)) and Print… (not on Android; see [appearance.md](appearance.md)).
   Delete page sits alone at the bottom.
 - **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out; each zoom is a Back / Forward step ([Back and Forward](#back-and-forward)).
@@ -286,6 +289,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 
 A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
 Each tab persists per space — switching spaces restores that space's tabs.
+While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
 A click on a tab opens it, and a middle click closes it.
 When the tabs are wider than the window, the strip scrolls to the tab you switch to.
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).

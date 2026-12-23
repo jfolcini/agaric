@@ -12,7 +12,7 @@ export type TodoState = (typeof TASK_STATES)[number]
 /** Locked cycle of the key, the toolbar and the block menu: none -> TODO -> DOING -> DONE -> CANCELLED -> none. */
 export const TASK_CYCLE: readonly (TodoState | null)[] = [null, ...TASK_STATES]
 
-/** i18n keys of each state's spoken label, for the announcement a state change makes. */
+/** i18n keys of each state's spoken label: a task checkbox's name, and the announcement of a change. */
 export const TASK_STATE_LABEL_KEYS = {
   TODO: 'block.taskState.todo',
   DOING: 'block.taskState.doing',
@@ -87,11 +87,6 @@ export function nextTaskState(current: string | null): TodoState | null {
 /** The state a click on a task's checkbox sets: a closed task opens again, any other is done. */
 export function clickedTaskState(current: string): TodoState {
   return current === 'DONE' || current === 'CANCELLED' ? 'TODO' : 'DONE'
-}
-
-/** i18n key of a task checkbox's accessible name, which says what a click does. */
-export function taskMarkerNameKey(state: string): 'block.taskComplete' | 'block.taskReopen' {
-  return clickedTaskState(state) === 'DONE' ? 'block.taskComplete' : 'block.taskReopen'
 }
 
 /** Unknown and null states sort after every persisted task state. */

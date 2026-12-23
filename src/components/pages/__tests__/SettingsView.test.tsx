@@ -66,7 +66,9 @@ vi.mock('@/components/settings/DataTab', () => ({
 }))
 
 vi.mock('@/components/agenda/StatusPanel', () => ({
-  StatusPanel: () => <div data-testid="status-panel">Status Content</div>,
+  StatusPanel: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="status-panel">{children}</div>
+  ),
   SyncStatusCard: () => <div data-testid="sync-status-card">Sync status</div>,
 }))
 
@@ -796,19 +798,15 @@ describe('SettingsView', () => {
 
   // The former Status view is a Settings tab. The tab is App
   // health, in the Help group, with no enable switch: Run is the opt-in.
-  // The integrity check leads, and sync status moved to Sync & devices.
-  it('App health tab shows the integrity check, then the status panel', async () => {
+  // Sync status moved to Sync & devices.
+  it('App health tab shows the status panel, with the integrity check in it', async () => {
     const user = userEvent.setup()
     const { container } = render(<SettingsView />)
 
     await user.click(screen.getByRole('tab', { name: t('settings.tabStatus') }))
 
     const panel = within(screen.getByTestId('settings-panel-status'))
-    const statusPanel = panel.getByTestId('status-panel')
-    const run = panel.getByTestId('integrity-run-button')
-    expect(run.compareDocumentPosition(statusPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
+    const run = within(panel.getByTestId('status-panel')).getByTestId('integrity-run-button')
     expect(panel.queryByTestId('sync-status-card')).not.toBeInTheDocument()
     expect(run).toBeEnabled()
     expect(panel.queryByRole('switch')).not.toBeInTheDocument()

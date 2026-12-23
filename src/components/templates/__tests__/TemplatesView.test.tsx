@@ -395,7 +395,7 @@ describe('TemplatesView', () => {
 
     // Click the remove button — opens confirmation dialog
     const removeBtn = screen.getByRole('button', {
-      name: /Remove template status from Meeting Notes/i,
+      name: /Stop using Meeting Notes as a template/i,
     })
     await user.click(removeBtn)
 
@@ -442,7 +442,7 @@ describe('TemplatesView', () => {
     render(<TemplatesView />)
 
     const removeBtn = await screen.findByRole('button', {
-      name: /Remove template status from Meeting Notes/i,
+      name: /Stop using Meeting Notes as a template/i,
     })
     expect(removeBtn).toBeInTheDocument()
 
@@ -480,7 +480,7 @@ describe('TemplatesView', () => {
       expect(await screen.findByText('Meeting Notes')).toBeInTheDocument()
 
       const removeBtn = screen.getByRole('button', {
-        name: /Remove template status from Meeting Notes/i,
+        name: /Stop using Meeting Notes as a template/i,
       })
       await user.click(removeBtn)
 
@@ -501,7 +501,7 @@ describe('TemplatesView', () => {
       expect(await screen.findByText('Meeting Notes')).toBeInTheDocument()
 
       const removeBtn = screen.getByRole('button', {
-        name: /Remove template status from Meeting Notes/i,
+        name: /Stop using Meeting Notes as a template/i,
       })
       await user.click(removeBtn)
 
@@ -529,7 +529,7 @@ describe('TemplatesView', () => {
       expect(await screen.findByText('Meeting Notes')).toBeInTheDocument()
 
       const removeBtn = screen.getByRole('button', {
-        name: /Remove template status from Meeting Notes/i,
+        name: /Stop using Meeting Notes as a template/i,
       })
       await user.click(removeBtn)
 
@@ -541,7 +541,7 @@ describe('TemplatesView', () => {
       expect(screen.getByText('Meeting Notes')).toBeInTheDocument()
 
       // Dialog should be gone
-      expect(screen.queryByText('Remove template status')).not.toBeInTheDocument()
+      expect(screen.queryByText('Stop using as template')).not.toBeInTheDocument()
 
       // delete_property should NOT have been called
       expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
@@ -854,7 +854,7 @@ describe('TemplatesView', () => {
 
     // Open dialog
     const removeBtn = screen.getByRole('button', {
-      name: /remove template status/i,
+      name: /stop using .* as a template/i,
     })
     await user.click(removeBtn)
 

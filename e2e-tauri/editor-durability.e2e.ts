@@ -474,11 +474,11 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
     // Every op is aged, so the purge takes the newest one too: the case the
     // cursor clamp exists for.
     expect(eligible).toBe(total)
-    const compact = $(CARD).$('button=Compact now')
+    const compact = $(CARD).$('button=Remove…')
     await compact.waitForClickable({ timeout: ACTION_TIMEOUT })
     await compact.click()
     await confirmDialog('Remove')
-    await waitForToast(`Compacted ${eligible} operation`)
+    await waitForToast(`Removed ${eligible} old change`)
     // The log is empty, so the cursor must be too.
     expect(cursorAndFrontier()).toEqual({ cursor: 0, frontier: 0 })
 
