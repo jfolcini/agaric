@@ -367,7 +367,7 @@ export function AgendaResults({
     ) : (
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> only permits phrasing content; this wraps the block-level <EmptyState>, so keep role="status" on the div
       <div role="status">
-        <EmptyState icon={CalendarCheck} message={t('agenda.noTasks')} />
+        <EmptyState icon={CalendarCheck} picture="agenda" message={t('agenda.noTasks')} />
       </div>
     )
     if (projectedEntries.length === 0) return emptyState
@@ -414,7 +414,7 @@ export function AgendaResults({
         dependencyBlockId={block.id}
         pageId={block.page_id}
         pageTitle={pageTitles.get(block.page_id ?? '') ?? t('agenda.untitled')}
-        className="agenda-results-item hover:bg-accent/50 active:bg-accent/70"
+        className="agenda-results-item hover:bg-accent/50 active:bg-accent/70 focus-visible:-outline-offset-3"
         contentClassName="agenda-results-text"
         breadcrumbClassName="agenda-results-breadcrumb"
         testId="agenda-results-item"
@@ -561,19 +561,16 @@ export function AgendaResults({
             ) : (
               <ScrollArea
                 viewportRef={scrollParentRef}
-                // pr-2 reserves room for ScrollArea's scrollbar (6 px, 8 px on touch) so a
-                // focused/selected row's full rounded border (the right side in
-                // particular) renders inside the viewport instead of being clipped
-                // under the scrollbar. The `<ul>` is a block child of the viewport,
-                // so this right padding narrows the `width:100%` absolute rows with
-                // it — keeping all four border sides visible.
+                // The 10 px scrollbar (`src/index.css`) hangs in the page's margin, so the
+                // card ends where the controls above it do.
+                className="-me-2.5"
                 // The vertical budget grows by the notice's own height when the
                 // notice is shown. Without this the notice pushes `LoadMoreButton`
                 // — the exact control its copy tells the user to press — further
                 // down the page, which is self-defeating. Nothing is clipped either
                 // way (`App.tsx` wraps the main content in a scroller), so this is
                 // about keeping the button where the user last saw it.
-                viewportClassName={`agenda-results-scroll pr-2 ${
+                viewportClassName={`agenda-results-scroll ${
                   hasMore ? 'max-h-[calc(100dvh-300px)]' : 'max-h-[calc(100dvh-260px)]'
                 }`}
               >

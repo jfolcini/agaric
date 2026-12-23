@@ -164,12 +164,10 @@ export const common: Record<string, string> = {
   'space.activeDeletedNotification':
     'Your active space was deleted on another device. Switched to {{space}}.',
 
-  // Translators: Settings › Spaces (SpacesTab), one row per space: label of the name field, label
-  // of the color picker (the code adds ":" after it), and the screen-reader label of each color
-  // swatch; {{color}} = an English color name such as "blue".
+  // Translators: Settings › Spaces (SpacesTab), one row per space: label of the name field and
+  // of the color picker (the code adds ":" after it).
   'space.renameLabel': 'Rename space',
   'space.accentColorLabel': 'Accent color',
-  'space.accentSwatchLabel': 'Use {{color}} accent',
 
   // Translators: Settings › Spaces, delete (trash-can) button of a space: screen-reader label,
   // the reasons and a hint explaining why it is disabled, the screen-reader label of the (i)

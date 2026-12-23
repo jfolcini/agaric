@@ -547,7 +547,9 @@ describe('UnlinkedReferences', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
-    expect(await screen.findByText('first block content')).toBeInTheDocument()
+    expect((await screen.findByText('first block content')).closest('button')).toHaveClass(
+      'focus-ring-visible',
+    )
     expect(screen.getByText('second block content')).toBeInTheDocument()
   })
 

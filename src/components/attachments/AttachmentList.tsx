@@ -16,6 +16,7 @@ import { ListViewState } from '@/components/common/ListViewState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { MimeIcon } from '@/components/rendering/MimeIcon'
 import { IconButton } from '@/components/ui/icon-button'
+import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useBlockAttachments } from '@/hooks/useBlockAttachments'
 import { formatSize } from '@/lib/attachment-utils'
@@ -124,7 +125,8 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                 >
                   <MimeIcon mimeType={attachment.mime_type} />
                   {editingId === attachment.id ? (
-                    <input
+                    <Input
+                      size="sm"
                       // Focus + select on mount via callback ref instead of the
                       // `autoFocus` attribute (oxlint jsx-a11y/no-autofocus): the
                       // input only mounts when the user opts into rename, so
@@ -138,7 +140,7 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                         }
                       }}
                       aria-label={t('attachments.rename', { name: attachment.filename })}
-                      className="flex-1 text-sm font-medium border rounded-sm px-1 py-0.5 focus-ring-visible"
+                      className="flex-1"
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
                       onKeyDown={(e) => {
