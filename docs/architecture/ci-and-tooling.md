@@ -43,7 +43,7 @@ save-if: ${{ github.ref == 'refs/heads/main' }}
 
 **The fuzz corpus is not a cache.** The weekly `fuzz` lane keeps its accumulated corpus in a `fuzz-corpus` artifact with 90-day retention and starts from the newest one a `main` run uploaded. In the Actions cache, LRU eviction under the shared quota removed it between weekly runs (#5853).
 
-**Release publishing lanes are cache-free.** Across `release.yml`, no publishing job restores or saves a Rust/npm cache. The two dependency-building jobs — `build-and-release` and `android-build-and-release` — make that policy explicit; their setup-node steps (through `.github/actions/setup-node`) pass `package-manager-cache: false` so v7 cannot silently enable its automatic npm cache after a future `package.json` edit. The `zizmor` `cache-poisoning` audit therefore has one inline suppression, on the Rust cache in `ci.yml`'s `android-build`; that job's npm cache still exists but sits inside `.github/actions/setup-node`, a composite action the audit does not inspect. `release.yml` has none.
+**Release publishing lanes are cache-free.** Across `release.yml`, no job of its own restores or saves a cache, Gradle's included. The two dependency-building jobs — `build-and-release` and `android-build-and-release` — make that policy explicit; their setup-node steps (through `.github/actions/setup-node`) pass `package-manager-cache: false` so v7 cannot silently enable its automatic npm cache after a future `package.json` edit. The `zizmor` `cache-poisoning` audit therefore has one inline suppression, on the Rust cache in `ci.yml`'s `android-build`; that job's npm cache still exists but sits inside `.github/actions/setup-node`, a composite action the audit does not inspect. `release.yml` has none.
 
 ## Measuring runner slots and caches
 
@@ -74,7 +74,7 @@ Every remote `uses:` is SHA-pinned to a commit, not a tag. Dependabot runs weekl
 
 ## SLSA provenance, Sigstore, and the unsigned-binary tradeoff
 
-Every release asset (Linux `.deb` / `.rpm` / `.AppImage`, Windows `.msi` / `.exe`, macOS `.dmg` / `.app.tar.gz`, Android `.apk` / `.aab`, and the updater tarballs) is attested by `actions/attest-build-provenance@v4` (SHA-pinned) and pushed to Sigstore plus the GitHub attestations API. End-user verification lives in [`../BUILD.md`](../BUILD.md). Detached `.sig` files (Tauri updater signatures) are intentionally **not** attested: they are verification metadata for the parent bundle, not standalone distributable artefacts.
+Every release asset (Linux `.deb` / `.rpm` / `.AppImage`, Windows `.msi` / `.exe`, macOS `.dmg` / `.app.tar.gz`, Android `.apk` / `.aab`, and the updater tarballs) is attested by `actions/attest-build-provenance@v4` (SHA-pinned) and pushed to Sigstore plus the GitHub attestations API. `publish-release` verifies them on the draft right before it publishes, and every release's notes hold the command for users. Detached `.sig` files (Tauri updater signatures) are intentionally **not** attested: they are verification metadata for the parent bundle, not standalone distributable artefacts.
 
 Frame the no-developer-signature posture honestly: **SLSA provenance does not substitute for OS-level code signing at the UX layer.** A SmartScreen warning on Windows still appears on first install; macOS Gatekeeper still quarantines a non-notarised `.app`. Provenance lets a sophisticated user verify origin; it does not change the first-launch experience. Two positions:
 
