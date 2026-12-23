@@ -1,4 +1,4 @@
-# Session 5206 — The coverage map rebuilt, and tests that measured too early
+# Session 5207 — The coverage map rebuilt, and tests that measured too early
 
 **`e2e/coverage-map.json` is the artifact of a `e2e-coverage-map` dispatch on `main`** (run 51392646493, at a023b711), with the one file #7776 renamed since. The committed map lacked 47 specs. A PR's CI run adds every spec the map does not hold; a local `just e2e-related` did not pick them for a `src/` file the map does hold. Specs added after a023b711 are not in it, so the next weekly run reports them again.
 
