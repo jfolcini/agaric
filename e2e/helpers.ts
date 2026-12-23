@@ -2206,6 +2206,15 @@ export function ipc<T>(page: Page, cmd: string, args: unknown): Promise<T> {
   ) as Promise<T>
 }
 
+/** The live children of `parentId` as the backend holds them. */
+export async function childIds(page: Page, parentId: string | null): Promise<string[]> {
+  const { items } = await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
+    request: { parentId, limit: 100 },
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  return items.map((b) => b.id)
+}
+
 /**
  * Attach a file to a block through `add_attachment_with_bytes`, on the mock and
  * the bridge alike; a string is its UTF-8 text. A view already showing the

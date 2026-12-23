@@ -17,8 +17,7 @@
 
 import { devices } from '@playwright/test'
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { blurEditors, expect, focusBlock, ipc, test, waitForBoot } from './helpers'
+import { blurEditors, childIds, expect, focusBlock, ipc, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -26,15 +25,6 @@ type Page = import('@playwright/test').Page
 
 async function liveEditorBlockId(page: Page): Promise<string | null> {
   return page.locator('[data-testid="block-editor"]').first().getAttribute('data-block-id')
-}
-
-/** The live children of `parentId` as the backend holds them. */
-async function childIds(page: Page, parentId: string | null): Promise<string[]> {
-  const { items } = await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
-    request: { parentId, limit: 100 },
-    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-  })
-  return items.map((b) => b.id)
 }
 
 /**

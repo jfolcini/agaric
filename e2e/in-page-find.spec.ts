@@ -281,10 +281,15 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
   test('on a phone the open bar floats below the header', async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 })
     const toolbar = await openFind(page)
-    const header = await page.locator('[data-slot="sidebar-inset"] > header').boundingBox()
-    const bar = await toolbar.boundingBox()
-    if (bar === null || header === null) throw new Error('the bar or the header has no box')
-    expect(bar.y).toBeGreaterThanOrEqual(header.y + header.height)
+    // Polled: the bar leaves the header once the app has seen the new width.
+    await expect
+      .poll(() =>
+        toolbar.evaluate((bar) => {
+          const header = document.querySelector('[data-slot="sidebar-inset"] > header')
+          return bar.getBoundingClientRect().top - (header?.getBoundingClientRect().bottom ?? NaN)
+        }),
+      )
+      .toBeGreaterThanOrEqual(0)
   })
 })
 

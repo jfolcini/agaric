@@ -187,6 +187,8 @@ const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 /// uppercase while ULIDs minted by `agaric_core::ulid` are uppercase
 /// Crockford base32 (worst case on a freak collision: two same-key
 /// tags coalesce, which is what name-keyed identity means anyway).
+/// A tag in the Trash whose name key a new tag of that name takes on the
+/// same block is kept under its raw `tag_id` too (`apply_add_tag`).
 ///
 /// **Why a map**: a `LoroList<String>` deduped with a local
 /// check-then-push is NOT convergent — two peers concurrently adding the
@@ -4688,5 +4690,127 @@ mod tag_convergence_tests {
             vec![TAG_X.to_string(), TAG_Y.to_string()],
             "Y keeps its key and X stays under its stale one"
         );
+    }
+
+    /// A new tag that takes a trashed tag's name on a block writes the trashed
+    /// tag's entry under its id before it takes the name key, where it wrote
+    /// over it before (#7627).
+    #[test]
+    fn a_new_tag_under_a_trashed_tags_name_keeps_the_trashed_tag_on_the_block() {
+        let mut a = LoroEngine::with_peer_id("device-7627-a").expect("peer a");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "urgent", None, 1)
+            .expect("create the first urgent");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add it");
+        a.apply_delete_block(TAG_X, "1700000000000")
+            .expect("trash it");
+        a.apply_create_block(TAG_Y, "tag", "urgent", None, 2)
+            .expect("create the second urgent");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add it");
+
+        assert_eq!(
+            a.read_tags(BLOCK_A).expect("read tags"),
+            vec![TAG_X.to_string(), TAG_Y.to_string()],
+            "the block carries the trashed tag and the new one"
+        );
+    }
+
+    /// A tag kept under its id stays there after it is restored. Moved back
+    /// to its name by a later add, it would sit under a key another device's
+    /// removal of the tag that took the name deletes: X carries a restored
+    /// `#urgent` under its id and the renamed `#soon` under the stale
+    /// "urgent"; A adds a tag to X while B, apart, takes `#soon` off it.
+    #[test]
+    fn a_restored_tag_kept_under_its_id_is_not_moved_back_to_its_name() {
+        const TAG_Z: &str = "01HZ0000000000000000000T03";
+        let mut a = LoroEngine::with_peer_id("device-7627-e").expect("peer a");
+        let mut b = LoroEngine::with_peer_id("device-7627-f").expect("peer b");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_X, "tag", "urgent", None, 1)
+            .expect("create the first urgent");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("add it");
+        a.apply_delete_block(TAG_X, "1700000000000")
+            .expect("trash it");
+        a.apply_create_block(TAG_Y, "tag", "urgent", None, 2)
+            .expect("create the second urgent");
+        a.apply_add_tag(BLOCK_A, TAG_Y).expect("add it");
+        a.apply_edit_via_diff_splice(TAG_Y, "soon")
+            .expect("rename the second");
+        a.apply_restore_block(TAG_X).expect("restore the first");
+        sync(&a, &mut b);
+
+        a.apply_create_block(TAG_Z, "tag", "later", None, 3)
+            .expect("create another tag");
+        a.apply_add_tag(BLOCK_A, TAG_Z).expect("A adds it");
+        // B's removal is written after A's add.
+        for (id, position) in [(BLOCK_B, 4), ("01HZ0000000000000000000B03", 5)] {
+            b.apply_create_block(id, "content", "written meanwhile", None, position)
+                .expect("B writes on");
+        }
+        b.apply_remove_tag(BLOCK_A, TAG_Y).expect("B removes soon");
+
+        let (a_bytes, b_bytes) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
+        a.import(&b_bytes).expect("a imports b");
+        b.import(&a_bytes).expect("b imports a");
+
+        for engine in [&a, &b] {
+            assert!(
+                engine
+                    .read_tags(BLOCK_A)
+                    .expect("read tags")
+                    .contains(&TAG_X.to_string()),
+                "the restored #urgent stays on the block"
+            );
+        }
+    }
+
+    /// An add that takes no trashed tag's name leaves the trashed tag's
+    /// entry where it is. Moving it deletes its name key, and that delete can
+    /// beat another device's add of a live tag of the name: B's `#soon` is in
+    /// the Trash when B adds `#urgent`, while A, apart, puts its own `#soon`
+    /// on the block.
+    #[test]
+    fn an_add_that_takes_no_trashed_tags_name_leaves_its_entry_alone() {
+        const TAG_Z: &str = "01HZ0000000000000000000T03";
+        const TAG_W: &str = "01HZ0000000000000000000T04";
+        let mut a = LoroEngine::with_peer_id("device-7627-c").expect("peer a");
+        let mut b = LoroEngine::with_peer_id("device-7627-d").expect("peer b");
+        a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
+            .expect("create block");
+        a.apply_create_block(TAG_Z, "tag", "other", None, 1)
+            .expect("create a tag both know");
+        a.apply_add_tag(BLOCK_A, TAG_Z).expect("share the tag map");
+        sync(&a, &mut b);
+
+        b.apply_create_block(TAG_Y, "tag", "soon", None, 2)
+            .expect("B's soon");
+        b.apply_add_tag(BLOCK_A, TAG_Y).expect("B adds it");
+        b.apply_delete_block(TAG_Y, "1700000000000")
+            .expect("B trashes it");
+        // A's add is written after B's add and before B's next one.
+        a.apply_create_block(TAG_X, "tag", "soon", None, 2)
+            .expect("A's soon");
+        a.apply_edit_via_diff_splice(BLOCK_A, "hello again")
+            .expect("A writes on");
+        a.apply_add_tag(BLOCK_A, TAG_X).expect("A adds it");
+        b.apply_create_block(TAG_W, "tag", "urgent", None, 3)
+            .expect("B's urgent");
+        b.apply_add_tag(BLOCK_A, TAG_W).expect("B adds it");
+
+        let (a_bytes, b_bytes) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
+        a.import(&b_bytes).expect("a imports b");
+        b.import(&a_bytes).expect("b imports a");
+
+        for engine in [&a, &b] {
+            let mut tags = engine.read_tags(BLOCK_A).expect("read tags");
+            tags.sort();
+            assert_eq!(
+                tags,
+                vec![TAG_Z.to_string(), TAG_W.to_string(), TAG_X.to_string()],
+                "A's live #soon stays on the block"
+            );
+        }
     }
 }
