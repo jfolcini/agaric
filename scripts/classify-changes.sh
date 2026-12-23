@@ -194,7 +194,7 @@ backend_re='(^src-tauri/|\.rs$|^src-tauri/Cargo\.(toml|lock)$|src-tauri/migratio
 # sqlx composite above. Nothing else under `src-tauri/.cargo/`: a `config.toml`
 # there would set every build's flags.
 rust_lint_only_re='^(src-tauri/(benches/|fuzz/|clippy\.toml$|deny\.toml$|osv-scanner\.toml$|\.cargo/mutants\.toml$|(dynamic-sql|migrations-test-coverage|table-ownership)-baseline\.txt$|unsafe-allowlist\.txt$|\.env\.example$)|scripts/(check-unsafe-allowlist|clippy-sqlx-check)\.sh$|\.github/actions/sqlx-offline-check/)'
-frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/((js-scanner|error-message|guard-file-source)\.mjs$|git-scratch-guard\.)|^scripts/(classify-changes|e2e-related|real-backend-specs|lib/e2e-areas|release|bump-version)\.sh$|^scripts/(e2e-coverage-map|playwright-shard|run-mutation)\.mjs$|^src-tauri/src/commands/(history|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(op|pagination/mod)\.rs$|^src-tauri/agaric-engine/tests/markdown-corpus/)'
+frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/((js-scanner|error-message|guard-file-source)\.mjs$|git-scratch-guard\.)|^scripts/(classify-changes|e2e-related|real-backend-specs|lib/e2e-areas|release|bump-version)\.sh$|^scripts/(e2e-coverage-map|playwright-shard|run-mutation)\.mjs$|^src-tauri/src/commands/(history|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(op|pagination/mod)\.rs$|^src-tauri/agaric-engine/tests/markdown-corpus/|^src-tauri/tests/commands/sync_cmd_tests\.rs$)'
 # `scripts/` and `.claude/` are tooling: the guards and their manual-stage
 # self-tests run in `lint` (a `scripts/*.test.mjs` runs wherever it is
 # named: `pr-diff-base` in `lint`, `check-bundle-budget` in
@@ -210,7 +210,8 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # since only the vitest shards run those tests, and likewise the Rust files and
 # the Markdown corpus a vitest test reads: `conformance-coverage.test.ts` parses
 # two for their dispatch (a Rust-only refactor of one, #4988, broke the 0.13.0
-# release run), `backend-caps.test.ts` and the `op.rs` parity tests compare
+# release run) and looks for the commands its waivers cite in
+# `sync_cmd_tests.rs`, `backend-caps.test.ts` and the `op.rs` parity tests compare
 # constants (#7583 changed `history.rs` with vitest skipped). The first also
 # scans all of `src-tauri/src` for command signatures, which is left to `main`:
 # routing it would run vitest on nearly every Rust PR. The ratchet and its

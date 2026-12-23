@@ -738,17 +738,23 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  // `markdown-serializer.property.test.ts` round-trips it; nothing compiles it.
-  it('the Markdown corpus runs vitest and the Rust suites, and no build', () => {
-    const path = 'src-tauri/agaric-engine/tests/markdown-corpus/github-readme.txt'
-    expect(classify([path])).toMatchObject({
-      frontend: 'true',
-      vitest: 'true',
-      playwright: 'false',
-      rust_tests: 'true',
-      rust_build: 'false',
-    })
-  })
+  // `markdown-serializer.property.test.ts` round-trips the corpus; two waivers in
+  // `conformance-coverage.test.ts` cite the Rust test, which must name their commands.
+  it.each([
+    'src-tauri/agaric-engine/tests/markdown-corpus/github-readme.txt',
+    'src-tauri/tests/commands/sync_cmd_tests.rs',
+  ])(
+    '%s, test-only and read by a vitest test, runs vitest and the Rust suites, and no build',
+    (path) => {
+      expect(classify([path])).toMatchObject({
+        frontend: 'true',
+        vitest: 'true',
+        playwright: 'false',
+        rust_tests: 'true',
+        rust_build: 'false',
+      })
+    },
+  )
 
   it('docs/features/appearance.md, whose token list a vitest test checks, runs vitest alone', () => {
     expect(classify(['docs/features/appearance.md'])).toEqual({

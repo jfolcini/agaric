@@ -4,7 +4,7 @@ The "PR lanes" part of #7646.
 
 **Bridge shards.** `BRIDGE_SHARDS=6` in `scripts/classify-changes.sh`, beside `E2E_SHARDS=3`. With three, a bridge shard finished last in all 47 full runs of 2026-12-22. A pick takes its share of the six, capped by its spec count. The PR's own run takes every lane, so its shard times are in the PR.
 
-**What vitest reads.** The list of outside files that route to vitest came from memory, and #7583 changed `history.rs` with vitest skipped. To find the rest, the tests that touch `fs`, `child_process` or a path outside `src/` ran in a scratch copy whose files had their access time set back; whatever was newer afterwards had been read. That confirmed the five files #7646 is about and added `release.sh`, `bump-version.sh`, `run-mutation.mjs`, `real-backend-specs.sh` and three `scripts/lib/` modules. It also showed that no test parses `commands/queries.rs`, `fts/toggle_filter.rs`, `fts/metadata_filter.rs` or `query/engine.rs` any more, so those four left the list.
+**What vitest reads.** The list of outside files that route to vitest came from memory, and #7583 changed `history.rs` with vitest skipped. To find the rest, the tests that touch `fs`, `child_process` or a path outside `src/` ran in a scratch copy whose files had their access time set back; whatever was newer afterwards had been read. That confirmed the five files #7646 is about and added `release.sh`, `bump-version.sh`, `run-mutation.mjs`, `real-backend-specs.sh`, three `scripts/lib/` modules and `sync_cmd_tests.rs`, whose text two waivers in `conformance-coverage.test.ts` cite (the reviewer's one finding). It also showed that no test parses `commands/queries.rs`, `fts/toggle_filter.rs`, `fts/metadata_filter.rs` or `query/engine.rs` any more, so those four left the list.
 
 Left out on purpose: `conformance-coverage.test.ts` scans all of `src-tauri/src` for command signatures (routing it would run vitest on nearly every Rust PR; `main`'s run covers it), and the workflows and `mutants.toml` that two mutation guards read, which `lint` runs those guards over anyway.
 
@@ -14,4 +14,4 @@ Left out on purpose: `conformance-coverage.test.ts` scans all of `src-tauri/src`
 
 **Edited assertions.** The whole bridge lane is `[1..6]` where it was `[1, 2, 3]`; the Rust-file case names the files a test parses instead of `commands/queries.rs`.
 
-Ran: `classify-changes.test.ts` (225), `merge-ready.test.mjs` (41), shellcheck, the hooks over the changed files.
+Ran: `classify-changes.test.ts` (226), `merge-ready.test.mjs` (41), shellcheck, the hooks over the changed files.
