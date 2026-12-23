@@ -6,9 +6,9 @@
  * `Repeat` icon is not in it.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
@@ -50,6 +50,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 
 import { makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { AgendaResults, type AgendaResultsProps } from '@/components/agenda/AgendaResults'
+import { renderRichContent } from '@/components/RichContentRenderer'
 import type { AgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
@@ -134,6 +135,24 @@ describe('AgendaResults projected occurrences', () => {
     await user.keyboard('{Enter}')
 
     expect(onNavigateToPage).toHaveBeenCalledWith('PAGE2', 'Chores', 'REPEAT1')
+  })
+
+  it('an arrow key on a tag in an occurrence goes to the row beside that one', async () => {
+    const plain = vi.mocked(renderRichContent).getMockImplementation() as typeof renderRichContent
+    onTestFinished(() => {
+      vi.mocked(renderRichContent).mockImplementation(plain)
+    })
+    vi.mocked(renderRichContent).mockReturnValue([<button key="tag">#garden</button>])
+    render(<AgendaResults {...props()} />)
+    const [first, second] = within(projectedList()).getAllByRole('listitem') as [
+      HTMLElement,
+      HTMLElement,
+    ]
+
+    act(() => within(first).getByRole('button', { name: '#garden' }).focus())
+    await userEvent.setup().keyboard('{ArrowDown}')
+
+    expect(second).toHaveFocus()
   })
 
   // The row acts on its own Enter; the list's Enter must not act again on the
