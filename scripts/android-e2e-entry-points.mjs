@@ -196,18 +196,20 @@ async function main() {
   }
 
   adb(['shell', 'cmd', 'statusbar', 'add-tile', TILE])
-  for (const closed of [true, false]) {
+  for (const where of ['closed', 'behind another app', 'in front']) {
     await leaveForPages()
-    if (closed) await stop()
-    else await goHome()
-    const when = closed ? 'with the app closed' : 'with the app behind another'
+    if (where === 'closed') await stop()
+    if (where === 'behind another app') await goHome()
+    const when = `with the app ${where}`
     await openTilePanel()
     adb(['shell', 'cmd', 'statusbar', 'click-tile', TILE])
     await waitFor(`the tile ${when} did not open Quick capture`, OPENED.capture)
     await expectKeyboard(when)
   }
   adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
-  console.log('OK: the quick settings tile opens Quick capture')
+  console.log(
+    'OK: the quick settings tile opens Quick capture with the app closed, behind another and in front',
+  )
 
   // The activity Android rebuilds is handed the intent that first started it.
   const captureAction = shortcuts[0]?.action
