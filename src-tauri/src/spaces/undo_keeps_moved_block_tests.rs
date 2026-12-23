@@ -415,6 +415,8 @@ async fn the_next_ctrl_z_passes_over_the_moves_the_undo_made_7586() {
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
     assert_same_notes(&a, &b, &SPACE).await;
+    a.mat.shutdown();
+    b.mat.shutdown();
 }
 
 /// B's block, moved out by one undo to under A's outer block, is still not
@@ -443,4 +445,6 @@ async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
     assert_same_notes(&a, &b, &SPACE).await;
+    a.mat.shutdown();
+    b.mat.shutdown();
 }

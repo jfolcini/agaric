@@ -31,6 +31,8 @@ By `just falsify`, each red on the assertion predicted: the call taken out (the 
 - A reorder by this device under the same parent counts as placing the block. Kept, and said in the function's doc comment.
 - The dropped readings' reasons were not on the issue yet: posted with the PR.
 
+The reviewer bot approved, with one note: the two tests the review added did not shut their devices down as the other five do. Fixed in the same PR.
+
 By `just falsify`: the moves run as the user (both new tests red as above); no origin left out (the second red).
 
 Seen on the way and not this change's: a block deleted, then its parent, both before one sync, has its own Trash time on the deleting device and the parent's on the other (a probe with two plain deletes, no undo). The second new test syncs between its two undos for that reason.
