@@ -1,6 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { folderToggle, pageRow, pickInPageMenu, selectPageByHold } from './domain'
 import {
   activeAlertDialog,
   activeDialog,
@@ -10,15 +11,18 @@ import {
   expect,
   failNext,
   getConsoleErrors,
+  ipc,
   navigateToView,
   pickFilterRow,
+  settleBackend,
+  switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
 
 /**
- * Pages browser happy paths: creating a page from a namespace
- * folder's `+`, multi-select batch Trash, saved views (pages of their own,
+ * Pages browser happy paths: creating a page from a folder's
+ * `+`, a row's menu and what a page in a folder shows, multi-select batch Trash, saved views (pages of their own,
  * #6544, which the list leaves out and the Trash keeps), and a header rename
  * refused for a taken title. Each is one view's state over IPC calls the mock
  * models, so it is shown failing here, in `e2e/`.
@@ -54,7 +58,7 @@ test.beforeEach(async ({ page }) => {
   await openPagesView(page)
 })
 
-test('the + on a namespace folder creates a page inside it through the New page dialog @pages', async ({
+test('the + on a folder creates a page inside it through the New page dialog @pages', async ({
   page,
 }) => {
   // The seed has no namespaced page, so make the `Work` folder first.
@@ -74,10 +78,8 @@ test('the + on a namespace folder creates a page inside it through the New page 
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Work/Beta')
 
   await openPagesView(page)
-  const folder = page.locator('[data-page-tree-row]').filter({
-    has: page.getByRole('button', { name: 'Toggle Work namespace', exact: true }),
-  })
-  await expect(folder.locator('span[data-page-title^="Work/"]')).toHaveText(['Alpha', 'Beta'])
+  await expect(folderToggle(page, 'Work')).toHaveAccessibleName(/^Work\s*2 pages$/)
+  await expect(grid(page).locator('[data-page-title^="Work/"]')).toHaveText(['Alpha', 'Beta'])
 })
 
 test('Ctrl+Click and Shift+Click select three pages, and batch Trash moves them to Trash @pages', async ({
@@ -307,12 +309,7 @@ test('Undo on a deleted saved view brings it back to the list of views @pages', 
 test('a page deleted from the list comes back on Undo, and a failed delete goes through on Retry @pages', async ({
   page,
 }) => {
-  const deleteRow = async (title: string) => {
-    await grid(page)
-      .locator(`[data-page-item]:has-text("${title}")`)
-      .getByRole('button', { name: 'Delete page' })
-      .click()
-  }
+  const deleteRow = (title: string) => pickInPageMenu(page, title, 'Delete')
   const confirm = activeAlertDialog(page)
 
   await deleteRow('Projects')
@@ -343,4 +340,86 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   await expect(page.getByTestId('trash-item').filter({ hasText: 'Meetings' })).toHaveCount(1)
   await openPagesView(page)
   await expect(grid(page).getByText('Meetings', { exact: true })).toHaveCount(0)
+})
+
+const createPages = async (page: Page, titles: string[]): Promise<void> => {
+  for (const content of titles) {
+    await ipc(page, 'create_page_in_space', {
+      parentId: null,
+      content,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+  }
+  await settleBackend(page)
+}
+
+test('a row’s menu renames a page into another folder, and moves it to another space @pages', async ({
+  page,
+}) => {
+  await createPages(page, ['Garden/Beds', 'House/Roof'])
+  await expect(pageRow(page, 'Garden/Beds')).toBeVisible()
+
+  await pickInPageMenu(page, 'Garden/Beds', 'Rename')
+  const title = activeDialog(page).getByRole('textbox', { name: 'Page title' })
+  await expect(title).toHaveValue('Garden/Beds')
+  await title.fill('House/Beds')
+  await title.press('Enter')
+  await expect(toast(page, 'Page renamed')).toBeVisible()
+  await expect(folderToggle(page, 'House')).toHaveAccessibleName(/^House\s*2 pages$/)
+  await expect(folderToggle(page, 'Garden')).toHaveCount(0)
+
+  await pickInPageMenu(page, 'House/Beds', 'Move to space…')
+  await activeDialog(page).getByRole('button', { name: 'Work', exact: true }).click()
+  await expect(toast(page, 'Page moved to Work')).toBeVisible()
+  await expect(pageRow(page, 'House/Beds')).toHaveCount(0)
+  await expect(folderToggle(page, 'House')).toHaveAccessibleName(/^House\s*1 page$/)
+
+  await switchToSpace(page, 'Work')
+  await openPagesView(page)
+  await expect(pageRow(page, 'House/Beds')).toBeVisible()
+})
+
+test('a folded folder is still folded on the way back to Pages @pages', async ({ page }) => {
+  await createPages(page, ['Garden/Beds', 'House/Roof'])
+  await folderToggle(page, 'Garden').click()
+  await expect(pageRow(page, 'Garden/Beds')).toHaveCount(0)
+
+  await navigateToView(page, 'Journal')
+  await openPagesView(page)
+  await expect(pageRow(page, 'House/Roof')).toBeVisible()
+  await expect(folderToggle(page, 'Garden')).toHaveAttribute('aria-expanded', 'false')
+  await expect(pageRow(page, 'Garden/Beds')).toHaveCount(0)
+})
+
+const { defaultBrowserType: _defaultBrowserType, ...iPhone13 } = devices['iPhone 13']
+
+test.describe('a page in a folder, on a phone @pages @mobile', () => {
+  test.use(iPhone13)
+
+  test('is as tall as any row, and is ticked, bookmarked and opened from it', async ({ page }) => {
+    await createPages(page, ['Garden', 'Garden/Beds', 'House/Roof'])
+    const nested = pageRow(page, 'Garden/Beds')
+    const rows = [
+      pageRow(page, 'Meetings'),
+      pageRow(page, 'Garden'),
+      nested,
+      folderToggle(page, 'House').locator('xpath=ancestor::*[@role="row"]'),
+      pageRow(page, 'House/Roof'),
+    ]
+    const heights = await Promise.all(rows.map(async (row) => (await row.boundingBox())?.height))
+    expect(heights).toEqual([44, 44, 44, 44, 44])
+    // The finger's wide arrow moves no title: a page starts where the pages under it do.
+    const titleX = async (row: Locator) =>
+      (await row.locator('.page-browser-item-title').boundingBox())?.x
+    expect(await titleX(pageRow(page, 'Garden'))).toBe(await titleX(nested))
+
+    await selectPageByHold(page, 'Garden/Beds')
+    await expect(nested.getByRole('checkbox')).toBeChecked()
+    await page.getByTestId('page-batch-bookmark-btn').tap()
+    const starred = grid(page).locator('[data-page-item][data-starred="true"]')
+    await expect(starred.locator('.page-browser-item-title')).toHaveText(['Garden/Beds', 'Beds'])
+
+    await starred.last().locator('.page-browser-item').tap()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Garden/Beds')
+  })
 })

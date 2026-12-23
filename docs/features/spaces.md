@@ -14,7 +14,7 @@ Every page belongs to exactly one space, and switching the active space changes 
 - **Manage spaces** in Settings › Spaces, also reached from *Manage spaces…* at the end of the switcher's list.
   There you create a space (a name and an accent colour), rename it inline (Enter or leaving the field saves, Escape keeps the old name), or change its colour (emerald, blue, violet, amber, rose, slate, orange).
   A space's name and colour reach your other devices, *Personal* and *Work* included.
-- **Choose the space Agaric opens in**: *Open on launch* in Settings › Spaces, either *Last used* (the default) or one space.
+- **Choose the space Agaric opens in**: *Open on launch* in Settings › General, either *Last used* (the default) or one space.
   It is per device, like the active space.
   If that space is deleted, the setting returns to *Last used*.
   If the space you are in is deleted on another device, Agaric switches to your *Open on launch* space (or the first space alphabetically) and says so.

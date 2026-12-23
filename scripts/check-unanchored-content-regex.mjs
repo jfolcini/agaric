@@ -61,8 +61,7 @@
 //    binding whose initialiser is either, resolved through the real
 //    scope chain). Platform and backend error strings are locale- and
 //    version-dependent, so branching on a hard-coded English fragment is
-//    a silently-decaying classifier — `src/lib/categorize-history-error.ts`
-//    is the cited case. Array membership (`OPTIONS.includes(value)`) is
+//    a silently-decaying classifier. Array membership (`OPTIONS.includes(value)`) is
 //    untouched: the receiver must be error-message-derived AND the
 //    argument must be a string literal.
 //

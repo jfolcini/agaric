@@ -41,6 +41,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  openSettingsTab,
   settleBackend,
   showJournalPages,
   switchToSpace,
@@ -560,8 +561,9 @@ test.describe('Spaces — open on launch @spaces', () => {
     const switcher = page.getByRole('combobox', { name: SWITCH_SPACE, exact: true })
     await expect(switcher).toContainText('Personal')
 
-    const panel = await openSpacesSettings(page)
-    const openOnLaunch = panel.getByRole('combobox', { name: 'Open on launch', exact: true })
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'General')
+    const openOnLaunch = page.getByRole('combobox', { name: 'Open on launch', exact: true })
     await expect(openOnLaunch).toContainText('Last used')
     await openOnLaunch.click()
     await page.getByRole('option', { name: 'Work', exact: true }).click()

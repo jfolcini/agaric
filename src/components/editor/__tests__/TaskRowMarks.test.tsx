@@ -1,0 +1,152 @@
+/**
+ * A row's task marks: their order, and that they are controls only with a task
+ * to change. What each control does is shown in `BlockListItem.test.tsx`.
+ */
+
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { makeBlockRow } from '@/__tests__/fixtures'
+import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
+
+const DUE = '2099-08-09'
+const SCHEDULED = '2099-08-01'
+const TASK = makeBlockRow({
+  id: 'T1',
+  todo_state: 'TODO',
+  priority: '1',
+  due_date: DUE,
+  scheduled_date: SCHEDULED,
+})
+
+function renderMarks(task: typeof TASK | null, over: Partial<typeof TASK> = {}, tabIndex?: number) {
+  const { priority, due_date, scheduled_date } = { ...TASK, ...over }
+  return render(
+    <div>
+      <TaskRowMarks
+        task={task}
+        taskState="TODO"
+        priority={priority}
+        dueDate={due_date}
+        scheduledDate={scheduled_date}
+        tabIndex={tabIndex}
+      />
+    </div>,
+  )
+}
+
+/** What the marks are, in the order they stand. */
+const marks = (container: HTMLElement) =>
+  [...container.querySelectorAll('[data-testid="priority-badge"], [data-date-kind]')].map((el) => [
+    el.getAttribute('data-date-kind') ?? 'priority',
+    el.tagName,
+  ])
+
+describe('TaskRowMarks', () => {
+  it('says priority, due, scheduled in that order, each a button for its task', async () => {
+    const { container } = renderMarks(TASK)
+    expect(marks(container)).toEqual([
+      ['priority', 'BUTTON'],
+      ['due', 'BUTTON'],
+      ['scheduled', 'BUTTON'],
+    ])
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('draws them as pictures without a task', async () => {
+    const { container } = renderMarks(null)
+    expect(marks(container)).toEqual([
+      ['priority', 'SPAN'],
+      ['due', 'SPAN'],
+      ['scheduled', 'SPAN'],
+    ])
+    expect(within(container).queryByRole('button')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('draws only what is set', () => {
+    const { container } = renderMarks(TASK, { priority: null, scheduled_date: null })
+    expect(marks(container)).toEqual([['due', 'BUTTON']])
+  })
+
+  it('stays out of the Tab order where its list says so', () => {
+    renderMarks(TASK, {}, -1)
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).toHaveAttribute('tabindex', '-1')
+    }
+  })
+
+  it('keeps the keys that press a date from the row, and no others', () => {
+    const onKeyDown = vi.fn()
+    render(
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the row that hears its marks' keys
+      <ul onKeyDown={onKeyDown}>
+        <TaskRowMarks
+          task={TASK}
+          taskState="TODO"
+          priority={null}
+          dueDate={DUE}
+          scheduledDate={null}
+        />
+      </ul>,
+    )
+    const date = screen.getByRole('button')
+    fireEvent.keyDown(date, { key: 'Enter' })
+    fireEvent.keyDown(date, { key: ' ' })
+    expect(onKeyDown).not.toHaveBeenCalled()
+    fireEvent.keyDown(date, { key: 'ArrowDown' })
+    expect(onKeyDown).toHaveBeenCalledOnce()
+  })
+
+  describe('a date taken away', () => {
+    const row = (dueDate: string | null) => (
+      <ul>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a list's row holds the focus, as in `BlockListItem` */}
+        <li tabIndex={0}>
+          <TaskRowMarks
+            task={TASK}
+            taskState="TODO"
+            priority={null}
+            dueDate={dueDate}
+            scheduledDate={null}
+          />
+        </li>
+      </ul>
+    )
+
+    it('gives the focus of its chip to the row', () => {
+      const { rerender } = render(row(DUE))
+      screen.getByRole('button').focus()
+      rerender(row(null))
+      expect(screen.getByRole('listitem')).toHaveFocus()
+    })
+
+    it('gives the focus of its editor to the row', async () => {
+      const { rerender } = render(row(DUE))
+      fireEvent.click(screen.getByRole('button'))
+      const clear = await screen.findByTestId('quick-clear')
+      clear.focus()
+      rerender(row(null))
+      expect(screen.getByRole('listitem', { hidden: true })).toHaveFocus()
+    })
+
+    it('takes no focus from elsewhere, not even for a moment', () => {
+      const { rerender } = render(row(DUE))
+      // React gives a focus taken during its commit back, so only the event shows it.
+      const onFocus = vi.fn()
+      screen.getByRole('listitem').addEventListener('focus', onFocus)
+      rerender(row(null))
+      expect(onFocus).not.toHaveBeenCalled()
+    })
+  })
+
+  it.each([
+    [{ priority: '1' }, true],
+    [{ due_date: DUE }, true],
+    [{ scheduled_date: SCHEDULED }, true],
+    [{ todo_state: 'TODO' }, false],
+  ])('a block with %o has marks: %s', (over, has) => {
+    expect(hasTaskMarks(makeBlockRow({ id: 'B1', ...over }))).toBe(has)
+  })
+})

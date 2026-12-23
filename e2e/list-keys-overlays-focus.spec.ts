@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { pageRow } from './domain'
+import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   expect,
@@ -114,9 +114,7 @@ test.describe('keys inside an open overlay leave the list behind it alone @pages
   test('Escape in Pages’ delete confirm keeps the selection', async ({ page }) => {
     await navigateToView(page, 'Pages')
     await selectPage(page, 'Quick Notes')
-    await pageRow(page, 'Meeting Notes Template')
-      .getByRole('button', { name: 'Delete page' })
-      .click()
+    await pickInPageMenu(page, 'Meeting Notes Template', 'Delete')
     const dialog = activeAlertDialog(page)
     await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeFocused()
 

@@ -65,8 +65,9 @@ test('a failed boot shows its diagnostics, copies them, and Retry starts the app
   })
   await page.goto('/')
 
-  const gate = page.getByRole('alert').filter({ hasText: 'Failed to start' })
-  await expect(gate).toContainText(FAULT)
+  const gate = page.getByRole('alert').filter({ hasText: "Agaric couldn't open your notes" })
+  await expect(gate).toContainText('They may still be fine.')
+  await expect(gate).not.toContainText(FAULT)
 
   const diagnostics = page.getByTestId('boot-diagnostics')
   await expect(diagnostics).toHaveCount(0)
@@ -117,7 +118,7 @@ test('a slow start says the notes are being made ready, then opens on the saved 
     window.__failListSpaces = false
   })
   await expect(page.getByRole('combobox', { name: 'Switch space', exact: true })).toHaveText('Work')
-  await expect(page.getByText('Could not load your spaces', { exact: false })).toHaveCount(0)
+  await expect(page.getByText("Agaric couldn't read your spaces", { exact: false })).toHaveCount(0)
 })
 
 test.describe('A backend that could not start, on a phone @boot @mobile', () => {
@@ -132,7 +133,7 @@ test.describe('A backend that could not start, on a phone @boot @mobile', () => 
     })
     await page.goto('/')
 
-    const gate = page.getByRole('alert').filter({ hasText: 'Failed to start' })
+    const gate = page.getByRole('alert').filter({ hasText: "Agaric couldn't open your notes" })
     await expect(gate).toContainText('If this phone was never paired, do not uninstall Agaric')
     await expect(gate).toContainText('To start Agaric again, remove it from the recent apps')
     await expect(gate).not.toContainText('Invalid operation')
@@ -141,7 +142,10 @@ test.describe('A backend that could not start, on a phone @boot @mobile', () => 
     // With the details open the screen is taller than the phone: its top stays in reach.
     await gate.getByRole('button', { name: 'Show details', exact: true }).click()
     await expect(page.getByTestId('boot-diagnostics')).toBeVisible()
-    const heading = gate.getByRole('heading', { name: 'Failed to start', exact: true })
+    const heading = gate.getByRole('heading', {
+      name: "Agaric couldn't open your notes",
+      exact: true,
+    })
     await heading.scrollIntoViewIfNeeded()
     await expect(heading).toBeInViewport()
   })

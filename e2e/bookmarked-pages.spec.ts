@@ -37,7 +37,7 @@ import {
  *   PAGE_PROJECTS ("Projects")
  *   PAGE_MEETINGS ("Meetings")
  *
- * Five seeded pages, none contain `/` so the namespace tree is empty
+ * Five seeded pages, none contain `/` so there is no folder
  * on mount. A bookmark is the page's `bookmark` property, whose number is its
  * place in the sidebar.
  */
@@ -255,7 +255,7 @@ test.describe(' + PageBrowser unified Bookmarks + Pages model @pages @mobile', (
 
     // Create a namespaced page — under this no longer flips
     // the entire view to a tree-only mode. The flat seeded pages
-    // continue to render alongside the new namespace tree under
+    // continue to render alongside the new folder under
     // `Pages`, and any starred page keeps its `Starred` row.
     await createPageFromPagesView(page, 'work/project-a')
 

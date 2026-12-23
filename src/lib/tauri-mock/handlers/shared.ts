@@ -958,7 +958,6 @@ export interface PageMetaRow {
   inboundLinkCount: number
   childBlockCount: number
   hasOutboundLink: boolean
-  flags: { hasTags: boolean; hasTodo: boolean; hasScheduled: boolean; hasDue: boolean }
 }
 
 /** A {@link PageMetaRow} plus the two keys only the Pages sorts read. */
@@ -2008,12 +2007,6 @@ export function buildPageMetaRow(
     inboundLinkCount: inbound,
     childBlockCount: descendants.length,
     hasOutboundLink: hasOutbound,
-    flags: {
-      hasTags: (blockTags.get(b['id'] as string)?.size ?? 0) > 0,
-      hasTodo: descendants.some((d) => d['todo_state'] != null),
-      hasScheduled: descendants.some((d) => d['scheduled_date'] != null),
-      hasDue: descendants.some((d) => d['due_date'] != null),
-    },
   }
 }
 

@@ -5935,8 +5935,7 @@ const SLO_PAGES_CACHE_COUNTS_DIRECT_SQL: &str = "SELECT p.id AS page_id, \
 // `_CACHE` mirrors `commands/pages/metadata.rs`'s `PAGES_METADATA_COLUMNS` +
 // `PAGES_METADATA_FROM` + the `MostLinked` first-page (`cursor = None`)
 // keyset; keep it in step with that source (the file's hand-copied-SQL
-// convention). `?1` = space_id, `?2` = limit-plus-one. The `has_*` subqueries
-// ride in both probes, so they cancel in the delta.
+// convention). `?1` = space_id, `?2` = limit-plus-one.
 // ---------------------------------------------------------------------------
 
 /// Production's `MostLinked` first page, reading the materialised
@@ -5948,13 +5947,6 @@ const SLO_PAGES_MOSTLINKED_CACHE_SQL: &str = "SELECT \
        pc.last_edited_ms AS last_modified_at, \
        pc.inbound_link_count, \
        pc.child_block_count, \
-       EXISTS(SELECT 1 FROM block_tags WHERE block_id = b.id) AS has_tags, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.todo_state IS NOT NULL) AS has_todo, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.scheduled_date IS NOT NULL) AS has_scheduled, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.due_date IS NOT NULL) AS has_due, \
        pc.title_sort_key, \
        COALESCE(po.opened_ms, -1) AS opened_ms \
    FROM pages_cache pc \
@@ -5991,14 +5983,7 @@ const SLO_PAGES_MOSTLINKED_LIVE_SQL: &str = "SELECT \
                WHERE descendant.page_id = b.id \
                  AND descendant.deleted_at IS NULL \
                  AND descendant.id != b.id \
-       ) AS child_block_count, \
-       EXISTS(SELECT 1 FROM block_tags WHERE block_id = b.id) AS has_tags, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.todo_state IS NOT NULL) AS has_todo, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.scheduled_date IS NOT NULL) AS has_scheduled, \
-       EXISTS(SELECT 1 FROM blocks descendant WHERE descendant.page_id = b.id \
-               AND descendant.deleted_at IS NULL AND descendant.due_date IS NOT NULL) AS has_due \
+       ) AS child_block_count \
    FROM blocks b \
    WHERE b.block_type = 'page' AND b.deleted_at IS NULL AND b.space_id = ?1 \
    ORDER BY ( \

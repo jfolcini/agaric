@@ -1695,7 +1695,7 @@ export const pagesHandlers = {
   // Paginated page list with per-page metadata columns.
   // Mock parity with `list_pages_with_metadata_inner`: returns the same
   // shape as the backend (BlockRow columns + last_modified_at +
-  // inbound_link_count + child_block_count + has_property_flags), sorts
+  // inbound_link_count + child_block_count), sorts
   // by the requested mode, and cursor-paginates using the same keyset
   // shape (cursor.deleted_at = last sort-key string, cursor.seq = last
   // sort-key i64, cursor.id = tiebreaker).

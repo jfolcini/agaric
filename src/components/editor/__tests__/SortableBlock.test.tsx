@@ -356,6 +356,7 @@ function makeRovingEditor() {
     markCommitted: vi.fn(),
     storedMarkdown: '',
     readAsTyped: vi.fn(),
+    mountCount: 0,
   }
 }
 

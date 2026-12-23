@@ -3,7 +3,7 @@
 // fixes.
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,7 +123,6 @@ describe('PageBrowser', () => {
         lastModifiedAt: null,
         inboundLinkCount: 0,
         childBlockCount: 0,
-        flags: { hasTags: false, hasTodo: false, hasScheduled: false, hasDue: false },
       }
     }
 
@@ -534,8 +533,8 @@ describe('PageBrowser', () => {
 
     // ── count chip + SR count use the DISTINCT matched-page count ──
     it('count chip counts distinct pages, not grouped rows, in a namespaced vault', async () => {
-      // A 3-page namespace subtree collapses to one tree-page row; the
-      // count chip numerator must report 3 (distinct pages), not 1 (rows).
+      // Three pages in a folder make four rows; the count chip
+      // numerator must report 3 (distinct pages).
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
         if (cmd === 'list_pages_with_metadata') {
@@ -557,9 +556,8 @@ describe('PageBrowser', () => {
     })
 
     it('SR result announcement counts distinct pages under a text query', async () => {
-      // Three pages in one namespace subtree (collapses to one tree-page
-      // row). A free-text query matching all three must announce "3
-      // results", not the grouped-row count.
+      // Three pages in one folder. A free-text query matching all three must
+      // announce "3 results", not the row count.
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -663,18 +661,14 @@ describe('PageBrowser', () => {
         return pageRowInvokeFallback(cmd, args)
       })
 
-      const { container } = render(<PageBrowser />)
+      render(<PageBrowser />)
       await screen.findByText('Apple')
       expect(screen.getByTestId('page-browser-count')).toHaveTextContent(
         t('pageBrowser.countAll', { count: 2 }),
       )
 
-      // Delete "Apple" via its row delete control (scoped to the Apple row,
-      // since each row carries its own "Delete page" button) + confirm.
-      const appleRow = container.querySelector('#page-row-P1') as HTMLElement
-      await user.click(
-        within(appleRow).getByRole('button', { name: t('pageBrowser.deleteButton') }),
-      )
+      fireEvent.contextMenu(screen.getByText('Apple'))
+      await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
       await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
       // Count drops from 2 → 1 (a single decrement, not two). A

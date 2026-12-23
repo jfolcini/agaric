@@ -10,7 +10,10 @@ export const common: Record<string, string> = {
   // Translators: BootGate, the full-screen screen shown while Agaric starts: the loading text,
   // and the heading of the error screen shown when startup fails.
   'boot.starting': 'Starting Agaric\u2026',
-  'boot.failedToStart': 'Failed to start',
+  'boot.failedToStart': "Agaric couldn't open your notes",
+  'boot.failedToStartHint': 'They may still be fine. Try again, or go back to a daily snapshot.',
+  'boot.failedToStartHintPhone':
+    'They may still be fine. Remove Agaric from the recent apps and open it again.',
   // Translators: replaces "Starting Agaric…" on the same screen when the start takes more than a
   // few seconds, which happens after an update while the notes are backed up and converted.
   // Calm, and it must ask the person not to close the app.
@@ -35,7 +38,7 @@ export const common: Record<string, string> = {
   // before layering more edits on top (nothing is lost — the op log is
   // canonical — but a restart usually re-runs recovery cleanly).
   'boot.recoveryDegradedBody':
-    'A startup recovery step did not finish, so recent edits may not appear yet. Your data is safe — restarting Agaric usually fixes this. Avoid making large edits until it is resolved.',
+    'Your notes are safe, but recent edits may be missing until you restart.',
 
   // Translators: warning toast at startup that stays until closed, with a "Review" button that
   // opens Settings › Sync & devices; {{count}} = number of changes received from another device.
@@ -51,12 +54,12 @@ export const common: Record<string, string> = {
   'boot.restoreGivenUp':
     'The snapshot was not restored, and your notes are as they were. What stopped it: {{reason}}. The snapshot: {{snapshot}}',
 
-  // Translators: error message on the BootGate startup-error screen, under "Failed to start".
+  // Translators: error message on the BootGate startup-error screen, under "Agaric couldn't open your notes".
   // A space is a separate set of pages, such as "Personal" or "Work".
   // Generic fallback shown on the BootGate error screen when
   // `refreshAvailableSpaces()` hard-fails during boot (no space list loaded)
   // and the caught value carries no readable message of its own.
-  'boot.spacesLoadFailed': 'Could not load your spaces. Check your connection and try again.',
+  'boot.spacesLoadFailed': "Agaric couldn't read your spaces. Close it and open it again.",
 
   // Translators: names of the app's main views: Sidebar (left navigation) items, view titles, and
   // inserted as {{view}} in announce.navigatedTo. Short nouns. "Journal" = dated daily notes;
@@ -850,6 +853,7 @@ export const common: Record<string, string> = {
   'data.exporting': 'Exporting...',
   'data.exportSuccess': 'Export complete',
   'data.exportFailed': 'Export failed',
+  'data.exportNoSpace': "Couldn't export: there's no space left on this device.",
 
   // Translators: warning toast; {{detail}} = the skipped-item parts below, joined with "; ".
   // Partial-export warning: some pages/attachments were skipped but
@@ -870,7 +874,6 @@ export const common: Record<string, string> = {
   'data.exportingAllSpaces': 'Exporting all spaces...',
   'data.exportAllSpacesSuccess_one': 'Exported {{count}} space',
   'data.exportAllSpacesSuccess_other': 'Exported {{count}} spaces',
-  'data.exportAllSpacesFailed': 'Export failed',
 
   // Translators: Android success toast after saving a file; {{fileName}} = the saved file's name.
   // Android's file save: every export, attachment and report lands in Downloads.
@@ -883,7 +886,7 @@ export const common: Record<string, string> = {
   // taken, and on desktop the folder that holds the copies.
   'data.snapshotLabel': 'Daily snapshot',
   'data.snapshotDesc':
-    'Once a day Agaric saves a copy of its database beside it and keeps the most recent ones. Restore puts one back in place of your notes.',
+    'Agaric saves a copy of your notes every day; restoring one puts it in place of them.',
   'data.snapshotLast': 'Last snapshot: {{time}}',
   'data.snapshotNone': 'No snapshot yet. The first is taken shortly after Agaric starts.',
   'data.snapshotUnreadable': 'The time of the last snapshot could not be read.',
@@ -909,10 +912,10 @@ export const common: Record<string, string> = {
   // device writes to. A file edited elsewhere is read back into its page.
   'data.mirrorTitle': 'Markdown mirror',
   'data.mirrorDesc':
-    'Agaric writes every page as a .md file into a folder you choose and keeps it up to date. A file you edit elsewhere is read back into its page, whose history can take the change back. Deleting a file moves its page to the Trash, which deletes it for good after 90 days.',
+    'Keeps every page as a .md file in a folder you choose, and can read your edits back.',
   'data.mirrorFolderLabel': 'Mirror folder',
   'data.mirrorUnsupported':
-    'Not on this device yet: the mirror runs in the desktop app only. Turn it on on your computer; notes written here reach its folder by sync.',
+    'Only the desktop app keeps this folder; notes written here reach it by sync.',
   'data.mirrorOff': 'Off. No folder chosen.',
   'data.mirrorChooseButton': 'Choose folder…',
   'data.mirrorTurnOffButton': 'Turn off',
@@ -923,7 +926,9 @@ export const common: Record<string, string> = {
   // imported so far / in all, {{reason}} = the error message. "Import above" is the Import card.
   'data.mirrorAdoptLabel': 'Open a folder of notes',
   'data.mirrorAdoptDesc':
-    "Keep an Obsidian vault or a folder of Markdown files where it is: its notes are imported into a new space, and the folder becomes that space's mirror folder, with no file rewritten or moved. A Logseq graph is imported instead, as Evernote and Org files are.",
+    'Imports an Obsidian vault or a folder of Markdown files into a new space, and leaves the folder in place.',
+  'data.mirrorAdoptInfo':
+    "The folder becomes the new space's mirror folder, and no file is rewritten or moved. A Logseq graph is imported instead, as Evernote and Org files are.",
   'data.mirrorAdoptButton': 'Open a folder of notes…',
   'data.mirrorAdoptImporting': 'Importing {{current}} of {{total}}…',
   'data.mirrorAdoptCancel': 'Cancel',
@@ -985,7 +990,9 @@ export const common: Record<string, string> = {
   // (label, description), and its error toast; {{reason}} = the error message.
   'data.mirrorReadBackLabel': 'Read changes back',
   'data.mirrorReadBackDesc':
-    'Edits, new files, renames and moves made to the files outside Agaric are read back into Agaric, and a deleted file moves its page to the Trash. Off, Agaric still writes the files and never overwrites one changed elsewhere.',
+    'What you change, add, rename or delete in the folder changes in Agaric too.',
+  'data.mirrorReadBackInfo':
+    "A page's history can take back an edit that was read in. A deleted file moves its page to the Trash, which deletes it for good after 90 days. When this is off, Agaric still writes the files, and never overwrites one changed elsewhere.",
   'data.mirrorReadBackFailed': 'Reading changes back was not changed: {{reason}}',
 
   // Translators: Markdown mirror: heading of the list of spaces to mirror (checkboxes), and its
@@ -997,7 +1004,7 @@ export const common: Record<string, string> = {
   // description), and its error toast; {{reason}} = the error message.
   'data.mirrorCopyFilesLabel': 'Copy attachments into the folder',
   'data.mirrorCopyFilesDesc':
-    'Images and files your pages link are copied into an assets folder beside them, and the pages link the copies. A copy you change there is kept and listed below.',
+    'Copies the images and files your pages link into an assets folder beside them.',
   'data.mirrorCopyFilesFailed': 'Copying attachments was not changed: {{reason}}',
 
   // Translators: Markdown mirror: switch row that makes Agaric ask before reading in many files of
@@ -1005,7 +1012,9 @@ export const common: Record<string, string> = {
   // {{reason}} = the error message.
   'data.mirrorAskMassChangeLabel': 'Ask before reading in many changes',
   'data.mirrorAskMassChangeDesc':
-    'When many files of a space change or vanish at once, as when a folder is deleted, nothing is read back until you have seen them listed and chosen to read them in. Turn it off if you often change many files on purpose, such as renaming a note that many others link to.',
+    'When many files change or vanish at once, Agaric asks before it reads them in.',
+  'data.mirrorAskMassChangeInfo':
+    'This protects your notes when a folder is deleted by mistake. Turn it off if you often change many files on purpose, such as renaming a note that many others link to.',
   'data.mirrorAskMassChangeFailed':
     'Asking before reading in many changes was not changed: {{reason}}',
 
@@ -1055,7 +1064,7 @@ export const common: Record<string, string> = {
   // vault, so it only ever runs when the user presses Run.
   'integrity.title': 'Integrity check',
   'integrity.description':
-    'Rebuilds page counts, links, tags, and the agenda from your notes and reports any row that disagrees. It only reads your notes, and can take a while on a large vault.',
+    'Checks that counts, links, tags and the agenda match your notes, without changing them.',
   'integrity.runButton': 'Run check',
   'integrity.resultLabel': 'Integrity check result',
   'integrity.runFailed': 'Integrity check failed',
@@ -1221,7 +1230,7 @@ export const common: Record<string, string> = {
   // opens the bug report dialog.
   'help.reportBugTitle': 'Report a bug',
   'help.reportBugDescription':
-    'Found a problem? Send us what happened and — if you like — the recent logs from your device.',
+    'Send us what happened and, if you like, the recent logs from this device.',
   'help.reportBugButton': 'Report a bug',
 
   // Translators: Settings › About, "Updates" row on desktop: label, description, the check button
@@ -1232,13 +1241,18 @@ export const common: Record<string, string> = {
   'help.updateCheckNowButton': 'Check for updates now',
   'help.updateCheckingLabel': 'Checking...',
   // Translators: status lines under the row; {{ago}} = a relative time such as "5m ago",
-  // {{version}} = a version number such as 1.4.2, {{error}} = the error message.
+  // {{version}} = a version number such as 1.4.2.
   'help.updateLastCheckedLabel': 'Last checked {{ago}}',
   'help.updateLastCheckedNever': 'Never checked',
   'help.updateUpToDateLabel': 'Up to date (v{{version}})',
   'help.updateUpToDateLabelNoVersion': 'Up to date',
   'help.updateAvailableStatus': 'Update available: v{{version}}',
-  'help.updateCheckFailedLabel': 'Last check failed: {{error}}',
+  'help.updateCheckFailedLabel': "Couldn't check for updates. Are you online?",
+  'help.updateTryAgain': 'Try again',
+  'help.version': 'Version {{version}}',
+  'help.copyVersion': 'Copy version',
+  'help.versionCopied': 'Version copied',
+  'help.versionCopyFailed': "Couldn't copy the version",
   // Translators: toast when a new version is found, with Install & restart / Later buttons;
   // {{version}} = a version number such as 1.4.2.
   'help.updateAvailableToast': 'Agaric {{version}} is available',
@@ -1246,14 +1260,14 @@ export const common: Record<string, string> = {
   'help.updateLaterActionLabel': 'Later',
   // Translators: toast after a manual check finds no newer version.
   'help.updateNoneFoundToast': "You're on the latest version",
-  // Translators: fallback error text, inserted as {{error}} in help.updateCheckFailedLabel.
+  // Translators: toast when installing an update fails and no reason is known.
   'help.updateInstallFailedToast': 'Update install failed',
   // Translators: toast when installing an update fails; {{reason}} = why, in the system's words.
   'help.updateInstallFailedReason': 'Update install failed: {{reason}}',
   // Translators: on Android, replaces the description; the button opens the download page
   // (an APK is the Android app file).
   'help.updateMobileHint':
-    "Agaric does not update itself on Android. Once a day it looks for a newer version and tells you; install the newest APK from Agaric's GitHub releases page.",
+    'Once a day Agaric looks for a newer version; install it from the GitHub releases page.',
   'help.updateOpenReleasesButton': 'Open releases page',
   // Translators: on a copy installed from an app store or a Linux package manager
   // (Microsoft Store, Snap Store, Google Play), replaces the description and the

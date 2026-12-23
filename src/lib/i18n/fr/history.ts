@@ -195,11 +195,7 @@ export const history: Record<string, string> = {
   'redo.op.renameAttachment': 'Renommage de pièce jointe rétabli',
   'redo.op.addPageAlias': 'Modification d’alias rétablie',
   'redo.op.removePageAlias': 'Modification d’alias rétablie',
-  'history.errorServer':
-    'Le moteur de données local a renvoyé une erreur lors du chargement de l’historique. Réessayez, ou redémarrez l’application si le problème persiste.',
-  'history.errorUnknown':
-    'Une erreur inattendue s’est produite lors du chargement de l’historique. Réessayez, et consultez les fichiers journaux si le problème persiste.',
-  'history.loadFailed': 'Impossible de charger l’historique',
+  'history.loadFailed': 'Impossible de charger l’historique. Réessayez, ou redémarrez Agaric.',
   'history.revertFailed': 'Impossible de revenir sur les opérations',
   'history.restoreUndoFailed': 'Impossible d’annuler la restauration',
   'history.restoreUndone': 'Restauration annulée',

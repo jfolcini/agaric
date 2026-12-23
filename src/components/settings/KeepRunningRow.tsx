@@ -22,6 +22,7 @@ export function KeepRunningRow(): React.ReactElement | null {
       id="keep-running-toggle"
       label={t('settings.keepRunning.label')}
       description={t('settings.keepRunning.description')}
+      info={t('settings.keepRunning.info')}
       checked={enabled}
       onCheckedChange={(next) => {
         setPending(true)

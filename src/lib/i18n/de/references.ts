@@ -144,7 +144,7 @@ export const references: Record<string, string> = {
   'graph.filter.priorityValue.2': 'Mittel (2)',
   'graph.filter.priorityValue.3': 'Niedrig (3)',
   'search.parentPage': 'Seite: {{title}}',
-  'tags.loadFailed': 'Tags konnten nicht geladen werden',
+  'tags.loadFailed': 'Deine Tags konnten nicht geladen werden',
   'tags.nameTooLong': 'Der Tag-Name muss kürzer als 100 Zeichen sein',
   'tags.duplicateName': 'Ein Tag mit diesem Namen existiert bereits.',
   'tags.nameHasWhitespace':

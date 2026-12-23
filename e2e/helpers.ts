@@ -2356,7 +2356,7 @@ export async function switchToSpace(page: Page, name: string): Promise<void> {
   await expect(switcher).toHaveAttribute('aria-expanded', 'false')
 }
 
-/** Pair one device as the mock completes a pairing: it appears a few reads after the confirm. */
+/** Pair one device as the mock completes a pairing: it appears a moment after the confirm. */
 export async function pairOnePeer(page: Page): Promise<void> {
   const peerCount = () => ipc<unknown[]>(page, 'list_peer_refs', undefined).then((r) => r.length)
   await ipc(page, 'confirm_pairing', {

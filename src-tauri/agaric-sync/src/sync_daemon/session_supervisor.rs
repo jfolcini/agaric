@@ -2205,18 +2205,8 @@ async fn record_session_success(
     // admitted it on a key it already held, as a listed device does while the
     // window is open for another. A peer that predates the word closes the
     // window by the bind, as it always did.
-    //
-    // Left armed until its TTL, the window keeps this device dialling and
-    // admitting unknown peers. Clearing with no pairing pending is a no-op; a
-    // failed clear leaves the marker to its TTL.
-    if orch.admitted_by_proof().unwrap_or(bound_now)
-        && let Err(e) = peer_refs::clear_pending_pairing(ctx.pool).await
-    {
-        tracing::warn!(
-            peer_id,
-            error = %e,
-            "failed to clear the pending-pairing marker (#1519)"
-        );
+    if orch.admitted_by_proof().unwrap_or(bound_now) {
+        super::complete_pairing(ctx.pool, ctx.event_sink, peer_id).await;
     }
     // NO daemon-level `SyncEvent::Complete` here —
     // exactly ONE terminal Complete is emitted per session per role,

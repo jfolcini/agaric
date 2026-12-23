@@ -340,14 +340,8 @@ export const history: Record<string, string> = {
   'redo.op.addPageAlias': 'Redid alias',
   'redo.op.removePageAlias': 'Redid alias',
 
-  // Translators: History view load-error banner: two detail lines (one per cause) under the heading
-  // "Failed to load history", which is also a toast. "Local backend" = the app's own data engine on
-  // this device.
-  'history.errorServer':
-    'The local backend returned an error while fetching history. Retry, or restart the app if it persists.',
-  'history.errorUnknown':
-    'Something unexpected went wrong while loading history. Retry, and check the logs if the problem persists.',
-  'history.loadFailed': 'Failed to load history',
+  // Translators: History view load-error banner, with a Retry button, and a toast.
+  'history.loadFailed': "Couldn't load the history. Try again, or restart Agaric.",
 
   // Translators: Toast when reverting the ticked History entries fails.
   'history.revertFailed': 'Failed to revert operations',

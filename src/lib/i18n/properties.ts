@@ -272,6 +272,21 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.rename': 'Rename',
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
 
+  // Translators: the same menu's "Copy as query block" row, which puts a view on the clipboard as
+  // a {{query …}} line to paste into a page. copied / copiedPlain are the toasts after it;
+  // {{parts}} = what the view has and the pasted list has not, joined with "and": the part.*
+  // words (order = its sort, summaries = its totals, counts and averages, board = the columns view), lowercase in English.
+  // copyUnfit is the second line of the row when it is off.
+  'advancedQuery.savedViews.copyAsBlock': 'Copy as query block',
+  'advancedQuery.savedViews.copied': 'Copied. Paste it into an empty line.',
+  'advancedQuery.savedViews.copiedPlain': 'Copied as a plain list, without its {{parts}}',
+  'advancedQuery.savedViews.part.order': 'order',
+  'advancedQuery.savedViews.part.groups': 'groups',
+  'advancedQuery.savedViews.part.summaries': 'summaries',
+  'advancedQuery.savedViews.part.board': 'board',
+  'advancedQuery.savedViews.copyUnfit': 'Search words and these conditions do not fit in one block',
+  'advancedQuery.savedViews.copyFailed': 'Could not copy the view',
+
   // Translators: Build Query dialog, Operator dropdown: description shown beside each math symbol
   // (=, ≠, <, >, ≤, ≥). Lowercase.
   'query.operator.eqDesc': 'equals',
@@ -463,6 +478,7 @@ export const properties: Record<string, string> = {
   // Translators: Settings › Properties: lock badge on a built-in (fixed) property, and the label
   // before the space dropdown that picks whose definitions are listed ("Definitions in [space]").
   'propertiesView.builtIn': 'Built-in',
+  'propertiesView.builtInHeading': 'Built-in properties',
   'propertiesView.definitionsIn': 'Definitions in',
 
   // Translators: Settings › Properties, the line under each built-in property's name saying what

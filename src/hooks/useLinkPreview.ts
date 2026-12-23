@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { unwrap } from '@/lib/app-error'
 import { commands, type LinkMetadata } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 
 export interface LinkPreviewState {
@@ -200,7 +201,9 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
   )
 
   useEffect(() => {
-    if (!container) return
+    // No previews on a phone, where a hold on a link is not pointing at it, and
+    // Settings has no switch for the fetch.
+    if (!container || isMobilePlatform()) return
 
     container.addEventListener('pointerenter', handlePointerEnter, true)
     container.addEventListener('pointerleave', handlePointerLeave, true)

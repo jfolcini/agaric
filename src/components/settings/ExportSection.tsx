@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SettingRow } from '@/components/ui/setting-row'
+import { isAppError } from '@/lib/app-error'
 import { saveBlob } from '@/lib/attachment-utils'
 import { exportAllSpacesAsZip, exportGraphAsZip } from '@/lib/export-graph'
 import { logger } from '@/lib/logger'
@@ -21,6 +22,10 @@ import { notify } from '@/lib/notify'
 import { isAndroid } from '@/lib/platform'
 import { sanitizeSpaceNameForFilename } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
+
+function exportFailureKey(err: unknown): string {
+  return isAppError(err) && err.kind === 'storage_full' ? 'data.exportNoSpace' : 'data.exportFailed'
+}
 
 export function ExportSection(): React.ReactElement {
   const { t } = useTranslation()
@@ -67,7 +72,7 @@ export function ExportSection(): React.ReactElement {
       }
     } catch (err) {
       logger.error('DataSettingsTab', 'export failed', undefined, err)
-      notify.error(t('data.exportFailed'))
+      notify.error(t(exportFailureKey(err)))
     }
     setExporting(false)
   }, [t, currentSpaceId, availableSpaces])
@@ -107,7 +112,7 @@ export function ExportSection(): React.ReactElement {
       }
     } catch (err) {
       logger.error('DataSettingsTab', 'export all spaces failed', undefined, err)
-      notify.error(t('data.exportAllSpacesFailed'))
+      notify.error(t(exportFailureKey(err)))
     }
     setExportingAllSpaces(false)
   }, [t])

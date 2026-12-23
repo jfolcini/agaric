@@ -65,6 +65,9 @@ export function makeSyntheticCtx(overrides?: {
       editor: null,
       mount: mount as unknown as (id: string, md: string) => void,
       activeBlockId: blockId,
+      get storedMarkdown() {
+        return pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      },
     },
     pageStore,
     datePickerCursorPos,

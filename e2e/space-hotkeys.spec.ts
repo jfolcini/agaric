@@ -42,6 +42,11 @@ test.describe('Space hotkeys @spaces @settings', () => {
       await page.getByRole('heading', { level: 1 }).click()
       await page.keyboard.press(`Alt+${n}`)
       await expect(switcher).toHaveText(name)
+      // An empty day opens in its editor: once that has the focus, nothing takes it back
+      // from the next click.
+      if (MADE.includes(name)) {
+        await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+      }
     }
   })
 })

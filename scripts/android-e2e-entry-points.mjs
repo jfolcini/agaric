@@ -132,16 +132,15 @@ async function expectKeyboard(when) {
   fail(`Quick capture opened without the keyboard ${when}`, shown.join('\n'))
 }
 
-/** Close the sheet an entry opened and leave the journal for the Pages view. */
+/** Close the sheet an entry opened and leave the journal for the Pages view, by the bottom bar. */
 async function leaveForPages() {
   for (let n = 0; n < 5; n++) {
-    const menu = await waitFor(
-      'neither the menu button nor a sheet showed',
-      (nodes) => labelled(MENU)(nodes) ?? OPENED.capture(nodes) ?? OPENED.search(nodes),
+    const shown = await waitFor(
+      `neither '${PAGES}' nor a sheet showed`,
+      (nodes) => labelled(PAGES)(nodes) ?? OPENED.capture(nodes) ?? OPENED.search(nodes),
     )
-    if (menu.label === MENU) {
-      tap(menu)
-      tap(await waitFor(`the menu never showed '${PAGES}'`, labelled(PAGES)))
+    if (shown.label === PAGES) {
+      tap(shown)
       await waitFor(`'${PAGES}' did not leave the journal`, (nodes) =>
         labelled(ADD_BLOCK)(nodes) ? undefined : labelled(MENU)(nodes),
       )

@@ -403,7 +403,9 @@ describe('EditableBlock', () => {
 
       await userEvent.click(screen.getByTestId('static-block-B2'))
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('PREV_BLOCK', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('PREV_BLOCK', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
@@ -589,7 +591,9 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2\nline3')
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2\nline3', {
+        baseText: 'existing content',
+      })
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
@@ -674,7 +678,9 @@ describe('EditableBlock', () => {
 
       // The mount-time baseline is read BEFORE unmount() resets it.
       expect(mockShouldSplitOnBlur).toHaveBeenCalledWith(multiParagraph, 'existing content')
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph, {
+        baseText: 'existing content',
+      })
       expect(mockEdit).not.toHaveBeenCalled()
     })
   })
@@ -1084,7 +1090,9 @@ describe('EditableBlock', () => {
       )
       rerender(<EditableBlock blockId="B1" content="" isFocused rovingEditor={roving as never} />)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       await act(async () => {
         await Promise.resolve()
       })
@@ -1106,7 +1114,9 @@ describe('EditableBlock', () => {
 
       rerender(<EditableBlock blockId="B1" content="" isFocused rovingEditor={roving as never} />)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
@@ -1223,7 +1233,7 @@ describe('EditableBlock', () => {
       expect(mockSetTodoState).toHaveBeenCalledExactlyOnceWith('OLD_BLOCK', 'TODO', false)
       // The marker is stripped: edit() persists the cleaned content, NOT the
       // raw `- [ ] task` string an unfolded handoff would have saved.
-      expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', 'task')
+      expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', 'task', { baseText: 'existing content' })
       expect(_mockPageStore.blocks[0]?.todo_state).toBe('TODO')
       expect(mockMount).toHaveBeenCalledWith('B1', '')
     })
@@ -1250,7 +1260,7 @@ describe('EditableBlock', () => {
       })
 
       expect(mockToastError).toHaveBeenCalledWith('Failed to set task state')
-      expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', '- [ ] task')
+      expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', '- [ ] task', { baseText: 'task' })
       expect(_mockPageStore.blocks[0]?.todo_state).toBeNull()
     })
   })
@@ -1282,7 +1292,7 @@ describe('EditableBlock', () => {
 
       // Content should be saved even though popup causes early return
       expect(mockGetMarkdown).toHaveBeenCalled()
-      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text')
+      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text', { baseText: '' })
       // Editor stays mounted (popup guard still triggers early return)
       expect(mockUnmount).not.toHaveBeenCalled()
 
@@ -1307,7 +1317,7 @@ describe('EditableBlock', () => {
 
       // Early save fires once (from the new-block guard)
       // Then unmount fires and saves again — both calls go to edit()
-      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text')
+      expect(mockEdit).toHaveBeenCalledWith('B1', 'typed text', { baseText: '' })
       expect(mockUnmount).toHaveBeenCalledOnce()
       expect(mockSetFocused).toHaveBeenCalledWith(null)
     })
@@ -1433,7 +1443,9 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       expect(mockSetFocused).toHaveBeenCalledWith(null)
       expect(callOrder).toEqual(['splitBlock', 'setFocused'])
     })
@@ -1548,7 +1560,9 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       expect(mockSetFocused).toHaveBeenCalledWith(null)
       await act(async () => {
         await Promise.resolve()
@@ -1573,7 +1587,9 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('B1', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       expect(mockSetFocused).toHaveBeenCalledWith(null)
       await act(async () => {
         await Promise.resolve()
@@ -1632,7 +1648,9 @@ describe('EditableBlock', () => {
       rerender(<EditableBlock blockId="B1" content="" isFocused rovingEditor={roving as never} />)
 
       // splitBlock was called for old block (and rejects)
-      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2')
+      expect(mockSplitBlock).toHaveBeenCalledWith('OLD_BLOCK', 'line1\nline2', {
+        baseText: 'existing content',
+      })
       // Auto-mount still completes
       expect(mockMount).toHaveBeenCalledWith('B1', '')
     })

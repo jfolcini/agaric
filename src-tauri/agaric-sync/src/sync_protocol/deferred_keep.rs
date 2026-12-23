@@ -248,7 +248,11 @@ async fn rescue_under(
                     WHERE below.depth < 100
                       AND b.id NOT IN (SELECT value FROM json_each(?2))
                )
-               SELECT id AS "id!", parent_id, content FROM below ORDER BY depth, id"#,
+               SELECT id AS "id!", parent_id, content,
+                      EXISTS (SELECT 1 FROM block_tags WHERE block_id = below.id)
+                          OR EXISTS (SELECT 1 FROM attachments WHERE block_id = below.id)
+                          AS "tagged_or_filed!: bool"
+                 FROM below ORDER BY depth, id"#,
             stray.id,
             purging_json,
         )
@@ -267,7 +271,9 @@ async fn rescue_under(
                 gone.insert(&row.id);
                 rescued.changed.push(BlockId::from_trusted(&row.id));
             } else {
-                has_text |= first_line(row.content.as_deref().unwrap_or_default()).is_some();
+                // A tag or a file is as much to keep as a line of text.
+                has_text |= row.tagged_or_filed
+                    || first_line(row.content.as_deref().unwrap_or_default()).is_some();
                 staying.push(row.id.clone());
             }
         }

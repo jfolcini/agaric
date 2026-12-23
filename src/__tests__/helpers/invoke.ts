@@ -149,6 +149,11 @@ export function pageRowInvokeFallback(command: string, args?: unknown): Promise<
     const empty: CommandReturns['load_page_subtree'] = { blocks: [], truncated: false, total: 0 }
     return Promise.resolve(empty)
   }
+  if (command === 'list_all_pages_in_space') {
+    // The Pages view counts each folder's pages from it.
+    const none: CommandReturns['list_all_pages_in_space'] = []
+    return Promise.resolve(none)
+  }
   return strictInvokeFallback(command)
 }
 

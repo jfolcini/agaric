@@ -17,7 +17,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 
-Two switches in Settings › General shape Stream. *Stream: hide empty days* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
+Two switches in Settings › General shape Stream. *Hide empty days in the stream* leaves out the days with no journal page, so today is followed by the last day you wrote; today always shows. *Stream: day headers* opens each day with a title-sized date and a line under it.
 
 The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
@@ -112,6 +112,7 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
 - A finished or cancelled task is struck through and muted, as on its page.
+- The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](views.md#query-advanced-query) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
 - Under a heading that names the page, a row does not name it again.
 - A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
@@ -182,7 +183,7 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 ## Inline date editing
 
-The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
+The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
@@ -221,7 +222,7 @@ On desktop, closing the window quits Agaric unless *Keep running when I close th
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
-The same tab asks for the OS permission and sends a test notification.
+The same tab sends a test notification, and on Android asks for the permission to show them.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor

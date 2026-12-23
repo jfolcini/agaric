@@ -53,6 +53,53 @@ describe('SearchResultBlockRow', () => {
     expect(option.tagName).toBe('LI')
   })
 
+  it('draws a task’s state, priority and dates as pictures, and redraws each one that changes', async () => {
+    const draw = (over: Partial<SearchBlockRowT>) => (
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-element-to-interactive-role -- as in the axe case below
+      <ul role="listbox" aria-label="results">
+        <SearchResultBlockRow
+          row={makeRow({
+            todo_state: 'TODO',
+            priority: '1',
+            due_date: '2099-08-09',
+            scheduled_date: '2099-07-01',
+            ...over,
+          })}
+          isFocused={false}
+          onClick={onClick}
+        />
+      </ul>
+    )
+    const onClick = vi.fn()
+    const { container, rerender } = render(draw({}))
+    const option = screen.getByRole('option', { name: /TODO.*content text.*P1.*Aug.*Jul/ })
+    expect(option.querySelector('button')).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+
+    // One field more each time, so only that one is new.
+    const now: Partial<SearchBlockRowT> = { todo_state: 'DONE' }
+    rerender(draw(now))
+    expect(screen.getByTestId('task-checkbox-done')).toBeInTheDocument()
+    now.priority = '3'
+    rerender(draw(now))
+    expect(option).toHaveTextContent('P3')
+    now.due_date = '2099-09-09'
+    rerender(draw(now))
+    expect(option).toHaveTextContent('Sep 9')
+    now.scheduled_date = '2099-10-10'
+    rerender(draw(now))
+    expect(option).toHaveTextContent('Oct 10')
+  })
+
+  it('draws no checkbox for a block that is no task', () => {
+    render(
+      <ul>
+        <SearchResultBlockRow row={makeRow()} isFocused={false} onClick={() => {}} />
+      </ul>,
+    )
+    expect(screen.getByRole('option').querySelector('.task-checkbox')).toBeNull()
+  })
+
   it('renders the snippet with highlights when `row.snippet` is set', () => {
     render(
       <ul>

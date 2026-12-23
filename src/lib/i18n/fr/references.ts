@@ -145,7 +145,7 @@ export const references: Record<string, string> = {
   'graph.filter.priorityValue.2': 'Moyenne (2)',
   'graph.filter.priorityValue.3': 'Basse (3)',
   'search.parentPage': 'dans\u00A0: {{title}}',
-  'tags.loadFailed': 'Échec du chargement des étiquettes',
+  'tags.loadFailed': 'Impossible de charger vos étiquettes',
   'tags.nameTooLong': 'Le nom de l’étiquette doit faire moins de 100 caractères',
   'tags.duplicateName': 'Une étiquette portant ce nom existe déjà.',
   'tags.nameHasWhitespace':

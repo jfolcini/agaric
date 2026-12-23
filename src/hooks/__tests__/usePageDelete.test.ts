@@ -24,10 +24,9 @@ beforeEach(() => {
 })
 
 describe('usePageDelete', () => {
-  it('exposes shared in-flight state and the shared confirm dialog', () => {
+  it('exposes the shared confirm dialog', () => {
     const { result } = renderHook(() => usePageDelete(vi.fn(), vi.fn()))
 
-    expect(result.current.deletingId).toBe('PENDING_PAGE')
     expect(result.current.confirmDialogProps).toBe(sharedDialog)
   })
 
