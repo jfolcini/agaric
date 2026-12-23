@@ -38,9 +38,12 @@ test('the week is a list beside the sidebar at 1440 px, and columns once it fold
   await expect(columns(page)).toBeVisible()
 
   // The title starts where the columns do, and they reach the window's bottom.
-  const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+  // Polled, because both still move while the sidebar slides shut.
+  const left = async (box: Locator): Promise<number> =>
+    Math.round((await box.boundingBox())?.x ?? Number.NaN)
+  const title = page.getByRole('heading', { level: 1 })
+  await expect.poll(async () => (await left(title)) - (await left(columns(page)))).toBe(0)
   const frame = await columns(page).boundingBox()
-  expect(Math.round(title?.x ?? 0)).toBe(Math.round(frame?.x ?? -1))
   expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBeGreaterThan(860)
   expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBeLessThanOrEqual(900)
 })

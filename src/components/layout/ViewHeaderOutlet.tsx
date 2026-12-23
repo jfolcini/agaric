@@ -141,16 +141,17 @@ export function useViewHeaderOutlet(): HTMLElement | null | undefined {
 
 /**
  * Room in App's top bar, from the menu button to the bar's own controls, for a
- * phone view that names itself there (`HeaderBar`). While it holds something the
- * bar hides the menu button and the view's label.
+ * phone view that names itself there (`HeaderBar`), or after the journal's own for
+ * its day's. While it holds something the bar hides the view's label, and while that
+ * is a Back (`data-bar-back`) the menu button too.
  */
-export function HeaderBarSlot(): React.ReactElement {
+export function HeaderBarSlot({ className }: { readonly className?: string }): React.ReactElement {
   const ctx = useContext(ViewHeaderOutletContext)
   return (
     <div
       ref={ctx?.setBar}
       data-slot="header-bar"
-      className="peer flex min-w-0 flex-1 items-center gap-1 empty:hidden"
+      className={cn('peer flex min-w-0 flex-1 items-center gap-1 empty:hidden', className)}
     />
   )
 }

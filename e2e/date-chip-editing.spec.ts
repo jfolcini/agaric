@@ -27,7 +27,7 @@ import {
  *   - The toolbar Date menu's "Set scheduled date" opens `BlockDatePicker`; a calendar
  *     day becomes the block's scheduled date.
  *
- * Both persist through `set_due_date` / `set_scheduled_date`, so each test
+ * All persist through a command of the backend, so each test
  * reads the chip, then leaves the view and comes back (the remount re-queries)
  * and reads it again. The mock shows a failure of either path, so the spec
  * lives in `e2e/`.

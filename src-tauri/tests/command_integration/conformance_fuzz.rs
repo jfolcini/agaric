@@ -54,9 +54,8 @@
 //! ## Known blind spots
 //!
 //! Whatever the generator cannot emit, this lane cannot compare. Today that is
-//! a `DeleteProperty(space)`, a `todo_state` (so `list_unfinished_tasks`
-//! answers nothing), and the columns the snapshot omits: the timestamps and
-//! `blocks.space_id`. An attachment the chain adds compares by its
+//! a `DeleteProperty(space)`, a `todo_state`, and the columns the snapshot
+//! omits: the timestamps and `blocks.space_id`. An attachment the chain adds compares by its
 //! `add_attachment_with_bytes` return and by whether each `delete_attachment`
 //! finds it, never by its row or its bytes on disk, which each stack mints
 //! (see [`chain_to_fixture`]). The texts carry `[[…]]`, `((…))` and `#[…]`
@@ -702,7 +701,6 @@ const LIMIT_CAPS: &[(&str, i64)] = &[
     ("list_backlinks_grouped", 200),
     ("list_unlinked_references", 200),
     ("query_by_tags", 200),
-    ("list_unfinished_tasks", 200),
 ];
 
 /// The read steps every generated chain ends with: the derived views
@@ -737,13 +735,6 @@ fn read_steps(created: usize, dates: &[String]) -> Vec<Value> {
         json!({ "name": "agenda_counts", "command": "count_agenda_batch_by_source", "args": {
             "dates": dates, "scope": scope,
         }}),
-        json!({ "name": "unfinished", "command": "list_unfinished_tasks",
-            "unordered": "sorted by due or scheduled date, which several rows share, then by raw \
-                          block id, which op-created rows do not share between the stacks",
-            "args": {
-                "beforeDate": "2031-01-01", "todoStates": ["TODO"], "limit": 100, "scope": scope,
-            },
-        }),
         json!({ "name": "page_links", "command": "list_page_links", "args": { "scope": scope } }),
         json!({ "name": "unlinked", "command": "list_unlinked_references",
             "unordered": RAW_ID_ORDER,

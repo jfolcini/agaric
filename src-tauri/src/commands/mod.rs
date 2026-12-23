@@ -225,9 +225,8 @@ pub use queries::{
     count_unlinked_references_inner, filtered_blocks_query, filtered_blocks_query_inner,
     get_backlinks, get_backlinks_inner, get_status, get_status_inner, list_backlinks_grouped,
     list_backlinks_grouped_inner, list_outgoing_links, list_outgoing_links_inner,
-    list_unfinished_tasks, list_unfinished_tasks_inner, list_unlinked_references,
-    list_unlinked_references_inner, query_by_property, query_by_property_inner, search_blocks,
-    search_blocks_inner,
+    list_unlinked_references, list_unlinked_references_inner, query_by_property,
+    query_by_property_inner, search_blocks, search_blocks_inner,
 };
 pub use recovery::{get_boot_failure, get_recovery_status};
 pub use spaces::{
@@ -691,6 +690,13 @@ pub struct TodoStateBatch {
     /// occurrence, so the user is told.
     #[serde(skip_serializing_if = "is_zero")]
     pub repeats_skipped: i64,
+}
+
+/// Reply of [`set_property_batch`]; same envelope as [`TodoStateBatch`].
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct PropertyBatch {
+    /// How many live blocks it set; a missing or deleted id is skipped.
+    pub updated: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]

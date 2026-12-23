@@ -86,6 +86,8 @@ export async function goToPage(page: Page, layout: Layout, title: string): Promi
     return
   }
   await navigateToView(page, 'Pages')
+  // The list draws only the rows in view.
+  await page.getByLabel('Search pages...', { exact: true }).fill(title)
   // The row's own title: a bookmark in the sidebar says the same words.
   await page.locator(`[data-page-title="${title}"]`).first().click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
@@ -115,7 +117,7 @@ export async function closeDrawer(page: Page): Promise<void> {
  */
 export async function dismiss(page: Page, layout: Layout, presses = 2): Promise<void> {
   const layers = page.locator(
-    '[data-slot$="-overlay"][data-state="open"], [data-radix-popper-content-wrapper], [role="presentation"].inset-0',
+    '[data-slot$="-overlay"][data-state="open"], [data-radix-popper-content-wrapper], [role="presentation"].inset-0, [data-testid="suggestion-popup"]',
   )
   for (let i = 0; i < presses; i++) {
     const open = await layers.count()

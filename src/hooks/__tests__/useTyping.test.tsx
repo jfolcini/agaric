@@ -51,6 +51,18 @@ describe('useTyping', () => {
     expect(result.current).toBe(true)
   })
 
+  it('counts only the fields inside the selector', () => {
+    const editor = mount(Object.assign(document.createElement('div'), { className: 'editor' }))
+    const inside = document.createElement('textarea')
+    editor.append(inside)
+    const outside = mount(document.createElement('input'))
+    const { result } = renderHook(() => useTyping('.editor'))
+    act(() => outside.focus())
+    expect(result.current).toBe(false)
+    act(() => inside.focus())
+    expect(result.current).toBe(true)
+  })
+
   it('is false while a button has focus', () => {
     const button = mount(document.createElement('button'))
     const { result } = renderHook(() => useTyping())

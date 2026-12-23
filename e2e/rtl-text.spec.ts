@@ -513,7 +513,7 @@ test.describe('a right-to-left block content follows its direction (#7040) @edit
     await expect(editor.locator('th').first()).toHaveText('قيمة')
   })
 
-  test('a click left of a closing marker in Hebrew types outside the bold, on its right half inside', async ({
+  test('a click on the left half of a closing marker in Hebrew types outside the bold, on its right half inside', async ({
     page,
   }) => {
     const ids = await seedBlocks(page, 'RTL marker click', { text: 'כתוב **מודגש** סוף' })
@@ -525,7 +525,7 @@ test.describe('a right-to-left block content follows its direction (#7040) @edit
     await expect(page.getByTestId('md-reveal-marker')).toHaveCount(2)
     let box = await closing.boundingBox()
     if (!box) throw new Error('the closing marker has no layout box')
-    await page.mouse.click(box.x - 1, box.y + box.height / 2)
+    await page.mouse.click(box.x + 1, box.y + box.height / 2)
     await page.keyboard.type('X')
     await expect(editor.locator('strong')).toHaveText('מודגש')
 

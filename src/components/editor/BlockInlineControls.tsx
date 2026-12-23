@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DateChip } from '@/components/common/DateChip'
 import { PdfSourceChip } from '@/components/editor/PdfSourceChip'
+import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { InlinePropertyChip } from '@/components/properties/InlinePropertyChip'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
@@ -14,19 +15,10 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import { dueDateColor, formatCompactDate } from '@/lib/date-utils'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
-import { priorityColor } from '@/lib/priority-color'
 import { isUnfit } from '@/lib/property-fit'
 import { formatRepeatLabel } from '@/lib/repeat-utils'
 import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
-
-/**
- * Display label for a priority level: `P{level}`, so a level from before the
- * levels were fixed, which can be any string, renders too.
- */
-export function priorityLabel(priority: string): string {
-  return `P${priority}`
-}
 
 // Re-exported from date-utils so existing call sites + tests that import these
 // Names from BlockInlineControls keep working after
@@ -220,66 +212,6 @@ function chipTrigger(
   open: () => void,
 ): Pick<React.ComponentProps<'button'>, 'onMouseDown' | 'onClick'> {
   return { onMouseDown: (e) => e.preventDefault(), onClick: open }
-}
-
-/** The priority badge toggle (rendered only when a priority is set). */
-function PriorityBadge({
-  blockId,
-  priority,
-  onTogglePriority,
-  readOnly,
-}: {
-  blockId: string
-  priority: string
-  onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
-  readOnly: boolean
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const badge = (
-    <span
-      className={cn(
-        'inline-flex items-center justify-center rounded-sm px-1.5 py-0.75 text-block-chip font-semibold leading-none max-sm:px-3',
-        priorityColor(priority),
-      )}
-    >
-      {priorityLabel(priority)}
-    </span>
-  )
-  if (readOnly) {
-    return (
-      <span className="priority-badge flex-shrink-0 flex items-center" data-testid="priority-badge">
-        {badge}
-      </span>
-    )
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          className="priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center"
-          data-testid="priority-badge"
-          aria-label={t('block.priorityCycle', { level: priorityLabel(priority) })}
-          // The badge is a toggle button cycling the block's
-          // priority; expose its set/unset state per WAI-ARIA toggle-button
-          // semantics. The badge only renders when a priority is set, so the
-          // pressed state is always `true` here.
-          aria-pressed
-          // Keep editor focus on click (see collapse-toggle note).
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => {
-            e.stopPropagation()
-            void onTogglePriority?.(blockId)
-          }}
-        >
-          {badge}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={4}>
-        {t('block.priorityTip', { level: priorityLabel(priority) })}
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 /** The repeat-rule indicator chip (rendered only when a `repeat` property is set). */
@@ -605,10 +537,8 @@ export const BlockMetadataRow = React.memo(
       >
         {priority && (
           <PriorityBadge
-            blockId={blockId}
             priority={priority}
-            onTogglePriority={onTogglePriority}
-            readOnly={readOnly}
+            onCycle={readOnly ? undefined : () => void onTogglePriority?.(blockId)}
           />
         )}
 

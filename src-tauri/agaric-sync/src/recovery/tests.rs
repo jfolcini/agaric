@@ -2351,77 +2351,6 @@ async fn delete_attachment_stores_null_block_id() {
     );
 }
 
-/// Draft recovery must correctly filter by block_id using the indexed
-/// column and only find ops for the target block — not ops for other
-/// blocks that happen to have overlapping prefixes in their JSON payload.
-#[tokio::test]
-async fn draft_recovery_filters_to_target_block_only() {
-    let (pool, _dir) = test_pool().await;
-    let device_id = "dev-perf26c";
-
-    // Three blocks; only one has a draft.
-    let target = BlockId::test_id("BLKTARGET26");
-    let other_a = BlockId::test_id("BLKOTHER26A");
-    let other_b = BlockId::test_id("BLKOTHER26B");
-
-    for bid in [&target, &other_a, &other_b] {
-        insert_test_block(&pool, bid.as_str(), "seed").await;
-    }
-
-    // Append several ops across different block_ids, all with created_at in
-    // the far past so they would NOT satisfy `created_at > draft.updated_at`.
-    for bid in [&other_a, &other_b, &target] {
-        let op = OpPayload::CreateBlock(CreateBlockPayload {
-            block_id: bid.clone(),
-            block_type: "content".into(),
-            parent_id: None,
-            position: Some(1),
-            index: None,
-            content: "initial".into(),
-        });
-        append_local_op_at(&pool, device_id, op, FAR_PAST)
-            .await
-            .unwrap();
-    }
-
-    // Append a recent edit_block for `other_a` (NOT the target). If the
-    // block_id filter is wrong, draft recovery would see this and classify
-    // the target's draft as "already flushed".
-    let recent_op = OpPayload::EditBlock(EditBlockPayload {
-        block_id: other_a.clone(),
-        to_text: "new".into(),
-        prev_edit: None,
-        prior_text: None,
-    });
-    append_local_op_at(&pool, device_id, recent_op, FAR_FUTURE)
-        .await
-        .unwrap();
-
-    // Create a draft for the TARGET block. #1256: saved AFTER every op above,
-    // so the anchor captures the full high-water — the target's own
-    // create_block op is its baseline (seq <= anchor), and other_a's recent
-    // edit (also <= anchor, AND a different block_id) cannot supersede it. If
-    // the block_id filter were broken, other_a's edit would still be filtered
-    // out by the `seq > anchor` clause being empty for the target.
-    save_draft(&pool, device_id, target.as_str(), "recovered text", None)
-        .await
-        .unwrap();
-
-    let report = recover_at_boot_test(&pool, device_id).await.unwrap();
-
-    // Correct behavior: target draft is NOT flushed (no recent op for
-    // target) → it gets recovered. If block_id filter were missing or
-    // wrong, the FAR_FUTURE edit on other_a would leak into target's
-    // flush check and the draft would be classified as already flushed.
-    assert_eq!(
-        report.drafts_recovered,
-        vec![target.as_str().to_owned()],
-        "target draft must be recovered; block_id filter must not leak \
-         FAR_FUTURE edit from other_a"
-    );
-    assert_eq!(report.drafts_already_flushed, 0);
-}
-
 /// Scale test: 10K ops spread across 10 block_ids plus one target block.
 /// Draft recovery for the target must complete correctly at 10K-op scale.
 ///
@@ -6368,7 +6297,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
 /// the cursor to, so a vault that exited cleanly boots with nothing to heal.
 ///
 /// Boot-level on purpose: the call site once announced a rewind whatever the
-/// heal decided, so only a boot shows both lines are gone.
+/// heal decided, so only a boot shows that nothing does.
 #[tokio::test]
 async fn a_healthy_boot_replays_nothing_and_is_silent_about_the_cursor_4018() {
     #[derive(Clone, Default)]
@@ -6466,13 +6395,8 @@ async fn a_healthy_boot_replays_nothing_and_is_silent_about_the_cursor_4018() {
         "every op is in the snapshot the boot started from"
     );
     assert!(
-        !out.contains("reset orphaned apply cursor"),
-        "the call-site announcement is gone: it claimed a full op-log rebuild it \
-         could not know about (#4018). Captured logs:\n{out}"
-    );
-    assert!(
-        !out.contains("apply cursor is ahead of the Loro snapshot watermark"),
-        "and the heal has nothing to rewind. Captured logs:\n{out}"
+        !out.contains("cursor"),
+        "nothing was rewound, so nothing may say it was. Captured logs:\n{out}"
     );
 
     let cursor_after: i64 = sqlx::query_scalar::<_, i64>(

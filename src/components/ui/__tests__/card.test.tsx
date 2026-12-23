@@ -12,15 +12,7 @@ import * as React from 'react'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 describe('Card', () => {
   it('renders with data-slot="card"', () => {
@@ -116,20 +108,6 @@ describe('CardDescription', () => {
   })
 })
 
-describe('CardAction', () => {
-  it('renders with data-slot="card-action"', () => {
-    render(<CardAction data-testid="action">Action</CardAction>)
-    const el = screen.getByTestId('action')
-    expect(el).toHaveAttribute('data-slot', 'card-action')
-  })
-
-  it('forwards ref', () => {
-    const ref = React.createRef<HTMLDivElement>()
-    render(<CardAction ref={ref}>Action</CardAction>)
-    expect(ref.current).toBeInstanceOf(HTMLDivElement)
-  })
-})
-
 describe('CardContent', () => {
   it('renders with data-slot="card-content"', () => {
     render(<CardContent data-testid="content">Body</CardContent>)
@@ -144,20 +122,6 @@ describe('CardContent', () => {
   })
 })
 
-describe('CardFooter', () => {
-  it('renders with data-slot="card-footer"', () => {
-    render(<CardFooter data-testid="footer">Footer</CardFooter>)
-    const el = screen.getByTestId('footer')
-    expect(el).toHaveAttribute('data-slot', 'card-footer')
-  })
-
-  it('forwards ref', () => {
-    const ref = React.createRef<HTMLDivElement>()
-    render(<CardFooter ref={ref}>Footer</CardFooter>)
-    expect(ref.current).toBeInstanceOf(HTMLDivElement)
-  })
-})
-
 describe('Card a11y', () => {
   it('has no a11y violations with full card composition', async () => {
     const { container } = render(
@@ -165,10 +129,8 @@ describe('Card a11y', () => {
         <CardHeader>
           <CardTitle>Title</CardTitle>
           <CardDescription>Description</CardDescription>
-          <CardAction>Action</CardAction>
         </CardHeader>
         <CardContent>Body content</CardContent>
-        <CardFooter>Footer content</CardFooter>
       </Card>,
     )
     const results = await axe(container)

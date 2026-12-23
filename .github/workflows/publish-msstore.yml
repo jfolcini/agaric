@@ -46,6 +46,8 @@ jobs:
     runs-on: windows-2025-vs2026
     # Unpacking, packing and the upload take minutes; the rest is headroom.
     timeout-minutes: 30
+    # No `environment:`: it would change the OIDC token's subject from
+    # `repo:…:ref:refs/heads/main`, the one the Entra app trusts.
     permissions:
       contents: read # check out; read the release and download its .msi
       attestations: read # gh attestation verify

@@ -29,6 +29,13 @@ import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import type { PageHeading } from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
@@ -193,22 +200,18 @@ export function PropertyEditor({
         placeholder={t('pageBrowser.filter.propertyKeyPlaceholder')}
         aria-label={t('pageBrowser.filter.propertyKeyPlaceholder')}
       />
-      {/* Native <select>: Radix Select portals + a focus-scope inside the
-          Popover dialog scope, which is brittle in jsdom and overkill for a
-          small closed-option control. The native element is fully accessible
-          + testable. */}
-      <select
-        className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-hidden transition-[color,box-shadow] focus-visible:border-ring focus-ring-visible"
-        value={propOp}
-        onChange={(e) => onOpChange(e.target.value as PropertyOpKind)}
-        aria-label={t('pageBrowser.filter.propertyOpLabel')}
-      >
-        {ops.map((op) => (
-          <option key={op.value} value={op.value}>
-            {t(op.labelKey)}
-          </option>
-        ))}
-      </select>
+      <Select value={propOp} onValueChange={(v) => onOpChange(v as PropertyOpKind)}>
+        <SelectTrigger aria-label={t('pageBrowser.filter.propertyOpLabel')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ops.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {t(o.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {needsValue &&
         (valueKind === 'Ref' ? (
           <PageRefInput value={propValue} onChange={onValueChange} />
@@ -453,20 +456,18 @@ export function DatePredicateEditor({
   return (
     <div className="flex flex-col gap-2">
       <span className="px-1 text-xs font-medium">{label}</span>
-      {/* Native <select>: see PropertyEditor for the rationale (Radix Select
-          portals + focus-scope inside the dialog scope are brittle in jsdom). */}
-      <select
-        className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-hidden transition-[color,box-shadow] focus-visible:border-ring focus-ring-visible"
-        value={op}
-        onChange={(e) => onOpChange(e.target.value as DateOpKind)}
-        aria-label={t('pageBrowser.filter.dateOpLabel')}
-      >
-        {DATE_OPS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {t(o.labelKey)}
-          </option>
-        ))}
-      </select>
+      <Select value={op} onValueChange={(v) => onOpChange(v as DateOpKind)}>
+        <SelectTrigger aria-label={t('pageBrowser.filter.dateOpLabel')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {DATE_OPS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {t(o.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {!isNull && (
         <Input
           type="date"

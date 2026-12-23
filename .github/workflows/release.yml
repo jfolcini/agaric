@@ -1798,7 +1798,7 @@ jobs:
             # the rest of the job.
             shred -u "$keystore" 2>/dev/null || rm -f "$keystore"
           else
-            echo "::error::ANDROID_KEYSTORE_BASE64 is not set, so the release APK cannot be signed. Set ANDROID_KEYSTORE_BASE64 / _PASSWORD / KEY_ALIAS / KEY_PASSWORD (docs/BUILD.md § Android release signing) and re-run this job."
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set, so the release APK cannot be signed. Set ANDROID_KEYSTORE_BASE64 / _PASSWORD / KEY_ALIAS / KEY_PASSWORD in the release environment (docs/BUILD.md § Android release signing) and re-run this job."
             exit 1
           fi
 

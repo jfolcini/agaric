@@ -76,7 +76,6 @@ export const common: Record<string, string> = {
     'Dein aktiver Bereich wurde auf einem anderen Gerät gelöscht. Zum Bereich {{space}} gewechselt.',
   'space.renameLabel': 'Bereich umbenennen',
   'space.accentColorLabel': 'Akzentfarbe',
-  'space.accentSwatchLabel': 'Akzentfarbe {{color}} verwenden',
   'space.deleteSpaceLabel': 'Bereich löschen',
   'space.deleteSpaceTooltipDisabled':
     'Lösche zuerst alle Seiten in diesem Bereich — Bereiche können nur gelöscht werden, wenn sie leer sind.',
@@ -147,8 +146,6 @@ export const common: Record<string, string> = {
   'announce.opsReverted_one': '{{count}} Operation zurückgesetzt',
   'announce.opsReverted_other': '{{count}} Operationen zurückgesetzt',
   'announce.syncStarted': 'Synchronisierung gestartet',
-  'announce.rescheduleFailed': 'Neuplanung fehlgeschlagen',
-  'announce.dateUpdated': 'Datum auf {{date}} geändert',
   'announce.dateCleared': 'Datum entfernt',
   'announce.aliasAdded': 'Alias hinzugefügt',
   'announce.aliasRemoved': 'Alias entfernt',

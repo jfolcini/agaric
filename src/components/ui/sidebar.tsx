@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetContent,
@@ -17,7 +16,6 @@ import {
 import { useSidebarKeyboard } from '@/components/ui/sidebar/use-sidebar-keyboard'
 import { useSidebarRailDrag } from '@/components/ui/sidebar/use-sidebar-rail-drag'
 import { type SidebarState, useSidebarState } from '@/components/ui/sidebar/use-sidebar-state'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -220,7 +218,7 @@ const Sidebar = ({
       <div
         data-slot="sidebar-gap"
         className={cn(
-          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-moderate ease-linear',
+          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-moderate ease-out',
           isResizing && '!transition-none',
           'group-data-[collapsible=offcanvas]:w-0',
           'group-data-[side=right]:rotate-180',
@@ -232,7 +230,7 @@ const Sidebar = ({
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-moderate ease-linear md:flex',
+          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-moderate ease-out md:flex',
           isResizing && '!transition-none',
           side === 'left'
             ? 'left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]'
@@ -318,7 +316,7 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
         // overlay and the rail's resize state isn't read by the mobile
         // layout. Hide on pointer-coarse devices (docs/UX.md § Touch &
         // responsive).
-        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex coarse:hidden',
+        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-out group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex coarse:hidden',
         'in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize',
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
@@ -376,18 +374,6 @@ const SidebarFooter = ({ ref, className, ...props }: React.ComponentProps<'div'>
 )
 
 SidebarFooter.displayName = 'SidebarFooter'
-
-const SidebarSeparator = ({ ref, className, ...props }: React.ComponentProps<typeof Separator>) => (
-  <Separator
-    ref={ref}
-    data-slot="sidebar-separator"
-    data-sidebar="separator"
-    className={cn('mx-2 w-auto bg-sidebar-border', className)}
-    {...props}
-  />
-)
-
-SidebarSeparator.displayName = 'SidebarSeparator'
 
 // Agaric override: use ScrollArea per AGENTS.md mandate.
 // The original shadcn primitive uses bare `overflow-auto`; AGENTS.md §
@@ -453,7 +439,7 @@ const SidebarGroupLabel = ({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        'flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-[margin,opacity] duration-moderate ease-linear focus-ring-visible [&>svg]:size-4 [&>svg]:shrink-0',
+        'flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-[margin,opacity] duration-moderate ease-out focus-ring-visible [&>svg]:size-4 [&>svg]:shrink-0',
         // Collapse height (`-mt-8`) AND width (`w-0 overflow-hidden`) in the
         // icon rail: the label text ("Workspace"/"System") otherwise keeps its
         // ~78px min-content width and — because the nav lives in a ScrollArea
@@ -468,32 +454,6 @@ const SidebarGroupLabel = ({
   )
 }
 SidebarGroupLabel.displayName = 'SidebarGroupLabel'
-
-const SidebarGroupAction = ({
-  ref,
-  className,
-  asChild = false,
-  ...props
-}: React.ComponentProps<'button'> & { asChild?: boolean; ref?: React.Ref<HTMLButtonElement> }) => {
-  const Comp = asChild ? Slot.Root : 'button'
-
-  return (
-    <Comp
-      ref={ref}
-      data-slot="sidebar-group-action"
-      data-sidebar="group-action"
-      className={cn(
-        'absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring-visible [&>svg]:size-4 [&>svg]:shrink-0',
-        // Increases the hit area of the button on mobile.
-        'after:absolute after:-inset-2 md:after:hidden',
-        'group-data-[collapsible=icon]:hidden',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-SidebarGroupAction.displayName = 'SidebarGroupAction'
 
 const SidebarGroupContent = ({ ref, className, ...props }: React.ComponentProps<'div'>) => (
   <div
@@ -668,108 +628,11 @@ const SidebarMenuBadge = ({ ref, className, ...props }: React.ComponentProps<'di
 
 SidebarMenuBadge.displayName = 'SidebarMenuBadge'
 
-const SidebarMenuSkeleton = ({
-  ref,
-  className,
-  showIcon = false,
-  ...props
-}: React.ComponentProps<'div'> & { showIcon?: boolean; ref?: React.Ref<HTMLDivElement> }) => {
-  // Random width between 50 to 90%.
-  const [width] = React.useState(() => `${Math.floor(Math.random() * 40) + 50}%`)
-
-  return (
-    <div
-      ref={ref}
-      data-slot="sidebar-menu-skeleton"
-      data-sidebar="menu-skeleton"
-      className={cn('flex h-8 items-center gap-2 rounded-md px-2', className)}
-      {...props}
-    >
-      {showIcon && <Skeleton className="size-4 rounded-md" data-sidebar="menu-skeleton-icon" />}
-      <Skeleton
-        className="h-4 max-w-(--skeleton-width) flex-1"
-        data-sidebar="menu-skeleton-text"
-        style={
-          {
-            '--skeleton-width': width,
-          } as React.CSSProperties
-        }
-      />
-    </div>
-  )
-}
-SidebarMenuSkeleton.displayName = 'SidebarMenuSkeleton'
-
-const SidebarMenuSub = ({ ref, className, ...props }: React.ComponentProps<'ul'>) => (
-  <ul
-    ref={ref}
-    data-slot="sidebar-menu-sub"
-    data-sidebar="menu-sub"
-    className={cn(
-      'mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5',
-      'group-data-[collapsible=icon]:hidden',
-      className,
-    )}
-    {...props}
-  />
-)
-
-SidebarMenuSub.displayName = 'SidebarMenuSub'
-
-const SidebarMenuSubItem = ({ ref, className, ...props }: React.ComponentProps<'li'>) => (
-  <li
-    ref={ref}
-    data-slot="sidebar-menu-sub-item"
-    data-sidebar="menu-sub-item"
-    className={cn('group/menu-sub-item relative', className)}
-    {...props}
-  />
-)
-
-SidebarMenuSubItem.displayName = 'SidebarMenuSubItem'
-
-const SidebarMenuSubButton = ({
-  ref,
-  asChild = false,
-  size = 'md',
-  isActive = false,
-  className,
-  ...props
-}: React.ComponentProps<'a'> & {
-  asChild?: boolean
-  size?: 'sm' | 'md'
-  isActive?: boolean
-  ref?: React.Ref<HTMLAnchorElement>
-}) => {
-  const Comp = asChild ? Slot.Root : 'a'
-
-  return (
-    <Comp
-      ref={ref}
-      data-slot="sidebar-menu-sub-button"
-      data-sidebar="menu-sub-button"
-      data-size={size}
-      data-active={isActive}
-      className={cn(
-        'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground focus-ring-visible active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
-        'data-[active=true]:bg-sidebar-accent data-[active=true]:hover:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground',
-        size === 'sm' && 'text-xs',
-        size === 'md' && 'text-sm',
-        'group-data-[collapsible=icon]:hidden',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-SidebarMenuSubButton.displayName = 'SidebarMenuSubButton'
-
 export {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -779,13 +642,8 @@ export {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 }

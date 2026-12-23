@@ -64,7 +64,7 @@ const BASE_CLASS_NAMES = {
   months: 'flex flex-col sm:flex-row gap-2 relative',
   month: 'flex flex-col gap-4',
   month_caption:
-    'flex items-center justify-center gap-0.5 coarse:gap-2 pt-1 pb-2 text-sm font-medium h-10',
+    'flex items-center justify-center gap-0.5 coarse:gap-2 pt-1 text-sm font-medium h-10',
   // The nav strip lies over the caption; only its chevrons take the pointer.
   nav: 'pointer-events-none absolute top-0 inset-x-0 flex items-center justify-between h-10 pt-1 px-1',
   button_previous: NAV_BUTTON_CLASS,

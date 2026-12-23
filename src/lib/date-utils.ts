@@ -3,6 +3,7 @@
  */
 
 import {
+  addDays,
   addMonths,
   differenceInCalendarDays,
   eachDayOfInterval,
@@ -39,6 +40,11 @@ export function getMaxJournalDate(): Date {
 /** Format a Date as YYYY-MM-DD. */
 export function formatDate(d: Date): string {
   return format(d, 'yyyy-MM-dd')
+}
+
+/** The day `days` after today, as YYYY-MM-DD. */
+export function dayFromToday(days: number): string {
+  return formatDate(addDays(new Date(), days))
 }
 
 /**
@@ -88,11 +94,23 @@ export function capitalized(text: string): string {
   return text.charAt(0).toLocaleUpperCase(getAppLocaleTag()) + text.slice(1)
 }
 
+function relativeDay(offset: number): string {
+  return new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' }).format(offset, 'day')
+}
+
 /** A day `offset` days from today, in words: "Today", "Yesterday", "In 5 days". */
 export function formatRelativeDay(offset: number): string {
-  return capitalized(
-    new Intl.RelativeTimeFormat(getAppLocaleTag(), { numeric: 'auto' }).format(offset, 'day'),
-  )
+  return capitalized(relativeDay(offset))
+}
+
+/** A YYYY-MM-DD day inside a sentence: "today", "tomorrow", else "Thu, Dec 24", its year when not this one. */
+export function dayInSentence(dateStr: string): string {
+  const date = parseISO(dateStr)
+  const today = new Date()
+  const offset = differenceInCalendarDays(date, today)
+  if (Math.abs(offset) <= 1) return relativeDay(offset)
+  const year = date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' as const }
+  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric', ...year }).format(date)
 }
 
 /**

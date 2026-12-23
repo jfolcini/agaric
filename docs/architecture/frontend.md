@@ -99,7 +99,7 @@ BootGate
 ```
 
 `ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
-`HeaderBarSlot`, in the top bar itself, takes a phone view's Back arrow and name (`HeaderBar`).
+`HeaderBarSlot` is the same for a phone's top bar: `HeaderBar` portals a Settings section's, a page's or a day's controls into it, so their state stays with the view.
 
 ## View transitions & scroll restoration
 
@@ -144,7 +144,7 @@ There is one subscriber pattern underneath — adding a fifth per-space slice me
 
 - **SpaceSwitcher** — Radix Select dropdown in `SidebarHeader`. Shows current space + alphabetical list + `Manage spaces…` entry. On a collapsed sidebar, replaced by **SpaceAccentBadge** (coloured circle; click cycles to next space).
 - **SpaceTopStripe** — accent bar across the top of the window.
-- **SpacesTab** (Settings › Spaces) — four sub-components (`SpaceRowEditor`, `SpaceAccentPicker`, `SpaceDeleteButton`, `SpaceNameEditor`) under `settings/SpacesTab/`.
+- **SpacesTab** (Settings › Spaces) — three sub-components (`SpaceRowEditor`, `SpaceDeleteButton`, `SpaceNameEditor`) under `settings/SpacesTab/`.
 - **Digit hotkeys** — `Alt+1`–`Alt+9` (`⌥1`–`⌥9` on macOS) switch to the first nine spaces alphabetically. The hint chip on the first nine dropdown rows shows the binding.
 - **OS window title prefix** — `<SpaceName> · Agaric` via Tauri's window-title API. No-op on browser-dev / vitest.
 

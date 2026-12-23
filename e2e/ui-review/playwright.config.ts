@@ -34,6 +34,10 @@ export default defineConfig({
     timezoneId: 'UTC',
     locale: 'en-US',
     trace: 'off',
-    ...(useCloudChromium ? { launchOptions: { executablePath: CLOUD_CHROMIUM } } : {}),
+    launchOptions: {
+      // As in the root config: a page on a busy machine can stop drawing for good.
+      args: ['--disable-best-effort-tasks'],
+      ...(useCloudChromium ? { executablePath: CLOUD_CHROMIUM } : {}),
+    },
   },
 })

@@ -17,6 +17,7 @@ import {
   seedSearchBlocks,
   test,
   waitForBoot,
+  storeTheme,
 } from './helpers'
 
 const TAG_WORK = SEED_IDS.TAG_WORK
@@ -78,12 +79,12 @@ test('the Agenda checkbox ticks the task like a block @journal @editor', async (
   await expect(page.getByTestId('agenda-view')).toBeVisible()
 })
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
   test(`the Agenda's task checkboxes have no axe violations in the ${theme} theme @journal @editor`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.evaluate((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.evaluate(storeTheme, theme)
     await page.reload()
     await waitForBoot(page)
     await page.getByRole('tab', { name: 'Agenda view' }).click()

@@ -588,6 +588,14 @@ export function activePopover(page: Page): Locator {
   return page.locator('[data-slot="popover-content"]').last()
 }
 
+/** Pick `option` in the Radix Select whose trigger is `select`, and wait for its list to close. */
+export async function pickOption(page: Page, select: Locator, option: string): Promise<void> {
+  await select.click()
+  const list = page.locator('[data-slot="select-content"]')
+  await list.getByRole('option', { name: option, exact: true }).click()
+  await expect(list).toHaveCount(0)
+}
+
 /**
  * Open the Pages-view "Add filter" popover (a bottom sheet on a phone)
  * and return its content locator, guaranteeing it is visible before the caller
@@ -717,14 +725,27 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  // A Settings section has its Back in the menu button's place.
-  const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
-  await expect(trigger.or(back).filter({ visible: true })).toBeVisible()
-  if (await back.isVisible()) await back.click()
+  // Back stands in the menu button's place in a Settings section, where it leads to the list, and
+  // on an open page, where the way to the drawer is another view.
+  if (await phoneMenuOrBack(page)) {
+    const toSections = page.getByRole('button', { name: 'Back to all settings', exact: true })
+    if (await toSections.isVisible()) await toSections.click()
+    else await tapPhoneNavCell(page, 'Journal')
+  }
+  await expect(trigger).toBeVisible()
   await trigger.click()
   const sheet = page.locator('[data-mobile="true"]')
   await expect(sheet).toBeVisible()
   return sheet
+}
+
+/** Waits for the top bar's first button; whether it is a page's Back and not the menu button. */
+async function phoneMenuOrBack(page: Page): Promise<boolean> {
+  const back = page.locator('[data-bar-back]')
+  await expect(
+    page.getByTestId('mobile-sidebar-trigger').or(back).filter({ visible: true }),
+  ).toBeVisible()
+  return back.isVisible()
 }
 
 /** What a touch phone's bottom bar goes to; its drawer has the rest. */
@@ -769,8 +790,7 @@ async function tapPhoneNavCell(page: Page, name: string): Promise<void> {
  * regression that leaves it open fails here rather than silently downstream.
  */
 export async function navigateMobile(page: Page, view: string) {
-  // Hidden where a view's own Back takes its place.
-  await expect(page.getByTestId('mobile-sidebar-trigger')).toBeAttached()
+  await phoneMenuOrBack(page)
   if (PHONE_NAV_CELLS.has(view) && (await page.getByTestId('phone-nav-bar').count()) > 0) {
     const cell = page.getByTestId('phone-nav-bar').locator('button', { hasText: view })
     const there = (await cell.getAttribute('aria-current')) !== null
@@ -1004,6 +1024,15 @@ export async function openPage(page: Page, title: string) {
     .click()
   await page.getByText(title, { exact: true }).click()
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+}
+
+/**
+ * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look;
+ * `spore-light` and `spore-dark` are Light and Dark in the Spore print look.
+ */
+export function storeTheme(theme: string) {
+  localStorage.setItem('agaric:look', theme.startsWith('spore-') ? 'spore' : 'plain')
+  localStorage.setItem('theme-preference', theme.replace('spore-', ''))
 }
 
 /** `Ctrl+T`: pick `title` in the page search it opens, which brings the page up in a new tab. */

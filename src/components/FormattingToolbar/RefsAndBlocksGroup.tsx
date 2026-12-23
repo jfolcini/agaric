@@ -90,7 +90,7 @@ export function renderFormatButton({
       <PopoverAnchor asChild>{trigger}</PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-auto max-w-[calc(100vw-2rem)] p-1"
+        className="w-auto p-1"
         data-editor-portal
         // Keep focus in the editor while the Format popover is open. The mark
         // toggles run `editor.chain().focus().toggle…()`, which set a STORED
@@ -180,7 +180,7 @@ export function renderTurnIntoButton({
       <PopoverAnchor asChild>{trigger}</PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-auto max-w-[calc(100vw-2rem)] p-1"
+        className="w-auto p-1"
         data-editor-portal
         // Same guard as the Format popover: don't pull DOM focus out of the
         // editor on open.
@@ -262,7 +262,7 @@ export function renderTableOpsButton({
       <PopoverAnchor asChild>{trigger}</PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-auto max-w-[calc(100vw-2rem)] p-1"
+        className="w-auto p-1"
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -338,7 +338,7 @@ export function renderTablePickerButton({
       <PopoverAnchor asChild>{trigger}</PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-auto max-w-[calc(100vw-2rem)] p-1"
+        className="w-auto p-1"
         data-editor-portal
         // Focus guard — see the Format popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}

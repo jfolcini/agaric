@@ -66,7 +66,7 @@ test.describe('journal date navigation @journal', () => {
       .click()
     await expect(picker(page)).toHaveCount(0)
     await expectMode(page, 'Weekly view')
-    await expect(dateDisplay(page)).toHaveText('Sep 14–20')
+    await expect(dateDisplay(page)).toHaveText('Sep 14–20', { useInnerText: true })
     await expect(page.locator('section[id="journal-2026-09-14"]')).toBeVisible()
   })
 

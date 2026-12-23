@@ -75,7 +75,6 @@ export const common: Record<string, string> = {
     'Votre espace actif a été supprimé sur un autre appareil. Passage à {{space}}.',
   'space.renameLabel': 'Renommer l’espace',
   'space.accentColorLabel': 'Couleur d’accentuation',
-  'space.accentSwatchLabel': 'Utiliser la couleur d’accentuation {{color}}',
   'space.deleteSpaceLabel': 'Supprimer l’espace',
   'space.deleteSpaceTooltipDisabled':
     'Supprimez d’abord toutes les pages de cet espace — un espace ne peut être supprimé que s’il est vide.',
@@ -146,8 +145,6 @@ export const common: Record<string, string> = {
   'announce.opsReverted_one': '{{count}} opération annulée',
   'announce.opsReverted_other': '{{count}} opérations annulées',
   'announce.syncStarted': 'Synchronisation démarrée',
-  'announce.rescheduleFailed': 'Échec de la replanification',
-  'announce.dateUpdated': 'Date définie sur {{date}}',
   'announce.dateCleared': 'Date effacée',
   'announce.aliasAdded': 'Alias ajouté',
   'announce.aliasRemoved': 'Alias retiré',
