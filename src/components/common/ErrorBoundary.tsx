@@ -3,6 +3,7 @@ import React from 'react'
 
 import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { relaunchApp } from '@/lib/relaunch-app'
@@ -71,7 +72,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             role="alert"
           >
             <AlertCircle className="size-8" />
-            <h2 className="text-lg font-semibold">{i18n.t('error.generic')}</h2>
+            <SectionHeading level={2} size="section">
+              {i18n.t('error.generic')}
+            </SectionHeading>
             <p className="max-w-sm text-center">{error?.message ?? i18n.t('error.unexpected')}</p>
             <div className="flex flex-wrap gap-2 justify-center">
               <Button variant="alert" onClick={() => void relaunchApp()}>

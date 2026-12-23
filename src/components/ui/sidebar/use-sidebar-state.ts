@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { CLOSE_ALL_OVERLAYS_EVENT } from '@/lib/overlay-events'
 import { hasPreference, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 /**
@@ -52,6 +53,11 @@ export function useSidebarState({
 }: UseSidebarStateOptions): SidebarState {
   const isMobile = usePhoneLayout()
   const [openMobile, setOpenMobile] = React.useState(false)
+  React.useEffect(() => {
+    const close = () => setOpenMobile(false)
+    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, close)
+    return () => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, close)
+  }, [])
 
   // Sidebar width state — persisted in localStorage. `readPreference` returns
   // the `-1` sentinel (see PREFERENCES.sidebarWidth) when the key is

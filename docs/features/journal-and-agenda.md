@@ -165,7 +165,8 @@ Open it:
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
 - with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
 - with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
-- by sharing text from another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
+- by holding Agaric's icon on Android and choosing *New note*;
+- by sharing or selecting text in another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
 
 Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.

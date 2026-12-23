@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide's pen-line, on the launcher's own icon shape. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <color android:color="#ffffff" />
+    </background>
+    <foreground>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="54"
+            android:viewportHeight="54">
+          <group android:translateX="15" android:translateY="15">
+            <path
+                android:pathData="M13 21h8"
+                android:strokeColor="#c2281d"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="2" />
+            <path
+                android:pathData="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                android:strokeColor="#c2281d"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="2" />
+          </group>
+        </vector>
+    </foreground>
+</adaptive-icon>

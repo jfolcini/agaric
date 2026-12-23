@@ -594,6 +594,10 @@ export const common: Record<string, string> = {
   // capture (jot a note straight into the journal).
   'quickCapture.fabLabel': 'Quick capture',
 
+  // Translators: Android: the entry that opens Quick capture in the list a long press on
+  // Agaric's icon shows, above Today and Search. Keep it under about 20 characters.
+  'launcherShortcut.newNote': 'New note',
+
   // Translators: dialog shown once on phones and tablets to teach touch gestures: title, intro,
   // close button, then three rows, each a title and a description.
   // Mobile touch-gesture discoverability: the first-run coach-mark

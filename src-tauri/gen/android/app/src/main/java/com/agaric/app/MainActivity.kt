@@ -1,7 +1,10 @@
 package com.agaric.app
 
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
@@ -94,16 +97,22 @@ import java.util.concurrent.atomic.AtomicReference
  * outlive. (This is about the INSETS specifically; [ThemeBridge] above pushes
  * a COLOUR, in the other direction, through a different mechanism.)
  *
- * TEXT SHARED FROM ANOTHER APP: THE `ShareBridge` (#6555)
- * ---------------------------------------------------------
- * The manifest puts Agaric in the share sheet for `text/plain`. The share
- * arrives as an `ACTION_SEND` intent: in [onCreate] when it starts the app,
- * in [onNewIntent] when the app is running (`launchMode="singleTask"`). Both
- * keep its text in [pendingSharedText], and the web layer takes it through
- * `AgaricShareBridge.takePendingText()` when it mounts and each time the page
- * becomes visible (`src/hooks/useAndroidShareTarget.ts`), then opens Quick
- * Capture holding it. It is pulled, never pushed, for the reason above: an
- * intent that starts the app arrives before the document exists.
+ * WHAT ANOTHER APP OR A SHORTCUT ASKS FOR: THE `ShareBridge` (#6555, #7613)
+ * --------------------------------------------------------------------------
+ * The manifest puts Agaric in the share sheet for `text/plain` (`ACTION_SEND`)
+ * and in the menu over selected text (`ACTION_PROCESS_TEXT`); the shortcuts
+ * behind the app's icon start the activity with an action of our own. The
+ * intent arrives in [onCreate] when it starts the app, in [onNewIntent] when
+ * the app is running (`launchMode="singleTask"`). Both keep what it brought in
+ * [pendingSharedText] or [pendingAction], and the web layer takes it through
+ * `AgaricShareBridge` once it has started and each time the page becomes
+ * visible (`src/hooks/useAndroidShareTarget.ts`), then opens what was asked
+ * for. It is pulled, never pushed, for the reason above: an intent that starts
+ * the app arrives before the document exists.
+ *
+ * The shortcuts are set here in code, not in a `shortcuts.xml`: Android starts
+ * those with `FLAG_ACTIVITY_CLEAR_TASK`, which destroys the running app and
+ * what is being typed in it.
  *
  * BACK AT THE ROOT: THE `BackBridge`
  * ----------------------------------
@@ -117,6 +126,9 @@ class MainActivity : TauriActivity() {
   companion object {
     /** Logcat tag for the inset plumbing: `adb logcat -s AgaricInsets`. */
     private const val TAG = "AgaricInsets"
+
+    /** An intent action of ours is this and the name the web layer knows it by. */
+    private const val ACTION_PREFIX = "com.agaric.app.action."
   }
 
   /**
@@ -127,6 +139,9 @@ class MainActivity : TauriActivity() {
    * and applied as soon as this is set.
    */
   private var contentHost: ViewGroup? = null
+
+  /** The webview, for [ShareBridge.showKeyboard]. */
+  private var attachedWebView: WebView? = null
 
   /**
    * The last colour [ThemeBridge.applyBackground] received, re-applied to
@@ -142,27 +157,40 @@ class MainActivity : TauriActivity() {
    */
   private val pendingSharedText = AtomicReference<String?>(null)
 
+  /** The name of the shortcut the web layer has not opened yet; threads as above. */
+  private val pendingAction = AtomicReference<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // An activity Android recreates is handed the intent that first started
-    // it: without this check an old share would open Quick Capture again.
-    if (savedInstanceState == null) keepSharedText(intent)
+    // it: without this check an old share or shortcut would open again.
+    if (savedInstanceState == null) keepRequest(intent)
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    keepSharedText(intent)
+    keepRequest(intent)
   }
 
-  private fun keepSharedText(intent: Intent?) {
-    if (intent == null || intent.action != Intent.ACTION_SEND) return
+  private fun keepRequest(intent: Intent?) {
+    val action = intent?.action ?: return
     // Reopening the app from Recents redelivers the intent that started it.
     if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
-    intent.getStringExtra(Intent.EXTRA_TEXT)?.let { pendingSharedText.set(it) }
+    when {
+      action == Intent.ACTION_SEND -> keepText(intent, Intent.EXTRA_TEXT)
+      action == Intent.ACTION_PROCESS_TEXT -> keepText(intent, Intent.EXTRA_PROCESS_TEXT)
+      action.startsWith(ACTION_PREFIX) -> pendingAction.set(action.removePrefix(ACTION_PREFIX))
+    }
+  }
+
+  /** `getStringExtra` would return null for styled text, which is no `String`. */
+  private fun keepText(intent: Intent, extra: String) {
+    intent.getCharSequenceExtra(extra)?.let { pendingSharedText.set(it.toString()) }
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    attachedWebView = webView
     // Registered once per webview creation. `addJavascriptInterface` binds
     // `ThemeBridge` to THIS webview instance, so it survives every later
     // navigation — see the class doc's "WEB -> NATIVE call" note.
@@ -278,14 +306,52 @@ class MainActivity : TauriActivity() {
   }
 
   /**
-   * JS-callable bridge handing the web layer the text another app shared
-   * (#6555) — see the class doc's "TEXT SHARED FROM ANOTHER APP" section.
-   * Bound to the webview in [onWebViewCreate].
+   * JS-callable bridge handing the web layer what another app or a shortcut
+   * asked for — see the class doc's "WHAT ANOTHER APP OR A SHORTCUT ASKS FOR"
+   * section. Bound to the webview in [onWebViewCreate].
    */
   private inner class ShareBridge {
     /** The shared text, or null; taking it clears it, so a share opens Quick Capture once. */
     @JavascriptInterface
     fun takePendingText(): String? = pendingSharedText.getAndSet(null)
+
+    /** The shortcut's name, or null; taking it clears it, so it opens its view once. */
+    @JavascriptInterface
+    fun takePendingAction(): String? = pendingAction.getAndSet(null)
+
+    /** Sets the shortcuts behind the app's icon, in this order, or renames them. */
+    @JavascriptInterface
+    fun setShortcutLabels(capture: String, today: String, search: String) {
+      getSystemService(ShortcutManager::class.java).dynamicShortcuts = listOf(
+        shortcut("capture", capture, R.drawable.ic_shortcut_capture),
+        shortcut("today", today, R.drawable.ic_shortcut_today),
+        shortcut("search", search, R.drawable.ic_shortcut_search),
+      )
+    }
+
+    /**
+     * Opens the on-screen keyboard for the field that has the page's focus.
+     * Chromium does so by itself only once the page has been touched, and a
+     * shortcut that starts the app opens a field before that; the webview has
+     * not got the window's focus by then either.
+     */
+    @JavascriptInterface
+    fun showKeyboard() {
+      runOnUiThread {
+        val webView = attachedWebView ?: return@runOnUiThread
+        webView.requestFocus()
+        WindowCompat.getInsetsController(window, webView).show(WindowInsetsCompat.Type.ime())
+      }
+    }
+
+    private fun shortcut(name: String, label: String, icon: Int) =
+      ShortcutInfo.Builder(this@MainActivity, name)
+        .setShortLabel(label)
+        .setIcon(Icon.createWithResource(this@MainActivity, icon))
+        .setIntent(
+          Intent(ACTION_PREFIX + name).setClass(this@MainActivity, MainActivity::class.java),
+        )
+        .build()
   }
 
   /**

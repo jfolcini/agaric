@@ -1,28 +1,39 @@
 /**
  * Tests for useAndroidShareTarget: text another Android app shared
- * opens Quick Capture once, holding it.
+ * opens Quick Capture once, holding it, and each shortcut behind the app's
+ * icon opens its view once.
  *
- * The bridge here takes as `MainActivity`'s does: reading the pending text
- * clears it. What the hook opens is read from the `OPEN_QUICK_CAPTURE_EVENT`
- * `useAppDialogs` listens for.
+ * The bridge here takes as `MainActivity`'s does: reading what is pending
+ * clears it. Quick Capture is read from the `OPEN_QUICK_CAPTURE_EVENT`
+ * `useAppDialogs` listens for, the rest from the stores.
  */
 
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { MAX_CAPTURE_TEXT_BYTES } from '@/hooks/useDeepLinkRouter'
-import { t } from '@/lib/i18n'
+import { formatDate } from '@/lib/date-utils'
+import { i18n, t } from '@/lib/i18n'
+import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
+import { useBootStore } from '@/stores/boot'
+import { useJournalStore } from '@/stores/journal'
+import { useNavigationStore } from '@/stores/navigation'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 let pending: string | null
+let pendingAction: string | null
+/** The names on the icon's shortcuts, in their order. */
+let labels: string[]
 let opened: string[]
+const setQuickCaptureOpen = vi.fn()
 let visibility: DocumentVisibilityState
 
 function recordOpen(e: Event): void {
@@ -37,7 +48,13 @@ function setVisibility(state: DocumentVisibilityState): void {
 beforeEach(() => {
   vi.clearAllMocks()
   pending = null
+  pendingAction = null
+  labels = []
   opened = []
+  useBootStore.setState({ state: 'ready' })
+  useNavigationStore.getState().setView('pages')
+  useJournalStore.getState().navigateToDate(new Date(2020, 0, 15), 'weekly')
+  useSearchSheetStore.getState().close()
   visibility = 'visible'
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
   window.AgaricShareBridge = {
@@ -46,6 +63,15 @@ beforeEach(() => {
       pending = null
       return text
     },
+    takePendingAction: () => {
+      const action = pendingAction
+      pendingAction = null
+      return action
+    },
+    setShortcutLabels: (...names) => {
+      labels = names
+    },
+    showKeyboard: () => {},
   }
   window.addEventListener(OPEN_QUICK_CAPTURE_EVENT, recordOpen)
 })
@@ -60,7 +86,7 @@ describe('useAndroidShareTarget', () => {
   it('opens Quick Capture once with the text a share started the app with', () => {
     pending = 'https://example.com/article'
 
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
 
     expect(opened).toEqual(['https://example.com/article'])
     expect(pending).toBeNull()
@@ -72,7 +98,7 @@ describe('useAndroidShareTarget', () => {
   })
 
   it('opens Quick Capture when the running app comes back with a share', () => {
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
     expect(opened).toEqual([])
 
     setVisibility('hidden')
@@ -83,7 +109,7 @@ describe('useAndroidShareTarget', () => {
   })
 
   it('leaves the text for the resume when the page only goes hidden', () => {
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
 
     pending = 'kept'
     setVisibility('hidden')
@@ -93,7 +119,7 @@ describe('useAndroidShareTarget', () => {
   })
 
   it('stops reading once unmounted', () => {
-    const { unmount } = renderHook(() => useAndroidShareTarget())
+    const { unmount } = renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
     unmount()
 
     pending = 'after unmount'
@@ -109,9 +135,18 @@ describe('useAndroidShareTarget', () => {
       takePendingText: () => {
         throw failure
       },
+      takePendingAction: () => {
+        throw failure
+      },
+      setShortcutLabels: () => {
+        throw failure
+      },
+      showKeyboard: () => {
+        throw failure
+      },
     }
 
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
 
     expect(opened).toEqual([])
     expect(logger.warn).toHaveBeenCalledWith(
@@ -120,24 +155,140 @@ describe('useAndroidShareTarget', () => {
       undefined,
       failure,
     )
+    expect(logger.warn).toHaveBeenCalledWith(
+      'share',
+      'reading the shortcut that started the app failed',
+      undefined,
+      failure,
+    )
+    expect(logger.warn).toHaveBeenCalledWith(
+      'share',
+      "naming the icon's shortcuts failed",
+      undefined,
+      failure,
+    )
   })
 
   it('refuses a text longer than a block can hold with the capture link toast', () => {
     pending = 'x'.repeat(MAX_CAPTURE_TEXT_BYTES + 1)
 
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
 
     expect(opened).toEqual([])
     expect(toast.error).toHaveBeenCalledWith(t('quickCapture.linkTooLong'))
   })
 
+  it('opens nothing for a share that brought an empty text', () => {
+    pending = ''
+
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+
+    expect(opened).toEqual([])
+  })
+
   it('does nothing where there is no bridge', () => {
     delete window.AgaricShareBridge
 
-    renderHook(() => useAndroidShareTarget())
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
     setVisibility('visible')
 
     expect(opened).toEqual([])
     expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  /** What is on screen, as the stores the app draws from hold it. */
+  function shown(): Record<string, unknown> {
+    const journal = useJournalStore.getState()
+    const sheet = useSearchSheetStore.getState()
+    return {
+      view: useNavigationStore.getState().currentView,
+      day: `${journal.mode} ${formatDate(journal.currentDate)}`,
+      search: sheet.open && sheet.mode,
+      captured: opened,
+    }
+  }
+  const untouched = { view: 'pages', day: 'weekly 2020-01-15', search: false, captured: [] }
+
+  describe.each([
+    ['capture', { ...untouched, captured: [''] }],
+    ['today', { ...untouched, view: 'journal', day: `daily ${formatDate(new Date())}` }],
+    ['search', { ...untouched, search: 'all-pages' }],
+  ])('the shortcut %s', (action, expected) => {
+    it('opens its view once when it started the app', () => {
+      pendingAction = action
+
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+      expect(shown()).toEqual(expected)
+
+      // Leaving what it opened and coming back must not open it again.
+      useNavigationStore.getState().setView('pages')
+      useSearchSheetStore.getState().close()
+      setVisibility('hidden')
+      setVisibility('visible')
+      expect(useNavigationStore.getState().currentView).toBe('pages')
+      expect(useSearchSheetStore.getState().open).toBe(false)
+      expect(opened).toEqual(expected.captured)
+    })
+
+    it('opens its view when the running app comes back with it', () => {
+      renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+      expect(shown()).toEqual(untouched)
+
+      setVisibility('hidden')
+      pendingAction = action
+      setVisibility('visible')
+
+      expect(shown()).toEqual(expected)
+    })
+  })
+
+  it('waits for the start, which can still change the space and its view', () => {
+    useBootStore.setState({ state: 'booting' })
+    pendingAction = 'today'
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+    expect(shown()).toEqual(untouched)
+
+    act(() => useBootStore.setState({ state: 'ready' }))
+
+    expect(shown()).toEqual({
+      ...untouched,
+      view: 'journal',
+      day: `daily ${formatDate(new Date())}`,
+    })
+  })
+
+  it('closes the sheet another shortcut left open', () => {
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+    useSearchSheetStore.getState().open$('all-pages')
+
+    pendingAction = 'today'
+    setVisibility('visible')
+
+    expect(useSearchSheetStore.getState().open).toBe(false)
+    expect(setQuickCaptureOpen).toHaveBeenLastCalledWith(false)
+
+    setQuickCaptureOpen.mockClear()
+    useSearchSheetStore.getState().open$('all-pages')
+    pendingAction = 'capture'
+    setVisibility('visible')
+
+    expect(useSearchSheetStore.getState().open).toBe(false)
+    expect(setQuickCaptureOpen).not.toHaveBeenCalledWith(false)
+  })
+
+  it('names the shortcuts in the shown language, and again when it changes', async () => {
+    renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
+    expect(labels).toEqual(['New note', 'Today', 'Search'])
+
+    try {
+      await act(async () => {
+        await setLocale('es')
+      })
+      expect(labels).toEqual(['Nueva nota', 'Hoy', 'Búsqueda'])
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+    }
   })
 })

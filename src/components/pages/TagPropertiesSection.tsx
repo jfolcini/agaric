@@ -22,6 +22,7 @@ import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -103,7 +104,9 @@ function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
 
   return (
     <div className="mt-1 space-y-2">
-      <h2 className="text-sm font-semibold">{t('tagProperties.title')}</h2>
+      <SectionHeading level={2} size="sub">
+        {t('tagProperties.title')}
+      </SectionHeading>
       <p className="text-xs text-muted-foreground">{t('tagProperties.description')}</p>
       <div className="flex flex-wrap items-center gap-2">
         {keys.map((key) => (
