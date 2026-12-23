@@ -831,6 +831,8 @@ test.describe('With a finger @journal @mobile', () => {
     const noDate = page.getByTestId('due-panel-tab-noDate')
     // The panel from its tabs on, its rows clear of the toasts.
     const showPanel = () => page.getByTestId('due-panel').evaluate((el) => el.scrollIntoView())
+    // Today's tasks show first; the rest, read after them, lengthen the page and move the rows.
+    await expect(noDate).toHaveText('No date 1')
     await showPanel()
     const from = await centerOf(task, 'the task')
     await withTouch(page, async (touch) => {
