@@ -159,6 +159,7 @@ External tools (and you, from anywhere on the OS) can open Agaric to a specific 
 | `agaric://settings/safe-mode` | Turn custom CSS off and open Settings › Appearance ([appearance.md](appearance.md#custom-css)). |
 | `agaric://capture?text=<text>` | Open Quick Capture holding the text. Nothing is saved until you press *Capture*. |
 
+Agents are told of the block and page links, so an agent can cite the notes behind an answer.
 A block or page link switches to its space first; a link to a block or page that no longer exists shows *Link target not found*.
 
 The OS handler is registered when the app is installed; an AppImage registers it on its first start.
