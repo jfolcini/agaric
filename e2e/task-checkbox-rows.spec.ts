@@ -129,10 +129,18 @@ test('beside the side pane a task keeps its text: its dates go under it @pages @
   await expect(page.getByRole('complementary', { name: /^Side pane: / })).toBeVisible()
   await page.setViewportSize({ width: 1024, height: 900 })
   const datesUnderText = async (row: Locator) => {
-    const text = await row.getByText('about the boiler').first().boundingBox()
-    const date = await row.locator('.due-date-chip').boundingBox()
-    if (!text || !date) throw new Error('no box')
-    expect(date.y).toBeGreaterThan(text.y + text.height / 2)
+    await expect(row.locator('.due-date-chip')).toBeVisible()
+    // Both in one read: a tag's blocks move up when its pages turn out to be none.
+    const below = await row
+      .getByText('about the boiler')
+      .first()
+      .evaluate((text) => {
+        const date = text.closest('li')?.querySelector('.due-date-chip')
+        if (!date) throw new Error('no date')
+        const box = text.getBoundingClientRect()
+        return date.getBoundingClientRect().y - (box.y + box.height / 2)
+      })
+    expect(below).toBeGreaterThan(0)
   }
 
   await datesUnderText(page.getByTestId('query-result-item').filter({ hasText: TASK }))

@@ -1,4 +1,4 @@
-# Session 5141 — One date editor for rows, blocks and properties
+# Session 5149 — One date editor for rows, blocks and properties
 
 #7603, PR 8, the date line. A task row, a block, a property and a query table's cell each had an editor of their own, and they read different words: the property's had no calendar, the block's no quick picks, and a custom date property in the block's drawer was a plain text box that took only `YYYY-MM-DD`.
 
@@ -28,3 +28,5 @@ Review, all fixed: the query-table spec above; a *Clear* test that passed only a
 A flake met on the way, on `main` too: `BlockTree.test.tsx` opens the real query builder, whose tag search asks for tags once it has been open for 300 ms, so a slow run failed whichever test it was in. The shared stub answers now; a test held open past the debounce failed before and passes.
 
 A second one: in `e2e/task-rows-undo.spec.ts` the front toast could cover the older toast's *Undo*, since sonner spreads its stack only under the pointer (1 run in 12). The helper points at the stack first (36 of 36).
+
+A third, seen in CI: `e2e/task-checkbox-rows.spec.ts` read a task's text and its date one after the other, and on a tag's page the blocks move up in between when *Pages* turns out to be empty after them. With that answer held back 2 runs in 24 failed with CI's numbers. The spec reads both at once now (24 of 24).
