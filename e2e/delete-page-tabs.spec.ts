@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import {
+  activeAlertDialog,
+  expect,
+  navigateToView,
+  openPage,
+  openPageInNewTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E — deleting a page, or moving it to another space, drops it from every editor tab, not
@@ -37,7 +45,7 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
 
   test('the page-header delete closes it in the other tab too', async ({ page }) => {
     await openPage(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Getting Started')
     await expect(tabs(page)).toHaveCount(2)
 
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
@@ -64,7 +72,7 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
   }) => {
     // Tab 1 = [Getting Started]; tab 2 = [Getting Started, Quick Notes].
     await openPage(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Getting Started')
     await openPage(page, 'Quick Notes')
     await expect(tabs(page)).toHaveCount(2)
 
@@ -97,7 +105,7 @@ test.describe('moving a page open in several tabs to another space @pages @space
   test('the page-header move closes it in the other tab too', async ({ page }) => {
     // The seeded Work is the second space to move into.
     await openPage(page, 'Getting Started')
-    await page.keyboard.press('Control+t')
+    await openPageInNewTab(page, 'Getting Started')
     await expect(tabs(page)).toHaveCount(2)
 
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
