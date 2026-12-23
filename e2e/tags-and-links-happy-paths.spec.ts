@@ -33,9 +33,12 @@ async function createTag(page: Page, name: string): Promise<string> {
 test.describe('Linked references link kind @editor @pages', () => {
   test('All, Page links and Block refs narrow the list and the header count', async ({ page }) => {
     await waitForBoot(page)
-    // Quick Notes' seeded QN_1 already page-links Getting Started; this adds
-    // the block ref.
-    await seedSearchBlocks(page, [{ content: `Block ref note ((${GETTING_STARTED}))` }])
+    // Quick Notes' seeded QN_1 already page-links Getting Started; five block refs
+    // bring the six references that show the link kinds.
+    await seedSearchBlocks(
+      page,
+      [1, 2, 3, 4, 5].map((n) => ({ content: `Block ref note ${n} ((${GETTING_STARTED}))` })),
+    )
     await openPage(page, 'Getting Started')
 
     const references = page.getByTestId('linked-references')
@@ -47,20 +50,21 @@ test.describe('Linked references link kind @editor @pages', () => {
         .getByRole('radio', { name, exact: true })
 
     // Groups order by source-page title: Projects, then Quick Notes.
-    await expect(header).toHaveText('Incoming links 2')
-    await expect(rows).toHaveText([/^Block ref note/, /^These notes complement/])
+    const blockRefs = Array.from({ length: 5 }, () => /^Block ref note/)
+    await expect(header).toHaveText('Incoming links 6')
+    await expect(rows).toHaveText([...blockRefs, /^These notes complement/])
 
     await kind('Page links').click()
     await expect(header).toHaveText('Incoming links 1')
     await expect(rows).toHaveText([/^These notes complement/])
 
     await kind('Block refs').click()
-    await expect(header).toHaveText('Incoming links 1')
-    await expect(rows).toHaveText([/^Block ref note/])
+    await expect(header).toHaveText('Incoming links 5')
+    await expect(rows).toHaveText(blockRefs)
 
     await kind('All').click()
-    await expect(header).toHaveText('Incoming links 2')
-    await expect(rows).toHaveText([/^Block ref note/, /^These notes complement/])
+    await expect(header).toHaveText('Incoming links 6')
+    await expect(rows).toHaveText([...blockRefs, /^These notes complement/])
   })
 })
 

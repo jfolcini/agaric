@@ -303,8 +303,8 @@ export function GraphView(): React.ReactElement {
     [spaceKey],
   )
 
-  // Fetch the active space's tags, again on every space switch. The filter
-  // bar has no search, so it needs every tag, not a capped prefix page.
+  // The active space's tags, again on every space switch: every one of them,
+  // not a capped prefix page, to tell whether the local graph's seed is a tag.
   useEffect(() => {
     if (currentSpaceId == null) return
     let cancelled = false
@@ -573,7 +573,6 @@ export function GraphView(): React.ReactElement {
             <GraphFilterBar
               filters={filters}
               onFiltersChange={setFilters}
-              allTags={tags}
               totalCount={nodes.length}
               filteredCount={filteredNodes.length}
               /* #2298 — the notice says "Showing N of M links", so N must be

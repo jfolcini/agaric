@@ -8,7 +8,7 @@
  * as a self-contained sub-builder: a local `BuilderGroupNode` held in React
  * state (with its own monotonic id counter, independent of the global
  * `nextAddId`), driven by the same pure tree-edit helpers the per-space store
- * actions use. On Apply it compiles the local tree to a wire `FilterExpr` via
+ * actions use. *Add* compiles the local tree to a wire `FilterExpr` via
  * `builderTreeToFilterExpr` and hands it back so the parent popover can emit
  * `{ type: 'HasParentMatching', matcher }`.
  *
@@ -60,10 +60,8 @@ export interface HasParentBuilderProps {
 }
 
 export interface HasParentMatchingEditorProps {
-  /** Apply: hands back the compiled matcher so the parent emits the leaf. */
+  /** *Add*: hands back the compiled matcher so the parent emits the leaf. */
   onApply: (matcher: FilterExpr) => void
-  /** Back: dismiss the editor without emitting. */
-  onBack: () => void
   /**
    * Renders the recursive sub-builder. Injected by `FilterGroup` (a closure that
    * renders `FilterGroup` itself) so this editor never imports `FilterGroup` —
@@ -74,7 +72,6 @@ export interface HasParentMatchingEditorProps {
 
 export function HasParentMatchingEditor({
   onApply,
-  onBack,
   renderBuilder,
 }: HasParentMatchingEditorProps): React.ReactElement {
   const { t } = useTranslation()
@@ -104,7 +101,7 @@ export function HasParentMatchingEditor({
     setTree((prev) => toggleNegateInTree(prev, path))
   }, [])
 
-  // Gate Apply on a non-empty matcher: an empty `And{[]}` parent matcher is the
+  // Gate *Add* on a non-empty matcher: an empty `And{[]}` parent matcher is the
   // TRUE expression ("parent exists"), which is a no-op the user almost never
   // means; require at least one condition so the affordance can't silently emit
   // a vacuous leaf.
@@ -127,12 +124,6 @@ export function HasParentMatchingEditor({
   // renders without triggering a re-render on every id mint.
   return (
     <div className="flex flex-col gap-2" data-testid="has-parent-matching-editor">
-      <span className="px-1 text-xs font-medium">
-        {t('pageBrowser.filter.hasParentMatchingLabel')}
-      </span>
-      <span className="px-1 text-xs text-muted-foreground">
-        {t('pageBrowser.filter.hasParentMatchingHint')}
-      </span>
       {/* oxlint-disable-next-line react/refs -- `renderBuilder` receives `handleAddLeaf`/`handleAddGroup`, event handlers that mint ids from a ref; oxlint cannot prove the render prop never calls them synchronously — see the note above and #4406 */}
       {renderBuilder({
         node: tree,
@@ -149,21 +140,15 @@ export function HasParentMatchingEditor({
           {t('pageBrowser.filter.hasParentMatchingEmpty')}
         </span>
       )}
-      <div className="flex justify-between gap-2">
-        <Button type="button" variant="ghost" size="xs" onClick={onBack}>
-          {t('pageBrowser.filter.back')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={handleApply}
-          disabled={!canApply}
-          aria-disabled={!canApply}
-        >
-          {t('pageBrowser.filter.apply')}
-        </Button>
-      </div>
+      <Button
+        type="button"
+        size="sm"
+        className="self-end"
+        onClick={handleApply}
+        disabled={!canApply}
+      >
+        {t('filters.add')}
+      </Button>
     </div>
   )
 }

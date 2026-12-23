@@ -13,6 +13,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   navigateToView,
+  pickFilterRow,
   test,
   waitForBoot,
 } from './helpers'
@@ -51,10 +52,7 @@ async function box(el: Locator): Promise<{ x: number; y: number; width: number; 
 /** Save "tag work, sorted by Created" as a view, clear the builder, and load the view. */
 async function loadWorkView(page: Page): Promise<void> {
   await navigateToView(page, 'Advanced query')
-  await rootGroup(page).getByRole('button', { name: 'Add filter', exact: true }).click()
-  // An anchored popover on a desktop, a bottom sheet on a phone.
-  const pop = page.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').last()
-  await pop.getByRole('button', { name: /^Tag/ }).click()
+  const pop = await pickFilterRow(page, 'Tag', rootGroup(page))
   await pop.getByRole('option', { name: 'work', exact: true }).click()
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
   await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
@@ -132,7 +130,7 @@ test.describe('on a phone @search @mobile @pages', () => {
     // A summary's two pickers share a line; its property key takes the next.
     const opPicker = await box(page.getByRole('combobox', { name: 'Summary type' }))
     const target = await box(page.getByRole('combobox', { name: 'Summarize', exact: true }))
-    const key = await box(page.getByRole('textbox', { name: 'Property to summarize' }))
+    const key = await box(page.getByRole('combobox', { name: 'Property to summarize' }))
     expect(Math.round(target.y)).toBe(Math.round(opPicker.y))
     expect(key.y).toBeGreaterThan(opPicker.y + opPicker.height)
 

@@ -1379,6 +1379,31 @@ export const common: Record<string, string> = {
   'dnd.screenReaderInstructions':
     'To pick up a block, press space or enter. While dragging, use the arrow keys to move the block up, down, or change its indent level. Press space or enter again to drop the block in its new position, or press escape to cancel.',
 
+  // Translators: the "Add filter" menu of Pages, Query, Graph, Agenda, Search and the references:
+  // its button, the button in a filter's form that adds it, the label of the back arrow above that
+  // form, the property drop-down before one is picked and when there are none, and the page path
+  // field's placeholder: translate the sample name, keep the "/*".
+  'filters.addFilter': 'Add filter',
+  'filters.add': 'Add',
+  'filters.back': 'Back to all filters',
+  'filters.pickProperty': 'Pick a property',
+  'filters.noProperties': 'No properties yet',
+  'filters.pathPlaceholder': 'e.g. Work/*',
+
+  // Translators: what each kind of filter could look like, small and grey at the end of its row in
+  // the "Add filter" menu. Lowercase, very short. Keep "#", "/", "/*" and "=" as they are.
+  'filters.example.tag': '#work',
+  'filters.example.tagPrefix': 'work/',
+  'filters.example.path': 'Work/*',
+  'filters.example.property': 'status = done',
+  'filters.example.text': 'meeting',
+  'filters.example.priority': '1',
+  'filters.example.lastEdited': 'this week',
+  'filters.example.dateNear': 'today',
+  'filters.example.dateBefore': 'before a date',
+  'filters.example.dateAfter': 'after a date',
+  'filters.example.page': 'a page',
+
   // Translators: phone, on Pages, Search and Graph: the button that opens the sheet with the
   // view's filters, and the sheet's title. {{count}} = how many filters are switched on.
   'filters.title': 'Filters',

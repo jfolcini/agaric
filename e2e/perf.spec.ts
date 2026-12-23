@@ -59,13 +59,13 @@ import type { Browser, CDPSession, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activePopover,
   attachFile,
   expect,
   focusBlock,
   ipc,
   navigateToView,
   openPage,
+  pickFilterRow,
   settleBackend,
   test,
   typeSlashCommand,
@@ -1573,19 +1573,17 @@ test('a second page picker lists no pages (#6527) @search @pages', async ({ page
   await settle(page, '[role="option"]')
 
   /** Open `facet`'s page picker and pick `title` from it. */
-  const pickPage = async (facet: RegExp, title: string): Promise<string[]> => {
+  const pickPage = async (facet: string, title: string): Promise<string[]> => {
     const mark = await page.evaluate(() => window.__perf__?.ipc.length ?? 0)
-    await root.getByRole('button', { name: 'Add filter', exact: true }).click()
-    const picker = activePopover(page)
-    await picker.getByRole('button', { name: facet }).click()
+    const picker = await pickFilterRow(page, facet, root)
     await picker.getByRole('button', { name: title, exact: true }).click()
     await settle(page, '[data-testid="filter-group-leaf"]')
     const calls = await page.evaluate((from) => window.__perf__?.ipc.slice(from) ?? [], mark)
     return calls.filter((c) => c === 'list_all_pages_in_space')
   }
 
-  expect(await pickPage(/^Links to/, 'Getting Started')).toEqual(['list_all_pages_in_space'])
-  expect(await pickPage(/^Linked from/, 'Quick Notes')).toEqual([])
+  expect(await pickPage('Links to', 'Getting Started')).toEqual(['list_all_pages_in_space'])
+  expect(await pickPage('Linked from', 'Quick Notes')).toEqual([])
   await expect(root.getByTestId('filter-group-leaf')).toHaveCount(2)
 })
 

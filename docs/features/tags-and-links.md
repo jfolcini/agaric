@@ -191,7 +191,8 @@ The page's last line, below them, is a muted *words · blocks · created* line.
 
 ### Filter dimensions
 
-Incoming links and Incoming mentions each have a filter bar, with their own filters, offering:
+Incoming links and Incoming mentions each have an *Add filter* menu, with their own filters.
+It shows from six references up, with the sort and the link kind, or while one of them is set; below that there is only the list.
 
 | Filter | What it does |
 | --- | --- |
@@ -199,8 +200,7 @@ Incoming links and Incoming mentions each have a filter bar, with their own filt
 | Block type | Content, page or tag blocks |
 | Status / Priority | A task state, a priority, or none |
 | Contains | Text in the block |
-| Property | A key compared to a value (as text, number or date) |
-| Property is set / is empty | Whether the block has the key |
+| Property | A property from the space's list, compared to a value of its type (a page property has no comparison), or whether the block has it |
 | Created date | Created between two dates |
 | Has tag / Tag prefix | One tag, or the tags whose names start with some text |
 
@@ -211,7 +211,7 @@ The picker offers Created (the default, oldest first), Due date, Scheduled, Prio
 Text, URL, reference and checkbox properties, properties holding several values, and the keys the app keeps for itself are not offered.
 The arrow button beside it reverses the direction; references with no value stay last either way.
 
-Incoming links and Outgoing links also carry a **link kind** toggle, All / Page links (`[[…]]`) / Block refs (`((…))`), which scopes the whole section, header count included.
+Incoming links and Outgoing links also carry a **link kind** toggle from six links up, All / Page links (`[[…]]`) / Block refs (`((…))`), which scopes the whole section, header count included.
 
 ## Inline query blocks
 
@@ -220,7 +220,7 @@ An `{{query …}}` block shows a live, filtered list inside any page.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag picked from the space's list, or with any whose name starts the same), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
 A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
 

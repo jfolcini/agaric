@@ -140,7 +140,7 @@ describe('boot import graph (#5441)', () => {
     'components/block-tree/TemplatePicker.tsx',
     'components/journal/JournalCalendarDropdown.tsx',
     'components/ui/calendar.tsx',
-    'components/backlink-filter/AddFilterRow.tsx',
+    'components/backlink-filter/BacklinkFilterForm.tsx',
     'components/agenda/AgendaFilterBuilder.tsx',
     'components/ui/command.tsx',
   ])('does not statically reach %s', (rel) => {

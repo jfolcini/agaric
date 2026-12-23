@@ -11,11 +11,11 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { openQueryForm } from './domain'
 import {
-  activePopover,
+  chooseSelectOption,
   expect,
   ipc,
   navigateToView,
-  pickOption,
+  pickFilterRow,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -75,13 +75,6 @@ function root(page: Page): Locator {
   return page.getByRole('group', { name: 'Filter', exact: true }).first()
 }
 
-async function openFacet(page: Page, group: Locator, facet: RegExp): Promise<Locator> {
-  await group.getByRole('button', { name: 'Add filter', exact: true }).click()
-  const pop = activePopover(page)
-  await pop.getByRole('button', { name: facet }).click()
-  return pop
-}
-
 function leaf(page: Page, label: string): Locator {
   return root(page).getByRole('group', { name: label, exact: true })
 }
@@ -102,9 +95,9 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('Advanced query block facets @search', () => {
   test('State with only "No state" keeps the blocks without a state', async ({ page }) => {
-    const pop = await openFacet(page, root(page), /^State/)
+    const pop = await pickFilterRow(page, 'State', root(page))
     await pop.getByRole('checkbox', { name: 'No state (unset)' }).click()
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect(leaf(page, 'state: none')).toBeVisible()
     await expectRows(page, ['notebook', 'gamma', 'delta', 'epsilon'])
@@ -112,9 +105,9 @@ test.describe('Advanced query block facets @search', () => {
   })
 
   test('Block type Page keeps only the page', async ({ page }) => {
-    const pop = await openFacet(page, root(page), /^Block type/)
+    const pop = await pickFilterRow(page, 'Block type', root(page))
     await pop.getByRole('checkbox', { name: 'Page', exact: true }).click()
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect(leaf(page, 'type: page')).toBeVisible()
     await expectRows(page, ['notebook'])
@@ -124,26 +117,26 @@ test.describe('Advanced query block facets @search', () => {
   test('Due date and Scheduled narrow by the condition chosen in the date editor', async ({
     page,
   }) => {
-    let pop = await openFacet(page, root(page), /^Due date/)
-    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'on')
+    let pop = await pickFilterRow(page, 'Due date', root(page))
+    await chooseSelectOption(page, 'Condition', 'on')
     await pop.getByLabel('Date', { exact: true }).fill('2030-01-10')
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'due = 2030-01-10')).toBeVisible()
     await expectRows(page, ['alpha'])
     await removeLeaf(page, 'due = 2030-01-10')
 
-    pop = await openFacet(page, root(page), /^Due date/)
-    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'is unset')
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    pop = await pickFilterRow(page, 'Due date', root(page))
+    await chooseSelectOption(page, 'Condition', 'is unset')
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'due unset')).toBeVisible()
     await expectRows(page, ['notebook', 'beta', 'gamma', 'delta', 'epsilon'])
     await removeLeaf(page, 'due unset')
 
-    pop = await openFacet(page, root(page), /^Scheduled/)
-    await pickOption(page, pop.getByRole('combobox', { name: 'Condition' }), 'between')
+    pop = await pickFilterRow(page, 'Scheduled', root(page))
+    await chooseSelectOption(page, 'Condition', 'between')
     await pop.getByLabel('From date').fill('2030-01-15')
     await pop.getByLabel('To date').fill('2030-02-15')
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'scheduled 2030-01-15…2030-02-15')).toBeVisible()
     await expectRows(page, ['beta'])
     await removeLeaf(page, 'scheduled 2030-01-15…2030-02-15')
@@ -152,9 +145,9 @@ test.describe('Advanced query block facets @search', () => {
   test('Created before keeps the old block, and the condition stays after leaving the view', async ({
     page,
   }) => {
-    const pop = await openFacet(page, root(page), /^Created/)
+    const pop = await pickFilterRow(page, 'Created', root(page))
     await pop.getByLabel('Created before').fill('2021-01-01')
-    await pop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(leaf(page, 'created before 2021-01-01')).toBeVisible()
     await expectRows(page, ['epsilon'])
 
@@ -166,7 +159,7 @@ test.describe('Advanced query block facets @search', () => {
   })
 
   test('Links to, picked by page title, keeps the block that links there', async ({ page }) => {
-    const pop = await openFacet(page, root(page), /^Links to/)
+    const pop = await pickFilterRow(page, 'Links to', root(page))
     await pop.getByRole('textbox', { name: 'Search pages' }).fill('Getting')
     await pop.getByRole('button', { name: LINK_TARGET, exact: true }).click()
 
@@ -176,13 +169,13 @@ test.describe('Advanced query block facets @search', () => {
   })
 
   test('Has parent matching a TODO keeps the TODO’s child', async ({ page }) => {
-    const pop = await openFacet(page, root(page), /^Has parent matching/)
+    const pop = await pickFilterRow(page, 'Has parent matching', root(page))
     const matcher = pop.getByTestId('has-parent-matching-editor')
-    const statePop = await openFacet(page, matcher, /^State/)
+    const statePop = await pickFilterRow(page, 'State', matcher)
     await statePop.getByRole('checkbox', { name: 'TODO', exact: true }).click()
-    await statePop.getByRole('button', { name: 'Apply', exact: true }).click()
+    await statePop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(matcher.getByRole('group', { name: 'state: TODO', exact: true })).toBeVisible()
-    await matcher.getByRole('button', { name: 'Apply', exact: true }).click()
+    await matcher.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect(leaf(page, 'has parent matching (…)')).toBeVisible()
     await expectRows(page, ['delta'])

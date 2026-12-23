@@ -1,29 +1,14 @@
 /**
- * stateVocabulary — the SINGLE canonical task-state vocabulary shared by
- * BOTH filter surfaces:
- *   - search builder `StateFilterForm`   (`state:` / `not-state:`)
- *   - backlink category `BacklinkStateFilterForm` (`TodoState`)
- *
- * The search "State" and backlink "Status" vocabularies share this one
- * source of truth, so they cannot drift.
- *
- * The canonical VALUE set is `TASK_STATE_AUTOCOMPLETE_VALUES` from the leaf
- * task-state module (the same tuple that drives search autocomplete and the
- * `state:` filter parser). We re-export it here under
- * a vocabulary-neutral name and pair it with translated labels, so the
- * unified vocab reads consistently on both surfaces and a future edit can
- * only change ONE list.
+ * stateVocabulary — the one task-state vocabulary of the filter forms: Search's
+ * `state:` / `not-state:` and the references' `TodoState`. Its values are the
+ * ones the `state:` parser and the search autocomplete read.
  */
 
 import { useTranslation } from 'react-i18next'
 
-import type { FilterValueOption } from '@/components/filters/forms/FilterValueSelect'
+import type { FilterChoice } from '@/components/filters/forms/FilterForm'
 import { TASK_STATE_AUTOCOMPLETE_VALUES } from '@/lib/task-states'
 
-/**
- * The canonical task-state value set. Re-exported from the search
- * task-state source-of-truth so the VALUE set has exactly one definition.
- */
 export const STATE_FILTER_VALUES = TASK_STATE_AUTOCOMPLETE_VALUES
 
 export type StateFilterValue = (typeof STATE_FILTER_VALUES)[number]
@@ -37,12 +22,8 @@ const STATE_LABEL_KEYS: Record<StateFilterValue, string> = {
   none: 'filterState.none',
 }
 
-/**
- * The unified state vocabulary as `FilterValueSelect` options, with
- * translated labels. Both the search State form and the backlink Status
- * form consume this so neither the value set nor the labels can diverge.
- */
-export function useStateFilterOptions(): FilterValueOption[] {
+/** The vocabulary with translated labels. */
+export function useStateFilterOptions(): FilterChoice[] {
   const { t } = useTranslation()
   return STATE_FILTER_VALUES.map((value) => ({ value, label: t(STATE_LABEL_KEYS[value]) }))
 }

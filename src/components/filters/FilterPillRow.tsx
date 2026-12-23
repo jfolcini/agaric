@@ -103,7 +103,7 @@ export function filterSummary(
       return `${tr('filter.summary.priority', 'priority')} = ${filter.level}`
     }
     case 'Not': {
-      // The Status / Priority `none` sentinel (`noneOf` in AddFilterRow).
+      // The Status / Priority `none` sentinel (`noneOf` in BacklinkFilterForm).
       const inner = filter.filter
       const leaf = inner.type === 'Or' ? inner.filters[0]?.type : undefined
       if (leaf === 'TodoState') return `${tr('filter.summary.status', 'status')} = none`
