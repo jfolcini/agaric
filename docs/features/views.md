@@ -61,7 +61,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
-  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many are on; *Exclude journal pages* is a switch there, and the filters you added also stand on one line under the box.
+  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
@@ -326,7 +326,11 @@ A phone layout has no side pane, and there the menu row is absent; with a mouse,
 ## Recent pages strip
 
 Below the top bar on desktop, a horizontal strip of the recently-opened pages in the active space.
+The page on screen is not in it; in any other view the page you came from is.
+A page opened in a background tab counts as opened once you see its tab, here, in the palette's recent pages and in *Last opened* alike.
 Click to re-open; Ctrl/Cmd-click or middle-click opens it in a background tab.
+The strip slides away as you scroll down and comes back as you scroll up, or at the top, without moving the text.
+While the formatting bar or the bar for selected blocks stands above the text it stays away until you reach the top, and a list that scrolls in itself, as in Pages, does not move it.
 It gives way to the tab bar, which lists the open pages itself: from the second tab on it is gone, and it returns when one tab is left.
 A touch phone and Settings do not show it; on a phone the search sheet's all-pages list and the command palette offer the same recent pages.
 
