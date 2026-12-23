@@ -27,11 +27,11 @@ const [TASK, DONE_STEP, NOTE, DATED_STEP] = [
   'order glass for the greenhouse',
 ] as const
 
-/** The local day `offset` days from today, as a row's date chip shows it. */
+/** The local day `offset` days from today, as a row's date chip holds it. */
 function chipDay(offset: number): string {
   const day = new Date()
   day.setDate(day.getDate() + offset)
-  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return day.toLocaleDateString('sv')
 }
 
 test('the next occurrence has the steps, open and moved, and one undo takes them back @editor @journal', async ({
@@ -71,5 +71,10 @@ test('the next occurrence has the steps, open and moved, and one undo takes them
   await settleBackend(page)
   await navigateToView(page, 'Agenda')
   const listed = page.getByTestId('agenda-results-item').filter({ hasText: DATED_STEP })
-  await expect(listed).toHaveText([new RegExp(chipDay(2)), new RegExp(chipDay(9))])
+  await expect(listed).toHaveCount(2)
+  for (const [row, offset] of [2, 9].entries()) {
+    await expect(
+      listed.nth(row).locator(`.due-date-chip time[datetime="${chipDay(offset)}"]`),
+    ).toBeVisible()
+  }
 })
