@@ -27,6 +27,8 @@ pub use placement::SpacePlacementSink;
 pub use bootstrap::bootstrap_spaces_for_test;
 
 #[cfg(test)]
+mod block_move_across_spaces_tests;
+#[cfg(test)]
 mod kept_at_a_purge_tests;
 #[cfg(test)]
 mod move_sync_proptest;

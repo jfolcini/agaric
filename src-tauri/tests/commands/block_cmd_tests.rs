@@ -3367,22 +3367,24 @@ async fn purge_block_cascades_all_satellite_tables() {
     }
 }
 
-/// A move re-parents a multi-level subtree across spaces; the shared
+/// A move re-parents a multi-level subtree to another page; the shared
 /// `rederive_page_and_space_ids` helper must refresh BOTH `page_id` and
 /// `space_id` for the whole subtree SYNCHRONOUSLY (before the async
 /// `RebuildPageIds` chain lands). Assertions read state WITHOUT
 /// `flush_background`, so they observe only the in-tx rederive, pinning the
-/// drift fix. Undoing it is refused: the prior parent is in another space.
+/// drift fix. A move stays in its space, so the grandchild carries a stale
+/// space for the space step to correct. Undoing the move is refused once the
+/// prior parent's page is in another space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // Two destination spaces.
+    // Space B is the stale stamp, and where page A goes before the undo.
     ensure_test_space(&pool).await; // TEST_SPACE_ID
     ensure_test_space_b(&pool).await; // TEST_SPACE_B_ID
 
-    // Source page A (in space A) with a 2-level subtree: A → child → grand.
+    // Source page A with a 2-level subtree: A → child → grand.
     let page_a = create_block_inner(&pool, DEV, &mat, "page".into(), "A".into(), None, Some(1))
         .await
         .unwrap();
@@ -3408,7 +3410,7 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
     )
     .await
     .unwrap();
-    // Destination page B (in space B).
+    // Destination page B, in the same space.
     let page_b = create_block_inner(&pool, DEV, &mat, "page".into(), "B".into(), None, Some(2))
         .await
         .unwrap();
@@ -3417,7 +3419,8 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
     // Stamp page-group space membership directly (as the materializer would)
     // so the rederive has a non-NULL owning-page space_id to copy.
     assign_to_space(&pool, page_a.id.as_str(), TEST_SPACE_ID).await;
-    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_B_ID).await;
+    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_ID).await;
+    assign_to_space(&pool, grand.id.as_str(), TEST_SPACE_B_ID).await;
 
     let child_id = child.id.clone().into_string();
     let grand_id = grand.id.clone().into_string();
@@ -3462,17 +3465,18 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
     );
     assert_eq!(
         c_sid.as_deref(),
-        Some(TEST_SPACE_B_ID),
-        "moved child space_id → space B (sync)"
+        Some(TEST_SPACE_ID),
+        "moved child stays in space A"
     );
     assert_eq!(
         g_sid.as_deref(),
-        Some(TEST_SPACE_B_ID),
-        "moved grandchild space_id → space B (sync) — this is the step the undo arm used to skip"
+        Some(TEST_SPACE_ID),
+        "moved grandchild space_id → its page's space (sync) — this is the step the undo arm used to skip"
     );
 
-    // --- UNDO the move. #6047: its prior parent is in another space, so the
-    //     undo is refused and leaves the subtree in B. ---
+    // --- UNDO the move. #6047: page A has moved to another space since, so
+    //     the undo is refused and leaves the subtree on B. ---
+    assign_to_space(&pool, page_a.id.as_str(), TEST_SPACE_B_ID).await;
     let move_ref = newest_op_ref(&pool, "move_block", child_id.as_str()).await;
     let err = undo_op_inner(&pool, DEV, &mat, move_ref)
         .await
@@ -3487,9 +3491,9 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
             read_pid_sid(id.clone()).await,
             (
                 Some(page_b.id.as_str().to_owned()),
-                Some(TEST_SPACE_B_ID.to_owned())
+                Some(TEST_SPACE_ID.to_owned())
             ),
-            "{id}: the refused undo leaves the subtree in B"
+            "{id}: the refused undo leaves the subtree on B"
         );
     }
 }
@@ -3517,13 +3521,16 @@ async fn snapshot_page_space_ids(
 /// rederive — no `flush_background`), a full canonical `rebuild_page_ids` +
 /// `rebuild_space_ids` produces a ZERO-row diff. i.e. in-tx == full rebuild.
 ///
+/// A move stays in its space, so the nested page is the one in another space
+/// (B), and `sib` carries a stale space for the space step to correct.
+///
 /// Tree under source page A (space A):
-///   root(content) → { sib(content), nested(page, space A) → inner(content)
+///   root(content) → { sib(content), nested(page, space B) → inner(content)
 ///                                                          → deep(content) }
-/// Move `root` from page A to destination page B (space B). Expected:
-///   root, sib   → page B, space B   (plain descendants follow the moved root)
-///   nested      → page nested (self), space A   (page keeps own attribution)
-///   inner, deep → page nested, space A          (NOT flattened to B)
+/// Move `root` from page A to destination page B (space A). Expected:
+///   root, sib   → page B, space A   (plain descendants follow the moved root)
+///   nested      → page nested (self), space B   (page keeps own attribution)
+///   inner, deep → page nested, space B          (NOT flattened to page B)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     let (pool, _dir) = test_pool().await;
@@ -3595,14 +3602,15 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Authoritative page-group spaces: A + nested in space A, B in space B.
+    // Authoritative page-group spaces: A + B in space A, nested in space B.
     assign_to_space(&pool, page_a.id.as_str(), TEST_SPACE_ID).await;
-    assign_to_space(&pool, nested.id.as_str(), TEST_SPACE_ID).await;
-    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_B_ID).await;
+    assign_to_space(&pool, nested.id.as_str(), TEST_SPACE_B_ID).await;
+    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_ID).await;
     // Normalize the baseline so every block carries its correct page_id/space_id
-    // (inner/deep → page nested / space A) before the move under test.
+    // (inner/deep → page nested / space B) before the move under test.
     agaric_store::cache::rebuild_page_ids(&pool).await.unwrap();
     agaric_store::cache::rebuild_space_ids(&pool).await.unwrap();
+    assign_to_space(&pool, sib.id.as_str(), TEST_SPACE_B_ID).await;
 
     let read = |id: String| {
         let pool = pool.clone();
@@ -3637,7 +3645,7 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     let (inner_p, inner_s) = read(inner.id.clone().into_string()).await;
     let (deep_p, deep_s) = read(deep.id.clone().into_string()).await;
 
-    // Plain descendants follow the moved root onto page B / space B.
+    // Plain descendants follow the moved root onto page B, in its space.
     assert_eq!(
         root_p.as_deref(),
         Some(page_b.id.as_str()),
@@ -3645,17 +3653,21 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     );
     assert_eq!(
         root_s.as_deref(),
-        Some(TEST_SPACE_B_ID),
-        "root space_id → B"
+        Some(TEST_SPACE_ID),
+        "root stays in space A"
     );
     assert_eq!(
         sib_p.as_deref(),
         Some(page_b.id.as_str()),
         "sib page_id → B"
     );
-    assert_eq!(sib_s.as_deref(), Some(TEST_SPACE_B_ID), "sib space_id → B");
+    assert_eq!(
+        sib_s.as_deref(),
+        Some(TEST_SPACE_ID),
+        "sib's stale space_id → its page's space"
+    );
 
-    // The nested page keeps its own attribution (page = self, space A).
+    // The nested page keeps its own attribution (page = self, space B).
     assert_eq!(
         nested_p.as_deref(),
         Some(nested_id),
@@ -3663,11 +3675,11 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     );
     assert_eq!(
         nested_s.as_deref(),
-        Some(TEST_SPACE_ID),
-        "nested page keeps its authoritative space A (pages are not re-attributed by a move)"
+        Some(TEST_SPACE_B_ID),
+        "nested page keeps its authoritative space B (pages are not re-attributed by a move)"
     );
 
-    // THE BUG: inner/deep must NOT be flattened onto page B / space B — they
+    // THE BUG: inner/deep must NOT be flattened onto page B / space A — they
     // keep the nested page's attribution.
     assert_eq!(
         inner_p.as_deref(),
@@ -3676,8 +3688,8 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     );
     assert_eq!(
         inner_s.as_deref(),
-        Some(TEST_SPACE_ID),
-        "inner keeps nested page's space A (NOT flattened to space B)"
+        Some(TEST_SPACE_B_ID),
+        "inner keeps nested page's space B (NOT flattened to space A)"
     );
     assert_eq!(
         deep_p.as_deref(),
@@ -3686,8 +3698,8 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
     );
     assert_eq!(
         deep_s.as_deref(),
-        Some(TEST_SPACE_ID),
-        "deep keeps nested page's space A (NOT flattened to space B)"
+        Some(TEST_SPACE_B_ID),
+        "deep keeps nested page's space B (NOT flattened to space A)"
     );
 
     // STRONGEST FORM: the in-tx rederive already equals the full canonical
@@ -3704,7 +3716,8 @@ async fn move_subtree_with_nested_page_keeps_nested_page_ids_2906() {
 
 /// #2906 no-regression companion: a plain subtree move (NO nested page) must
 /// re-derive `page_id`/`space_id` for every descendant AND still equal a full
-/// canonical rebuild (zero-row diff).
+/// canonical rebuild (zero-row diff). A move stays in its space, so `child`
+/// and `grand` carry a stale space (B) for the space step to correct.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_plain_subtree_matches_full_rebuild_2906() {
     let (pool, _dir) = test_pool().await;
@@ -3755,9 +3768,11 @@ async fn move_plain_subtree_matches_full_rebuild_2906() {
     mat.flush_background().await.unwrap();
 
     assign_to_space(&pool, page_a.id.as_str(), TEST_SPACE_ID).await;
-    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_B_ID).await;
+    assign_to_space(&pool, page_b.id.as_str(), TEST_SPACE_ID).await;
     agaric_store::cache::rebuild_page_ids(&pool).await.unwrap();
     agaric_store::cache::rebuild_space_ids(&pool).await.unwrap();
+    assign_to_space(&pool, child.id.as_str(), TEST_SPACE_B_ID).await;
+    assign_to_space(&pool, grand.id.as_str(), TEST_SPACE_B_ID).await;
 
     // --- MOVE root (with child+grand) from A to B; no flush. ---
     move_block_inner(
@@ -3771,7 +3786,7 @@ async fn move_plain_subtree_matches_full_rebuild_2906() {
     .await
     .unwrap();
 
-    // Every moved block must now be on page B / space B (plain cascade).
+    // Every moved block must now be on page B, in its space (plain cascade).
     for id in [
         root.id.clone().into_string(),
         child.id.clone().into_string(),
@@ -3785,7 +3800,7 @@ async fn move_plain_subtree_matches_full_rebuild_2906() {
         .await
         .unwrap();
         assert_eq!(p.as_deref(), Some(page_b.id.as_str()), "{id} page_id → B");
-        assert_eq!(s.as_deref(), Some(TEST_SPACE_B_ID), "{id} space_id → B");
+        assert_eq!(s.as_deref(), Some(TEST_SPACE_ID), "{id} space_id → A");
     }
 
     // Zero-row diff vs the full canonical rebuild.
