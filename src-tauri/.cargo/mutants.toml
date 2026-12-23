@@ -73,18 +73,30 @@
 #     decoder returns `Vec`, not `Result`, so the type does not answer "what
 #     does it do with garbage" and only a property can.
 #
-# NOT `sync_protocol/loro_sync.rs`, which holds the other version-vector
-# comparison (`classify_from_vv_reachability`). It is 2802 LOC of session
-# orchestration around that one proptested function, so mutating the file
-# would bury the constrained surface under mutants nothing is meant to kill —
-# the same "bury the high-value survivors" failure this scope exists to avoid.
+# #7587 adds the seam: the code that keeps the SQL tables and the Loro documents
+# equal, on every write, on sync and in recovery. A mistake there loses notes
+# without an error. It is the first surface in the `agaric` package.
 examine_globs = [
     "agaric-store/src/op.rs",
     "agaric-store/src/op_log/**",
     "agaric-engine/src/reverse/**",
     "agaric-engine/src/loro/engine/**",
+    "agaric-engine/src/loro/coerce.rs",
+    "agaric-engine/src/loro/delta.rs",
+    "agaric-engine/src/loro/projection.rs",
+    "agaric-engine/src/loro/revert.rs",
+    "agaric-engine/src/loro/snapshot.rs",
+    "agaric-engine/src/apply/kernel.rs",
+    "agaric-engine/src/apply/sql_only.rs",
+    "agaric-engine/src/materializer/handlers/apply.rs",
+    "agaric-engine/src/repair/**",
     "agaric-sync/src/sync_protocol/operations.rs",
     "agaric-sync/src/sync_protocol/types.rs",
+    "agaric-sync/src/recovery/sync_inbox.rs",
+    "src/db/recovery/engine.rs",
+    "src/reconciliation_oracle.rs",
+    "src/repair.rs",
+    "src/repair/**",
 ]
 
 # Never mutate test code or proptest harnesses — they are the oracle, not

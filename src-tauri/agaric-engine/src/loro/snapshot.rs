@@ -54,18 +54,8 @@ use sqlx::SqlitePool;
 use crate::loro::engine::{ENGINE_FORMAT_VERSION, LoroEngine};
 use crate::loro::registry::LoroEngineRegistry;
 use agaric_core::error::AppError;
+use agaric_store::db::now_ms;
 use agaric_store::space::SpaceId;
-
-/// Wall-clock ms-since-Unix-epoch.  Returns `0` on the
-/// (impossible-in-practice) case where the system clock is before
-/// `UNIX_EPOCH`, matching `parity_sink::default_retention_cutoff_ms`'s
-/// fail-soft convention.
-fn now_ms() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
 
 /// The highest locally-authored `op_log.seq`, read before a pass collects any
 /// engine.
@@ -764,14 +754,14 @@ async fn advance_cursor_once_drained(
 }
 
 /// A space's `loro_doc_delta` rows, in bytes, past which [`compact_when_due`]
-/// folds them into a snapshot.
+/// folds them into a snapshot: 256 KiB.
 ///
 /// Boot imports every row (`rehydrate_registry`), and a pass exports each
 /// dirty space whole: the threshold trades the one against the other.
 /// `durability_cost_tests::boot_by_tail_size` measures both: on a 100K-block
 /// space a tail below this size stays within the noise of the snapshot's own
 /// import, and the cost of a longer one grows with it.
-pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
+pub const DELTA_COMPACTION_BYTES: i64 = 262_144;
 
 /// The largest total, in bytes, of one space's `loro_doc_delta` rows.
 async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
@@ -870,10 +860,7 @@ pub fn spawn_periodic_compaction(
             if shutdown.load(Ordering::Relaxed) {
                 break;
             }
-            let saved = compact_when_due(&pool, &materializer).await;
-            if saved > 0 {
-                tracing::debug!(spaces = saved, "loro: delta rows compacted into snapshots");
-            }
+            compact_when_due(&pool, &materializer).await;
         }
     }));
 }
@@ -3310,6 +3297,48 @@ mod tests {
                 .expect("read the marker"),
             "nor the marker"
         );
+    }
+
+    /// The boot dialog tells the user to install a newer Agaric only for a
+    /// vault a newer one wrote. Damaged rows of this version get the message
+    /// that names the space.
+    #[tokio::test]
+    async fn only_a_newer_builds_snapshot_asks_for_a_newer_version() {
+        let current = i64::from(ENGINE_FORMAT_VERSION);
+        for (format, damaged_delta, expected) in [
+            (
+                current + 1,
+                false,
+                "last opened by a newer version of Agaric",
+            ),
+            (current, true, "cannot be read"),
+        ] {
+            let (pool, _dir) = vault_that_boots_from_saved_rows().await;
+            let mut engine = LoroEngine::with_peer_id("device-1").expect("engine");
+            engine
+                .apply_create_block("BLOCK", "content", "text", None, 0)
+                .expect("create");
+            sqlx::query(
+                "INSERT INTO loro_doc_state \
+                 (space_id, snapshot, updated_at, op_count, applied_through_seq) \
+                 VALUES (?, ?, 0, 0, 0)",
+            )
+            .bind(SPACE_A)
+            .bind(engine.export_snapshot_as_format(format).expect("export"))
+            .execute(&pool)
+            .await
+            .expect("seed the snapshot");
+            if damaged_delta {
+                save_delta(&pool, SPACE_A).await;
+            }
+
+            let refused = rehydrate_registry(&pool, &LoroEngineRegistry::new(), "device-1").await;
+
+            let Err(AppError::Snapshot(message)) = refused else {
+                panic!("boot must stop: {refused:?}");
+            };
+            assert!(message.contains(expected), "format {format}: {message}");
+        }
     }
 
     /// A sync import writes the engine outside the write lock. When a

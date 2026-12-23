@@ -49,6 +49,13 @@ async fn persisted_engine_snapshot_count_counts_only_real_snapshots_2504() {
         1,
         "only the non-empty snapshot row counts as recoverable engine state"
     );
+
+    // A vault from before the engine has no such table ⇒ 0, not an error.
+    sqlx::query("DROP TABLE loro_doc_state")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    assert_eq!(persisted_engine_snapshot_count(&mut conn).await.unwrap(), 0);
 }
 
 /// The reprojection restores content authored on another device, which only

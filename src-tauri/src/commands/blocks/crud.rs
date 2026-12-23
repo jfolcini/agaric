@@ -1740,8 +1740,12 @@ async fn restore_root_onto_engine(
     restore_cohort: &[String],
     restored_chain: &[String],
 ) {
-    crate::materializer::dispatch_restore_descendants(tx, op_record, restore_cohort, state).await;
-    crate::materializer::dispatch_restore_ancestors(tx, op_record, restored_chain, state).await;
+    let restored: Vec<&str> = restore_cohort
+        .iter()
+        .chain(restored_chain)
+        .map(String::as_str)
+        .collect();
+    crate::materializer::dispatch_restored(tx, op_record, &restored, None, state).await;
 }
 
 /// Restore a soft-deleted block and its descendants.
@@ -2346,7 +2350,7 @@ async fn restore_ancestor_chains_in_tx(
     // already live and returns an empty result.
     //
     // The returned `chain` is KEPT rather than left to the `apply_op` →
-    // `dispatch_restore_ancestors` replay arm, which runs for a locally
+    // `dispatch_restored` replay arm, which runs for a locally
     // authored op only if boot replays it (the snapshot pass moves the cursor
     // past LOCAL ops), and by then the chain is already live in SQL and the
     // projection returns an EMPTY chain.
@@ -2422,7 +2426,7 @@ async fn append_restore_ops_in_tx(
     // UPDATE clears `deleted_at` — once the rows are alive again the
     // `deleted_at = deleted_at_ref` filter no longer identifies the cohort.
     // We drive the captured cohort onto the engine via the
-    // `dispatch_restore_descendants` fan-out (run by the caller before it
+    // `dispatch_restored` fan-out (run by the caller before it
     // commits), mirroring `apply_op_tx`. The restore fan-out
     // resolves the space inline (the cohort is alive by then, so
     // `resolve_block_space` succeeds — the asymmetry with delete noted in

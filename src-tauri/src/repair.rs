@@ -641,6 +641,25 @@ mod tests {
         assert!(deleted_at(&pool, &dup).await.is_some());
     }
 
+    /// A sync that brought another device's page for a day this one has merges
+    /// the two and says so, which is what makes the views reload. The next
+    /// sync finds nothing to do.
+    #[tokio::test]
+    async fn a_day_merged_after_a_sync_reports_a_change_once() {
+        let (pool, _tmp) = test_pool().await;
+        bootstrap_spaces_for_test(&pool, DEV).await.unwrap();
+        let (_, dup, _) = insert_duplicate_date(&pool, "2026-05-05").await;
+        let mat = Materializer::new(pool.clone());
+
+        let first = repair_after_sync(&pool, &pool, DEV, &mat).await;
+        assert!(first.changed);
+        assert!(deleted_at(&pool, &dup).await.is_some());
+
+        let second = repair_after_sync(&pool, &pool, DEV, &mat).await;
+        assert!(!second.changed);
+        mat.shutdown();
+    }
+
     /// Boot runs the attachment backfill: a row written before
     /// attachments were in the engine has its entry in the block's doc after.
     /// It runs after the hydration, which leaves a space with no engine
