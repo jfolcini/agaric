@@ -149,7 +149,7 @@ export function PropertyChip({
       aria-label={groupLabel}
       className={cn(
         badgeVariants({ tone: 'property' }),
-        'property-chip gap-0.5 text-block-chip leading-none select-none',
+        'property-chip h-(--block-chip-height) py-0 gap-0.5 text-block-chip leading-none select-none',
         unfit && 'border-alert-warning-border bg-alert-warning text-alert-warning-foreground',
         'focus-within:ring-[3px] focus-within:ring-ring',
         onClick &&

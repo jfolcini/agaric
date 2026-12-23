@@ -2525,7 +2525,7 @@ describe('SortableBlock due date chip', () => {
         dueDate="2020-01-01"
       />,
     )
-    expect(container.querySelector('.due-date-chip')).toHaveClass('bg-secondary')
+    expect(container.querySelector('.due-date-chip')).toHaveClass('bg-chip')
   })
 
   it('renders a future due date as a neutral chip', () => {
@@ -2541,8 +2541,8 @@ describe('SortableBlock due date chip', () => {
     )
 
     const chip = container.querySelector('.due-date-chip')
-    expect(chip?.className).toContain('bg-secondary')
-    expect(chip?.className).toContain('text-secondary-foreground')
+    expect(chip?.className).toContain('bg-chip')
+    expect(chip?.className).toContain('text-chip-foreground')
   })
 
   it('renders due date chip after priority badge when both are set', () => {
@@ -2761,7 +2761,7 @@ describe('SortableBlock scheduled date chip', () => {
     )
 
     const chip = container.querySelector('.scheduled-chip')
-    expect(chip).toHaveClass('bg-secondary', 'text-secondary-foreground')
+    expect(chip).toHaveClass('bg-chip', 'text-chip-foreground')
   })
 
   it('renders both due date and scheduled date chips when both are set', () => {

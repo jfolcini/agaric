@@ -448,7 +448,7 @@ describe('the metadata row', () => {
     expect(await findIn(block, '.due-date-chip')).toHaveClass('bg-alert-error')
 
     act(() => tasks.setBlock(A, { todo_state: 'DONE' }))
-    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-secondary'))
+    await waitFor(() => expect(block.querySelector('.due-date-chip')).toHaveClass('bg-chip'))
   })
 
   it('a store that clears everything takes the row off', async () => {

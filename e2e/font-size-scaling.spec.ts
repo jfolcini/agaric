@@ -36,7 +36,7 @@ const MEDIUM = { text: 16, checkbox: 16, chipIcon: 14 } as const
 /** A table cell, a code block and a callout's label at Medium: `text-sm`. */
 const MEDIUM_SMALL_TEXT = 14
 /** At Medium: chip text (`text-xs`), a chip's height around it (its padding and border), a property chip's icon, and page mode's chip text. */
-const MEDIUM_CHIP = { text: 12, chrome: 6, propertyIcon: 10, pageText: 11 } as const
+const MEDIUM_CHIP = { text: 12, height: 20, propertyIcon: 10, pageText: 11 } as const
 /** The sidebar nav icon: the nav row's `size-4`, chrome, the same at every setting. */
 const SIDEBAR_ICON_PX = 16
 
@@ -207,18 +207,17 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
 
       const scale = textPx / MEDIUM.text
       const chipText = `${MEDIUM_CHIP.text * scale}px`
-      const chipHeight = MEDIUM_CHIP.text * scale + MEDIUM_CHIP.chrome
+      const chipHeight = MEDIUM_CHIP.height * scale
       const priority = blockRow(page, task).getByTestId('priority-badge').locator('span')
       await expect(priority).toHaveText('P1')
       expect(await fontSize(priority), 'priority badge').toBe(chipText)
       expect(await height(priority), 'priority badge height').toBeCloseTo(chipHeight, 1)
-      expect(
-        await fontSize(blockRow(page, task).getByRole('button', { name: /\bDue / })),
-        'due chip',
-      ).toBe(chipText)
-      expect(await fontSize(blockRow(page, task).locator('.repeat-indicator')), 'repeat chip').toBe(
-        chipText,
-      )
+      const due = blockRow(page, task).getByRole('button', { name: /\bDue / })
+      expect(await fontSize(due), 'due chip').toBe(chipText)
+      expect(await height(due), 'due chip height').toBeCloseTo(chipHeight, 1)
+      const repeat = blockRow(page, task).locator('.repeat-indicator')
+      expect(await fontSize(repeat), 'repeat chip').toBe(chipText)
+      expect(await height(repeat), 'repeat chip height').toBeCloseTo(chipHeight, 1)
       const refCount = blockRow(page, task).getByTestId('ref-count-chip')
       await expect(refCount).toHaveText('1')
       expect(await fontSize(refCount), 'reference count').toBe(chipText)

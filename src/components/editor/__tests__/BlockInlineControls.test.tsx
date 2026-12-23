@@ -244,7 +244,7 @@ describe('dueDateColor', () => {
   })
 
   it('returns neutral classes for future dates', () => {
-    expect(dueDateColor('2099-12-31')).toContain('bg-secondary')
+    expect(dueDateColor('2099-12-31')).toContain('bg-chip')
   })
 })
 
@@ -449,11 +449,28 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByText('P1')).toBeInTheDocument()
   })
 
-  // At Medium, date chips are 18px (14px icon + py-0.5); leading-none (12px) + py-0.75 (3px x 2) = 18px.
-  it('priority chip is sized to the same 18px as the date chips beside it', () => {
-    renderMetadata(makeMetaProps({ priority: '1' }))
-    const chip = screen.getByText('P1')
-    expect(chip).toHaveClass('leading-none', 'py-0.75', 'text-block-chip')
+  it('draws priority, date, repeat and `+N` at one height, padding and icon gap', () => {
+    const { container } = renderMetadata(
+      makeMetaProps({
+        priority: '1',
+        dueDate: '2099-12-31',
+        properties: [{ key: 'repeat', value: 'weekly' }],
+        filteredProperties: [
+          { key: 'a', value: 'v1' },
+          { key: 'b', value: 'v2' },
+        ],
+        maxInlineProperties: 1,
+      }),
+    )
+    for (const chip of [
+      screen.getByText('P1'),
+      container.querySelector('.due-date-chip'),
+      container.querySelector('.repeat-indicator'),
+      screen.getByTestId('property-overflow'),
+    ]) {
+      expect(chip).toHaveClass('h-(--block-chip-height)', 'px-1.5', 'gap-1', 'leading-none')
+      expect(chip?.className).not.toContain('max-sm:')
+    }
   })
 
   // A block-level button seats the chip on the 24px line-height strut, 2px below the
@@ -496,7 +513,7 @@ describe('BlockMetadataRow', () => {
   it("a finished or cancelled task's past due date does not look overdue", () => {
     for (const [closed, look] of [
       [false, 'bg-alert-error'],
-      [true, 'bg-secondary'],
+      [true, 'bg-chip'],
     ] as const) {
       const { container, unmount } = renderMetadata(
         makeMetaProps({ closed, dueDate: '2000-01-01' }),
@@ -975,15 +992,6 @@ describe('BlockMetadataRow', () => {
         expect(updatedBadge).not.toBe(initialBadge)
       })
     })
-  })
-
-  it('indicator buttons use max-sm: classes instead of coarse:', () => {
-    renderMetadata(makeMetaProps({ priority: '1' }))
-    const priorityBadge = screen.getByTestId('priority-badge')
-    const priorityChip = screen.getByText('P1')
-    expect(priorityBadge.className).not.toContain('coarse:')
-    expect(priorityChip.className).not.toContain('coarse:')
-    expect(priorityChip.className).toContain('max-sm:')
   })
 
   // `block.attachments`/`block.attachmentsTip`/`block.showAllProperties`
