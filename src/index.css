@@ -2391,6 +2391,13 @@ mark[data-highlight-color='purple'] {
 .block-link-chip:active {
   @apply decoration-link;
 }
+/* The page's icon, before its name. Generated, so it is not text: a copy and
+   Find in page pass it by, and `/ ''` keeps it out of the link's accessible
+   name. The no-break space keeps it on the line of the name's first word,
+   which a margin would not. */
+.block-link-chip[data-icon]::before {
+  content: attr(data-icon) '\202F' / '';
+}
 /* Broken / deleted block link: visual affordance for [[ULID]] pointing
    to a soft-deleted or purged block. Below `.block-link-chip`: same
    specificity, so its line-through must come later to beat the underline. */

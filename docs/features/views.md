@@ -286,8 +286,10 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   Until you are back at them the top bar has the page's icon and name (the last part of a path; the whole of it on hover), its bookmark and its ⋮, which then also has *Blocks* and *Page*; a click on the name goes back to the top.
   A canvas scrolls inside its own frame, so its title stays unless the window is too low for both.
 - **Icon**: one emoji before the title, set with the page menu's *Set icon…* and changed by a click on it or with *Change icon…*; *Remove icon* takes it away.
-  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages and the page headings of grouped results.
-  It is not part of the name, so sorting, search and links do not see it, and like a bookmark it syncs to your other devices.
+  It stands before the page's name in lists too: bookmarks, tabs, Pages, Search, the palette, recent pages, the Agenda and the page headings of grouped results.
+  A link to the page shows it as well, and so do the `[[` list, the way back to the page from a zoomed block, and the name a graph node shows on hover; a link to another space's page does not.
+  It is not part of the name: sorting and search do not see it, a copied link and *Find in page* leave it out, and the note's Markdown stays the same.
+  Like a bookmark, it syncs to your other devices.
 - **Breadcrumb** for namespaced titles (e.g. `Projects › Website › Backlog`).
 - **Aliases** below the title.
 - **Tag row**: inline tag editor for page-level tags.

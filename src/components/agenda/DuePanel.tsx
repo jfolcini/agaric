@@ -36,6 +36,7 @@ import {
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { PageIcon } from '@/components/common/PageIcon'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -336,8 +337,12 @@ export function DuePanel({
     )
   }
 
-  const pageHeading = (pageId: string | null): string =>
-    pageId ? (pageTitles.get(pageId) ?? t('duePanel.untitled')) : t('duePanel.untitled')
+  const pageHeading = (pageId: string | null): React.ReactNode => (
+    <>
+      <PageIcon pageId={pageId ?? ''} className="me-1 align-[-1px]" />
+      {pageId ? (pageTitles.get(pageId) ?? t('duePanel.untitled')) : t('duePanel.untitled')}
+    </>
+  )
 
   const list = (
     // Roving tabindex: the focused row is the one tab stop, so the
