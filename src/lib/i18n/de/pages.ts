@@ -67,6 +67,34 @@ export const pages: Record<string, string> = {
   'pageHeader.renameFailed': 'Seite konnte nicht umbenannt werden',
   'pageHeader.renameDuplicateTitle':
     'In diesem Bereich gibt es bereits eine Seite mit diesem Titel',
+  'nestedRename.pagesTitle_one': 'Die Seite darunter auch umbenennen?',
+  'nestedRename.pagesTitle_other': 'Die {{count}} Seiten darunter auch umbenennen?',
+  'nestedRename.tagsTitle_one': 'Das Tag darunter auch umbenennen?',
+  'nestedRename.tagsTitle_other': 'Die {{count}} Tags darunter auch umbenennen?',
+  'nestedRename.pagesConfirm_one': '{{count}} Seite umbenennen',
+  'nestedRename.pagesConfirm_other': '{{count}} Seiten umbenennen',
+  'nestedRename.tagsConfirm_one': '{{count}} Tag umbenennen',
+  'nestedRename.tagsConfirm_other': '{{count}} Tags umbenennen',
+  'nestedRename.pagesKeep': 'Nur diese Seite',
+  'nestedRename.tagsKeep': 'Nur dieses Tag',
+  'nestedRename.line': '{{from}} → {{to}}',
+  'nestedRename.more_one': 'und {{count}} weitere',
+  'nestedRename.more_other': 'und {{count}} weitere',
+  'nestedRename.keeps': '{{from}} behält den Namen: {{to}} gibt es bereits',
+  'nestedRename.keepsSpaced':
+    '{{from}} behält den Namen: Ein neuer Tag-Name darf keine Leerzeichen enthalten',
+  'nestedRename.pagesDone_one': '{{count}} Seite umbenannt',
+  'nestedRename.pagesDone_other': '{{count}} Seiten umbenannt',
+  'nestedRename.tagsDone_one': '{{count}} Tag umbenannt',
+  'nestedRename.tagsDone_other': '{{count}} Tags umbenannt',
+  'nestedRename.pagesTaken':
+    'Die Seiten darunter behalten ihre Namen: Einer der neuen Titel ist schon vergeben',
+  'nestedRename.tagsTaken':
+    'Die Tags darunter behalten ihre Namen: Einer der neuen Namen ist schon vergeben',
+  'nestedRename.tagsSpaced':
+    'Die Tags darunter behalten ihre Namen: Ein neuer Tag-Name darf keine Leerzeichen enthalten',
+  'nestedRename.pagesFailed': 'Die Seiten darunter konnten nicht umbenannt werden',
+  'nestedRename.tagsFailed': 'Die Tags darunter konnten nicht umbenannt werden',
   'pageHeader.aliases': 'Auch bekannt als:',
   'pageHeader.aliasUpdateFailed': 'Aliasse konnten nicht aktualisiert werden',
   'pageHeader.aliasTaken':

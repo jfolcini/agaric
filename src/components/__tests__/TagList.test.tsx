@@ -34,6 +34,7 @@ import {
   type TypedInvokeHandlers,
   mockInvokeCommands,
 } from '@/__tests__/helpers/invoke'
+import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TagList } from '@/components/TagList'
 import { i18n, t } from '@/lib/i18n'
@@ -573,6 +574,33 @@ describe('TagList', () => {
       await waitFor(() => {
         expect(mockedToastSuccess).toHaveBeenCalledWith('Tag renamed successfully.')
       })
+    })
+
+    it('asks whether the tags under it follow, and lists them renamed', async () => {
+      const user = userEvent.setup()
+      const batches: unknown[] = []
+      stubTags([makeTag('T1', 'before'), makeTag('T2', 'Before/deep')], {
+        edit_block: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'after' })),
+        edit_blocks_batch: ({ edits }) => {
+          batches.push(edits)
+          return { skipped: [], op_refs: [] }
+        },
+        resolve_page_title: () => ({ title: null, page_id: null }) as never,
+      })
+      render(<TagList />)
+      const row = (await screen.findByText('before')).closest('li') as HTMLElement
+      await user.click(findRenameButton(row))
+      const input = await screen.findByDisplayValue('before')
+      await user.clear(input)
+      await user.type(input, 'after')
+      await user.click(screen.getByRole('button', { name: /Save/i }))
+
+      expect((await answerNestedRename(true)).renames).toEqual([
+        { id: 'T2', from: 'Before/deep', to: 'after/deep' },
+      ])
+
+      await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalledWith('2 tags renamed'))
+      expect(batches).toEqual([[{ blockId: 'T2', expected: 'Before/deep', toText: 'after/deep' }]])
     })
 
     it('shows error toast when rename fails', async () => {

@@ -40,6 +40,7 @@ import type {
   NamedDateRange,
   PageResponse,
   PartitionedSearchResponse,
+  PropertyRow,
   SearchBlockRow,
   SyncProgressUpdate,
   SyncSessionInfo,
@@ -118,6 +119,25 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
 export const MAX_BATCH_BLOCK_IDS = 5000
+
+/** `list` in runs of at most `size`, in order. */
+export function inChunks<T>(list: readonly T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < list.length; i += size) chunks.push(list.slice(i, i + size))
+  return chunks
+}
+
+/** The properties of blocks `ids`, read in calls of at most `MAX_BATCH_BLOCK_IDS`. */
+export async function readProperties(
+  ids: readonly string[],
+): Promise<Record<string, PropertyRow[]>> {
+  const parts = await Promise.all(
+    inChunks(ids, MAX_BATCH_BLOCK_IDS).map(async (chunk) =>
+      unwrap(await commands.getBatchProperties(chunk)),
+    ),
+  )
+  return Object.assign({}, ...parts) as Record<string, PropertyRow[]>
+}
 
 /**
  * Collect every trash-root id belonging to `spaceId` by walking

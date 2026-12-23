@@ -24,6 +24,7 @@ import {
   cancelledError,
   createBlock,
   importMarkdown,
+  inChunks,
   logFrontend,
   MAX_BATCH_BLOCK_IDS,
   PartialPurgeError,
@@ -957,4 +958,12 @@ describe('logFrontend', () => {
       data: null,
     })
   })
+})
+
+it.each([
+  [0, []],
+  [2, [[0, 1]]],
+  [5, [[0, 1], [2, 3], [4]]],
+])('inChunks splits %i items into runs of at most two', (length, chunks) => {
+  expect(inChunks([...Array(length).keys()], 2)).toEqual(chunks)
 })

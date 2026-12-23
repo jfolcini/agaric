@@ -1,0 +1,258 @@
+import type { Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activeAlertDialog,
+  expect,
+  focusBlockById,
+  ipc,
+  navigateToView,
+  openPage,
+  openPageInNewTab,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/**
+ * Renaming a page asks once whether the pages under it follow, and renaming a tag whether the tags
+ * under it do. Titles are read back from the backend, and from the views opened after.
+ */
+
+const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+
+const addPage = (page: Page, content: string) =>
+  ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content,
+    spaceId: SCOPE.space_id,
+  })
+
+const addBlock = (page: Page, parentId: string | null, content: string, blockType = 'content') =>
+  ipc<{ id: string }>(page, 'create_block', {
+    blockType,
+    content,
+    parentId,
+    index: null,
+    scope: SCOPE,
+    blockId: null,
+  })
+
+/** The titles of the space that contain one of `words`, in order. */
+async function titles(page: Page, ...words: string[]): Promise<string[]> {
+  const pages = await ipc<{ content: string | null }[]>(page, 'list_all_pages_in_space', {
+    scope: SCOPE,
+    tagIds: null,
+  })
+  return pages
+    .map(({ content }) => content ?? '')
+    .filter((title) => words.some((word) => title.includes(word)))
+}
+
+async function tagNames(page: Page, ...words: string[]): Promise<string[]> {
+  const tags = await ipc<{ name: string }[]>(page, 'list_all_tags_in_space', { scope: SCOPE })
+  return tags
+    .map(({ name }) => name)
+    .filter((name) => words.some((word) => name.includes(word)))
+    .toSorted()
+}
+
+/** The tab of the page `title`: it shows the last part and holds the whole for the hover. */
+const tab = (page: Page, title: string) =>
+  page.getByRole('tablist', { name: 'Editor tabs' }).getByTitle(title, { exact: true })
+
+const toast = (page: Page, text: string) =>
+  page.locator('[data-sonner-toast]').getByText(text, { exact: true })
+
+/** Pages with these titles. The first has a note: an empty page takes the focus once it is open. */
+async function addPages(page: Page, ...added: string[]): Promise<void> {
+  const [first = '', ...others] = added
+  await addBlock(page, await addPage(page, first), 'Walk daily')
+  for (const title of others) await addPage(page, title)
+}
+
+async function rename(page: Page, title: string): Promise<void> {
+  await pageTitle(page).fill(title)
+  await pageTitle(page).press('Enter')
+}
+
+const HEALTH = ['Health', 'Health/Meal plan', 'Health/Sleep', 'Health/Sleep/Naps']
+const WELLNESS = ['Wellness', 'Wellness/Meal plan', 'Wellness/Sleep', 'Wellness/Sleep/Naps']
+
+test.describe('Rename the pages and tags under a renamed one @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('renames the pages at every depth, and one undo and one redo take them all', async ({
+    page,
+  }) => {
+    const health = await addPage(page, 'Health')
+    await addBlock(page, health, `See [[${await addPage(page, 'Health/Meal plan')}]]`)
+    await addPages(page, 'Health/Sleep', 'Health/Sleep/Naps', 'Healthy')
+    await openPage(page, 'Health')
+    const link = page.getByTestId('sortable-block').getByTestId('block-link-chip')
+    await expect(link).toHaveAttribute('title', 'Health/Meal plan')
+    await openPageInNewTab(page, 'Health/Sleep')
+    await page.getByRole('tab', { name: 'Health', exact: true }).click()
+    await expect(pageTitle(page)).toHaveText('Health')
+
+    await rename(page, 'Wellness')
+    const question = activeAlertDialog(page)
+    await expect(question).toContainText('Rename the 3 pages under it too?')
+    await expect(question.getByRole('listitem')).toHaveText([
+      'Health/Meal plan → Wellness/Meal plan',
+      'Health/Sleep → Wellness/Sleep',
+      'Health/Sleep/Naps → Wellness/Sleep/Naps',
+    ])
+    await question.getByRole('button', { name: 'Rename 3 pages', exact: true }).click()
+
+    await expect(toast(page, '4 pages renamed')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
+    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
+
+    await page.keyboard.press('Control+z')
+    await expect(pageTitle(page)).toHaveText('Health')
+    await expect(link).toHaveAttribute('title', 'Health/Meal plan')
+    await expect(tab(page, 'Health/Sleep')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual([...HEALTH, 'Healthy'])
+
+    await page.keyboard.press('Control+y')
+    await expect(pageTitle(page)).toHaveText('Wellness')
+    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
+
+    await navigateToView(page, 'Pages')
+    await expect(page.locator('[data-page-title="Wellness/Sleep/Naps"]')).toBeVisible()
+  })
+
+  test('leaves the pages under it for "Only this page"', async ({ page }) => {
+    await addPages(page, ...HEALTH)
+    await openPage(page, 'Health')
+
+    await rename(page, 'Wellness')
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Only this page', exact: true })
+      .click()
+
+    await expect(activeAlertDialog(page)).toHaveCount(0)
+    await navigateToView(page, 'Pages')
+    expect(await titles(page, 'Health', 'Wellness')).toEqual([...HEALTH.slice(1), 'Wellness'])
+  })
+
+  test('leaves out a page whose new title is taken, and says so', async ({ page }) => {
+    await addPages(page, ...HEALTH, 'Wellness/Sleep')
+    await openPage(page, 'Health')
+
+    await rename(page, 'Wellness')
+    const question = activeAlertDialog(page)
+    await expect(question.getByRole('listitem').last()).toHaveText(
+      'Health/Sleep keeps its name: Wellness/Sleep exists already',
+    )
+    await question.getByRole('button', { name: 'Rename 2 pages', exact: true }).click()
+
+    await expect(toast(page, '3 pages renamed')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(['Health/Sleep', ...WELLNESS])
+  })
+
+  test('moves the pages under a page that moves under its old title', async ({ page }) => {
+    await addPages(page, 'Health', 'Health/A', 'Health/Old/A')
+    await openPage(page, 'Health')
+
+    await rename(page, 'Health/Old')
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Rename 2 pages', exact: true })
+      .click()
+
+    await expect(toast(page, '3 pages renamed')).toBeVisible()
+    expect(await titles(page, 'Health')).toEqual(['Health/Old', 'Health/Old/A', 'Health/Old/Old/A'])
+  })
+
+  test('says the pages keep their names when an alias holds a new title', async ({ page }) => {
+    await addPages(page, ...HEALTH)
+    const other = await addPage(page, 'Rest')
+    await ipc(page, 'set_page_aliases', { pageId: other, aliases: ['Wellness/Sleep'] })
+    await openPage(page, 'Health')
+
+    await rename(page, 'Wellness')
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Rename 3 pages', exact: true })
+      .click()
+
+    await expect(
+      toast(page, 'The pages under it keep their names: one of the new titles is taken'),
+    ).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual([...HEALTH.slice(1), 'Wellness'])
+  })
+
+  test('asks when the page is left right after typing', async ({ page }) => {
+    await addPages(page, ...HEALTH)
+    await openPage(page, 'Health')
+
+    await pageTitle(page).fill('Wellness')
+    await navigateToView(page, 'Tags')
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Rename 3 pages', exact: true })
+      .click()
+
+    await expect(toast(page, '4 pages renamed')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
+  })
+
+  test('gives the caret back to the notes, with what was typed', async ({ page }) => {
+    const note = await addBlock(page, await addPage(page, 'Health'), 'Walk')
+    await addPage(page, 'Health/Sleep')
+    await openPage(page, 'Health')
+
+    await pageTitle(page).fill('Wellness')
+    const editor = await focusBlockById(page, note.id)
+    await expect(activeAlertDialog(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await expect(activeAlertDialog(page)).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await page.keyboard.type(' daily')
+    await expect(editor).toContainText('daily')
+  })
+
+  test('renames the tags under a tag with their notes pages, from both places', async ({
+    page,
+  }) => {
+    await addBlock(page, null, 'book', 'tag')
+    const novel = await addBlock(page, null, 'Book/novel', 'tag')
+    await ipc(page, 'create_tag_page', { tagId: novel.id })
+    await navigateToView(page, 'Tags')
+    await page
+      .getByRole('listitem')
+      .filter({ has: page.getByTestId('tag-item-book') })
+      .getByRole('button', { name: /^Rename tag/ })
+      .click()
+    const field = page.getByRole('dialog').getByRole('textbox')
+    await field.fill('read')
+    await field.press('Enter')
+    const question = activeAlertDialog(page)
+    await expect(question).toContainText('Rename the tag under it too?')
+    await expect(question.getByRole('listitem')).toHaveText(['Book/novel → read/novel'])
+    await question.getByRole('button', { name: 'Rename 1 tag', exact: true }).click()
+
+    await expect(toast(page, '2 tags renamed')).toBeVisible()
+    await expect(page.getByTestId('tag-item-read/novel')).toBeVisible()
+    await expect.poll(() => tagNames(page, 'ook', 'read')).toEqual(['read', 'read/novel'])
+    expect(await titles(page, 'Tag/')).toEqual(['Tag/read/novel'])
+
+    await page.getByTestId('tag-item-read').click()
+    await expect(pageTitle(page)).toHaveText('read')
+    await rename(page, 'text')
+    await question.getByRole('button', { name: 'Rename 1 tag', exact: true }).click()
+    await expect(toast(page, '2 tags renamed').first()).toBeVisible()
+    await expect.poll(() => tagNames(page, 'read', 'text')).toEqual(['text', 'text/novel'])
+    expect(await titles(page, 'Tag/')).toEqual(['Tag/text/novel'])
+
+    await page.keyboard.press('Control+z')
+    await expect(pageTitle(page)).toHaveText('read')
+    await expect.poll(() => tagNames(page, 'read', 'text')).toEqual(['read', 'read/novel'])
+    expect(await titles(page, 'Tag/')).toEqual(['Tag/read/novel'])
+  })
+})

@@ -17,6 +17,7 @@ import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { HistoryNavButtons } from '@/components/common/HistoryNavButtons'
 import { StorageFailureBanner } from '@/components/common/StorageFailureBanner'
+import { NestedRenameDialog } from '@/components/dialogs/NestedRenameDialog'
 import { NoPeersPairing } from '@/components/dialogs/NoPeersPairing'
 import { RepeatCancelDialog } from '@/components/dialogs/RepeatCancelDialog'
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -1020,6 +1021,8 @@ function App() {
       )}
       {/* Asked by `setTodoState` from any view when a repeating task is cancelled. */}
       <RepeatCancelDialog />
+      {/* Asked by `renameNested` after a rename; the renamed page may be gone by then. */}
+      <NestedRenameDialog />
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}

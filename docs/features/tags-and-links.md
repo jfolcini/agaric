@@ -67,7 +67,9 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
 - **Rename**: *Rename tag* on its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
   Every chip shows the new name at once.
-  The tag and its notes rename together, so one Undo puts both back; tags nested under it keep their names.
+  The tag and its notes rename together, so one Undo puts both back.
+  When tags are nested under it, a question offers to rename them too, with their notes; *Only this tag* leaves them.
+  It works as for [pages](views.md#pages); a nested tag with a space in its name keeps it.
   A name another page or tag already holds is refused.
 - **No spaces in a new name**: creating or renaming a tag to a name with a space is refused with a hint to use `-` (`deep-work`), since `#tag` ends at a space; a picker's *Create* row offers the dashed name instead.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, with a warning.
