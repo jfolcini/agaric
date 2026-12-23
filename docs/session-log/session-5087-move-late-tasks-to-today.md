@@ -1,4 +1,4 @@
-# Session 5084 — Move to today, beside the Overdue heading
+# Session 5087 — Move to today, beside the Overdue heading
 
 #7603, its second part. Ten late tasks took twenty clicks to move to today. The *Overdue* heading in *Tasks*, the Agenda and both forms of the Week view now has a quiet *Move to today* for the tasks listed under it.
 
