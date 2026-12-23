@@ -4852,7 +4852,9 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
         />
       </TestBlockActionsOverride>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Delete block' }))
+    const trash = screen.getByRole('button', { name: 'Delete block' })
+    expect(trash).toHaveClass('focus-ring-visible')
+    fireEvent.click(trash)
 
     expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_SWIPE')
     expect(mockNotify).toHaveBeenCalledOnce()

@@ -10,18 +10,15 @@
  * every mutation, so the SpaceSwitcher re-renders within a tick.
  */
 
-import { Check, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  ACCENT_SWATCHES,
-  type AccentToken,
-} from '@/components/settings/SpacesTab/SpaceAccentPicker'
 import { SpaceRowEditor } from '@/components/settings/SpacesTab/SpaceRowEditor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -38,7 +35,7 @@ import { notify } from '@/lib/notify'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { listBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
-import { cn } from '@/lib/utils'
+import { accentTokenSwatches } from '@/lib/tag-colors'
 import { useSpaceStore } from '@/stores/space'
 
 const LOG_MODULE = 'components/settings/SpacesTab'
@@ -61,7 +58,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
-  const [accent, setAccent] = useState<AccentToken | null>(null)
+  const [accent, setAccent] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -76,7 +73,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
     try {
       unwrap(await commands.createSpace(trimmed, accent ?? null))
       setName('')
-      setAccent(null)
+      setAccent(undefined)
       setOpen(false)
       await onCreated()
     } catch (err) {
@@ -117,42 +114,18 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
             e.preventDefault()
             setOpen(false)
             setName('')
-            setAccent(null)
+            setAccent(undefined)
           }
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">{t('space.accentColorLabel')}:</span>
-        <fieldset className="flex flex-wrap gap-1.5" aria-label={t('space.accentColorLabel')}>
-          {ACCENT_SWATCHES.map((swatch) => (
-            <button
-              key={swatch.token}
-              type="button"
-              aria-label={t('space.accentSwatchLabel', { color: swatch.label })}
-              aria-pressed={accent === swatch.token}
-              onClick={() => setAccent(swatch.token)}
-              className={cn(
-                'inline-flex items-center justify-center rounded-full transition-all',
-                'h-5 w-5 coarse:h-(--touch-target) coarse:w-(--touch-target)',
-                'focus-ring-visible',
-                accent === swatch.token && 'ring-2 ring-ring',
-              )}
-              style={{ backgroundColor: `var(--${swatch.token})` }}
-              data-accent-token={swatch.token}
-            >
-              {/* same icon-overlay rationale as the per-row
-               * picker; keeps the two swatch grids visually consistent
-               * for colour-blind users. */}
-              {accent === swatch.token ? (
-                <Check
-                  className="h-3 w-3 text-white drop-shadow-(--shadow-accent-stroke)"
-                  strokeWidth={3}
-                  aria-hidden="true"
-                />
-              ) : null}
-            </button>
-          ))}
-        </fieldset>
+        <ColorSwatchPicker
+          aria-label={t('space.accentColorLabel')}
+          swatches={accentTokenSwatches(t)}
+          value={accent}
+          onValueChange={setAccent}
+        />
       </div>
       <div className="flex justify-end gap-2">
         <Button
@@ -162,7 +135,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
           onClick={() => {
             setOpen(false)
             setName('')
-            setAccent(null)
+            setAccent(undefined)
           }}
           disabled={submitting}
         >

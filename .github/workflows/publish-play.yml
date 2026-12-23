@@ -47,6 +47,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # No `environment:`: it would change the OIDC token's subject from
+    # `repo:…:ref:refs/heads/main`, the one the identity pool trusts.
     permissions:
       contents: read # gh release download
       attestations: read # gh attestation verify

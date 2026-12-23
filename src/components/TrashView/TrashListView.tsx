@@ -151,6 +151,7 @@ export function TrashListView({
       empty={
         <EmptyState
           icon={Trash2}
+          picture="trash"
           message={t('trash.emptyMessage')}
           description={t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
         />

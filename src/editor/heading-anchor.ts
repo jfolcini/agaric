@@ -6,7 +6,6 @@
 
 import { blockFindText } from '@/lib/in-page-find/block-text'
 import { logger } from '@/lib/logger'
-import { shouldReduceMotion } from '@/lib/preferences'
 import { mountedTreeStores } from '@/stores/block-command-bus'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -44,7 +43,9 @@ export function scrollToAnchor(slug: string, link: Element): boolean {
     logger.warn('heading-anchor', 'no heading has the slug', { slug })
     return false
   }
-  target.scrollIntoView({ block: 'start', behavior: shouldReduceMotion() ? 'auto' : 'smooth' })
+  // A jump, as the outline's: rows on the way of a glide grow as they are drawn, and the
+  // heading ends screens below.
+  target.scrollIntoView({ block: 'start' })
   return true
 }
 

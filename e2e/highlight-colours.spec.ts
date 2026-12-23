@@ -39,7 +39,7 @@ test.describe('highlight colours @editor @markdown', () => {
 
     const bubble = page.getByTestId('selection-bubble-menu')
     await bubble.getByRole('button', { name: 'Highlight colour' }).click()
-    await page.getByRole('button', { name: 'Red highlight' }).click()
+    await page.getByRole('radio', { name: 'Red highlight' }).click()
     await expect(editor.locator('mark[data-highlight-color="red"]')).toHaveText('claim')
 
     await editor.click()

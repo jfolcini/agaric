@@ -265,6 +265,9 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
   Icon and label are 8 px apart by themselves, so a row's icon takes no class. `tone="destructive"` is the row that deletes; `checked` is the choice in force, with a check at its end. A line between groups is `Separator`.
   A row that opens a submenu ends in `MenuRowChevron`.
+- **ColorSwatchPicker** (`src/components/ui/`) — every row of colours: tags, canvas, spaces, highlights. The picked colour has a ring and a check.
+  `onClear` adds the *no colour* swatch, `onCustomColor` the custom colour; the accents come from `accentTokenSwatches` (`src/lib/tag-colors.ts`).
+- **Select**, **Checkbox** (`src/components/ui/`) — never a bare `<select>` or `<input type="checkbox">`. A bare `<button>` that no primitive fits takes `focus-ring-visible`.
 - **Tabs** (`src/components/ui/`) — for a control that swaps one panel for another: `underline` (the default) or `vertical` (the Settings rail).
   It is not for picking a value, and not for independent `aria-pressed` toggles.
 - **ToggleGroup** (`src/components/ui/`) — the segmented control for picking one of a few values (`type="single"`): a `radiogroup` whose arrow keys move the selection.
@@ -340,6 +343,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   AlertDialog auto-closes on action; Sheet needs explicit `onOpenChange(false)`.
 - **Empty / loading / error.**
   One empty pattern, `EmptyState`: icon, title, optional description and action (`compact` inside a panel).
+  `picture` names the screen where a look has a drawing for it (`LOOKS`), which then takes the icon's place.
   It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.

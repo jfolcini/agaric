@@ -250,7 +250,9 @@ describe('cycle and depth guards', () => {
     const stub = await screen.findByTestId('embed-stub')
     expect(stub).toHaveAttribute('data-embed-stub', 'cycle')
     expect(within(stub).getByText('Already shown above')).toBeInTheDocument()
-    expect(within(stub).getByRole('button', { name: 'Open source' })).toBeInTheDocument()
+    expect(within(stub).getByRole('button', { name: 'Open source' })).toHaveClass(
+      'focus-ring-visible',
+    )
     // Exactly two containers were materialised before the loop was caught.
     expect(screen.getAllByTestId('embed-container')).toHaveLength(2)
   })
@@ -410,6 +412,9 @@ describe('host-relative accessibility', () => {
     const { container } = renderHostBlock('{{embed ((B1))}}', 1)
     await screen.findByTestId('embed-container')
     expect(await axe(container)).toHaveNoViolations()
+    for (const name of ['Collapse embed', 'Open source']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('focus-ring-visible')
+    }
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Collapse embed' }))
@@ -474,7 +479,9 @@ describe('degraded targets', () => {
     // silent disappearance would leave an empty, unexplained row.
     const shell = await screen.findByTestId('embed-deleted')
     expect(within(shell).getByText('Source deleted')).toBeInTheDocument()
-    expect(within(shell).getByRole('button', { name: 'Restore from Trash' })).toBeInTheDocument()
+    expect(within(shell).getByRole('button', { name: 'Restore from Trash' })).toHaveClass(
+      'focus-ring-visible',
+    )
     expect(within(shell).getByText('Gone but not forgotten')).toBeInTheDocument()
   })
 

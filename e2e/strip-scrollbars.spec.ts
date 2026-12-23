@@ -1,7 +1,8 @@
 /**
  * The tab bar and the recent pages strip
  * scroll sideways only when they overflow, so while they fit they keep no
- * empty native scrollbar under them. The app turns the native bars back
+ * empty native scrollbar under them, and Agenda's list keeps its own beside
+ * the card, in the page's margin. The app turns the native bars back
  * on (index.css), so the browser's must stay visible here.
  */
 import type { Locator } from '@playwright/test'
@@ -51,4 +52,24 @@ test('the tab bar and the recents strip keep no scrollbar while they fit @pages'
 
   const fits = { barHeight: 0, overflowX: 0 }
   expect({ tabs, recents }).toEqual({ tabs: fits, recents: fits })
+})
+
+test("Agenda's card ends where the View button does, its scrollbar past it @journal", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await waitForBoot(page)
+  await navigateToView(page, 'Agenda')
+  const right = (el: Element) => el.getBoundingClientRect().right
+  const card = page.getByRole('list').filter({ has: page.getByTestId('agenda-results-item') })
+  const view = page.getByRole('button', { name: 'View', exact: true })
+  await expect(card).toBeVisible()
+  expect(await card.evaluate(right)).toBe(await view.evaluate(right))
+
+  // The scroller ends with the card, so a focused row draws its ring inside itself.
+  await view.focus()
+  await page.keyboard.press('Tab')
+  const row = card.getByTestId('agenda-results-item').first()
+  await expect(row).toBeFocused()
+  await expect(row).toHaveCSS('outline-offset', '-3px')
 })

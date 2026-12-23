@@ -1,5 +1,7 @@
 import type React from 'react'
 
+import { useTheme } from '@/hooks/useTheme'
+import { type EmptyScreen, LOOKS } from '@/lib/looks'
 import { cn } from '@/lib/utils'
 
 /**
@@ -13,6 +15,8 @@ type EmptyStateHeadingLevel = 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p'
 
 interface EmptyStateProps {
   icon?: React.ComponentType<Record<string, unknown>> | undefined
+  /** The screen this fills: a look with a drawing for it shows that in place of the icon. */
+  picture?: EmptyScreen | undefined
   message: string
   description?: string | undefined
   action?: React.ReactNode | undefined
@@ -25,8 +29,42 @@ interface EmptyStateProps {
   headingLevel?: EmptyStateHeadingLevel | undefined
 }
 
-export function EmptyState({
+function EmptyStateIcon({
   icon: Icon,
+  compact,
+}: Pick<EmptyStateProps, 'icon' | 'compact'>): React.ReactElement | null {
+  if (!Icon) return null
+  return (
+    <div
+      className={cn(
+        'mx-auto mb-3 flex items-center justify-center rounded-full bg-muted',
+        compact ? 'size-10 [&>svg]:size-5' : 'size-12 [&>svg]:size-6',
+      )}
+    >
+      <Icon />
+    </div>
+  )
+}
+
+function EmptyStatePicture({
+  screen,
+  ...icon
+}: Pick<EmptyStateProps, 'icon' | 'compact'> & { screen: EmptyScreen }): React.ReactElement {
+  const svg = LOOKS[useTheme().look].empty?.[screen]
+  if (svg === undefined) return <EmptyStateIcon {...icon} />
+  return (
+    <div
+      data-empty-picture={screen}
+      className="mx-auto mb-3 w-44"
+      // Our own file, not a user's.
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  )
+}
+
+export function EmptyState({
+  icon,
+  picture,
   message,
   description,
   action,
@@ -39,15 +77,10 @@ export function EmptyState({
       aria-label={message}
       className={cn('text-center text-sm text-muted-foreground', compact ? 'p-6' : 'p-8')}
     >
-      {Icon && (
-        <div
-          className={cn(
-            'mx-auto mb-3 flex items-center justify-center rounded-full bg-muted',
-            compact ? 'size-10 [&>svg]:size-5' : 'size-12 [&>svg]:size-6',
-          )}
-        >
-          <Icon />
-        </div>
+      {picture ? (
+        <EmptyStatePicture screen={picture} icon={icon} compact={compact} />
+      ) : (
+        <EmptyStateIcon icon={icon} compact={compact} />
       )}
       <Heading className="text-sm font-medium">{message}</Heading>
       {description && <p className="mt-1">{description}</p>}

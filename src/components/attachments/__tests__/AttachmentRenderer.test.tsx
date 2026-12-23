@@ -279,6 +279,7 @@ describe('AttachmentRenderer', () => {
       />,
     )
     const img = await screen.findByRole('img')
+    expect(img.closest('button')).toHaveClass('focus-ring-visible')
     fireEvent.click(img)
     expect(onLightboxOpen).toHaveBeenCalledWith(
       {
@@ -569,7 +570,12 @@ describe('AttachmentRenderer', () => {
           attachments={[mdAttachment({ mime_type: 'application/octet-stream' })]}
         />,
       )
-      expect(await screen.findByTestId('markdown-attachment')).toBeInTheDocument()
+      const card = await screen.findByTestId('markdown-attachment')
+      expect(
+        within(card)
+          .getAllByRole('button')
+          .map((button) => button.classList.contains('focus-ring-visible')),
+      ).toEqual([true, true])
       await waitFor(() => expect(mockedReadAttachment).toHaveBeenCalledWith('att-md'))
     })
 
@@ -705,7 +711,7 @@ describe('AttachmentRenderer', () => {
         await screen.findByRole('button', {
           name: t('attachment.openFile', { filename: 'voice-note.webm' }),
         }),
-      ).toBeInTheDocument()
+      ).toHaveClass('focus-ring-visible')
       expect(container.querySelector('audio')).toBeNull()
     })
 
