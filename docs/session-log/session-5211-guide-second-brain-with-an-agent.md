@@ -13,4 +13,6 @@ The guide rests on the faults fixed beside it (session 5210): before them no age
 
 Not walked: pasting the config into a named assistant, and what each one does with an `agaric://` link. The link itself was opened by a second start of the app.
 
-What the guide leaves out because it did not work well: an agent that writes in one space and links to notes in another. The link becomes plain text, and a `[[Name]]` makes an empty page of that name in the agent's space.
+Why the guide sends the Lisbon page to an agent that shares your notes' space: an agent that writes in one space cannot link to notes in another. The link becomes plain text, and a `[[Name]]` makes an empty page of that name in the agent's space.
+
+A second session then followed the guide literally in the app with a vault of its own. Every step worked; it found six places where the wording fell short: what a left-out space can still show, how much *Revert session* takes back, what becomes of links in a *Drafts* space, the old entry left in the assistant, a config that already has `mcpServers`, and the arrow that is *Undo*.
