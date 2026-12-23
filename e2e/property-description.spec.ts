@@ -34,6 +34,7 @@ test.describe('Property descriptions @settings @editor', () => {
     page,
   }) => {
     await openProperties(page)
+    await panel(page).getByRole('button', { name: 'Built-in properties' }).click()
     await expect(panel(page).getByTestId('property-description-due_date')).toHaveText(
       'The day a task must be done by. The Agenda shows it, and its flag turns red once the day has passed.',
     )

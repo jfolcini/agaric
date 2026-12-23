@@ -25,6 +25,7 @@ import {
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
 import { useBlockTags } from '@/hooks/useBlockTags'
+import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { invalidateNameCaches, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
@@ -132,7 +133,7 @@ describe('useBlockTags allTags', () => {
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to load tags',
+        t('tags.loadFailed'),
         expect.objectContaining({ id: 'tags-load-failed' }),
       )
     })
@@ -233,7 +234,7 @@ describe('useBlockTags appliedTagIds', () => {
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to load tags',
+        t('tags.loadFailed'),
         expect.objectContaining({ id: 'tags-load-failed' }),
       )
     })

@@ -117,6 +117,22 @@ export async function openQueryForm(page: Page): Promise<void> {
   await expect(edit).toHaveAttribute('aria-expanded', 'true')
 }
 
+/** Open Advanced query's *Saved views* menu. */
+export async function openSavedViews(page: Page): Promise<Locator> {
+  await page.getByTestId('saved-views-trigger').click()
+  const menu = page.getByRole('dialog', { name: 'Saved views', exact: true })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Save the query on screen as a view named `name`. */
+export async function saveQueryView(page: Page, name: string): Promise<void> {
+  await (await openSavedViews(page)).getByRole('button', { name: 'Save current view…' }).click()
+  const dialog = page.getByTestId('save-view-dialog')
+  await dialog.getByRole('textbox').fill(name)
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+}
+
 /**
  * The toast's close button sits inside the toast, centred on its title's line. Call it
  * under `reducedMotion: 'reduce'`, so the toast is not measured mid-slide.

@@ -31,7 +31,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **SortableBlockWrapper** | DnD wrapper around each block. Owns the offscreen-placeholder optimisation. | `SortableBlockWrapper.tsx` |
 | **SpaceSwitcher** | Sidebar header dropdown for active space. Collapses to **SpaceAccentBadge** in icon-rail mode. | `SpaceSwitcher.tsx` |
 | **SpaceAccentBadge** | Collapsed-state space indicator; click cycles to next space. | `SpaceAccentBadge.tsx` |
-| **SpacesTab** | Settings › Spaces: open-on-launch space; create / rename / recolour / delete spaces. | `settings/SpacesTab.tsx` + `settings/SpacesTab/` |
+| **SpacesTab** | Settings › Spaces: create / rename / recolour / delete spaces. | `settings/SpacesTab.tsx` + `settings/SpacesTab/` |
 | **ConfirmDialog** | Unified confirm wrapper — async-aware, swaps to bottom Sheet on mobile. | `ConfirmDialog.tsx` |
 | **MenuPopoverContent** | Canonical popover content wrapper for menu-style popovers. Use over plain `PopoverContent` for any menu-shaped surface. | `ui/menu-popover-content.tsx` |
 | **Announcer** | Singleton `aria-live="polite"` region. See `docs/UX.md` § Accessibility for the coalescing rule. | `src/lib/announcer.ts` |
@@ -75,7 +75,7 @@ App
 | **Pages** | Virtualised list of all page blocks; multi-select, and a menu on each row. Its header carries the Templates and Query buttons. | Sidebar |
 | **Tags** | Tag CRUD + colour picker. | Sidebar |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
-| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
+| **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, and an **App health** tab with a sentence on whether the background work is done, the integrity check, and folded counters — queue depths, op counts — that poll periodically); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
 | **Trash** | Soft-deleted blocks, but empty ones; batch restore / delete for good; original-location breadcrumb; an *Open* button after a restore; a line saying how long items are kept. Its sidebar item's count badge recounts after each delete, restore or delete for good, wherever it happens. | Sidebar |
 | **History** | Global op log; multi-select revert; diff toggle. | Trash |
 | **Templates** | Template-tagged pages with first-block preview. | Pages header, template picker |

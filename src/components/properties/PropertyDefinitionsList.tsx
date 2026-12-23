@@ -6,7 +6,8 @@
  * confirmation, editing and renaming a select's options, renaming a key,
  * merging it into another, changing its type, and copying a definition to
  * another space. A
- * built-in definition shows a lock and offers no action.
+ * built-in definition shows a lock and offers no action; the built-in ones are
+ * folded under the space's own, except in the results of a search.
  */
 
 import { skipToken, useQuery } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import type React from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
@@ -74,6 +76,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   // Settled failure vs genuinely-empty vocabulary.
   const [loadError, setLoadError] = useState(false)
   const [searchFilter, setSearchFilter] = useState('')
+  const [builtinsOpen, setBuiltinsOpen] = useState<boolean | null>(null)
   // Live blocks holding a value and the values that don't fit, per key; null while loading or
   // after a failure, which show no count. Under the definitions' root, so an Undo pressed after
   // this list was left and reopened reaches it through `invalidatePropertyCaches`.
@@ -227,6 +230,101 @@ export function PropertyDefinitionsList(): React.ReactElement {
   // Unicode-aware fold.
   const filteredDefs = visibleDefs.filter((d) => matchesSearchFolded(d.key, searchFilter))
 
+  const folds = searchFilter === ''
+  const listedDefs = folds ? filteredDefs.filter((d) => !d.builtin) : filteredDefs
+  const foldedDefs = folds ? filteredDefs.filter((d) => d.builtin) : []
+  // Open until the user folds it while a value needs fixing, or its badge is never seen.
+  const builtinsShown = builtinsOpen ?? foldedDefs.some((d) => (usage?.get(d.key)?.unfit ?? 0) > 0)
+
+  const renderDefinition = (def: PropertyDefinition) => {
+    const name = formatPropertyName(def.key)
+    const editable = !def.builtin && spaceId !== null
+    const description = propertyDescription(def, t)
+    const descriptionId = `property-description-${def.key}`
+    return (
+      // A user property's row is one button, its name stretched over the row
+      // (`after:inset-0`), that opens the property's sheet; the unfit-values
+      // badge sits above it. What the property is for is a line of its own under
+      // the name, so Built-in or the chevron stays on the name's line.
+      <ListItem
+        key={def.key}
+        className="relative flex-wrap gap-y-0.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target) sm:flex-1">
+          {editable ? (
+            <PropertyDefinitionSheet
+              definition={def}
+              spaceId={spaceId}
+              definitions={definitions}
+              onChanged={reload}
+              onDelete={() => setDeleteTarget(def.key)}
+              trigger={
+                <button
+                  type="button"
+                  className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
+                  aria-label={t('propertiesView.editLabel', { key: def.key })}
+                  aria-describedby={description !== null ? descriptionId : undefined}
+                >
+                  {name}
+                </button>
+              }
+            />
+          ) : (
+            <span className="font-medium text-sm">{name}</span>
+          )}
+          {def.key === 'todo_state' && (
+            <InfoPopover
+              variant="icon"
+              data-testid="todo-state-cycle-help"
+              ariaLabel={t('propertiesView.taskCycleHelpLabel')}
+              content={t('propertiesView.taskCycleHelpContent')}
+            />
+          )}
+          {/* Type, use count and Built-in are one kind of chip: metadata. */}
+          <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
+          {usage?.has(def.key) && (
+            <Badge tone="metadata" data-testid={`property-usage-${def.key}`}>
+              {t('propertiesView.usageCount', { count: usage.get(def.key)?.count })}
+            </Badge>
+          )}
+          {spaceId !== null && (
+            <UnfitPropertyValues
+              definition={def}
+              spaceId={spaceId}
+              counts={usage?.get(def.key) ?? null}
+              definitions={definitions}
+              onChanged={reload}
+            />
+          )}
+        </div>
+        {def.builtin ? (
+          <Badge
+            tone="metadata"
+            data-testid={`builtin-lock-${def.key}`}
+            className="shrink-0 sm:ml-auto"
+          >
+            <Lock aria-hidden="true" />
+            {t('propertiesView.builtIn')}
+          </Badge>
+        ) : (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground sm:ml-auto"
+          />
+        )}
+        {description !== null && (
+          <p
+            id={descriptionId}
+            data-testid={descriptionId}
+            className="basis-full text-xs whitespace-pre-line text-muted-foreground"
+          >
+            {description}
+          </p>
+        )}
+      </ListItem>
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* The space whose definitions this lists and edits */}
@@ -347,96 +445,25 @@ export function PropertyDefinitionsList(): React.ReactElement {
       >
         {() =>
           filteredDefs.length > 0 ? (
-            <ul className={listCardVariants()}>
-              {filteredDefs.map((def) => {
-                const name = formatPropertyName(def.key)
-                const editable = !def.builtin && spaceId !== null
-                const description = propertyDescription(def, t)
-                const descriptionId = `property-description-${def.key}`
-                return (
-                  // A user property's row is one button, its name stretched over the row
-                  // (`after:inset-0`), that opens the property's sheet; the unfit-values
-                  // badge sits above it. What the property is for is a line of its own under
-                  // the name, so Built-in or the chevron stays on the name's line.
-                  <ListItem
-                    key={def.key}
-                    className="relative flex-wrap gap-y-0.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
+            <div className="space-y-4">
+              {listedDefs.length > 0 && (
+                <ul className={listCardVariants()}>{listedDefs.map(renderDefinition)}</ul>
+              )}
+              {foldedDefs.length > 0 && (
+                <div className="space-y-2">
+                  <CollapsiblePanelHeader
+                    isCollapsed={!builtinsShown}
+                    onToggle={() => setBuiltinsOpen(!builtinsShown)}
+                    testId="properties-builtin-toggle"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target) sm:flex-1">
-                      {editable ? (
-                        <PropertyDefinitionSheet
-                          definition={def}
-                          spaceId={spaceId}
-                          definitions={definitions}
-                          onChanged={reload}
-                          onDelete={() => setDeleteTarget(def.key)}
-                          trigger={
-                            <button
-                              type="button"
-                              className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
-                              aria-label={t('propertiesView.editLabel', { key: def.key })}
-                              aria-describedby={description !== null ? descriptionId : undefined}
-                            >
-                              {name}
-                            </button>
-                          }
-                        />
-                      ) : (
-                        <span className="font-medium text-sm">{name}</span>
-                      )}
-                      {def.key === 'todo_state' && (
-                        <InfoPopover
-                          variant="icon"
-                          data-testid="todo-state-cycle-help"
-                          ariaLabel={t('propertiesView.taskCycleHelpLabel')}
-                          content={t('propertiesView.taskCycleHelpContent')}
-                        />
-                      )}
-                      {/* Type, use count and Built-in are one kind of chip: metadata. */}
-                      <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
-                      {usage?.has(def.key) && (
-                        <Badge tone="metadata" data-testid={`property-usage-${def.key}`}>
-                          {t('propertiesView.usageCount', { count: usage.get(def.key)?.count })}
-                        </Badge>
-                      )}
-                      {spaceId !== null && (
-                        <UnfitPropertyValues
-                          definition={def}
-                          spaceId={spaceId}
-                          counts={usage?.get(def.key) ?? null}
-                          definitions={definitions}
-                          onChanged={reload}
-                        />
-                      )}
-                    </div>
-                    {def.builtin ? (
-                      <Badge
-                        tone="metadata"
-                        data-testid={`builtin-lock-${def.key}`}
-                        className="shrink-0 sm:ml-auto"
-                      >
-                        <Lock aria-hidden="true" />
-                        {t('propertiesView.builtIn')}
-                      </Badge>
-                    ) : (
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground sm:ml-auto"
-                      />
-                    )}
-                    {description !== null && (
-                      <p
-                        id={descriptionId}
-                        data-testid={descriptionId}
-                        className="basis-full text-xs whitespace-pre-line text-muted-foreground"
-                      >
-                        {description}
-                      </p>
-                    )}
-                  </ListItem>
-                )
-              })}
-            </ul>
+                    {t('propertiesView.builtInHeading')}
+                  </CollapsiblePanelHeader>
+                  {builtinsShown && (
+                    <ul className={listCardVariants()}>{foldedDefs.map(renderDefinition)}</ul>
+                  )}
+                </div>
+              )}
+            </div>
           ) : searchFilter ? (
             <EmptyState icon={Search} message={t('propertiesView.noFilterResults')} compact />
           ) : null

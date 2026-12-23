@@ -86,9 +86,8 @@
 //     picks; the create item's id is `suggestion-__create__`.
 //   - A Settings tab (`openSettingsTab`): `#settings-tab-<id>` and its
 //     `[data-testid="settings-panel-<id>"]` (pages/SettingsView.tsx).
-//   - Settings › Data › "Open edit history" (`openEditHistory`):
-//     `#settings-tab-data`, `[data-testid="settings-panel-data"]`, and the
-//     History view's `[role="grid"][aria-label="History entries"]`.
+//   - Trash › "Edit history" (`openEditHistory`), and the History view's
+//     `[role="grid"][aria-label="History entries"]`.
 //   - Settings › Data's markdown import (`importMarkdownPage`):
 //     `[data-testid="import-file-input"]` and `[data-testid="import-result"]`
 //     (ImportSection.tsx), whose summary reads `Imported “<title>”: N blocks`.
@@ -1158,13 +1157,10 @@ export async function openSettingsTab(tab: string): Promise<void> {
   await $(`[data-testid="settings-panel-${tab}"]`).waitForDisplayed({ timeout: NAV_TIMEOUT })
 }
 
-/** Settings › Data › "Open edit history", ready once the entries grid shows. */
+/** Trash › "Edit history", ready once the entries grid shows. */
 export async function openEditHistory(): Promise<void> {
-  await navigateTo('Settings')
-  const dataTab = $('#settings-tab-data')
-  await dataTab.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await dataTab.click()
-  const open = $('[data-testid="settings-panel-data"]').$('button*=Open edit history')
+  await navigateTo('Trash')
+  const open = $('button*=Edit history')
   await open.waitForClickable({ timeout: ACTION_TIMEOUT })
   await open.click()
   await $('[role="grid"][aria-label="History entries"]').waitForDisplayed({ timeout: NAV_TIMEOUT })

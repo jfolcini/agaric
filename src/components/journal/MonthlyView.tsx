@@ -22,7 +22,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { isOverdue, tasksByDay } from '@/components/agenda/task-buckets'
+import { isOverdue, placedOn, tasksByDay } from '@/components/agenda/task-buckets'
 import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
@@ -106,9 +106,8 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
               text: hasFindText(first.content) ? textOf(first.content) : '',
             },
             tasks: tasks.map((task) => ({
-              id: task.id,
+              placed: placedOn(task, dateStr),
               text: untitledOr(textOf(task.content)),
-              state: task.todo_state,
               late: isOverdue(task, todayStr),
             })),
             otherCounts: countsWithout(tasks, dateStr, agendaCountsBySource[dateStr]),

@@ -31,6 +31,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BootFailure } from '@/lib/app-error'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { setLogBackendSink } from '@/lib/logger-transport'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -57,7 +59,7 @@ vi.mock('@/stores/space', () => ({
 }))
 
 beforeEach(() => {
-  useBootStore.setState({ state: 'booting', error: null })
+  useBootStore.setState({ state: 'booting', error: null, advice: null })
   mockRefreshAvailableSpaces.mockClear()
   mockOutcome = { kind: 'ok' }
   mockLogSink.mockReset()
@@ -83,6 +85,39 @@ describe('useBootStore', () => {
 
     expect(useBootStore.getState().state).toBe('error')
     expect(useBootStore.getState().error).toBe('backend unreachable')
+    expect(useBootStore.getState().advice).toBeNull()
+  })
+
+  it.each(['Invalid operation', 'Snapshot error'])(
+    "keeps the words of a phone's start refused with '%s' as the advice",
+    async (kind) => {
+      const refusal = 'Do not uninstall Agaric.'
+      mockOutcome = { kind: 'hard-error', error: new BootFailure(`${kind}: ${refusal}`) }
+
+      await useBootStore.getState().boot()
+
+      expect(useBootStore.getState()).toMatchObject({ error: refusal, advice: refusal })
+    },
+  )
+
+  it("sends a phone's start that failed for a technical reason to the recent apps", async () => {
+    mockOutcome = { kind: 'hard-error', error: new BootFailure('Database error: malformed') }
+
+    await useBootStore.getState().boot()
+
+    expect(useBootStore.getState()).toMatchObject({
+      error: 'malformed',
+      advice: t('boot.failedToStartHintPhone'),
+    })
+  })
+
+  it('keeps the code that names the log line of a failure whose cause only the log holds', async () => {
+    const message = 'an internal error occurred (err: 01ABC)'
+    mockOutcome = { kind: 'hard-error', error: { kind: 'internal', message } }
+
+    await useBootStore.getState().boot()
+
+    expect(useBootStore.getState().error).toContain(message)
   })
 
   it('falls back to the generic boot.spacesLoadFailed copy for an unrecognized error value', async () => {
@@ -94,9 +129,8 @@ describe('useBootStore', () => {
     await useBootStore.getState().boot()
 
     expect(useBootStore.getState().state).toBe('error')
-    expect(useBootStore.getState().error).toBe(
-      'Could not load your spaces. Check your connection and try again.',
-    )
+    expect(useBootStore.getState().error).toBe(t('boot.spacesLoadFailed'))
+    expect(useBootStore.getState().advice).toBe(t('boot.spacesLoadFailed'))
   })
 
   it('retry: a subsequent successful boot() recovers from error to ready', async () => {

@@ -195,11 +195,8 @@ export const history: Record<string, string> = {
   'redo.op.renameAttachment': 'Cambio de nombre del adjunto rehecho',
   'redo.op.addPageAlias': 'Cambio de alias rehecho',
   'redo.op.removePageAlias': 'Cambio de alias rehecho',
-  'history.errorServer':
-    'El backend local ha devuelto un error al obtener el historial. Reintenta o reinicia la aplicación si persiste.',
-  'history.errorUnknown':
-    'Ha ocurrido algo inesperado al cargar el historial. Reintenta y revisa los registros si el problema persiste.',
-  'history.loadFailed': 'No se ha podido cargar el historial',
+  'history.loadFailed':
+    'No se ha podido cargar el historial. Vuelve a intentarlo o reinicia Agaric.',
   'history.revertFailed': 'No se han podido revertir las operaciones',
   'history.restoreUndoFailed': 'No se ha podido deshacer la restauración',
   'history.restoreUndone': 'Restauración deshecha',

@@ -262,7 +262,7 @@ async function settings({ page, layout, shot }: Scene): Promise<void> {
       if (tab === 'help' && layout === 'desktop') {
         // The mock has no updater, which About reports as a failed check.
         await answerUpdateCheck(page, null)
-        await page.getByRole('button', { name: 'Check for updates now' }).click()
+        await page.getByRole('button', { name: /^(Try again|Check for updates now)$/ }).click()
         // Its toast would sit on the next tab's shot too.
         await page.locator('[data-sonner-toast] [data-close-button]').click()
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)

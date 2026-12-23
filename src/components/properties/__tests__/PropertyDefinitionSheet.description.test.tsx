@@ -53,6 +53,7 @@ describe('property descriptions', () => {
       description: 'Where the task happens',
     })
     render(<PropertyDefinitionsList />)
+    await userEvent.setup().click(await screen.findByTestId('properties-builtin-toggle'))
 
     expect(
       await screen.findByText(t('propertiesView.builtinDescription.dueDate')),
@@ -144,6 +145,7 @@ describe('property descriptions', () => {
 
   it('has no a11y violations with the descriptions shown', async () => {
     const { container } = render(<PropertyDefinitionsList />)
+    await userEvent.setup().click(await screen.findByTestId('properties-builtin-toggle'))
     expect(
       await screen.findByText(t('propertiesView.builtinDescription.dueDate')),
     ).toBeInTheDocument()

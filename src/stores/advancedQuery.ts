@@ -214,7 +214,7 @@ interface AdvancedQueryState {
   setGroupBy: (spaceKey: string, groupBy: GroupSpec | null) => void
   /** Replace the aggregate specs for the space. */
   setAggregates: (spaceKey: string, aggregates: AggregateSpec[]) => void
-  /** Set the results layout for the space. */
+  /** Set the results layout for the space. A board with no group key takes the task state's. */
   setView: (spaceKey: string, view: QueryViewMode) => void
   /**
    * Replace a space's builder tree and controls from a saved view,
@@ -503,7 +503,14 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
   setAggregates: (spaceKey, aggregates) =>
     set((state) => ({ controlsBySpace: patchControls(state, spaceKey, { aggregates }) })),
   setView: (spaceKey, view) =>
-    set((state) => ({ controlsBySpace: patchControls(state, spaceKey, { view }) })),
+    set((state) => {
+      const { groupBy } = state.controlsBySpace[spaceKey] ?? EMPTY_CONTROLS
+      const patch: Partial<AdvancedQueryControls> =
+        view === 'board' && groupBy == null
+          ? { view, groupBy: { key: { type: 'State' } } }
+          : { view }
+      return { controlsBySpace: patchControls(state, spaceKey, patch) }
+    }),
   loadView: (spaceKey, spec) =>
     set((state) => {
       // Fresh ids, so the loaded tree's keys collide with no existing node.

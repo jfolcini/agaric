@@ -96,7 +96,7 @@ Browse every tag and the blocks that carry them.
 
 A dedicated builder for queries too complex for the search box.
 
-- **Results first**: once a query has run, or a saved view is loaded, the view opens on its results under a one-line summary of the query (its conditions, full-text term, sort and grouping); *Edit query* unfolds the builder, the controls and the saved views.
+- **Results first**: once a query has run, or a saved view is loaded, the view opens on its results under a one-line summary of the query (its conditions, full-text term, sort and grouping); *Edit query* unfolds the builder and the controls.
   A new, empty query opens with them unfolded.
   On a phone each section's *Add* button sits under its rows, at the start of the column.
 - **Nested boolean tree**: arbitrary AND / OR / NOT groups over filter leaves, composed visually.
@@ -113,8 +113,10 @@ A dedicated builder for queries too complex for the search box.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
   The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
   A card cannot be moved into *Other values*.
+  *Board* with nothing chosen to group by groups by state.
   A saved view remembers the layout.
-- **Saved views** keep a query to load, rename or delete later.
+- **Saved views**, beside *Edit query*, is the menu [Pages](#pages) has: it applies a view, saves the current query as one, and is named after the view on screen.
+  A view's ⋯ renames or deletes it; the *Deleted view* toast offers Undo.
   Each is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search; a deleted one waits in the Trash.
 
 ## Trash
@@ -210,20 +212,21 @@ On desktop the tabs sit in a vertical rail, bucketed into four groups, which sta
 A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
 *Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
-Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
+Settings are rows, with the label and one sentence on what changes for you on the left and the control on the right (stacked on a phone); an ⓘ holds what more there is to know.
+A setting that does nothing on this device is not shown.
 
 - **Workspace**
-  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), week start, journal date format, the space's journal template, *Template pages* (opens Templates), launch at login and *Keep running when I close the window* (desktop).
+  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), *Open on launch* (the space: last used or one space), launch at login and *Keep running when I close the window* (desktop); under *Journal*, week start, journal date format, the space's journal template, *Hide empty days in the stream* and day headers.
     The journal date format changes how journal pages are named everywhere a title is shown.
     The page is still stored and searched as `YYYY-MM-DD`, and a link already in a block's text keeps the title it was written with.
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.
     An icon in the system tray opens the window, *Quick capture* or *Today*, and quits Agaric; the first time the window hides, a notification says so.
     Starting Agaric again also brings the window back, which is the way on a desktop that shows no tray icons, such as GNOME without an extension.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
-  - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks*, external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover.
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), look, note text size, note typeface, zoom (desktop), animations, tooltip delay (desktop) and custom CSS (see [appearance.md](appearance.md)).
+  - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks* (with a keyboard), external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover (desktop).
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
-  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also the OS permission and a test notification.
-  - **Spaces** — the space this device opens in (*Open on launch*: last used or one space), and create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
+  - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also a test notification, and on a phone the system's permission.
+  - **Spaces** — create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
   - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
 - **Integrations**
@@ -236,9 +239,9 @@ Settings are rows, with the label and description on the left and the control on
     Tokens stay on the device that saved them and are never synced.
 - **Data & sync**
   - **Sync & devices** — once a device is paired, a status card (state, last sync, paired devices) that shows status only; then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
-  - **Data** — import, export, the Markdown mirror (desktop), the daily snapshot (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.
+  - **Data** — import, export, the Markdown mirror (desktop), and the daily snapshot (see [import-export.md](import-export.md)).
 - **Help**
-  - **About** — *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Report a bug*, debug mode, show the welcome again, update check.
+  - **About** — the version with a copy button; *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).

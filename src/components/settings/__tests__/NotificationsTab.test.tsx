@@ -36,10 +36,14 @@ vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
 }))
 
-const mockIsAndroid = vi.hoisted(() => vi.fn(() => false))
+const { mockIsAndroid, mockIsMobile } = vi.hoisted(() => ({
+  mockIsAndroid: vi.fn(() => false),
+  mockIsMobile: vi.fn(() => false),
+}))
 vi.mock('@/lib/platform', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isAndroid: mockIsAndroid,
+  isMobilePlatform: mockIsMobile,
 }))
 
 interface Settings {
@@ -83,6 +87,7 @@ let keepRunning: boolean
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockIsMobile.mockReturnValue(false)
   queryClient.clear()
   stored = { enabled: false, time: '09:00' }
   keepRunning = false
@@ -126,7 +131,9 @@ describe('NotificationsTab', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByTestId('notifications-reminder-time')).toBeDisabled()
     expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('09:00')
-    expect(screen.getByTestId('notifications-request-permission-button')).toBeEnabled()
+    // A desktop grants it without asking.
+    expect(screen.queryByTestId('notifications-request-permission-button')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('notifications.permissionDescription'))).not.toBeInTheDocument()
   })
 
   it('names the tab once: no panel title repeats the tab label', async () => {
@@ -143,14 +150,25 @@ describe('NotificationsTab', () => {
   })
 
   it.each([
-    ['desktop', false, /while Agaric is running or minimized/],
-    ['Android', true, /even while Agaric is closed.*up to an hour late/],
-  ])('says on %s when a reminder comes', async (_name, android, text) => {
-    mockIsAndroid.mockReturnValue(android)
-    render(<NotificationsTab />)
-    expect(await screen.findByRole('switch')).toHaveAccessibleDescription(text)
-    mockIsAndroid.mockReturnValue(false)
-  })
+    ['desktop', false, /while Agaric runs on this device/],
+    ['Android', true, /even while Agaric is closed/],
+  ])(
+    'says on %s when a reminder comes, and how late Android may be behind its ⓘ',
+    async (_name, android, text) => {
+      mockIsAndroid.mockReturnValue(android)
+      const user = userEvent.setup()
+      render(<NotificationsTab />)
+      expect(await screen.findByRole('switch')).toHaveAccessibleDescription(text)
+      const more = screen.queryByRole('button', { name: /Remind me about due tasks/ })
+      if (android) {
+        await user.click(more as HTMLElement)
+        expect(await screen.findByText(/up to an hour late/)).toBeVisible()
+      } else {
+        expect(more).toBeNull()
+      }
+      mockIsAndroid.mockReturnValue(false)
+    },
+  )
 
   it('titles the permission section with an h2, since its label controls nothing', async () => {
     await renderLoaded()
@@ -224,6 +242,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: success toasts on grant', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockResolvedValue(true)
     await renderLoaded()
@@ -235,6 +254,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: error toasts on denial', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockResolvedValue(false)
     await renderLoaded()
@@ -245,6 +265,7 @@ describe('NotificationsTab', () => {
   })
 
   it('request permission: error toasts when the call throws', async () => {
+    mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()
     mockEnsure.mockRejectedValue(new Error('boom'))
     await renderLoaded()

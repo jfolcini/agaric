@@ -7,8 +7,8 @@
  * outside Agaric is never overwritten; the backend lists it under `diverged`.
  *
  * Reading changes back is a stored switch, kept while the mirror is off and
- * sent with the folder chosen next. While it is off, the backend lists the
- * files turning it on would read in under `pending`, each with what reading
+ * sent with the folder chosen next. The switches show only while there is a
+ * folder. While reading back is off, the backend lists the files turning it on would read in under `pending`, each with what reading
  * it in does; turning it on with any asks first, listing them by that, and
  * the confirm sends the files the dialog listed, each with what it said
  * reading it in does, so the backend refuses it when another file changed
@@ -311,59 +311,65 @@ export function MirrorSection(): React.ReactElement | null {
 
         {!on && <AdoptFolderRow disabled={pending !== null} />}
 
-        <ToggleRow
-          id={readBackId}
-          label={t('data.mirrorReadBackLabel')}
-          description={t('data.mirrorReadBackDesc')}
-          checked={status.read_back}
-          disabled={pending !== null}
-          onCheckedChange={onReadBackChange}
-        />
+        {on && (
+          <>
+            <ToggleRow
+              id={readBackId}
+              label={t('data.mirrorReadBackLabel')}
+              description={t('data.mirrorReadBackDesc')}
+              info={t('data.mirrorReadBackInfo')}
+              checked={status.read_back}
+              disabled={pending !== null}
+              onCheckedChange={onReadBackChange}
+            />
 
-        <ToggleRow
-          ref={askMassChangeSwitch}
-          id={askMassChangeId}
-          label={t('data.mirrorAskMassChangeLabel')}
-          description={t('data.mirrorAskMassChangeDesc')}
-          checked={status.ask_mass_change}
-          disabled={pending !== null}
-          onCheckedChange={(checked) => {
-            void setAskMassChange(checked)
-          }}
-        />
+            <ToggleRow
+              ref={askMassChangeSwitch}
+              id={askMassChangeId}
+              label={t('data.mirrorAskMassChangeLabel')}
+              description={t('data.mirrorAskMassChangeDesc')}
+              info={t('data.mirrorAskMassChangeInfo')}
+              checked={status.ask_mass_change}
+              disabled={pending !== null}
+              onCheckedChange={(checked) => {
+                void setAskMassChange(checked)
+              }}
+            />
 
-        <ToggleRow
-          id={copyFilesId}
-          label={t('data.mirrorCopyFilesLabel')}
-          description={t('data.mirrorCopyFilesDesc')}
-          checked={status.copy_files}
-          disabled={pending !== null}
-          onCheckedChange={(checked) => {
-            void setCopyFiles(checked)
-          }}
-        />
+            <ToggleRow
+              id={copyFilesId}
+              label={t('data.mirrorCopyFilesLabel')}
+              description={t('data.mirrorCopyFilesDesc')}
+              checked={status.copy_files}
+              disabled={pending !== null}
+              onCheckedChange={(checked) => {
+                void setCopyFiles(checked)
+              }}
+            />
 
-        {spaces.length > 1 && (
-          <div className="space-y-2">
-            <p id={spacesHeadingId} className="text-sm font-medium">
-              {t('data.mirrorSpacesHeading')}
-            </p>
-            <ul aria-labelledby={spacesHeadingId} className="space-y-2">
-              {spaces.map((space) => (
-                <li key={space.id}>
-                  <ToggleRow
-                    id={`mirror-space-${space.id}`}
-                    label={space.name}
-                    checked={!status.unmirrored_spaces.includes(space.id)}
-                    disabled={pending !== null}
-                    onCheckedChange={(mirrored) => {
-                      void setSpaceMirrored(space.id, mirrored)
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+            {spaces.length > 1 && (
+              <div className="space-y-2">
+                <p id={spacesHeadingId} className="text-sm font-medium">
+                  {t('data.mirrorSpacesHeading')}
+                </p>
+                <ul aria-labelledby={spacesHeadingId} className="space-y-2">
+                  {spaces.map((space) => (
+                    <li key={space.id}>
+                      <ToggleRow
+                        id={`mirror-space-${space.id}`}
+                        label={space.name}
+                        checked={!status.unmirrored_spaces.includes(space.id)}
+                        disabled={pending !== null}
+                        onCheckedChange={(mirrored) => {
+                          void setSpaceMirrored(space.id, mirrored)
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
 
         <ConfirmDialog

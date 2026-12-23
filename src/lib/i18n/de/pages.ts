@@ -388,8 +388,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.untitled': 'Ohne Titel',
   'pageBrowser.loadMore': 'Mehr laden',
   'pageBrowser.deleteSuccess': 'Seite gelöscht',
-  'pageBrowser.loadFailed': 'Seiten konnten nicht geladen werden',
-  'pageBrowser.createFailed': 'Seite konnte nicht erstellt werden: {{error}}',
+  'pageBrowser.loadFailed': 'Deine Seiten konnten nicht geladen werden',
+  'pageBrowser.createFailed': 'Die Seite konnte nicht erstellt werden: {{error}}',
+  'pageBrowser.createBusy':
+    'Die Seite konnte nicht erstellt werden. Agaric ist gerade beschäftigt; versuche es gleich noch einmal.',
   'pageBrowser.duplicateName': 'Es gibt bereits eine Seite mit diesem Namen.',
   'pageBrowser.deleteFailed': 'Seite konnte nicht gelöscht werden: {{error}}',
   'pageBrowser.spaceNotReady': 'Bereiche werden geladen… versuche es gleich noch einmal',
@@ -431,6 +433,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.saveCurrentView': 'Aktuelle Ansicht speichern…',
   'pageBrowser.savedViews.apply': 'Ansicht {{name}} anwenden',
   'pageBrowser.savedViews.delete': 'Ansicht {{name}} löschen',
+  'pageBrowser.savedViews.actions': 'Aktionen für {{name}}',
+  'pageBrowser.savedViews.back': 'Zurück zu den gespeicherten Ansichten',
   'pageBrowser.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
   'pageBrowser.savedViews.restored': 'Ansicht "{{name}}" wiederhergestellt',
   'pageBrowser.savedViews.nameTaken':
@@ -441,7 +445,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.restoreFailed': 'Die Ansicht konnte nicht wiederhergestellt werden',
   'pageBrowser.savedViews.dialogTitle': 'Aktuelle Ansicht speichern',
   'pageBrowser.savedViews.dialogDescription':
-    'Speichert die aktuelle Sortierung und die Filter, damit du sie später erneut anwenden kannst.',
+    'Speichert die aktuelle Ansicht, damit du später zu ihr zurückkehren kannst.',
   'pageBrowser.savedViews.namePlaceholder': 'Name der Ansicht…',
   'pageBrowser.savedViews.nameLabel': 'Name',
   'pageBrowser.savedViews.nameEmpty': 'Gib einen Namen für diese Ansicht ein',

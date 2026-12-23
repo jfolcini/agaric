@@ -1,13 +1,18 @@
+import { devices } from '@playwright/test'
+
 import {
   expect,
   getInvokeCalls,
   installIpcRecorder,
   ipc,
+  navigateMobile,
   navigateToView,
   openSettingsTab,
   test,
   waitForBoot,
 } from './helpers'
+
+const pixel = devices['Pixel 7']
 
 test.describe('Settings panel @settings @pages', () => {
   test.beforeEach(async ({ page }) => {
@@ -112,9 +117,10 @@ test.describe('Settings panel @settings @pages', () => {
     const enabledSwitch = page.locator('[data-testid="notifications-enabled-switch"]')
     const sendTestButton = page.locator('[data-testid="notifications-send-test-button"]')
     await expect(enabledSwitch).toBeVisible()
+    // A desktop grants it without asking.
     await expect(
       page.locator('[data-testid="notifications-request-permission-button"]'),
-    ).toBeVisible()
+    ).toHaveCount(0)
 
     // The reminder time is disabled until the switch is on; the test
     // button checks the OS path, so it works with reminders off.
@@ -145,7 +151,9 @@ test.describe('Settings panel @settings @pages', () => {
 
     const reportBugButton = page.getByRole('button', { name: 'Report a bug' })
     await expect(reportBugButton).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Check for updates now' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /^(Try again|Check for updates now)$/ }),
+    ).toBeVisible()
 
     // Representative interaction: click through to the real dialog (rather
     // than dispatching the underlying window event directly, which is all
@@ -255,9 +263,8 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.locator('[data-testid="settings-panel-notifications"]')).toBeVisible()
   })
 
-  // The Edit history tab became a row in Data; its old links land
-  // there instead of on a blank panel.
-  test('an old ?settings=history link lands on Data, whose row opens History', async ({ page }) => {
+  // The Edit history tab is gone; its old links land on Data instead of a blank panel.
+  test('an old ?settings=history link lands on Data', async ({ page }) => {
     await page.goto('/?settings=history')
 
     await expect(page.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute(
@@ -265,8 +272,6 @@ test.describe('Settings panel @settings @pages', () => {
       'true',
     )
     expect(page.url()).toContain('settings=data')
-    await page.getByRole('button', { name: 'Open edit history', exact: true }).click()
-    await expect(page.getByTestId('header-label')).toHaveText('History')
   })
 
   test('Navigate away and back restores the last selected tab', async ({ page }) => {
@@ -339,13 +344,24 @@ test.describe('Settings › Tasks & reminders with notifications allowed @settin
     await openSettingsTab(page, 'Tasks & reminders')
     await expect(line).toBeVisible()
   })
+})
+
+// Only a phone asks: a desktop grants it.
+test.describe('Settings › Tasks & reminders on a phone @settings @journal @mobile', () => {
+  test.use({
+    permissions: ['notifications'],
+    viewport: pixel.viewport,
+    userAgent: pixel.userAgent,
+    hasTouch: true,
+    isMobile: true,
+  })
 
   test('Request permission and Send test notification report back, and the test reaches the notifier', async ({
     page,
   }) => {
     await waitForBoot(page)
     await installIpcRecorder(page)
-    await navigateToView(page, 'Settings')
+    await navigateMobile(page, 'Settings')
     await openSettingsTab(page, 'Tasks & reminders')
     const panel = page.getByTestId('settings-panel-notifications')
 

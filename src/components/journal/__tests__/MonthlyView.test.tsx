@@ -491,13 +491,22 @@ describe('MonthlyView', () => {
       expect(detailOf('2025-01-11').firstBlock).toEqual({ id: 'EMPTY', text: '' })
       expect(detailOf('2025-01-08').firstBlock).toEqual({ id: 'QUERY', text: '' })
       expect(detailOf('2025-01-12')).toEqual({ tasks: [], otherCounts: {} })
-      const call = { id: 'TASK', text: 'Call Ana', state: 'DOING', late: true }
-      await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call]))
-      expect(detailOf('2025-01-14').tasks).toEqual([call])
+      // On each day it is there by that day's date, the one that dragging it moves.
+      const call = (field: string) => ({
+        placed: { task: expect.objectContaining({ id: 'TASK' }), fields: [field] },
+        text: 'Call Ana',
+        late: true,
+      })
+      await waitFor(() => expect(detailOf('2025-01-13').tasks).toEqual([call('scheduled_date')]))
+      expect(detailOf('2025-01-14').tasks).toEqual([call('due_date')])
       // Nothing is left of counts that are not in yet.
       expect(detailOf('2025-01-14').otherCounts).toEqual({})
       expect(detailOf('2025-01-15').tasks).toEqual([
-        { id: 'BLANK', text: 'Untitled', state: 'TODO', late: false },
+        {
+          placed: { task: expect.objectContaining({ id: 'BLANK' }), fields: ['due_date'] },
+          text: 'Untitled',
+          late: false,
+        },
       ])
 
       const firstBlockReads = reads().filter(([command]) => command === 'first_child_for_blocks')
