@@ -79,6 +79,8 @@ export const pages: Record<string, string> = {
   'nestedRename.more_one': 'e mais {{count}}',
   'nestedRename.more_other': 'e mais {{count}}',
   'nestedRename.keeps': '{{from}} mantém o nome: {{to}} já existe',
+  'nestedRename.keepsSpaced':
+    '{{from}} mantém o nome: o nome novo de uma etiqueta não pode conter espaços',
   'nestedRename.pagesDone_one': '{{count}} página renomeada',
   'nestedRename.pagesDone_other': '{{count}} páginas renomeadas',
   'nestedRename.tagsDone_one': '{{count}} etiqueta renomeada',
@@ -87,6 +89,8 @@ export const pages: Record<string, string> = {
     'As páginas por baixo mantêm os nomes: um dos títulos novos já está em uso',
   'nestedRename.tagsTaken':
     'As etiquetas por baixo mantêm os nomes: um dos nomes novos já está em uso',
+  'nestedRename.tagsSpaced':
+    'As etiquetas por baixo mantêm os nomes: o nome novo de uma etiqueta não pode conter espaços',
   'nestedRename.pagesFailed': 'Não foi possível renomear as páginas por baixo',
   'nestedRename.tagsFailed': 'Não foi possível renomear as etiquetas por baixo',
   'pageHeader.aliases': 'Também conhecida como:',

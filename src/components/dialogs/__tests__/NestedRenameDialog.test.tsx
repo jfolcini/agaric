@@ -19,6 +19,7 @@ async function ask(
   renames: string[],
   taken: string[] = [],
   kind: 'pages' | 'tags' = 'pages',
+  spaced: string[] = [],
 ): Promise<{ answer: Promise<boolean>; dialog: HTMLElement }> {
   render(
     <>
@@ -29,7 +30,11 @@ async function ask(
   screen.getByLabelText('Notes').focus()
   let answer: Promise<boolean> = Promise.resolve(false)
   act(() => {
-    answer = askNestedRename(kind, { renames: renames.map(renamed), taken: taken.map(renamed) })
+    answer = askNestedRename(kind, {
+      renames: renames.map(renamed),
+      taken: taken.map(renamed),
+      spaced: spaced.map(renamed),
+    })
   })
   return { answer, dialog: await screen.findByTestId('nested-rename-dialog') }
 }
@@ -99,8 +104,11 @@ describe.each([
   })
 
   it('asks about tags in their words', async () => {
-    const { answer, dialog } = await ask(['a', 'b', 'c'], [], 'tags')
+    const { answer, dialog } = await ask(['a', 'b', 'c'], [], 'tags', ['my site'])
     expect(dialog).toHaveAccessibleName('Rename the 3 tags under it too?')
+    expect(lines(dialog).at(-1)).toBe(
+      "Health/my site keeps its name: a new tag name can't contain spaces",
+    )
     expect(screen.getByRole('button', { name: 'Rename 3 tags' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Only this tag' }))
     expect(await answer).toBe(false)
@@ -145,7 +153,7 @@ describe.each([
     const { answer } = await ask(['Meal plan'])
     let second: Promise<boolean> = Promise.resolve(false)
     act(() => {
-      second = askNestedRename('pages', { renames: ['a', 'b'].map(renamed), taken: [] })
+      second = askNestedRename('pages', { renames: ['a', 'b'].map(renamed), taken: [], spaced: [] })
     })
     expect(await answer).toBe(false)
     await userEvent.click(await screen.findByRole('button', { name: 'Rename 2 pages' }))

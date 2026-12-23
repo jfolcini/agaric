@@ -11,5 +11,5 @@ export async function answerNestedRename(rename: boolean): Promise<NestedRenameP
   })
   await act(async () => question.answer(rename))
   unmount()
-  return { renames: question.renames, taken: question.taken }
+  return { renames: question.renames, taken: question.taken, spaced: question.spaced }
 }

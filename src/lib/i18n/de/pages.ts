@@ -79,6 +79,8 @@ export const pages: Record<string, string> = {
   'nestedRename.more_one': 'und {{count}} weitere',
   'nestedRename.more_other': 'und {{count}} weitere',
   'nestedRename.keeps': '{{from}} behält den Namen: {{to}} gibt es bereits',
+  'nestedRename.keepsSpaced':
+    '{{from}} behält den Namen: Ein neuer Tag-Name darf keine Leerzeichen enthalten',
   'nestedRename.pagesDone_one': '{{count}} Seite umbenannt',
   'nestedRename.pagesDone_other': '{{count}} Seiten umbenannt',
   'nestedRename.tagsDone_one': '{{count}} Tag umbenannt',
@@ -87,6 +89,8 @@ export const pages: Record<string, string> = {
     'Die Seiten darunter behalten ihre Namen: Einer der neuen Titel ist schon vergeben',
   'nestedRename.tagsTaken':
     'Die Tags darunter behalten ihre Namen: Einer der neuen Namen ist schon vergeben',
+  'nestedRename.tagsSpaced':
+    'Die Tags darunter behalten ihre Namen: Ein neuer Tag-Name darf keine Leerzeichen enthalten',
   'nestedRename.pagesFailed': 'Die Seiten darunter konnten nicht umbenannt werden',
   'nestedRename.tagsFailed': 'Die Tags darunter konnten nicht umbenannt werden',
   'pageHeader.aliases': 'Auch bekannt als:',

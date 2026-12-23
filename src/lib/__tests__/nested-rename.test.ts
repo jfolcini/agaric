@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { planNestedRenames } from '@/lib/nested-rename'
-import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 
-function plan(names: string[], from: string, to: string, fold?: (name: string) => string) {
+function plan(names: string[], from: string, to: string, kind: 'pages' | 'tags' = 'pages') {
   const listed = names.map((name) => ({ id: name, name }))
-  const { renames, taken } = planNestedRenames(listed, from, to, fold)
+  const { renames, taken, spaced } = planNestedRenames(kind, listed, from, to)
   const shown = (list: typeof renames) => list.map((r) => `${r.from} → ${r.to}`)
-  return { renames: shown(renames), taken: shown(taken) }
+  return {
+    renames: shown(renames),
+    taken: shown(taken),
+    ...(spaced.length > 0 && { spaced: shown(spaced) }),
+  }
 }
 
 describe('planNestedRenames', () => {
@@ -27,7 +30,7 @@ describe('planNestedRenames', () => {
   it('takes another spelling of capitals for tags, and not for pages', () => {
     const names = ['health/Meal', 'Health/Sleep']
     expect(plan(names, 'Health', 'Wellness').renames).toEqual(['Health/Sleep → Wellness/Sleep'])
-    expect(plan(names, 'Health', 'Wellness', foldAsciiUppercase).renames).toEqual([
+    expect(plan(names, 'Health', 'Wellness', 'tags').renames).toEqual([
       'health/Meal → Wellness/Meal',
       'Health/Sleep → Wellness/Sleep',
     ])
@@ -66,8 +69,26 @@ describe('planNestedRenames', () => {
     })
   })
 
+  it('leaves out a tag that has the new capitals already, and no other takes its name', () => {
+    expect(plan(['Book/novel', 'book/old', 'book/Novel'], 'book', 'Book', 'tags')).toEqual({
+      renames: ['book/old → Book/old'],
+      taken: ['book/Novel → Book/Novel'],
+    })
+  })
+
+  it('leaves out a tag whose name holds a space, and a page does not mind one', () => {
+    const names = ['Work/my site', 'Work/web', 'Jobs/Web']
+    expect(plan(names, 'Work', 'Jobs', 'tags')).toEqual({
+      renames: [],
+      taken: ['Work/web → Jobs/web'],
+      spaced: ['Work/my site → Jobs/my site'],
+    })
+    expect(plan(names, 'Work', 'Jobs').renames).toEqual(['Work/my site → Jobs/my site'])
+  })
+
   it('gives a title two pages would get to the first', () => {
     const { renames, taken } = planNestedRenames(
+      'pages',
       [
         { id: '1', name: 'Health/Sleep' },
         { id: '2', name: 'Health/sleep' },

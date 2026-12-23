@@ -137,7 +137,7 @@ export const pages: Record<string, string> = {
 
   // Translators: The question after a page or tag is renamed while others stand under the old name
   // ("Health/Meal plan" under "Health"; "it" is the renamed one), its two buttons, and what is said
-  // after it. `line` shows an old and a new name; `keeps` one that is left out; `more` closes a list
+  // after it. `line` shows an old and a new name; `keeps` and `keepsSpaced` one that is left out; `more` closes a list
   // that was cut short.
   'nestedRename.pagesTitle_one': 'Rename the page under it too?',
   'nestedRename.pagesTitle_other': 'Rename the {{count}} pages under it too?',
@@ -153,12 +153,15 @@ export const pages: Record<string, string> = {
   'nestedRename.more_one': 'and {{count}} more',
   'nestedRename.more_other': 'and {{count}} more',
   'nestedRename.keeps': '{{from}} keeps its name: {{to}} exists already',
+  'nestedRename.keepsSpaced': "{{from}} keeps its name: a new tag name can't contain spaces",
   'nestedRename.pagesDone_one': '{{count}} page renamed',
   'nestedRename.pagesDone_other': '{{count}} pages renamed',
   'nestedRename.tagsDone_one': '{{count}} tag renamed',
   'nestedRename.tagsDone_other': '{{count}} tags renamed',
   'nestedRename.pagesTaken': 'The pages under it keep their names: one of the new titles is taken',
   'nestedRename.tagsTaken': 'The tags under it keep their names: one of the new names is taken',
+  'nestedRename.tagsSpaced':
+    "The tags under it keep their names: a new tag name can't contain spaces",
   'nestedRename.pagesFailed': 'The pages under it could not be renamed',
   'nestedRename.tagsFailed': 'The tags under it could not be renamed',
 

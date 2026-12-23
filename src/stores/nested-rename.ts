@@ -11,7 +11,6 @@ import { notify } from '@/lib/notify'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
-import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { renamePage, renameTagPagePartner } from '@/stores/page-rename'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
@@ -38,14 +37,14 @@ async function planFor(
   if (kind === 'tags') {
     const tags = unwrap(await commands.listAllTagsInSpace(scope))
     const names = tags.map((tag) => ({ id: tag.tag_id, name: tag.name }))
-    return planNestedRenames(names, from, to, foldAsciiUppercase)
+    return planNestedRenames(kind, names, from, to)
   }
   const pages = unwrap(await commands.listAllPagesInSpace(scope, null))
   // A tag's page is renamed with its tag, never by its own title out of `Tag/`.
   const names = pages
     .map((page) => ({ id: page.id, name: page.content ?? '' }))
     .filter(({ name }) => tagOfPageTitle(name) === null)
-  return planNestedRenames(names, from, to)
+  return planNestedRenames(kind, names, from, to)
 }
 
 async function write(
@@ -104,6 +103,7 @@ export async function renameNested(done: RenameDone): Promise<void> {
     const plan = await planFor(kind, names.from, names.to, requireActiveScope(spaceId))
     if (plan.renames.length === 0) {
       if (plan.taken.length > 0) notify.info(t(`nestedRename.${kind}Taken`))
+      else if (plan.spaced.length > 0) notify.info(t('nestedRename.tagsSpaced'))
       return
     }
     if (await askNestedRename(kind, plan)) await write(kind, plan, names)

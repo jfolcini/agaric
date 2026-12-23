@@ -35,7 +35,7 @@ export function NestedRenameDialog(): React.ReactElement {
   // The sheet slides out with its question still on it.
   const [asked, setAsked] = useState(question)
   if (question !== null && question !== asked) setAsked(question)
-  const { kind = 'pages', renames = [], taken = [] } = question ?? asked ?? {}
+  const { kind = 'pages', renames = [], taken = [], spaced = [] } = question ?? asked ?? {}
   return (
     <ConfirmDialog
       open={question !== null}
@@ -57,12 +57,18 @@ export function NestedRenameDialog(): React.ReactElement {
           text: t('nestedRename.line', { from, to }),
         }))}
       />
-      {taken.length > 0 && (
+      {taken.length + spaced.length > 0 && (
         <NameLines
-          lines={taken.map(({ id, from, to }) => ({
-            id,
-            text: t('nestedRename.keeps', { from, to }),
-          }))}
+          lines={[
+            ...taken.map(({ id, from, to }) => ({
+              id,
+              text: t('nestedRename.keeps', { from, to }),
+            })),
+            ...spaced.map(({ id, from }) => ({
+              id,
+              text: t('nestedRename.keepsSpaced', { from }),
+            })),
+          ]}
         />
       )}
     </ConfirmDialog>

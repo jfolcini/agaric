@@ -235,6 +235,14 @@ describe('renameNested', () => {
       stop()
     })
 
+    it('says so instead of asking when a space in the names keeps them all', async () => {
+      backend({ list_all_tags_in_space: () => [tag('T1', 'work/my site')] })
+      await renameNested({ blockType: 'tag', from: 'work', to: 'jobs', spaceId: SPACE })
+      expect(notify.info).toHaveBeenCalledWith(
+        "The tags under it keep their names: a new tag name can't contain spaces",
+      )
+    })
+
     it("leaves a tag's page out of the pages under a page", async () => {
       const batches = backend({
         list_all_pages_in_space: () => [page('P1', 'Tag/book'), page('P2', 'Tag/book/novel')],

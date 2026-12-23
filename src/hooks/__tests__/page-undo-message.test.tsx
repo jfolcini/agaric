@@ -335,6 +335,14 @@ describe('the message of a page undo or redo (#7599)', () => {
     },
   )
 
+  it('stays for a redo when a second press finds none left', async () => {
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await undo()
+    await act(() => Promise.all([performPageRedo(PAGE), performPageRedo(PAGE)]))
+    await drawn()
+    await expectMessage('Redid delete: “Second idea”')
+  })
+
   it('says nothing is left only until there is something to undo', async () => {
     await undo()
     await expectMessage('Nothing left to undo from this visit.')

@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { nameKey } from '@/lib/name-tokens'
+import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 
 export interface NestedRename {
   id: string
@@ -20,27 +21,33 @@ export interface NestedRenamePlan {
   renames: NestedRename[]
   /** Those that keep their name, since another page or tag holds the new one. */
   taken: NestedRename[]
+  /** Tags that keep their name, since it holds a space, which a new tag name cannot. */
+  spaced: NestedRename[]
 }
 
 /**
  * The names under `from` at every depth, and what each becomes once `from` is
- * `to`. `names` are all of the space's; `fold` is what the view nests them by.
+ * `to`. `names` are all of the space's. Tags nest in any capitals, pages do not.
  */
 export function planNestedRenames(
+  kind: 'pages' | 'tags',
   names: readonly { id: string; name: string }[],
   from: string,
   to: string,
-  fold: (name: string) => string = (name) => name,
 ): NestedRenamePlan {
   // The renamed one itself, which the list can still hold under its old name.
   const own = new Set([nameKey(from), nameKey(to)])
   const others = names.filter(({ name }) => !own.has(nameKey(name)))
+  const fold = (name: string) => (kind === 'tags' ? foldAsciiUppercase(name) : name)
   const prefix = fold(`${from}/`)
   const under = others
     .filter(({ name }) => fold(name).startsWith(prefix))
     .map(({ id, name }) => ({ id, from: name, to: `${to}${name.slice(from.length)}` }))
+    // New capitals can be the ones a nested tag has already.
+    .filter((rename) => rename.to !== rename.from)
+  const spaced = kind === 'tags' ? under.filter((rename) => /\s/.test(rename.to)) : []
   // One left out keeps its name, which another may have been about to take.
-  let renames = under
+  let renames = under.filter((rename) => !spaced.includes(rename))
   for (let before = -1; before !== renames.length;) {
     before = renames.length
     const moving = new Set(renames.map(({ id }) => id))
@@ -52,7 +59,8 @@ export function planNestedRenames(
       return true
     })
   }
-  return { renames, taken: under.filter((rename) => !renames.includes(rename)) }
+  const taken = under.filter((rename) => !renames.includes(rename) && !spaced.includes(rename))
+  return { renames, taken, spaced }
 }
 
 export interface NestedRenameQuestion extends NestedRenamePlan {
