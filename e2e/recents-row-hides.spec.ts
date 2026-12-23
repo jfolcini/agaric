@@ -142,10 +142,9 @@ async function settled(page: Page): Promise<void> {
   await row(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 }
 
-const VIEWS: { name: string; tag: string; open: (page: Page) => Promise<Locator> }[] = [
+const VIEWS: { name: string; open: (page: Page) => Promise<Locator> }[] = [
   {
     name: 'a page',
-    tag: '@pages',
     open: async (page) => {
       await openLongPage(page)
       return page.getByText('line 5', { exact: true })
@@ -153,7 +152,6 @@ const VIEWS: { name: string; tag: string; open: (page: Page) => Promise<Locator>
   },
   {
     name: 'the journal',
-    tag: '@journal',
     open: async (page) => {
       await waitForBoot(page)
       await addLines(page, SEED_IDS.PAGE_DAILY)
@@ -164,7 +162,6 @@ const VIEWS: { name: string; tag: string; open: (page: Page) => Promise<Locator>
   },
   {
     name: 'Pages',
-    tag: '@pages',
     open: async (page) => {
       await openLongPages(page)
       return page.getByRole('grid').first()
@@ -176,8 +173,8 @@ for (const [width, height] of [
   [1024, 768],
   [1440, 900],
 ] as const) {
-  for (const { name, tag, open } of VIEWS) {
-    test(`at ${width} × ${height} the row leaves and returns over ${name}, and the text stands still ${tag}`, async ({
+  for (const { name, open } of VIEWS) {
+    test(`at ${width} × ${height} the row leaves and returns over ${name}, and the text stands still @pages @journal`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })
@@ -380,10 +377,10 @@ test('the template picker covers the window: a click beside it closes it and not
   await expect(page.getByText('line 5', { exact: true })).toBeVisible()
 })
 
-test.describe('a touch tablet', () => {
+test.describe('a touch tablet @editor @sidepane', () => {
   test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true })
 
-  test('the pinned toolbar is whole beside the side pane @editor @sidepane', async ({ page }) => {
+  test('the pinned toolbar is whole beside the side pane', async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Quick Notes')
     await openPage(page, 'Getting Started')
