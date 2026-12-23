@@ -66,7 +66,6 @@ beforeEach(() => {
     get_property_def: () => null,
     list_projected_agenda: () => emptyPage,
     list_spaces: () => [],
-    list_unfinished_tasks: () => emptyPage,
     query_by_property: () => emptyPage,
     self_update_disabled: () => false,
     get_keep_running: () => false,

@@ -275,7 +275,7 @@ function PageTableBubble({ editor }: { editor: Editor }): React.ReactElement {
         </PopoverAnchor>
         <PopoverContent
           align="start"
-          className="w-auto max-w-[calc(100vw-2rem)] p-1"
+          className="w-auto p-1"
           data-editor-portal
           // The ops act on the caret's cell: focus stays in the text.
           onOpenAutoFocus={(e) => e.preventDefault()}
@@ -363,7 +363,7 @@ function PageCodeBubble({ editor }: { editor: Editor }): React.ReactElement {
             </Button>
             <PopoverContent
               align="end"
-              className="w-56 max-w-[calc(100vw-2rem)] p-1"
+              className="w-56 p-1"
               aria-label={t('toolbar.codeBlockLanguage')}
               data-editor-portal
               onCloseAutoFocus={(e) => e.preventDefault()}

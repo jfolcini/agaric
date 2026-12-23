@@ -23,7 +23,6 @@ import {
   AlertDialogOverlay,
   AlertDialogPortal,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 
 // ---------------------------------------------------------------------------
@@ -33,7 +32,6 @@ import {
 describe('AlertDialog displayName', () => {
   it.each([
     ['AlertDialog', AlertDialog],
-    ['AlertDialogTrigger', AlertDialogTrigger],
     ['AlertDialogPortal', AlertDialogPortal],
     ['AlertDialogOverlay', AlertDialogOverlay],
     ['AlertDialogContent', AlertDialogContent],

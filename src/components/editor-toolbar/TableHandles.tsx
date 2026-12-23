@@ -251,7 +251,7 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
         </PopoverAnchor>
         <PopoverContent
           align="start"
-          className="w-auto max-w-[calc(100vw-2rem)] p-1"
+          className="w-auto p-1"
           data-editor-portal
           // The operations act on the caret's cell: focus stays in the text.
           onOpenAutoFocus={(e) => e.preventDefault()}

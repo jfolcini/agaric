@@ -63,10 +63,7 @@ export function RefEditor({ prop, state, ariaLabel, hasCreateNewPage }: RefEdito
             )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        className="w-56 space-y-1 max-w-[calc(100vw-2rem)]"
-        aria-label={t('block.refPickerLabel')}
-      >
+      <PopoverContent className="w-56 space-y-1" aria-label={t('block.refPickerLabel')}>
         <Input
           size="sm"
           placeholder={t('block.searchPages')}
