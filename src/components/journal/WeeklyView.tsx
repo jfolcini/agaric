@@ -9,6 +9,7 @@ import type React from 'react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { type PlacedTask, weekTasks } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DaySection } from '@/components/journal/DaySection'
@@ -22,6 +23,7 @@ import { RescheduleDragSourceProvider } from '@/hooks/useRescheduleDragSource'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
+import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 interface WeeklyViewProps {
@@ -37,11 +39,13 @@ interface WeeklyViewProps {
 function FoldedTasks({
   heading,
   className,
+  action,
   tasks,
   ...list
 }: {
   heading: string
   className?: string
+  action?: React.ReactNode
 } & Pick<
   React.ComponentProps<typeof DayTaskList>,
   'tasks' | 'titles' | 'onNavigateToPage'
@@ -50,13 +54,16 @@ function FoldedTasks({
   if (tasks.length === 0) return null
   return (
     <section aria-label={heading}>
-      <CollapsiblePanelHeader
-        isCollapsed={!open}
-        onToggle={() => setOpen((prev) => !prev)}
-        {...(className !== undefined && { className })}
-      >
-        <SectionCount label={heading} count={tasks.length} />
-      </CollapsiblePanelHeader>
+      <div className="flex items-center gap-2">
+        <CollapsiblePanelHeader
+          isCollapsed={!open}
+          onToggle={() => setOpen((prev) => !prev)}
+          className={cn('flex-1', className)}
+        >
+          <SectionCount label={heading} count={tasks.length} />
+        </CollapsiblePanelHeader>
+        {action}
+      </div>
       {open && <DayTaskList tasks={tasks} label={heading} {...list} />}
     </section>
   )
@@ -105,6 +112,7 @@ function WeekList({
   // A task written in one of the week's notes is there already.
   const notes = new Set(entries.map((e) => e.pageId))
   const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
+  const overdueElsewhere = overdue.filter(elsewhere)
 
   return (
     // Opts every day's `BlockTree` rows (via `SortableBlock`) into being native
@@ -150,7 +158,10 @@ function WeekList({
         <FoldedTasks
           heading={t('duePanel.tabOverdue')}
           className="text-alert-error-foreground"
-          tasks={overdue.filter(elsewhere)}
+          action={
+            <MoveToToday className="-me-3" tasks={overdueElsewhere.map(({ task }) => task)} />
+          }
+          tasks={overdueElsewhere}
           titles={titles}
           onNavigateToPage={onNavigateToPage}
         />

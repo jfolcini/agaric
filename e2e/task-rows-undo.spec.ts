@@ -360,3 +360,53 @@ test('a query row in Page view ticks a task of the same page, and Undo takes it 
   await expect(block.getByTestId('task-checkbox-todo')).toBeVisible()
   expect(await stateOf(page, id)).toBe('TODO')
 })
+
+test('Move to today takes the late tasks under Overdue, not the repeating one, and Undo puts them back @journal', async ({
+  page,
+}) => {
+  const ids = await seedSearchBlocks(page, [
+    { content: `${TASK} due`, todo: 'TODO', due: -3, scheduled: 4 },
+    { content: `${TASK} planned`, todo: 'TODO', scheduled: -2 },
+    { content: `${TASK} weekly`, todo: 'TODO', due: -4, props: { repeat: '+1w' } },
+  ])
+  const datesOf = () =>
+    Promise.all(
+      ids.map(async (blockId) => {
+        const row = await ipc<BlockRow>(page, 'get_block', { blockId })
+        return [row.due_date, row.scheduled_date]
+      }),
+    )
+  const before = await datesOf()
+  const today = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+  await openToday(page)
+  await expect(dueRows(page)).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Move to today' }).click()
+  const said = page.locator('[data-sonner-toast]').filter({ hasText: 'moved to today' })
+  await expect(said).toContainText('1 repeating task not moved')
+  expect(await datesOf()).toEqual([[today, before[0]?.[1]], [null, today], before[2]])
+  // Overdue keeps the repeating task alone, under its heading.
+  await page.getByRole('tab', { name: /^Overdue/ }).click()
+  await expect(dueRows(page)).toHaveText([/weekly/])
+
+  await settleBackend(page)
+  await navigateToView(page, 'Agenda')
+  const rows = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
+  const lateRows = rows.filter({ hasText: /ago|Yesterday/ })
+  await expect(rows).toHaveCount(3)
+  await expect(lateRows).toHaveCount(1)
+  await said.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(lateRows).toHaveCount(3)
+  expect(await datesOf()).toEqual(before)
+})
+
+test('Move to today by keyboard leaves the focus in the list @journal', async ({ page }) => {
+  await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: -3 }])
+  await openToday(page)
+  await dueRows(page).waitFor()
+  const button = page.getByRole('button', { name: 'Move to today' })
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(button).toBeHidden()
+  await expect(page.locator('[data-testid="due-panel-item"]:focus')).toHaveCount(1)
+})

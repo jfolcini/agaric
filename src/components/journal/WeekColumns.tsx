@@ -10,6 +10,7 @@ import { Plus } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MoveToToday } from '@/components/agenda/MoveToToday'
 import type { PlacedTask } from '@/components/agenda/task-buckets'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
@@ -137,11 +138,13 @@ function DayColumn({
 function SideList({
   heading,
   className,
+  action,
   tasks,
   ...lists
 }: TaskListsProps & {
   heading: string
   className?: string
+  action?: React.ReactNode
   tasks: PlacedTask[]
 }): React.ReactElement | null {
   if (tasks.length === 0) return null
@@ -151,6 +154,7 @@ function SideList({
         level={2}
         size="sub"
         count={tasks.length}
+        action={action}
         className={cn('mb-1 text-muted-foreground', className)}
       >
         {heading}
@@ -212,6 +216,7 @@ export function WeekColumns({
           <SideList
             heading={t('duePanel.tabOverdue')}
             className="text-alert-error-foreground"
+            action={<MoveToToday className="-me-3" tasks={overdue.map(({ task }) => task)} />}
             tasks={overdue}
             {...lists}
           />

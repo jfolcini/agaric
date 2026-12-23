@@ -5,21 +5,22 @@
  * reverses it, and the toast's Undo reverses it from the view.
  */
 
-import { rescheduleTask, type TaskDates } from '@/hooks/useBlockReschedule'
+import { RESCHEDULE_FIELDS, rescheduleTask, type TaskDates } from '@/hooks/useBlockReschedule'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef } from '@/lib/bindings'
-import { dayInSentence } from '@/lib/date-utils'
+import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t, type UiCopy } from '@/lib/i18n'
+import { inChunks, MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
-import { latestUndoEntry, type UndoStackEntry, useUndoStore } from '@/stores/undo'
+import { latestUndoEntry, MAX_REVERT_OPS, type UndoStackEntry, useUndoStore } from '@/stores/undo'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
 export interface BlockValueTarget {
@@ -48,6 +49,31 @@ async function writeValue(blockId: string, target: BlockValueTarget): Promise<Op
   ).op_refs
 }
 
+/**
+ * Reverse a write's own ops, and re-read its pages. Those ops are above each
+ * page's undo stack, which does not hold them, so the stacks start over.
+ */
+async function takeBack(pageIds: readonly string[], refs: OpRef[]): Promise<void> {
+  try {
+    for (const newestFirst of inChunks(refs.toReversed(), MAX_REVERT_OPS)) {
+      unwrap(await commands.undoOps(newestFirst))
+    }
+    notify(t('undo.undoneMessage'), { duration: 1500 })
+  } catch (err) {
+    logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
+    notify.error(t('undo.undoFailedMessage'))
+    return
+  }
+  startPagesOver(pageIds)
+  refetchQueries()
+}
+
+function startPagesOver(pageIds: readonly string[]): void {
+  if (pageIds.length === 0) return
+  for (const pageId of pageIds) useUndoStore.getState().reanchorAfterRemoteOps(pageId)
+  reloadChangedPageStores([...pageIds], { reanchorUndo: false })
+}
+
 async function undoWrite(
   pageId: string | null,
   refs: OpRef[],
@@ -55,23 +81,11 @@ async function undoWrite(
 ): Promise<void> {
   if (pageId !== null && entry !== undefined && latestUndoEntry(pageId) === entry) {
     await performPageUndo(pageId)
+    refetchQueries()
   } else {
-    // A later change sits above the write on its page's stack. Reversing the
-    // write's own ops appends ops that stack does not hold, so it starts over.
-    try {
-      unwrap(await commands.undoOps(refs.toReversed()))
-      notify(t('undo.undoneMessage'), { duration: 1500 })
-    } catch (err) {
-      logger.warn('block-value-write', 'undoing a value write failed', { pageId }, err)
-      notify.error(t('undo.undoFailedMessage'))
-      return
-    }
-    if (pageId !== null) {
-      useUndoStore.getState().reanchorAfterRemoteOps(pageId)
-      reloadChangedPageStores([pageId], { reanchorUndo: false })
-    }
+    // A later change sits above the write on its page's stack.
+    await takeBack(pageId === null ? [] : [pageId], refs)
   }
-  refetchQueries()
 }
 
 /**
@@ -214,5 +228,44 @@ export function setRowTaskDates(
   return undoableWrite(task, () => rescheduleTask(task, dates), {
     done: () => taskDatesMessage(task, dates),
     failed: t('journal.rescheduleFailed'),
+  })
+}
+
+/**
+ * Give each of `tasks` today's date in place of one that has passed, due or
+ * scheduled. A repeating task stays: a batch does not run its rule. The toast
+ * says how many moved and how many stayed, and its Undo takes all of them back.
+ */
+export async function moveToToday(tasks: readonly BlockRow[]): Promise<void> {
+  const today = dayFromToday(0)
+  const refs: OpRef[] = []
+  let moving: BlockRow[]
+  try {
+    const props = await readProperties(tasks.map((task) => task.id))
+    moving = tasks.filter((task) => !props[task.id]?.some((prop) => prop.key === 'repeat'))
+    for (const field of RESCHEDULE_FIELDS) {
+      const late = moving.filter((task) => task[field] != null && task[field] < today)
+      for (const chunk of inChunks(late, MAX_BATCH_BLOCK_IDS)) {
+        const ids = chunk.map((task) => task.id)
+        refs.push(...unwrap(await commands.setPropertyBatch(ids, field, today)).op_refs)
+      }
+    }
+  } catch (err) {
+    logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
+    notify.error(t('taskRow.moveToTodayFailed'))
+    return
+  }
+  const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
+  startPagesOver(pageIds)
+  refetchQueries()
+  const kept = tasks.length - moving.length
+  const message = [
+    moving.length > 0 && t('taskRow.movedToToday', { count: moving.length }),
+    kept > 0 && t('taskRow.repeatingNotMoved', { count: kept }),
+  ]
+  notify(message.filter(Boolean).join(', '), {
+    ...(refs.length > 0 && {
+      action: { label: t('action.undo'), onClick: () => void takeBack(pageIds, refs) },
+    }),
   })
 }

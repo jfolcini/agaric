@@ -119,6 +119,13 @@ export const block: Record<string, string> = {
   'taskRow.menuDueToday': 'Due today',
   'taskRow.menuPickDate': 'Pick a date…',
   'taskRow.menuCancel': 'Cancel task',
+  // The button at the end of an Overdue heading, and its toast.
+  'taskRow.moveToToday': 'Move to today',
+  'taskRow.movedToToday_one': '{{count}} task moved to today',
+  'taskRow.movedToToday_other': '{{count}} tasks moved to today',
+  'taskRow.repeatingNotMoved_one': '{{count}} repeating task not moved',
+  'taskRow.repeatingNotMoved_other': '{{count}} repeating tasks not moved',
+  'taskRow.moveToTodayFailed': 'Failed to move the tasks to today',
   'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',

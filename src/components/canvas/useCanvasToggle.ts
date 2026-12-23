@@ -9,7 +9,6 @@
 import { useCallback } from 'react'
 
 import { sceneFrom } from '@/components/canvas/engine/scene'
-import { readProperties } from '@/components/canvas/useCanvasData'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { setStoredFlag } from '@/hooks/usePageTemplateMeta'
@@ -20,7 +19,7 @@ import { CANVAS_MARKER_KEY, CANVAS_RECT_KEY, formatRect, isCanvasPage } from '@/
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
-import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
