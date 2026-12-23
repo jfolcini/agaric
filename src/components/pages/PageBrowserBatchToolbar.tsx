@@ -338,7 +338,7 @@ export function PageBrowserBatchToolbar({
     if (selectedIds.length === 0 || selectedTagId === '' || busy) return
     setBusy(true)
     try {
-      const count = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId))
+      const count = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId)).tagged
       closePickers()
       onClearSelection()
       onMutated()

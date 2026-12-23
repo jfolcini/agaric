@@ -1,7 +1,7 @@
 /**
  * BlockDatePicker — the date editor (`DateEditor`) in a dialog, for a block's
  * due or scheduled date, a repeat's end or a link to a day. *Clear* shows only
- * while the block has the date.
+ * while the block has the date, and always for a selection of blocks.
  *
  * No trigger opens the dialog, so `useReturnFocus` gives the focus back. On a
  * phone it is a bottom sheet (`useDialogOrSheet`), in thumb reach.
@@ -29,6 +29,7 @@ export function BlockDatePicker({
   onSelect,
   onClose,
   onClear,
+  clearable = false,
 }: {
   /** Which date the picker edits; a due or scheduled date names the title. */
   mode?: DatePickerMode
@@ -36,8 +37,10 @@ export function BlockDatePicker({
   value?: string | null
   onSelect: (day: Date | undefined) => void
   onClose: () => void
-  /** Removes `value`; offered only while there is one. */
+  /** Removes `value`; offered only while there is one, or `clearable`. */
   onClear?: () => void
+  /** Offer *Clear* without a `value`: several blocks have no one date. */
+  clearable?: boolean
 }): React.ReactElement {
   const { t } = useTranslation()
   const title = t(TITLE_KEYS[mode ?? 'date'] ?? 'journal.datePickerLabel')
@@ -49,7 +52,7 @@ export function BlockDatePicker({
     <DateEditor
       value={value}
       onPick={(date) => onSelect(parseISODate(date) ?? undefined)}
-      onClear={value === null ? undefined : onClear}
+      onClear={value === null && !clearable ? undefined : onClear}
     />
   )
 

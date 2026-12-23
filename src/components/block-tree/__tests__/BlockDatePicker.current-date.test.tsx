@@ -92,6 +92,12 @@ describe('BlockDatePicker on an existing date', () => {
     expect(selectedDays()).toEqual([])
   })
 
+  it('offers no clear where nothing takes it', () => {
+    render(<BlockDatePicker mode="due" value="2027-02-12" onSelect={onSelect} onClose={onClose} />)
+
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
+  })
+
   it('has no a11y violations with a date selected', async () => {
     render(
       <BlockDatePicker
@@ -104,5 +110,14 @@ describe('BlockDatePicker on an existing date', () => {
     )
 
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  // Several selected blocks have no one date to open on.
+  it('offers to clear without a date when it is asked to', async () => {
+    const user = userEvent.setup()
+    render(<BlockDatePicker clearable onSelect={onSelect} onClose={onClose} onClear={onClear} />)
+
+    await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+    expect(onClear).toHaveBeenCalledTimes(1)
   })
 })

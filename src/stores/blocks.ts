@@ -89,6 +89,17 @@ export function selectCursorBlockId(
   return state.selectionFocusId ?? state.selectedBlockIds.at(-1) ?? null
 }
 
+/**
+ * Whether blocks are being picked, so that on touch a tap ticks a row. The one
+ * block that `Escape` in its editor leaves selected is not a pick: the next tap edits.
+ */
+export function selectIsPicking(
+  state: Pick<BlockStore, 'selectedBlockIds' | 'selectionFocusId'>,
+): boolean {
+  const count = state.selectedBlockIds.length
+  return count > 1 || (count === 1 && state.selectionFocusId !== null)
+}
+
 export const useBlockStore = create<BlockStore>((set) => ({
   focusedBlockId: null,
   selectedBlockIds: [],

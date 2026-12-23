@@ -233,7 +233,7 @@ describe('PageBrowser multi-select', () => {
       list_all_tags_in_space: () => [
         { tag_id: 'TAG_A', name: 'alpha', usage_count: 1, updated_at: '2025-01-01T00:00:00Z' },
       ],
-      add_tags_by_ids: () => 1,
+      add_tags_by_ids: () => ({ tagged: 1, op_refs: [] }),
     })
 
     await user.click(screen.getByTestId('page-batch-add-tag-btn'))

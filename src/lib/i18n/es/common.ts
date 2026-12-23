@@ -183,6 +183,8 @@ export const common: Record<string, string> = {
   'contextMenu.doneToCancelled': 'DONE → CANCELLED',
   'contextMenu.cancelledToClear': 'CANCELLED → Sin estado',
   'contextMenu.setTodo': 'Marcar como TODO',
+  'contextMenu.dueDate': 'Fecha de vencimiento…',
+  'contextMenu.select': 'Seleccionar',
   'contextMenu.priority1To2': 'Prioridad 1 → 2',
   'contextMenu.priority2To3': 'Prioridad 2 → 3',
   'contextMenu.priority3ToClear': 'Prioridad 3 → Sin prioridad',

@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profiler } from 'react'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -173,7 +174,7 @@ vi.mock('@/components/attachments/AttachmentList', () => ({
   ),
 }))
 
-// Mock BlockContextMenu to avoid importing all its lucide-react icons
+// Mock BlockContextMenu to avoid importing all its lucide-react icons; portalled, as the real one is
 vi.mock('@/components/editor/BlockContextMenu', () => ({
   BlockContextMenu: ({
     onClose,
@@ -184,15 +185,17 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
     blockId: string
     actions: BlockActions
     position: { x: number; y: number }
-  }) => (
-    <div data-testid="block-context-menu" role="menu" aria-label="Block actions">
-      <button type="button" role="menuitem" onClick={onClose} data-testid="close-context-menu">
-        Close
-      </button>
-      <span data-testid="context-menu-block-id">{blockId}</span>
-      {actions.onInsertEmoji && <span>Insert emoji</span>}
-    </div>
-  ),
+  }) =>
+    createPortal(
+      <div data-testid="block-context-menu" role="menu" aria-label="Block actions">
+        <button type="button" role="menuitem" onClick={onClose} data-testid="close-context-menu">
+          Close
+        </button>
+        <span data-testid="context-menu-block-id">{blockId}</span>
+        {actions.onInsertEmoji && <span>Insert emoji</span>}
+      </div>,
+      document.body,
+    ),
 }))
 
 // Mock tauri setProperty, getPropertyDef, listBlocks
@@ -328,6 +331,7 @@ import { RestingDayContext } from '@/components/editor/resting-day'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { getTodayString } from '@/lib/date-utils'
+import { t } from '@/lib/i18n'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -4636,6 +4640,49 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     expect(row).not.toHaveAttribute('tabindex')
   })
 
+  // While something is selected a tap ticks the row, whatever it lands on.
+  it('a tap anywhere on the row toggles it while blocks are being picked, and only then', () => {
+    const onSelect = vi.fn()
+    const onTextClick = vi.fn()
+    render(
+      <TestBlockActionsOverride actions={{ onSelect, onDelete: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_TOUCH"
+          content="touch row"
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>,
+    )
+    const text = screen.getByTestId('editable-block-BLOCK_TOUCH')
+    text.addEventListener('click', onTextClick)
+
+    fireEvent.click(text)
+    // Selected as `Escape` leaves it: the tap still edits.
+    act(() => useBlockStore.getState().setSelected(['OTHER']))
+    fireEvent.click(text)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onTextClick).toHaveBeenCalledTimes(2)
+
+    act(() => {
+      useBlockStore.getState().clearSelected()
+      useBlockStore.getState().toggleSelected('OTHER')
+    })
+    try {
+      const reachedText = fireEvent.click(text)
+      expect(reachedText).toBe(false)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('BLOCK_TOUCH', 'toggle')
+      expect(onTextClick).toHaveBeenCalledTimes(2)
+
+      // The block menu is a React child of the row, outside it on the page.
+      fireEvent.contextMenu(text)
+      fireEvent.click(screen.getByTestId('close-context-menu'))
+      expect(onSelect).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => useBlockStore.getState().clearSelected())
+    }
+  })
+
   it('a touch inside the mounted editor does not reach the activator (native selection owns it)', () => {
     const onTouchStart = vi.fn()
     mockUseSortable.mockReturnValue({ ...makeSortable(), listeners: { onTouchStart } })
@@ -4852,6 +4899,40 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
     expect(overlay.className).toContain('text-destructive')
     // No "Release to delete" hint until the threshold is crossed.
     expect(screen.queryByTestId('swipe-release-hint')).not.toBeInTheDocument()
+  })
+
+  it('the revealed trash button deletes while another block is selected, and ticks nothing', () => {
+    mockUseBlockSwipeActions.mockImplementation(() => ({
+      translateX: -80,
+      isRevealed: true,
+      thresholdCrossed: false,
+      gestureIntent: 'delete' as const,
+      handlers: { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() },
+      reset: vi.fn(),
+    }))
+    const [onDelete, onSelect] = [vi.fn(), vi.fn()]
+    act(() => useBlockStore.getState().toggleSelected('OTHER'))
+    try {
+      render(
+        <TestBlockActionsOverride actions={{ onDelete, onSelect }}>
+          <SortableBlock
+            blockId="BLOCK_SWIPE"
+            content="swipe test"
+            isFocused={false}
+            rovingEditor={makeRovingEditor()}
+          />
+        </TestBlockActionsOverride>,
+      )
+      fireEvent.click(
+        within(screen.getByTestId('swipe-delete-action')).getByRole('button', {
+          name: t('block.delete'),
+        }),
+      )
+      expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_SWIPE')
+      expect(onSelect).not.toHaveBeenCalled()
+    } finally {
+      act(() => useBlockStore.getState().clearSelected())
+    }
   })
 
   it("the revealed trash button deletes with the swipe's Undo toast", () => {
