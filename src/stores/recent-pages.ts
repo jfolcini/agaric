@@ -493,13 +493,16 @@ export const useRecentPagesStore = create<RecentPagesState>()(
           })
         }
         if (state == null || state.rawKeysMerged) return
-        const { bySpace, changed } = migrateRawRecentPagesKeys(state.recentPagesBySpace)
-        const effectiveBySpace = changed ? bySpace : state.recentPagesBySpace
-        const activeKey = activeSpaceKey()
-        useRecentPagesStore.setState({
-          recentPagesBySpace: effectiveBySpace,
-          recentPages: effectiveBySpace[activeKey] ?? state.recentPages,
-          rawKeysMerged: true,
+        // Deferred as above: the merge clears the raw keys, so a write that
+        // threw would lose their recents.
+        queueMicrotask(() => {
+          const { recentPages, recentPagesBySpace } = useRecentPagesStore.getState()
+          const { bySpace } = migrateRawRecentPagesKeys(recentPagesBySpace)
+          useRecentPagesStore.setState({
+            recentPagesBySpace: bySpace,
+            recentPages: bySpace[activeSpaceKey()] ?? recentPages,
+            rawKeysMerged: true,
+          })
         })
       },
     },

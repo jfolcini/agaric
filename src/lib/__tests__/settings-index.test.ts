@@ -16,11 +16,13 @@ describe('searchSettings', () => {
     ['fr', 'sombre', 'police', 'sauvegarde'],
     ['pt', 'escuro', 'fonte', 'backup'],
   ] as const)(
-    'everyday words find only their setting in %s',
+    'everyday words find only their settings in %s',
     async (locale, dark, font, backup) => {
       await setLocale(locale)
       expect(found(dark)).toEqual(['settings.themeLabel'])
-      expect(found(font)).toEqual(['settings.fontSizeLabel'])
+      expect(new Set(found(font))).toEqual(
+        new Set(['settings.fontSizeLabel', 'settings.noteFontLabel']),
+      )
       expect(found(backup)).toEqual(['data.snapshotLabel'])
     },
   )
@@ -31,6 +33,7 @@ describe('searchSettings', () => {
     ['de', 'Dunkelmodus', 'settings.themeLabel'],
     ['de', 'dunkles Design', 'settings.themeLabel'],
     ['de', 'Schriftart', 'settings.fontSizeLabel'],
+    ['en', 'serif', 'settings.noteFontLabel'],
     ['de', 'Update', 'help.updateTitle'],
     ['de', 'Wochenbeginn', 'settings.weekStartLabel'],
   ] as const)('in %s, "%s" finds %s', async (locale, query, labelKey) => {

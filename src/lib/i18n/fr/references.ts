@@ -371,6 +371,8 @@ export const references: Record<string, string> = {
   'search.searching': 'Recherche…',
   'tags.addFailed': 'Impossible d’ajouter l’étiquette',
   'tags.deleteFailed': 'Impossible de supprimer l’étiquette',
+  'tags.purgeFailed':
+    'L’étiquette est dans la corbeille : impossible de la supprimer définitivement',
   'tags.createFailed': 'Impossible de créer l’étiquette',
   'references.panelLabel': 'Références',
   'unlinkedRefs.panelLabel': 'Mentions entrantes',

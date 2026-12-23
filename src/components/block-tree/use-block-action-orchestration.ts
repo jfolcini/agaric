@@ -677,6 +677,37 @@ export function useBlockActionOrchestration({
     [pageStore],
   )
 
+  // The same once the user moved on: no editor shows the block, so save `text`.
+  // Null is text the user had not changed. `baseText`, what the block held when
+  // the editor took it, keeps an edit a peer made since. A block the user came
+  // back to is left alone: this would undo what they typed there since.
+  const saveUnmounted = useCallback(
+    (blockId: string, text: string | null, baseText: string) => {
+      if (text === null || useBlockStore.getState().focusedBlockId === blockId) return
+      void pageStore.getState().edit(blockId, text, { baseText })
+    },
+    [pageStore],
+  )
+
+  // The block focused once `blockId`'s split settles: the last one it made. Null
+  // when it made none, and the source gets its editor back so the user isn't
+  // stranded (a failed `splitBlock` rolled back and toasted), or when the user
+  // moved on while it ran.
+  const focusSplitEnd = useCallback(
+    async (blockId: string, content: string, split: Promise<string | null>) => {
+      const lastSplitId = await split
+      if (useBlockStore.getState().focusedBlockId !== blockId) return null
+      if (lastSplitId) {
+        setFocused(lastSplitId)
+        announce(t('announce.blockCreated'))
+      } else {
+        rovingEditorRef.current.mount(blockId, content)
+      }
+      return lastSplitId
+    },
+    [setFocused, t],
+  )
+
   const handleIndentById = useCallback(
     (id: string) => {
       const content = id === focusedBlockIdRef.current ? captureEditor() : null
@@ -902,8 +933,9 @@ export function useBlockActionOrchestration({
 
     mergeInProgress.current = true
     try {
-      const currentContent =
-        rovingEditorRef.current.unmount() ?? collapsedVisible[idx]?.content ?? ''
+      const baseText = rovingEditorRef.current.storedMarkdown
+      const typed = rovingEditorRef.current.unmount()
+      const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
 
       // Neutralize a leading block marker so the joined-in text doesn't re-parse
       // as a list item / heading / blockquote on the previous block.
@@ -933,7 +965,10 @@ export function useBlockActionOrchestration({
       // The store put both blocks back and toasted: the user gets the block
       // they merged away back with its text and what they typed at the join,
       // unless they have moved on.
-      if (useBlockStore.getState().focusedBlockId !== prevBlock.id) return
+      if (useBlockStore.getState().focusedBlockId !== prevBlock.id) {
+        saveUnmounted(focusedBlockId, typed, baseText)
+        return
+      }
       const edited = rovingEditorRef.current.unmount()
       const restored =
         edited === null ? currentContent : unjoin(prevContent, currentContent, edited)
@@ -956,6 +991,7 @@ export function useBlockActionOrchestration({
     focusedListStyle,
     clearFocusedListStyle,
     remountUnsaved,
+    saveUnmounted,
   ])
 
   const handleMergeById = useCallback(
@@ -974,6 +1010,7 @@ export function useBlockActionOrchestration({
 
       mergeInProgress.current = true
       try {
+        const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
           focusedBlockIdRef.current === blockId ? rovingEditorRef.current.unmount() : null
         const currentContent = editorContent ?? collapsedVisible[idx]?.content ?? ''
@@ -982,9 +1019,14 @@ export function useBlockActionOrchestration({
         // text stays inline.
         const mergedContent = joinMergedContent(prevContent, currentContent)
 
+        const focusedBefore = useBlockStore.getState().focusedBlockId
         const merged = await mergeInto(blockId, prevBlock.id, mergedContent, {
           baseText: prevContent,
         })
+        if (useBlockStore.getState().focusedBlockId !== focusedBefore) {
+          if (!merged) saveUnmounted(blockId, editorContent, baseText)
+          return
+        }
         if (!merged) {
           if (editorContent !== null) remountUnsaved(blockId, currentContent)
           return
@@ -996,7 +1038,7 @@ export function useBlockActionOrchestration({
         mergeInProgress.current = false
       }
     },
-    [collapsedVisible, mergeInto, setFocused, remountUnsaved],
+    [collapsedVisible, mergeInto, setFocused, remountUnsaved, saveUnmounted],
   )
 
   const handleEnterSave = useCallback(async () => {
@@ -1079,7 +1121,7 @@ export function useBlockActionOrchestration({
       if (split && split.after !== '') {
         // What the block held when the editor took it, for the backend's rebase.
         const baseText = rovingEditorRef.current.storedMarkdown
-        rovingEditorRef.current.unmount()
+        const unsaved = rovingEditorRef.current.unmount()
         // Enter at the START of a line leaves the source block empty
         // (`before` is ''), and that blank line is the point of the keystroke.
         // Exempt it from the focus-leave empty-block cleanup before focus
@@ -1103,6 +1145,9 @@ export function useBlockActionOrchestration({
         if (!splitOk) {
           // The store toasted and put the block back whole.
           if (leavesSourceEmpty) preserveEmptyBlockIds?.current.delete(focusedBlockId)
+          if (useBlockStore.getState().focusedBlockId !== createdId) {
+            saveUnmounted(focusedBlockId, unsaved, baseText)
+          }
           restoreSource((typed) =>
             typed === split.after ? savedContent : joinMergedContent(split.before, typed),
           )
@@ -1133,17 +1178,7 @@ export function useBlockActionOrchestration({
       // and falls through to the create-empty-block path.
       const pendingSplit = consumePendingSplit(focusedBlockId)
       if (pendingSplit) {
-        const lastSplitId = await pendingSplit
-        focusedOnSettle = lastSplitId
-        if (lastSplitId) {
-          setFocused(lastSplitId)
-          announce(t('announce.blockCreated'))
-        } else {
-          // Split failed (splitBlock rolled back + toasted) or produced no new
-          // block — re-mount the source editor so the user isn't stranded on an
-          // unmounted block.
-          rovingEditorRef.current.mount(focusedBlockId, savedContent)
-        }
+        focusedOnSettle = await focusSplitEnd(focusedBlockId, savedContent, pendingSplit)
         return
       }
       const firstChild = firstChildOnEnter?.(focusedBlockId) === true
@@ -1188,7 +1223,9 @@ export function useBlockActionOrchestration({
     continueTask,
     uncheckEmptiedTask,
     leaveList,
+    focusSplitEnd,
     remountUnsaved,
+    saveUnmounted,
   ])
 
   // Escape keeps the text: the same flush every other way out of a block takes,
