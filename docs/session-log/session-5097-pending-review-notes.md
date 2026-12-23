@@ -1,0 +1,16 @@
+# Session 5097 — the pending review notes
+
+A sweep of #7338: every note checked against `main`, the ones that hold fixed in one PR.
+
+Faults, each with a test seen red on `main`'s code:
+
+- **Two imports, one retry row** (#7607). An import's rebuild of the inherited tags is owed in one global row, which its clear deleted whoever wrote it: a local rebuild that failed in between, or a second import still on its way, was then owed nowhere. The row now carries the import's own marker, a later import takes it over, and the clear deletes only its own.
+- **Stream after midnight** (#7532). The stream kept the day it was opened on as its first; it now follows `useToday`.
+- **A refused write in a selection's properties** (#7491) put back the old style over a newer one shown since.
+- **A tick in the Agenda** (#7728) sent the keyboard back to the first row, and so did *Load more*. The cursor now starts over only on other filters, sorting or grouping.
+- **Undo while a question is open** (#7721) undid the page behind the dialog.
+- **Duplicate** (#7597) lost text silently under a key made a reference since. It is refused, as the next occurrence of a repeating task is.
+- **Dates under a text key** (#7627) stayed in the date column when the boot repair ran, because the key was declared, though not as a date.
+- **CI's lanes** (#7668): a change to `scripts/in-jammy.sh` picked no desktop build. **The pre-push verify** (#7490) hid why the classifier failed.
+
+The rest is comments, docs and small simplifications. Inlining the task helpers of the split path (#7408) was tried and dropped: it takes `handleEnterSave` over the complexity limit.
