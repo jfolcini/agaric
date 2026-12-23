@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { moveToPage } from '@/components/block-tree/move-to-page'
+import { moveToPage, moveToPickedPage } from '@/components/block-tree/move-to-page'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -21,6 +21,7 @@ import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/sto
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 const { PAGE_GETTING_STARTED: SOURCE, PAGE_QUICK_NOTES: OTHER } = SEED_IDS
@@ -152,6 +153,7 @@ describe('moveToPage', () => {
   it('puts the link among the siblings of a nested block', async () => {
     await move(['under two'], true)
     expect(shown(source)).toEqual(['one', 'two', `  ${link}`, 'three', 'four'])
+    expect(source.getState().blocksById.get(idOf(link))?.block_type).toBe('content')
   })
 
   it('keeps the typing saved just before the move out of its undo', async () => {
@@ -192,10 +194,31 @@ describe('moveToPage', () => {
     expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe('Moved to Mon, Jan 5, 2026')
   })
 
-  it('takes the move back from its toast', async () => {
-    await move(['two'], true)
+  it.each([true, false])('takes the move back from its toast, link left: %s', async (leaveLink) => {
+    await move(['two'], leaveLink)
     movedToast().action?.onClick()
     await waitFor(() => expect(shown(source)).toEqual(BEFORE))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('offers no Undo while another change of the page is on its way', async () => {
+    const recorded = holdUndo(SOURCE)
+    try {
+      await move(['two'], false)
+      expect(movedToast().action).toBeUndefined()
+    } finally {
+      recorded()
+    }
+  })
+
+  it("keeps the other page's own redo", async () => {
+    const there = other.getState().blocks[0]?.id ?? ''
+    await other.getState().edit(there, 'edited there')
+    await performPageUndo(OTHER)
+    await move(['two'], false)
+    await waitFor(() => expect(shown(other)).toEqual(['already there', 'two', '  under two']))
+    expect(await performPageRedo(OTHER)).toBe(true)
+    expect(shown(other)).toEqual(['edited there', 'two', '  under two'])
   })
 
   it('takes back nothing once the page changed since', async () => {
@@ -238,5 +261,56 @@ describe('moveToPage', () => {
     })
     expect(await move(['two'], true)).toBe(false)
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('error.moveBlockFailed'))
+  })
+
+  describe('to the page picked', () => {
+    const pick = (texts: string[], over: Partial<Parameters<typeof moveToPickedPage>[0]> = {}) =>
+      moveToPickedPage({
+        pageStore: source,
+        ids: texts.map(idOf),
+        carried: texts.map(idOf),
+        pick: TARGET,
+        leaveLink: false,
+        onCreatePage: () => Promise.reject(new Error('no page to make')),
+        ...over,
+      })
+
+    it('takes what a fold carries, and counts what was chosen', async () => {
+      const carried = ['two', 'under two', 'three'].map(idOf)
+      expect(await pick(['two', 'under two'], { carried })).toBe(true)
+      expect(shown(source)).toEqual(['one', 'four'])
+      await waitFor(() =>
+        expect(shown(other)).toEqual(['already there', 'two', '  under two', 'three']),
+      )
+      expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(
+        t('moveToPage.moved', { count: 1, title: 'Quick Notes' }),
+      )
+    })
+
+    it('makes a new page first, and names it', async () => {
+      const onCreatePage = vi.fn(() => Promise.resolve(OTHER))
+      expect(await pick(['two'], { pick: { create: 'Plans' }, onCreatePage })).toBe(true)
+      expect(onCreatePage).toHaveBeenCalledExactlyOnceWith('Plans')
+      expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(
+        t('moveToPage.moved', { count: 1, title: 'Plans' }),
+      )
+      await waitFor(() => expect(shown(other)).toEqual(['already there', 'two', '  under two']))
+    })
+
+    it('moves nothing when the page cannot be made', async () => {
+      expect(await pick(['two'], { pick: { create: 'Plans' } })).toBe(false)
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('error.createPageFailed'))
+      expect(shown(source)).toEqual(BEFORE)
+    })
+
+    it('says nothing when the blocks are gone by the time a page is picked', async () => {
+      const ids = [idOf('four')]
+      dispatch('delete_block', { blockId: ids[0] })
+      await source.getState().load()
+      mockedInvoke.mockClear()
+      expect(await pick([], { ids, carried: ids })).toBe(false)
+      expect(mockedInvoke).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
   })
 })
