@@ -12,7 +12,6 @@ import {
   DndContext,
   DragOverlay,
   type DragStartEvent,
-  type Modifier,
   useSensors,
 } from '@dnd-kit/core'
 import type { ReactElement, ReactNode } from 'react'
@@ -29,15 +28,13 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { shownText } from '@/hooks/useUndoShortcuts'
 
-/** The card is far smaller than the row it stands for: it hangs at the pointer, not at the row's start. */
-const atPointer: Modifier = ({ activatorEvent, activeNodeRect, transform }) => {
-  const press = activatorEvent as globalThis.PointerEvent | null
-  if (!press || !activeNodeRect) return transform
-  return {
-    ...transform,
-    x: transform.x + press.clientX - activeNodeRect.left + 12,
-    y: transform.y + press.clientY - activeNodeRect.top + 8,
-  }
+interface Lifted {
+  placed: PlacedTask
+  /** The day it was lifted from. */
+  from: string | null
+  /** Where the card starts. */
+  left: number
+  top: number
 }
 
 export function RescheduleDragSourceProvider({ children }: { children: ReactNode }): ReactElement {
@@ -45,7 +42,7 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
   const isTouch = useIsTouch()
   const sensors = useSensors(usePointerDragSensor())
   // Kept from the start of the drag: a row that leaves the page meanwhile takes its data along.
-  const [lifted, setLifted] = useState<{ placed: PlacedTask; from: string | null } | null>(null)
+  const [lifted, setLifted] = useState<Lifted | null>(null)
   const readDropDay = useDropDay(lifted !== null, lifted?.from ?? null)
   useAutoScrollUnderPointer(lifted !== null)
 
@@ -66,12 +63,15 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
         sensors={sensors}
         autoScroll={false}
         accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
-        onDragStart={({ active, activatorEvent }: DragStartEvent) =>
+        onDragStart={({ active, activatorEvent }: DragStartEvent) => {
+          const press = activatorEvent as PointerEvent
           setLifted({
             placed: active.data.current as PlacedTask,
-            from: dropDayOf(activatorEvent.target)?.dataset['dropDate'] ?? null,
+            from: dropDayOf(press.target)?.dataset['dropDate'] ?? null,
+            left: press.clientX + 12,
+            top: press.clientY + 8,
           })
-        }
+        }}
         onDragEnd={() => {
           const to = readDropDay()
           setLifted(null)
@@ -83,9 +83,9 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
         {/* No drop animation: it would fly back to the row while the task leaves it. */}
         <DragOverlay
           dropAnimation={null}
-          modifiers={[atPointer]}
           className="pointer-events-none"
-          style={{ width: 'auto', height: 'auto' }}
+          // At the pointer, not at the start of the row, which is far wider than the card.
+          style={{ width: 'auto', height: 'auto', left: lifted?.left, top: lifted?.top }}
         >
           {lifted && <TaskDragCard tasks={[lifted.placed.task]} />}
         </DragOverlay>

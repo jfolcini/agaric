@@ -309,6 +309,25 @@ test('a repeating task moved to another day repeats from there @journal', async 
   await expect(row(day(page, nextIso), 'Water the plants')).toBeVisible()
 })
 
+test('the card stays at the pointer when something comes in above its row @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [{ content: 'Oil the hinges', todo: 'TODO', due: MONDAY }])
+  await openNextWeek(page)
+  await carry(page, row(day(page, MONDAY), 'Oil the hinges'), heading(page, TUESDAY))
+  await day(page, MONDAY).evaluate((el) => {
+    const added = document.createElement('div')
+    added.style.height = '100px'
+    el.prepend(added)
+  })
+  await page.mouse.move(600, 300)
+  await renderedFrame(page)
+  expect(await card(page).boundingBox()).toMatchObject({ x: 612, y: 308 })
+  await page.keyboard.press('Escape')
+  await letGo(page)
+})
+
 test('the page scrolls while a task is held at its edge @journal', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 420 })
   await waitForBoot(page)
@@ -322,10 +341,13 @@ test('the page scrolls while a task is held at its edge @journal', async ({ page
   await page.mouse.move(from.x, 400, { steps: 5 })
   await expect(day(page, FRIDAY)).toBeInViewport({ timeout: 10_000 })
   // The outline leaves a day that scrolls away from under a pointer held still.
-  await page.mouse.move(from.x, 210, { steps: 5 })
-  await expect(zone(page, TUESDAY)).toHaveAttribute('data-drop-over')
+  const at = { x: from.x, y: 210 }
+  await page.mouse.move(at.x, at.y)
+  await zone(page, WEDNESDAY).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await carryOver(at, zone(page, WEDNESDAY), (x, y) => page.mouse.move(x, y))
+  await expect(zone(page, WEDNESDAY)).toHaveAttribute('data-drop-over')
   await page.mouse.wheel(0, -250)
-  await expect(zone(page, TUESDAY)).not.toHaveAttribute('data-drop-over')
+  await expect(zone(page, WEDNESDAY)).not.toHaveAttribute('data-drop-over')
   await page.keyboard.press('Escape')
   await letGo(page)
   await openPage(page, 'Projects')

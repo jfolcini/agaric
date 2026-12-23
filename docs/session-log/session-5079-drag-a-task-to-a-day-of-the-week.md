@@ -9,7 +9,8 @@ One drag for both now: dnd-kit's, with the pointer events the notes already reor
 - A target is any element with `data-drop-date`, found with `elementFromPoint` at the pointer. dnd-kit's droppables would measure every day of every list, and the notes' context would not see those of the lists' one.
 - `fieldsToMove` in `useBlockReschedule.ts` says which dates go: the ones that put the task where it was lifted from (`PlacedTask.fields`, which the lists knew already), else a due date, or a lone scheduled one. *No date* clears both: with one left the task would not be there.
 - The lifted task is kept from the start of the drag, not read from its row at the drop: a virtual row can be gone by then.
-- dnd-kit's overlay starts at the row's own box; a row as wide as the page put the card far from the pointer, so a modifier hangs it there.
+- dnd-kit's overlay starts at the row's own box, far from the pointer in a row as wide as the page. The card starts at the press instead, kept from then on: worked out from where the row is now, it left the pointer when something came in above the row.
+- Playwright's `dragTo` jumps to its target in one move, which lifts the task and carries it nowhere; it takes `steps`.
 - A drag marks its tree as the one last worked in (`last-interacted-tree.ts`). Only editing a block did, so `Ctrl+Z` after a drag in Week said that no day was worked in yet. A block reordered by its grip had the same gap.
 - Of several selected tasks only the one with the grip stays in the notes at half strength; the others leave them while it is held, as in a reorder. Bringing them back once the pointer is off their day would move the notes under it.
 - Several tasks are said to be "due" or "scheduled" only where that date moved of every one, else "moved to".
@@ -28,6 +29,7 @@ One drag for both now: dnd-kit's, with the pointer events the notes already reor
 | `useRescheduleDragSource.ts`: every row is lifted | is lifted only where its list says which dates put it there (the card throws for the want of a task) |
 | `BlockListItem.tsx`: Escape kept in the row | is where it was after Escape |
 | `BlockTree.tsx`: a drag does not mark its tree | selected tasks go to another day together, on the bridge |
+| `RescheduleDragSourceProvider.tsx`: the card is placed from where the row is now | the card stays at the pointer when something comes in above its row, on the bridge |
 | `useDropDay.ts`: no look when the page scrolls; no answer for a pointer outside the window | the page scrolls while a task is held at its edge, on the bridge; is where it was after it was let go outside the window |
 
 Stryker over the changed lines of `task-buckets.ts`, `use-block-dnd.ts`, `useAutoScrollOnDrag.ts`, `useRescheduleDragSource.ts`, `RescheduleDragSourceProvider.tsx`, `useDropDay.ts`, `block-value-write.ts`, `useBlockReschedule.ts` and `BlockListItem.tsx`, by a temporary module entry with `setup: true`. What survives: class names and the word for *No date* (both ends read the constant), pixel positions happy-dom does not lay out (the spec with the real mouse has them), checks that only save work, dependency lists, and the hold on page loads (`page-blocks.load-holds.test.ts`).
