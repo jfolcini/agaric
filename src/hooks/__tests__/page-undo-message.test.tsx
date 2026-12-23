@@ -274,6 +274,17 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectMessage('Undid delete: “Second idea”')
   })
 
+  it('says nothing is left only until there is something to undo', async () => {
+    await undo()
+    const message = await expectMessage('Nothing left to undo from this visit.')
+    await undo()
+    await drawn()
+    expect(await expectMessage('Nothing left to undo from this visit.')).toBe(message)
+
+    await act(() => store.getState().remove(idOf('Second idea')))
+    await expectNoMessage()
+  })
+
   it('says nothing is left for a page that is not open', async () => {
     unmountPage()
     expect(await undo()).toBe(false)

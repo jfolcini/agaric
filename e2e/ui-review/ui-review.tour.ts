@@ -357,7 +357,9 @@ async function overlays({ page, layout, shot }: Scene): Promise<void> {
     await expect(page.getByText(/^Undid delete: /)).toBeVisible()
   })
   await shot('redo-named', async () => {
-    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    // Not the message's own button: the shot before can outlast its five seconds.
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByText('Redo last page action').click()
     await expect(page.getByText(/^Redid delete: /)).toBeVisible()
   })
 }

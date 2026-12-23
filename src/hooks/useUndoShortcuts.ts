@@ -114,8 +114,16 @@ function retireMessage(): void {
   messageNumber += 1
 }
 
-/** The one message of page undo and redo: each press replaces the last one's. */
-function showMessage(message: string, label: string, onClick: () => void): string {
+/**
+ * The one message of page undo and redo: each press replaces the last one's, and
+ * it goes once `stands` no longer holds.
+ */
+function showMessage(
+  message: string,
+  label: string,
+  onClick: () => void,
+  stands: () => boolean,
+): void {
   stopWatching()
   const id = `page-undo-${messageNumber}`
   notify(message, {
@@ -129,17 +137,27 @@ function showMessage(message: string, label: string, onClick: () => void): strin
       },
     },
   })
-  return id
+  stopWatching = useUndoStore.subscribe(() => {
+    if (stands()) return
+    retireMessage()
+    notify.dismiss(id)
+  })
 }
 
 /** Every change of this visit is undone: say so, and offer the page's older ones. */
 function notifyNothingLeft(pageId: string): void {
-  showMessage(translate('undo.nothingLeft'), translate('undo.openHistory'), () => {
+  const openHistory = () => {
     const navigation = useNavigationStore.getState()
     const title = useResolveStore.getState().resolveTitle(pageId)
     navigation.setPendingHistoryPage({ id: pageId, title })
     navigation.setView('history')
-  })
+  }
+  showMessage(
+    translate('undo.nothingLeft'),
+    translate('undo.openHistory'),
+    openHistory,
+    () => !useUndoStore.getState().pages.get(pageId)?.undoStack.length,
+  )
 }
 
 type Direction = 'undo' | 'redo'
@@ -195,15 +213,13 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
   const textIn = (blocks: typeof before) => shownText(blocks?.get(step.block_id ?? '')?.content)
   const message = stepMessage(step, direction, textIn(blocksOf(pageId)) || textIn(before))
   const back = direction === 'undo' ? 'redo' : 'undo'
-  const id = showMessage(message, translate(`action.${back}`), () => {
-    void (back === 'redo' ? performPageRedo(pageId) : performPageUndo(pageId))
-  })
-  stopWatching = useUndoStore.subscribe(() => {
+  showMessage(
+    message,
+    translate(`action.${back}`),
+    () => void (back === 'redo' ? performPageRedo(pageId) : performPageUndo(pageId)),
     // Another press the same way keeps a target, and replaces this message itself.
-    if (buttonTarget(pageId, direction) !== undefined) return
-    retireMessage()
-    notify.dismiss(id)
-  })
+    () => buttonTarget(pageId, direction) !== undefined,
+  )
   return true
 }
 
