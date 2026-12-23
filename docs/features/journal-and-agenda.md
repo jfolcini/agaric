@@ -74,7 +74,9 @@ With a mouse, dragging a task changes its date. The day under the pointer is out
 | **Week** | A row of a list, or a task in the notes | A day, or *No date*, folded or open |
 | **Agenda**, grouped by date | A row | The heading or a row of a date, or *No date* |
 | **Day** | A row of *Tasks*, or a task in the notes | The tab or the heading of the day shown, *No date*, or the ‹ › arrows for the day before and after |
-| Each of them, and Stream | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
+| **Month**, where it lists tasks | A task's line in a day | Any day, those of the months beside it too |
+| **Stream** | A task in the notes | A day on screen |
+| Each of them | The same | The calendar button: stay on it and the calendar opens, stay on its arrows and the month turns, then let go on a day |
 
 A row is dragged from anywhere on it, a task in the notes by its grip, which inside its own day still reorders the notes; tasks selected in the notes go together.
 Letting go on a day moves the date that put the task where it was, or both when both did; a task that no date put there gets a due date, or moves its scheduled date when it has only that.
