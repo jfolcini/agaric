@@ -28,11 +28,12 @@ RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/99-ci-resilience \
     gstreamer1.0-pipewire gstreamer1.0-gl
 DOCKERFILE
 
-# By name, so that no token of the calling step reaches the build. The runtime
-# is the one .github/actions/tauri-appimage-tools checked.
+# By name, so that no token of the calling step reaches the build. The app logs
+# the commit it was built from (GITHUB_SHA), and the runtime is the one
+# .github/actions/tauri-appimage-tools checked.
 vars=(--env "LDAI_RUNTIME_FILE=$HOME/.cache/tauri/runtime-x86_64")
 while IFS= read -r name; do vars+=(--env "$name"); done \
-  < <(compgen -e | grep -E '^(CARGO|RUST|LDAI_|FIX_APPIMAGE_)|^(CI|HOME|PATH)$')
+  < <(compgen -e | grep -E '^(CARGO|RUST|LDAI_|FIX_APPIMAGE_)|^(CI|GITHUB_SHA|HOME|PATH)$')
 mounts=(--volume "$HOME:$HOME" --volume "$root:$root")
 if [ -n "${RUNNER_TOOL_CACHE:-}" ]; then
   mounts+=(--volume "$RUNNER_TOOL_CACHE:$RUNNER_TOOL_CACHE:ro")
