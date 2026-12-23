@@ -448,6 +448,26 @@ describe('WelcomeModal', () => {
       expect(vault.blocks).toEqual(left)
     })
 
+    it('keeps the state and date its owner gave the last line that is left', async () => {
+      const { vault } = installExampleIpc()
+      const user = userEvent.setup()
+      const first = render(<WelcomeModal />)
+      await user.click(exampleRow())
+      await waitFor(() => expect(navigateToPageSpy).toHaveBeenCalledTimes(1))
+      first.unmount()
+
+      const due = vault.blocks.findIndex((b) => b.due_date !== null)
+      Object.assign(vault.blocks[due] as FakeBlock, { todo_state: 'DONE', due_date: '2020-01-01' })
+      vault.blocks.length = due + 1
+
+      localStorage.clear()
+      render(<WelcomeModal />)
+      await user.click(exampleRow())
+      await waitFor(() => expect(navigateToPageSpy).toHaveBeenCalledTimes(2))
+      expect(vault.blocks[due]).toMatchObject({ todo_state: 'DONE', due_date: '2020-01-01' })
+      expect(vault.blocks.at(-1)?.content).toBe('Done? Delete this page from its ⋮ menu.')
+    })
+
     it('finishes on a desktop the page a phone left at a line of its own wording', async () => {
       // The 11th write makes the line after the one due today.
       const { vault } = installExampleIpc({ failWrite: 11 })

@@ -75,8 +75,9 @@ async function loadLines(pageId: string, spaceId: string): Promise<BlockRow[]> {
  *
  * Lines are written in order, so a page is resumed at its last line that is
  * there: one missing before that was edited or deleted by its owner and stays
- * so, and a finished page is left as it is. A line is known by its text, in
- * either wording, since the page may come from the owner's other device.
+ * so. What is missing after it is written, as an owner who deleted it cannot be
+ * told from a failed attempt. A line is known by its text, in either wording,
+ * since the page may come from the owner's other device.
  */
 async function ensureExamplePage(t: TFunction, touch: boolean): Promise<string> {
   const spaceId = useSpaceStore.getState().currentSpaceId
@@ -113,8 +114,12 @@ async function ensureExamplePage(t: TFunction, touch: boolean): Promise<string> 
         parentId: line.nested ? aboveId : pageId,
         spaceId,
       }))
-    if (line.task) unwrap(await commands.setTodoState(block.id, 'TODO', null))
-    if (line.dueToday) unwrap(await commands.setDueDate(block.id, getTodayString()))
+    if (line.task && block.todo_state === null) {
+      unwrap(await commands.setTodoState(block.id, 'TODO', null))
+    }
+    if (line.dueToday && block.due_date === null) {
+      unwrap(await commands.setDueDate(block.id, getTodayString()))
+    }
     aboveId = block.id
   }
   return pageId

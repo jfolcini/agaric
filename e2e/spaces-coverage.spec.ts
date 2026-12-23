@@ -18,9 +18,9 @@
  * backend `create_block` IPC refuses `block_type='page'` without a
  * `space_id` argument as a defence-in-depth chokepoint.
  *
- * Each test below exercises one of the three production callsites
- * (JournalPage, TemplatesView, WelcomeModal) end-to-end, then asserts
- * the new page appears in the PageBrowser list.
+ * Each test below exercises one of the first two callsites (JournalPage,
+ * TemplatesView) end-to-end, then asserts the new page appears in the
+ * PageBrowser list. `example-page.spec.ts` covers the welcome's pages.
  */
 
 import { expect, navigateToView, showJournalPages, test, waitForBoot } from './helpers'
