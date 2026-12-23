@@ -480,7 +480,7 @@ describe('PageBrowserFilterRow', () => {
         onClearAll={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument()
   })
 
   it('omits the clear-all control when no filters are active', () => {
@@ -492,7 +492,7 @@ describe('PageBrowserFilterRow', () => {
         onClearAll={vi.fn()}
       />,
     )
-    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument()
   })
 
   it('omits the clear-all control when onClearAll is not supplied', () => {
@@ -503,7 +503,7 @@ describe('PageBrowserFilterRow', () => {
         onRemoveFilter={vi.fn()}
       />,
     )
-    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument()
   })
 
   it('calls onClearAll when the clear-all control is clicked', async () => {
@@ -516,7 +516,7 @@ describe('PageBrowserFilterRow', () => {
         onClearAll={onClearAll}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onClearAll).toHaveBeenCalledTimes(1)
   })
 

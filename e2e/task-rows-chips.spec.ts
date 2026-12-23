@@ -303,7 +303,7 @@ test.describe('Chip vocabulary (#7040 S7) @pages @editor @search', () => {
     // A tag: a fill, no outline, and the same chip in the page header as in the text.
     await openPage(page, 'Projects')
     const headerTag = page
-      .locator('[data-slot="badge"]')
+      .locator('[data-slot="filter-pill"]')
       .filter({ hasText: /^work$/ })
       .first()
     const tag = await paint(headerTag)

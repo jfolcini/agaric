@@ -271,7 +271,9 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A section header is the card's own header row (`listHeaderVariants`), never a heading above it; a grouped list (Search) is one card per group.
   A list that is the view's content takes the card; a list nested inside another panel (the journal day's Due / Scheduled panels) keeps the rows without one.
   A virtualized list estimates the row it renders and passes no `gap`.
-- **FilterPill** (`src/components/ui/`) — removable chip used in filter rows.
+- **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a page's tag or alias, a value of a list. Its × is a 24 px target.
+  With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
+- **FilterBar** (`src/components/filters/`) — the chips of a view on their own row, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls.
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
 - **BlockListItem** (`src/components/editor/`) — the one task row (#7040): checkbox, then title, then its chips (priority, due, scheduled) and its source page, on one line from `sm` up and with the chips under the title below it.
   The Due panel's lists (on today's page under time tabs, *All* heading each tab's rows, Overdue's in the overdue red) and the Agenda all render it; a row never puts a chip before its title or a card around itself.
@@ -328,7 +330,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Error states must include a way to retry or recover.
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
-  Removable pills, dropdown sort, `Clear all` action.
+  `FilterBar` with `FilterPill`s, and a dropdown sort.
 - **Inline tokens.**
   A page link and a URL look alike: text in the link colour (`--color-link`, a block reference's hue) with its underline, at the weight of the text around it; only a URL's ↗ tells them apart, as it leaves the app.
   A block reference is a tinted chip in the same hue, as it shows another block's text; a tag is a muted pill, a label rather than a link; the link that lists a row in Incoming links wears a hairline outline (`ref-chip-anchor`).

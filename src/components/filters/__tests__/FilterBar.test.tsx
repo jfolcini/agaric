@@ -4,18 +4,19 @@
  */
 
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FilterBar } from '@/components/filters/FilterBar'
 
-function renderBar(hasChips: boolean) {
+function renderBar(hasChips: boolean, onClearAll = vi.fn()) {
   return render(
     <FilterBar
       hasChips={hasChips}
       chips={<span>chip</span>}
       addFilter={<button type="button">Add filter</button>}
-      clearAll={<button type="button">Clear all</button>}
+      onClearAll={onClearAll}
       trailing={<span>trailing</span>}
     />,
   )
@@ -42,6 +43,16 @@ describe('FilterBar', () => {
       'Clear all',
       'trailing',
     ])
+  })
+
+  it('clears on a click, and the focus stays where it was', async () => {
+    const onClearAll = vi.fn()
+    renderBar(true, onClearAll)
+    const addFilter = screen.getByRole('button', { name: 'Add filter' })
+    addFilter.focus()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(onClearAll).toHaveBeenCalledOnce()
+    expect(addFilter).toHaveFocus()
   })
 
   it('has no a11y violations', async () => {

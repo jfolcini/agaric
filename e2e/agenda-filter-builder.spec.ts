@@ -18,7 +18,7 @@ import {
 
 /**
  * The Agenda filter builder narrows the rendered list by status, by priority
- * and by tag, alone and together, and "Clear all filters" restores the full
+ * and by tag, alone and together, and "Clear all" restores the full
  * list. Assertions read the rendered rows, never the IPC payload. The filter
  * outlives opening a task, and an undated task is given a date from its row.
  *
@@ -103,7 +103,7 @@ async function pickErrand(popover: Locator): Promise<void> {
 }
 
 async function clearAllFilters(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Clear all filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
 }
 
 test.describe('Agenda filter builder narrows the rendered list (#5366) @journal @search @editor', () => {
