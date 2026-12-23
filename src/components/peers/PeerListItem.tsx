@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 import { PeerSyncProgress } from '@/components/peers/PeerSyncProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -301,32 +302,34 @@ export function PeerListItem({
                 aria-label={t('device.editAddressPopoverLabel')}
               >
                 <p className="text-xs font-medium">{t('device.editAddressTitle')}</p>
-                <Input
-                  size="sm"
-                  placeholder="192.168.1.100:5000"
-                  value={addrInput}
-                  onChange={(e) => {
-                    setAddrInput(e.target.value)
-                    setAddrSaveFailed(false)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleSaveAddress()
+                <div>
+                  <Input
+                    size="sm"
+                    placeholder="192.168.1.100:5000"
+                    value={addrInput}
+                    onChange={(e) => {
+                      setAddrInput(e.target.value)
+                      setAddrSaveFailed(false)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleSaveAddress()
+                      }
+                    }}
+                    aria-label={t('device.addressInputLabel')}
+                    aria-invalid={addressErrorMessage != null}
+                    aria-describedby={
+                      addressErrorMessage != null ? 'peer-address-error' : undefined
                     }
-                  }}
-                  aria-label={t('device.addressInputLabel')}
-                  aria-invalid={addressErrorMessage != null}
-                  aria-describedby={addressErrorMessage != null ? 'peer-address-error' : undefined}
-                />
-                {/* inline format validation. Disables Save and
+                  />
+                  {/* inline format validation. Disables Save and
                     surfaces the format / port error before the user
                     has to round-trip through the backend. */}
-                {addressErrorMessage != null && (
-                  <p id="peer-address-error" className="text-xs text-destructive" role="alert">
-                    {addressErrorMessage}
-                  </p>
-                )}
+                  {addressErrorMessage != null && (
+                    <FieldError id="peer-address-error">{addressErrorMessage}</FieldError>
+                  )}
+                </div>
                 {/* bumped from text-xs to text-xs (12px) so
                     the format example is legible at default zoom. */}
                 <p className="text-xs text-muted-foreground">{t('device.addressHint')}</p>

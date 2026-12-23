@@ -118,6 +118,28 @@ describe('useStreamDates', () => {
     expect(result.current.pageMap.get('2026-06-01')).toBe('p-01')
   })
 
+  it('the growth after a failed one fetches the days that one missed too', async () => {
+    listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
+    const { result } = renderHook(() => useStreamDates())
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-20')).toBe('p-20'))
+
+    listJournalPagesInRange.mockRejectedValueOnce(new Error('fetch failed'))
+    act(() => result.current.loadOlder())
+    expect(result.current.loadingOlder).toBe(true)
+    await waitFor(() => expect(result.current.loadingOlder).toBe(false))
+    expect([...result.current.pageMap]).toEqual([['2026-06-20', 'p-20']])
+
+    listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-01', content: '2026-06-01' }])
+    act(() => result.current.loadOlder())
+    await waitFor(() => expect(result.current.pageMap.get('2026-06-01')).toBe('p-01'))
+    expect(result.current.pageMap.get('2026-06-20')).toBe('p-20')
+    expect(listJournalPagesInRange.mock.calls.map(([start, end]) => [start, end])).toEqual([
+      ['2026-06-07', '2026-06-20'],
+      ['2026-05-24', '2026-06-06'],
+      ['2026-05-10', '2026-06-06'],
+    ])
+  })
+
   it('a growth that coincides with an invalidation re-fetches the whole window', async () => {
     const { result } = renderHook(() => useStreamDates())
     await waitFor(() => expect(result.current.loading).toBe(false))

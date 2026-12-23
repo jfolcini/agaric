@@ -22,6 +22,7 @@ import { type Preview, type Target, TypeChangeTabs } from '@/components/properti
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -298,11 +299,7 @@ export function ChangePropertyType({
           </ToggleGroup>
         </div>
       )}
-      {askedAgain && (
-        <p role="alert" className="text-destructive">
-          {t('propertiesView.typeChangeCountsChanged')}
-        </p>
-      )}
+      {askedAgain && <FieldError>{t('propertiesView.typeChangeCountsChanged')}</FieldError>}
       {shown !== null && (
         <>
           <div className="space-y-1" data-testid="property-type-change-counts">

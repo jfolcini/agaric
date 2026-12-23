@@ -143,10 +143,13 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
     await screen.findByText('Status')
 
-    await user.type(screen.getByLabelText(t('propertiesView.createKey')), 'is_space')
+    const name = screen.getByLabelText(t('propertiesView.createKey'))
+    await user.type(name, 'is_space')
 
     expect(screen.getByRole('button', { name: t('propertiesView.create') })).toBeDisabled()
-    expect(screen.getByText(t('propertiesView.duplicateKey'))).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('propertiesView.duplicateKey'))
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(name).toHaveAccessibleDescription(t('propertiesView.duplicateKey'))
   })
 
   it('shows loading state initially', () => {

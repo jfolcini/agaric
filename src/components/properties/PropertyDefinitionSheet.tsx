@@ -31,6 +31,7 @@ import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/sh
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -182,33 +183,33 @@ export function PropertyDefinitionSheet({
     <div className="space-y-4 text-sm">
       <div className="space-y-1.5">
         <Label htmlFor={nameId}>{t('propertiesView.nameLabel')}</Label>
-        <Input
-          id={nameId}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              // `save` reports its own failure; never rejects.
-              void save()
+        <div>
+          <Input
+            id={nameId}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                // `save` reports its own failure; never rejects.
+                void save()
+              }
+            }}
+            aria-invalid={nameError !== null}
+            aria-describedby={
+              nameError !== null ? `${nameId}-error` : nameChanged ? `${nameId}-hint` : undefined
             }
-          }}
-          aria-invalid={nameError !== null}
-          aria-describedby={
-            nameError !== null ? `${nameId}-error` : nameChanged ? `${nameId}-hint` : undefined
-          }
-        />
-        {nameError !== null ? (
-          <p id={`${nameId}-error`} role="alert" className="text-xs text-destructive">
-            {nameError}
-          </p>
-        ) : (
-          nameChanged && (
-            <p id={`${nameId}-hint`} className="text-xs text-muted-foreground">
-              {t('propertiesView.renameDescription', { key })}
-            </p>
-          )
-        )}
+          />
+          {nameError !== null ? (
+            <FieldError id={`${nameId}-error`}>{nameError}</FieldError>
+          ) : (
+            nameChanged && (
+              <p id={`${nameId}-hint`} className="mt-1 text-xs text-muted-foreground">
+                {t('propertiesView.renameDescription', { key })}
+              </p>
+            )
+          )}
+        </div>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={descriptionId}>{t('propertiesView.descriptionLabel')}</Label>

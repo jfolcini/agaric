@@ -172,6 +172,8 @@ describe('SearchDateFilterForm — edited', () => {
     await user.type(daysInput(), '0')
     expect(addButton()).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent(t('search.filterHelper.daysInvalid'))
+    expect(daysInput()).toHaveAttribute('aria-invalid', 'true')
+    expect(daysInput()).toHaveAccessibleDescription(t('search.filterHelper.daysInvalid'))
     expect(await axe(container as any)).toHaveNoViolations()
     await user.clear(daysInput())
     await user.type(daysInput(), '14')

@@ -21,7 +21,7 @@ async function box(loc: Locator): Promise<{ x: number; y: number; right: number;
   return { x: b.x, y: b.y, right: b.x + b.width, bottom: b.y + b.height }
 }
 
-async function openDay(page: Page, { width = 1440, noteCount = 1, dueCount = 1 } = {}) {
+async function openDay(page: Page, { width = 1440, noteCount = 1, dueCount = 1, due = 0 } = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width, height: 900 })
   await waitForBoot(page)
@@ -33,7 +33,7 @@ async function openDay(page: Page, { width = 1440, noteCount = 1, dueCount = 1 }
     ...Array.from({ length: dueCount }, (_, i) => ({
       content: `Errand ${i + 1}`,
       todo: 'TODO' as const,
-      due: 0,
+      due,
     })),
   ])
   await navigateToView(page, 'Pages')
@@ -143,7 +143,8 @@ test.describe('on a wide touch screen @journal @mobile', () => {
 })
 
 test('beside the notes a task’s chips and page stand under its text @journal', async ({ page }) => {
-  await openDay(page)
+  // Tomorrow: under Today a row shows no date.
+  await openDay(page, { due: 1 })
   const errand = row(page, 'Errand 1').first()
   const text = await box(errand.locator('.due-panel-item-text'))
   const chip = await box(errand.locator('.agenda-results-due'))

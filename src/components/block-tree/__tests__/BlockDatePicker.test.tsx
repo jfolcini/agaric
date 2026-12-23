@@ -128,6 +128,21 @@ describe('BlockDatePicker', () => {
     expect(screen.getByText(/Parsed:/)).toBeInTheDocument()
   })
 
+  it('marks the field while its text is no date, without interrupting the typing', async () => {
+    mockParseDate.mockReturnValue(null)
+    const user = userEvent.setup()
+
+    render(<BlockDatePicker onSelect={onSelect} onClose={onClose} />)
+
+    const input = screen.getByRole('textbox', { name: 'Type a date' })
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    await user.type(input, 'xyz')
+
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription('Could not parse date')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   // ── 4. Calendar date selection calls handler ───────────────────────
 
   it('calls onSelect when a calendar date is clicked', async () => {

@@ -124,8 +124,8 @@ beforeEach(() => {
           position: 0,
           todo_state: 'TODO',
           priority: '1',
-          due_date: '2026-11-20',
-          scheduled_date: '2026-11-19',
+          due_date: '2099-11-20',
+          scheduled_date: '2099-11-19',
         },
         { id: 'NOTE1', content: 'A plain note', parent_id: 'PAGE_S', position: 1 },
         { id: 'ITEM1', content: 'A bullet item', parent_id: 'PAGE_S', position: 2 },
@@ -184,8 +184,8 @@ describe('embedded row chrome', () => {
     expect(within(task).getByTestId('task-checkbox-todo')).toBeInTheDocument()
     expect(within(task).getByTestId('task-marker')).toHaveAccessibleName(/Ship the release$/)
     expect(within(task).getByText('P1')).toBeInTheDocument()
-    expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20')
-    expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19')
+    expect(task.querySelector('.due-date-chip')).toHaveTextContent('Nov 20, 2099')
+    expect(task.querySelector('.scheduled-chip')).toHaveTextContent('Nov 19, 2099')
     expect(await within(task).findByTestId('property-chip')).toHaveTextContent('2h')
 
     // A plain note carries none of it.

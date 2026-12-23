@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { SearchInput } from '@/components/ui/search-input'
 import { Spinner } from '@/components/ui/spinner'
@@ -99,10 +100,13 @@ export function SearchHeader({
             }
             aria-label={t('search.searchLabel')}
             aria-invalid={invalid ? true : undefined}
-            aria-errormessage={invalid && inlineError ? 'search-inline-error' : undefined}
-            aria-describedby={
-              regexMode ? 'search-filter-hint search-regex-hint' : 'search-filter-hint'
-            }
+            aria-describedby={[
+              invalid && inlineError && 'search-inline-error',
+              'search-filter-hint',
+              regexMode && 'search-regex-hint',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             className={regexMode ? 'font-mono' : undefined}
             // On a phone the input takes the first row and the toggles,
             // submit and help share the second, instead of a row each. A set
@@ -150,14 +154,9 @@ export function SearchHeader({
           {keyboardHints && ` ${t('search.filterHelpKey')}`}
         </p>
         {inlineError ? (
-          <p
-            id="search-inline-error"
-            role="alert"
-            data-testid="search-inline-error"
-            className="mt-1 text-xs text-destructive"
-          >
+          <FieldError id="search-inline-error" data-testid="search-inline-error">
             {inlineError}
-          </p>
+          </FieldError>
         ) : null}
         {historyDropdown}
       </div>

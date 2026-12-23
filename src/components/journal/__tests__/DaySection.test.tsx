@@ -27,6 +27,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
+import { use } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -35,6 +36,10 @@ import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookm
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 
 // ── Mock BlockTree ──────────────────────────────────────────────────
+function RestingDay() {
+  return <span data-testid="resting-day">{use(RestingDayContext) ?? 'none'}</span>
+}
+
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
     parentId?: string
@@ -49,6 +54,7 @@ vi.mock('@/components/editor/BlockTree', () => ({
       data-on-navigate={String(!!props.onNavigateToPage)}
     >
       BlockTree
+      <RestingDay />
       {props.onZoomChange && (
         <button type="button" onClick={() => props.onZoomChange?.('BLOCK_Z')}>
           zoom into BLOCK_Z
@@ -157,7 +163,9 @@ vi.mock('@/components/ui/button', () => ({
   buttonVariants: () => '',
 }))
 
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { DaySection } from '@/components/journal/DaySection'
+import { getTodayString } from '@/lib/date-utils'
 import type { DayEntry } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
@@ -225,6 +233,30 @@ describe('DaySection', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-xl')
     expect(screen.getByTestId('day-header-separator')).toBeInTheDocument()
   })
+
+  it.each(['daily', 'weekly', 'stream'] as const)(
+    "the blocks leave out their day's own date on today's page alone (%s, #7590)",
+    async (mode) => {
+      const today = getTodayString()
+      const { rerender } = render(
+        <DaySection
+          entry={makeDayEntry({ dateStr: today, pageId: 'P1' })}
+          mode={mode}
+          onAddBlock={noop}
+        />,
+      )
+      expect(await screen.findByTestId('resting-day')).toHaveTextContent(today)
+
+      rerender(
+        <DaySection
+          entry={makeDayEntry({ dateStr: '2025-06-15', pageId: 'P1' })}
+          mode={mode}
+          onAddBlock={noop}
+        />,
+      )
+      expect(await screen.findByTestId('resting-day')).toHaveTextContent('none')
+    },
+  )
 
   // 2. Hides heading when hideHeading=true
   it('with hideHeading, names the day as the view’s title, not as a list day', () => {
