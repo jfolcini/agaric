@@ -79,7 +79,8 @@ describe('GestureCoachMark', () => {
   it.each([
     ['a dialog', <div key="d" role="alertdialog" aria-label="Search" />],
     ['a menu', <div key="m" role="menu" />],
-  ])('waits while %s is open', (_, overlay) => {
+    ['a line held', <div key="l" className="sortable-block-overlay" />],
+  ])('waits while there is %s', (_, overlay) => {
     const { rerender } = renderCard(overlay)
     expect(queryCard()).not.toBeInTheDocument()
 

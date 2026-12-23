@@ -14,7 +14,16 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { blurEditors, expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  blurEditors,
+  centerOf,
+  expect,
+  navigateToView,
+  openSettingsTab,
+  test,
+  waitForBoot,
+  withTouch,
+} from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -148,6 +157,31 @@ test('the gestures wait for the search opened from the first line @boot @mobile 
   await page.keyboard.type('milk', { delay: 300 })
   await expect(field).toHaveValue('milk')
   await expect(field).toBeFocused()
+  await expect(gestures(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(gestures(page)).toBeVisible()
+})
+
+test('the gestures wait for a line held from the first one @boot @mobile @journal @editor', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-onboarding-done', 'true'))
+  await bootInWork(page)
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.type('Buy milk')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
+  const held = await centerOf(page.getByTestId('block-static'), 'the line to hold')
+  await withTouch(page, async (touch) => {
+    await touch.start(held.x, held.y)
+    await expect(page.getByTestId('sortable-block-overlay')).toBeVisible()
+    // Held on for longer than the sheet's wait.
+    await page.waitForTimeout(1200)
+    await expect(gestures(page)).toHaveCount(0)
+    await touch.end()
+  })
+  await expect(page.getByRole('menu')).toBeVisible()
   await expect(gestures(page)).toHaveCount(0)
 
   await page.keyboard.press('Escape')

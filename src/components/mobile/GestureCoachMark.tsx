@@ -35,7 +35,12 @@ export function GestureCoachMark(): React.ReactElement {
   useEffect(() => {
     if (writing || stage !== 'waiting') return
     const timer = setInterval(() => {
-      if (!isOverlayOpen() && !isEditableTarget(document.activeElement)) setStage('open')
+      const busy =
+        isOverlayOpen() ||
+        isEditableTarget(document.activeElement) ||
+        // A line held or dragged.
+        document.querySelector('.sortable-block-overlay') !== null
+      if (!busy) setStage('open')
     }, LOOK_AGAIN_MS)
     return () => clearInterval(timer)
   }, [writing, stage])
