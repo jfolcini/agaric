@@ -98,6 +98,8 @@ A look is an attribute on `<html>`: `.dark[data-look='spore']` is Dark in Spore 
 ### What is a promise
 
 The tokens listed below are the compatibility promise: each is defined in every one of the six themes and in both looks, and none is renamed or removed without a new version of this list and a note in the release.
+Five follow another token until you set them: `--card-foreground`, `--popover-foreground` and `--sidebar-foreground` follow `--foreground`, `--secondary` follows `--muted`, and `--sidebar-accent-foreground` follows `--accent-foreground`.
+So a sheet that sets `--foreground` for a ground of its own sets `--card`, `--popover` and `--sidebar` too, or their text loses its contrast.
 Everything else can change in any release: selectors, class names, `data-*` attributes, the DOM structure, and any token not on the list.
 
 ### Token list, version 1

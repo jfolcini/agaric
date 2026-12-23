@@ -22,6 +22,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { SearchInput } from '@/components/ui/search-input'
 import { Spinner } from '@/components/ui/spinner'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
+import { cn } from '@/lib/utils'
 
 export interface SearchHeaderProps {
   inputRef: React.RefObject<HTMLInputElement | null>
@@ -54,6 +55,11 @@ export interface SearchHeaderProps {
    *  regular expression. Renders a regex-specific placeholder, a
    *  monospace input, and an sr-only hint wired via `aria-describedby`. */
   regexMode?: boolean
+  /**
+   * A touch phone's header is one row: the field gives way, the keyboard's Enter
+   * is the submit button, and what a line of text said is left to a screen reader.
+   */
+  onPhone?: boolean
 }
 
 export function SearchHeader({
@@ -73,12 +79,13 @@ export function SearchHeader({
   comboboxAttrs,
   onHelpClick,
   regexMode,
+  onPhone = false,
 }: SearchHeaderProps): React.ReactElement {
   const { t } = useTranslation()
   const keyboardHints = useKeyboardHints()
   return (
     <ViewHeader>
-      <div className="mx-auto max-w-list space-y-2">
+      <div className={cn('mx-auto max-w-list', !onPhone && 'space-y-2')}>
         <FeaturePageHeader title={t('sidebar.search')} className="md:mt-3" />
         <form
           onSubmit={onSubmit}
@@ -108,11 +115,11 @@ export function SearchHeader({
               .filter(Boolean)
               .join(' ')}
             className={regexMode ? 'font-mono' : undefined}
-            // On a phone the input takes the first row and the toggles,
+            // In a narrow window the input takes the first row and the toggles,
             // submit and help share the second, instead of a row each. A set
             // width elsewhere: sized by its text, the field grew once the
             // clear button padded it, and pushed the controls beside it.
-            wrapperClassName="max-sm:w-full sm:w-72"
+            wrapperClassName={onPhone ? 'min-w-0 flex-1' : 'max-sm:w-full sm:w-72'}
             {...comboboxAttrs}
           />
           {regexMode ? (
@@ -121,9 +128,11 @@ export function SearchHeader({
             </span>
           ) : null}
           {toggleRow}
-          <Button type="submit" variant="outline" disabled={!query.trim()}>
-            {t('search.searchButton')}
-          </Button>
+          {!onPhone && (
+            <Button type="submit" variant="outline" disabled={!query.trim()}>
+              {t('search.searchButton')}
+            </Button>
+          )}
           {onHelpClick ? (
             <IconButton
               type="button"
@@ -136,7 +145,7 @@ export function SearchHeader({
               <HelpCircle aria-hidden="true" />
             </IconButton>
           ) : null}
-          {searchLoading ? (
+          {onPhone ? null : searchLoading ? (
             <span
               className="flex items-center gap-1.5 text-xs text-muted-foreground"
               data-testid="search-fetching-indicator"
@@ -149,7 +158,10 @@ export function SearchHeader({
             </span>
           ) : null}
         </form>
-        <p id="search-filter-hint" className="mt-1 text-xs text-muted-foreground">
+        <p
+          id="search-filter-hint"
+          className={onPhone ? 'sr-only' : 'mt-1 text-xs text-muted-foreground'}
+        >
           {t('search.filterSyntaxIntro')}
           {keyboardHints && ` ${t('search.filterHelpKey')}`}
         </p>

@@ -1403,4 +1403,10 @@ export const common: Record<string, string> = {
   'filters.example.dateBefore': 'before a date',
   'filters.example.dateAfter': 'after a date',
   'filters.example.page': 'a page',
+
+  // Translators: phone, on Pages, Search and Graph: the button that opens the sheet with the
+  // view's filters, and the sheet's title. {{count}} = how many filters are switched on.
+  'filters.title': 'Filters',
+  'filters.titleWithCount_one': 'Filters, {{count}} active',
+  'filters.titleWithCount_other': 'Filters, {{count}} active',
 }

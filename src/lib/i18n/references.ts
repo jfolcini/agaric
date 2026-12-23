@@ -254,10 +254,8 @@ export const references: Record<string, string> = {
   'graph.local.depthOption_other': '{{count}} hops',
   'graph.local.depthGroupLabel': 'Neighborhood depth',
 
-  // Translators: Graph view filter bar: its screen-reader name, and the button that removes every
-  // filter.
+  // Translators: Graph view filter bar: its screen-reader name.
   'graph.filter.legend': 'Graph filters',
-  'graph.filter.clearAll': 'Clear all',
 
   // Translators: Graph filter bar: live announcement of the number of filters ({{count}}), and
   // notices at the end of the bar: {{filtered}} of {{total}} pages shown; {{shown}} of {{total}}

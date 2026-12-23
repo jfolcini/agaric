@@ -119,7 +119,6 @@ export const references: Record<string, string> = {
   'graph.local.depthOption_other': '{{count}} sauts',
   'graph.local.depthGroupLabel': 'Profondeur du voisinage',
   'graph.filter.legend': 'Filtres du graphe',
-  'graph.filter.clearAll': 'Tout effacer',
   'graph.filter.filtersApplied_one': '{{count}} filtre appliqué',
   'graph.filter.filtersApplied_other': '{{count}} filtres appliqués',
   'graph.filter.showingCount': 'Affichage de {{filtered}} sur {{total}} pages',

@@ -364,6 +364,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A load failure is reported once: a list that shows it inline (`ListViewState`'s alert, above any rows it keeps) raises no toast for it.
 - **Filter UI.**
   `FilterBar` with `FilterPill`s, and a dropdown sort.
+  A touch phone gives a view one row of controls: Pages, Search and Graph put their filters and their switches in a `FiltersSheet` (#7609), whose button counts the ones that are on.
+  The filters the user added also show as removable chips on one line under the row (`FilterBar`'s `line`), which scrolls sideways and is absent without one.
 - **Inline tokens.**
   A page link and a URL look alike: text in the link colour (`--color-link`, a block reference's hue) with its underline, at the weight of the text around it; only a URL's ↗ tells them apart, as it leaves the app.
   A block reference is a tinted chip in the same hue, as it shows another block's text; a tag is a muted pill, a label rather than a link; the link that lists a row in Incoming links wears a hairline outline (`ref-chip-anchor`).

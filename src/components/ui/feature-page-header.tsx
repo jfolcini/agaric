@@ -23,13 +23,14 @@
  * Slots:
  *  - `title`            (required) — rendered as `<h1>`. The view's
  *                       accessible page title. Truncates on overflow.
- *                       Screen-reader only below `md`, where the header bar
- *                       shows the view's name.
+ *                       Screen-reader only below `md` and on a phone on its
+ *                       side, where the header bar shows the view's name.
  *  - `titleLabel`       (optional) — the heading's accessible name, where the
  *                       visible title says less than a screen reader needs.
  *  - `subtitle`         (optional) — a muted line under the title, which
- *                       leaves the screen with it below `md`.
- *  - `large`            (optional) — the 30 px title of the journal's views.
+ *                       leaves the screen with it.
+ *  - `large`            (optional) — the 30 px title of the journal's views,
+ *                       which a phone on its side keeps.
  *  - `breadcrumb`       (optional) — full node, typically a `<nav>` with
  *                       aria-label. Sits above the title row.
  *  - `actions`          (optional) — right-aligned action buttons /
@@ -53,6 +54,7 @@
 
 import type * as React from 'react'
 
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
 
 export interface FeaturePageHeaderProps {
@@ -97,58 +99,66 @@ const FeaturePageHeader = ({
   actions,
   kebab,
   className,
-}: FeaturePageHeaderProps) => (
-  <header
-    ref={ref}
-    data-slot="feature-page-header"
-    className={cn(
-      'feature-page-header flex flex-col gap-2',
-      // A title-only header has nothing left to show on a phone, so it leaves
-      // the flow and its parent's `space-y-*` or `gap-*` puts no gap under it.
-      breadcrumb == null && actions == null && kebab == null && 'max-md:absolute',
-      className,
-    )}
-  >
-    {breadcrumb != null && <div data-slot="feature-page-header-breadcrumb">{breadcrumb}</div>}
-    {/* A touch button is taller than a `large` title: every row takes that height,
+}: FeaturePageHeaderProps) => {
+  const phoneLayout = usePhoneLayout()
+  const inBar = phoneLayout && !large
+  return (
+    <header
+      ref={ref}
+      data-slot="feature-page-header"
+      className={cn(
+        'feature-page-header flex flex-col gap-2',
+        // A title-only header has nothing left to show on a phone, so it leaves
+        // the flow and its parent's `space-y-*` or `gap-*` puts no gap under it.
+        breadcrumb == null &&
+          actions == null &&
+          kebab == null &&
+          (inBar ? 'absolute' : 'max-md:absolute'),
+        className,
+      )}
+    >
+      {breadcrumb != null && <div data-slot="feature-page-header-breadcrumb">{breadcrumb}</div>}
+      {/* A touch button is taller than a `large` title: every row takes that height,
         so the title stands the same with buttons beside it and without. */}
-    <div className={cn('flex items-center gap-2', large && 'coarse:min-h-(--touch-target)')}>
-      {/* Below `md` the header bar already names the view (the shell label,
+      <div className={cn('flex items-center gap-2', large && 'coarse:min-h-(--touch-target)')}>
+        {/* On a phone the header bar already names the view (the shell label,
           or the journal's date and mode), so the visible title would be the
           second one on the screen. It stays the view's one heading for
           assistive tech. */}
-      <h1
-        data-slot="feature-page-header-title"
-        aria-label={titleLabel}
-        className={cn(
-          'flex-1 truncate font-semibold tracking-tight max-md:sr-only',
-          // The padding holds a deeper descender than Inter's, which `truncate` would cut.
-          large ? '-mb-1 pb-1 text-3xl' : 'text-2xl',
+        <h1
+          data-slot="feature-page-header-title"
+          aria-label={titleLabel}
+          className={cn(
+            'flex-1 truncate font-semibold tracking-tight max-md:sr-only',
+            // The padding holds a deeper descender than Inter's, which `truncate` would cut.
+            large ? '-mb-1 pb-1 text-3xl' : 'text-2xl',
+            inBar && 'sr-only',
+          )}
+        >
+          {title}
+        </h1>
+        {actions != null && (
+          <div data-slot="feature-page-header-actions" className="ml-auto flex items-center gap-1">
+            {actions}
+          </div>
         )}
-      >
-        {title}
-      </h1>
-      {actions != null && (
-        <div data-slot="feature-page-header-actions" className="ml-auto flex items-center gap-1">
-          {actions}
-        </div>
+        {kebab != null && (
+          <div data-slot="feature-page-header-kebab" className="flex items-center">
+            {kebab}
+          </div>
+        )}
+      </div>
+      {subtitle != null && (
+        <p
+          data-slot="feature-page-header-subtitle"
+          className={cn('-mt-1 text-sm text-muted-foreground max-md:sr-only', inBar && 'sr-only')}
+        >
+          {subtitle}
+        </p>
       )}
-      {kebab != null && (
-        <div data-slot="feature-page-header-kebab" className="flex items-center">
-          {kebab}
-        </div>
-      )}
-    </div>
-    {subtitle != null && (
-      <p
-        data-slot="feature-page-header-subtitle"
-        className="-mt-1 text-sm text-muted-foreground max-md:sr-only"
-      >
-        {subtitle}
-      </p>
-    )}
-  </header>
-)
+    </header>
+  )
+}
 
 FeaturePageHeader.displayName = 'FeaturePageHeader'
 

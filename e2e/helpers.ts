@@ -640,6 +640,27 @@ export function activeSheet(page: Page): Locator {
   return page.locator('[data-slot="sheet-content"]').last()
 }
 
+/** Open a phone's Filters sheet, on Pages, Search or Graph, and return it. */
+export async function openFiltersSheet(page: Page): Promise<Locator> {
+  await page.getByTestId('filters-button').tap()
+  const sheet = page.getByRole('dialog', { name: 'Filters', exact: true })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
+
+/** Add a filter of the Pages menu that needs no value from the open Filters sheet. */
+export async function addPagesFilterInSheet(
+  page: Page,
+  sheet: Locator,
+  filter: string,
+): Promise<void> {
+  await sheet.getByRole('button', { name: 'Add filter', exact: true }).tap()
+  const menu = page.getByRole('dialog', { name: 'Add filter', exact: true })
+  await menu.getByRole('button', { name: new RegExp(`^${filter}`) }).tap()
+  await expect(menu).toBeHidden()
+  await expect(sheet.locator('[data-slot="filter-pill"]', { hasText: filter })).toBeVisible()
+}
+
 /**
  * Open a user property's sheet from its Settings › Properties row, and
  * return it: a dialog on a wide screen, a bottom sheet on a phone. It holds the

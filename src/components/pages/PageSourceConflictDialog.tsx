@@ -22,9 +22,9 @@ const CHANGE_GLYPH: Record<SourceChange['kind'], string> = {
 }
 
 const CHANGE_GLYPH_CLASS: Record<SourceChange['kind'], string> = {
-  added: 'text-op-create-foreground',
+  added: 'text-alert-tip-foreground',
   removed: 'text-destructive',
-  changed: 'text-op-edit-foreground',
+  changed: 'text-alert-info-foreground',
 }
 
 const CHANGE_LABEL_KEY: Record<SourceChange['kind'], string> = {

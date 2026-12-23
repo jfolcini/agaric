@@ -11,6 +11,7 @@ import {
   ipc,
   navigateToView,
   openAddFilter,
+  openFiltersSheet,
   openSettingsTab,
   pairOnePeer,
   pickFilterRow,
@@ -171,6 +172,7 @@ export async function listMenus(scene: Scene): Promise<void> {
   await shot('search-help', () => page.getByTestId('search-help-button').click(), dialog)
   await dismiss(page, layout, 1)
   await shot('search-chips', () => search.fill('review edited:7d edited:soon'))
+  if (layout === 'phone') await shot('search-filters-sheet', () => openFiltersSheet(page))
   await shot('search-add-filter', () => page.getByTestId('add-filter-button').click(), popover)
   await shot(
     'search-edited-form',
@@ -272,23 +274,33 @@ export async function listMenus(scene: Scene): Promise<void> {
 
 /** Each view's own *Add filter* menu, and one form of each kind. */
 async function filterMenus({ page, layout, shot }: Scene): Promise<void> {
+  // One layer on a phone, where the Filters sheet below stays open.
+  const close = () => dismiss(page, layout, layout === 'phone' ? 1 : 2)
   const popover = { crop: activePopover(page), around: 40 }
   const shotForm = async (name: string, filter: string, scope: Page | Locator = page) => {
     await shot(name, () => pickFilterRow(page, filter, scope), popover)
-    await dismiss(page, layout)
+    await close()
   }
   const shotMenu = async (name: string, scope: Page | Locator = page) => {
     await shot(name, () => openAddFilter(page, scope), popover)
-    await dismiss(page, layout)
+    await close()
   }
-  await navigateToView(page, 'Pages')
-  await shotMenu('pages-add-filter')
-  await shotForm('filter-form-path', 'Page path')
-  await shotForm('filter-form-property', 'Has property')
-  await navigateToView(page, 'Graph')
-  await shotMenu('graph-add-filter')
-  await shotForm('filter-form-values', 'Status')
-  await shotForm('filter-form-tag', 'Tag')
+  // On a phone Pages and Graph have theirs in the Filters sheet.
+  const inFilters = async (view: string, shots: (scope: Page | Locator) => Promise<void>) => {
+    await navigateToView(page, view)
+    await shots(layout === 'phone' ? await openFiltersSheet(page) : page)
+    if (layout === 'phone') await close()
+  }
+  await inFilters('Pages', async (scope) => {
+    await shotMenu('pages-add-filter', scope)
+    await shotForm('filter-form-path', 'Page path', scope)
+    await shotForm('filter-form-property', 'Has property', scope)
+  })
+  await inFilters('Graph', async (scope) => {
+    await shotMenu('graph-add-filter', scope)
+    await shotForm('filter-form-values', 'Status', scope)
+    await shotForm('filter-form-tag', 'Tag', scope)
+  })
   await navigateToView(page, 'Advanced query')
   await shotMenu('query-add-filter')
   await shotForm('filter-form-date', 'Due date')

@@ -763,4 +763,7 @@ export const common: Record<string, string> = {
   'filters.example.dateBefore': 'antes de uma data',
   'filters.example.dateAfter': 'depois de uma data',
   'filters.example.page': 'uma página',
+  'filters.title': 'Filtros',
+  'filters.titleWithCount_one': 'Filtros, {{count}} ativo',
+  'filters.titleWithCount_other': 'Filtros, {{count}} ativos',
 }

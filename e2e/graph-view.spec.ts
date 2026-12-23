@@ -732,7 +732,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 })
 
-// On a phone the filters are a plain bar above the canvas, not a box
+// On a phone the controls are a plain row above the canvas, not a box
 // inside it, and the canvas ends above the bottom bar.
 test.describe('Graph view on a phone @graph @mobile', () => {
   const phone = devices['Pixel 7']
@@ -743,7 +743,7 @@ test.describe('Graph view on a phone @graph @mobile', () => {
     userAgent: phone.userAgent,
   })
 
-  test('the filter bar sits above the canvas, unboxed, and the canvas ends above the bottom bar', async ({
+  test('the row of controls sits above the canvas, unboxed, and the canvas ends above the bottom bar', async ({
     page,
   }) => {
     test.slow()
@@ -758,9 +758,9 @@ test.describe('Graph view on a phone @graph @mobile', () => {
       return b
     }
     const canvas = await box('graph-view')
-    const filters = await box('graph-tag-filter')
-    expect(filters.y + filters.height).toBeLessThanOrEqual(canvas.y)
-    for (const testId of ['graph-filter-bar', 'local-graph-control']) {
+    const controls = await box('graph-tag-filter')
+    expect(controls.y + controls.height).toBeLessThanOrEqual(canvas.y)
+    for (const testId of ['graph-tag-filter', 'local-graph-control']) {
       await expect(page.getByTestId(testId)).toHaveCSS('border-top-width', '0px')
     }
 

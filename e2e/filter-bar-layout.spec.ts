@@ -1,5 +1,6 @@
 /**
- * Every filter bar has one layout, phone and desktop: the active
+ * Every filter bar has one layout, phone and desktop, where a phone has the bars
+ * of Pages, Search and Graph in a sheet (`phone-filters.spec.ts`): the active
  * chips on their own row, above the actions row that starts with Add filter,
  * Add filter shows the funnel, and the view's trailing controls end the row.
  * Each chip's × takes 24 px of a pointer (WCAG 2.5.8). A small field in a filter
@@ -10,10 +11,12 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  addPagesFilterInSheet,
   chooseSelectOption,
   expect,
   ipc,
   navigateToView,
+  openFiltersSheet,
   openPage,
   openPageMobile,
   openPageProperties,
@@ -76,26 +79,33 @@ interface View {
   name: string
   open: (page: Page, phone: boolean) => Promise<Locator>
   /** The view's trailing controls, when it has any. */
-  trailing?: (bar: Locator) => Locator
+  trailing?: (bar: Locator, phone: boolean) => Locator
 }
 
 const VIEWS: View[] = [
   {
     // The default "Exclude journal" chip. Focus on this page sits beside the
-    // bar, outside its error boundary.
+    // bar, outside its error boundary; in a phone's sheet the count ends the row.
     name: 'Graph',
-    open: async (page) => {
+    open: async (page, phone) => {
       await navigateToView(page, 'Graph')
-      return page.getByTestId('graph-tag-filter')
+      if (!phone) return page.getByTestId('graph-tag-filter')
+      const sheet = await openFiltersSheet(page)
+      const menu = await pickFilterRow(page, 'Has backlinks', sheet)
+      await menu.getByRole('button', { name: 'Yes', exact: true }).tap()
+      return sheet.getByTestId('graph-filter-bar')
     },
-    trailing: (bar) => bar.getByTestId('local-graph-control'),
+    trailing: (bar, phone) => bar.getByTestId(phone ? 'graph-filter-count' : 'local-graph-control'),
   },
   {
     // The default "Exclude journal pages" chip.
     name: 'Pages',
-    open: async (page) => {
+    open: async (page, phone) => {
       await navigateToView(page, 'Pages')
-      return page.getByTestId('page-browser-filter-row')
+      if (!phone) return page.getByTestId('page-browser-filter-row')
+      const sheet = await openFiltersSheet(page)
+      await addPagesFilterInSheet(page, sheet, 'Empty page')
+      return sheet.getByTestId('page-browser-filter-row')
     },
   },
   {
@@ -109,10 +119,11 @@ const VIEWS: View[] = [
   },
   {
     name: 'Search',
-    open: async (page) => {
+    open: async (page, phone) => {
       await navigateToView(page, 'Search')
       await page.getByPlaceholder('Search blocks...').fill('tag:#work')
-      return page.getByTestId('filter-chip-bar')
+      const view = phone ? await openFiltersSheet(page) : page
+      return view.getByTestId('filter-chip-bar')
     },
   },
   {
@@ -142,7 +153,7 @@ for (const phone of [false, true]) {
       }) => {
         const bar = await view.open(page, phone)
         await expectChipsAboveAddFilter(bar)
-        if (view.trailing) await expectTrailingAtEnd(bar, view.trailing(bar))
+        if (view.trailing) await expectTrailingAtEnd(bar, view.trailing(bar, phone))
       })
     }
 

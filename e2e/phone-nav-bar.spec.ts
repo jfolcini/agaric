@@ -257,24 +257,24 @@ test.describe('The bottom bar on a phone held upright (#7609) @mobile @journal @
   // The tap blurs the field on its press: a bar back before the release would
   // stand between the finger and the row, and the row would miss its click.
   test('a tap on a row where the bar was, made while typing, opens the row', async ({ page }) => {
-    await seedBulkPages(page, 30)
-    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Settings')
     const bar = await phoneNavBar(page)
+    // As high as it takes for the row to lie under the bar: how many stand above it depends on
+    // whether the machine has a keyboard.
+    const row = await box(page.locator('#main-content').getByRole('button', { name: 'Data' }))
+    const height = Math.round(row.y + row.height / 2 + (await box(bar)).height / 2)
+    await page.setViewportSize({ width: 412, height })
     const cell = await box(bar.getByRole('button', { name: 'Journal', exact: true }))
     const [x, y] = [cell.x + cell.width / 2, cell.y + cell.height / 2]
-    await page.getByPlaceholder('Search pages...').tap()
+    await page.locator('#main-content input').tap()
     await expect(bar).toBeHidden()
-    const title = await page.evaluate(
-      ([px, py]) =>
-        document
-          .elementFromPoint(px, py)
-          ?.closest('[data-page-item]')
-          ?.querySelector('[data-page-title]')
-          ?.getAttribute('data-page-title'),
+    const underTheBar = await page.evaluate(
+      ([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.textContent,
       [x, y] as const,
     )
+    expect(underTheBar).toBe('Data')
     await page.touchscreen.tap(x, y)
-    await expect(pageTitle(page)).toHaveText(title ?? 'a row under the bar')
+    await expect(page.getByTestId('settings-panel-data')).toBeVisible()
     await expect(bar).toBeVisible()
   })
 

@@ -15,3 +15,8 @@ The independent review found nine agenda tests that looked their checkboxes up b
 CI's real-backend lane then found one more: the menu gave the focus back to its button after it had closed, so *New page* pressed right after a filter opened a dialog that could not be typed in. The menu now leaves the focus where it went (`keepFocusThatMovedOn`), shown red in `AddFilterMenu.test.tsx`. The same run failed a test of *Edit as Markdown* that looks for the buffer by role while it holds the page menu's sheet half closed, which hides the view behind it. It passed before only because the references' filter row holds a live region, and that page has too few references to show the row now; the test asks for the hidden element.
 
 Ran: the whole unit suite, `npm run typecheck`, `npm run lint`, the hooks, and every e2e spec the branch touches, on the mock and on the real backend. Left to CI: `e2e/perf.spec.ts` and the WebdriverIO lane.
+
+## After #7716
+
+#7716 put a phone's filters in a sheet. The merge puts this menu in that sheet on Pages and Graph,
+and its specs and the pictures of the menus use the new names of the filters.

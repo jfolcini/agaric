@@ -84,16 +84,16 @@ function isPlainTextOpType(opType: string): boolean {
 
 function opBadgeClasses(opType: string): string {
   if (opType.startsWith('create') || opType.startsWith('restore')) {
-    return 'bg-op-create text-op-create-foreground'
+    return 'bg-muted text-alert-tip-foreground'
   }
   if (opType.startsWith('edit')) {
-    return 'bg-op-edit text-op-edit-foreground'
+    return 'bg-muted text-alert-info-foreground'
   }
   if (opType.startsWith('delete') || opType.startsWith('purge')) {
     return 'bg-alert-error text-alert-error-foreground'
   }
   if (opType.startsWith('move')) {
-    return 'bg-op-move text-op-move-foreground'
+    return 'bg-muted text-op-move'
   }
   if (
     opType.startsWith('tag') ||
@@ -105,7 +105,7 @@ function opBadgeClasses(opType: string): string {
     opType === 'rename_property_option' ||
     opType === 'rewrite_properties'
   ) {
-    return 'bg-op-tag text-op-tag-foreground'
+    return 'bg-muted text-alert-warning-foreground'
   }
   // `rename_attachment` reaches the History list for the first
   // time now that `list_page_history` admits it, so it needs a tone of its
