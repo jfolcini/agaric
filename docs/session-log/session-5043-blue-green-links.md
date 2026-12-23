@@ -1,4 +1,4 @@
-# Session 5036 — blue-green links
+# Session 5043 — blue-green links
 
 Second of three PRs for #7593. Links, page links and block references are blue-green in Light and Dark instead of violet, which read as already visited. Under more contrast every theme takes the same hue, a step stronger.
 
