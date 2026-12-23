@@ -3819,19 +3819,19 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
      iteration count and keep animating under reduced motion. The app's primary
      loading indicator (Spinner → `.animate-spin`, used in ~35 files) was
      spinning at full speed. Hard-kill the animation utilities so they come to
-     rest instead of spinning; `.animate-in` / `.animate-out` are included so
-     Radix enter/exit resolves instantly (Radix's presence machinery detects
-     `animation-name: none` and unmounts without waiting). `!important` beats
-     the utilities' specificity. (Skeleton already self-guards via
-     `motion-safe:animate-pulse`, so its pulse is never applied under reduced
-     motion regardless.) */
+     rest instead of spinning. `!important` beats the utilities' specificity.
+     (Skeleton already self-guards via `motion-safe:animate-pulse`, so its pulse
+     is never applied under reduced motion regardless.)
+
+     A Radix exit (`data-[state=closed]:animate-out`) keeps its name and the
+     0.01ms above: an exit that loses its name while it plays never ends for
+     Radix, so the Select that turns Animations off would stay in the page. */
   :where(:root:not([data-motion='full'])) {
     .animate-spin,
     .animate-pulse,
     .animate-bounce,
     .animate-ping,
-    .animate-in,
-    .animate-out {
+    .animate-in {
       animation: none !important;
     }
   }
@@ -3854,8 +3854,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 :root[data-motion='off'] .animate-pulse,
 :root[data-motion='off'] .animate-bounce,
 :root[data-motion='off'] .animate-ping,
-:root[data-motion='off'] .animate-in,
-:root[data-motion='off'] .animate-out {
+:root[data-motion='off'] .animate-in {
   animation: none !important;
 }
 

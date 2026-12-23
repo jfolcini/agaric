@@ -864,10 +864,13 @@ export const references: Record<string, string> = {
   'palette.titleMatchTag': 'in title',
 
   // Translators: Command palette: info strip after typing [[ (picking a page inserts a link; Enter
-  // is the key); no page matches ({{query}} = typed text); the last row, which opens the Search
-  // view (its shortcut follows it).
+  // is the key); no page matches ({{query}} = typed text); an error after Enter, when the block
+  // being edited is gone ({{title}} = page title); the last row, which opens the Search view (its
+  // shortcut follows it).
   'palette.linkModeBadge': 'Linking to page — Enter inserts',
   'palette.noPageMatch': 'No page named “{{query}}”. Type more to refine.',
+  'palette.linkNotInserted':
+    'The link to “{{title}}” was not inserted: the block it was for is gone.',
   'palette.escalateLabel': 'Search in all pages with toggles',
 
   // Translators: Command palette search results: a page group's screen-reader label

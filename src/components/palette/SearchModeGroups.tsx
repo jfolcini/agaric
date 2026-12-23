@@ -6,6 +6,7 @@ import { FileText } from 'lucide-react'
 import type React from 'react'
 import type { useTranslation } from 'react-i18next'
 
+import { PageIcon } from '@/components/common/PageIcon'
 import type { PaletteGroup } from '@/components/palette/types'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SnippetHighlight } from '@/components/search/SnippetHighlight'
@@ -48,7 +49,12 @@ export function SearchModeGroups({
             data-testid={`palette-page-header-${group.pageId}`}
             className="flex items-center gap-2"
           >
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <PageIcon
+              pageId={group.pageId}
+              fallback={
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              }
+            />
             <span className="flex-1 truncate">{displayPageTitle(group.pageTitle)}</span>
             {group.hasPageNameMatch && (
               // Render the title-match signal as a small

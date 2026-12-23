@@ -106,10 +106,6 @@ frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onCh
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
-# #5965 template-utils: `ids[null]` is undefined, which the next guard drops; the outer check is for the index type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorIndex !== null) {
-# #5965 template-utils: `create_blocks_batch` returns one row per spec and `cursorIndex` indexes a spec, so the id is always there; the guard is for the indexed type
-frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorId !== undefined) context?.onCursorBlock?.(cursorId)
 # #5965 template-utils: a null format throws in `toDateFnsPattern`, inside the try whose catch returns the same fallback; the guard narrows the type
 frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (userFormat == null) return fallback
 # #3763 to-search-filter: `invalid` is the one kind that projects to nothing; switch-exhaustiveness-check requires its case, and a case that does nothing is not missed when emptied or unmatched
@@ -145,6 +141,63 @@ frontend	src/lib/in-page-find/matcher.ts	BlockStatement	38	1	if (haystack.length
 frontend	src/lib/in-page-find/matcher.ts	ConditionalExpression	5	1	if (haystack.length === text.length) {
 # slash-commands: a sort reads a comparator's `undefined` as 0, so rows that match alike keep the catalogue's order either way.
 frontend	src/lib/slash-commands.ts	ArrowFunction	18	1	const baseSort = () => 0
+# nested-rename: a listener left on after its component unmounts only calls a React store callback that does nothing
+frontend	src/lib/nested-rename.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
+# block-title: `split` gives at least one part and `untitledOr` no empty line, so the `?.` and the `?? []` are for the type
+frontend	src/lib/block-title.ts	OptionalChaining	29	1	return untitledOr(shownLine(content?.split('\n')[0]?.replace(/\r$/, '') ?? ''))
+frontend	src/lib/block-title.ts	ArrayDeclaration	69	1	const units = firstLine.match(/\uE000\/?[0-9A-Z]{26}\uE001|./gs) ?? []
+# block-title and first-line-text: any mode but `full` labels a page by its last part
+frontend	src/lib/block-title.ts	StringLiteral	42	1	return link ? getPageDisplayName(target, 'leaf').label : target
+frontend	src/lib/first-line-text.ts	StringLiteral	75	1	return node.attrs.label ?? getPageDisplayName(names.title(node.attrs.id), 'leaf').label
+# first-line-text: these cases have no words, and `join` writes nothing for the `undefined` a missed case returns
+frontend	src/lib/first-line-text.ts	StringLiteral	6	1	case 'footnote_ref':
+frontend	src/lib/first-line-text.ts	StringLiteral	6	1	case 'hardBreak':
+frontend	src/lib/first-line-text.ts	StringLiteral	6	1	case 'image':
+frontend	src/lib/first-line-text.ts	ConditionalExpression	1	1	case 'math_inline': {
+frontend	src/lib/first-line-text.ts	StringLiteral	6	1	case 'math_inline': {
+frontend	src/lib/first-line-text.ts	BlockStatement	21	1	case 'math_inline': {
+frontend	src/lib/first-line-text.ts	ArrayDeclaration	32	1	const inline = node.content ?? []
+# first-line-text: `parse` gives a document, a quote and a list item at least an empty paragraph, so each `?.` is for the type
+frontend	src/lib/first-line-text.ts	OptionalChaining	9	1	switch (node?.type) {
+frontend	src/lib/first-line-text.ts	OptionalChaining	18	1	return blockText(node.content?.[0], names)
+frontend	src/lib/first-line-text.ts	OptionalChaining	18	1	return blockText(node.content?.[0]?.content?.[0], names)
+frontend	src/lib/first-line-text.ts	OptionalChaining	18	1	return blockText(parse(content).content?.[0], names)
+# last-edited: a filter's value holds no line break, so `DATE` matches all of it with or without its `^` and `$`, and always; `isIsoDate` refuses any default day
+frontend	src/lib/last-edited.ts	Regex	14	1	const DATE = /^([<>]=?|=)?(.*)$/
+frontend	src/lib/last-edited.ts	StringLiteral	15	1	const [, op = '', day = ''] = DATE.exec(value) ?? []
+frontend	src/lib/last-edited.ts	StringLiteral	25	1	const [, op = '', day = ''] = DATE.exec(value) ?? []
+frontend	src/lib/last-edited.ts	ArrayDeclaration	51	1	const [, op = '', day = ''] = DATE.exec(value) ?? []
+# spore-print: `COLORS` holds a colour for each of the seven weekdays; the `?? ''` is for the indexed type
+frontend	src/lib/spore-print.ts	StringLiteral	86	1	const color = COLORS[dark ? 'dark' : 'light'][new Date(`${date}T12:00`).getDay()] ?? ''
+# spore-print: `seeded` gives whole multiples of 2^-32, and 0.92 is none; at 0.93 along a gill both arms of the width are 1
+frontend	src/lib/spore-print.ts	EqualityOperator	5	1	if (random() < 0.92) gills.push([angle + gap * 0.5, 0.68 + random() * 0.1, 0.62])
+frontend	src/lib/spore-print.ts	EqualityOperator	5	1	if (random() < 0.92) gills.push([angle + gap * 1.5, 0.68 + random() * 0.1, 0.62])
+frontend	src/lib/spore-print.ts	EqualityOperator	2	1	(along > 0.93 ? 1 - ((along - 0.93) / 0.07) ** 2 * 0.86 : 1)
+# query-text: `filterToQueryText` keeps a text only when it reads back as the same filter, which neither arm's words for another window do
+frontend	src/lib/query-text.ts	ConditionalExpression	8	1	return spec.type === 'Rolling' ? [`edited:${spec.days}d`] : []
+frontend	src/lib/query-text.ts	ArrayDeclaration	61	1	return spec.type === 'Rolling' ? [`edited:${spec.days}d`] : []
+# gesture-coachmark: sent and heard only through `LINE_WRITTEN_EVENT`, so the text is never compared
+frontend	src/lib/gesture-coachmark.ts	StringLiteral	35	1	export const LINE_WRITTEN_EVENT = 'agaric:lineWritten'
+# in-page find: a link always has its `attrs`; the `?.` is for the type the nodes share. Any mode but `full` labels a page by its last part
+frontend	src/lib/in-page-find/block-text.ts	OptionalChaining	6	1	push(node.attrs?.label ?? linkText(id), null)
+frontend	src/lib/in-page-find/block-text.ts	StringLiteral	65	1	linkText = (id: string) => getPageDisplayName(resolveTitle(id), 'leaf').label,
+# query-result-columns: `titleOf` gives back what is no block's id, so a number too; the test is for its type
+frontend	src/lib/query-result-columns.ts	ConditionalExpression	8	1	return typeof value === 'string' ? titleOf(value) : value
+# logseq-query: no `(…)` of a Logseq query becomes an `edited` token; the case is for the exhaustive switch
+frontend	src/lib/logseq-query.ts	StringLiteral	6	1	case 'edited':
+# overlay-events: the event's name is this constant for the palette that sends it and for `App`, which listens
+frontend	src/lib/overlay-events.ts	StringLiteral	31	1	export const SYNC_NOW_EVENT = 'agaric:syncNow'
+# settings-index: `t` of no key is `''`, so such an entry would match by its name alone, and is in `named` then
+frontend	src/lib/settings-index.ts	ConditionalExpression	1	1	entry.keywordsKey !== undefined &&
+# preferences: a stored value that `parse` refuses reads as the default, so refusing the default itself changes nothing (its other arms are killed), and no one reads the error's text
+frontend	src/lib/preferences.ts	ConditionalExpression	5	1	if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
+frontend	src/lib/preferences.ts	StringLiteral	13	1	if (raw === 'default' || raw === 'plain' || raw === 'spore') return raw
+frontend	src/lib/preferences.ts	StringLiteral	59	1	const AGENDA_SORT_BYS: readonly AgendaSortBy[] = ['date', 'priority', 'state', 'page']
+frontend	src/lib/preferences.ts	StringLiteral	17	1	throw new Error(`invalid look: ${raw}`)
+frontend	src/lib/preferences.ts	StringLiteral	41	1	if (font === undefined) throw new Error(`invalid note font: ${raw}`)
+frontend	src/lib/preferences.ts	StringLiteral	43	1	if (accent === undefined) throw new Error(`invalid accent: ${raw}`)
+frontend	src/lib/preferences.ts	StringLiteral	42	1	if (value === undefined) throw new Error(`not one of ${values.join(', ')}: ${raw}`)
+frontend	src/lib/preferences.ts	StringLiteral	68	1	if (value === undefined) throw new Error(`not one of ${values.join(', ')}: ${raw}`)
 # remote-patch: `untouched` gets undefined only for a block page mode's tree holds and its saved map does not, which no save path leaves; the guard keeps such a block's text (kept as new) instead of throwing
 frontend	src/editor/page-mode/remote-patch.ts	BooleanLiteral	33	1	if (saved === undefined) return false
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (saved === undefined) return false
@@ -166,6 +219,41 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markd
 # undo: `redo` tells `'ok'` and `'dropped'` from the rest and reads no other status, so a retained attempt with another text, or with none, ends the group the same way; the type admits neither
 frontend	src/stores/undo.ts	ObjectLiteral	8	1	return { status: 'retained' }
 frontend	src/stores/undo.ts	StringLiteral	18	1	return { status: 'retained' }
+# nested-rename: only a name with a `/` stands under another or is a new title, so the text of an untitled page is never compared alike
+frontend	src/stores/nested-rename.ts	StringLiteral	54	1	.map((page) => ({ id: page.id, name: page.content ?? '' }))
+# nested-rename: names of one length take each other's old title only if both starts are the same name, which is no rename; and `renameNested` returns without a space before `write`
+frontend	src/stores/nested-rename.ts	EqualityOperator	1	1	to.length > from.length ? b.from.length - a.from.length : a.from.length - b.from.length,
+frontend	src/stores/nested-rename.ts	ConditionalExpression	24	1	if (kind === 'tags' && spaceId !== null) {
+# nested-rename: the backend refuses a page's new title in `Tag/` unless a tag moves with it, so `to` is null whenever `from` is; `to` alone is null for a notes page whose tag is gone, under which nothing is renamed either way. The other arms share these keys and are killed
+frontend	src/stores/nested-rename.ts	LogicalOperator	14	1	const kind = from !== null && to !== null ? 'tags' : 'pages'
+frontend	src/stores/nested-rename.ts	ConditionalExpression	14	1	const kind = from !== null && to !== null ? 'tags' : 'pages'
+frontend	src/stores/nested-rename.ts	ConditionalExpression	31	1	const kind = from !== null && to !== null ? 'tags' : 'pages'
+frontend	src/stores/nested-rename.ts	LogicalOperator	15	1	const names = from !== null && to !== null ? { ...done, from, to } : done
+frontend	src/stores/nested-rename.ts	ConditionalExpression	15	1	const names = from !== null && to !== null ? { ...done, from, to } : done
+frontend	src/stores/nested-rename.ts	ConditionalExpression	32	1	const names = from !== null && to !== null ? { ...done, from, to } : done
+# undo: the text is only compared through `NOTHING_LEFT`
+frontend	src/stores/undo.ts	StringLiteral	29	1	export const NOTHING_LEFT = 'nothing-left'
+# undo: `true` arm killed; a `visitStart` that is undefined reads as one that is absent
+frontend	src/stores/undo.ts	ConditionalExpression	8	1	return visitStart === undefined ? empty : { ...empty, visitStart }
+# undo: `clears` is only compared with the count at the press, which counting down changes too
+frontend	src/stores/undo.ts	AssignmentOperator	12	1	if (queue) queue.clears += 1
+# undo: read only once an undo went through, when the refs have replaced it
+frontend	src/stores/undo.ts	ArrayDeclaration	28	1	let newestFirst: OpRef[] = []
+# tabs: `closedTabs` is mapped from `state.closedTabs`, so both hold the index; the `?.` is for the indexed type
+frontend	src/stores/tabs.ts	OptionalChaining	41	1	closedTabs.some(({ tab }, i) => tab !== state.closedTabs[i]?.tab)
+# useCommandPaletteStore: `open$` sets it before the palette shows
+frontend	src/stores/useCommandPaletteStore.ts	BooleanLiteral	9	1	newTab: false,
+# page-blocks-reducers: `false` arm, the others are killed: the text of a block just written is never null in the answer; the test is for the row's type
+frontend	src/stores/page-blocks-reducers.ts	ConditionalExpression	5	1	if (typeof written !== 'string' || written === sent || !save.isNewest()) return
+# page-blocks-reducers: with nothing to wait for, the command goes out a tick later; no gesture makes two changes in one tick
+frontend	src/stores/page-blocks-reducers.ts	ArrayDeclaration	21	1	const turn = inTurn([])
+frontend	src/stores/page-blocks-reducers.ts	ConditionalExpression	5	3	if (turn) await turn
+# space: the lengths are compared first, so `b[i]` is always there; the `?.` is for the indexed type
+frontend	src/stores/space.ts	OptionalChaining	20	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+frontend	src/stores/space.ts	OptionalChaining	43	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+frontend	src/stores/space.ts	OptionalChaining	76	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
+# space: with no default space set, removing the preference changes nothing
+frontend	src/stores/space.ts	ConditionalExpression	5	1	if (defaultSpace !== null && !spaces.some((s) => s.id === defaultSpace)) {
 # picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
 frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
@@ -258,3 +346,22 @@ rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str
 # snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
 rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
+# loro_apply: the root group is ranked again to the ranks it has
+rust	agaric-engine/src/apply/loro_apply.rs	replace && with || in prune_subtree_from_space_doc	if !detached.is_empty() && !matches!(&old_parent, Some(None)) {
+# loro_apply: only a replay reaches this arm; the purge commands purge the docs with `dispatch_purge_engine_fanout`
+rust	agaric-engine/src/apply/loro_apply.rs	replace match guard replay with true in apply_purge_block_via_loro	None if replay => state.registry.spaces_containing(p.block_id.as_str()),
+# loro_sync: the closure runs inline either way; `block_in_place` only lets a sibling worker run meanwhile
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete match arm Ok(RuntimeFlavor::MultiThread) in cpu_block_in_place	Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
+# loro_sync: the count of rounds only decides whether a warning is logged
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in resolve_changed_page_ids	rounds += 1;
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with < in resolve_changed_page_ids	if rounds > 1 {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with == in resolve_changed_page_ids	if rounds > 1 {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with >= in resolve_changed_page_ids	if rounds > 1 {
+# loro_sync: the report is a log line; the caller returns the error either way
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in report_parent_fk_violation	if !is_fk_violation {
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace == with != in report_parent_fk_violation	.is_some_and(|code| code == "787");
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violation with ()	let is_fk_violation = err
+# loro_sync: the condition only decides whether a warning is logged
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
+# loro_sync: the count is a log field
+rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in account_unresolved_slot	out.quarantined += 1;

@@ -477,12 +477,6 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     visitStart: number | undefined,
   ): Promise<HistoryStep | null> {
     const refs = entry.refs as OpRef[]
-    const dropEntry = () =>
-      updateVisit(pageId, visitStart, (current) => ({
-        ...current,
-        undoStack: withoutEntry(current.undoStack, entry),
-      }))
-
     let results: UndoResult[]
     try {
       results = await revertNewestFirst(refs)
@@ -491,14 +485,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       // An undo reviving a taken name says which name.
       notify.warning(takenNameReason(err) ?? t('undo.batchUnavailable'))
       // A permanent failure would wedge Ctrl+Z on this entry; drop it.
-      if (isPermanentRevertFailure(err)) dropEntry()
-      return null
-    }
-
-    // Defensive: an empty response means nothing was reverted; drop the dead
-    // entry so Ctrl+Z isn't stuck resubmitting it forever.
-    if (results.length === 0) {
-      dropEntry()
+      if (isPermanentRevertFailure(err)) {
+        updateVisit(pageId, visitStart, (current) => ({
+          ...current,
+          undoStack: withoutEntry(current.undoStack, entry),
+        }))
+      }
       return null
     }
 
@@ -675,31 +667,23 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
         const oldest = results[0]
 
-        // A dropped ref changes the accounting even when NOTHING redid
-        // successfully (groupSize 1, first attempt permanently rejected):
-        // the stale group-size entry has to go, or it outlives its refs.
-        if (oldest || droppedCount > 0) {
-          const residual = groupSize - results.length - droppedCount
-          updateVisit(pageId, visitStart, (current) => {
-            // A partial redo keeps a residual entry for the ops still
-            // pending, preserving `sum(redoGroupSizes) <= redoStack.length`.
-            let redoGroupSizes = current.redoGroupSizes
-            if (redoGroupSizes.length > 0) {
-              const trimmed = redoGroupSizes.slice(0, -1)
-              redoGroupSizes = residual > 0 ? [...trimmed, residual] : trimmed
-            }
-            // A redo that replayed nothing pushes no entry: `{ refs: [] }`
-            // is neither ref-addressable nor a positional target.
-            const refs = results.map((result) => result.new_op_ref)
-            const undoStack: UndoStackEntry[] = oldest
-              ? [{ refs, at: Date.now(), redone: true as const }, ...current.undoStack].slice(
-                  0,
-                  MAX_UNDO_STACK,
-                )
-              : current.undoStack
-            return { ...current, redoGroupSizes, undoStack }
-          })
-        }
+        const residual = groupSize - results.length - droppedCount
+        updateVisit(pageId, visitStart, (current) => {
+          // A partial redo keeps a residual entry for the ops still
+          // pending, preserving `sum(redoGroupSizes) <= redoStack.length`.
+          let redoGroupSizes = current.redoGroupSizes
+          if (redoGroupSizes.length > 0) {
+            const trimmed = redoGroupSizes.slice(0, -1)
+            redoGroupSizes = residual > 0 ? [...trimmed, residual] : trimmed
+          }
+          // A redo that replayed nothing pushes no entry: `{ refs: [] }`
+          // is neither ref-addressable nor a positional target.
+          const refs = results.map((result) => result.new_op_ref)
+          const undoStack: UndoStackEntry[] = oldest
+            ? [{ refs, at: Date.now(), redone: true as const }, ...current.undoStack]
+            : current.undoStack
+          return { ...current, redoGroupSizes, undoStack }
+        })
 
         return oldest ? historyStep(results, redoneChange(oldest.new_op_type)) : null
       }),

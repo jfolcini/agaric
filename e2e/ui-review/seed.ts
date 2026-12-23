@@ -119,6 +119,7 @@ export async function seedShowcase(page: Page): Promise<void> {
     '## Bread',
     'Overnight loaf: 500 g flour, 350 g water, 10 g salt, a pinch of yeast.',
   )
+  await prop(recipes, 'icon', '🍲')
 
   await at('2026-04-27T07:05:00Z')
   const running = await pageOf(
@@ -128,6 +129,7 @@ export async function seedShowcase(page: Page): Promise<void> {
     'Shoes changed at 640 km. The next pair is due around new year.',
   )
   await prop(running, 'bookmark', 4)
+  await prop(running, 'icon', '🏃')
   await at('2026-05-11T09:00:00Z')
   const projects = await pageOf('Projects', 'What is running now, and what waits for it.')
   await prop(projects, 'status', 'active')
@@ -208,6 +210,7 @@ export async function seedShowcase(page: Page): Promise<void> {
     `Lead with what changed for the reader. #[${tagClients}]`,
     `Tried the format on [[${projects}]], and it held up.`,
   )
+  await prop(longTitle, 'icon', '📝')
   const tmplWeek = await pageOf('Weekly review', '## Went well', '## Stuck', '## Next week')
   await prop(tmplWeek, 'template', 'true')
   const tmplBook = await pageOf('Book notes', '## In one line', '## Quotes', '## What I will try')
@@ -276,6 +279,7 @@ export async function seedShowcase(page: Page): Promise<void> {
     await edit(study, toText)
   }
   await prop(roadmap, 'bookmark', 1)
+  await prop(roadmap, 'icon', '🚀')
   await at('2026-10-19T14:00:00Z')
   await task(projects, 'Ship the 2.0 release', {
     state: 'TODO',

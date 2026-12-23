@@ -25,6 +25,7 @@ describe('firstLineText', () => {
     ['the first line of a quote', '> one\n> two', 'one'],
     ['an empty block', '', ''],
     ['an empty first line', '\ntwo', ''],
+    ['a line break before any words', '\\\ntwo', ''],
     ['a table', '| a | b |\n| --- | --- |\n| 1 | 2 |', ''],
     ['a picture', '![a photo](photo.png)', ''],
     ['code', '```mermaid\ngraph TD\n```', ''],

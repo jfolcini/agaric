@@ -1322,6 +1322,7 @@ mod tests {
         let _guard = r.for_space(&space, "device-1").expect("create engine");
         drop(_guard);
         assert_eq!(r.len(), 1);
+        assert!(!r.is_empty());
     }
 
     /// The engines holding a block, a tombstoned one included, and
@@ -1418,6 +1419,53 @@ mod tests {
         })
         .unwrap();
         assert_eq!(b.unseen_local_edits(&asked), []);
+    }
+
+    /// The doc and the block of an attachment whose SQL row is gone, which is
+    /// all a replayed delete or rename of it has to find them by.
+    #[test]
+    fn find_attachment_block_names_the_doc_and_block_that_hold_it() {
+        let r = LoroEngineRegistry::new();
+        let b = SpaceId::from_trusted(SPACE_B);
+        for (space, attachment) in [(&SpaceId::from_trusted(SPACE_A), "A1"), (&b, "A2")] {
+            r.with_engine(space, "device-1", |engine| {
+                engine
+                    .apply_create_block("BLOCK", "content", "text", None, 0)
+                    .unwrap();
+                engine
+                    .apply_add_attachment(
+                        "BLOCK",
+                        attachment,
+                        &crate::loro::engine::AttachmentFields {
+                            filename: "f".into(),
+                            mime_type: "text/plain".into(),
+                            fs_path: "f".into(),
+                            size_bytes: 1,
+                            created_at: 1,
+                            content_hash: None,
+                        },
+                    )
+                    .unwrap();
+            })
+            .unwrap();
+        }
+
+        assert_eq!(r.find_attachment_block("A2"), Some((b, "BLOCK".into())));
+        assert_eq!(r.find_attachment_block("NOWHERE"), None);
+    }
+
+    /// A snapshot pass that meets a transaction about to settle waits for it
+    /// and then saves, instead of putting the save off to the next pass.
+    #[tokio::test]
+    async fn no_rewind_since_waits_for_an_open_checkpoint_to_close() {
+        let r = LoroEngineRegistry::new();
+        r.dirty.checkpoint_opened();
+
+        let (no_rewind, ()) = tokio::join!(r.no_rewind_since(r.rewinds()), async {
+            r.dirty.checkpoint_dropped();
+        });
+
+        assert!(no_rewind);
     }
 
     /// Each doc that holds a block, with the time of the move that put it
@@ -1639,6 +1687,7 @@ mod tests {
         }
 
         assert_eq!(r.len(), 1);
+        assert_eq!(r.guard_acquisitions(), 2);
     }
 
     #[test]
