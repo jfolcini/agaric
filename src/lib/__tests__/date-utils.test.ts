@@ -2,6 +2,8 @@ import { es } from 'date-fns/locale/es'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  dayFromToday,
+  dayInSentence,
   capitalized,
   dateFormatter,
   displayPageTitle,
@@ -279,6 +281,30 @@ describe('formatRelativeDay (#7590)', () => {
   ])('says how far off a day is, with a capital (%s)', async (lng, expected) => {
     await i18n.changeLanguage(lng)
     expect([-3, -1, 0, 1, 5].map(formatRelativeDay)).toEqual(expected)
+  })
+})
+
+describe('a day from today (#7603)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-30T23:30:00'))
+  })
+  afterEach(async () => {
+    vi.useRealTimers()
+    await i18n.changeLanguage('en')
+  })
+
+  it('counts days across a month and a year', () => {
+    expect([0, 1, 7].map(dayFromToday)).toEqual(['2026-12-30', '2026-12-31', '2027-01-06'])
+  })
+
+  const DAYS = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']
+  it.each([
+    ['en', ['Mon, Dec 28', 'yesterday', 'today', 'tomorrow', 'Fri, Jan 1, 2027']],
+    ['fr', ['lun. 28 déc.', 'hier', 'aujourd’hui', 'demain', 'ven. 1 janv. 2027']],
+  ])('names a day inside a sentence (%s)', async (lng, expected) => {
+    await i18n.changeLanguage(lng)
+    expect(DAYS.map(dayInSentence)).toEqual(expected)
   })
 })
 

@@ -13,6 +13,7 @@ import { memo, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip } from '@/components/common/DateChip'
+import { PriorityBadge } from '@/components/editor/PriorityBadge'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { ListItem } from '@/components/ui/list-item'
@@ -179,11 +180,7 @@ function ProjectedEntryRowInner({
         <Repeat />
         {projectedBadgeLabel}
       </Badge>
-      {entry.block.priority && (
-        <Badge tone="priority" size="sm" priorityLevel={entry.block.priority}>
-          P{entry.block.priority}
-        </Badge>
-      )}
+      {entry.block.priority && <PriorityBadge priority={entry.block.priority} />}
       {!dayInHeading && (
         <DateChip
           kind={entry.source === 'due_date' ? 'due' : 'scheduled'}

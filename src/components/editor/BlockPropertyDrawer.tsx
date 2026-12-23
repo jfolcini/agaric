@@ -31,7 +31,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
-import { useBlockReschedule } from '@/hooks/useBlockReschedule'
+import { rescheduleTask } from '@/hooks/useBlockReschedule'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
@@ -110,7 +110,6 @@ export function BlockPropertyDrawer({
   // by its first item. A draft is dropped (no backend call) if the user leaves it empty
   // or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
-  const { setDueDate: setDueDateCmd, setScheduledDate: setScheduledDateCmd } = useBlockReschedule()
   const { getProperties, setProperty } = useBlockPropertyIpc()
   // Keys the block's tags offer it, shown as empty rows.
   const suggestions = useSuggestedProperties(open ? blockId : null)
@@ -199,11 +198,8 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date') => {
       if (!blockId) return
       try {
-        if (field === 'due_date') {
-          await setDueDateCmd(blockId, null)
-        } else {
-          await setScheduledDateCmd(blockId, null)
-        }
+        await rescheduleTask({ id: blockId }, { [field]: null })
+        // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: null } : b)),
         }))
@@ -221,7 +217,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, setDueDateCmd, setScheduledDateCmd, t, pageStore],
+    [blockId, t, pageStore],
   )
 
   // Update a built-in date field
@@ -229,11 +225,8 @@ export function BlockPropertyDrawer({
     async (field: 'due_date' | 'scheduled_date', value: string) => {
       if (!blockId || !value) return
       try {
-        if (field === 'due_date') {
-          await setDueDateCmd(blockId, value)
-        } else {
-          await setScheduledDateCmd(blockId, value)
-        }
+        await rescheduleTask({ id: blockId }, { [field]: value })
+        // Page mode's store is in no registry.
         pageStore.setState((s) => ({
           blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, [field]: value } : b)),
         }))
@@ -252,7 +245,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, setDueDateCmd, setScheduledDateCmd, t, pageStore],
+    [blockId, t, pageStore],
   )
 
   const hasBuiltinDates = dueDate !== null || scheduledDate !== null

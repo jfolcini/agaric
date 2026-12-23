@@ -9,7 +9,7 @@
  *  5. Shows nothing while the first read is in flight
  *  6. Shows source page breadcrumb from batchResolve
  *  7. Click navigates to source page
- *  8. Shows each block's checkbox, which opens the task again
+ *  8. Shows each block's checkbox, which opens the task again, its priority and its dates
  *  9. "Load more" button when hasMore=true
  *  10. Collapse/expand toggle works
  *  11. Re-fetches on date prop change
@@ -381,10 +381,17 @@ describe('DonePanel', () => {
   })
 
   // 8. Each block's checkbox
-  it('shows each block’s checkbox, ticked', async () => {
+  it('shows each block’s checkbox, ticked, and its priority and dates', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [
-        makeBlock({ id: 'B1', content: 'done task one', todo_state: 'DONE' }),
+        makeBlock({
+          id: 'B1',
+          content: 'done task one',
+          todo_state: 'DONE',
+          priority: '1',
+          due_date: '2025-06-14',
+          scheduled_date: '2025-06-12',
+        }),
         makeBlock({ id: 'B2', content: 'done task two', todo_state: 'DONE' }),
       ],
       next_cursor: null,
@@ -397,6 +404,9 @@ describe('DonePanel', () => {
     await screen.findByRole('button', { name: doneHeader(2) })
 
     expect(screen.getAllByTestId('task-checkbox-done')).toHaveLength(2)
+    expect(screen.getByTestId('priority-badge')).toHaveTextContent('P1')
+    expect(screen.getByRole('button', { name: /Due Saturday/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Scheduled .*Thursday/ })).toBeVisible()
   })
 
   it('a checkbox opens its task again, saying so, and does not open its page', async () => {

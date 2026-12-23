@@ -3,7 +3,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
@@ -54,8 +54,7 @@ beforeEach(() => {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
       get_block: () => makeBlockRow({ id: 'T', due_date: null, scheduled_date: null }),
-      set_due_date: () => makeBlockRow({ id: 'T' }),
-      set_scheduled_date: () => makeBlockRow({ id: 'T' }),
+      set_property_batch: () => ({ updated: 1, op_refs: [] }),
     }),
   )
 })
@@ -153,20 +152,42 @@ describe('DayTaskList', () => {
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
   })
 
+  it('a tap that closes a date’s sheet on a phone does not open the task', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 500
+    onTestFinished(() => {
+      window.innerWidth = width
+    })
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    render(
+      <DayTaskList
+        label="Friday"
+        titles={TITLES}
+        tasks={[placed('A', { due: '2099-01-05' }, ['scheduled_date'])]}
+        onNavigateToPage={onNavigateToPage}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /Due Monday/ }))
+    await screen.findByRole('dialog', { name: t('dateChip.editDate') })
+    fireEvent.click(document.querySelector('[data-slot="sheet-overlay"]') as Element)
+    expect(onNavigateToPage).not.toHaveBeenCalled()
+  })
+
   const DATES = { due: '2099-01-05', scheduled: '2099-01-02' }
   it.each([
-    ['its scheduled day', DATES, ['scheduled_date'], ['set_scheduled_date']],
-    ['its due day', DATES, ['due_date'], ['set_due_date']],
+    ['its scheduled day', DATES, ['scheduled_date'], ['scheduled_date']],
+    ['its due day', DATES, ['due_date'], ['due_date']],
     [
       'a list both dates put it in',
       DATES,
       ['due_date', 'scheduled_date'],
-      ['set_due_date', 'set_scheduled_date'],
+      ['due_date', 'scheduled_date'],
     ],
-    ['the undated', {}, [], ['set_due_date']],
+    ['the undated', {}, [], ['due_date']],
   ] as const)(
     'dragged from %s to a day, moves the dates that put it there',
-    async (_name, dates, fields, writes) => {
+    async (_name, dates, fields, moved) => {
       render(
         <>
           <DayTaskList label="From" titles={TITLES} tasks={[placed('T', dates, [...fields])]} />
@@ -180,7 +201,7 @@ describe('DayTaskList', () => {
         mockedInvoke.mock.calls.filter(([command]) => command.startsWith('set_'))
       await waitFor(() =>
         expect(setters()).toEqual(
-          writes.map((command) => [command, { blockId: 'T', date: '2099-01-03' }]),
+          moved.map((key) => ['set_property_batch', { blockIds: ['T'], key, value: '2099-01-03' }]),
         ),
       )
     },
