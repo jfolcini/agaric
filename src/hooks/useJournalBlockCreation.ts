@@ -36,6 +36,7 @@ import { notifyPageAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { parkEmptyPageSubtree } from '@/lib/prefetch-page-subtree'
 import { requireActiveScope } from '@/lib/space-scope'
+import { loadJournalTemplatePreview } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
@@ -62,20 +63,30 @@ export interface UseJournalBlockCreationResult {
 }
 
 /**
- * Where the caret goes in a day born with a template: its first blank block, which is what a
- * line holding only `{{cursor}}` becomes, else its first block.
+ * Where the caret goes in the day `dateStr`, just made as page `pageId`: the block at the place of
+ * the journal template's `{{cursor}}`, else its first block. The day itself no longer says, as the
+ * backend takes the marker out.
  */
 async function templateCaretBlock(
   pageId: string,
+  dateStr: string,
   first: BlockRow | undefined,
   spaceId: string | null,
 ): Promise<string | undefined> {
-  if (!first?.content || spaceId == null) return first?.id
+  if (first === undefined || spaceId == null) return first?.id
   try {
+    const template = await loadJournalTemplatePreview(spaceId, dateStr)
+    const caret = template?.findIndex((block) => block.caret) ?? -1
+    if (caret < 1) return first.id
     const { blocks } = unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId)))
-    return buildFlatTree(blocks, pageId).find((block) => !block.content)?.id ?? first.id
+    return buildFlatTree(blocks, pageId)[caret]?.id ?? first.id
   } catch (err) {
-    logger.warn('useJournalBlockCreation', 'reading the new day failed', { pageId }, err)
+    logger.warn(
+      'useJournalBlockCreation',
+      'finding the caret of the template failed',
+      { pageId },
+      err,
+    )
     return first.id
   }
 }
@@ -177,7 +188,7 @@ export function useJournalBlockCreation({
           } catch (err) {
             logger.warn('useJournalBlockCreation', 'first-child probe failed', { pageId }, err)
           }
-          const caretId = await templateCaretBlock(pageId, first, currentSpaceId)
+          const caretId = await templateCaretBlock(pageId, dateStr, first, currentSpaceId)
           // A day the backend left empty (no journal template): BlockTree's
           // first load takes this instead of a `load_page_subtree` round trip.
           // Only after a successful probe: parking an empty subtree for a day

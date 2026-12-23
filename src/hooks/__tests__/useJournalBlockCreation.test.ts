@@ -53,6 +53,9 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
   mockedInvoke.mockImplementation(mockInvokeCommands(handlers))
 }
 
+/** The answer of `query_by_property` in a space without a journal template. */
+const NO_TEMPLATE = { items: [], next_cursor: null, has_more: false, total_count: null }
+
 /** `create_block` answers with the row inside the `op_refs` envelope. */
 function createdBlock(parentId: string, position: number): WithOps<BlockRow> {
   return withOps(makeBlockRow({ id: 'B1', content: '', parent_id: parentId, position }))
@@ -159,6 +162,7 @@ describe('useJournalBlockCreation', () => {
     stubInvoke({
       create_page_in_space: () => 'PNEW',
       first_child_for_blocks: () => ({ PNEW: makeBlockRow({ id: 'T1', parent_id: 'PNEW' }) }),
+      query_by_property: () => NO_TEMPLATE,
     })
 
     const { result } = setup()
@@ -548,6 +552,7 @@ describe('useJournalBlockCreation', () => {
     stubInvoke({
       create_page_in_space: () => 'PNEW',
       first_child_for_blocks: () => ({ PNEW: makeBlockRow({ id: 'ID1', parent_id: 'PNEW' }) }),
+      query_by_property: () => NO_TEMPLATE,
     })
 
     const { result } = setup()
@@ -565,26 +570,46 @@ describe('useJournalBlockCreation', () => {
 })
 
 describe('useJournalBlockCreation — the caret in a templated day', () => {
-  it('goes to the first blank block, in the order the day shows them', async () => {
-    const row = (id: string, content: string, parent: string, position: number) =>
-      makeBlockRow({ id, content, parent_id: parent, position })
-    const heading = row('HEADING', '## Notes', 'PNEW', 1)
+  const row = (id: string, content: string, parent: string, position: number) =>
+    makeBlockRow({ id, content, parent_id: parent, position })
+
+  /** A template whose third line, nested and after a blank one, is `line`; and the day made of it. */
+  async function createDay(line: string): Promise<void> {
+    const subtree = (blocks: BlockRow[]) => ({ blocks, truncated: false, total: blocks.length })
     stubInvoke({
       create_page_in_space: () => 'PNEW',
-      first_child_for_blocks: () => ({ PNEW: heading }),
-      load_page_subtree: () => ({
-        blocks: [row('LAST', '', 'PNEW', 2), row('UNDER', '', 'HEADING', 1), heading],
-        truncated: false,
-        total: 3,
+      first_child_for_blocks: () => ({ PNEW: row('D1', '', 'PNEW', 1) }),
+      query_by_property: () => ({
+        ...NO_TEMPLATE,
+        items: [makeBlockRow({ id: 'TPL', block_type: 'page', content: 'Daily note' })],
       }),
+      load_page_subtree: (args) =>
+        args['rootBlockId'] === 'TPL'
+          ? subtree([
+              row('T1', '', 'TPL', 1),
+              row('T2', '## Notes', 'TPL', 2),
+              row('T3', line, 'T2', 1),
+            ])
+          : subtree([
+              row('D3', '', 'D2', 1),
+              row('D1', '', 'PNEW', 1),
+              row('D2', '## Notes', 'PNEW', 2),
+            ]),
     })
     const { result } = setup()
-
     await act(async () => {
       await result.current.handleAddBlock('2025-06-15')
     })
+  }
 
-    expect(useBlockStore.getState().focusedBlockId).toBe('UNDER')
+  it('goes to the block the template marks with {{cursor}}', async () => {
+    await createDay('{{cursor}}')
+    expect(useBlockStore.getState().focusedBlockId).toBe('D3')
+  })
+
+  it('goes to the first block when the template marks none', async () => {
+    await createDay('')
+    expect(useBlockStore.getState().focusedBlockId).toBe('D1')
   })
 })
 

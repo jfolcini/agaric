@@ -131,8 +131,10 @@ function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
 /**
  * Fetch ONE window of the unfiltered agenda: one page per non-exhausted
  * source (due_date / scheduled_date / undated tasks), merged and
- * deduplicated by block id, less those of template pages. `hasMore` is true while any source has more
- * pages; the composite cursor records where each source resumes.
+ * deduplicated by block id, less those of template pages. `hasMore` is true
+ * while any source has more pages; the composite cursor records where each
+ * source resumes. A window that held nothing but template pages is passed
+ * over, for the reason {@link fetchFilteredBlocksWindow} gives.
  */
 async function fetchUnfilteredAgendaPage(
   state: UnfilteredCursorState,
@@ -189,18 +191,8 @@ async function fetchUnfilteredAgendaPage(
       : Promise.resolve<PageResponse<BlockRow> | null>(null),
   ])
 
-  const seen = new Set<string>()
-  const merged: BlockRow[] = []
-  for (const b of [
-    ...(dueResp?.items ?? []),
-    ...(schedResp?.items ?? []),
-    ...(undatedResp?.items ?? []),
-  ]) {
-    if (!seen.has(b.id)) {
-      seen.add(b.id)
-      merged.push(b)
-    }
-  }
+  const items = [dueResp, schedResp, undatedResp].flatMap((resp) => resp?.items ?? [])
+  const merged = [...new Map(items.map((b) => [b.id, b])).values()]
 
   const next: UnfilteredCursorState = {}
   if (dueResp?.has_more && dueResp.next_cursor !== null) next.due = dueResp.next_cursor
@@ -212,6 +204,9 @@ async function fetchUnfilteredAgendaPage(
   }
   const cursor = encodeUnfilteredCursor(next)
   const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+  if (blocks.length === 0 && merged.length > 0 && cursor !== null) {
+    return fetchUnfilteredAgendaPage(next, spaceId)
+  }
   return { blocks, hasMore: cursor !== null, cursor }
 }
 
@@ -566,8 +561,8 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
 
 /**
  * Dispatch ONE logical page of `filtered_blocks_query`, applying the
- * residual post-filters, leaving out the blocks of template pages, and advancing past backend pages whose every
- * row the residual rejects.
+ * residual post-filters, leaving out the blocks of template pages, and
+ * advancing past backend pages of which no row is left.
  *
  * Without the walk, a page fully consumed by the residual would return
  * `blocks: []` with `hasMore: true` — on page 1 AgendaResults renders

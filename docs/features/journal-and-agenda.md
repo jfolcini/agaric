@@ -47,7 +47,7 @@ A new day starts from the space's journal template (Settings › General › *Jo
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
 With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
-The caret then stands on the day's first blank line, which is what a line holding only `{{cursor}}` in the template becomes, or else on its first line.
+The caret then stands where the template says `{{cursor}}`, or else on the day's first line.
 Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation

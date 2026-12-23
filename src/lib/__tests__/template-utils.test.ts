@@ -1405,7 +1405,7 @@ describe('loadJournalTemplatePreview', () => {
             position: 1,
           }),
           makeBlockRow({ id: 'REC', content: '<% recording %>', parent_id: 'A', position: 1 }),
-          makeBlockRow({ id: 'A1', content: 'Child', parent_id: 'REC', position: 1 }),
+          makeBlockRow({ id: 'A1', content: 'Child{{cursor}}', parent_id: 'REC', position: 1 }),
           makeBlockRow({ id: 'E', content: null, parent_id: 'TMPL', position: 3 }),
         ],
         truncated: false,
@@ -1415,11 +1415,11 @@ describe('loadJournalTemplatePreview', () => {
 
     // A day other than today: the title is the day, not the clock.
     expect(await loadJournalTemplatePreview('SPACE_TEST', '2001-02-03')).toEqual([
-      { id: 'A', content: 'Notes for 2001-02-03 / 2001-02-03', depth: 0 },
+      { id: 'A', content: 'Notes for 2001-02-03 / 2001-02-03', depth: 0, caret: false },
       // The recording placeholder gives its place to its children, as the copy does.
-      { id: 'A1', content: 'Child', depth: 1 },
-      { id: 'B', content: 'Second', depth: 0 },
-      { id: 'E', content: '', depth: 0 },
+      { id: 'A1', content: 'Child', depth: 1, caret: true },
+      { id: 'B', content: 'Second', depth: 0, caret: false },
+      { id: 'E', content: '', depth: 0, caret: false },
     ])
   })
 

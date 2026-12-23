@@ -594,7 +594,7 @@ async function seedWorkDayTemplate(page: Page, contents: string[]): Promise<stri
 test.describe('A journal template in use @editor @journal', () => {
   test('a new day opens with the caret where the template says {{cursor}}', async ({ page }) => {
     await waitForBoot(page)
-    await seedWorkDayTemplate(page, ['## Notes', '{{cursor}}', '## Tomorrow'])
+    await seedWorkDayTemplate(page, ['## Plan', '', '## Notes', '{{cursor}}', '## Tomorrow'])
     await switchToSpace(page, 'Work')
     await navigateToView(page, 'Journal')
     await page.getByTestId('journal-template-preview').click()
@@ -603,6 +603,8 @@ test.describe('A journal template in use @editor @journal', () => {
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'Journal')
     await expect(page.locator('[data-testid="sortable-block"]')).toContainText([
+      'Plan',
+      '',
       'Notes',
       'Sowed the beans',
       'Tomorrow',

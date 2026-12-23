@@ -380,6 +380,8 @@ export interface JournalTemplatePreviewBlock {
   id: string
   content: string
   depth: number
+  /** Its text holds the template's `{{cursor}}`. */
+  caret: boolean
 }
 
 /**
@@ -408,8 +410,8 @@ export async function loadJournalTemplatePreview(
         walk(child.id, depth)
         continue
       }
-      const { text } = expandTemplateBlock(child.content ?? '', { pageTitle: dateStr })
-      preview.push({ id: child.id, content: text, depth })
+      const { text, hasCursor } = expandTemplateBlock(child.content ?? '', { pageTitle: dateStr })
+      preview.push({ id: child.id, content: text, depth, caret: hasCursor })
       walk(child.id, depth + 1)
     }
   }

@@ -100,6 +100,24 @@ describe('template pages', () => {
     expect(filtered.blocks.map((b) => b.id)).toEqual(['IN_PAGE'])
     vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set())
   })
+
+  it('reads on past a page of rows that are all in a template', async () => {
+    vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set(['TEMPLATE']))
+    stubAgenda({
+      list_undated_tasks: (args) =>
+        args['cursor'] === 'c1'
+          ? page([makeBlock({ id: 'IN_PAGE', page_id: 'PAGE' })])
+          : {
+              ...page([makeBlock({ id: 'IN_TEMPLATE', page_id: 'TEMPLATE' })]),
+              has_more: true,
+              next_cursor: 'c1',
+            },
+    })
+    const result = await executeAgendaFilters([], 'SPACE_1')
+    expect(result.blocks.map((b) => b.id)).toEqual(['IN_PAGE'])
+    expect(result.hasMore).toBe(false)
+    vi.mocked(loadTemplatePageIds).mockResolvedValue(new Set())
+  })
 })
 
 // ---------------------------------------------------------------------------
