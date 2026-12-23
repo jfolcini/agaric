@@ -14,7 +14,6 @@ import {
   startOfWeek,
 } from 'date-fns'
 
-import { NEUTRAL_CHIP } from '@/components/ui/meta-chip'
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
 
@@ -295,7 +294,7 @@ export function dueDateColor(dateStr: string): string {
   const todayStr = getTodayString()
   if (dateStr < todayStr) return 'bg-alert-error text-alert-error-foreground'
   if (dateStr === todayStr) return 'bg-date-due text-date-due-foreground'
-  return NEUTRAL_CHIP
+  return 'bg-chip text-chip-foreground'
 }
 
 /** Check if a string is a YYYY-MM-DD date page title. */
