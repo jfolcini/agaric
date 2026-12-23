@@ -1052,6 +1052,7 @@ describe('BlockListItem — one task row (#7040)', () => {
       // Re-read after a write on the page.
       list_spaces: () => [],
     })
+    mockGetBlock.mockResolvedValue({ status: 'ok', data: makeBlockRow({ id: 'BLOCK1' }) })
     const onClick = vi.fn()
     renderTask({ onClick })
     await userEvent.setup().click(screen.getByTestId('task-marker'))

@@ -1,6 +1,6 @@
 /**
  * A task's checkbox outside its page: in the Tasks panel, the Agenda, Completed,
- * a query's list and table, and on a board card. A click ticks it, the menu
+ * a tag's page, a query's list and table, and on a board card. A click ticks it, the menu
  * sets any state, and the toast that names the task takes the change back.
  *
  * On `REAL_BACKEND_SPECS`: completing a repeating task writes its next occurrence
@@ -9,6 +9,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { stateMenu } from './domain'
 import {
   chooseSelectOption,
@@ -85,6 +86,76 @@ test('ticking a repeating task in the Tasks panel makes its next occurrence, and
   await expect(doneRows(page)).toHaveCount(0)
   await openPage(page, 'Projects')
   await expect(onPage.getByTestId('task-checkbox-todo')).toHaveCount(2)
+})
+
+test('a row that leaves its list hands the focus to the next: Agenda, Completed, a query @journal @search', async ({
+  page,
+}) => {
+  await seedSearchBlocks(
+    page,
+    ['Water the ferns', 'Turn the ferns', 'Mist the ferns'].map((content) => ({
+      content,
+      todo: 'TODO',
+      due: 0,
+      props: { context: 'fern-care' },
+    })),
+  )
+  /** By keyboard, from the first row on: two tasks leave, and the focus stays in the list. */
+  const tickTwo = async (rows: Locator) => {
+    await expect(rows).toHaveCount(3)
+    await rows.first().focus()
+    for (const left of [2, 1]) {
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Space')
+      await expect(rows).toHaveCount(left)
+      await expect(rows.first()).toBeFocused()
+    }
+    await rows.first().getByTestId('task-marker').click()
+    await expect(rows).toHaveCount(0)
+  }
+
+  await openToday(page)
+  await navigateToView(page, 'Agenda')
+  await tickTwo(page.getByTestId('agenda-results-item').filter({ hasText: 'the ferns' }))
+  await openToday(page)
+  await tickTwo(page.locator('.done-panel-item').filter({ hasText: 'the ferns' }))
+
+  await openPage(page, 'Getting Started')
+  await focusBlock(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('{{query state:TODO prop:context=fern-care}}', { delay: 20 })
+  await saveBlock(page)
+  await tickTwo(page.getByTestId('query-result-item'))
+})
+
+test('a double-click ticks a task once, and Undo takes it back @journal', async ({ page }) => {
+  const [id] = (await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])) as [string]
+  await settleBackend(page)
+  await navigateToView(page, 'Agenda')
+  const row = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
+
+  await row.getByTestId('task-marker').dblclick()
+  await expect.poll(() => stateOf(page, id)).toBe('DONE')
+  await expect(toast(page, `Done: “${TASK}”`)).toHaveCount(1)
+  await undo(page, `Done: “${TASK}”`)
+  await expect(row.getByTestId('task-checkbox-todo')).toHaveCount(1)
+  expect(await stateOf(page, id)).toBe('TODO')
+})
+
+test('a task on its tag’s page ticks there, and Undo takes it back @pages', async ({ page }) => {
+  const [id] = (await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', tagIds: [SEED_IDS.TAG_IDEA] },
+  ])) as [string]
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-idea').click()
+  const row = page.getByTestId('tagged-content').getByRole('listitem').filter({ hasText: TASK })
+
+  await row.getByTestId('task-marker').click()
+  await expect(row.getByTestId('task-checkbox-done')).toHaveCount(1)
+  expect(await stateOf(page, id)).toBe('DONE')
+  await undo(page, `Done: “${TASK}”`)
+  await expect(row.getByTestId('task-checkbox-todo')).toHaveCount(1)
+  expect(await stateOf(page, id)).toBe('TODO')
 })
 
 test('a query row of a task on the same page is one step of that page’s undo @search @editor', async ({

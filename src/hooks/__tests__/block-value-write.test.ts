@@ -74,6 +74,14 @@ describe('setRowTaskState', () => {
     await vi.waitFor(() => expect(read().todo_state).toBe(from))
   })
 
+  it('a second click before the row is drawn again changes nothing', async () => {
+    const before = task('TODO')
+    await Promise.all([setRowTaskState(before, 'DONE'), setRowTaskState(before, 'DONE')])
+    shown().undo()
+    await vi.waitFor(() => expect(read().todo_state).toBe('TODO'))
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
   it('names the task by its first line, shortened, and an empty one as empty', async () => {
     await setRowTaskState(task('TODO', `**Send** ${'the invoice '.repeat(9)}\nsecond line`), 'DONE')
     expect(shown().message).toBe('Done: “Send the invoice the invoice the invoic…”')

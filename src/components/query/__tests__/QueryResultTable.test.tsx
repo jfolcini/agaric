@@ -209,6 +209,7 @@ describe('QueryResultTable', () => {
         op_refs: [],
       }),
       get_property: () => null,
+      get_block: ({ blockId }) => makeBlockRow({ id: blockId as string }),
     })
     const onNavigate = vi.fn()
     const { container } = render(

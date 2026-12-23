@@ -10,7 +10,7 @@ import {
 } from '@/components/query/QueryResultRowContent'
 import { listRowVariants } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
@@ -71,6 +71,7 @@ export function QueryResultList({
   const resolveRefTitle = useRefTitleResolver()
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
+  useKeepListFocus(listRef)
   const { focusedIndex, handleKeyDown } = useListKeyboardNavigation({
     itemCount: results.length,
     // One list: a task that leaves it, or a page more, clamps the cursor, not resets it.

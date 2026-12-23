@@ -63,7 +63,7 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   A task marker typed at the start (with or without a `-` before it) disappears and sets the state; `Ctrl+Enter` and the toolbar cycle it from there, and `TODO` typed as a word stays a word.
   A click on the checkbox marks the task DONE, and opens a DONE or CANCELLED one again.
   Right-click it, hold it on touch, or press `Shift+F10` or the Menu key on it to pick any of the four states.
-  The checkbox works the same in every list of tasks: the *Tasks* and *Completed* panels, the Agenda, a tag's page, query results and board cards.
+  The checkbox works the same wherever a task is listed: the *Tasks* and *Completed* panels, the Agenda, a tag's page, *Linked references*, query results and board cards.
   There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; `Ctrl+Z` on the task's page does too while that page is open.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.

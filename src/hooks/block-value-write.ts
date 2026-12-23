@@ -133,9 +133,21 @@ function taskStateMessage(task: RowTask, state: TodoState): UiCopy {
   return t('taskRow.set', { text, state })
 }
 
+let lastWrite: Promise<void> = Promise.resolve()
+
 /** Set the state of a task outside its page, as its checkbox and the menu there ask. */
 export function setRowTaskState(task: RowTask, state: TodoState): Promise<void> {
-  return writeBlockValue(
+  const write = () => writeRowTaskState(task, state)
+  lastWrite = lastWrite.then(write, write)
+  return lastWrite
+}
+
+async function writeRowTaskState(task: RowTask, state: TodoState): Promise<void> {
+  // A row shows its old state until its list is read again, so a double-click
+  // asks for the same one twice.
+  const now = await commands.getBlock(task.id)
+  if (now.status === 'ok' && now.data.todo_state === state) return
+  await writeBlockValue(
     task,
     { value: state },
     {

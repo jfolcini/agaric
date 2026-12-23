@@ -380,7 +380,7 @@ describe('DonePanel', () => {
     expect(onNavigate).toHaveBeenCalledWith('PAGE1', 'Source Page', 'BLOCK_1')
   })
 
-  // 8. Shows check icon per block
+  // 8. Each block's checkbox
   it('shows each block’s checkbox, ticked', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [
@@ -399,7 +399,6 @@ describe('DonePanel', () => {
     expect(screen.getAllByTestId('task-checkbox-done')).toHaveLength(2)
   })
 
-  // 9. "Load more" button when hasMore=true
   it('a checkbox opens its task again, saying so, and does not open its page', async () => {
     stubInvoke(vi.mocked(invoke), {
       set_todo_state: ({ blockId }) => ({
@@ -407,6 +406,7 @@ describe('DonePanel', () => {
         op_refs: [],
       }),
       get_property: () => null,
+      get_block: ({ blockId }) => makeBlockRow({ id: blockId as string }),
     })
     mockedQueryByProperty.mockResolvedValue({
       items: [makeBlock({ id: 'B1', content: 'done task', todo_state: 'DONE', page_id: 'P1' })],
@@ -433,6 +433,7 @@ describe('DonePanel', () => {
     expect(mockNavigateToPage).not.toHaveBeenCalled()
   })
 
+  // 9. "Load more" button when hasMore=true
   it('shows load more button and fetches next page', async () => {
     const user = userEvent.setup()
     const page1 = {

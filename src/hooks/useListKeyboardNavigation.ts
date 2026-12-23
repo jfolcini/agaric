@@ -335,3 +335,30 @@ export function useRovingRowFocus<T extends HTMLElement>(
   }, [isCursor])
   return rowRef
 }
+
+/**
+ * Keeps the keyboard in a list whose focused row leaves it, as a ticked task
+ * leaves a list of open ones: the browser drops the focus on `<body>`, and the
+ * row now in its place takes it. Rows are the list's `<li tabindex>`.
+ */
+export function useKeepListFocus(listRef: RefObject<HTMLElement | null>): void {
+  const held = useRef<{ row: Element; index: number } | null>(null)
+  useEffect(() => {
+    const remember = (e: FocusEvent) => {
+      const row = (e.target as Element).closest('li[tabindex]')
+      const index = row ? listRows(listRef.current).indexOf(row as HTMLElement) : -1
+      held.current = row && index >= 0 ? { row, index } : null
+    }
+    document.addEventListener('focusin', remember)
+    return () => document.removeEventListener('focusin', remember)
+  }, [listRef])
+  useEffect(() => {
+    if (!held.current || held.current.row.isConnected) return
+    const rows = listRows(listRef.current)
+    rows[Math.min(held.current.index, rows.length - 1)]?.focus({ preventScroll: true })
+  })
+}
+
+function listRows(list: HTMLElement | null): HTMLElement[] {
+  return [...(list?.querySelectorAll<HTMLElement>('li[tabindex]') ?? [])]
+}

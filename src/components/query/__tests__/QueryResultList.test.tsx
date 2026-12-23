@@ -333,6 +333,7 @@ describe('QueryResultList', () => {
           op_refs: [],
         }),
         get_property: () => null,
+        get_block: ({ blockId }) => makeBlockRow({ id: blockId as string }),
       })
       const onNavigate = vi.fn()
       const user = userEvent.setup()
@@ -376,6 +377,28 @@ describe('QueryResultList', () => {
     rerender(list([b, c] as BlockRow[]))
     expect(screen.getAllByRole('listitem').map((row) => row.tabIndex)).toEqual([-1, 0])
   })
+
+  it.each([
+    ['B', '{ArrowDown}', 'C'],
+    ['C', '{End}', 'B'],
+  ])(
+    'when row %s leaves the list from under the focus, a neighbour takes it',
+    async (gone, keys, next) => {
+      const rows = ['A', 'B', 'C'].map((id) =>
+        makeBlock({ id, content: `Task ${id}`, todo_state: 'TODO' }),
+      )
+      const user = userEvent.setup()
+      const list = (results: BlockRow[]) => (
+        <QueryResultList results={results} pageTitles={new Map()} />
+      )
+      const { rerender } = render(list(rows))
+      await user.tab()
+      await user.keyboard(`${keys}{Tab}`)
+      expect(document.activeElement).toBe(screen.getAllByTestId('task-marker')[gone === 'B' ? 1 : 2])
+      rerender(list(rows.filter((row) => row.id !== gone)))
+      expect(screen.getByText(`Task ${next}`).closest('li')).toHaveFocus()
+    },
+  )
 
   it('Space opens a row without scrolling the page', () => {
     const onNavigate = vi.fn()
