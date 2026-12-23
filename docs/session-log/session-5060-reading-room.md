@@ -16,6 +16,7 @@ First of two PRs for #7595.
 - The *Edit as Markdown* preview and embeds keep their spacing: the issue's rule is for a page's own rows.
 - In the narrower column the bar of selected blocks put its × alone on a second line. *Cycle priority* is an icon with a tooltip now, like *Move to page…* beside it, and the × is their size: one line at every text size in English. Longer languages still wrap at Small, and Spanish at Medium: *Delete* keeps its word.
 - Left as it is: back from Page mode, deep in a long page, a heading at the top lands up to its room (24 px) lower. Its row is still a placeholder when the place is put back, and a placeholder does not know it holds a heading.
+- `palette-modes.spec.ts` clicked the middle of a line, which in the narrower column is a page link, and opened that page. It clicks the line's start now.
 
 ## Reds
 

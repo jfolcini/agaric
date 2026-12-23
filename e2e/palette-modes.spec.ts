@@ -146,7 +146,8 @@ test.describe('palette rows and modes @search @pages', () => {
     const block = page.locator(`${PAGE_EDITOR} [data-page-block]`).first()
     const target = page.getByTestId(`palette-page-header-${SEED_IDS.PAGE_GETTING_STARTED}`)
     async function searchLink(): Promise<void> {
-      await block.click()
+      // At its start: the middle of the line can be its page link.
+      await block.click({ position: { x: 4, y: 8 } })
       await page.keyboard.press('Control+o')
       await paletteInput(page).fill('[[getting')
       await expect(target).toHaveAttribute('aria-selected', 'true')
