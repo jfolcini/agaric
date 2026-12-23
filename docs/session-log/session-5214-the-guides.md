@@ -1,4 +1,4 @@
-# Session 5212 — The guides
+# Session 5214 — The guides
 
 Refs #7792: seven guides in `docs/guides/` with their index, a *Guides* row in Settings › About, and a line in the README. The guide about agents is its own PR.
 
@@ -8,6 +8,6 @@ Refs #7792: seven guides in `docs/guides/` with their index, a *Guides* row in S
 
 **Not walked:** the keys on macOS, a real phone, pairing and sync between two devices (the text follows `docs/features/sync.md` and the dialogs, which were opened), Quick capture from outside the app, sharing into it, and real notifications.
 
-Faults found on the way are in session 5210.
+Faults found on the way are in session 5213.
 
 **Reds.** `HelpTab.test.tsx`: no button *Open Guides*. `e2e/settings.spec.ts`, "tutorial" finds the guides: with the entry taken out of the settings index, no option *Guides*.
