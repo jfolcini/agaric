@@ -601,7 +601,10 @@ describe('AppSidebar', () => {
 
   describe('the row of an open page', () => {
     const current = () =>
-      [...document.querySelectorAll('[aria-current="page"]')].map((row) => row.textContent)
+      [...document.querySelectorAll('[aria-current]')].map((row) => [
+        row.textContent,
+        row.getAttribute('aria-current'),
+      ])
     const open = (pageId: string, title: string) =>
       useTabsStore.setState({
         // Reached from Beta, which has a bookmark too.
@@ -636,7 +639,7 @@ describe('AppSidebar', () => {
 
     it('is its bookmark', async () => {
       const { container } = renderSidebar({ currentView: 'page-editor' })
-      expect(current()).toEqual(['Alpha'])
+      expect(current()).toEqual([['Alpha', 'page']])
       expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('data-active', 'true')
       expect(await axe(container)).toHaveNoViolations()
     })
@@ -644,18 +647,18 @@ describe('AppSidebar', () => {
     it('is Pages without a bookmark, or with the bookmarks folded away', async () => {
       renderSidebar({ currentView: 'page-editor' })
       await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse Bookmarks' }))
-      expect(current()).toEqual(['Pages'])
+      expect(current()).toEqual([['Pages', 'true']])
 
       await userEvent.setup().click(screen.getByRole('button', { name: 'Expand Bookmarks' }))
       act(() => {
         open('C', 'Gamma')
       })
-      expect(current()).toEqual(['Pages'])
+      expect(current()).toEqual([['Pages', 'true']])
     })
 
     it('is not marked once another view covers the page', () => {
       renderSidebar({ currentView: 'tags' })
-      expect(current()).toEqual(['Tags'])
+      expect(current()).toEqual([['Tags', 'page']])
     })
   })
 })

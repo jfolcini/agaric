@@ -9,6 +9,7 @@ With tabs open, going to Journal, Tags or Pages left the last page's tab looking
 - **Bookmarks folded away** count as no bookmark: *Pages* is marked, or nothing would be.
 - **`aria-selected` stays** on the tab, and `aria-current="page"` goes with the sidebar's mark.
 - **In forced colours the mark goes too.** The independent review found the outline of a selected tab still on the one left behind; `data-elsewhere` takes it out of that rule.
+- **On an open page *Pages* has `aria-current="true"`, not `"page"`.** The list is on screen only with `"page"`; the real-app specs, whose helper opens *Pages* unless it is current, showed the difference.
 - **The review tour had no tabs at all.** It has two shots of them now, last in their scene because the second tab stays.
 
 ## Seen red

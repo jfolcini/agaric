@@ -382,7 +382,7 @@ test.describe('Sidebar Bookmarks section @pages', () => {
   test('the frame says where you are: at the bookmark, in Pages, or away from the open page', async ({
     page,
   }) => {
-    const current = page.locator('[data-slot="sidebar"] [aria-current="page"]')
+    const current = page.locator('[data-slot="sidebar"] [aria-current]')
     const tabs = page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab')
     await sidebarBookmarkRows(page).nth(1).click()
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')

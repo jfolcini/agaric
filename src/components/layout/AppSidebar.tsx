@@ -251,7 +251,8 @@ function AppSidebarInner({
     <SidebarMenuItem key={key}>
       <SidebarMenuButton
         isActive={active}
-        aria-current={active ? 'page' : undefined}
+        // On an open page *Pages* is where it belongs, not the page itself.
+        aria-current={active ? (openPageId === undefined ? 'page' : 'true') : undefined}
         // The badge is outside the button, so its count goes in the name.
         aria-label={badge?.name}
         tooltip={badge?.name ?? label}
