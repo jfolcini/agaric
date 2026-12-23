@@ -1966,7 +1966,7 @@ async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, 
         space_id.as_str(),
     )
     .await?;
-    let block_id = BlockId::from_string(block_id)?;
+    let block_id = BlockId::from_trusted(&block_id);
     let scope = SpaceScope::Active(space_id);
     let mut resp =
         list_backlinks_grouped_inner(pool, block_id, None, None, args.cursor, limit, &scope, None)

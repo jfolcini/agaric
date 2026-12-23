@@ -260,8 +260,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                   // an unexpected backend toggle (delete↔restore,
                   // etc).
                   !revertedOpKeys.has(opKey(entry.opRef))
-                const undoKey =
-                  entry.opRef != null ? `${entry.opRef.device_id}:${entry.opRef.seq}` : null
+                const undoKey = entry.opRef != null ? opKey(entry.opRef) : null
                 const isUndoing = undoKey !== null && undoingKeys.has(undoKey)
                 // Slice 4 — session-header controls. The
                 // header renders on the first-seen entry of each
