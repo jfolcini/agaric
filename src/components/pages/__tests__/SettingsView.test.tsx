@@ -120,6 +120,11 @@ function expectTabSelected(id: string): void {
   expect(screen.getByRole('tabpanel')).toHaveAttribute('id', `settings-panel-${id}`)
 }
 
+function themeCard(name: string): HTMLElement {
+  const group = screen.getByRole('radiogroup', { name: t('settings.themeLabel') })
+  return within(group).getByRole('radio', { name: t(name) })
+}
+
 const ALL_THEME_CLASSES = [
   'dark',
   'theme-solarized-light',
@@ -313,11 +318,13 @@ describe('SettingsView', () => {
       }
     })
 
-    // The rail is one tab stop; the arrow keys move along it.
+    // The rail is one tab stop after the search field; the arrow keys move along it.
     it('is one tab stop, and ArrowDown, End and Home move along the rail', async () => {
       const user = userEvent.setup()
       render(<SettingsView />)
 
+      await user.tab()
+      expect(screen.getByRole('combobox', { name: t('settings.search.label') })).toHaveFocus()
       await user.tab()
       const general = screen.getByRole('tab', { name: t('settings.tabGeneral') })
       expect(general).toHaveFocus()
@@ -346,8 +353,95 @@ describe('SettingsView', () => {
     })
   })
 
+  describe('finding a setting (#7604)', () => {
+    const field = () => screen.getByRole('combobox', { name: t('settings.search.label') })
+    // The rows' own Selects render their options too, so look in the search's list only.
+    const found = () => within(screen.getByRole('listbox', { name: t('settings.search.label') }))
+    const themeRow = () =>
+      screen.getByText(t('settings.themeLabel')).closest('[data-slot="setting-row"]')
+
+    it('names the open section above its panel', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+      expect(
+        screen.getByRole('heading', { level: 2, name: t('settings.tabGeneral') }),
+      ).toBeVisible()
+
+      await user.click(screen.getByRole('tab', { name: t('settings.tabEditor') }))
+      expect(screen.getByRole('heading', { level: 2, name: t('settings.tabEditor') })).toBeVisible()
+    })
+
+    it('lists the settings found, each over its section, in place of the rail', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<SettingsView />)
+
+      await user.type(field(), 'dark')
+
+      expect(
+        found()
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual([`${t('settings.themeLabel')}${t('settings.tabAppearance')}`])
+      expect(screen.queryByRole('tablist')).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.click(screen.getByRole('button', { name: t('action.clear') }))
+      expect(screen.getByRole('tablist')).toBeVisible()
+      expect(screen.queryByRole('listbox', { name: t('settings.search.label') })).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('Enter opens the section and lands on the row, with the rail back', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), 'dark{Enter}')
+
+      expectTabSelected('appearance')
+      expect(themeRow()).toHaveFocus()
+      expect(themeRow()).toHaveAttribute('data-landed')
+      expect(field()).toHaveValue('')
+    })
+
+    it('a click on a section opens it with the focus on its title, not on a row', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), t('settings.tabAppearance'))
+      const section = found().getByRole('option', { name: t('settings.tabAppearance') })
+      await user.click(section)
+
+      expectTabSelected('appearance')
+      expect(
+        screen.getByRole('heading', { level: 2, name: t('settings.tabAppearance') }),
+      ).toHaveFocus()
+      expect(document.querySelector('[data-landed]')).toBeNull()
+    })
+
+    it('says so when nothing is called that', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<SettingsView />)
+
+      await user.type(field(), ' fnt ')
+
+      expect(screen.getByRole('status')).toHaveTextContent('No setting called “fnt”.')
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('a phone finds from its list and lands in the section', async () => {
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
+      const user = userEvent.setup()
+      render(<SettingsView />)
+
+      await user.type(field(), 'dark{Enter}')
+
+      expect(screen.getByTestId('settings-panel-appearance')).toBeInTheDocument()
+      expect(themeRow()).toHaveFocus()
+    })
+  })
+
   // A phone opens on the rail's groups as a list of sections and drills
-  // into one, with Back to the list in the view header.
+  // into one, with Back to the list in the top bar.
   describe('phone section list (#7040)', () => {
     beforeEach(() => {
       vi.mocked(usePhoneLayout).mockReturnValue(true)
@@ -449,6 +543,22 @@ describe('SettingsView', () => {
 
     afterEach(() => {
       userAgent.mockRestore()
+    })
+
+    it('the search leaves out the sections and rows it does not have', async () => {
+      const user = userEvent.setup()
+      render(<SettingsView />)
+      const field = screen.getByRole('combobox', { name: t('settings.search.label') })
+      const list = () => screen.queryByRole('listbox', { name: t('settings.search.label') })
+
+      await user.type(field, t('settings.tabAgentAccess'))
+      expect(list()).toBeNull()
+      await user.clear(field)
+      await user.type(field, t('settings.zoomLabel'))
+      expect(list()).toBeNull()
+      await user.clear(field)
+      await user.type(field, t('settings.themeLabel'))
+      expect(list()).toBeVisible()
     })
 
     const withoutAgent = RAIL_TAB_IDS.filter((id) => id !== 'agent')
@@ -605,9 +715,7 @@ describe('SettingsView', () => {
     const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
     await user.click(appearanceTab)
 
-    // Theme select should be present
-    const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-    expect(themeSelect).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: t('settings.themeLabel') })).toBeInTheDocument()
 
     // Font size select should be present
     const fontSizeSelect = screen.getByLabelText(t('settings.fontSizeLabel'))
@@ -616,7 +724,10 @@ describe('SettingsView', () => {
 
   it.each([
     ['settings.tabGeneral', () => screen.getByLabelText(t('settings.languageLabel'))],
-    ['settings.tabAppearance', () => screen.getByLabelText(t('settings.themeLabel'))],
+    [
+      'settings.tabAppearance',
+      () => screen.getByRole('radiogroup', { name: t('settings.themeLabel') }),
+    ],
     ['settings.tabEditor', () => screen.getByTestId('emoji-picker-toggle')],
     ['settings.tabProperties', () => screen.getByTestId('property-definitions-list')],
   ] as const)('%s content sits on a card surface like the other tabs', async (tabKey, control) => {
@@ -743,13 +854,11 @@ describe('SettingsView', () => {
     const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
     await user.click(appearanceTab)
 
-    const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-
     // Default should be system/auto
-    expect(themeSelect).toHaveValue('system')
+    expect(themeCard('settings.themeSystem')).toBeChecked()
 
     // Change to dark
-    await user.selectOptions(themeSelect, 'dark')
+    await user.click(themeCard('settings.themeDark'))
 
     await waitFor(() => {
       expect(localStorage.getItem('theme-preference')).toBe('dark')
@@ -757,7 +866,7 @@ describe('SettingsView', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
 
     // Change to light
-    await user.selectOptions(themeSelect, 'light')
+    await user.click(themeCard('settings.themeLight'))
 
     await waitFor(() => {
       expect(localStorage.getItem('theme-preference')).toBe('light')
@@ -773,40 +882,12 @@ describe('SettingsView', () => {
       render(<SettingsView />)
       const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
       await user.click(appearanceTab)
-      return { user, themeSelect: screen.getByLabelText(t('settings.themeLabel')) }
+      return user
     }
 
-    it('renders all 7 theme options', async () => {
-      const { themeSelect } = await openAppearance()
-      const options = Array.from((themeSelect as HTMLSelectElement).options).map((o) => o.value)
-      expect(options).toEqual([
-        'light',
-        'dark',
-        'system',
-        'solarized-light',
-        'solarized-dark',
-        'dracula',
-        'one-dark-pro',
-      ])
-    })
-
-    it('shows translated labels for each new theme', async () => {
-      await openAppearance()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeSolarizedLight') }),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeSolarizedDark') }),
-      ).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: t('settings.themeDracula') })).toBeInTheDocument()
-      expect(
-        screen.getByRole('option', { name: t('settings.themeOneDarkPro') }),
-      ).toBeInTheDocument()
-    })
-
     it('selecting solarized-light persists and applies only the theme class', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'solarized-light')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeSolarizedLight'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-light')
@@ -814,12 +895,12 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('theme-solarized-light')).toBe(true)
       expect(cls.contains('dark')).toBe(false)
-      expect(themeSelect).toHaveValue('solarized-light')
+      expect(themeCard('settings.themeSolarizedLight')).toBeChecked()
     })
 
     it('selecting solarized-dark persists and applies .dark + theme-solarized-dark', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'solarized-dark')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeSolarizedDark'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-dark')
@@ -828,12 +909,12 @@ describe('SettingsView', () => {
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-solarized-dark')).toBe(true)
       expect(cls.contains('theme-solarized-light')).toBe(false)
-      expect(themeSelect).toHaveValue('solarized-dark')
+      expect(themeCard('settings.themeSolarizedDark')).toBeChecked()
     })
 
     it('selecting dracula persists and applies .dark + theme-dracula', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'dracula')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeDracula'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('dracula')
@@ -841,12 +922,12 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-dracula')).toBe(true)
-      expect(themeSelect).toHaveValue('dracula')
+      expect(themeCard('settings.themeDracula')).toBeChecked()
     })
 
     it('selecting one-dark-pro persists and applies .dark + theme-one-dark-pro', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'one-dark-pro')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeOneDarkPro'))
 
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('one-dark-pro')
@@ -854,17 +935,17 @@ describe('SettingsView', () => {
       const cls = document.documentElement.classList
       expect(cls.contains('dark')).toBe(true)
       expect(cls.contains('theme-one-dark-pro')).toBe(true)
-      expect(themeSelect).toHaveValue('one-dark-pro')
+      expect(themeCard('settings.themeOneDarkPro')).toBeChecked()
     })
 
     it('switching from one custom theme to another removes the previous theme class', async () => {
-      const { user, themeSelect } = await openAppearance()
-      await user.selectOptions(themeSelect, 'dracula')
+      const user = await openAppearance()
+      await user.click(themeCard('settings.themeDracula'))
       await waitFor(() => {
         expect(document.documentElement.classList.contains('theme-dracula')).toBe(true)
       })
 
-      await user.selectOptions(themeSelect, 'solarized-light')
+      await user.click(themeCard('settings.themeSolarizedLight'))
       await waitFor(() => {
         expect(localStorage.getItem('theme-preference')).toBe('solarized-light')
       })
@@ -874,15 +955,14 @@ describe('SettingsView', () => {
       expect(cls.contains('theme-solarized-light')).toBe(true)
     })
 
-    it('initialises the select value from a persisted custom theme', async () => {
+    it('initialises the chosen card from a persisted custom theme', async () => {
       localStorage.setItem('theme-preference', 'dracula')
       const user = userEvent.setup()
       render(<SettingsView />)
       const appearanceTab = screen.getByRole('tab', { name: t('settings.tabAppearance') })
       await user.click(appearanceTab)
 
-      const themeSelect = screen.getByLabelText(t('settings.themeLabel'))
-      expect(themeSelect).toHaveValue('dracula')
+      expect(themeCard('settings.themeDracula')).toBeChecked()
       expect(document.documentElement.classList.contains('theme-dracula')).toBe(true)
       expect(document.documentElement.classList.contains('dark')).toBe(true)
     })

@@ -2,7 +2,7 @@
  * E2E — Settings navigation and the quick-capture button on a phone.
  *
  * A phone opens Settings on the list of its sections and drills into one, with
- * Back to the list in the view header; a section asked for (stored or linked)
+ * Back to the list in the top bar; a section asked for (stored or linked)
  * opens straight away. The quick-capture button stays off Settings, whose
  * right-aligned switches it would cover; elsewhere the scroll viewport keeps
  * bottom padding for it, except on Graph, whose canvas fills the viewport.
@@ -52,6 +52,20 @@ async function expectBackArrowOnTextEdge(page: Page) {
 test.describe('Settings on a phone @mobile @settings', () => {
   test.use({ ...phone, viewport: { width: 412, height: 915 } })
 
+  test('the typeface cards lay two to a row', async ({ page }) => {
+    await waitForBoot(page)
+    await navigateMobile(page, 'Settings')
+    await sectionList(page).getByRole('button', { name: 'Appearance', exact: true }).click()
+    const tops = await page
+      .getByRole('radiogroup', { name: 'Note typeface' })
+      .getByRole('radio')
+      .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)))
+    expect(tops).toHaveLength(4)
+    expect(tops[1]).toBe(tops[0])
+    expect(tops[2]).toBeGreaterThan(tops[0] ?? Number.NaN)
+    expect(tops[3]).toBe(tops[2])
+  })
+
   test('opens on its sections; one drills in, and Back returns to the list', async ({ page }) => {
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')
@@ -73,14 +87,47 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await expect(page.getByTestId('settings-panel-editor')).toHaveCount(0)
   })
 
-  test("a section's Back arrow lines up with its text, and its name with the header's", async ({
+  test("a section's Back arrow and name take the top bar, over the section's text edge", async ({
     page,
   }) => {
     await expectBackArrowOnTextEdge(page)
 
-    const name = await page.getByRole('heading', { name: 'Appearance', level: 2 }).boundingBox()
-    const headerTitle = await page.getByTestId('header-label').boundingBox()
-    expect(name?.x).toBeCloseTo(headerTitle?.x ?? Number.NaN, 0)
+    const bar = page.locator('[data-slot="header-bar"]')
+    await expect(bar.getByRole('button', { name: 'Back to all settings' })).toBeVisible()
+    await expect(bar.getByRole('heading', { name: 'Appearance', level: 2 })).toBeVisible()
+    await expect(page.getByTestId('header-label')).toBeHidden()
+    await expect(page.getByTestId('mobile-sidebar-trigger')).toBeHidden()
+    await expect(page.getByTestId('view-header-outlet')).toBeHidden()
+
+    await backToSections(page).click()
+    await expect(page.getByTestId('header-label')).toHaveText('Settings')
+    await expect(page.getByTestId('mobile-sidebar-trigger')).toBeVisible()
+  })
+
+  test('the search finds the text size and the typeface by "font", and lands on each row', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await navigateMobile(page, 'Settings')
+
+    for (const name of ['Note text size', 'Note typeface']) {
+      await page.getByRole('combobox', { name: 'Find a setting' }).fill('font')
+      await expect(sectionList(page)).toHaveCount(0)
+      await expect(page.getByRole('option')).toHaveText([
+        'Note text sizeAppearance',
+        'Note typefaceAppearance',
+      ])
+      const result = page.getByRole('option', { name })
+      expect((await result.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await result.click()
+
+      const row = page
+        .getByTestId('settings-panel-appearance')
+        .locator('[data-slot="setting-row"]', { hasText: name })
+      await expect(row).toBeFocused()
+      await expect(row).toBeInViewport({ ratio: 1 })
+      await backToSections(page).click()
+    }
   })
 
   test('a stored section opens straight away, with Back to the list', async ({ page }) => {

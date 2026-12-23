@@ -93,13 +93,17 @@
       "code": null,
       "error": null,
       "name": "undo_the_first_move",
-      "returns": ["undo_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "redo_the_first_move",
-      "returns": ["redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true"]
+      "returns": [
+        "redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true#block_id=B2"
+      ]
     }
   ],
   "expected_queries": [

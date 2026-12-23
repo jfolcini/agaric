@@ -59,14 +59,8 @@ test.describe('Block side sheets @editor', () => {
     expect((await history.boundingBox())?.width).toBeCloseTo(propertiesWidth ?? 0, 0)
   })
 
-  test('a property name is a plain label and a date reads as it does on the chip', async ({
-    page,
-  }) => {
+  test('a property name is a plain label and a date reads in short', async ({ page }) => {
     const row = page.locator('[data-testid="sortable-block"]', { hasText: 'Buy groceries' })
-    const chip = row.getByRole('button', { name: /^Due / })
-    await expect(chip).toBeVisible()
-    const chipText = ((await chip.textContent()) ?? '').trim()
-
     await row.getByText('Buy groceries').click()
     await expect(row.locator('[contenteditable="true"]')).toBeFocused()
     await chord(page, 'P')
@@ -75,7 +69,10 @@ test.describe('Block side sheets @editor', () => {
     await expect(due).toBeVisible()
 
     expect(await bordered(sheet.getByText('Due', { exact: true }))).toBe(false)
-    await expect(due).toHaveValue(chipText)
+    // The seed's task is due today, which its chip says in a word.
+    await expect(due).toHaveValue(
+      new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    )
   })
 })
 

@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
+import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import { useBootStore } from '@/stores/boot'
 
 /**
@@ -84,16 +86,14 @@ export function BootGate({ children }: { children: React.ReactNode }) {
       <ScrollArea className="h-screen">
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 transition-opacity duration-moderate">
           <div
-            className="flex flex-col items-center gap-3 rounded-lg border bg-destructive/5 p-8"
+            className={cn(alertVariants({ tone: 'error' }), 'flex flex-col items-center gap-3 p-8')}
             role="alert"
           >
-            <AlertCircle className="h-8 w-8 text-destructive" />
+            <AlertCircle className="size-8" />
             <h2 className="text-lg font-semibold">{t('boot.failedToStart')}</h2>
-            <p className="text-sm text-muted-foreground max-w-sm text-center whitespace-pre-line">
-              {error}
-            </p>
+            <p className="max-w-sm text-center whitespace-pre-line">{error}</p>
             <Button
-              variant="outline"
+              variant="alert"
               onClick={() => {
                 setRetrying(true)
                 // Gate on the promise, not on `state`: `boot` records a hard
@@ -102,21 +102,15 @@ export function BootGate({ children }: { children: React.ReactNode }) {
                 // button would stay disabled forever.
                 void boot().finally(() => setRetrying(false))
               }}
-              disabled={retrying}
+              loading={retrying}
             >
-              {retrying ? (
-                <Spinner />
-              ) : (
-                <>
-                  <RefreshCw />
-                  {t('action.retry')}
-                </>
-              )}
+              <RefreshCw />
+              {t('action.retry')}
             </Button>
             <button
               type="button"
               onClick={() => setShowDetails((v) => !v)}
-              className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring-visible"
+              className="text-xs underline-offset-2 hover:underline focus-ring-visible"
               data-testid="boot-show-details"
             >
               {showDetails ? t('boot.hideDetailsButton') : t('boot.showDetailsButton')}
@@ -132,7 +126,7 @@ export function BootGate({ children }: { children: React.ReactNode }) {
                   </pre>
                 </ScrollArea>
                 <Button
-                  variant="ghost"
+                  variant="alert"
                   size="sm"
                   onClick={() => void handleCopy()}
                   data-testid="boot-copy-diagnostics"

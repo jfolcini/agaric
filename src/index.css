@@ -186,16 +186,26 @@
 @theme {
   /* Inter Variable is bundled (`@fontsource-variable/inter`, imported in
    * main.tsx) so every webview sets the same face. */
-  --font-sans:
-    'Inter Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+  --font-sans: 'Inter Variable', var(--font-system);
+  /* The faces of *Note typeface* (Settings › Appearance). A letter a bundled
+   * face lacks falls back to the interface font, then the system's. */
+  --font-literata: 'Literata Variable', var(--font-sans);
+  --font-hyperlegible: 'Atkinson Hyperlegible Next Variable', var(--font-sans);
+  --font-system:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', 'Noto Color Emoji';
+  /* Note text, headings in notes, and page and day titles. */
+  --font-note: var(--font-sans);
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     monospace;
 }
 
 /* ── Agaric light theme ────────────────────────────────────────────── */
+/* `.theme-light` is for a theme card in Settings, light inside a dark app;
+ * `<html>` never wears it. */
+.theme-light,
 :root {
   /* Neutrals are warm stone (hue 70, low chroma), not Tailwind slate: the
    * blue cast fought the ink-and-red brand (#5332). */
@@ -948,6 +958,19 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
+/* ── Note typeface ─────────────────────────────────────────────────── */
+/* `useNoteFont` sets the attribute. `:where()` keeps these level with a custom
+ * stylesheet's `:root`, which comes later and wins. */
+:root:where([data-note-font='literata']) {
+  --font-note: var(--font-literata);
+}
+:root:where([data-note-font='hyperlegible']) {
+  --font-note: var(--font-hyperlegible);
+}
+:root:where([data-note-font='system']) {
+  --font-note: var(--font-system);
+}
+
 /* ── Edges on a dark popover ───────────────────────────────────────── */
 /* A dark theme's popover is as light as the page's own hairlines, so buttons,
  * fields and dividers on it mix their edge from its text instead.
@@ -1191,6 +1214,22 @@
     --fab-clearance: 6rem;
   }
 
+  /* In this layer, so a `font-mono` or `font-sans` on the same element wins. */
+  .ProseMirror,
+  .block-static {
+    font-family: var(--font-note);
+  }
+  /* Chips, attachments, embed frames and query results in that text are the app's, not the
+   * note's; the note text inside them says so with `text-block-sm`. */
+  .tag-ref-chip,
+  .block-ref-chip,
+  .page-block-metadata,
+  .block-metadata-row,
+  .embed-container,
+  .query-result {
+    font-family: var(--font-sans);
+  }
+
   body {
     @apply bg-background text-foreground;
     margin: 0;
@@ -1350,6 +1389,7 @@
 /* Note text a step under the body, following the font-size setting like it;
    `text-sm` at Medium. */
 @utility text-block-sm {
+  font-family: var(--font-note);
   font-size: calc(var(--agaric-font-size, 1rem) * 0.875);
   line-height: var(--text-sm--line-height);
 }
@@ -2738,6 +2778,7 @@ pre code.hljs {
    * in dark mode), hue preserved so semantic mapping is unchanged. */
 
   /* Light theme — darker, more saturated surfaces; deeper foregrounds. */
+  .theme-light,
   :root {
     /* Graph nodes, and the edges drawn from them. */
     --graph-node: oklch(0.4 0.01 70);
@@ -3029,16 +3070,25 @@ pre code.hljs {
 }
 
 /* A phone's toasts end left of the floating capture button (`AppToaster`):
-   sonner sizes a toast as the screen less twice its left offset, which would
-   run it under the button, so its right offset is honoured here. Only while
-   the button is on screen: hidden (`data-shown`) or absent, it leaves the
-   toast the full width. */
+   sonner sizes a toast as the toaster less twice its left offset, which would
+   run it under the button, so the toaster gives up what its right offset has
+   over the left one. Only while the button is on screen: hidden (`data-shown`)
+   or absent, it leaves the toast the full width. */
 @media (max-width: 600px) {
   body:has([data-testid='quick-capture-fab'][data-shown='true'])
-    [data-sonner-toaster][data-x-position='left']
-    [data-sonner-toast] {
-    width: calc(100% - var(--mobile-offset-left) - var(--mobile-offset-right));
+    [data-sonner-toaster][data-x-position='left'] {
+    width: calc(100% + var(--mobile-offset-left) - var(--mobile-offset-right));
   }
+}
+
+/* A tap on a toast's button takes the focus from the text, which hides the
+   pinned toolbar the toast stands on and shows the capture button beside it.
+   The toaster keeps its place until the click has landed, or the button would
+   move from under it. The doubled attribute outranks sonner's own transition. */
+[data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
+  transition:
+    bottom 0s 300ms,
+    width 0s 300ms;
 }
 
 /* An open modal sets `pointer-events: none` on the body: a toast over it would

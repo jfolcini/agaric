@@ -28,7 +28,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ActivityEntry } from '@/hooks/useMcpActivityFeed'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
@@ -331,29 +330,22 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                                   void handleUndo(entry.opRef, entry.additionalOpRefs ?? [])
                                 }
                               }}
-                              disabled={isUndoing}
-                              aria-busy={isUndoing}
+                              loading={isUndoing}
                               aria-label={t('agentAccess.undoAgentOp.ariaLabel')}
                               data-testid="mcp-activity-undo"
                             >
-                              {isUndoing ? (
-                                <Spinner />
-                              ) : (
-                                <>
-                                  <Undo2 />
-                                  {/*
-                                   * Hidden by default (icon-only on
-                                   * desktop), revealed on coarse pointers so
-                                   * touch-only users get a visible label
-                                   * alongside the icon. The `aria-label` +
-                                   * tooltip stay unchanged to avoid
-                                   * double-labelling screen readers.
-                                   */}
-                                  <span className="hidden coarse:inline ml-1">
-                                    {t('agentAccess.undoAgentOp.buttonText')}
-                                  </span>
-                                </>
-                              )}
+                              <Undo2 />
+                              {/*
+                               * Hidden by default (icon-only on
+                               * desktop), revealed on coarse pointers so
+                               * touch-only users get a visible label
+                               * alongside the icon. The `aria-label` +
+                               * tooltip stay unchanged to avoid
+                               * double-labelling screen readers.
+                               */}
+                              <span className="hidden coarse:inline ml-1">
+                                {t('agentAccess.undoAgentOp.buttonText')}
+                              </span>
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>{t('agentAccess.undoAgentOp.tooltip')}</TooltipContent>

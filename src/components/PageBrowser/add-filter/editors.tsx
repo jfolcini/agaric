@@ -25,6 +25,7 @@ import {
 } from '@/components/PageBrowser/add-filter/vocab'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -67,27 +68,29 @@ export function PathEditor({
   return (
     <div className="flex flex-col gap-2">
       <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetPath')}</span>
-      <Input
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- this facet-path sub-editor renders only after the user opens it from the filter menu; focusing the path input lets them type immediately without an extra click/tab
-        autoFocus
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            if (canApply) onApply()
-          }
-        }}
-        placeholder={t('pageBrowser.filter.pathPlaceholder')}
-        aria-label={t('pageBrowser.filter.pathPlaceholder')}
-        aria-invalid={globError !== null ? true : undefined}
-        aria-describedby={globError !== null ? globErrorId : undefined}
-      />
-      {globError !== null && (
-        <p id={globErrorId} className="px-1 text-xs text-destructive" role="alert">
-          {globError.message}
-        </p>
-      )}
+      <div>
+        <Input
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- this facet-path sub-editor renders only after the user opens it from the filter menu; focusing the path input lets them type immediately without an extra click/tab
+          autoFocus
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (canApply) onApply()
+            }
+          }}
+          placeholder={t('pageBrowser.filter.pathPlaceholder')}
+          aria-label={t('pageBrowser.filter.pathPlaceholder')}
+          aria-invalid={globError !== null ? true : undefined}
+          aria-describedby={globError !== null ? globErrorId : undefined}
+        />
+        {globError !== null && (
+          <FieldError id={globErrorId} className="px-1">
+            {globError.message}
+          </FieldError>
+        )}
+      </div>
       <label className="flex items-center gap-2 px-1 text-xs">
         <Checkbox
           checked={exclude}
@@ -653,7 +656,6 @@ export function LinkTargetEditor({
     <div className="flex flex-col gap-2" data-testid="link-target-editor">
       <span className="px-1 text-xs font-medium">{label}</span>
       <Input
-        className="h-8 text-sm"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t('pageBrowser.filter.linkSearchPages')}
@@ -704,7 +706,6 @@ export function PageRefInput({
   return (
     <div className="flex flex-col gap-1" data-testid="page-ref-input">
       <Input
-        className="h-8 text-sm"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t('pageBrowser.filter.linkSearchPages')}

@@ -39,7 +39,7 @@ test.describe('animation speed reaches every overlay @settings', () => {
         .getByRole('button', { name: 'Journal', exact: true })
       expect(await durationOf(journal, 'transitionDuration')).toBe(s(150))
       await openAppearance(page)
-      await page.getByRole('combobox', { name: 'Theme' }).click()
+      await page.getByRole('combobox', { name: 'Note text size' }).click()
       expect(await durationOf(page.getByRole('listbox'), 'animationDuration')).toBe(s(150))
       await page.keyboard.press('Escape')
 

@@ -60,6 +60,7 @@ import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { FileCode } from 'lucide-react'
 import type React from 'react'
 import {
+  use,
   lazy,
   Suspense,
   useEffect,
@@ -71,6 +72,8 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import {
   collectUncachedLinkIds,
@@ -87,6 +90,7 @@ import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
+import { RestingDayContext } from '@/components/editor/resting-day'
 import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -95,7 +99,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { findAnchorBlock } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading } from '@/editor/page-mode/page-collapse'
+import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -500,11 +504,17 @@ function PageModeDocument({
   // redraws the rows that show them.
   const refCounts = useBlockRefCounts(pageId)
   const refCountsRef = useRef(refCounts)
-  const [refCountListeners] = useState(() => new Set<() => void>())
+  const [rowListeners] = useState(() => new Set<() => void>())
   useEffect(() => {
     refCountsRef.current = refCounts
-    for (const listener of refCountListeners) listener()
-  }, [refCounts, refCountListeners])
+    for (const listener of rowListeners) listener()
+  }, [refCounts, rowListeners])
+  const restingDay = use(RestingDayContext)
+  const restingDayRef = useRef(restingDay)
+  useEffect(() => {
+    restingDayRef.current = restingDay
+    for (const listener of rowListeners) listener()
+  }, [restingDay, rowListeners])
   const onOpenReferencesRef = useRef(onOpenReferences)
   useEffect(() => {
     onOpenReferencesRef.current = onOpenReferences
@@ -524,6 +534,9 @@ function PageModeDocument({
       setTodo: (ids: string[], state: string | null) => void
       /** The block menu's priority cycle on a selection, once its blocks are saved. */
       cyclePriorities: (ids: string[]) => void
+      /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
+      openMoveToPage: (ids: string[]) => void
+      moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
     }
@@ -549,6 +562,8 @@ function PageModeDocument({
     attachPicked: () => {},
     openHistory: () => {},
     turnInto: () => {},
+    openMoveToPage: () => {},
+    moveToPage: () => {},
     pasteOnBlockPath: () => {},
   })
   // A block made a task loses its list style through page mode's lists. Its callers
@@ -559,6 +574,8 @@ function PageModeDocument({
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
   const [drawerKey, setDrawerKey] = useState<string>()
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
+  // The blocks *Move to page…* asks a page for, while its window is open.
+  const [movingIds, setMovingIds] = useState<string[] | null>(null)
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
   // Block mode's chip navigation: another page opens; a block of this page takes the cursor.
   const noRovingEditor = useRef<RovingEditorHandle | null>(null)
@@ -605,13 +622,14 @@ function PageModeDocument({
         propertiesOf: (id: string) => properties.of(id),
         attachmentsOf: (id: string) => attachments.of(id),
         refCountOf: (id: string) => refCountsRef.current[id] ?? 0,
+        restingDayOf: () => restingDayRef.current,
         subscribe: (listener: () => void) => {
-          refCountListeners.add(listener)
+          rowListeners.add(listener)
           const unsubscribes = [
             pageStore.subscribe(listener),
             properties.subscribe(listener),
             attachments.subscribe(listener),
-            () => refCountListeners.delete(listener),
+            () => rowListeners.delete(listener),
           ]
           return () => {
             for (const unsubscribe of unsubscribes) unsubscribe()
@@ -721,6 +739,16 @@ function PageModeDocument({
     saveQuery: (id, expression) => actions.current.saveQuery(id, expression),
     attach: (id, files) => actions.current.attachPicked(id, files),
     clearListStyle: (id) => actions.current.setListStyle(id, 'none'),
+    openMoveToPage: (id) => setMovingIds([id]),
+    moveToPage: movingIds && {
+      excludedIds: [pageId, ...movingIds],
+      searchPages: resolve.searchPages,
+      onPick: (pick, leaveLink) => {
+        setMovingIds(null)
+        actions.current.moveToPage(movingIds, pick, leaveLink)
+      },
+      onClose: () => setMovingIds(null),
+    },
   })
   // The session reads these as they are when it needs them, not as it was built with.
   const blocked = useEffectEvent((blocker: PageModeBlocker) => onBlocked(blocker))
@@ -736,7 +764,18 @@ function PageModeDocument({
     setDatePickerMode('date')
     setDatePickerOpen(true)
   })
+  const createPage = useEffectEvent((title: string) => resolve.onCreatePage(title))
   const runCommand = useEffectEvent((id: string, item: PickerItem) => slash.run(id, item))
+
+  // The on-screen keyboard opening shrinks the window over the line being edited
+  // (block mode: `useScrollIntoViewOnFocus`).
+  useEffect(() => {
+    const revealCaret = (): void => {
+      if (editor?.isFocused) editor.commands.scrollIntoView()
+    }
+    window.addEventListener('resize', revealCaret)
+    return () => window.removeEventListener('resize', revealCaret)
+  }, [editor])
 
   // Once per editor: the save state is built from the page as the document opened on it.
   useEffect(() => {
@@ -837,7 +876,8 @@ function PageModeDocument({
       return refs
     }
 
-    const runSave = async (closing: boolean): Promise<void> => {
+    /** Save the page; whether all of it was. */
+    const runSave = async (closing: boolean): Promise<boolean> => {
       const start = performance.now()
       const result = await savePage(editor.state.doc, save, api)
       try {
@@ -905,6 +945,7 @@ function PageModeDocument({
           })
         }
       }
+      return result.error === undefined
     }
     const enqueue = (step: () => Promise<void>): Promise<void> => {
       chain = chain.then(step).catch((err: unknown) => {
@@ -914,25 +955,32 @@ function PageModeDocument({
     }
     const flush = (closing = false): Promise<void> => {
       stopTimer()
-      return enqueue(() => runSave(closing))
+      return enqueue(async () => {
+        await runSave(closing)
+      })
     }
     // Its callers close page mode: the mode switch, source mode, a blocker, a link away.
     flushRef.current = () =>
       flush(true).then(() => editor.isDestroyed || !unsaved(editor.state.doc, save))
     // After the save, so the blocks exist: an empty one is created for them (`keep`).
-    // `change` gets those of `ids` the save holds.
+    // `change` gets those of `ids` the save holds. `leaving`: the blocks go from this page, so what
+    // is typed in the caret's too becomes its task, properties and tags first, and they stay while
+    // the save fails, or they would go without their text.
     const afterSaveAll = (
       ids: readonly string[],
       change: (saved: string[]) => Promise<void>,
+      leaving = false,
     ): Promise<void> => {
       stopTimer()
       return enqueue(async () => {
         for (const id of ids) save.keep.add(id)
+        let allSaved: boolean
         try {
-          await runSave(false)
+          allSaved = await runSave(leaving)
         } finally {
           for (const id of ids) save.keep.delete(id)
         }
+        if (leaving && !allSaved) return
         const saved = ids.filter((id) => save.saved.has(id))
         if (editor.isDestroyed || saved.length === 0) return
         // A block created here since the store last loaded: the change reads its row there.
@@ -1113,6 +1161,25 @@ function PageModeDocument({
         runAfterSave(id, item)
       },
       turnInto: runAfterSave,
+      openMoveToPage: setMovingIds,
+      // The store's change takes the blocks out of the document, as one made elsewhere does.
+      moveToPage: (ids, pick, leaveLink) =>
+        void afterSaveAll(
+          withSections(editor.state, ids),
+          async (carried) => {
+            // The blocks' places as just saved: a save leaves the store alone.
+            await read()
+            await moveToPickedPage({
+              pageStore,
+              ids,
+              carried,
+              pick,
+              leaveLink,
+              onCreatePage: createPage,
+            })
+          },
+          true,
+        ),
       pasteOnBlockPath: (paste) => {
         onBlockPath.add(paste)
         let ran = false

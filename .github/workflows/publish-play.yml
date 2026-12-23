@@ -17,7 +17,7 @@ name: Publish to Google Play
 # automatic run stops at a notice, and a manual run fetches the bundle only.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- fires on Release, which only a maintainer's tag push starts; it checks out nothing and runs no code from the triggering run
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- the job runs only for a push to this repository and ships only what release.yml attested for the newest release; it checks out nothing and runs no code from the triggering run
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -40,16 +40,23 @@ concurrency:
 
 jobs:
   play:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read # gh release download
+      attestations: read # gh attestation verify
       id-token: write # the OIDC token Google's workload identity pool trusts in place of a key
     steps:
       - name: Decide what to fetch and whether to upload
         id: decide
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -86,6 +93,17 @@ jobs:
             echo "::error::'$tag' is not a release tag (x.y.z)."
             exit 1
           fi
+          # Never an old version over a newer one. By version, not
+          # `releases/latest`: re-running an old Release run marks its release
+          # latest again.
+          if [ "$EVENT" = workflow_run ]; then
+            newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
+              '[.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
+            if [ "$tag" != "$newest" ]; then
+              echo "::error::$tag is not the newest release ($newest), so nothing is uploaded. To upload it anyway, run this workflow by hand."
+              exit 1
+            fi
+          fi
           {
             echo "fetch=true"
             echo "login=$login"
@@ -95,7 +113,7 @@ jobs:
             echo "track=${PLAY_TRACK:-alpha}"
           } >>"$GITHUB_OUTPUT"
 
-      - name: Download the release's App Bundle
+      - name: Download the release's App Bundle and check its build provenance
         if: steps.decide.outputs.fetch == 'true'
         id: aab
         env:
@@ -108,6 +126,9 @@ jobs:
           name="agaric-${TAG}-android-aarch64.aab"
           gh release download "$TAG" --repo "$REPO" --pattern "$name" --dir "$dir" \
             || { echo "::error::Could not download $name from release $TAG. A release cut before release.yml built the App Bundle has none."; exit 1; }
+          # The provenance attestation release.yml made when it built this tag.
+          gh attestation verify "$dir/$name" --repo "$REPO" \
+            --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG"
           echo "path=$dir/$name" >>"$GITHUB_OUTPUT"
 
       # Minting an access token runs the whole exchange (GitHub token, workload

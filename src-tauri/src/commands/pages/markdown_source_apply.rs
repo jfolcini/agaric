@@ -12,6 +12,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use agaric_core::error::ValidationCode;
+use agaric_engine::recurrence::RecurrenceOutcome;
 use serde::Serialize;
 
 use super::*;
@@ -22,7 +23,7 @@ use crate::commands::blocks::move_ops::{move_block_in_tx, ordered_live_children}
 use crate::commands::pages::inline_query_md::{query_page_names, query_tag_names};
 use crate::commands::properties::{
     PriorTaskState, delete_repeat_bounds_in_tx, end_series_in_tx, resolve_prior_task_states_batch,
-    set_todo_state_in_tx,
+    write_todo_state_in_tx,
 };
 
 /// How [`apply_page_source_inner`] reads the buffer.
@@ -254,6 +255,7 @@ async fn apply_page_source_in_tx(
             .map(|slot| slot.map(|slot| base.ids[slot].clone()))
             .collect(),
         cancelled: Vec::new(),
+        completed: Vec::new(),
         report: PageSourceReport::default(),
     };
     Box::pin(place_blocks(
@@ -276,6 +278,7 @@ async fn apply_page_source_in_tx(
     .await?;
     names_created.extend(tags);
     let mut deletes = Box::pin(delete_dropped(&mut tx, &mut save, &base, &buffer)).await?;
+    Box::pin(make_next_occurrences(&mut tx, &mut save, &buffer)).await?;
     let loro = materializer.loro_state();
     deletes.extend(end_series_in_tx(&mut tx, loro, device_id, &save.cancelled).await?);
     save.report.names_created = names_created;
@@ -754,6 +757,8 @@ struct Save<'a> {
     ids: Vec<Option<String>>,
     /// The tasks the buffer cancels.
     cancelled: Vec<String>,
+    /// The tasks the buffer completes.
+    completed: Vec<String>,
     report: PageSourceReport,
 }
 
@@ -987,9 +992,8 @@ impl PropertyChanges {
 
 /// Write each paired block's changes: its content, when the buffer changed it
 /// and it differs from what is stored once its names are ids, then its removed
-/// properties, its set ones, and its task state last, which may copy the block
-/// into its next occurrence. A list style the buffer hides goes with any change
-/// to its block ([`hides_list_style`]).
+/// properties, its set ones, and its task state last. A list style the buffer
+/// hides goes with any change to its block ([`hides_list_style`]).
 async fn write_changes(
     tx: &mut CommandTx,
     save: &mut Save<'_>,
@@ -1107,14 +1111,10 @@ async fn write_properties(
         if prior.is_cancelled_by(state.as_deref()) {
             save.cancelled.push(id.to_owned());
         }
-        let set =
-            set_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state, false);
-        if set.await?.repeat_needs_date {
-            save.report.warnings.push(
-                "a repeating task has no due or scheduled date, so no next occurrence was made"
-                    .to_owned(),
-            );
+        if prior.is_completed_by(state.as_deref()) {
+            save.completed.push(id.to_owned());
         }
+        write_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state).await?;
     }
     let set = apply_block_properties(
         tx,
@@ -1126,6 +1126,31 @@ async fn write_properties(
         save.lines,
     );
     save.report.properties_set += set.await?;
+    Ok(())
+}
+
+/// Make the next occurrence of each repeating task the save completed: after the
+/// deletes, so the lines it copies are the ones the save leaves under the task,
+/// and before a cancelled series ends, which can take the task to the Trash.
+async fn make_next_occurrences(
+    tx: &mut CommandTx,
+    save: &mut Save<'_>,
+    buffer: &Buffer,
+) -> Result<(), AppError> {
+    for id in std::mem::take(&mut save.completed) {
+        let row = save.ids.iter().position(|row| row.as_ref() == Some(&id));
+        let line = row.and_then(|row| buffer.blocks[row].line);
+        let made =
+            crate::recurrence::handle_recurrence_in_tx(tx, save.materializer, save.device_id, &id);
+        let at = |err| at_line(line, err);
+        if made.await.map_err(at)? == RecurrenceOutcome::NeedsDate {
+            save.report.warnings.push(
+                "a repeating task has no due or scheduled date, so no next occurrence was made"
+                    .to_owned(),
+            );
+        }
+        crate::commands::ensure_batch_within_cap("ops", tx.pending_len()).map_err(at)?;
+    }
     Ok(())
 }
 

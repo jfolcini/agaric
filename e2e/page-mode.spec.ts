@@ -980,8 +980,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       )
 
     await expect(badge(ids[0])).toHaveText('P1')
-    await expect(inBlock(ids[0], '.due-date-chip')).toHaveText('Oct 20')
-    await expect(inBlock(ids[1], '.scheduled-chip')).toHaveText('Nov 1')
+    await expect(inBlock(ids[0], '.due-date-chip time')).toHaveAttribute('datetime', '2026-10-20')
+    await expect(inBlock(ids[1], '.scheduled-chip time')).toHaveAttribute('datetime', '2026-11-01')
     await expect(inBlock(ids[2], '.block-metadata-row')).toHaveCount(0)
     // Under the text, lined up with it, as block mode draws the row.
     const textBox = await inBlock(ids[0], '.page-block-content').boundingBox()
@@ -1014,7 +1014,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await picker.getByRole('textbox', { name: 'Type a date' }).fill('2026-12-24')
     await page.keyboard.press('Enter')
     await expect(picker).toHaveCount(0)
-    await expect(inBlock(ids[0], '.due-date-chip')).toHaveText('Dec 24')
+    await expect(inBlock(ids[0], '.due-date-chip time')).toHaveAttribute('datetime', '2026-12-24')
     await expect.poll(async () => (await row(ids[0])).due_date).toBe('2026-12-24')
     await expect(page.locator(EDITOR)).toBeFocused()
     expect(await cursor(page)).toEqual({ index: 2, offset: 5 })
@@ -1030,8 +1030,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     await expect(badge(ids[0])).toHaveText('P2')
     await expect(badge(ids[2])).toHaveText('P2')
-    await expect(inBlock(ids[0], '.due-date-chip')).toHaveText('Dec 24')
-    await expect(inBlock(ids[1], '.scheduled-chip')).toHaveText('Nov 1')
+    await expect(inBlock(ids[0], '.due-date-chip time')).toHaveAttribute('datetime', '2026-12-24')
+    await expect(inBlock(ids[1], '.scheduled-chip time')).toHaveAttribute('datetime', '2026-11-01')
     expect(await row(ids[1])).toMatchObject({ priority: null, scheduled_date: '2026-11-01' })
     expect(await backend(page, pageId)).toEqual(await shown(page))
     expect(await axeViolations(page, '.page-editor')).toEqual([])
@@ -1077,7 +1077,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       'aria-label',
       'Repeats every 1 week',
     )
-    await expect(inBlock(ids[0], '.due-date-chip')).toHaveText('Oct 20')
+    await expect(inBlock(ids[0], '.due-date-chip time')).toHaveAttribute('datetime', '2026-10-20')
     await expect(chips(ids[1])).toHaveAttribute('aria-label', 'Assignee: Ana')
     await expect(inBlock(ids[2], '.block-metadata-row')).toHaveCount(0)
 
@@ -1210,9 +1210,18 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       expect(await geometry()).toEqual(before)
       // Each as the backend holds it; a block in the middle is still not mounted.
       await expect(block(last - 3).locator('[data-testid="priority-badge"]')).toHaveText('P1')
-      await expect(block(last - 3).locator('.due-date-chip')).toHaveText('Oct 20')
-      await expect(block(last - 2).locator('.due-date-chip')).toHaveText('Oct 20')
-      await expect(block(last - 2).locator('.scheduled-chip')).toHaveText('Oct 21')
+      await expect(block(last - 3).locator('.due-date-chip time')).toHaveAttribute(
+        'datetime',
+        '2026-10-20',
+      )
+      await expect(block(last - 2).locator('.due-date-chip time')).toHaveAttribute(
+        'datetime',
+        '2026-10-20',
+      )
+      await expect(block(last - 2).locator('.scheduled-chip time')).toHaveAttribute(
+        'datetime',
+        '2026-10-21',
+      )
       await expect(block(last - 2).locator('[data-testid="priority-badge"]')).toHaveCount(0)
       await expect(block(last - 1).locator('[data-testid="priority-badge"]')).toHaveText('P1')
       await expect(block(last).locator('.page-block-metadata')).toHaveCount(0)
@@ -1699,7 +1708,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await picker.getByRole('textbox', { name: 'Type a date' }).fill('2026-12-24')
     await page.keyboard.press('Enter')
     await expect(picker).toHaveCount(0)
-    await expect(inBlock(ids[2], '.due-date-chip')).toHaveText('Dec 24')
+    await expect(inBlock(ids[2], '.due-date-chip time')).toHaveAttribute('datetime', '2026-12-24')
     await expect.poll(async () => (await row(ids[2])).due_date).toBe('2026-12-24')
 
     // /attach opens the file dialog as it is picked; the image is the block's, and, as block
@@ -1744,7 +1753,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     await expect(marker(ids[0])).toHaveAttribute('aria-label', label('TODO'))
-    await expect(inBlock(ids[2], '.due-date-chip')).toHaveText('Dec 24')
+    await expect(inBlock(ids[2], '.due-date-chip time')).toHaveAttribute('datetime', '2026-12-24')
     await expect(inBlock(ids[1], '.due-date-chip')).toHaveCount(0)
     expect(await row(ids[1])).toMatchObject({ todo_state: null, due_date: null })
     expect(await row(ids[2])).toMatchObject({ todo_state: null, due_date: '2026-12-24' })

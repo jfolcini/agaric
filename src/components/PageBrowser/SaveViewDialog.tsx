@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -143,9 +144,7 @@ export function SaveViewDialog({
               autoFocus
             />
             {showError && errorMessage ? (
-              <p id={errorId} className="mt-1 text-xs text-destructive" role="alert">
-                {errorMessage}
-              </p>
+              <FieldError id={errorId}>{errorMessage}</FieldError>
             ) : null}
           </form>
         </DialogBody>

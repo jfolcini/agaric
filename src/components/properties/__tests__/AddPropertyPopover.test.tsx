@@ -95,7 +95,6 @@ describe('AddPropertyPopover', () => {
     render(<AddPropertyPopover definitions={[]} onAdd={vi.fn()} open onOpenChange={vi.fn()} />)
 
     const search = screen.getByRole('textbox', { name: 'Search definitions' })
-    expect(search).toHaveClass('h-8')
     expect(search.parentElement).not.toHaveClass('mt-4')
   })
 
@@ -361,9 +360,9 @@ describe('AddPropertyPopover', () => {
       const search = await screen.findByLabelText('Search definitions')
 
       await user.type(search, name)
-      expect(
-        screen.getByText(t('propertiesView.reservedKey', { key: name.trim() })),
-      ).toBeInTheDocument()
+      const reserved = t('propertiesView.reservedKey', { key: name.trim() })
+      expect(screen.getByRole('alert')).toHaveTextContent(reserved)
+      expect(search).toHaveAccessibleDescription(reserved)
       expect(screen.queryByText(/^Create "/)).not.toBeInTheDocument()
 
       await user.type(search, 's')

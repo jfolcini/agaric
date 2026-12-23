@@ -13,7 +13,7 @@
  * Follows StatusPanel.tsx layout patterns.
  */
 
-import { Copy, Globe, MonitorSmartphone, RefreshCw, ShieldAlert, X } from 'lucide-react'
+import { Copy, Globe, MonitorSmartphone, RefreshCw, X } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,11 +27,11 @@ import { InternetRelaySetting } from '@/components/peers/InternetRelaySetting'
 import { LocalSyncAddress } from '@/components/peers/LocalSyncAddress'
 import { PeerListItem } from '@/components/peers/PeerListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { SettingRow } from '@/components/ui/setting-row'
-import { Spinner } from '@/components/ui/spinner'
 import { useBindExposure } from '@/hooks/useBindExposure'
 import { useIpcCommand } from '@/hooks/useIpcCommand'
 import { useMdnsStatus } from '@/hooks/useMdnsStatus'
@@ -298,30 +298,28 @@ export function DeviceManagement(): React.ReactElement {
                   cannot clear is a notice they stop reading, and the reporting
                   maintainer's own desktop hits this branch on every boot. */}
               {unacknowledgedBind !== null && (
-                <div
-                  className="internet-facing-bind-hint rounded-md border border-destructive/40 p-3 mb-4"
-                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps a <p> and a <Button>
-                  role="status"
+                <Alert
+                  tone="warning"
+                  className="internet-facing-bind-hint mb-4"
                   data-testid="internet-facing-bind-hint"
+                  action={
+                    <Button
+                      variant="alert"
+                      size="sm"
+                      className="internet-facing-bind-dismiss"
+                      onClick={() => setAcknowledgedBindAddress(unacknowledgedBind.address)}
+                      aria-label={t('device.internetFacingBindAckLabel')}
+                      data-testid="internet-facing-bind-dismiss"
+                    >
+                      {t('device.internetFacingBindAck')}
+                    </Button>
+                  }
                 >
-                  <p className="text-xs text-destructive">
-                    <ShieldAlert className="inline h-3 w-3 mr-1 align-text-bottom" />
-                    {t('device.internetFacingBindHint', {
-                      address: unacknowledgedBind.address,
-                      port: unacknowledgedBind.port,
-                    })}
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    className="internet-facing-bind-dismiss mt-2"
-                    onClick={() => setAcknowledgedBindAddress(unacknowledgedBind.address)}
-                    aria-label={t('device.internetFacingBindAckLabel')}
-                    data-testid="internet-facing-bind-dismiss"
-                  >
-                    {t('device.internetFacingBindAck')}
-                  </Button>
-                </div>
+                  {t('device.internetFacingBindHint', {
+                    address: unacknowledgedBind.address,
+                    port: unacknowledgedBind.port,
+                  })}
+                </Alert>
               )}
 
               {/* Manual IP hint */}
@@ -351,10 +349,11 @@ export function DeviceManagement(): React.ReactElement {
                     size="sm"
                     className="device-sync-all-btn mb-2"
                     onClick={() => void handleSyncAll()}
-                    disabled={syncingAll || syncingPeerId !== null}
+                    loading={syncingAll}
+                    disabled={syncingPeerId !== null}
                     aria-label={t('device.syncAllLabel')}
                   >
-                    {syncingAll ? <Spinner /> : <RefreshCw />}
+                    <RefreshCw />
                     {t('device.syncAllButton')}
                   </Button>
                 )}

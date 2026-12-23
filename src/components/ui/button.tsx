@@ -3,6 +3,7 @@ import { Slot } from 'radix-ui'
 import type * as React from 'react'
 import { Children } from 'react'
 
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 // Icon sizes sit at zero specificity, so a `size-*`, `h-*` or `w-*` on the icon wins.
@@ -70,11 +71,19 @@ const Button = ({
   variant = 'default',
   size = 'default',
   asChild = false,
+  loading,
+  disabled,
   children,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /**
+     * The button's action is running: it is disabled and busy, and a spinner
+     * takes the icon's place, or lies over the label when there is no icon, so
+     * the button keeps its width. Leave the label as it is.
+     */
+    loading?: boolean
     /**
      * Button contents — text, icons, or fragments. Explicit (rather than
      * relying on the implicit `children` from `ComponentProps<'button'>`) so
@@ -98,17 +107,42 @@ const Button = ({
   const leadingIcon =
     typeof first === 'object' && rest.some((c) => typeof c === 'string' || typeof c === 'number')
 
+  const swapsIcon = leadingIcon || (typeof first === 'object' && size?.startsWith('icon'))
+  let content = children
+  if (loading) {
+    // No size of its own: it takes the icon's from the button.
+    content = swapsIcon ? (
+      <>
+        <Spinner size={null} />
+        {rest}
+      </>
+    ) : (
+      <>
+        <Spinner size={null} className="absolute inset-0 m-auto" />
+        {/* Transparent, not `invisible`, so the button keeps its name. */}
+        <span className="inline-flex items-center gap-[inherit] opacity-0">{children}</span>
+      </>
+    )
+  }
+
   return (
     <Comp
       ref={ref}
+      disabled={disabled || loading}
+      aria-busy={loading}
       data-slot="button"
       data-variant={variant}
       data-size={size}
       data-leading-icon={leadingIcon || undefined}
-      className={cn(buttonVariants({ variant, size }), tintsIcons && paletteIcons, className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        tintsIcons && paletteIcons,
+        loading && !swapsIcon && 'relative',
+        className,
+      )}
       {...props}
     >
-      {children}
+      {content}
     </Comp>
   )
 }

@@ -11,7 +11,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
-| **Month** | A calendar grid; a day with a page carries a small grey square, one with dated entries or links coloured dots and a count, and clicking a day opens it. |
+| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two open tasks due or scheduled that day, a late one in red, with "2 more" for the rest. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -77,7 +77,6 @@ In a narrower view both panels are under the notes.
 - **A past day**: no tabs, just the open tasks dated that day.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
-- **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today.
 - Each row is the Agenda's: the block's own checkbox (a click marks the task DONE or opens it again, a right-click or a hold offers every state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
 ## Completed panel (Day view)
@@ -129,6 +128,12 @@ A due or a scheduled date is one chip with its own glyph wherever it shows: on a
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
 On a finished or cancelled task the due date is neutral, however long past.
 
+A chip says how near its day is: *9d ago*, *Yesterday*, *Today*, *Tomorrow*, a weekday for the next few days, then "Dec 2".
+Its tooltip has the full date.
+A finished task shows the day itself once it is past.
+
+Today's page does not repeat today's date: a block's chip for today shows only while you edit the block or reach its row with the keyboard, and a row under *Today* leaves it out, with a calendar button to change it.
+
 ## Inline date editing
 
 The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
@@ -138,7 +143,8 @@ A task with no date shows a calendar button instead, when you point at its row o
 ## Repeating tasks
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
-Marking it DONE creates its next occurrence as a new task; the finished one stays in the *Completed* panel and the History view.
+Marking it DONE creates its next occurrence as a new task, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
+A step left open under the finished task stays in the Agenda, beside its fresh copy.
 Marking it CANCELLED asks whether to end the series or skip this occurrence.
 A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.
 

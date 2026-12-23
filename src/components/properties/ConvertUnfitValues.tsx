@@ -28,6 +28,7 @@ import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -166,11 +167,7 @@ export function ConvertUnfitValues({
   const list = (): React.ReactElement => {
     if (isPending) return <Spinner label />
     if (isError) {
-      return (
-        <p role="alert" className="text-destructive">
-          {t('spaceMove.valuesFailed')}
-        </p>
-      )
+      return <FieldError>{t('spaceMove.valuesFailed')}</FieldError>
     }
     if (groups.length === 0) {
       return <EmptyState icon={SearchCheck} message={t('propertiesView.unfitNone')} compact />
@@ -209,11 +206,7 @@ export function ConvertUnfitValues({
 
   const body = (
     <div className="space-y-3 text-sm">
-      {askedAgain && (
-        <p role="alert" className="text-destructive">
-          {t('propertiesView.typeChangeCountsChanged')}
-        </p>
-      )}
+      {askedAgain && <FieldError>{t('propertiesView.typeChangeCountsChanged')}</FieldError>}
       {days.length > 0 && (
         <AllDaysTime
           count={days.reduce((sum, group) => sum + group.unfit + group.unfit_in_trash, 0)}

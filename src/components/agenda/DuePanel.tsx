@@ -99,14 +99,6 @@ type PanelGroup =
   | { kind: 'bucket'; key: string; bucket: TaskBucket; rows: BlockRow[] }
   | { kind: 'page'; key: string; pageId: string | null; nested: boolean; rows: BlockRow[] }
 
-const DAY_MS = 1000 * 60 * 60 * 24
-
-function daysBetween(from: string, to: string): number {
-  return Math.round(
-    (new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / DAY_MS,
-  )
-}
-
 export function DuePanel({
   date,
   onNavigateToPage,
@@ -168,6 +160,12 @@ export function DuePanel({
     const listed = new Set(blocks.map((b) => b.id))
     return projectedEntries.filter((e) => !listed.has(e.block.id))
   }, [blocks, projectedEntries])
+
+  /** The rows under *Today*, whose heading or tab says their date. */
+  const underToday = useMemo(
+    () => new Set(date === todayStr ? buckets?.today.map((row) => row.id) : []),
+    [buckets, date, todayStr],
+  )
 
   /** The visible list's sections, in order: one per non-empty bucket on All. */
   const sections = useMemo((): { bucket: TaskBucket | null; rows: BlockRow[] }[] => {
@@ -268,17 +266,6 @@ export function DuePanel({
     return counted.reduce((sum, b) => sum + buckets[b].length, projected)
   }
 
-  /** How long ago a row's passed date was, counted from the real today on every page. */
-  const ageNote = (block: BlockRow): string | undefined => {
-    if (block.due_date != null && block.due_date < todayStr) {
-      return `(${t('duePanel.daysOverdue', { count: daysBetween(block.due_date, todayStr) })})`
-    }
-    if (block.scheduled_date != null && block.scheduled_date < todayStr) {
-      return `(${t('duePanel.scheduledDaysAgo', { count: daysBetween(block.scheduled_date, todayStr) })})`
-    }
-    return undefined
-  }
-
   const renderRow = (
     block: BlockRow,
     index: number,
@@ -286,7 +273,12 @@ export function DuePanel({
     virtual: { key: React.Key; index: number; style: React.CSSProperties },
   ) => {
     const rowHandlers = getRowHandlers(block)
-    const note = ageNote(block)
+    const headingDate = underToday.has(block.id) ? todayStr : undefined
+    // Its second line would hold only the calendar button, so that joins the title.
+    const oneLine =
+      inPageGroup &&
+      !block.priority &&
+      [block.due_date, block.scheduled_date].every((day) => !day || day === headingDate)
     return (
       <BlockListItem
         key={virtual.key}
@@ -302,11 +294,14 @@ export function DuePanel({
         priorityBadgeClassName="due-panel-priority"
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
-        {...(note !== undefined && { note })}
+        {...(headingDate !== undefined && { headingDate })}
         pageId={block.page_id}
         pageTitle={block.page_id ? (pageTitles.get(block.page_id) ?? t('duePanel.untitled')) : ''}
-        breadcrumbArrow={t('duePanel.breadcrumbArrow')}
-        className={cn('due-panel-item hover:bg-muted/50 active:bg-muted/70', OUTLINE_ROW_CLASS)}
+        className={cn(
+          'due-panel-item hover:bg-muted/50 active:bg-muted/70',
+          OUTLINE_ROW_CLASS,
+          oneLine && 'two-line:flex-nowrap two-line:[&>.task-marker]:self-auto',
+        )}
         contentClassName="due-panel-item-text"
         // Under its page's heading a row does not name the page again.
         breadcrumbClassName={cn(
@@ -412,6 +407,7 @@ export function DuePanel({
         firstFlatIndex={flatItems.length - listedProjected.length}
         focusedIndex={focusedIndex}
         onNavigateToPage={onNavigateToPage}
+        headingDate={date === todayStr ? todayStr : undefined}
       />
       <LoadMoreButton
         hasMore={hasMore && showsToday}
@@ -419,7 +415,6 @@ export function DuePanel({
         onLoadMore={loadMore}
         className="due-panel-load-more"
         label={t('duePanel.loadMore')}
-        loadingLabel={t('duePanel.loading')}
         ariaLabel={t('duePanel.loadMoreLabel')}
         ariaLoadingLabel={t('duePanel.loadingMore')}
       />

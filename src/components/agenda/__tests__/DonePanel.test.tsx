@@ -92,21 +92,6 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
   useTagClickHandler: vi.fn(() => vi.fn()),
 }))
 
-vi.mock('@/components/ui/button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui/button')>()
-  return {
-    ...actual,
-    Button: ({
-      children,
-      ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-  }
-})
-
 const mockNavigateToPage = vi.fn()
 
 vi.mock('@/components/pages/PageLink', () => ({
@@ -341,7 +326,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    expect(await screen.findByText('→ My Page Title')).toBeInTheDocument()
+    const page = await screen.findByText('My Page Title', { selector: '.done-panel-breadcrumb' })
+    expect(page).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(1)
     expect(mockedBatchResolve).toHaveBeenCalledWith(['PAGE1'], {
       kind: 'active',
@@ -360,7 +346,8 @@ describe('DonePanel', () => {
 
     render(<DonePanel date="2025-06-15" />)
 
-    expect(await screen.findByText('→ Cached Title')).toBeInTheDocument()
+    const page = await screen.findByText('Cached Title', { selector: '.done-panel-breadcrumb' })
+    expect(page).toBeInTheDocument()
     expect(mockedBatchResolve).toHaveBeenCalledTimes(0)
   })
 

@@ -27,23 +27,25 @@
 #      verify, and asks GitHub to confirm the pushed commit's signature
 #      BEFORE it pushes the tag (#3745, #4082).
 #   5. The pushed tag triggers .github/workflows/release.yml, which builds
-#      every platform, drafts the GitHub Release, and then PUBLISHES it.
+#      every platform, drafts the GitHub Release, waits for you to try the
+#      draft, and PUBLISHES it once you approve.
 #
-# THE TAG PUSH IN STEP 4 STARTS THE RELEASE. The jobs that read the signing
-# secrets (`build-and-release`, `android-build-and-release`) run in the
-# `release` GitHub environment, so each waits for you to approve it: open the
-# run page and use "Review deployments", or
+# THE TAG PUSH IN STEP 4 STARTS THE RELEASE. Once everything is built, the
+# `sign` job, the only one with the signing secrets, waits for you to approve
+# the `release` GitHub environment: open the run page and use "Review
+# deployments", or
 #   gh api -X POST repos/jfolcini/agaric/actions/runs/<run-id>/pending_deployments \
 #     -F 'environment_ids[]=<id>' -f state=approved -f comment=ok
 # (<id> comes from GET .../runs/<run-id>/pending_deployments). Rejecting there
-# stops the release before anything is signed. Once approved, nothing else
-# gates it: release.yml's `publish-release` job runs
-# `gh release edit --draft=false --latest` as soon as every terminal job
-# succeeds. Publishing also makes the updater's latest.json live, so the build
-# reaches installed clients on their next update check.
+# stops the release before anything is signed.
 #
-# To abort after approval, cancel the workflow run before `publish-release`
-# starts; once it has run, the only remedy is a follow-up release.
+# Once every job is green, `publish-release` waits for a last approval, of the
+# `release-publish` environment: install the draft's files on a device or two
+# first (docs/BUILD.md, "Trying the draft"), then approve the same way.
+# Publishing makes the updater's latest.json live, so the build reaches
+# installed clients on their next update check, and the only remedy after that
+# is a follow-up release. Rejecting, or 30 days without an answer, publishes
+# nothing.
 #
 # Why the bump is local and there is no CI "release" button: pushing the bump
 # commit to `main` requires bypassing the branch ruleset. The in-workflow
@@ -266,10 +268,10 @@ scripts/bump-version.sh "$NEW_VERSION" --commit --tag --push
 echo
 echo "✓ Released $NEW_VERSION. The Release workflow is now building every platform:"
 echo "    https://github.com/jfolcini/agaric/actions/workflows/release.yml"
-echo "  The signing jobs wait for you to approve the 'release' environment"
+echo "  Once it has, signing waits for you to approve the 'release' environment"
 echo "  (run page -> Review deployments, or gh api; see the header above)."
-echo "  After that it PUBLISHES automatically when every job succeeds, and"
-echo "  publishing makes the updater's latest.json live."
-echo "  To stop it, reject the deployment, or cancel the run before the"
-echo "  publish-release job starts:"
+echo "  When every job is green, the draft waits for you to install it on a"
+echo "  device or two and approve 'release-publish' the same way, within 30 days"
+echo "  (docs/BUILD.md, Trying the draft):"
 echo "    https://github.com/jfolcini/agaric/releases"
+echo "  Approving PUBLISHES it to every install; rejecting publishes nothing."

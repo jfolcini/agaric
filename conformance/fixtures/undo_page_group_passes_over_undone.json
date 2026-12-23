@@ -77,7 +77,7 @@
       "error": null,
       "name": "undo_the_create",
       "returns": [
-        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B3"
       ]
     },
     {
@@ -85,7 +85,7 @@
       "error": null,
       "name": "undo_the_new_action_alone",
       "returns": [
-        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
       ]
     },
     {
@@ -93,7 +93,7 @@
       "error": null,
       "name": "redo_the_property",
       "returns": [
-        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true"
+        "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true#block_id=B2"
       ]
     },
     {
@@ -101,7 +101,7 @@
       "error": null,
       "name": "undo_the_redo_once",
       "returns": [
-        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false"
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
       ]
     }
   ],
@@ -123,8 +123,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",
@@ -149,8 +149,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",
@@ -169,8 +169,8 @@
     },
     {
       "args": {
-        "depth": 0,
         "pageId": "S1",
+        "since": 0,
         "windowMs": 60000
       },
       "command": "undo_page_group",

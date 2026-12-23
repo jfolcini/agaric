@@ -70,7 +70,7 @@ export async function openPageByTitle(page: Page, title: string): Promise<void> 
     .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, PAGE_EDITOR))
     .toBe(false)
   await page.keyboard.press('Control+k')
-  await page.locator('[cmdk-input]').first().fill(title)
+  await page.getByRole('dialog').locator('[cmdk-input]').fill(title)
   await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
   await page.keyboard.press('Enter')
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)

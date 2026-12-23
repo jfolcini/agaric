@@ -64,7 +64,9 @@
       "code": null,
       "error": null,
       "name": "undo_the_newest_edit_first",
-      "returns": ["undo_op#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"]
+      "returns": [
+        "undo_op#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,

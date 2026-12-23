@@ -134,8 +134,9 @@ describe('TagSearchList', () => {
     await act(async () => {
       pending.get('wo')?.([WORK, WORKOUT])
     })
+    // Capped at the limit, the older answer lacks rows the newer one has.
     await act(async () => {
-      pending.get('w')?.([WIKI, WORK, WORKOUT])
+      pending.get('w')?.([WIKI, WORK])
     })
 
     expect(optionNames()).toEqual(['work', 'workout'])

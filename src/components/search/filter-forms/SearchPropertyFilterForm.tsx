@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 
 import { IncludeExcludeToggle } from '@/components/search/filter-forms/IncludeExcludeToggle'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import type { FilterToken } from '@/lib/search-query'
 
@@ -96,7 +97,7 @@ export function SearchPropertyFilterForm({
           includeLabel={t('search.filterHelper.include')}
           excludeLabel={t('search.filterHelper.exclude')}
         />
-        <div className="flex flex-col gap-1">
+        <div>
           <Input
             type="text"
             value={key}
@@ -104,17 +105,15 @@ export function SearchPropertyFilterForm({
             placeholder={t('search.filterHelper.propKeyPlaceholder')}
             aria-label={t('search.filterHelper.propKeyLabel')}
             aria-invalid={showKeyError || undefined}
-            aria-errormessage={showKeyError ? keyErrorId : undefined}
+            aria-describedby={showKeyError ? keyErrorId : undefined}
             // oxlint-disable-next-line jsx-a11y/no-autofocus -- this prop-filter form renders only inside the open filter popover; focusing the property-key field (the form's first input) lets the user start typing immediately without an extra click/tab
             autoFocus
           />
           {showKeyError ? (
-            <p id={keyErrorId} role="alert" className="text-xs text-destructive">
-              {t('search.filterHelper.propKeyInvalid')}
-            </p>
+            <FieldError id={keyErrorId}>{t('search.filterHelper.propKeyInvalid')}</FieldError>
           ) : null}
         </div>
-        <div className="flex flex-col gap-1">
+        <div>
           <Input
             type="text"
             value={value}
@@ -122,12 +121,10 @@ export function SearchPropertyFilterForm({
             placeholder={t('search.filterHelper.propValuePlaceholder')}
             aria-label={t('search.filterHelper.propValueLabel')}
             aria-invalid={showValueError || undefined}
-            aria-errormessage={showValueError ? valueErrorId : undefined}
+            aria-describedby={showValueError ? valueErrorId : undefined}
           />
           {showValueError ? (
-            <p id={valueErrorId} role="alert" className="text-xs text-destructive">
-              {t('search.filterHelper.propValueInvalid')}
-            </p>
+            <FieldError id={valueErrorId}>{t('search.filterHelper.propValueInvalid')}</FieldError>
           ) : null}
         </div>
       </div>

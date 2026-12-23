@@ -181,7 +181,7 @@ function BoardCard({
         {...listeners}
       >
         {block.todo_state && <TaskCheckbox state={block.todo_state} />}
-        <span className="line-clamp-3 min-w-0 flex-1">
+        <span className="line-clamp-3 min-w-0 flex-1 font-note">
           {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
         </span>
         {pageTitle && (

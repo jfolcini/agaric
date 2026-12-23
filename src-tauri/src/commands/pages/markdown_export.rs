@@ -1020,12 +1020,30 @@ fn render_subtrees<'a>(
 /// Returns the buffer and the ids it holds, in order.
 pub(super) fn render_subtree(data: &PageExportData, root: &BlockRow) -> (String, Vec<String>) {
     let children_by_parent = group_children_by_parent(data.page.id.as_str(), &data.descendants);
-    let list_ordinals = compute_list_ordinals(&children_by_parent, &data.list_styles);
+    render_copied(data, &[root], &children_by_parent)
+}
+
+/// [`render_subtree`] of `parent_id`, the page itself or a block on it, without
+/// the block: its children at depth 0.
+pub(super) fn render_lines_under(data: &PageExportData, parent_id: &str) -> (String, Vec<String>) {
+    let children_by_parent = group_children_by_parent(data.page.id.as_str(), &data.descendants);
+    let roots = children_by_parent
+        .get(parent_id)
+        .map_or(&[][..], Vec::as_slice);
+    render_copied(data, roots, &children_by_parent)
+}
+
+fn render_copied(
+    data: &PageExportData,
+    roots: &[&BlockRow],
+    children_by_parent: &HashMap<String, Vec<&BlockRow>>,
+) -> (String, Vec<String>) {
+    let list_ordinals = compute_list_ordinals(children_by_parent, &data.list_styles);
     let mut output = String::new();
     let ids = render_subtrees(
         &mut output,
-        &[root],
-        &children_by_parent,
+        roots,
+        children_by_parent,
         &list_ordinals,
         data,
         RenderMode::DOCUMENT,

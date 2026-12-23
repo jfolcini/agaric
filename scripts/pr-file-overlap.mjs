@@ -343,7 +343,7 @@ export function renderComment(result) {
     // app is configured — so a bullet list here would turn every PR carrying a
     // divergence into a yellow review check, for a reason invisible from the
     // check output. That is precisely the defect #3728 finding 1 removed from
-    // the mutation lane's comment, and this lane must not reintroduce it.
+    // another lane's comment, and this lane must not reintroduce it.
     lines.push('| file | |', '| --- | --- |')
     for (const f of result.divergedFiles) {
       lines.push(`| ${safePathCell(f)} | ${isRatchetFile(f) ? '⚠️ **ratchet**' : ''} |`)

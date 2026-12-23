@@ -89,21 +89,6 @@ vi.mock('lucide-react', () => ({
   X: (props: Record<string, unknown>) => <svg data-testid="x-icon" {...props} />,
 }))
 
-vi.mock('@/components/ui/button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui/button')>()
-  return {
-    ...actual,
-    Button: ({
-      children,
-      ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-  }
-})
-
 import { toast } from 'sonner'
 
 import { makeBlock } from '@/__tests__/fixtures'
@@ -1464,8 +1449,107 @@ describe('DuePanel', () => {
         'Later',
         'No date',
       ])
-      expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
       expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('says how late a task is once, and leaves today out of the rows under Today (#7590)', async () => {
+      render(<DuePanel date={TODAY} />)
+
+      const chips = (await findRows(6)).map((row) =>
+        [...row.querySelectorAll('time')].map((time) => time.textContent),
+      )
+      expect(chips).toEqual([['3d ago'], [], [], ['Friday'], ['Dec 3'], []])
+      expect(screen.queryByText(/overdue\)|ago\)/)).not.toBeInTheDocument()
+
+      await userEvent.setup().click(screen.getByRole('tab', { name: /^Today/ }))
+      for (const row of await findRows(2)) expect(row.querySelector('time')).toBeNull()
+    })
+
+    it.each([
+      [TODAY, 0],
+      ['2026-11-27', 1],
+    ])(
+      'on the page of %s a repeat due that day has %i chips for it (#7590)',
+      async (day, chips) => {
+        mockedListProjectedAgenda.mockResolvedValue({
+          items: [
+            {
+              block: makeBlock({ id: 'PROJ1', content: 'Water the ferns', todo_state: 'TODO' }),
+              projected_date: day,
+              source: 'due_date',
+            },
+          ],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        })
+        render(<DuePanel date={day} />)
+        const row = await screen.findByTestId('projected-entry')
+        expect(row.querySelectorAll('time')).toHaveLength(chips)
+      },
+    )
+
+    it('a coming day’s page keeps the chip for today: only its own day is said there (#7590)', async () => {
+      mockedListBlocks.mockResolvedValue(emptyResponse)
+      mockedQueryByProperty.mockResolvedValue({
+        items: [
+          makeBlock({
+            id: 'BOTH',
+            content: 'Planned today, due Friday',
+            todo_state: 'TODO',
+            scheduled_date: TODAY,
+            due_date: '2026-11-27',
+          }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      render(<DuePanel date="2026-11-27" />)
+
+      const [row] = await findRows(1)
+      expect([...(row?.querySelectorAll('time') ?? [])].map((time) => time.textContent)).toEqual([
+        'Friday',
+        'Today',
+      ])
+    })
+
+    it('grouped by page, only a row with no chip takes one line (#7590)', async () => {
+      const row = (id: string, fields: Parameters<typeof makeBlock>[0]) =>
+        makeBlock({ id, content: id, todo_state: 'TODO', page_id: 'P_A', ...fields })
+      mockedListBlocks.mockResolvedValue(emptyResponse)
+      mockedQueryByProperty.mockResolvedValue({
+        items: [
+          row('Due today', { due_date: TODAY }),
+          row('Due and planned today', { due_date: TODAY, scheduled_date: TODAY }),
+          row('Urgent today', { due_date: TODAY, priority: '1' }),
+          row('Today and Friday', { scheduled_date: TODAY, due_date: '2026-11-27' }),
+          row('Late', { due_date: '2026-11-22' }),
+          row('Undated', {}),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      })
+      mockedBatchResolve.mockResolvedValue([
+        { id: 'P_A', title: 'Alpha page', block_type: 'page', deleted: false },
+      ])
+      const oneLine = async () =>
+        (await findRows(6))
+          .filter((el) => el.classList.contains('two-line:flex-nowrap'))
+          .map((el) => el.querySelector('.due-panel-item-text')?.textContent)
+          .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
+      const user = userEvent.setup()
+      render(<DuePanel date={TODAY} />)
+      expect(await oneLine()).toEqual([])
+
+      await user.click(screen.getByTestId('due-panel-group'))
+      await user.click(await screen.findByRole('button', { name: t('agenda.groupPage') }))
+
+      await waitFor(async () =>
+        expect(await oneLine()).toEqual(['Due and planned today', 'Due today', 'Undated']),
+      )
+      localStorage.removeItem('agaric:duePanel:groupBy')
     })
 
     it('a tab lists its own tasks alone, with no heading', async () => {
@@ -1518,8 +1602,8 @@ describe('DuePanel', () => {
         'No date 1',
       ])
       expect(screen.queryByText('Task for today')).not.toBeInTheDocument()
-      // A row's age still counts from the real today (the 25th), not the page's date.
-      expect(screen.getByText(`(${t('duePanel.daysOverdue', { count: 3 })})`)).toBeInTheDocument()
+      // A row's age counts from the real today (the 25th), not the page's date.
+      expect(screen.getByText('3d ago')).toBeInTheDocument()
     })
 
     it('is not shown on a coming day when every open task is on a day before it', async () => {

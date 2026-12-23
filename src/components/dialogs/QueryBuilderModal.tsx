@@ -20,6 +20,7 @@ import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label, labelVariants } from '@/components/ui/label'
 import {
@@ -47,7 +48,6 @@ import { readQueryColumns, writeQueryColumns } from '@/lib/query-result-columns'
 import { compileQueryText, filterToQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { parseQueryExpression } from '@/lib/query-utils'
 import { requireActiveScope } from '@/lib/space-scope'
-import { cn } from '@/lib/utils'
 import {
   addGroupToTree,
   addLeafToTree,
@@ -429,34 +429,32 @@ export function QueryBuilderModal({
                   {queryType === 'property' && (
                     <div className="space-y-2">
                       <Label htmlFor="qb-prop-key">{t('queryBuilder.propertyKey')}</Label>
-                      <Input
-                        id="qb-prop-key"
-                        value={propertyKey}
-                        onChange={(e) => setPropertyKey(e.target.value)}
-                        placeholder={t('queryBuilder.propertyKeyPlaceholder')}
-                        list="qb-prop-key-list"
-                        aria-autocomplete="list"
-                        aria-controls="qb-prop-key-list"
-                        aria-invalid={propertyKeyUnknown}
-                        aria-describedby={propertyKeyUnknown ? 'qb-prop-key-warning' : undefined}
-                        className={cn(propertyKeyUnknown && 'border-destructive')}
-                      />
-                      <datalist id="qb-prop-key-list" data-testid="qb-prop-key-list">
-                        {knownPropertyKeys.map((k) => (
-                          <option key={k} value={k}>
-                            {k}
-                          </option>
-                        ))}
-                      </datalist>
-                      {propertyKeyUnknown && (
-                        <p
-                          id="qb-prop-key-warning"
-                          className="text-xs text-destructive"
-                          aria-live="polite"
-                        >
-                          {t('queryBuilder.propertyKeyUnknown', { key: propertyKeyTrimmed })}
-                        </p>
-                      )}
+                      <div>
+                        <Input
+                          id="qb-prop-key"
+                          value={propertyKey}
+                          onChange={(e) => setPropertyKey(e.target.value)}
+                          placeholder={t('queryBuilder.propertyKeyPlaceholder')}
+                          list="qb-prop-key-list"
+                          aria-autocomplete="list"
+                          aria-controls="qb-prop-key-list"
+                          aria-invalid={propertyKeyUnknown}
+                          aria-describedby={propertyKeyUnknown ? 'qb-prop-key-warning' : undefined}
+                        />
+                        <datalist id="qb-prop-key-list" data-testid="qb-prop-key-list">
+                          {knownPropertyKeys.map((k) => (
+                            <option key={k} value={k}>
+                              {k}
+                            </option>
+                          ))}
+                        </datalist>
+                        {propertyKeyUnknown && (
+                          // Its text follows every key typed, so it waits its turn.
+                          <FieldError id="qb-prop-key-warning" role={undefined} aria-live="polite">
+                            {t('queryBuilder.propertyKeyUnknown', { key: propertyKeyTrimmed })}
+                          </FieldError>
+                        )}
+                      </div>
 
                       <Label htmlFor="qb-prop-operator">{t('queryBuilder.propertyOperator')}</Label>
                       <Select value={propertyOperator} onValueChange={setPropertyOperator}>

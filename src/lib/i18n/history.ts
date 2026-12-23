@@ -292,10 +292,15 @@ export const history: Record<string, string> = {
 
   // Translators: Brief pop-up messages (toasts) after undo (Ctrl+Z) or redo (Ctrl+Y) of page
   // changes, outside text editing. journalNoDayMessage: shown in the Journal before any day's block
-  // was edited. batchUnavailable: an undo of several changes at once failed.
+  // was edited; agendaMessage in its Agenda, which has no days to click. nothingLeft: every change
+  // made since the page was opened is undone already; its button openHistory opens the page's
+  // history. batchUnavailable: an undo of several changes at once failed.
   // The journal's Ctrl+Z / Ctrl+Y act on the day last worked in; this
   // says so when no day was worked in yet.
   'undo.journalNoDayMessage': "Click a day's block first — undo works on the day you last edited",
+  'undo.agendaMessage': "Nothing to undo here. Open the task's page to undo a change there.",
+  'undo.nothingLeft': 'Nothing left to undo from this visit.',
+  'undo.openHistory': 'Open history',
   'undo.undoneMessage': 'Undone',
   'undo.undoFailedMessage': 'Undo failed',
   'undo.redoneMessage': 'Redone',
@@ -307,6 +312,13 @@ export const history: Record<string, string> = {
 
   // Translators: Toast after an undo, naming the kind of change that was undone ("Undid" = undo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
+  // `undo.named` puts the changed block's first line after it, also after a redo: {{what}} is one of
+  // these texts.
+  'undo.named': '{{what}}: “{{text}}”',
+  // Translators: undo.stale answers a press of the message's Redo or Undo button that came after another change.
+  'undo.stale': 'The page has changed since, so that is no longer possible',
+  'undo.changes_one': 'Undid {{count}} change',
+  'undo.changes_other': 'Undid {{count}} changes',
   'undo.op.createBlock': 'Undid create block',
   'undo.op.editBlock': 'Undid edit',
   'undo.op.deleteBlock': 'Undid delete',
@@ -327,6 +339,8 @@ export const history: Record<string, string> = {
 
   // Translators: Toast after a redo, naming the kind of change that was redone ("Redid" = redo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
+  'redo.changes_one': 'Redid {{count}} change',
+  'redo.changes_other': 'Redid {{count}} changes',
   'redo.op.createBlock': 'Redid create block',
   'redo.op.editBlock': 'Redid edit',
   'redo.op.deleteBlock': 'Redid delete',

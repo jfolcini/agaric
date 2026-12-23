@@ -250,6 +250,69 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'typed' })).toBeInTheDocument()
   })
 
+  // -- loading ----------------------------------------------------------------
+
+  it('while loading is disabled and busy, and keeps its name', () => {
+    render(<Button loading>Save</Button>)
+    const btn = screen.getByRole('button', { name: 'Save' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('stays disabled by `disabled` once the loading is over', () => {
+    render(
+      <Button loading={false} disabled>
+        Save
+      </Button>,
+    )
+    const btn = screen.getByRole('button', { name: 'Save' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('aria-busy', 'false')
+    expect(btn.querySelector('[data-slot="spinner"]')).toBeNull()
+  })
+
+  // The spinner has no size of its own, so it takes the icon's from the button
+  // and the button keeps its width at every size.
+  it.each([
+    ['a leading icon', undefined, 'New page'],
+    ['the icon of an icon button', 'icon', null],
+  ] as const)('while loading shows the spinner in place of %s', (_, size, text) => {
+    render(
+      <Button loading size={size} aria-label="New page">
+        <Plus data-testid="icon" />
+        {text}
+      </Button>,
+    )
+    const btn = screen.getByRole('button', { name: 'New page' })
+    expect(screen.queryByTestId('icon')).toBeNull()
+    const spinner = btn.firstElementChild
+    expect(spinner).toHaveAttribute('data-slot', 'spinner')
+    expect(spinner?.getAttribute('class')).not.toMatch(/absolute|\b(size|h|w)-/)
+    expect(btn.childNodes).toHaveLength(text ? 2 : 1)
+  })
+
+  // The label still takes its room, so the button keeps its width.
+  it('while loading without an icon lays the spinner over the hidden label', () => {
+    render(<Button loading>Save</Button>)
+    const btn = screen.getByRole('button', { name: 'Save' })
+    expect(btn).toHaveClass('relative')
+    expect(btn.querySelector('[data-slot="spinner"]')).toHaveClass('absolute')
+    expect(screen.getByText('Save')).toHaveClass('opacity-0')
+  })
+
+  it('has no a11y violations while loading', async () => {
+    const { container } = render(
+      <>
+        <Button loading>Save</Button>
+        <Button loading>
+          <Plus />
+          New page
+        </Button>
+      </>,
+    )
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   // -- a11y -------------------------------------------------------------------
 
   it('has no a11y violations with default variant', async () => {

@@ -5,7 +5,6 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -343,6 +342,8 @@ const SidebarInset = ({ ref, className, ...props }: React.ComponentProps<'main'>
       // from bleeding to the document and pushing the app shell off the
       // viewport. Vertical overflow is unaffected.
       'relative flex min-w-0 w-full flex-1 flex-col overflow-x-hidden bg-background',
+      // How far the pinned sidebar reaches in from the left; unset under a Sheet, which pins nothing.
+      'md:peer-data-[state=expanded]:[--sidebar-cover:var(--sidebar-width)] md:peer-data-[state=collapsed]:[--sidebar-cover:var(--sidebar-width-icon)]',
       'md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-(--shadow-resting) md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2',
       className,
     )}
@@ -351,18 +352,6 @@ const SidebarInset = ({ ref, className, ...props }: React.ComponentProps<'main'>
 )
 
 SidebarInset.displayName = 'SidebarInset'
-
-const SidebarInput = ({ ref, className, ...props }: React.ComponentProps<typeof Input>) => (
-  <Input
-    ref={ref}
-    data-slot="sidebar-input"
-    data-sidebar="input"
-    className={cn('h-8 w-full bg-background shadow-none', className)}
-    {...props}
-  />
-)
-
-SidebarInput.displayName = 'SidebarInput'
 
 const SidebarHeader = ({ ref, className, ...props }: React.ComponentProps<'div'>) => (
   <div
@@ -784,7 +773,6 @@ export {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarMenu,
   SidebarMenuAction,

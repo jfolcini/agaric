@@ -136,8 +136,8 @@
       "error": null,
       "name": "reverting_one_half_reverts_both",
       "returns": [
-        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false",
-        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"
+        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B2",
+        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3"
       ]
     }
   ],

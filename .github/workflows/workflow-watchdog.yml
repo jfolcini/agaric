@@ -12,8 +12,8 @@
 # A workflow cannot report its own non-existence. This one is the out-of-band
 # observer that can. It runs on its own cron, asks GitHub's runs API about
 # every scheduled workflow in the repo — plus `ci.yml`'s post-merge run on
-# `main`, which has no cron and is judged on question 2 alone — and answers
-# two questions per workflow:
+# `main` and the three store workflows a release starts, which have no cron and
+# are judged on question 2 alone — and answers two questions per workflow:
 #
 #   1. LIVENESS  — did a `schedule`-event run start inside the window its cron
 #                  implies?  ("the checking machinery did not run")
@@ -41,8 +41,8 @@
 #   watched cron. The current list of watched crons is NOT repeated here —
 #   see the `why` field on each `WATCHED` entry in
 #   `scripts/check-workflow-liveness.mjs`, which is the one place that list
-#   is allowed to live (a hand-copied list here went stale once), as is the
-#   one PUSH-watched lane, `ci.yml` on `main`. Nothing here `needs:` a watched
+#   is allowed to live (a hand-copied list here went stale once), as are the
+#   lanes watched on another event. Nothing here `needs:` a watched
 #   workflow, downloads its artifacts, or shares code with it. A watched
 #   workflow that is invalid, disabled, starved of runners, or cancelled before
 #   its own reporter is scheduled is still reported.
@@ -91,8 +91,8 @@ jobs:
     # TWO `gh` calls per watched workflow, plus a Node process. It was ONE
     # until #4478 added the `.state` read beside the run-list fetch
     # (`check-workflow-liveness.mjs` has exactly two `execFileSync('gh', …)`
-    # sites, both per-lane), so with `WATCHED` at 8 lanes this step makes ~16
-    # calls. `file-scheduled-failures.mjs` in the step below makes its own,
+    # sites, both per-lane), so this step makes two calls per `WATCHED` entry.
+    # `file-scheduled-failures.mjs` in the step below makes its own,
     # but those are per-FINDING, not per-lane, and a quiet week
     # issues none. This sentence is the stated basis for the bound below, so
     # it has to move when the call count does. Observed cost is still
@@ -203,7 +203,7 @@ jobs:
             "" \
             "Run: $RUN_URL" \
             "" \
-            "Open that run, then check by hand that \`branch-protection-assert\`, \`codeql\`, \`scorecard\` and \`scheduled-deep-checks\` have all run recently and green, and that \`ci\` is green on the latest \`main\` commit.")"
+            "Open that run, then check by hand that \`branch-protection-assert\`, \`codeql\`, \`scorecard\` and \`scheduled-deep-checks\` have all run recently and green, that \`ci\` is green on the latest \`main\` commit, and that the newest \`publish-msstore\`, \`publish-play\` and \`publish-snap\` runs that were not skipped are green.")"
           number="$(gh issue list --repo "$TARGET_REPO" \
             --search "in:title \"$title\"" --state all \
             --json number,title,state --limit 20 \

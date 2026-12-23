@@ -152,13 +152,17 @@
       "code": null,
       "error": null,
       "name": "undo_the_set_over_review",
-      "returns": ["undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B2"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_the_set_over_in_review",
-      "returns": ["undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false"]
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=set_property#is_redo=false#block_id=B3"
+      ]
     }
   ],
   "expected_queries": [

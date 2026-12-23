@@ -1,6 +1,6 @@
 // Split from the page-blocks.test.ts monolith. Concern: undo store
-// integration, the ref-counted page-store registry, and clearPage on
-// provider unmount.
+// integration, the ref-counted page-store registry, and the undo visit a
+// provider's mount begins and its unmount ends.
 import { invoke } from '@tauri-apps/api/core'
 import { render } from '@testing-library/react'
 import { createElement, type ReactElement, type ReactNode, useContext } from 'react'
@@ -65,12 +65,14 @@ vi.mock('@/lib/block-id', () => ({
 
 // --- Mock for undo store (used by notifyUndoNewAction in page-blocks.ts) ---
 const mockOnNewAction = vi.fn()
-const mockClearPage = vi.fn()
+const mockBeginVisit = vi.fn()
+const mockEndVisit = vi.fn()
 vi.mock('@/stores/undo', () => ({
   useUndoStore: {
     getState: () => ({
       onNewAction: mockOnNewAction,
-      clearPage: mockClearPage,
+      beginVisit: mockBeginVisit,
+      endVisit: mockEndVisit,
     }),
   },
 }))
@@ -517,7 +519,7 @@ describe('PageBlockStore', () => {
       v2.unmount()
     })
   })
-  describe('undo clearPage on provider unmount (#753)', () => {
+  describe('the undo visit of a page (#753, #7599)', () => {
     // PageBlockStoreProvider declares `children` as required; cast keeps the
     // props object simple (same pattern as the registry-guard tests above).
     const Provider = PageBlockStoreProvider as unknown as (props: {
@@ -525,35 +527,31 @@ describe('PageBlockStore', () => {
       children?: ReactNode
     }) => ReactElement
 
-    it('clears the page undo state when the provider unmounts', () => {
+    it('begins when the provider mounts and ends when it unmounts', () => {
       const pageId = 'JOURNAL_DAY_PAGE'
 
       // Journal day pages mount one provider per DaySection and have no
       // PageEditor-style clear path — the provider unmount is the only
-      // place their session undo state can be released.
+      // place their undo state can be released.
       const view = render(createElement(Provider, { pageId }, 'x'))
-      expect(mockClearPage).not.toHaveBeenCalled()
+      expect(mockBeginVisit.mock.calls).toEqual([[pageId]])
+      expect(mockEndVisit).not.toHaveBeenCalled()
 
       view.unmount()
-      expect(mockClearPage).toHaveBeenCalledTimes(1)
-      expect(mockClearPage).toHaveBeenCalledWith(pageId)
+      expect(mockEndVisit.mock.calls).toEqual([[pageId]])
     })
 
-    it('a stale unmount does not clear a newer mount’s undo state', () => {
+    it('goes on while a second provider of the page mounts and the first unmounts', () => {
       const pageId = 'GUARD_PAGE_UNDO'
 
       const a = render(createElement(Provider, { pageId }, 'a'))
       const b = render(createElement(Provider, { pageId }, 'b'))
-      mockClearPage.mockClear()
-
-      // Provider A's cleanup sees B's registration in the slot — it must
-      // neither delete the registry entry NOR wipe B's live undo state.
       a.unmount()
-      expect(mockClearPage).not.toHaveBeenCalled()
+      expect(mockBeginVisit.mock.calls).toEqual([[pageId]])
+      expect(mockEndVisit).not.toHaveBeenCalled()
 
       b.unmount()
-      expect(mockClearPage).toHaveBeenCalledTimes(1)
-      expect(mockClearPage).toHaveBeenCalledWith(pageId)
+      expect(mockEndVisit.mock.calls).toEqual([[pageId]])
     })
   })
 })

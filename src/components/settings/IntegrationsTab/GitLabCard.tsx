@@ -18,10 +18,10 @@ import {
 } from '@/components/settings/IntegrationsTab/useSaveIntegration'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field-error'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Spinner } from '@/components/ui/spinner'
 import { unwrap } from '@/lib/app-error'
 import { commands, type Integration } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -162,57 +162,54 @@ function GitLabServerForm({ initialHost }: { initialHost: string }): React.React
       <h3 id={headingId} className="text-sm font-medium">
         {t('integrations.gitlab.addServer')}
       </h3>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={hostId} muted={false}>
-            {t('integrations.gitlab.hostLabel')}
-          </Label>
-          <Input
-            id={hostId}
-            value={host}
-            placeholder={GITLAB_COM}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode="url"
-            onChange={(event) => {
-              setHost(event.target.value)
-              clearError()
-            }}
-            aria-invalid={error !== null ? true : undefined}
-            aria-describedby={describedBy}
-          />
+      <div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={hostId} muted={false}>
+              {t('integrations.gitlab.hostLabel')}
+            </Label>
+            <Input
+              id={hostId}
+              value={host}
+              placeholder={GITLAB_COM}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="url"
+              onChange={(event) => {
+                setHost(event.target.value)
+                clearError()
+              }}
+              aria-invalid={error !== null ? true : undefined}
+              aria-describedby={describedBy}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={tokenId} muted={false}>
+              {t('integrations.gitlab.tokenLabel')}
+            </Label>
+            <Input
+              id={tokenId}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={token}
+              onChange={(event) => {
+                setToken(event.target.value)
+                clearError()
+              }}
+              aria-invalid={error !== null ? true : undefined}
+              aria-describedby={describedBy}
+            />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={tokenId} muted={false}>
-            {t('integrations.gitlab.tokenLabel')}
-          </Label>
-          <Input
-            id={tokenId}
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={token}
-            onChange={(event) => {
-              setToken(event.target.value)
-              clearError()
-            }}
-            aria-invalid={error !== null ? true : undefined}
-            aria-describedby={describedBy}
-          />
-        </div>
+        {error !== null && <FieldError id={errorId}>{error}</FieldError>}
       </div>
-      {error !== null && (
-        <p id={errorId} className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
-      )}
       <p id={hintId} className="text-xs text-muted-foreground">
         {t('integrations.gitlab.resaveHint')}
       </p>
-      <Button type="submit" size="sm" disabled={pending || host.trim() === ''} aria-busy={pending}>
-        {pending && <Spinner />}
+      <Button type="submit" size="sm" loading={pending} disabled={host.trim() === ''}>
         {t('integrations.gitlab.addServer')}
       </Button>
     </form>

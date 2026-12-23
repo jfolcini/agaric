@@ -26,6 +26,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
@@ -156,11 +157,7 @@ export function DiagnosticsCollector({
             </output>
           )}
 
-          {!previewLoading && previewError != null && (
-            <p role="alert" className="text-sm text-destructive">
-              {previewError}
-            </p>
-          )}
+          {!previewLoading && previewError != null && <FieldError>{previewError}</FieldError>}
 
           {!previewLoading && previewError == null && previewContents != null && (
             <div className="space-y-2">

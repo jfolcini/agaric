@@ -20,7 +20,7 @@ export function DateEditor({ state, ariaLabel }: DateEditorProps) {
   return (
     <>
       <Input
-        className="h-7 text-xs"
+        size="sm"
         type="text"
         value={dateInput}
         placeholder={t('property.datePlaceholder')}

@@ -27,6 +27,7 @@ import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
 import { TabBar } from '@/components/layout/TabBar'
 import {
+  HeaderBarSlot,
   ViewHeaderOutletProvider,
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
@@ -54,6 +55,7 @@ import { useLanguage } from '@/hooks/useLanguage'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useMirrorIngestEvents } from '@/hooks/useMirrorIngestEvents'
 import { useMotionPreference } from '@/hooks/useMotionPreference'
+import { useNoteFont } from '@/hooks/useNoteFont'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePageRenameNotices } from '@/hooks/usePageRenameNotices'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -436,11 +438,14 @@ function App() {
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openInNewTab = useTabsStore((s) => s.openInNewTab)
   const pageStack = useTabsStore(selectPageStack)
   const headerLabel = useHeaderLabel()
   const { isDark } = useTheme()
   // Apply the editor font-size preference from boot, before Settings mounts.
   useFontSize()
+  // Apply the note typeface from boot.
+  useNoteFont()
   // Apply the interface zoom from boot.
   useInterfaceZoom()
   // Apply the user stylesheet from boot, unless its switch is off.
@@ -480,8 +485,8 @@ function App() {
     setShowNoPeersDialog,
     shortcutsOpen,
     setShortcutsOpen,
-    newPageTitle,
-    setNewPageTitle,
+    newPage,
+    setNewPage,
     newMeetingOpen,
     setNewMeetingOpen,
   } = useAppDialogs()
@@ -764,6 +769,8 @@ function App() {
                 'flex min-h-12 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:gap-1',
                 // Room for the 44 px touch targets; a mouse window has none.
                 isTouch && phoneLayout && 'min-h-(--phone-header-h) py-1.5',
+                // A view that names itself in the bar brings its own Back.
+                'has-[[data-slot=header-bar]:not(:empty)]:[&>:not(:last-child)]:hidden',
               )}
             >
               {/* Leads the header row, before the view title, because that
@@ -788,6 +795,7 @@ function App() {
                   </>
                 ) : (
                   <>
+                    <HeaderBarSlot />
                     {/* A phone's bar names the view. From `md` up the view's
                         `FeaturePageHeader` shows its title in the content, so the
                         bar leaves it out; at every width that h1 is the view's
@@ -795,12 +803,12 @@ function App() {
                         `max-sm:` block sizing puts the name's optical centre on
                         the 44 px hamburger beside it. */}
                     <span
-                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center"
+                      className="font-medium md:hidden max-sm:flex max-sm:min-h-(--touch-target) max-sm:items-center peer-not-empty:hidden!"
                       data-testid="header-label"
                     >
                       {headerLabel}
                     </span>
-                    <div className="flex flex-1 justify-end">
+                    <div className="flex flex-1 justify-end peer-not-empty:flex-none">
                       <FindBar variant="header" />
                     </div>
                     <GlobalDateControls />
@@ -1011,17 +1019,17 @@ function App() {
       {/* The New page dialog (#5637): every new-page entry point opens it
           through `openNewPageDialog`. Keyed by the pre-filled title so a
           second open with another title starts fresh. */}
-      {newPageTitle !== null && (
+      {newPage !== null && (
         <FeatureErrorBoundary name="New page" nameKey="errorBoundary.section.newPage">
           <Suspense fallback={null}>
             <NewPageDialog
-              key={newPageTitle}
+              key={newPage.title}
               open
               onOpenChange={(open) => {
-                if (!open) setNewPageTitle(null)
+                if (!open) setNewPage(null)
               }}
-              initialTitle={newPageTitle}
-              onOpenPage={handlePageSelect}
+              initialTitle={newPage.title}
+              onOpenPage={newPage.newTab ? openInNewTab : handlePageSelect}
             />
           </Suspense>
         </FeatureErrorBoundary>

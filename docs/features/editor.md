@@ -125,7 +125,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority, moves them to another page or deletes them |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
-| Move to another page | *Move to page…* in the block menu, the batch toolbar or `/move`, in block mode. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` brings the blocks back and takes the link away. A page made on the way stays |
+| Move to another page | *Move to page…* in the block menu, the batch toolbar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the batch toolbar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
@@ -223,9 +223,9 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into* and the task button act on every block the selection touches.
-  `/duplicate`, `/move`, `/template` and `/meeting` are not offered.
+  `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
-  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Move to page…*).
+  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in*).
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.
@@ -372,7 +372,12 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
 - **`Ctrl+Z` undoes typing first, then the page.**
   In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place; outside the editor it undoes the page's last operation, in the journal the day you last worked in.
   `Ctrl+Y` / `Ctrl+Shift+Z` redo.
-  Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page clears it, and the next `Ctrl+Z` takes back that write.
+- **Page undo keeps to this visit.**
+  It takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
+  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
+  Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
+  Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **Pasting several lines pastes blocks**, read as the *Edit as Markdown* buffer reads them (`-`/`*` bulleted, `1.` numbered, `- [ ]` a task; a web page's HTML by its lists and headings).
   The first block joins the text before the cursor and the last the text after it; one `Ctrl+Z`, or the toast's *Undo*, takes the paste back, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
   A single line pastes into the block with its Markdown read; a page link in Logseq's, Obsidian's or Agaric's form links (or creates) that page, and other apps' highlight and math syntax becomes Agaric's ([import-export.md](import-export.md#import-settings--data)).
