@@ -340,6 +340,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   AlertDialog auto-closes on action; Sheet needs explicit `onOpenChange(false)`.
 - **Empty / loading / error.**
   One empty pattern, `EmptyState`: icon, title, optional description and action (`compact` inside a panel).
+  `picture` names the screen where a look has a drawing for it (`LOOKS`), which then takes the icon's place.
   It lays out the action's row itself, so the button takes no margin.
   Empty states need a meaningful CTA.
   Loading shows a skeleton or spinner, never a blank screen, with `aria-busy="true"` on the container.
