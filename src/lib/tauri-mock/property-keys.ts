@@ -711,10 +711,11 @@ export interface ForwardedValue {
  * `forward_property_key`: the key `blockId`'s value of `key` lives under now,
  * followed through every rename and merge of the block's space after
  * `target`, reverses included. A value moved into the key is another key's,
- * so its moving out again (the merge's undo) leaves the key where it is. A
- * text equal to a renamed option takes the option's new name; the mapping is
- * one way, since a value equal to the new name before the rename was another
- * value (the rename refuses a held new name).
+ * so its moving out again (the merge's undo) leaves the key where it is,
+ * through as many moves out as there were moves in. A text equal to a
+ * renamed option takes the option's new name; the mapping is one way, since
+ * a value equal to the new name before the rename was another value (the
+ * rename refuses a held new name).
  */
 export function forwardPropertyKey(
   target: MockOpLogEntry,
@@ -728,7 +729,7 @@ export function forwardPropertyKey(
   const spaceId = spaceOf(b) ?? blockId
   let current = key
   let text = valueText
-  let movedIn = false
+  let movedIn = 0
   for (const op of opsAfter(target)) {
     if (
       op.op_type !== 'rename_property_key' &&
@@ -753,12 +754,9 @@ export function forwardPropertyKey(
       continue
     }
     const move = valueMove(p as unknown as RewritePayload, blockId, current)
-    if (move === 'in') {
-      movedIn = true
-    } else if (move !== null) {
-      if (!movedIn) current = move.out
-      movedIn = false
-    }
+    if (move === 'in') movedIn += 1
+    else if (move !== null && movedIn === 0) current = move.out
+    else if (move !== null) movedIn -= 1
   }
   return { key: current, valueText: text }
 }

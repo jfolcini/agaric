@@ -6,7 +6,8 @@
 //! have used), and merges one declared key into another. After every step
 //! SQL equals the model, and the space's doc equals SQL. Then either:
 //!
-//! - P1: undoing every op, newest first, brings SQL back to the seed;
+//! - P1: undoing every op, newest first, brings SQL back to the seed, and
+//!   redoing every undo, newest first, back to where the script ended;
 //! - P2: undoing one earlier set or delete writes its prior under the key the
 //!   write's cell lives under now, and changes nothing else.
 //!
@@ -24,7 +25,7 @@ use crate::commands::tests::common::{DEV, TEST_SPACE_ID, ensure_test_space, mark
 use crate::commands::{
     PropertyMergeCounts, capture_op_refs, create_page_in_space_inner, create_property_def_inner,
     delete_property_inner, merge_property_key_inner, preview_property_merge_inner,
-    rename_property_key_inner, set_property_inner, undo_ops_inner,
+    redo_page_op_inner, rename_property_key_inner, set_property_inner, undo_ops_inner,
 };
 use crate::materializer::Materializer;
 use agaric_engine::loro::engine::PropertyValue;
@@ -469,15 +470,24 @@ async fn run_script(case: &mut Case, draws: &[Draw]) -> Vec<Step> {
 }
 
 /// P1: undoing every op, newest first, brings SQL and the doc back to the
-/// seed.
+/// seed, and redoing every undo, newest first, back to where the script ended.
 async fn undo_all(case: &mut Case, steps: &[Step]) {
+    let done = std::mem::replace(&mut case.model, Model::seed());
+    let mut undos = Vec::with_capacity(steps.len());
     for step in steps.iter().rev() {
-        undo_ops_inner(&case.pool, DEV, &case.mat, vec![step.op().clone()])
+        let undone = undo_ops_inner(&case.pool, DEV, &case.mat, vec![step.op().clone()])
             .await
             .unwrap_or_else(|e| panic!("undo {step:?}: {e}"));
+        undos.push(undone[0].new_op_ref.clone());
     }
-    case.model = Model::seed();
     assert_in_step(case, "after undoing everything").await;
+    for (undo, step) in undos.into_iter().rev().zip(steps) {
+        redo_page_op_inner(&case.pool, DEV, &case.mat, undo.device_id, undo.seq)
+            .await
+            .unwrap_or_else(|e| panic!("redo {step:?}: {e}"));
+    }
+    case.model = done;
+    assert_in_step(case, "after redoing everything").await;
 }
 
 /// P2: undoing one earlier set or delete writes its prior under the key its
@@ -546,4 +556,31 @@ fn renames_and_merges_interleaved_with_writes_undo_cleanly_5841() {
     if let Err(failure) = result {
         panic!("{failure}\n{runner}");
     }
+}
+
+/// A draw of the random test that CI met: page 2's `k1` is deleted, `k0` is
+/// merged into it, the moved value is deleted, and, `k1` renamed to `n0`, `k2`
+/// is merged into it. Two values in turn moved under the key the first delete
+/// emptied, and undoing everything puts that delete's value back under it.
+#[test]
+fn a_delete_under_a_key_two_merges_moved_values_into_undoes_under_it_5841() {
+    let draws = [
+        (0, 2, 7, 0),
+        (1, 2, 4, 0),
+        (3, 0, 3, 7),
+        (1, 2, 6, 0),
+        (2, 0, 2, 1),
+        (3, 0, 2, 7),
+    ]
+    .map(|(kind, page, key, other)| Draw {
+        kind,
+        page,
+        key,
+        other,
+    });
+    Runtime::new().unwrap().block_on(async {
+        let mut case = new_case().await;
+        let steps = run_script(&mut case, &draws).await;
+        undo_all(&mut case, &steps).await;
+    });
 }
