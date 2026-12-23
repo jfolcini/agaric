@@ -25,7 +25,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib/e2e-areas.sh"
 
 # Outputs (OR semantics unless noted; a path may match several, except a docs
-# path, which sets `docs` and nothing else):
+# path, which sets `docs` and nothing else unless a test reads it):
 #   docs_only    every path matches the docs allowlist (drives lint/docs-lint).
 #   docs         any docs path.
 #   frontend     any src/, e2e/, e2e-tauri/, *.ts/tsx/js/jsx/css, package*.json,
@@ -91,8 +91,10 @@ emit() {
     "real_backend=$real_backend" "real_backend_specs=$real_backend_specs" "rust_build=$rust_build"
 }
 
-# The shards a whole e2e lane is cut into; a pick takes its share of them.
+# The shards a whole e2e lane is cut into; a pick takes its share of them. The
+# bridge lane starts after its build job, and with three shards it finished last.
 E2E_SHARDS=3
+BRIDGE_SHARDS=6
 # <count>: the matrix of that many shards, `[1, 2]` for 2.
 shard_matrix() { printf '[%s]' "$(seq -s ', ' 1 "$1")"; }
 
@@ -102,7 +104,7 @@ full_suite() {
   docs_only=false docs=true frontend=true backend=true rust_tests=true rust_build=true ci=true desktop=true
   android=true
   vitest=true vitest_e2e_tauri=false playwright=true playwright_specs='' bridge=true
-  playwright_shards=$(shard_matrix "$E2E_SHARDS") bridge_specs='' bridge_shards=$playwright_shards
+  playwright_shards=$(shard_matrix "$E2E_SHARDS") bridge_specs='' bridge_shards=$(shard_matrix "$BRIDGE_SHARDS")
   real_backend=true real_backend_specs=''
   emit
   exit 0
@@ -192,7 +194,7 @@ backend_re='(^src-tauri/|\.rs$|^src-tauri/Cargo\.(toml|lock)$|src-tauri/migratio
 # sqlx composite above. Nothing else under `src-tauri/.cargo/`: a `config.toml`
 # there would set every build's flags.
 rust_lint_only_re='^(src-tauri/(benches/|fuzz/|clippy\.toml$|deny\.toml$|osv-scanner\.toml$|\.cargo/mutants\.toml$|(dynamic-sql|migrations-test-coverage|table-ownership)-baseline\.txt$|unsafe-allowlist\.txt$|\.env\.example$)|scripts/(check-unsafe-allowlist|clippy-sqlx-check)\.sh$|\.github/actions/sqlx-offline-check/)'
-frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|e2e-related|lib/e2e-areas)\.sh$|^scripts/(e2e-coverage-map|playwright-shard)\.mjs$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
+frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/((js-scanner|error-message|guard-file-source)\.mjs$|git-scratch-guard\.)|^scripts/(classify-changes|e2e-related|real-backend-specs|lib/e2e-areas|release|bump-version)\.sh$|^scripts/(e2e-coverage-map|playwright-shard|run-mutation)\.mjs$|^src-tauri/src/commands/(history|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(op|pagination/mod)\.rs$|^src-tauri/agaric-engine/tests/markdown-corpus/)'
 # `scripts/` and `.claude/` are tooling: the guards and their manual-stage
 # self-tests run in `lint` (a `scripts/*.test.mjs` runs wherever it is
 # named: `pr-diff-base` in `lint`, `check-bundle-budget` in
@@ -201,17 +203,20 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # so a re-baseline PR still runs the gate that reads it: the unsafe allowlist
 # to backend; the axe/test-naming hook owners, the bundle-budget guard with
 # its `bundle-budgets.json`, the two coverage
-# scripts, and every script a `src/**/*.test.ts` imports or spawns (the seven
-# `check-*.mjs` guards with unit tests in `src/__tests__/`,
-# `scripts/lib/js-scanner.mjs`, and this classifier with the
-# `scripts/lib/e2e-areas.sh` it sources and the three scripts it picks a PR's
-# e2e specs with) to frontend, since only
-# the vitest shards run those tests, and likewise the six Rust files
-# `conformance-coverage.test.ts` parses for their dispatch (a Rust-only
-# refactor of one of them, #4988, reached main with the guard never run and
-# broke the 0.13.0 release run); the ratchet and its `coverage-baseline.json`
-# also to backend, since `cargo-tests` runs it with `--gate`. Adding a
-# vitest test for another script means adding that script here too. A script
+# scripts, and every script a `src/**/*.test.ts` imports or spawns, with what
+# those load (the `check-*.mjs` guards with unit tests in `src/__tests__/`,
+# `run-mutation.mjs`, the release scripts, the `scripts/lib/` modules, and this
+# classifier with the scripts it picks a PR's e2e specs with) to frontend,
+# since only the vitest shards run those tests, and likewise the Rust files and
+# the Markdown corpus a vitest test reads: `conformance-coverage.test.ts` parses
+# two for their dispatch (a Rust-only refactor of one, #4988, broke the 0.13.0
+# release run), `backend-caps.test.ts` and the `op.rs` parity tests compare
+# constants (#7583 changed `history.rs` with vitest skipped). The first also
+# scans all of `src-tauri/src` for command signatures, which is left to `main`:
+# routing it would run vitest on nearly every Rust PR. The ratchet and its
+# `coverage-baseline.json` go also to backend, since `cargo-tests` runs it with
+# `--gate`. A vitest test that reads another file outside `src/` means adding
+# that file here too, or to the loop's docs branch if it is a docs path. A script
 # that no suite executes is linted by `lint`'s oxlint/oxfmt, which the shared
 # SKIP list keeps on whenever `ci` is present.
 # The root `justfile` is a façade nothing in CI runs, and `.editorconfig` and
@@ -344,8 +349,8 @@ vitest_only_re='^(scripts/|src-tauri/)'
 pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
-# `docs` and nothing else: no suite, build or lane reads
-# Markdown, wherever it lives (`src/stores/AGENTS.md`, `.claude/skills/**.md`),
+# `docs` and nothing else, but for the two files a test reads: no other suite,
+# build or lane reads Markdown, wherever it lives (`src/stores/AGENTS.md`, `.claude/skills/**.md`),
 # and the prek hooks that do are keyed on `docs` or run in every `lint`. Any
 # other path sticks the flags it matches; docs_only stays true only while
 # EVERY path is docs.
@@ -388,6 +393,12 @@ for f in "${changed[@]}"; do
     # dialog links to.
     if [ "$f" = docs/TROUBLESHOOTING.md ]; then
       rust_tests=true
+      docs_only=false
+    fi
+    # `custom-css-tokens.test.ts` compares its token list with `src/index.css`.
+    if [ "$f" = docs/features/appearance.md ]; then
+      frontend=true
+      vitest_full=true
       docs_only=false
     fi
     continue
@@ -566,7 +577,7 @@ fi
 
 bridge=false
 bridge_specs=''
-bridge_shards=$(shard_matrix "$E2E_SHARDS")
+bridge_shards=$(shard_matrix "$BRIDGE_SHARDS")
 if [ "$rust_build" = "true" ] || [ "$pw_full" = "true" ]; then
   bridge=true
 elif [ "${#pw_specs[@]}" -gt 0 ]; then
@@ -576,7 +587,7 @@ elif [ "${#pw_specs[@]}" -gt 0 ]; then
       bridge=true
       bridge_specs="${mine[*]}"
       # The bridge lane has no measured times: its share of the listed specs, by count.
-      legs=$(((E2E_SHARDS * ${#mine[@]} + $(wc -l <<<"$listed") - 1) / $(wc -l <<<"$listed")))
+      legs=$(((BRIDGE_SHARDS * ${#mine[@]} + $(wc -l <<<"$listed") - 1) / $(wc -l <<<"$listed")))
       bridge_shards=$(shard_matrix "$((legs < ${#mine[@]} ? legs : ${#mine[@]}))")
     fi
   else

@@ -76,7 +76,7 @@ const FULL_SET = {
   playwright_shards: '[1, 2, 3]',
   bridge: 'true',
   bridge_specs: '',
-  bridge_shards: '[1, 2, 3]',
+  bridge_shards: '[1, 2, 3, 4, 5, 6]',
   real_backend: 'true',
   real_backend_specs: '',
   rust_build: 'true',
@@ -98,7 +98,7 @@ const DOCS_ONLY = {
   playwright_shards: '[1, 2, 3]',
   bridge: 'false',
   bridge_specs: '',
-  bridge_shards: '[1, 2, 3]',
+  bridge_shards: '[1, 2, 3, 4, 5, 6]',
   real_backend: 'false',
   real_backend_specs: '',
   rust_build: 'false',
@@ -313,6 +313,15 @@ describe('classify-changes.sh', () => {
       expect(out).toMatchObject({ playwright: 'true', bridge: 'true' })
     })
 
+    it('deals a pick over its share of the shards the whole lane has', () => {
+      const listed = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((name) => `${name}.spec.ts`)
+      const picked = listed.slice(0, 4).map((name) => `e2e/${name}`)
+      expect(classifyWith(picked, picked, config(...listed))).toMatchObject({
+        bridge_specs: picked.join(' '),
+        bridge_shards: '[1, 2, 3]',
+      })
+    })
+
     it('runs when the list cannot be read (fail-closed)', () => {
       const out = classifyWith(specs, ['e2e/unlisted.spec.ts'], {
         'playwright.config.ts': 'const REAL_BACKEND_SPECS = [\n  SPECS,\n]\n',
@@ -493,7 +502,7 @@ describe('classify-changes.sh', () => {
       playwright_shards: '[1, 2, 3]',
       bridge: 'true',
       bridge_specs: '',
-      bridge_shards: '[1, 2, 3]',
+      bridge_shards: '[1, 2, 3, 4, 5, 6]',
     }
 
     it('runs the specs that execute the file and the ones the map does not hold, on one shard', () => {
@@ -586,7 +595,7 @@ describe('classify-changes.sh', () => {
         playwright_specs: 'e2e/alpha.spec.ts e2e/new.spec.ts',
         bridge: 'true',
         bridge_specs: '',
-        bridge_shards: '[1, 2, 3]',
+        bridge_shards: '[1, 2, 3, 4, 5, 6]',
       })
     })
 
@@ -691,25 +700,62 @@ describe('classify-changes.sh', () => {
   })
 
   // Only the vitest tests read these scripts; no spec does.
-  it.each(['scripts/check-store-layering.mjs', 'scripts/lib/js-scanner.mjs'])(
-    '%s runs vitest and no Playwright',
-    (path) => {
-      expect(classify([path])).toMatchObject({
-        ci: 'true',
-        vitest: 'true',
-        playwright: 'false',
-        bridge: 'false',
-      })
-    },
-  )
+  it.each([
+    'scripts/check-store-layering.mjs',
+    'scripts/run-mutation.mjs',
+    'scripts/release.sh',
+    'scripts/bump-version.sh',
+    'scripts/real-backend-specs.sh',
+    'scripts/lib/js-scanner.mjs',
+    'scripts/lib/error-message.mjs',
+    'scripts/lib/guard-file-source.mjs',
+    'scripts/lib/git-scratch-guard.mjs',
+    'scripts/lib/git-scratch-guard.sh',
+  ])('%s runs vitest and no Playwright', (path) => {
+    expect(classify([path])).toMatchObject({
+      ci: 'true',
+      vitest: 'true',
+      playwright: 'false',
+      bridge: 'false',
+    })
+  })
 
-  // `conformance-coverage.test.ts` parses them; the bridge bin compiles them.
-  it('a Rust file a vitest test parses runs vitest and the bridge, not Playwright', () => {
-    expect(classify(['src-tauri/src/commands/queries.rs'])).toMatchObject({
+  // `conformance-coverage.test.ts` parses the first two, `backend-caps.test.ts` the next two,
+  // and `property-save-utils-rust-parity.test.ts` `op.rs`; the bridge bin compiles them all.
+  it.each([
+    'src-tauri/src/commands/blocks/queries.rs',
+    'src-tauri/src/commands/pages/metadata.rs',
+    'src-tauri/src/commands/history.rs',
+    'src-tauri/agaric-store/src/pagination/mod.rs',
+    'src-tauri/agaric-store/src/op.rs',
+  ])('%s, which a vitest test parses, runs vitest and the bridge, not Playwright', (path) => {
+    expect(classify([path])).toMatchObject({
+      frontend: 'true',
       vitest: 'true',
       playwright: 'false',
       rust_build: 'true',
       bridge: 'true',
+    })
+  })
+
+  // `markdown-serializer.property.test.ts` round-trips it; nothing compiles it.
+  it('the Markdown corpus runs vitest and the Rust suites, and no build', () => {
+    const path = 'src-tauri/agaric-engine/tests/markdown-corpus/github-readme.txt'
+    expect(classify([path])).toMatchObject({
+      frontend: 'true',
+      vitest: 'true',
+      playwright: 'false',
+      rust_tests: 'true',
+      rust_build: 'false',
+    })
+  })
+
+  it('docs/features/appearance.md, whose token list a vitest test checks, runs vitest alone', () => {
+    expect(classify(['docs/features/appearance.md'])).toEqual({
+      ...DOCS_ONLY,
+      docs_only: 'false',
+      frontend: 'true',
+      vitest: 'true',
     })
   })
 
