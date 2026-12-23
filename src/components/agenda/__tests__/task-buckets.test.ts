@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { bucketTasks, groupByPage, taskDate } from '@/components/agenda/task-buckets'
+import {
+  bucketTasks,
+  groupByPage,
+  isOverdue,
+  taskDate,
+  tasksByDay,
+} from '@/components/agenda/task-buckets'
 import type { BlockRow } from '@/lib/bindings'
 
 const TODAY = '2026-11-25'
@@ -112,6 +118,39 @@ describe('bucketTasks', () => {
         task('DUE_DEC_1', '2026-11-23', '2026-12-01'),
       ]),
     ).toEqual({ later: ['DUE_DEC_1', 'DUE_DEC_3'] })
+  })
+})
+
+describe('isOverdue', () => {
+  it.each([
+    ['due yesterday', '2026-11-24', null, true],
+    ['due today', TODAY, null, false],
+    ['planned for yesterday, due later', '2026-12-01', '2026-11-24', false],
+    ['planned for yesterday, no due date', null, '2026-11-24', true],
+    ['undated', null, null, false],
+  ])('%s', (_name, due, scheduled, overdue) => {
+    expect(isOverdue(makeBlock({ due_date: due, scheduled_date: scheduled }), TODAY)).toBe(overdue)
+  })
+})
+
+describe('tasksByDay', () => {
+  it('lists a task on its due and on its scheduled day, once where they are one day', () => {
+    const days = tasksByDay([
+      makeBlock({ id: 'BOTH', due_date: '2026-11-27', scheduled_date: '2026-11-25' }),
+      makeBlock({ id: 'SAME', due_date: '2026-11-25', scheduled_date: '2026-11-25' }),
+      makeBlock({ id: 'UNDATED', due_date: null, scheduled_date: null }),
+    ])
+    expect([...days].map(([day, rows]) => [day, ids(rows)])).toEqual([
+      ['2026-11-27', ['BOTH']],
+      ['2026-11-25', ['BOTH', 'SAME']],
+    ])
+  })
+
+  it('sorts a day by priority', () => {
+    const due = (id: string, priority: string | null) =>
+      makeBlock({ id, due_date: TODAY, scheduled_date: null, priority })
+    const days = tasksByDay([due('NONE', null), due('P3', '3'), due('P1', '1')])
+    expect(ids(days.get(TODAY) ?? [])).toEqual(['P1', 'P3', 'NONE'])
   })
 })
 
