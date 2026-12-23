@@ -2650,7 +2650,7 @@ pub async fn find_undo_group_inner(
 /// Split out of `find_undo_group_inner` so that function stays under the
 /// line budget without an `#[expect(clippy::too_many_lines)]`: the
 /// query is ~65 of its lines and has no other caller, so lifting it costs
-/// nothing and the guards above it read on one screen.
+/// nothing.
 #[cfg(any(test, feature = "test-util"))]
 async fn undo_group_size(
     pool: &SqlitePool,

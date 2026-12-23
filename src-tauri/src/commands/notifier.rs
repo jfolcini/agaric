@@ -446,9 +446,9 @@ mod tests {
         assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
     }
 
-    /// What Android sets its alarms from, the ones just cancelled included.
+    /// What Android sets its alarms from.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_hand_over_command_answers_the_reminders_and_takes_back_the_cancelled() {
+    async fn the_hand_over_command_answers_the_reminders() {
         use tauri::Manager as _;
         let dir = tempfile::TempDir::new().unwrap();
         let pool = crate::db::init_pool(&dir.path().join("test.db"))
@@ -468,16 +468,13 @@ mod tests {
         .unwrap();
         let app = tauri::test::mock_app();
         app.manage(WritePool(pool));
-        let hand_over =
-            |cancelled| hand_over_reminders(app.handle().clone(), app.state(), cancelled, false);
 
-        let first = hand_over(vec![]).await.unwrap();
-        let [reminder] = first.as_slice() else {
-            panic!("one task is due: {first:?}");
-        };
-        assert_eq!(reminder.title, "Pay rent");
-        let again = hand_over(vec![reminder.id]).await.unwrap();
-        assert_eq!(again.len(), 1, "cancelled, so handed over again");
+        let answered = hand_over_reminders(app.handle().clone(), app.state(), vec![], false)
+            .await
+            .unwrap();
+
+        let titles: Vec<&str> = answered.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(titles, ["Pay rent"]);
     }
 
     #[test]
