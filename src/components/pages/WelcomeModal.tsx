@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
-import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { unwrap } from '@/lib/app-error'
@@ -303,12 +302,7 @@ export function WelcomeModal() {
         <Button ref={getStartedRef} onClick={handleDismiss}>
           {t('welcome.getStarted')}
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => void handleCreateSamplePages()}
-          disabled={creating}
-        >
-          {creating && <Spinner />}
+        <Button variant="outline" onClick={() => void handleCreateSamplePages()} loading={creating}>
           {t('welcome.createSamplePages')}
         </Button>
       </div>

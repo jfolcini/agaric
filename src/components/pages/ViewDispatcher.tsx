@@ -152,12 +152,7 @@ function JournalFallback(): ReactElement {
         message={t('pageEditor.empty.message')}
         description={t('pageEditor.empty.description')}
         action={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3 mx-auto flex items-center gap-1"
-            onClick={() => setView('journal')}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setView('journal')}>
             {t('pageEditor.empty.goToJournal')}
           </Button>
         }

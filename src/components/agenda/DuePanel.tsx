@@ -414,7 +414,6 @@ export function DuePanel({
         onLoadMore={loadMore}
         className="due-panel-load-more"
         label={t('duePanel.loadMore')}
-        loadingLabel={t('duePanel.loading')}
         ariaLabel={t('duePanel.loadMoreLabel')}
         ariaLoadingLabel={t('duePanel.loadingMore')}
       />

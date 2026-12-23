@@ -57,6 +57,22 @@ describe('EmptyState', () => {
     expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
   })
 
+  // A ghost or outline button takes the text colour around it, and in the muted
+  // colour of the message it looked disabled.
+  it('gives the action a row of its own in the ordinary text colour', () => {
+    render(<EmptyState message="Empty list" action={<button type="button">Add item</button>} />)
+
+    const row = screen.getByRole('button', { name: 'Add item' }).parentElement
+    expect(row).toHaveAttribute('data-slot', 'empty-state-action')
+    expect(row).toHaveClass('mt-3', 'text-foreground')
+  })
+
+  it.each([undefined, false])('has no action row for %s', (action) => {
+    const { container } = render(<EmptyState message="Empty list" action={action} />)
+
+    expect(container.querySelector('[data-slot="empty-state-action"]')).toBeNull()
+  })
+
   it('renders the message as an h2 heading by default', () => {
     render(<EmptyState message="Nothing here yet" />)
 

@@ -89,21 +89,6 @@ vi.mock('lucide-react', () => ({
   X: (props: Record<string, unknown>) => <svg data-testid="x-icon" {...props} />,
 }))
 
-vi.mock('@/components/ui/button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui/button')>()
-  return {
-    ...actual,
-    Button: ({
-      children,
-      ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-  }
-})
-
 import { toast } from 'sonner'
 
 import { makeBlock } from '@/__tests__/fixtures'

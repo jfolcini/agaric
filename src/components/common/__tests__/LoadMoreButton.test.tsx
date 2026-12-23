@@ -24,24 +24,6 @@ vi.mock('lucide-react', () => ({
   Loader2: (props: Record<string, unknown>) => <svg data-testid="loader-spinner" {...props} />,
 }))
 
-vi.mock('@/components/ui/button', () => ({
-  Button: ({
-    children,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: string
-    size?: string
-  }) => (
-    <button type="button" {...props}>
-      {children}
-    </button>
-  ),
-}))
-
-vi.mock('@/lib/utils', () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
-}))
-
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -87,15 +69,6 @@ describe('LoadMoreButton', () => {
     const btn = screen.getByRole('button')
     expect(btn).toBeDisabled()
     expect(screen.getByTestId('loader-spinner')).toBeInTheDocument()
-    expect(btn).toHaveTextContent('Loading\u2026')
-  })
-
-  // 4b. Loading state uses custom loadingLabel
-  it('uses custom loadingLabel when loading', () => {
-    const onLoadMore = vi.fn()
-    render(<LoadMoreButton hasMore loading onLoadMore={onLoadMore} loadingLabel="Fetching..." />)
-
-    expect(screen.getByRole('button')).toHaveTextContent('Fetching...')
   })
 
   // 5. Custom labels are rendered
@@ -208,7 +181,7 @@ describe('LoadMoreButton', () => {
     render(<LoadMoreButton hasMore loading onLoadMore={onLoadMore} />)
 
     const btn = screen.getByRole('button')
-    expect(btn).toHaveTextContent('Loading\u2026')
+    expect(btn).toHaveAccessibleName('Loading\u2026')
   })
 
   // 12. Custom labels override i18n defaults
@@ -220,7 +193,7 @@ describe('LoadMoreButton', () => {
         loading={false}
         onLoadMore={onLoadMore}
         label="Fetch more"
-        loadingLabel="Fetching…"
+        ariaLoadingLabel="Fetching…"
       />,
     )
 

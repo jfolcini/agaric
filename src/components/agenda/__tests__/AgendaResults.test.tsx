@@ -98,21 +98,6 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-vi.mock('@/components/ui/button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui/button')>()
-  return {
-    ...actual,
-    Button: ({
-      children,
-      ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-  }
-})
-
 import { makeBlock as _makeBlock } from '@/__tests__/fixtures'
 import {
   AgendaResults,

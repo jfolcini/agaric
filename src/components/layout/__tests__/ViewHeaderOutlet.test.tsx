@@ -24,6 +24,8 @@ import { axe } from 'vitest-axe'
 
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import {
+  HeaderBar,
+  HeaderBarSlot,
   useViewHeaderOutlet,
   ViewHeaderOutletProvider,
   ViewHeaderOutletSlot,
@@ -214,5 +216,35 @@ describe('ViewHeaderOutletSlot placement', () => {
       rerender(<Slots outer inner={false} />)
     })
     expect(getByTestId('outer')).toContainElement(getByText('header content'))
+  })
+})
+
+describe('HeaderBar', () => {
+  it("puts its content in the top bar's slot", () => {
+    const { getByTestId, getByText } = render(
+      <ViewHeaderOutletProvider>
+        <header data-testid="bar">
+          <HeaderBarSlot />
+        </header>
+        <HeaderBar>
+          <span>section</span>
+        </HeaderBar>
+      </ViewHeaderOutletProvider>,
+    )
+    expect(getByTestId('bar')).toContainElement(getByText('section'))
+  })
+
+  it('shows nothing while no slot is there, and renders inline without a provider', () => {
+    const bar = (
+      <HeaderBar>
+        <span>section</span>
+      </HeaderBar>
+    )
+    const { queryByText, rerender } = render(
+      <ViewHeaderOutletProvider>{bar}</ViewHeaderOutletProvider>,
+    )
+    expect(queryByText('section')).toBeNull()
+    rerender(bar)
+    expect(queryByText('section')).toBeInTheDocument()
   })
 })

@@ -717,7 +717,10 @@ export async function waitForBoot(page: Page) {
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const trigger = page.getByTestId('mobile-sidebar-trigger')
-  await expect(trigger).toBeVisible()
+  // A Settings section has its Back in the menu button's place.
+  const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
+  await expect(trigger.or(back).filter({ visible: true })).toBeVisible()
+  if (await back.isVisible()) await back.click()
   await trigger.click()
   const sheet = page.locator('[data-mobile="true"]')
   await expect(sheet).toBeVisible()
@@ -938,7 +941,7 @@ export async function openSettingsTab(page: Page, name: string) {
   const sections = page.getByRole('navigation', { name: 'Settings', exact: true })
   const back = page.getByRole('button', { name: 'Back to all settings', exact: true })
   const sectionTitle = page
-    .getByTestId('view-header-outlet')
+    .locator('[data-slot="header-bar"]')
     .getByRole('heading', { name, level: 2, exact: true })
   await expect(tab.or(sections).or(back)).toBeVisible()
   if (await tab.isVisible()) {
