@@ -21,6 +21,7 @@ import {
 } from '@/components/settings/useImportRunner'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow } from '@/components/ui/setting-row'
 import type { AdoptChange } from '@/lib/bindings'
 import { diffLines } from '@/lib/line-diff'
@@ -63,9 +64,9 @@ export function AdoptFolderDialog({
     >
       <ScrollArea className="max-h-[50vh]">
         <div className="space-y-3 text-sm">
-          <h3 className="font-medium">
+          <SectionHeading level={3} size="sub">
             {t('data.mirrorAdoptChangesHeading', { count: changes.length })}
-          </h3>
+          </SectionHeading>
           {changes.length === 0 ? (
             <p className="text-muted-foreground">{t('data.mirrorAdoptNoChanges')}</p>
           ) : (
@@ -77,9 +78,9 @@ export function AdoptFolderDialog({
           )}
           {leftAlone.length > 0 && (
             <>
-              <h3 className="font-medium">
+              <SectionHeading level={3} size="sub">
                 {t('data.mirrorAdoptLeftAloneHeading', { count: leftAlone.length })}
-              </h3>
+              </SectionHeading>
               <ul
                 className="list-disc pl-5 font-mono break-all"
                 data-testid="mirror-adopt-left-alone"

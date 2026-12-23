@@ -20,6 +20,7 @@ import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -84,7 +85,9 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
 
   return (
     <section className="space-y-2" data-testid="tag-properties">
-      <h2 className="text-sm font-semibold">{t('tagProperties.title')}</h2>
+      <SectionHeading level={2} size="sub">
+        {t('tagProperties.title')}
+      </SectionHeading>
       <p className="text-xs text-muted-foreground">{t('tagProperties.description')}</p>
       <div className="flex flex-wrap items-center gap-2">
         {keys.map((key) => (

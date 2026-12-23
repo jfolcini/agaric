@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { Button } from '@/components/ui/button'
+import { SectionHeading } from '@/components/ui/section-heading'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -116,7 +117,9 @@ export function TagNotesSection({
 
   return (
     <section className="space-y-2" data-testid="tag-notes">
-      <h2 className="text-sm font-semibold">{t('tagNotes.title')}</h2>
+      <SectionHeading level={2} size="sub">
+        {t('tagNotes.title')}
+      </SectionHeading>
       {typeof pageId === 'string' && (
         <TagNotesTree pageId={pageId} onNavigateToPage={onNavigateToPage} />
       )}
