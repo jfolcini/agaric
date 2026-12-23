@@ -17,5 +17,8 @@ Reds:
 
 - `e2e/date-editor.spec.ts` on `main`'s build: a row's editor has no calendar, a block's has no *Next week*, a property has no button to press.
 - `typed-day.test.ts`: `readDateField` cut to `typedDay` fails every new word; `typedDay` widened to take them fails the test that keeps "tom" a word for the palette.
+- `BlockListItem.test.tsx`: a *Clear* that does nothing on a row's calendar button, or shows with no date, fails.
+
+Mutants left alive on changed lines, each with no visible effect: `defaultMonth` spread when there is no date, the focus a query cell asks for after a pick (the popover gives it back anyway), and class names.
 
 Tests that typed into the old inline field now open the editor (`src/__tests__/helpers/date-field.ts`); no assertion on what is written changed. `useDateInput.test.ts` went with the hook.

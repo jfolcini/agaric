@@ -970,6 +970,26 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(mockSet).toHaveBeenCalledTimes(1)
   })
 
+  it('clears the date the calendar button moves, and offers no Clear without one', async () => {
+    const { unmount } = renderTask({
+      dueDate: '2099-08-09',
+      scheduledDate: null,
+      headingDate: '2099-08-09',
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('reschedule-btn'))
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+    await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+    await waitFor(() => expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', null))
+    expect(mockSet).toHaveBeenCalledTimes(1)
+    unmount()
+
+    renderTask({ dueDate: null, scheduledDate: null, headingDate: '2099-08-09' })
+    await user.click(screen.getByTestId('reschedule-btn'))
+    expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).not.toBeInTheDocument()
+  })
+
   it('moves the due date its heading says, not a plan on another day (#7590)', async () => {
     renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
