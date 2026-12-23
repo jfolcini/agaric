@@ -395,7 +395,7 @@ export function AgendaResults({
         liRef={virtualizer.measureElement}
         dataIndex={virtualRow.index}
         // Placed by `top`, not a transform: a transformed row is a stacking
-        // context, and the row after it would cover the 44 px hit area a chip
+        // context, and the row after it would cover the hit area a chip
         // on this row's last line reaches below it with (`touch-hit-area`).
         style={{
           position: 'absolute',

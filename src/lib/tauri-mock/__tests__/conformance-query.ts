@@ -994,6 +994,13 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
+  // One `app_settings` row again, answered as a bare `bool`.
+  get_keep_running: {
+    rows: { kind: 'value', head: 'keep_running' },
+    token: ID_TOKEN,
+    hasMoreKey: null,
+    totalKey: null,
+  },
   list_peer_refs: {
     rows: { kind: 'bare-array' },
     token: PEER_REF_TOKEN,

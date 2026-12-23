@@ -268,25 +268,25 @@ describe('useSlashCommandProperty — assignee + location', () => {
   // The bare `/assignee` · `/location` commands open the property
   // drawer for value entry instead of persisting an empty `value_text` the
   // real backend rejects.
-  it('/assignee opens the property drawer (no empty set_property)', async () => {
+  it('/assignee opens the property drawer on its field (no empty set_property)', async () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx, openPropertyDrawer } = makeSyntheticCtx()
     await result.current.exact['assignee']?.(ctx, {
       id: 'assignee',
       label: 'ASSIGNEE — Set assignee',
     })
-    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1')
+    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1', 'assignee')
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
-  it('/location opens the property drawer (no empty set_property)', async () => {
+  it('/location opens the property drawer on its field (no empty set_property)', async () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx, openPropertyDrawer } = makeSyntheticCtx()
     await result.current.exact['location']?.(ctx, {
       id: 'location',
       label: 'LOCATION — Set location',
     })
-    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1')
+    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1', 'location')
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
@@ -306,12 +306,12 @@ describe('useSlashCommandProperty — assignee + location', () => {
     )
   })
 
-  it('assignee-custom opens the property drawer (no empty set_property)', async () => {
+  it('assignee-custom opens the property drawer on its field (no empty set_property)', async () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx, openPropertyDrawer } = makeSyntheticCtx()
     const handler = result.current.prefix.find(([p]) => p === 'assignee-')?.[1]
     await handler?.(ctx, { id: 'assignee-custom', label: 'ASSIGNEE custom' })
-    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1')
+    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1', 'assignee')
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
@@ -335,12 +335,12 @@ describe('useSlashCommandProperty — assignee + location', () => {
     )
   })
 
-  it('location-custom opens the property drawer (no empty set_property)', async () => {
+  it('location-custom opens the property drawer on its field (no empty set_property)', async () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx, openPropertyDrawer } = makeSyntheticCtx()
     const handler = result.current.prefix.find(([p]) => p === 'location-')?.[1]
     await handler?.(ctx, { id: 'location-custom', label: 'LOCATION custom' })
-    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1')
+    expect(openPropertyDrawer).toHaveBeenCalledWith('BLOCK_1', 'location')
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 })

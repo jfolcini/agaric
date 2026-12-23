@@ -3,7 +3,9 @@
  *
  * Wraps a DaySection in the weekly view. Accepts blocks dragged
  * via native drag with 'application/x-block-reschedule' data type.
- * On drop, calls setDueDate to reschedule the task to this day.
+ * On drop, calls setDueDate to reschedule the task to this day. A row dragged
+ * from this day is not taken: a press on its text that moves a little is a
+ * drag too, and would date the task.
  *
  * Coexists with dnd-kit (which handles same-page block reordering) because
  * this uses native HTML5 drag/drop events, not dnd-kit's pointer system.
@@ -43,6 +45,9 @@ interface RescheduleDropZoneProps {
 /** Custom MIME type used to identify reschedule drag operations. */
 export const RESCHEDULE_DRAG_TYPE = 'application/x-block-reschedule'
 
+/** Names the day a drag started on: a `dragover` can read a drag's types, not its data. */
+const dragFromDayType = (dateStr: string) => `${RESCHEDULE_DRAG_TYPE}-from-${dateStr}`
+
 export function RescheduleDropZone({
   dateStr,
   children,
@@ -52,13 +57,16 @@ export function RescheduleDropZone({
   const [isOver, setIsOver] = useState(false)
   const { reschedule } = useBlockReschedule()
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes(RESCHEDULE_DRAG_TYPE)) {
+  const fromThisDay = dragFromDayType(dateStr)
+
+  const handleDragOver = (e: React.DragEvent) => {
+    const { types } = e.dataTransfer
+    if (types.includes(RESCHEDULE_DRAG_TYPE) && !types.includes(fromThisDay)) {
       e.preventDefault()
       e.dataTransfer.dropEffect = 'move'
       setIsOver(true)
     }
-  }, [])
+  }
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     // Only clear highlight when leaving the container entirely (not entering a child)
@@ -69,6 +77,8 @@ export function RescheduleDropZone({
 
   const handleDrop = useCallback(
     async (e: React.DragEvent) => {
+      // An open editor in this day takes any drop, which then bubbles here.
+      if (e.dataTransfer.types.includes(fromThisDay)) return
       e.preventDefault()
       setIsOver(false)
       const blockId = e.dataTransfer.getData(RESCHEDULE_DRAG_TYPE)
@@ -83,11 +93,12 @@ export function RescheduleDropZone({
         })
       }
     },
-    [dateStr, reschedule, t],
+    [dateStr, fromThisDay, reschedule, t],
   )
 
   return (
     <div
+      onDragStart={(e) => e.dataTransfer.setData(fromThisDay, dateStr)}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}

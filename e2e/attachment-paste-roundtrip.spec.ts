@@ -102,6 +102,10 @@ test.describe('Attachment paste (#4671) @editor @attachments', () => {
     await expect(
       page.locator(`[data-block-id="${id}"] [data-testid="attachment-badge"]`),
     ).toHaveAttribute('aria-label', '1 attachment')
+    // Counted, and drawn once: in the text.
+    const block = page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+    await expect(block.getByRole('img', { name: 'paste.png' })).toHaveCount(1)
+    await expect(block.getByTestId('attachment-section')).toHaveCount(0)
   })
 
   test("lists a pasted PDF in its block's attachment row without leaving the page (#6545)", async ({

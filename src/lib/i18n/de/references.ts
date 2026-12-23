@@ -416,8 +416,6 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 Treffer',
   'search.matchCountInGroupPlural': '{{count}} Treffer',
   'search.matchCountInGroupNameOnly': '1 Treffer (im Namen)',
-  'search.groupCollapsedLabel': 'Treffer in {{pageTitle}} anzeigen',
-  'search.groupExpandedLabel': 'Treffer in {{pageTitle}} ausblenden',
   'search.helpButtonLabel': 'Suchhilfe',
   'search.help.description':
     'Grundlagen der Suche: seitenweise geladene Volltextsuche über Blöcke und Seiten.',
@@ -501,6 +499,7 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navigieren',
   'palette.cmdGroupAction': 'Aktionen',
   'palette.cmdGoJournal': 'Journalansicht öffnen',
+  'palette.cmdGoAgenda': 'Agenda öffnen',
   'palette.cmdGoPages': 'Seitenansicht öffnen',
   'palette.cmdGoTags': 'Tags-Ansicht öffnen',
   'palette.cmdGoGraph': 'Graphansicht öffnen',

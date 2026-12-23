@@ -15,7 +15,7 @@
  */
 
 import type React from 'react'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmbedContainer } from '@/components/editor/embed/EmbedContainer'
@@ -26,11 +26,15 @@ import { StaticBlockAttachments } from '@/components/editor/StaticBlockAttachmen
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
+import { parse } from '@/editor/markdown-serializer'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
+import { inlineImageIds } from '@/lib/attachment-ref'
 import { parseEmbedToken } from '@/lib/embed-token'
 
 export interface StaticBlockProps {
   blockId: string
+  /** The id its text takes: not its attachments, nor an embed's or a query's results. */
+  textId?: string | undefined
   content: string
   /** Called on a click that starts editing, with where in the text it landed. */
   onFocus: (blockId: string, caret?: TextPoint) => void
@@ -57,6 +61,7 @@ export interface StaticBlockProps {
 
 function StaticBlockInner({
   blockId,
+  textId,
   content,
   onFocus,
   onNavigate,
@@ -103,6 +108,10 @@ function StaticBlockInner({
   // Rows already held stay up while the batch refetches: any attachment write
   // anywhere refetches it, and unmounting would flash every image.
   const hasAttachments = attachments.length > 0
+  const inlineImages = useMemo(
+    () => (hasAttachments ? inlineImageIds(parse(content)) : []),
+    [hasAttachments, content],
+  )
 
   // The outer wrapper is a passive container — no role, no
   // tabIndex, no keyboard handler. Inner controls (rich-content link/tag
@@ -169,6 +178,7 @@ function StaticBlockInner({
           buttons retain their own role/tabIndex/keyboard handling. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons */}
       <div
+        id={textId}
         className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-1 leading-normal coarse:min-h-(--touch-target)"
         data-testid="block-static"
         data-block-id={blockId}
@@ -186,7 +196,13 @@ function StaticBlockInner({
           </span>
         )}
       </div>
-      {hasAttachments && <StaticBlockAttachments blockId={blockId} attachments={attachments} />}
+      {hasAttachments && (
+        <StaticBlockAttachments
+          blockId={blockId}
+          attachments={attachments}
+          inlineImages={inlineImages}
+        />
+      )}
     </>
   )
 }

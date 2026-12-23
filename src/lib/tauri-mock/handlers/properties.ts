@@ -30,6 +30,7 @@ import {
 } from '@/lib/property-save-utils'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { isClosedTaskState } from '@/lib/task-states'
 import { emitEvent } from '@/lib/tauri-mock/events'
 import {
   blocksHandlers,
@@ -117,6 +118,8 @@ const REMINDERS_TIME_KEY = 'reminders.time'
 /** The two `app_settings` keys `reminders::set_text` writes. */
 const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
 const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
+/** The `app_settings` key `tray::keep_running` reads; `'1'` = on. */
+const KEEP_RUNNING_KEY = 'tray.keep_running'
 
 /**
  * Reserved column-backed property keys and the block-row value channel
@@ -388,8 +391,6 @@ function dateOf(block: Record<string, unknown>): string | null {
 const isOpenTask = (block: Record<string, unknown>): boolean =>
   block['todo_state'] === 'TODO' || block['todo_state'] === 'DOING'
 
-const CLOSED_STATES: ReadonlySet<unknown> = new Set(['DONE', 'CANCELLED'])
-
 /** `series_has_open_task_on`: whether the series of `blockId` has an open task on `date`. */
 function seriesHasOpenTaskOn(blockId: string, date: string | null): boolean {
   const originId = seriesOrigin(blockId)
@@ -411,7 +412,7 @@ function occurrenceMadeFrom(id: string): Record<string, unknown> | undefined {
     (b) =>
       (b['id'] as string) > id &&
       properties.get(b['id'] as string)?.get('repeat-origin')?.['value_text'] === originId &&
-      (b['deleted_at'] == null || CLOSED_STATES.has(b['todo_state'])),
+      (b['deleted_at'] == null || isClosedTaskState(b['todo_state'] as string | null)),
   )
 }
 
@@ -1370,6 +1371,7 @@ export const propertiesHandlers = {
       const sources: Record<string, number> = {}
       for (const b of blocks.values()) {
         if (b['deleted_at'] as string | null) continue
+        if (isClosedTaskState(b['todo_state'] as string | null)) continue
         if (ownerSpaceOf(b) !== spaceId) continue
         // ONE source per (date, block): `agenda_cache`'s PK is
         // `(date, block_id)` and `column:due_date` outranks `column:scheduled_date`
@@ -1833,6 +1835,16 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Mirrors `tray::keep_running` / `set_keep_running` where the icon can be
+  // made; a browser has no tray to fail.
+  get_keep_running: () => appSettings.get(KEEP_RUNNING_KEY) === '1',
+
+  set_keep_running: (args) => {
+    const a = args as { enabled?: unknown }
+    appSettings.set(KEEP_RUNNING_KEY, a.enabled === true ? '1' : '0')
+    return undefined
+  },
+
   // ---------------------------------------------------------------------------
   // Draft autosave
   // ---------------------------------------------------------------------------
@@ -1883,4 +1895,6 @@ export const propertiesHandlers = {
   | 'get_reminder_settings'
   | 'set_reminder_settings'
   | 'set_reminder_text'
+  | 'get_keep_running'
+  | 'set_keep_running'
 >
