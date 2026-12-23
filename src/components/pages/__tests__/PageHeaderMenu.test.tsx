@@ -6,10 +6,12 @@ import { axe } from 'vitest-axe'
 
 import type { PageHeaderMenuProps } from '@/components/pages/PageHeaderMenu'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
+import { menuRowVariants } from '@/components/ui/menu-row'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
+import { cn } from '@/lib/utils'
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 
@@ -399,6 +401,13 @@ describe('PageHeaderMenu export shortcut hint', () => {
     expect(screen.queryByText('Ctrl+Shift+G')).not.toBeInTheDocument()
   })
 
+  it('shows one shortcut for Redo, the first of its two', () => {
+    renderMenu({ kebabOpen: true, canRedo: true })
+
+    const redo = screen.getByRole('menuitem', { name: /redo last page action/i })
+    expect([...redo.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['Ctrl+Y'])
+  })
+
   it('shows the user-rebound binding, not the default', async () => {
     const user = userEvent.setup()
     setCustomShortcut('exportPageMarkdown', 'Ctrl + Alt + X')
@@ -613,14 +622,12 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
 })
 
 describe('PageHeaderMenu delete button danger zone', () => {
-  it('wraps the delete button in a destructive-tinted container', () => {
+  it('is a row of the menu like the others, with no box round it', () => {
     renderMenu({ kebabOpen: true })
 
     const deleteButton = screen.getByText(/Delete page/i).closest('button')
-    expect(deleteButton).toBeTruthy()
-
-    const wrapper = deleteButton?.parentElement
-    expect(wrapper?.className).toContain('bg-destructive/5')
+    expect(deleteButton).toHaveClass(cn(menuRowVariants({ tone: 'destructive' })))
+    expect(deleteButton?.parentElement).toBe(screen.getByRole('menu'))
   })
 
   it('uses destructive hover background (not bg-accent)', () => {

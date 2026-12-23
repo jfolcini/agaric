@@ -37,6 +37,7 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuRowChevron, menuRowVariants } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TruncatedText } from '@/components/ui/truncated-text'
@@ -258,7 +259,7 @@ function CanvasToggleRow({
   return (
     <button
       type="button"
-      className={menuRowVariants()}
+      className={menuRowVariants({ checked: isCanvas })}
       onClick={onToggleCanvas}
       {...itemProps('toggleCanvas')}
       role="menuitemcheckbox"
@@ -409,7 +410,7 @@ export function PageHeaderMenu({
 
   // CR-A11Y — roving-tabindex over the menuitems. Items render
   // conditionally (open-in-new-tab, move-to-space, the Export rows) and are
-  // interleaved with <hr> separators, so we build the ordered id list
+  // interleaved with separators, so we build the ordered id list
   // declaratively below in render order (which is DOM order) rather than
   // measuring the live DOM. Each <button> registers its node via
   // `registerItem`, keyed by a stable id. The nested "move to space" sub-menu
@@ -547,7 +548,7 @@ export function PageHeaderMenu({
   }
 
   const row = menuRowVariants()
-  const separator = <hr className="my-1 h-px bg-border border-none" />
+  const separator = <Separator className="my-1" />
 
   const exportRows = (
     <ExportRows
@@ -718,7 +719,7 @@ export function PageHeaderMenu({
           {t('pageHeader.redoAction')}
           {keyboardHints && (
             <Kbd
-              keys={shortcutHint('redoLastUndoneOp')}
+              keys={shortcutHint('redoLastUndoneOp').replace(/ \/ .*/, '')}
               tone="muted"
               className={SHORTCUT_HINT_CLASS}
             />
@@ -792,20 +793,15 @@ export function PageHeaderMenu({
       </button>
       {exportOpen && exportRows}
       {separator}
-      <div className="rounded-md bg-destructive/5 p-0.5">
-        <button
-          type="button"
-          className={cn(
-            row,
-            'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive',
-          )}
-          onClick={onDeleteRequest}
-          {...menuItemProps('delete')}
-        >
-          <Trash2 />
-          {t('pageHeader.deletePage')}
-        </button>
-      </div>
+      <button
+        type="button"
+        className={cn(menuRowVariants({ tone: 'destructive' }))}
+        onClick={onDeleteRequest}
+        {...menuItemProps('delete')}
+      >
+        <Trash2 />
+        {t('pageHeader.deletePage')}
+      </button>
     </>
   )
 
@@ -830,7 +826,7 @@ export function PageHeaderMenu({
       {trigger}
       <MenuPopoverContent
         align="end"
-        className="w-80"
+        className="w-96"
         {...menuProps}
         onCloseAutoFocus={onCloseAutoFocus}
       >
