@@ -979,7 +979,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     const user = userEvent.setup()
     await user.click(screen.getByTestId('reschedule-btn'))
     await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
-    await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+    await user.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', null))
     expect(mockSet).toHaveBeenCalledTimes(1)
     unmount()

@@ -47,6 +47,14 @@ describe('DateField', () => {
     expect(button()).toHaveFocus()
   })
 
+  it('hands nothing over for the day it already has, and closes', async () => {
+    const user = userEvent.setup()
+    render(<DateField value="2026-06-15" ariaLabel="Launch value" onPick={onPick} />)
+    await typeDate(user, button(), '2026-06-15')
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
   it('opens on its date, offers no Clear by itself, and Escape changes nothing', async () => {
     const user = userEvent.setup()
     render(<DateField value="2026-06-15" ariaLabel="Launch value" onPick={onPick} />)

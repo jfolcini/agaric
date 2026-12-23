@@ -64,7 +64,7 @@ export function DateField({
             value={value}
             onPick={(date) => {
               setOpen(false)
-              onPick(date)
+              if (date !== value) onPick(date)
             }}
             onClear={
               onClear &&

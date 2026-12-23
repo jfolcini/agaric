@@ -560,7 +560,6 @@ export const pages: Record<string, string> = {
   'journal.datePickerLabel': 'Datumsauswahl',
   'journal.viewModeLabel': 'Journal-Ansichtsmodus',
   'journal.viewModeMenuLabel': 'Journal-Ansichtsmodus: {{mode}}',
-  'journal.typeDateLabel': 'Datum eingeben',
   'journal.chooseMonth': 'Monat wählen',
   'journal.chooseYear': 'Jahr wählen',
   'journal.goToWeek': 'Zu Woche {{weekNum}}',

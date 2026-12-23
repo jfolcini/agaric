@@ -2152,7 +2152,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
 
   /** Type `text` into the open date picker's field and press Enter. */
   async function pickDate(text: string): Promise<void> {
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: text } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -2395,7 +2395,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     const caret = editor.state.selection.from
 
     fireEvent.click(await inBlock(container, ids[0] as string, '.due-date-chip'))
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     await waitFor(() => {
       expect(field).toHaveFocus()
     })
@@ -2433,7 +2433,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
       editor.view.focus()
     })
     fireEvent.click(await inBlock(container, ids[0] as string, '.due-date-chip'))
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
 
     dispatch('create_block', {
       blockType: 'content',
@@ -5050,7 +5050,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
 
     typeIn(editor, 0, 8, ' /due')
     await pick(/DUE — Set due date on block/)
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: '2026-12-24' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -5105,7 +5105,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
 
     typeIn(editor, 0, 12, ' /until')
     await pick(/REPEAT UNTIL — Stop repeating after a date/)
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: '2026-12-24' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
