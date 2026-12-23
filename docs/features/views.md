@@ -61,7 +61,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
 - **Filter chips** narrow the list.
   A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
-  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many are on; *Exclude journal pages* is a switch there, and the filters you added also stand on one line under the box.
+  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.

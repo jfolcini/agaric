@@ -1,4 +1,4 @@
-# Session 5086 — The row of recent pages hides while you read
+# Session 5089 — The row of recent pages hides while you read
 
 Second of the three PRs of #7610, with PR 3 (#7610's tab and sidebar states) built before it and PR 1 (the title) after it: PR 1 changes `PageHeader.tsx`, which #7617 has until it is in.
 
@@ -14,6 +14,8 @@ The row slides under the top bar on the way down and comes back on the way up, a
 - **The bars of the text stand below the row while it shows.** At the top of a page both are there, and a few pixels of scrolling took the formatting bar under the row.
 - **A dragged block scrolls the page from the text's visible edge**, not from the scroller's own, which lies behind the row.
 - **A tab shown because the one before it was deleted, or because it was reopened, counts as opening its page** too.
+
+With it, after #7609 (decided by the maintainer): the number on a phone's *Filters* button counts only the filters the user set, so *Exclude journal pages* never counts on Pages and Graph.
 
 ## Verification
 

@@ -473,7 +473,7 @@ export function GraphFilterBar({
       {t('graph.filter.backlinksUnavailableTruncated')}
     </span>
   )
-  // On a phone the journal filter is a switch, so the chips are the filters the user added.
+  // On a phone the journal filter is a switch, so the chips and the count are the filters the user added.
   const shown = onPhone ? filters.filter((f) => f.type !== 'excludeJournal') : filters
   const chips = shown.map((filter) => {
     const label = filterLabel(filter, t)
@@ -522,7 +522,7 @@ export function GraphFilterBar({
       </div>
       {onPhone ? (
         <>
-          <FiltersSheet count={filters.length}>
+          <FiltersSheet count={shown.length}>
             <ToggleRow
               id="graph-exclude-journal"
               label={t('graph.filter.excludeJournal')}
