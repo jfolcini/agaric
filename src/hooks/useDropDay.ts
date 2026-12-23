@@ -1,0 +1,70 @@
+/**
+ * The days a dragged task can be dropped on: whatever carries `data-drop-date`,
+ * an ISO date or `NO_DATE`. They are looked up under the pointer rather than
+ * registered with dnd-kit, because the notes, the lists and the header are in
+ * different `DndContext`s, or in none.
+ */
+
+import { useCallback, useEffect, useRef } from 'react'
+
+/** The `data-drop-date` of a place where a task has no date. */
+export const NO_DATE = 'none'
+
+/** How a day looks while a drop on it would be taken. */
+export const DROP_DAY_CLASS =
+  'data-drop-over:ring-2 data-drop-over:ring-ring data-drop-over:bg-ring/5'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export function dropDayAt({ x, y }: Point): HTMLElement | null {
+  return dropDayOf(document.elementFromPoint(x, y))
+}
+
+/** The day `target` stands on, if it is on one. */
+export function dropDayOf(target: EventTarget | null): HTMLElement | null {
+  return (target as Element | null)?.closest<HTMLElement>('[data-drop-date]') ?? null
+}
+
+/**
+ * While `lifted`, outlines the day under the pointer, except `from`, the one the
+ * task stood on. The returned function reads that day's `data-drop-date` for
+ * the drop: a refetch can have moved what was under the pointer since.
+ */
+export function useDropDay(lifted: boolean, from: string | null): () => string | null {
+  const pointer = useRef<Point | null>(null)
+  const outlined = useRef<HTMLElement | null>(null)
+
+  const look = useCallback((): string | null => {
+    const day = pointer.current && dropDayAt(pointer.current)
+    const over = day?.dataset['dropDate'] === from ? null : day
+    if (over !== outlined.current) {
+      outlined.current?.removeAttribute('data-drop-over')
+      over?.setAttribute('data-drop-over', '')
+      outlined.current = over
+    }
+    return over?.dataset['dropDate'] ?? null
+  }, [from])
+
+  useEffect(() => {
+    if (!lifted) return
+    const onPointer = (e: PointerEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY }
+      look()
+    }
+    document.addEventListener('pointermove', onPointer, true)
+    // The page scrolls under a pointer held still at its edge.
+    document.addEventListener('scroll', look, true)
+    return () => {
+      document.removeEventListener('pointermove', onPointer, true)
+      document.removeEventListener('scroll', look, true)
+      pointer.current = null
+      outlined.current?.removeAttribute('data-drop-over')
+      outlined.current = null
+    }
+  }, [lifted, look])
+
+  return look
+}
