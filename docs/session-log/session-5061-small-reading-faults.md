@@ -13,6 +13,7 @@ Second of two PRs for #7595.
 - The scrollbar's room beside Agenda's card hangs in the page's margin.
 - A formula in a line still makes it about 1 px taller: the issue names code and tags only.
 - Also here: a link to a heading far down a long page (`[x](#heading)`) landed screens away with motion on, as the glide passed rows that grew while it ran. It jumps, as the outline does.
+- Also here, from the review of the first PR: the × of the selection bar is an `IconButton` with a tooltip, like the icons beside it.
 
 ## Reds
 

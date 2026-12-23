@@ -129,14 +129,15 @@ export function BlockBatchActionMenu({
           {t('blockContext.delete')}
         </Button>
 
-        <Button
+        <IconButton
           variant="ghost"
           size="icon-xs"
+          tooltip={t('history.clearSelectionButton')}
+          ariaLabel={t('history.clearSelectionButton')}
           onClick={() => onClearSelection()}
-          aria-label={t('history.clearSelectionButton')}
         >
           <X />
-        </Button>
+        </IconButton>
       </div>
       <ConfirmDialog
         open={batchDeleteConfirm}
