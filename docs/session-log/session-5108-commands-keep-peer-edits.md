@@ -1,4 +1,4 @@
-# Session 5097 — Commands keep another device's edit
+# Session 5108 — Commands keep another device's edit
 
 Three review notes from #7631, #7562 and #7566 that were still true on `main`. A slash command, *Turn into*, a blur that splits a block and one that folds a task marker, a property line or a tag out of it wrote the block whole, over an edit another device had made meanwhile. Undoing a delete in page mode could delete a block another device had created. An undo pressed between the two writes of *Turn into* took back the text only.
 
