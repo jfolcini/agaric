@@ -1,5 +1,5 @@
 /**
- * SearchSheetTrigger — the mobile header search button.
+ * SearchSheetTrigger — a touch tablet's search button in the header.
  *
  * Verifies the pinned-scope override: a pinned default scope
  * wins over the context-aware `defaultModeForView` default.
@@ -7,7 +7,7 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { SearchSheetTrigger } from '@/components/mobile/SearchSheetTrigger'
@@ -31,6 +31,16 @@ describe('SearchSheetTrigger', () => {
     useNavigationStore.setState({ currentView: 'journal', selectedBlockId: null })
     const { container } = render(<SearchSheetTrigger />)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('is absent on a phone, whose bottom bar has Search', () => {
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      render(<SearchSheetTrigger />)
+      expect(screen.queryByTestId('search-sheet-trigger')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('opens with the context-aware default when no scope is pinned', async () => {

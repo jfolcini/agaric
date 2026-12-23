@@ -291,7 +291,8 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Aba anterior',
   'tabs.reorderInstructions':
     'Para mover uma aba, pressione a barra de espaço para pegá-la, use as teclas de seta para a esquerda e para a direita para movê-la e pressione a barra de espaço novamente para soltá-la. Pressione Esc para cancelar.',
-  'quickCapture.fabLabel': 'Captura rápida',
+  'quickCapture.openButton': 'Captura rápida',
+  'phoneNav.label': 'Navegação principal',
   'launcherShortcut.newNote': 'Nova nota',
   'gestures.coachmark.title': 'Dois gestos que vale a pena conhecer',
   'gestures.coachmark.dismiss': 'Entendi',

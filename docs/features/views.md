@@ -5,6 +5,10 @@ Agaric has a fixed set of views, plus a **Page Editor** view that's reached by n
 The sidebar lists the daily ones — Journal, Agenda (the journal's agenda mode), Pages, Search, Tags — then the user's bookmarks, and at its foot Graph and Trash (with the trash count) above the Sync and Settings rows of its footer.
 On desktop, drag the sidebar's edge to resize it, down to the width the views' names need, or collapse it to an icon rail with its collapse button or `Ctrl+B` (outside the editor, where `Ctrl+B` is bold); the next start keeps both.
 On a phone, upright or in landscape, the sidebar is a drawer that shows the same.
+A touch phone has a bar at the bottom for the daily ones: *Journal*, *Agenda*, the red *Quick capture* button, *Pages* (lit on an open page too) and *Search*, which opens the search sheet on *All pages*; its drawer keeps the rest.
+Tapping the lit one scrolls the view to its top, and on *Journal* also goes to today; on an open page a second tap on *Pages* opens the list.
+The bar hides while you type, gives its place to the actions of a selection, and on a phone on its side slides away as you scroll down.
+On a touch tablet *Quick capture* is a row beside *New page* in the sidebar.
 Templates and Advanced Query are not in the sidebar: they open from buttons in the Pages header (in its ⋮ menu in a narrow window), and Templates also from the template picker's *Manage templates…*.
 History opens from the *Edit history* button in the Trash, or for one page from its menu.
 Every view is space-scoped — switching the active space refreshes what each shows.
@@ -19,7 +23,7 @@ On a phone the header bar names the view.
 
 ## Search
 
-Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in the open page, and `Ctrl+K` the palette.
+Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in the open page, and `Ctrl+K` the palette.
 [../SEARCH.md](../SEARCH.md) is the full reference.
 
 - Full-text search over every block in the active space as you type (Enter searches at once), matching the text as the editor shows it; one- and two-letter terms work too ([Short terms](../SEARCH.md#short-terms)).
@@ -28,7 +32,7 @@ Reachable from the sidebar or `Ctrl+Shift+F`; `Ctrl+F` is the separate find in t
 - With the box empty, your recent pages show, and `↑` / `↓` recall this space's recent searches.
 - A result opens its page at the block; *Load more* fetches the next results.
 - Replace in the open page with `Ctrl+H` in its find bar ([Replace](../SEARCH.md#replace)), or across pages from this view, with a preview and one Undo ([Replace across pages](../SEARCH.md#replace-across-pages)).
-- On a phone, or a tablet with no keyboard, the header's search button opens one sheet with *This page* and *All pages* segments ([Mobile](../SEARCH.md#mobile)).
+- On a touch device one sheet has *This page* and *All pages* segments: a phone opens it from the bottom bar, a tablet with no keyboard from the header ([Mobile](../SEARCH.md#mobile)).
   On Android, *Search* behind [Agaric's icon](agent-access.md#what-you-can-do) opens it on *All pages*.
 
 ## Pages
@@ -191,7 +195,6 @@ On desktop the tabs sit in a vertical rail, bucketed into four groups, which sta
 A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
 *Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
-No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
 
 - **Workspace**

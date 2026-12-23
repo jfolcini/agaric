@@ -6,6 +6,7 @@ import type { SettingsTab } from '@/types/settings-tab'
 
 import {
   activeMenu,
+  activePopover,
   emitMockEvent,
   focusBlockById,
   navigateToView,
@@ -70,7 +71,7 @@ export async function journalMode(page: Page, layout: Layout, mode: JournalMode)
   await navigateToView(page, 'Journal')
   if (layout === 'phone') {
     await page.getByRole('button', { name: /^Journal view mode/ }).click()
-    await page.getByRole('button', { name: mode, exact: true }).click()
+    await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
     return
   }
   await page
@@ -196,7 +197,7 @@ export async function typeNewPageTitle(page: Page, layout: Layout, title: string
 
 export async function openCapture(page: Page, layout: Layout, text: string): Promise<void> {
   if (layout === 'phone') {
-    await page.getByTestId('quick-capture-fab').click()
+    await page.getByTestId('phone-nav-capture').click()
     await expect(page.getByTestId('quick-capture-dialog').getByRole('textbox')).toBeFocused()
     await enterText(page, layout, text)
     return

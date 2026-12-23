@@ -12,6 +12,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   expect,
   expect44,
   ipc,
@@ -67,7 +68,7 @@ async function openJournalMode(page: Page, mode: string): Promise<void> {
     .first()
     .getByRole('button', { name: /^Journal view mode/ })
     .click()
-  await page.getByRole('button', { name: mode, exact: true }).click()
+  await activePopover(page).getByRole('button', { name: mode, exact: true }).click()
 }
 
 test.describe('phone view headers (#5927) @mobile @pages @journal', () => {

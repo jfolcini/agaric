@@ -728,7 +728,7 @@ test.describe('Graph view @graph @pages', () => {
 })
 
 // On a phone the filters are a plain bar above the canvas, not a box
-// inside it, and the floating capture button covers none of the graph's controls.
+// inside it, and the canvas ends above the bottom bar.
 test.describe('Graph view on a phone @graph @mobile', () => {
   const phone = devices['Pixel 7']
   test.use({
@@ -738,15 +738,14 @@ test.describe('Graph view on a phone @graph @mobile', () => {
     userAgent: phone.userAgent,
   })
 
-  test('the filter bar sits above the canvas, unboxed, and clear of the capture button', async ({
+  test('the filter bar sits above the canvas, unboxed, and the canvas ends above the bottom bar', async ({
     page,
   }) => {
     test.slow()
     await waitForBoot(page)
     await navigateToView(page, 'Graph')
     await expect(page.locator('[data-testid="graph-view"] svg g.node').first()).toBeVisible()
-    const fab = page.getByTestId('quick-capture-fab')
-    await expect(fab).toBeVisible()
+    await expect(page.getByTestId('phone-nav-bar')).toBeVisible()
 
     const box = async (testId: string) => {
       const b = await page.getByTestId(testId).boundingBox()
@@ -760,14 +759,6 @@ test.describe('Graph view on a phone @graph @mobile', () => {
       await expect(page.getByTestId(testId)).toHaveCSS('border-top-width', '0px')
     }
 
-    // The filters sit above the canvas, so only the zoom cluster could meet the button.
-    const button = await box('quick-capture-fab')
-    const zoom = await box('graph-zoom-controls')
-    const intersects =
-      zoom.x < button.x + button.width &&
-      button.x < zoom.x + zoom.width &&
-      zoom.y < button.y + button.height &&
-      button.y < zoom.y + zoom.height
-    expect(intersects).toBe(false)
+    expect(canvas.y + canvas.height).toBeLessThanOrEqual((await box('phone-nav-bar')).y)
   })
 })

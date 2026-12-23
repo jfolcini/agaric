@@ -2,8 +2,8 @@ import { devices, type Locator } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   expect,
-  focusBlock,
   ipc,
   navigateToView,
   openPageMobile,
@@ -15,8 +15,7 @@ import {
 /**
  * One view each on a 360 px phone: Pages rows give the title the row,
  * History's touch pill stays a small right-aligned pill, an Agenda title keeps
- * its line, the capture button steps aside while editing or scrolling down, and
- * Graph is one surface. Geometry, so it measures real layout boxes.
+ * its line, and Graph is one surface. Geometry, so it measures real layout boxes.
  */
 
 const iPhone13 = devices['iPhone 13']
@@ -103,7 +102,7 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
     await waitForBoot(page)
     const header = page.locator('header').first()
     await header.getByRole('button', { name: /^Journal view mode/ }).click()
-    await page.getByRole('button', { name: 'Agenda', exact: true }).click()
+    await activePopover(page).getByRole('button', { name: 'Agenda', exact: true }).click()
     const text = page
       .getByTestId('agenda-results-item')
       .filter({ hasText: 'Review pull requests' })
@@ -117,59 +116,6 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
       ).size
     })
     expect(lines, 'title lines').toBe(1)
-  })
-
-  test('the capture button is 56 px, hides while editing and scrolling down, and returns on a scroll up or a new screen', async ({
-    page,
-  }) => {
-    await waitForBoot(page)
-    const fab = page.getByTestId('quick-capture-fab')
-    await expect(fab).toBeVisible()
-    const b = await box(fab)
-    expect([b.width, b.height], 'FAB size, px').toEqual([56, 56])
-
-    for (let i = 0; i < 30; i++) {
-      await ipc(page, 'create_page_in_space', {
-        parentId: null,
-        content: `Scroll page ${i}`,
-        spaceId: SEED_IDS.SPACE_PERSONAL,
-      })
-    }
-    await navigateToView(page, 'Pages')
-    await expect(page.locator('[data-page-item]').first()).toBeVisible()
-    await page.mouse.move(180, 500)
-    await page.mouse.wheel(0, 300)
-    await expect(fab).toBeHidden()
-    await page.mouse.wheel(0, -100)
-    await expect(fab).toBeVisible()
-    await page.mouse.wheel(0, 300)
-    await expect(fab).toBeHidden()
-
-    // A new screen brings it back; editing a block hides it again.
-    await openPageMobile(page, 'Getting Started')
-    await expect(page.getByTestId('block-static').first()).toBeVisible()
-    await expect(fab).toBeVisible()
-    await page.mouse.wheel(0, 600)
-    await page.mouse.wheel(0, -60)
-    await expect(fab).toBeVisible()
-    await page.mouse.wheel(0, 60)
-    await expect(fab).toBeHidden()
-
-    // Back to a scrolled screen restores its position, which is not a scroll down.
-    await navigateToView(page, 'Pages')
-    await expect(fab).toBeVisible()
-    // A phone goes back with the system gesture, which the header's Back button
-    // (hidden on a touch phone) stands in for here: same `goBack`.
-    await page.locator('button[aria-label="Back"]').dispatchEvent('click')
-    await expect
-      .poll(() => page.evaluate(() => document.getElementById('main-content')?.scrollTop))
-      .toBeGreaterThan(0)
-    // An absence check: the scroll event of a restore arrives a frame after it sets the
-    // position, and nothing marks "no hide came", so this is many frames, not a sync point.
-    await page.waitForTimeout(1000)
-    await expect(fab).toBeVisible()
-    await focusBlock(page, 0)
-    await expect(fab).toBeHidden()
   })
 
   test('Graph is one bordered surface', async ({ page }) => {

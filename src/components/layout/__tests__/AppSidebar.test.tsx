@@ -38,9 +38,14 @@ function defaultProps(overrides: Partial<AppSidebarProps> = {}): AppSidebarProps
     syncing: false,
     isOnline: true,
     onNewPage: vi.fn(),
+    setQuickCaptureOpen: vi.fn(),
     onSyncClick: vi.fn(),
     ...overrides,
   }
+}
+
+function setTouchPoints(value: number): void {
+  Object.defineProperty(navigator, 'maxTouchPoints', { value, configurable: true })
 }
 
 /**
@@ -204,6 +209,40 @@ describe('AppSidebar', () => {
     ).toBeInTheDocument()
     expect(within(footer).getByRole('button', { name: t('sidebar.sync') })).toBeInTheDocument()
     expect(within(footer).getByRole('button', { name: t('sidebar.settings') })).toBeInTheDocument()
+  })
+
+  it('on a tablet has Quick capture under New page, which opens the dialog', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    )
+    setTouchPoints(5)
+    try {
+      const { props } = renderSidebar()
+      const header = document.querySelector('[data-sidebar="header"]') as HTMLElement
+      const rows = [...header.querySelectorAll('[data-sidebar="menu-button"]')]
+      expect(rows.map((row) => row.textContent)).toEqual([
+        t('sidebar.newPage'),
+        t('quickCapture.openButton'),
+      ])
+      await user.click(rows[1] as HTMLElement)
+      expect(vi.mocked(props.setQuickCaptureOpen).mock.calls).toEqual([[true]])
+    } finally {
+      vi.restoreAllMocks()
+      setTouchPoints(0)
+    }
+  })
+
+  it('without touch has no Quick capture row: the keyboard has a key for it', () => {
+    renderSidebar()
+    expect(screen.getByRole('button', { name: t('sidebar.newPage') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('quickCapture.openButton') })).toBeNull()
   })
 
   it('collapses to the rail and expands back from the header toggle (#5269)', async () => {
@@ -618,6 +657,30 @@ describe('AppSidebar — mobile Sheet dismissal', () => {
     })
     return { user, props }
   }
+
+  // `mockMobileViewport` answers every media query, so touch hangs on the touch points alone.
+  it.each([
+    [true, ['sidebar.tags']],
+    [
+      false,
+      ['sidebar.journal', 'journal.agendaTab', 'sidebar.pages', 'sidebar.search', 'sidebar.tags'],
+    ],
+  ])('leaves out what the bottom bar has (touch: %s)', async (touch, expected) => {
+    mockMobileViewport()
+    setTouchPoints(touch ? 5 : 0)
+    try {
+      await openMobileSheet()
+      const group = document.querySelector('[data-sidebar="content"] [data-sidebar="group"]')
+      expect(
+        within(group as HTMLElement)
+          .getAllByRole('button')
+          .map((row) => row.textContent),
+      ).toEqual(expected.map((key) => t(key)))
+      expect(screen.queryByRole('button', { name: t('quickCapture.openButton') })).toBeNull()
+    } finally {
+      setTouchPoints(0)
+    }
+  })
 
   it('closes the Sheet when a nav destination is chosen', async () => {
     mockMobileViewport()

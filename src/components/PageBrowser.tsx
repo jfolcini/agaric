@@ -45,7 +45,6 @@ import { pageBrowserRowKey, usePageBrowserGrouping } from '@/hooks/usePageBrowse
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
@@ -149,27 +148,6 @@ function PageBrowserSettledEmptyState({
         </Button>
       }
     />
-  )
-}
-
-/**
- * The batch toolbar's place: above the list, or on a phone at the foot, above the capture
- * button. Above the list there it pushed the held row away from under the finger.
- */
-function BatchToolbarSlot({
-  foot,
-  children,
-}: {
-  foot: boolean
-  children: React.ReactNode
-}): React.ReactNode {
-  const phoneLayout = usePhoneLayout()
-  if (foot !== phoneLayout || !children) return null
-  if (!foot) return children
-  return (
-    <div className="sticky bottom-0 z-10 rounded-lg bg-background shadow-(--shadow-floating)">
-      {children}
-    </div>
   )
 }
 
@@ -662,7 +640,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
       <PageBrowserCreateRow query={filterText} pages={pages} aliasMatchId={aliasMatchId} />
 
-      <BatchToolbarSlot foot={false}>{batchToolbar}</BatchToolbarSlot>
+      {batchToolbar}
 
       {(!spaceIsReady || (loading && pages.length === 0)) && (
         <LoadingSkeleton
@@ -796,8 +774,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
           </>
         )}
       </ScrollArea>
-
-      <BatchToolbarSlot foot>{batchToolbar}</BatchToolbarSlot>
 
       <output className="sr-only" aria-live="polite">
         {loadMoreAnnouncement}

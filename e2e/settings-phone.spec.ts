@@ -1,11 +1,9 @@
 /**
- * E2E — Settings navigation and the quick-capture button on a phone.
+ * E2E — Settings navigation on a phone.
  *
  * A phone opens Settings on the list of its sections and drills into one, with
  * Back to the list in the top bar; a section asked for (stored or linked)
- * opens straight away. The quick-capture button stays off Settings, whose
- * right-aligned switches it would cover; elsewhere the scroll viewport keeps
- * bottom padding for it, except on Graph, whose canvas fills the viewport.
+ * opens straight away.
  */
 
 import { devices, type Page } from '@playwright/test'
@@ -159,36 +157,6 @@ test.describe('Settings on a phone @mobile @settings', () => {
     }
   })
 
-  test('no Editor control sits under the quick-capture button at rest', async ({ page }) => {
-    await waitForBoot(page)
-    const fab = page.getByTestId('quick-capture-fab')
-    await expect(fab).toBeVisible()
-    await navigateMobile(page, 'Settings')
-    await openSettingsTab(page, 'Editor')
-    const panel = page.getByTestId('settings-panel-editor')
-    await expect(panel.getByRole('switch').first()).toBeVisible()
-
-    // Every phone height: the button floats over whichever row the screen's foot reaches.
-    for (const height of [664, 700, 740, 780, 820, 844, 880, 915]) {
-      await page.setViewportSize({ width: 412, height })
-      const fabBox = (await fab.isVisible()) ? await fab.boundingBox() : null
-      if (fabBox === null) continue
-      for (const control of await panel.locator('button, [role="switch"], input').all()) {
-        const box = await control.boundingBox()
-        if (box === null) continue
-        const overlaps =
-          box.x < fabBox.x + fabBox.width &&
-          fabBox.x < box.x + box.width &&
-          box.y < fabBox.y + fabBox.height &&
-          fabBox.y < box.y + box.height
-        expect(
-          overlaps,
-          `at ${height}px ${await control.getAttribute('id')} is under the FAB`,
-        ).toBe(false)
-      }
-    }
-  })
-
   // A phone has no updater, so About sends it to the releases page instead.
   test('About opens the releases page', async ({ page }) => {
     await waitForBoot(page)
@@ -209,25 +177,6 @@ test("Settings in a narrow window with a mouse: a section's Back arrow lines up 
 }) => {
   await page.setViewportSize({ width: 412, height: 915 })
   await expectBackArrowOnTextEdge(page)
-})
-
-test.describe('Graph on a phone @mobile @settings @graph', () => {
-  test.use({ ...phone, viewport: iPhone13.viewport })
-
-  test('the canvas still runs under the quick-capture button', async ({ page }) => {
-    await waitForBoot(page)
-    await navigateToView(page, 'Graph')
-    const graph = page.getByTestId('graph-view')
-    await expect(graph).toBeVisible()
-
-    const canvas = await graph.boundingBox()
-    const fab = await page.getByTestId('quick-capture-fab').boundingBox()
-    if (canvas === null || fab === null) throw new Error('the graph or the FAB has no box')
-    expect(
-      canvas.y + canvas.height,
-      `the graph ends at ${canvas.y + canvas.height}px, the FAB at ${fab.y + fab.height}px`,
-    ).toBeGreaterThanOrEqual(fab.y + fab.height)
-  })
 })
 
 test.describe('Settings on a touch tablet @mobile @settings', () => {

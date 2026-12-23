@@ -16,6 +16,7 @@ import {
   Network,
   Printer,
   Redo2,
+  Search,
   Settings2,
   Shapes,
   Smile,
@@ -62,6 +63,8 @@ export interface PageHeaderMenuProps {
   /** Opens the History view scoped to this page; the row is hidden without it. */
   onOpenHistory?: (() => void) | undefined
   onOpenOutline: () => void
+  /** Opens the search sheet on this page; the row is hidden without it. */
+  onFindInPage?: (() => void) | undefined
   onShowInGraph: () => void
   onInsertEmoji: () => void
   onKebabOpenChange: (open: boolean) => void
@@ -115,6 +118,7 @@ export interface PageHeaderMenuProps {
 
 interface MenuFlags {
   offersNewTab: boolean
+  hasFindInPage: boolean
   canRedo: boolean
   hasHistory: boolean
   hasSaveMarkdownFile: boolean
@@ -150,6 +154,7 @@ function menuIds(f: MenuFlags): string[] {
     'addTag',
     'properties',
     'insertEmoji',
+    ...(f.hasFindInPage ? ['findInPage'] : []),
     'openOutline',
     ...(f.hasHistory ? ['pageHistory'] : []),
     'showInGraph',
@@ -310,6 +315,7 @@ export function PageHeaderMenu({
   onRedo,
   onOpenHistory,
   onOpenOutline,
+  onFindInPage,
   onShowInGraph,
   onInsertEmoji,
   onKebabOpenChange,
@@ -374,6 +380,7 @@ export function PageHeaderMenu({
 
   const orderedIds = menuIds({
     offersNewTab,
+    hasFindInPage: onFindInPage != null,
     canRedo,
     hasHistory: onOpenHistory != null,
     hasSaveMarkdownFile: onSaveMarkdownFile != null,
@@ -559,6 +566,17 @@ export function PageHeaderMenu({
       {separator}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
       <div role="group" aria-label={t('pageHeader.sectionView')}>
+        {onFindInPage != null && (
+          <button
+            type="button"
+            className={row}
+            onClick={onFindInPage}
+            {...menuItemProps('findInPage')}
+          >
+            <Search />
+            {t('findInPage.toolbarLabel')}
+          </button>
+        )}
         <button
           type="button"
           className={row}
