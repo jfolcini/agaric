@@ -16,11 +16,12 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import type React from 'react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { isNotFound, unwrap } from '@/lib/app-error'
@@ -35,9 +36,6 @@ import { LIST_QUARANTINED_SYNC_SLOTS_MAX, safeLimit } from '@/lib/safe-limit'
 import { useSpaceStore } from '@/stores/space'
 
 const QUERY_KEY = ['quarantinedSyncSlots']
-
-const NOTICE_CLASS =
-  'flex flex-col gap-2 rounded-md border border-alert-warning-border bg-alert-warning p-4 text-sm text-alert-warning-foreground'
 
 async function fetchQuarantinedSlots() {
   try {
@@ -89,49 +87,51 @@ export function QuarantinedSyncCard(): React.ReactElement | null {
 
   if (isError) {
     return (
-      <div className={NOTICE_CLASS} role="alert" data-testid="quarantined-sync-card">
-        <p>{t('sync.quarantineLoadFailed')}</p>
-      </div>
+      <Alert tone="error" data-testid="quarantined-sync-card">
+        {t('sync.quarantineLoadFailed')}
+      </Alert>
     )
   }
   if (!data?.total) return null
 
   return (
-    <section className={NOTICE_CLASS} aria-labelledby={titleId} data-testid="quarantined-sync-card">
-      <p id={titleId} className="flex items-start gap-2 font-semibold">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        {t('sync.quarantineTitle', { count: data.total })}
-      </p>
-      <p className="ml-6">{t('sync.quarantineBody')}</p>
-      <ul className="ml-6 flex flex-col gap-2" aria-label={t('sync.quarantineListLabel')}>
-        {data.slots.map((slot) => {
-          const space = spaceNames.get(slot.space_id) ?? slot.space_id
-          return (
-            <li key={slot.id} className="min-w-0" data-testid="quarantined-sync-row">
-              <p className="font-medium break-words">{space}</p>
-              <p className="text-xs">
-                {t('sync.quarantineRowMeta', {
-                  when: formatRelativeTime(slot.first_seen_at_ms, t, now),
-                  size: formatBytes(slot.byte_len),
-                })}
-              </p>
-              <p className="text-xs text-muted-foreground break-all">{slot.last_reason}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-1"
-                onClick={() => void retry(slot.id)}
-                loading={retryingId === slot.id}
-                disabled={retryingId !== null}
-                aria-label={t('sync.quarantineRetryLabel', { space })}
-              >
-                <RotateCcw />
-                {t('sync.quarantineRetry')}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
+    <section aria-labelledby={titleId} data-testid="quarantined-sync-card">
+      <Alert
+        tone="warning"
+        live={false}
+        title={<p id={titleId}>{t('sync.quarantineTitle', { count: data.total })}</p>}
+      >
+        <p>{t('sync.quarantineBody')}</p>
+        <ul className="flex flex-col gap-2" aria-label={t('sync.quarantineListLabel')}>
+          {data.slots.map((slot) => {
+            const space = spaceNames.get(slot.space_id) ?? slot.space_id
+            return (
+              <li key={slot.id} className="min-w-0" data-testid="quarantined-sync-row">
+                <p className="font-medium">{space}</p>
+                <p className="text-xs">
+                  {t('sync.quarantineRowMeta', {
+                    when: formatRelativeTime(slot.first_seen_at_ms, t, now),
+                    size: formatBytes(slot.byte_len),
+                  })}
+                </p>
+                <p className="text-xs">{slot.last_reason}</p>
+                <Button
+                  variant="alert"
+                  size="sm"
+                  className="mt-1"
+                  onClick={() => void retry(slot.id)}
+                  loading={retryingId === slot.id}
+                  disabled={retryingId !== null}
+                  aria-label={t('sync.quarantineRetryLabel', { space })}
+                >
+                  <RotateCcw />
+                  {t('sync.quarantineRetry')}
+                </Button>
+              </li>
+            )
+          })}
+        </ul>
+      </Alert>
     </section>
   )
 }

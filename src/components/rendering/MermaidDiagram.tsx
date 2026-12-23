@@ -16,6 +16,7 @@ import {
   mermaidThemeVariables,
   readDiagramColors,
 } from '@/components/rendering/mermaid-theme'
+import { Alert } from '@/components/ui/alert'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useTheme } from '@/hooks/useTheme'
@@ -175,20 +176,21 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
 
   if (error) {
     return (
-      <div
-        className="rounded-md border border-alert-error-border bg-alert-error p-3"
-        role="alert"
+      <Alert
+        tone="error"
         data-testid="mermaid-error"
+        title={
+          <>
+            {t('mermaid.error')}: {error}
+          </>
+        }
       >
-        <p className="text-sm font-semibold text-alert-error-foreground mb-2">
-          {t('mermaid.error')}: {error}
-        </p>
-        <ScrollArea orientation="horizontal" className="rounded-sm bg-muted">
+        <ScrollArea orientation="horizontal" className="rounded-sm bg-muted text-foreground">
           <pre className="text-xs font-mono p-2">
             <code>{code}</code>
           </pre>
         </ScrollArea>
-      </div>
+      </Alert>
     )
   }
 

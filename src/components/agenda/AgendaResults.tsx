@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { listCardVariants, listHeaderVariants } from '@/components/ui/list-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -318,30 +319,25 @@ export function AgendaResults({
   // The initial agenda query failed. Render a distinct, retryable error
   // card instead of the benign empty state so a backend failure is not
   // mistaken for an empty agenda. Mirrors the SearchPanel error card
-  // (role="alert" + destructive-tinted card) and adds a Retry action.
+  // and adds a Retry action.
   // Takes precedence over loading/empty so the failure isn't masked by a
   // stale skeleton.
   if (error && !loading) {
     return (
-      <div
-        role="alert"
+      <Alert
+        tone="error"
         data-testid="agenda-error-state"
-        className="rounded-lg border border-alert-error-border bg-alert-error p-3 text-sm text-alert-error-foreground"
+        title={t('agenda.loadFailed')}
+        action={
+          onRetry && (
+            <Button variant="alert" size="sm" onClick={onRetry} data-testid="agenda-error-retry">
+              {t('action.retry')}
+            </Button>
+          )
+        }
       >
-        <p className="font-medium">{t('agenda.loadFailed')}</p>
-        <p className="opacity-90">{t('agenda.loadFailedBody')}</p>
-        {onRetry && (
-          <Button
-            variant="alert"
-            size="sm"
-            onClick={onRetry}
-            className="mt-3"
-            data-testid="agenda-error-retry"
-          >
-            {t('action.retry')}
-          </Button>
-        )}
-      </div>
+        {t('agenda.loadFailedBody')}
+      </Alert>
     )
   }
 
@@ -551,12 +547,13 @@ export function AgendaResults({
             capped notice: same `role="status"` polite live region, announced
             on appearance, never blocking. */}
             {hasMore && (
-              <output
+              <Alert
+                tone="warning"
+                className="agenda-partial-order-notice"
                 data-testid="agenda-partial-order-notice"
-                className="agenda-partial-order-notice block rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-xs text-alert-warning-foreground"
               >
                 {t('agenda.partialOrderNotice')}
-              </output>
+              </Alert>
             )}
 
             {phoneLayout ? (

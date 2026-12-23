@@ -1,6 +1,7 @@
 import { AlertCircle, Bug, RefreshCw } from 'lucide-react'
 import React from 'react'
 
+import { alertVariants } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { dispatchBugReport } from '@/lib/bug-report-events'
 import { i18n } from '@/lib/i18n'
@@ -86,32 +87,31 @@ export class FeatureErrorBoundary extends React.Component<
       return (
         <div
           className={cn(
-            'flex flex-col items-center justify-center gap-3 rounded-lg border bg-destructive/5 p-6',
+            alertVariants({ tone: 'error' }),
+            'flex flex-col items-center justify-center gap-3 p-6',
             this.props.className,
           )}
           role="alert"
         >
-          <AlertCircle className="h-6 w-6 text-destructive" />
+          <AlertCircle className="size-6" />
           <p className="text-sm font-medium">
             {i18n.t('error.sectionCrashed', {
               section: this.props.nameKey ? i18n.t(this.props.nameKey) : this.props.name,
             })}
           </p>
-          <p className="max-w-xs text-center text-xs text-muted-foreground">
+          <p className="max-w-xs text-center text-xs">
             {this.state.error?.message ?? i18n.t('error.unexpected')}
           </p>
           {/* reassure the user that retrying is non-destructive so the
               raw error.message above doesn't read as data loss. */}
-          <p className="max-w-xs text-center text-sm text-muted-foreground">
-            {i18n.t('errorBoundary.dataSafe')}
-          </p>
+          <p className="max-w-xs text-center text-sm">{i18n.t('errorBoundary.dataSafe')}</p>
           <div className="flex flex-wrap gap-2 justify-center">
-            <Button variant="outline" size="sm" onClick={this.handleRetry}>
+            <Button variant="alert" size="sm" onClick={this.handleRetry}>
               <RefreshCw />
               {i18n.t('action.retry')}
             </Button>
             <Button
-              variant="outline"
+              variant="alert"
               size="sm"
               onClick={this.handleReportBug}
               aria-label={i18n.t('bugReport.reportCrashTitle')}

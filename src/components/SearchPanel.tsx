@@ -49,6 +49,7 @@ import { useAliasResolution } from '@/components/SearchPanel/useAliasResolution'
 import { useSearchHistoryControls } from '@/components/SearchPanel/useSearchHistoryControls'
 import { useSearchReplace, useSearchReplaceMode } from '@/components/SearchPanel/useSearchReplace'
 import { useSearchResults } from '@/components/SearchPanel/useSearchResults'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { listCardVariants, listHeaderVariants, listRowVariants } from '@/components/ui/list-item'
 import { Separator } from '@/components/ui/separator'
@@ -197,12 +198,9 @@ function RegexScopeNotice({
   const { t } = useTranslation()
   if (!regexMode || queryLength === 0 || regexError) return null
   return (
-    <output
-      data-testid="search-regex-scope-notice"
-      className="block rounded-lg border border-alert-info-border bg-alert-info p-3 text-sm text-alert-info-foreground"
-    >
+    <Alert tone="info" data-testid="search-regex-scope-notice">
       {t('search.regexScopeNotice')}
-    </output>
+    </Alert>
   )
 }
 
@@ -778,36 +776,28 @@ export function SearchPanel(): React.ReactElement {
           Regex errors already render inline in the header (`regexError`);
           everything else gets a visible error state. */}
       {searched && !searchLoading && error && !regexError && (
-        <div
-          role="alert"
+        <Alert
+          tone="error"
           data-testid="search-error-state"
-          className="rounded-lg border border-alert-error-border bg-alert-error p-3 text-sm text-alert-error-foreground"
+          title={t('search.errorTitle')}
+          // #2059 — mirror the zero-results "Clear filters" recovery: re-fire
+          // the current query from page 1 instead of leaving the user stuck.
+          action={
+            <Button variant="alert" size="sm" onClick={reload} data-testid="search-error-retry">
+              <RefreshCw />
+              {t('search.errorRetryButton')}
+            </Button>
+          }
         >
-          <p className="font-medium">{t('search.errorTitle')}</p>
-          <p className="opacity-90">{t('search.errorBody')}</p>
-          {/* #2059 — mirror the zero-results "Clear filters" recovery: re-fire
-              the current query from page 1 instead of leaving the user stuck. */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3 flex items-center gap-1"
-            onClick={reload}
-            data-testid="search-error-retry"
-          >
-            <RefreshCw className="h-4 w-4" />
-            {t('search.errorRetryButton')}
-          </Button>
-        </div>
+          {t('search.errorBody')}
+        </Alert>
       )}
 
       {/* the 5000-item ceiling was hit silently; tell the user. */}
       {capped && (
-        <output
-          data-testid="search-capped-notice"
-          className="block rounded-lg border border-alert-warning-border bg-alert-warning p-3 text-sm text-alert-warning-foreground"
-        >
+        <Alert tone="warning" data-testid="search-capped-notice">
           {t('search.cappedNotice')}
-        </output>
+        </Alert>
       )}
 
       <RegexScopeNotice

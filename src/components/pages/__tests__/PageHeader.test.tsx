@@ -87,7 +87,8 @@ const DELETE_BLOCK_OK = {
 let pageStore: StoreApi<PageBlockState>
 
 // Mock lucide-react
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertTriangle: () => <svg data-testid="alert-triangle-icon" />,
   ArrowLeft: () => <svg data-testid="arrow-left-icon" />,
   BookTemplate: () => <svg data-testid="book-template-icon" />,
