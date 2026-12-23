@@ -37,6 +37,17 @@ interface Lifted {
   top: number
 }
 
+/** The button is still down after Escape: letting it go over the row would count as a click on it. */
+function skipReleaseClick() {
+  const stop = (e: Event) => e.stopPropagation()
+  document.addEventListener('click', stop, { capture: true, once: true })
+  document.addEventListener(
+    'pointerdown',
+    () => document.removeEventListener('click', stop, true),
+    { capture: true, once: true },
+  )
+}
+
 export function RescheduleDragSourceProvider({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
@@ -77,7 +88,10 @@ export function RescheduleDragSourceProvider({ children }: { children: ReactNode
           setLifted(null)
           if (lifted && to !== null) void moveTasks([lifted.placed], to)
         }}
-        onDragCancel={() => setLifted(null)}
+        onDragCancel={() => {
+          setLifted(null)
+          skipReleaseClick()
+        }}
       >
         {children}
         {/* No drop animation: it would fly back to the row while the task leaves it. */}

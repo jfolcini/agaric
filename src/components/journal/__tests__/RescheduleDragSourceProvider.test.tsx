@@ -138,6 +138,19 @@ describe('a task dragged to a day', () => {
     expect(container.querySelector('[data-drop-over]')).toBeNull()
     await letGo()
     expect(moveTasks).not.toHaveBeenCalled()
+    // The click that letting go over the row makes opens nothing.
+    fireEvent.click(row())
+    expect(onNavigateToPage).not.toHaveBeenCalled()
+  })
+
+  it('opens at a click again after Escape, though letting go was none', async () => {
+    renderDays()
+    await carry(screen.getByText('Saturday'))
+    await act(async () => fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' }))
+    await letGo()
+    fireEvent.pointerDown(row())
+    fireEvent.click(row())
+    expect(onNavigateToPage).toHaveBeenCalledOnce()
   })
 
   it('lands on the day that is under the pointer when it is let go, though the page moved', async () => {
