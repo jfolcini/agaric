@@ -658,6 +658,7 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'veraltete Werte',
   'integrity.problem.engineRows': 'Zeilen, die nur eine der beiden Quellen enthält',
   'integrity.problem.engineValues': 'Werte, die von der Sync-Engine abweichen',
+  'integrity.problem.engineCopies': 'Blöcke, die die Sync-Engine mehrfach enthält',
   'integrity.sampleExpected': 'Erwartet: {{value}}',
   'integrity.sampleActual': 'Gefunden: {{value}}',
   'integrity.sampleIdForm': 'Gefunden: {{found}} (erwartet: {{expected}})',

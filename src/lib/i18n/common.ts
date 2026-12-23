@@ -1194,6 +1194,7 @@ export const common: Record<string, string> = {
   'integrity.problem.values': 'values out of date',
   'integrity.problem.engineRows': 'rows only one side holds',
   'integrity.problem.engineValues': 'values that differ from the sync engine',
+  'integrity.problem.engineCopies': 'blocks the sync engine holds more than once',
 
   // Translators: example values (monospace) under an integrity problem; {{value}} = the expected /
   // found value; {{found}} / {{expected}} = an id as stored / in standard form; {{keys}} = example
