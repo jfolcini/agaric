@@ -152,7 +152,7 @@ test.describe('phone drawer @pages @graph @mobile', () => {
     isMobile: true,
   })
 
-  test('the drawer lists the daily views, Bookmarks, then Graph, Trash, Sync and Settings, and closes on opening one', async ({
+  test('the drawer lists what the bottom bar has not: New page, Tags, Bookmarks, then Graph, Trash, Sync and Settings, and closes on opening one', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -161,7 +161,8 @@ test.describe('phone drawer @pages @graph @mobile', () => {
     const rows = (await rowsTopToBottom(sheet)).map((label) =>
       label.replace(/^Trash\b.*/u, 'Trash'),
     )
-    expect(rows).toEqual(SIDEBAR_ORDER)
+    const inBottomBar = new Set(['Journal', 'Agenda', 'Pages', 'Search'])
+    expect(rows).toEqual(SIDEBAR_ORDER.filter((row) => !inBottomBar.has(row)))
     expect(await gapAboveSync(sheet)).toBeLessThan(24)
     await sheet.getByRole('button', { name: 'Graph', exact: true }).click()
     await expect(sheet).toHaveCount(0)

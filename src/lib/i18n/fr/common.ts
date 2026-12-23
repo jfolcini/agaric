@@ -292,7 +292,8 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Onglet précédent',
   'tabs.reorderInstructions':
     'Pour déplacer un onglet, appuyez sur la barre d’espace pour le saisir, utilisez les flèches gauche et droite pour le déplacer, puis appuyez de nouveau sur la barre d’espace pour le déposer. Appuyez sur Échap pour annuler.',
-  'quickCapture.fabLabel': 'Capture rapide',
+  'quickCapture.openButton': 'Capture rapide',
+  'phoneNav.label': 'Navigation principale',
   'launcherShortcut.newNote': 'Nouvelle note',
   'gestures.coachmark.title': 'Deux gestes à connaître',
   'gestures.coachmark.dismiss': 'Compris',

@@ -70,8 +70,12 @@ function dumpNodes() {
     )
     if (attr('package') !== PKG || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
     nodes.push({
-      label: (attr('text') || attr('content-desc')).trim(),
+      label: (attr('text') || attr('content-desc')).replaceAll('&amp;', '&').trim(),
       checked: attr('checked') === 'true',
+      /** The field a key goes to. */
+      typing: attr('class') === 'android.widget.EditText' && attr('focused') === 'true',
+      top: +b[2],
+      bottom: +b[4],
       x: Math.round((+b[1] + +b[3]) / 2),
       y: Math.round((+b[2] + +b[4]) / 2),
     })
@@ -86,7 +90,7 @@ export function tap(node) {
 function screenText(nodes) {
   const labels = nodes.map((n) => n.label).filter(Boolean)
   return labels.length > 0
-    ? labels.slice(0, 12).join(' | ')
+    ? labels.slice(0, 40).join(' | ')
     : `(no node of ${PKG} in the accessibility dump)`
 }
 

@@ -23,6 +23,7 @@ import { makePageHeading } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { App } from '@/App'
 import { getPaletteCommand } from '@/hooks/palette-commands'
+import { _resetHardwareKeyboardLatchForTests } from '@/hooks/useHasHardwareKeyboard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { announce } from '@/lib/announcer'
@@ -1901,11 +1902,13 @@ describe('App', () => {
       const cls = main?.getAttribute('class') ?? ''
       // The VARIABLE, not `env()` directly: `index.css` declares
       // `--safe-area-*` as the one definition site for these insets, and
-      // every consumer — this scroller, `SpaceTopStripe`, `QuickCaptureFab`
-      // (see its own test) — reads the variable rather than `env()`
+      // every consumer — this scroller, `SpaceTopStripe`, `PhoneNavBar`
+      // — reads the variable rather than `env()`
       // directly, so a future override point never has to hunt call sites.
       expect(cls).toContain('var(--safe-area-bottom)')
-      expect(cls).toContain('pb-[calc(var(--pane-gutter)+var(--safe-area-bottom))]')
+      expect(cls).toContain(
+        'pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))]',
+      )
       expect(cls).not.toContain('env(safe-area-inset-bottom)')
     })
   })
@@ -2834,35 +2837,52 @@ describe('App — header search trigger', () => {
     expect(screen.queryByTestId('search-sheet-trigger')).toBeNull()
   })
 
-  it('shows only the sheet trigger on a touch phone', async () => {
+  it('shows only the sheet trigger on a touch tablet', async () => {
+    mockedUseIsTouch.mockReturnValue(true)
+    _resetHardwareKeyboardLatchForTests()
+    vi.stubGlobal('innerWidth', 900)
+    try {
+      render(<App />)
+
+      expect(await screen.findByTestId('search-sheet-trigger')).toBeInTheDocument()
+      expect(screen.queryByTestId('header-search-button')).toBeNull()
+      expect(screen.queryByTestId('phone-nav-bar')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows neither on a touch phone, whose bottom bar has Search', async () => {
     mockedUseIsMobile.mockReturnValue(true)
     mockedUseIsTouch.mockReturnValue(true)
 
     render(<App />)
 
-    expect(await screen.findByTestId('search-sheet-trigger')).toBeInTheDocument()
+    const bar = await screen.findByTestId('phone-nav-bar')
+    expect(within(bar).getByRole('button', { name: t('sidebar.search') })).toBeInTheDocument()
+    expect(screen.queryByTestId('search-sheet-trigger')).toBeNull()
     expect(screen.queryByTestId('header-search-button')).toBeNull()
   })
 
-  it('keeps the palette button and no quick-capture button in a narrow mouse window', async () => {
+  it('keeps the palette button and no bottom bar in a narrow mouse window', async () => {
     mockedUseIsMobile.mockReturnValue(true)
 
     render(<App />)
 
     expect(await screen.findByTestId('header-search-button')).toBeInTheDocument()
     expect(screen.queryByTestId('search-sheet-trigger')).toBeNull()
-    expect(screen.queryByTestId('quick-capture-fab')).toBeNull()
+    expect(screen.queryByTestId('phone-nav-bar')).toBeNull()
   })
 })
 
 // Cancel drops a capture link's text: Quick Capture opened afterwards by the
-// floating button (or the hotkey, the same setter) starts empty.
+// phone's bottom bar (or the hotkey, the same setter) starts empty.
 describe('App — Quick Capture after a capture link', () => {
-  it('opens empty from the floating button after a link-filled capture was cancelled', async () => {
+  it('opens empty from the bottom bar after a link-filled capture was cancelled', async () => {
     mockedUseIsMobile.mockReturnValue(true)
     mockedUseIsTouch.mockReturnValue(true)
     render(<App />)
-    const fab = await screen.findByTestId('quick-capture-fab')
+    const capture = await screen.findByTestId('phone-nav-capture')
 
     act(() => openQuickCapture('from a link'))
     expect(await screen.findByTestId('quick-capture-textarea')).toHaveValue('from a link')
@@ -2870,7 +2890,7 @@ describe('App — Quick Capture after a capture link', () => {
     fireEvent.click(screen.getByTestId('quick-capture-cancel'))
     await waitFor(() => expect(screen.queryByTestId('quick-capture-textarea')).toBeNull())
 
-    fireEvent.click(fab)
+    fireEvent.click(capture)
     expect(await screen.findByTestId('quick-capture-textarea')).toHaveValue('')
   })
 })

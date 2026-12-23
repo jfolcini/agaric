@@ -1,6 +1,6 @@
 /**
  * The task checkbox — the one drawing of a task's state, in a block and in the
- * Due panel, Agenda and query rows — and the button that sets it.
+ * task rows and query results — and the button that sets it.
  */
 
 import { Check, X } from 'lucide-react'
@@ -181,7 +181,7 @@ function menuEvents(onClose: () => void) {
 }
 
 /**
- * A task's checkbox: in a block, and in the Due panel and Agenda rows, which
+ * A task's checkbox: in a block, and in the task rows and query results, which
  * draw a task's state with this same control. A click ticks or unticks
  * (`clickedTaskState`); a right-click, a hold on touch, or Shift+F10 or the menu
  * key on the focused checkbox opens the menu of all states.
@@ -190,12 +190,15 @@ export function TaskMarkerButton({
   blockId,
   todoState,
   textId,
+  tabIndex,
   onSetTodo,
 }: {
   blockId: string
   todoState: string
   /** The element holding the task's text, so each checkbox is announced with its own. */
   textId?: string | undefined
+  /** For a list with one row in the Tab order, whose other checkboxes leave it too. */
+  tabIndex?: number
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -218,6 +221,7 @@ export function TaskMarkerButton({
             ref={buttonRef}
             id={id}
             type="button"
+            tabIndex={tabIndex}
             // The 44 px target is invisible (`touch-hit-area`): as a 44 px box it
             // pushed the text away and hung the box below its line.
             className="task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area"

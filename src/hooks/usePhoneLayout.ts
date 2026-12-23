@@ -17,7 +17,8 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 
 const SHORT_SCREEN_QUERY = '(max-device-height: 499px)'
 
-function useIsShortScreen(): boolean {
+/** Whether the screen is as short as a phone's on its side. */
+export function useIsShortScreen(): boolean {
   const [isShort, setIsShort] = useState(
     () => typeof window.matchMedia === 'function' && window.matchMedia(SHORT_SCREEN_QUERY).matches,
   )

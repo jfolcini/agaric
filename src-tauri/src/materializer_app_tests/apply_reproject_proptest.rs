@@ -51,26 +51,30 @@
 //! * **B3 (idempotent boot-replay):** re-applying the SAME op chain from a
 //!   fresh boot (a cleared engine + a fresh DB, re-driven through the production
 //!   `apply_op_tx` engine path) yields byte-identical materialized SQL state.
-//! * **B4 (two-peer convergence):** two peers apply their own chains, exchange
-//!   snapshots through the production inbound-sync path (`apply_remote` +
-//!   `reproject_dense_positions`), and end with identical SQL `parent_id` /
-//!   `position` / `block_links` for every block.
+//! * **B4 (two-peer convergence):** two peers apply their own chains and each
+//!   edits one block of their shared base, exchange
+//!   snapshots through the production inbound-sync path (`apply_remote` and
+//!   the fan-out a session runs after it), and end with identical SQL
+//!   `blocks` rows and `block_links` for every block.
 //! * **B5 (LOCAL == REMOTE apply parity):** the Stage-1 safety net for the
 //!   #2325/#2250 apply-path collapse — the SAME op chain driven through the
 //!   LOCAL command path (`apply_*_via_loro` called directly) and the REMOTE
 //!   dispatcher (`apply_op_tx`) yields byte-identical `blocks` /
-//!   `block_properties` / `block_links` SQL state.
+//!   `block_properties` SQL state. A create or an edit takes the kernel on
+//!   both sides, as in production, so for those two ops and for `block_links`
+//!   B5 shows that the kernel repeats itself and that links were written, not
+//!   that two paths agree.
 
 use crate::db::init_pool;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::loro::projection::reproject_dense_positions;
 use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_engine::proptest_db_harness::{
     HARNESS_DEVICE, HARNESS_SPACE_IDS, op_chain_strategy, resolve_chain, ts_for,
 };
 use agaric_store::op::{
-    CreateBlockPayload, DeleteBlockPayload, OpPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
+    CreateBlockPayload, DeleteBlockPayload, EditBlockPayload, OpPayload, RestoreBlockPayload,
+    SPACE_PROPERTY_KEY,
 };
 use agaric_store::op_log::{OpRecord, append_local_op_at};
 use agaric_store::space::SpaceId;
@@ -87,7 +91,7 @@ use tokio::runtime::Runtime;
 use agaric_engine::apply::kernel::apply_op_tx;
 use agaric_engine::apply::sql_only_fallback;
 
-use crate::materializer::apply_op_projected;
+use crate::materializer::{Materializer, apply_op_projected};
 
 /// Low case counts keep the suite fast (the apply pipeline is DB-bound). Raise
 /// these locally for a deeper search.
@@ -577,6 +581,11 @@ impl ChainDriver {
     /// identical to [`ChainDriver::drive`], so the two entry points resolve
     /// spaces the same way and any divergence must come from the apply path
     /// itself.
+    ///
+    /// A create or an edit goes through `apply_op_projected`, as those two
+    /// commands do. That is the kernel [`ChainDriver::drive`] runs, and its
+    /// in-tx link reindex is the only writer of `block_links` on either side:
+    /// for these two ops the two drives are one function.
     async fn drive_local(
         &mut self,
         pool: &SqlitePool,
@@ -602,7 +611,7 @@ impl ChainDriver {
         // stamps an IDENTICAL `deleted_at` on both the LOCAL and REMOTE pools
         // (B5 compares that column byte-for-byte). `ts` was assigned (and the
         // restore ref patched) by `next_ts` above.
-        append_local_op_at(pool, &self.device_id, payload.clone(), ts)
+        let record = append_local_op_at(pool, &self.device_id, payload.clone(), ts)
             .await
             .expect("append op");
 
@@ -610,25 +619,10 @@ impl ChainDriver {
         // prepare_chain_b5 retains only these op kinds, mirroring the command
         // handlers that call the via_loro helpers directly on the LOCAL path.
         match &payload {
-            OpPayload::CreateBlock(p) => {
-                // `None` reprojection sink = `ApplyMode::Normal` (inline
-                // reproject), matching the LOCAL command path these mirror.
-                loro_apply::apply_create_block_via_loro(
-                    &mut tx,
-                    state,
-                    &self.device_id,
-                    p,
-                    None,
-                    false,
-                    None,
-                )
-                .await
-                .expect("local create_block");
-            }
-            OpPayload::EditBlock(p) => {
-                loro_apply::apply_edit_block_via_loro(&mut tx, state, &self.device_id, p, false)
+            OpPayload::CreateBlock(_) | OpPayload::EditBlock(_) => {
+                apply_op_projected(&mut tx, &record, state, false)
                     .await
-                    .expect("local edit_block");
+                    .expect("local create_block / edit_block");
             }
             OpPayload::MoveBlock(p) => {
                 loro_apply::apply_move_block_via_loro(
@@ -723,11 +717,12 @@ async fn read_block_positions(pool: &SqlitePool) -> Vec<(String, Option<String>,
     .expect("read block positions")
 }
 
-/// Read all `block_links` rows, ordered — compared across peers in B4.
-async fn read_block_links(pool: &SqlitePool) -> Vec<(String, String)> {
+/// Read all `block_links` rows as `(source_id, target_id, kind)`, ordered —
+/// compared across peers in B4 and across the two apply paths in B5.
+async fn read_block_links(pool: &SqlitePool) -> Vec<(String, String, String)> {
     // dynamic-sql: test-only harness seed/readback (not a production query path)
-    sqlx::query_as::<_, (String, String)>(
-        "SELECT source_id, target_id FROM block_links ORDER BY source_id, target_id",
+    sqlx::query_as::<_, (String, String, String)>(
+        "SELECT source_id, target_id, kind FROM block_links ORDER BY source_id, target_id",
     )
     .fetch_all(pool)
     .await
@@ -828,7 +823,7 @@ async fn read_block_properties(
 }
 
 /// The distinct set of parent groups present in SQL (including the NULL/root
-/// group and PAGE_ID's group), used to reproject + check dense ranks.
+/// group and PAGE_ID's group), used to check dense ranks.
 async fn distinct_parents(pool: &SqlitePool) -> Vec<Option<String>> {
     // dynamic-sql: test-only harness seed/readback (not a production query path)
     sqlx::query_as::<_, (Option<String>,)>("SELECT DISTINCT parent_id FROM blocks WHERE id <> ?")
@@ -1660,17 +1655,21 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: B4_CASES, .. ProptestConfig::default() })]
 
     /// **B4 — two-peer convergence to identical SQL.** Two peers each apply
-    /// their own random chain through the production engine path, then exchange
+    /// their own random chain through the production engine path and each edits
+    /// [`SHARED_ID`], the one block both write, then exchange
     /// full snapshots through the production inbound-sync path
-    /// (`apply_remote` → `import_and_project` → `reproject_dense_positions`).
-    /// After both peers have imported the other's snapshot and reprojected,
-    /// their SQL `parent_id` / `position` / `block_links` must be identical for
-    /// every block. This is the #891-class merge property the engine-only
-    /// convergence proptests cannot see (they never reproject SQL).
+    /// (`apply_remote` → `import_and_project`, then the fan-out a session runs
+    /// after an import). After both peers have imported the other's snapshot,
+    /// their SQL `blocks` rows and `block_links` must be identical for every
+    /// block, as the import left them: the test reprojects nothing itself.
+    /// This is the #891-class merge property the engine-only convergence
+    /// proptests cannot see (they never reproject SQL).
     #[test]
     fn b4_two_peer_snapshot_exchange_converges_sql(
         sketches_a in op_chain_strategy(CHAIN_LEN),
         sketches_b in op_chain_strategy(CHAIN_LEN),
+        shared_a in "[a-z]{0,8}",
+        shared_b in "[a-z]{0,8}",
     ) {
         let rt = Runtime::new().unwrap();
         rt.block_on(async {
@@ -1686,51 +1685,109 @@ proptest! {
 
             // --- Each peer applies its OWN chain on top of the shared base,
             //     under a DISTINCT device id (⇒ distinct Loro peer id). ---
-            let snap_a = build_peer_snapshot(state, "b4a", "peer-A", &base, &sketches_a).await?;
-            let snap_b = build_peer_snapshot(state, "b4b", "peer-B", &base, &sketches_b).await?;
+            // Each peer's edit of the shared block names a link target of its
+            // own, so the merged block owes both edges.
+            let edit_a = format!("{shared_a} [[{LINK_PAGE_ID}]]");
+            let edit_b = format!("{shared_b} (({PAGE_ID}))");
+            let snap_a =
+                build_peer_snapshot(state, "b4a", "peer-A", &base, &sketches_a, &edit_a).await?;
+            let snap_b =
+                build_peer_snapshot(state, "b4b", "peer-B", &base, &sketches_b, &edit_b).await?;
 
             // --- Peer A's final pool: import A then B through apply_remote. ---
             let (pool_a, _dir_a) = fresh_pool("b4-final-a").await;
             seed_space_row(&pool_a, SPACE_ID).await;
-            let reg_a = LoroEngineRegistry::new();
-            merge_snapshot(&pool_a, &reg_a, "peer-A", &snap_a).await?;
-            merge_snapshot(&pool_a, &reg_a, "peer-A", &snap_b).await?;
-            reproject_all_groups(&pool_a, &reg_a, "peer-A").await;
+            seed_link_target_page(&pool_a).await;
+            let mat_a = Materializer::new(pool_a.clone());
+            merge_snapshot(&pool_a, &mat_a, "peer-A", &snap_a).await?;
+            merge_snapshot(&pool_a, &mat_a, "peer-A", &snap_b).await?;
 
             // --- Peer B's final pool: import B then A through apply_remote. ---
             let (pool_b, _dir_b) = fresh_pool("b4-final-b").await;
             seed_space_row(&pool_b, SPACE_ID).await;
-            let reg_b = LoroEngineRegistry::new();
-            merge_snapshot(&pool_b, &reg_b, "peer-B", &snap_b).await?;
-            merge_snapshot(&pool_b, &reg_b, "peer-B", &snap_a).await?;
-            reproject_all_groups(&pool_b, &reg_b, "peer-B").await;
-            assert_projected_tables(&pool_a, &reg_a, "B4 peer A after both imports").await?;
-            assert_projected_tables(&pool_b, &reg_b, "B4 peer B after both imports").await?;
+            seed_link_target_page(&pool_b).await;
+            let mat_b = Materializer::new(pool_b.clone());
+            merge_snapshot(&pool_b, &mat_b, "peer-B", &snap_b).await?;
+            merge_snapshot(&pool_b, &mat_b, "peer-B", &snap_a).await?;
+            let (reg_a, reg_b) = (&mat_a.loro_state().registry, &mat_b.loro_state().registry);
+            assert_projected_tables(&pool_a, reg_a, "B4 peer A after both imports").await?;
+            assert_projected_tables(&pool_b, reg_b, "B4 peer B after both imports").await?;
 
-            let a_pos = read_block_positions(&pool_a).await;
-            let b_pos = read_block_positions(&pool_b).await;
+            let a_blocks = read_blocks_full(&pool_a).await;
+            let b_blocks = read_blocks_full(&pool_b).await;
             prop_assert_eq!(
-                a_pos,
-                b_pos,
-                "two peers diverged on parent_id/position after snapshot exchange + reproject"
+                &a_blocks,
+                &b_blocks,
+                "two peers diverged on blocks (parent/position/content/deleted_at) after \
+                 snapshot exchange"
+            );
+            let shared_content = a_blocks
+                .iter()
+                .find(|row| row.0 == SHARED_ID)
+                .and_then(|row| row.3.clone());
+            prop_assert!(
+                [format!("{edit_a}{edit_b}"), format!("{edit_b}{edit_a}")]
+                    .map(Some)
+                    .contains(&shared_content),
+                "the block both peers edited must hold both edits whole, got {:?}",
+                shared_content
             );
 
             let a_links = read_block_links(&pool_a).await;
             let b_links = read_block_links(&pool_b).await;
             prop_assert_eq!(
-                a_links,
-                b_links,
+                &a_links,
+                &b_links,
                 "two peers diverged on block_links after snapshot exchange"
             );
+            let shared_links: Vec<_> = a_links
+                .iter()
+                .filter(|(source, _, _)| source == SHARED_ID)
+                .cloned()
+                .collect();
+            prop_assert_eq!(
+                shared_links,
+                [(PAGE_ID, "block_ref"), (LINK_PAGE_ID, "page_link")]
+                    .map(|(target, kind)| (SHARED_ID.to_owned(), target.to_owned(), kind.to_owned())),
+                "the block both peers edited must link to both peers' targets"
+            );
+            // Every live block whose content names the link page has its
+            // edge, so a chain that kept a token compares a table with rows.
+            // dynamic-sql: test-only harness seed/readback (not a production query path)
+            let naming_the_link_page: Vec<String> = sqlx::query_scalar(
+                "SELECT id FROM blocks WHERE deleted_at IS NULL AND instr(content, ?) > 0 \
+                 ORDER BY id",
+            )
+            .bind(format!("[[{LINK_PAGE_ID}]]"))
+            .fetch_all(&pool_a)
+            .await
+            .expect("read the blocks naming the link page");
+            let linked_to_the_link_page: Vec<String> = a_links
+                .iter()
+                .filter(|(_, target, _)| target == LINK_PAGE_ID)
+                .map(|(source, _, _)| source.clone())
+                .collect();
+            prop_assert_eq!(
+                linked_to_the_link_page,
+                naming_the_link_page,
+                "block_links does not hold an edge for exactly the live blocks naming the link page"
+            );
+            mat_a.shutdown();
+            mat_b.shutdown();
             Ok(())
         })?;
     }
 }
 
+/// A block of the shared base that BOTH peers edit, so the exchange has a
+/// same-block merge to converge on. It starts empty: each peer's edit is then
+/// one insert at the start, which a merge keeps whole.
+const SHARED_ID: &str = "01HZ0000000000000000SHARED";
+
 /// Build the shared common-ancestor snapshot: a single per-space Loro doc
-/// containing just the rooting page, created on the GLOBAL engine (cleared
-/// first) under a dedicated base device id. Both peers import this so the page
-/// shares ONE Loro identity across them.
+/// containing the rooting page and [`SHARED_ID`] under it, created on the
+/// GLOBAL engine (cleared first) under a dedicated base device id. Both peers
+/// import this so each of its blocks has ONE Loro identity across them.
 async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> Vec<u8> {
     state.registry.clear();
     let (pool, _dir) = fresh_pool("b4-base").await;
@@ -1741,12 +1798,17 @@ async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> 
         .registry
         .for_space(&space, "base-peer")
         .expect("for_space (base export)");
+    guard
+        .engine_mut()
+        .apply_create_block(SHARED_ID, "content", "", Some(PAGE_ID), 1)
+        .expect("seed the shared block into the base");
     guard.engine_mut().export_snapshot().expect("export base")
 }
 
-/// Apply a peer's chain on top of the shared `base` snapshot through the
-/// production engine path against the GLOBAL engine (cleared, then re-seeded
-/// from `base`) + a throwaway pool, then export the per-space Loro snapshot.
+/// Apply a peer's chain, then its edit of [`SHARED_ID`] to `shared_edit`, on
+/// top of the shared `base` snapshot through the production engine path
+/// against the GLOBAL engine (cleared, then re-seeded from `base`) + a
+/// throwaway pool, then export the per-space Loro snapshot.
 /// The snapshot encodes the shared base PLUS this peer's full op history under
 /// its own `device_id` (⇒ its own Loro peer id), which is what makes the two
 /// peers' independent edits merge cleanly on cross-import.
@@ -1756,14 +1818,16 @@ async fn build_peer_snapshot(
     device_id: &str,
     base: &[u8],
     sketches: &[agaric_engine::proptest_db_harness::OpKind],
+    shared_edit: &str,
 ) -> Result<Vec<u8>, TestCaseError> {
     state.registry.clear();
     let (pool, _dir) = fresh_pool(name).await;
     seed_space_row(&pool, SPACE_ID).await;
     let space = SpaceId::from_trusted(SPACE_ID);
 
-    // Re-seed the global engine from the shared base (page only), and mirror the
-    // page into this pool's SQL so child creates resolve a space.
+    // Re-seed the global engine from the shared base, and mirror its blocks
+    // into this pool's SQL so child creates and the shared edit resolve a
+    // space.
     {
         let mut guard = state
             .registry
@@ -1782,9 +1846,27 @@ async fn build_peer_snapshot(
     .execute(&pool)
     .await
     .expect("seed page row (peer)");
+    // dynamic-sql: test-only harness seed/readback (not a production query path)
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
+             VALUES (?, 'content', '', ?, 1, ?, ?)",
+    )
+    .bind(SHARED_ID)
+    .bind(PAGE_ID)
+    .bind(PAGE_ID)
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .expect("seed shared block row (peer)");
 
     let fallback_before = sql_only_fallback::count();
-    let payloads = prepare_chain(resolve_chain(sketches));
+    let mut payloads = inject_link_tokens(prepare_chain(resolve_chain(sketches)));
+    payloads.push(OpPayload::EditBlock(EditBlockPayload {
+        block_id: BlockId::from_trusted(SHARED_ID),
+        to_text: shared_edit.to_owned(),
+        prev_edit: None,
+        prior_text: None,
+    }));
     let mut driver = ChainDriver::new(device_id);
     for payload in payloads {
         driver.drive(&pool, state, payload).await;
@@ -1805,13 +1887,14 @@ async fn build_peer_snapshot(
     Ok(bytes)
 }
 
-/// Import a snapshot into `registry`'s per-space engine + project it to `pool`'s
-/// SQL through the production inbound-sync path (`apply_remote`). The space row
-/// must already be registered in `pool` (so `project_block_full_to_sql` can
-/// stamp `space_id`).
+/// Import a snapshot into `mat`'s per-space engine + project it to `pool`'s
+/// SQL through the production inbound-sync path: `apply_remote`, then the
+/// fan-out a pull session runs after an import, which is the only writer of
+/// `block_links` on this path. The space row must already be registered in
+/// `pool` (so `project_block_full_to_sql` can stamp `space_id`).
 async fn merge_snapshot(
     pool: &SqlitePool,
-    registry: &LoroEngineRegistry,
+    mat: &Materializer,
     device_id: &str,
     bytes: &[u8],
 ) -> Result<(), TestCaseError> {
@@ -1821,44 +1904,22 @@ async fn merge_snapshot(
         space_id: space,
         bytes: bytes.to_vec(),
     };
-    let outcome = apply_remote(pool, registry, device_id, msg)
+    let outcome = apply_remote(pool, &mat.loro_state().registry, device_id, msg)
         .await
         .expect("apply_remote");
     match outcome {
-        ApplyOutcome::Imported { .. } => Ok(()),
+        ApplyOutcome::Imported { changed_blocks, .. } => {
+            mat.enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
+                .await
+                .expect("enqueue the inbound fan-out");
+            mat.flush_inbound_rebuilds()
+                .await
+                .expect("flush the inbound fan-out");
+            Ok(())
+        }
         ApplyOutcome::SnapshotFallbackRequested { reason, .. } => {
             prop_assert!(false, "apply_remote requested snapshot fallback: {reason}");
             unreachable!()
-        }
-    }
-}
-
-/// Reproject dense positions for EVERY parent group in `pool` from the engine's
-/// authoritative child order — the explicit `reproject_dense_positions` step
-/// the issue's B4 calls for, applied symmetrically on both peers so the
-/// comparison reflects the reprojected (not raw-imported) ordering.
-async fn reproject_all_groups(pool: &SqlitePool, registry: &LoroEngineRegistry, device_id: &str) {
-    let space = SpaceId::from_trusted(SPACE_ID);
-    // Gather every parent that appears in SQL (incl. NULL root + the page).
-    let parents = distinct_parents(pool).await;
-    // Read the engine order for each group under one guard, then write.
-    let mut groups: BTreeMap<Option<String>, Vec<String>> = BTreeMap::new();
-    {
-        let mut guard = registry.for_space(&space, device_id).expect("for_space");
-        let engine = guard.engine_mut();
-        for parent in &parents {
-            let order = engine
-                .children_ordered_block_ids(parent.as_deref())
-                .expect("children_ordered_block_ids");
-            groups.insert(parent.clone(), order);
-        }
-    }
-    let mut conn = pool.acquire().await.expect("acquire");
-    for (_parent, order) in groups {
-        if !order.is_empty() {
-            reproject_dense_positions(&mut conn, &order)
-                .await
-                .expect("reproject_dense_positions");
         }
     }
 }
@@ -1879,7 +1940,11 @@ proptest! {
     /// This drives the SAME resolved op chain through BOTH entry points on TWO
     /// independently-seeded pools + freshly-cleared engines (the B3 pattern),
     /// then asserts the projected `blocks` (id / parent_id / position / content
-    /// / deleted_at), `block_properties`, and `block_links` rows are identical.
+    /// / deleted_at) and `block_properties` rows are identical at the end, and
+    /// the `block_links` rows after every op. A create or an edit runs the
+    /// kernel on both sides, so the link rows can differ only if the kernel
+    /// does not repeat itself; the check that some row exists is what fails
+    /// when links stop being written.
     /// Today both entry points funnel into the same `apply_*_via_loro` helpers,
     /// so this pins that equivalence; when Stage 2 collapses the two paths into
     /// one `advance_cursor: bool` function, any accidental divergence (a
@@ -1905,7 +1970,19 @@ proptest! {
             // `prepare_chain_b5` RETAINS AddTag/RemoveTag (remapped
             // to the seeded TAG_ID) so this property covers the tag projection +
             // inheritance fan-out too.
-            let payloads = prepare_chain_b5(resolve_chain(&sketches));
+            let payloads = inject_link_tokens(prepare_chain_b5(resolve_chain(&sketches)));
+            // A token written before any migration is an edge the moment its
+            // op applies: the page group and the link target are both still in
+            // SPACE_ID. (One written after a migration may be cross-space,
+            // which the reindex drops.)
+            let writes_a_link = payloads
+                .iter()
+                .take_while(|p| !matches!(p, OpPayload::SetProperty(sp) if sp.key == SPACE_PROPERTY_KEY))
+                .any(|p| match p {
+                    OpPayload::CreateBlock(c) => c.content.contains(LINK_PAGE_ID),
+                    OpPayload::EditBlock(e) => e.to_text.contains(LINK_PAGE_ID),
+                    _ => false,
+                });
 
             // --- REMOTE path: dispatch via `apply_op_tx`. ---
             state.registry.clear();
@@ -1913,12 +1990,18 @@ proptest! {
             seed_space_row(&pool_remote, SPACE_ID).await;
             seed_space_row(&pool_remote, SPACE_2_ID).await;
             seed_page_via_engine(&pool_remote, state, HARNESS_DEVICE).await;
+            seed_link_target_page(&pool_remote).await;
             seed_tag(&pool_remote).await;
 
             let fb_remote = sql_only_fallback::count();
             let mut driver_r = ChainDriver::new(HARNESS_DEVICE);
+            // After every op, not once at the end: a later edit or delete
+            // takes an edge away again, and the end state alone would then
+            // compare two empty tables.
+            let mut remote_links = Vec::new();
             for payload in payloads.clone() {
                 driver_r.drive(&pool_remote, state, payload).await;
+                remote_links.push(read_block_links(&pool_remote).await);
             }
             prop_assert_eq!(
                 sql_only_fallback::count() - fb_remote,
@@ -1927,23 +2010,26 @@ proptest! {
             );
             let remote_blocks = read_blocks_full(&pool_remote).await;
             let remote_props = read_block_properties(&pool_remote).await;
-            let remote_links = read_block_links(&pool_remote).await;
             let remote_tags = read_block_tags(&pool_remote).await;
             let remote_tag_inherited = read_block_tag_inherited(&pool_remote).await;
             assert_projected_tables(&pool_remote, &state.registry, "B5 REMOTE path").await?;
 
-            // --- LOCAL path: call `apply_*_via_loro` directly. ---
+            // --- LOCAL path: `apply_*_via_loro` directly; the kernel for a
+            // create or an edit. ---
             state.registry.clear();
             let (pool_local, _dir_l) = fresh_pool("b5-local").await;
             seed_space_row(&pool_local, SPACE_ID).await;
             seed_space_row(&pool_local, SPACE_2_ID).await;
             seed_page_via_engine(&pool_local, state, HARNESS_DEVICE).await;
+            seed_link_target_page(&pool_local).await;
             seed_tag(&pool_local).await;
 
             let fb_local = sql_only_fallback::count();
             let mut driver_l = ChainDriver::new(HARNESS_DEVICE);
+            let mut local_links = Vec::new();
             for payload in payloads {
                 driver_l.drive_local(&pool_local, state, payload).await;
+                local_links.push(read_block_links(&pool_local).await);
             }
             prop_assert_eq!(
                 sql_only_fallback::count() - fb_local,
@@ -1952,7 +2038,6 @@ proptest! {
             );
             let local_blocks = read_blocks_full(&pool_local).await;
             let local_props = read_block_properties(&pool_local).await;
-            let local_links = read_block_links(&pool_local).await;
             let local_tags = read_block_tags(&pool_local).await;
             let local_tag_inherited = read_block_tag_inherited(&pool_local).await;
             assert_projected_tables(&pool_local, &state.registry, "B5 LOCAL path").await?;
@@ -1967,10 +2052,15 @@ proptest! {
                 remote_props,
                 "LOCAL vs REMOTE apply diverged on block_properties"
             );
+            prop_assert!(
+                !writes_a_link || remote_links.iter().any(|links| !links.is_empty()),
+                "the chain wrote a link token at LINK_PAGE_ID but block_links never held a \
+                 row, so the comparison below is of empty tables"
+            );
             prop_assert_eq!(
                 local_links,
                 remote_links,
-                "LOCAL vs REMOTE apply diverged on block_links"
+                "LOCAL vs REMOTE apply diverged on block_links after some op"
             );
             // Tag projection (`block_tags`) + the inheritance
             // fan-out (`block_tag_inherited`, which propagates a parent's tag to
@@ -2008,7 +2098,7 @@ type BlockFullRow = (
 struct DeleteRestoreObs {
     name: String,
     blocks: Vec<BlockFullRow>,
-    links: Vec<(String, String)>,
+    links: Vec<(String, String, String)>,
     /// `ApplyEffects` the DeleteBlock apply returned (sorted for comparison).
     del_cohort: Vec<String>,
     del_space: Option<String>,

@@ -246,6 +246,12 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'page, so the date lands in `blocks[].content` and a backend-authored `expected` binds ' +
     'to the day it was generated on',
 
+  // ── Reminders on Android ──
+  hand_over_reminders:
+    'the local wall clock is the input: it answers with the alarms still to come after ' +
+    '`chrono::Local::now()`, for an AlarmManager the mock has not got, and stores their times; ' +
+    '`reminders.rs (via hand_over)` pins the backend with a clock of its own',
+
   // ── Sync / pairing / peer registry (transient transport / device metadata) ──
   start_sync: 'sync transport session; no durable domain state to snapshot',
   cancel_sync: 'sync transport session; no durable domain state to snapshot',
@@ -677,6 +683,8 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   'quick_capture_block',
   // Returns the integrity report, which carries `today`.
   'rebuild_derived_state',
+  // Answers with the reminders after the wall clock's `now`.
+  'hand_over_reminders',
   // Not an input problem but a decision: the import grammar has one
   // implementation, in Rust, and the folder import's last step links what only
   // the real import leaves, so its fixture pins the backend alone.

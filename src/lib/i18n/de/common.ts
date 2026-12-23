@@ -293,7 +293,8 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Vorheriger Tab',
   'tabs.reorderInstructions':
     'Um einen Tab zu verschieben, drücke die Leertaste, um ihn aufzunehmen, verschiebe ihn mit den Pfeiltasten nach links und rechts und drücke erneut die Leertaste, um ihn abzulegen. Drücke Escape zum Abbrechen.',
-  'quickCapture.fabLabel': 'Schnellerfassung',
+  'quickCapture.openButton': 'Schnellerfassung',
+  'phoneNav.label': 'Hauptnavigation',
   'launcherShortcut.newNote': 'Neue Notiz',
   'gestures.coachmark.title': 'Zwei Gesten, die sich lohnen',
   'gestures.coachmark.dismiss': 'Verstanden',

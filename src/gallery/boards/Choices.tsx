@@ -54,6 +54,12 @@ export function Choices(): ReactElement {
           <ToggleGroupCard value="focus" label="Focus" data-force="focus focus-visible">
             {SAMPLE}
           </ToggleGroupCard>
+          <ToggleGroupCard value="described" label="Described" description="With a line below.">
+            {SAMPLE}
+          </ToggleGroupCard>
+          <ToggleGroupCard value="disabled" label="Disabled" disabled>
+            {SAMPLE}
+          </ToggleGroupCard>
         </ToggleGroup>
       </Row>
       <Row label="tabs">

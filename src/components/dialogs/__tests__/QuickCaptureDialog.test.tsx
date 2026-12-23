@@ -331,7 +331,7 @@ describe('QuickCaptureDialog', () => {
       expect(screen.getByPlaceholderText(t('quickCapture.placeholder'))).toBeInTheDocument()
     })
 
-    // Opened from the floating button, a phone has no key combination to press.
+    // Opened from the bottom bar, a phone has no key combination to press.
     it('names no key on a touch phone', () => {
       mockedUseIsMobile.mockReturnValue(true)
       mockedUseKeyboardHints.mockReturnValue(false)

@@ -16,11 +16,7 @@
 
 import { useMemo } from 'react'
 
-import {
-  notifyUndo,
-  openFamily,
-  warnIfBlocked,
-} from '@/components/block-tree/use-block-slash-commands/helpers'
+import { notifyUndo, openFamily } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type {
   SlashCommandContext,
   SlashHandlerTables,
@@ -60,10 +56,6 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
       else refs = [...refs, ...(await clearListStyles([ctx.blockId]))]
     }
     notifyUndo(ctx.rootParentId, refs)
-    if (state === 'DONE') {
-      // Warn when completing a task that has unresolved dependencies
-      warnIfBlocked(ctx)
-    }
     await reloadIfRepeating(ctx.blockId, state, ctx.pageStore)
   } catch (err) {
     if (err instanceof TaskStateKept) return

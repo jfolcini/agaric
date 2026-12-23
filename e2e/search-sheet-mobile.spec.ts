@@ -1,24 +1,28 @@
 /**
  * E2E — mobile unified search sheet.
  *
- * Runs at iPhone viewport so `useIsMobile()` returns true and the
- * top-bar search trigger renders. Covers the user-visible contract
- * from the plan's Phase 4 list:
+ * A sheet with a two-segment toggle:
  *
- *  - Single icon opens a Sheet with a two-segment toggle.
- *  - Default segment depends on the current view: page-style views
- *    (Journal / page-editor) default to `'In this page'`; everywhere
- *    else defaults to `'Across all pages'`.
+ *  - The bottom bar's Search opens it on *All pages*, from any view; *Find in
+ *    page* in a page's or day's ⋮ opens it on *This page*.
  * Switching segments swaps the embedded body (toolbar ↔
  * Palette).
  *  - The palette escalation footer routes the user to the
  *    find-in-files view (`'search'` nav), the sheet closes on the way.
- *  - On desktop the icon is hidden — keyboard shortcuts cover it.
+ *  - Neither a phone's header nor a desktop's has a magnifier for it.
  */
 
 import { devices } from '@playwright/test'
 
-import { expect, navigateMobile, openPageMobile, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateMobile,
+  openFindInPageMobile,
+  openPageMobile,
+  openSearchSheet,
+  test,
+  waitForBoot,
+} from './helpers'
 
 // Spreading `devices['iPhone 13']` wholesale inside `test.use()` includes
 // the `defaultBrowserType` field, which Playwright rejects in a `describe`
@@ -35,32 +39,15 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     userAgent: iPhone13.userAgent,
   })
 
-  test('opens with the all-pages default on non-page views and escalates to the search view', async ({
-    page,
-  }) => {
+  test('opens on all pages and escalates to the search view', async ({ page }) => {
     await waitForBoot(page)
 
-    // Pages list is a non-page view → defaultModeForView returns
-    // 'all-pages'. It also has no `useInPageFindStore.container`
-    // registered, so the 'in-page' segment shows the empty-state CTA
-    // instead of the toolbar — verified below.
-    // Mobile has no persistent sidebar (the icon rail was retired for the
-    // header hamburger), so navigation goes through the drawer.
+    // The Pages list has no `useInPageFindStore.container` registered, so the
+    // 'in-page' segment shows the empty-state CTA instead of the toolbar.
     await navigateMobile(page, 'Pages')
     await expect(page.locator('[data-testid="header-label"]')).toContainText('Pages')
 
-    // Trigger — mobile-only icon button mounted next to the header.
-    const trigger = page.getByTestId('search-sheet-trigger')
-    await expect(trigger).toBeVisible()
-    await trigger.click()
-
-    // Sheet opens. Default for a non-page view is 'all-pages'.
-    const sheet = page.getByTestId('search-sheet')
-    await expect(sheet).toBeVisible()
-    await expect(page.getByTestId('search-sheet-segment-all-pages')).toHaveAttribute(
-      'data-state',
-      'on',
-    )
+    const sheet = await openSearchSheet(page)
 
     // Embedded palette body present.
     const paletteInput = page.getByTestId('command-palette-input')
@@ -100,8 +87,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     { tag: '@mock-only' },
     async ({ page }) => {
       await waitForBoot(page)
-      await navigateMobile(page, 'Pages')
-      await page.getByTestId('search-sheet-trigger').click()
+      await openSearchSheet(page)
       const paletteInput = page.getByTestId('command-palette-input')
       await expect(paletteInput).toBeVisible()
 
@@ -125,7 +111,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
   test('finding in the page marks every match behind the sheet', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')
-    await page.getByTestId('search-sheet-trigger').click()
+    await openFindInPageMobile(page)
     await page.getByTestId('in-page-find-input').fill('block')
     await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
     const marked = (name: string) =>
@@ -141,17 +127,10 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect.poll(() => marked('find-match')).toEqual(['block', 'block'])
   })
 
-  test('defaults to in-page when opened from a page-style view', async ({ page }) => {
+  test('Find in page in a journal day’s ⋮ opens it on the day, ready to type', async ({ page }) => {
     await waitForBoot(page)
-    // Journal is the default landing view — `journal-header` is the
-    // JournalControls container that App.tsx renders in place of the
-    // generic `header-label` span when `currentView === 'journal'`.
-    // defaultModeForView('journal') returns 'in-page', so the trigger
-    // should open the sheet with that segment active.
-    await expect(page.getByTestId('journal-header')).toBeVisible()
-
-    await page.getByTestId('search-sheet-trigger').click()
-    await expect(page.getByTestId('search-sheet')).toBeVisible()
+    await openFindInPageMobile(page)
+    await expect(page.getByTestId('in-page-find-input')).toBeFocused()
     await expect(page.getByTestId('search-sheet-segment-in-page')).toHaveAttribute(
       'data-state',
       'on',
@@ -163,8 +142,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     page,
   }) => {
     await waitForBoot(page)
-    await expect(page.getByTestId('journal-header')).toBeVisible()
-    await page.getByTestId('search-sheet-trigger').click()
+    await openFindInPageMobile(page)
     await page.getByTestId('in-page-find-input').fill('note')
 
     await page.getByTestId('search-sheet-segment-all-pages').click()
@@ -190,7 +168,8 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     })
     await waitForBoot(page)
 
-    await page.getByTestId('search-sheet-trigger').click()
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Find in page', exact: true }).click()
     sheetAsked()
 
     // Press where the segment first rests and release once the toolbar is in:
@@ -206,8 +185,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
 
   test('closes via the overlay and tears down both embedded stores', async ({ page }) => {
     await waitForBoot(page)
-    await page.getByTestId('search-sheet-trigger').click()
-    await expect(page.getByTestId('search-sheet')).toBeVisible()
+    await openSearchSheet(page)
     // Press Escape — Radix Sheet maps this to onOpenChange(false).
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('search-sheet')).toHaveCount(0)
@@ -217,8 +195,6 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
 test.describe('Search sheet (desktop viewport) @search @mobile', () => {
   test('mobile trigger does not render', async ({ page }) => {
     await waitForBoot(page)
-    // Default desktop viewport (1280×720) — useIsMobile() returns false,
-    // so SearchSheetTrigger early-returns null and the icon never mounts.
     // Desktop users open the search surfaces via Ctrl+F / Cmd+K /
     // Ctrl+Shift+F instead.
     await expect(page.getByTestId('search-sheet-trigger')).toHaveCount(0)

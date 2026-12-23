@@ -73,6 +73,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     labelKey: 'settings.fontSizeLabel',
     keywordsKey: 'settings.search.fontSize',
   },
+  { tab: 'appearance', labelKey: 'settings.lookLabel', keywordsKey: 'settings.search.look' },
   {
     tab: 'appearance',
     labelKey: 'settings.accentLabel',

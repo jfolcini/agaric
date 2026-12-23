@@ -34,8 +34,10 @@
 @theme inline {
   /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
   --default-transition-duration: var(--duration-normal);
-  /* `max-w-reading`: the line length of block text (#5332); fixed, so a larger font size fits fewer characters. */
-  --container-reading: 46rem;
+  /* `max-w-reading`: the line length of block text, about 84 characters at every *Note text size* (#7595). */
+  --container-reading: calc(41 * var(--agaric-font-size, 1rem));
+  /* `max-w-settings`: Settings' panel, which stays put while its own page changes the text size. */
+  --container-settings: 46rem;
   /* `max-w-list`: list views (Pages, Search, Tags, …) keep a row's title and metadata in reach. */
   --container-list: 60rem;
   --color-background: var(--background);
@@ -54,7 +56,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  /* The logo red. Only the quick-capture FAB, the graph's current page and a
+  /* The logo red. Only the quick-capture button, the graph's current page and a
    * switch that is on wear it (#5332, #7040, #7165); everything else, today
    * included, is ink, so the red stays a signature. */
   --color-brand: var(--brand);
@@ -175,7 +177,7 @@
    * and badges, via `Badge`) or md (controls), never `rounded-full` or a
    * tier above its own. Full rounding is for things round by nature only:
    * dots, colour swatches, avatars, the switch, spinners, progress and
-   * scrollbar thumbs, the FAB, and icon-only buttons floating over media. */
+   * scrollbar thumbs, the capture button, and icon-only buttons floating over media. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -244,7 +246,7 @@
   --icon: currentColor;
   /* Graph view, inherited by every theme (#5428, #5429). Nodes are a mid tone
    * apart from the text, 3.5:1 or more on each theme's --background; edges are
-   * that tone drawn at 0.2–0.45 opacity, so they recede; the current page is
+   * that tone drawn at 0.6–0.75 opacity, so they recede; the current page is
    * red like the capture button. */
   --graph-node: oklch(0.6 0.01 70);
   --graph-edge: var(--graph-node);
@@ -450,9 +452,6 @@
   /* 12.1:1 on --background. */
   --ring: var(--primary);
   --graph-journal: oklch(0.72 0.12 305);
-  /* A mid tone at 0.2 opacity all but vanishes on a dark ground, so edges sit
-   * halfway between the node tone and the text. */
-  --graph-edge: color-mix(in oklab, var(--graph-node), var(--foreground));
   /* One step below --background, as in the other dark themes, so the
    * sidebar reads as its own pane rather than a bordered strip of canvas. */
   --sidebar: oklch(0.16 0.005 70);
@@ -958,9 +957,116 @@
   --sync-active: oklch(0.81 0.12 80);
 }
 
+/* ── Look: Spore print ─────────────────────────────────────────────── */
+/* `useTheme` sets `data-look`, and a theme card for Light or Dark wears it too.
+ * `:where()` keeps the blocks level with a custom stylesheet's `:root`, which
+ * comes later and wins. A colour neither block names is Light's or Dark's own. */
+:root:where([data-look='spore']) {
+  --font-note: var(--font-literata);
+  --radius: 0.375rem;
+  /* Not `none`, which would void the ring it shares a `box-shadow` with. */
+  --elevation-resting: 0 0 #0000;
+  --graph-node: oklch(0.6 0.04 65);
+}
+:is(:root, .theme-light):where([data-look='spore']:not(.dark)) {
+  --background: oklch(0.972 0.014 88);
+  --foreground: oklch(0.25 0.024 50);
+  --card: oklch(0.985 0.01 88);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.99 0.008 88);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.29 0.034 45);
+  --primary-foreground: oklch(0.975 0.014 88);
+  --secondary: oklch(0.942 0.019 86);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.942 0.019 86);
+  --muted-foreground: oklch(0.475 0.032 62);
+  --accent: oklch(0.912 0.026 84);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.55 0.188 28.7);
+  --brand-foreground: oklch(0.985 0.01 86);
+  --border: oklch(0.875 0.026 84);
+  --input: oklch(0.875 0.026 84);
+  --icon: oklch(0.42 0.035 55);
+  --sidebar: oklch(0.945 0.021 86);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: oklch(0.9 0.03 83);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(0.875 0.026 84);
+  --priority-high: oklch(0.855 0.036 80);
+  /* Light's own pale fills are as light as the cream page, so they vanish on it. */
+  --op-create: var(--muted);
+  --op-create-foreground: oklch(0.49 0.13 163);
+  --op-edit: var(--muted);
+  --op-move: var(--muted);
+  --op-tag: var(--muted);
+  --op-tag-foreground: oklch(0.52 0.16 55);
+  --date-scheduled: var(--muted);
+  --date-property: var(--muted);
+  --date-due: oklch(0.925 0.05 78);
+  --date-due-foreground: oklch(0.43 0.085 60);
+  --alert-warning-foreground: oklch(0.52 0.14 66);
+  --alert-error: oklch(0.925 0.036 34);
+  --alert-error-foreground: oklch(0.44 0.145 29);
+  --alert-error-border: oklch(0.84 0.07 32);
+  --alert-note: oklch(0.93 0.022 86);
+  --alert-note-foreground: oklch(0.43 0.045 62);
+  --alert-note-border: oklch(0.82 0.04 75);
+  --task-done: oklch(0.5 0.085 128);
+  --task-done-foreground: oklch(0.985 0.01 88);
+  --task-doing: oklch(0.47 0.1 252);
+  --task-custom: oklch(0.65 0.17 53);
+  --block-ref: oklch(0.905 0.035 255);
+  --block-ref-foreground: oklch(0.42 0.105 255);
+  --star: oklch(0.63 0.15 80);
+  --sync-idle: oklch(0.6 0.15 162);
+}
+.dark:where([data-look='spore']) {
+  --background: oklch(0.205 0.012 60);
+  --foreground: oklch(0.915 0.022 85);
+  --card: oklch(0.245 0.014 60);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.28 0.016 60);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.87 0.032 84);
+  --primary-foreground: oklch(0.21 0.02 50);
+  --secondary: oklch(0.305 0.018 60);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.305 0.018 60);
+  --muted-foreground: oklch(0.735 0.03 78);
+  --accent: oklch(0.33 0.021 60);
+  --accent-foreground: var(--foreground);
+  --brand: oklch(0.68 0.18 28.7);
+  --brand-foreground: oklch(0.17 0.02 28.7);
+  --border: oklch(0.3 0.018 60);
+  --input: oklch(0.3 0.018 60);
+  --icon: oklch(0.8 0.035 75);
+  --sidebar: oklch(0.175 0.012 58);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: oklch(0.29 0.02 60);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(0.3 0.018 60);
+  --priority-high: oklch(0.42 0.026 65);
+  --date-due: oklch(0.33 0.045 70);
+  --date-due-foreground: oklch(0.86 0.085 76);
+  --alert-error: oklch(0.32 0.055 30);
+  --alert-error-foreground: oklch(0.82 0.095 32);
+  --alert-note: oklch(0.29 0.02 62);
+  --alert-note-foreground: oklch(0.85 0.03 82);
+  --alert-note-border: oklch(0.5 0.035 70);
+  --task-done: oklch(0.72 0.09 128);
+  --task-done-foreground: oklch(0.2 0.02 60);
+  --task-doing: oklch(0.74 0.09 248);
+  --block-ref: oklch(0.31 0.05 250);
+  --block-ref-foreground: oklch(0.79 0.085 250);
+}
+
 /* ── Note typeface ─────────────────────────────────────────────────── */
 /* `useNoteFont` sets the attribute. `:where()` keeps these level with a custom
  * stylesheet's `:root`, which comes later and wins. */
+:root:where([data-note-font='inter']) {
+  --font-note: var(--font-sans);
+}
 :root:where([data-note-font='literata']) {
   --font-note: var(--font-literata);
 }
@@ -1154,7 +1260,7 @@
  * token's hairline, which `prefers-contrast` darkens. */
 .indent-guide {
   @apply pointer-events-none absolute bottom-0 w-px bg-border/70;
-  top: calc(-1 * var(--block-row-gap));
+  top: calc(-1 * (var(--block-row-gap) + var(--heading-room, 0px)));
 }
 
 /* A column the outline's text starts (`PageHeader`, `PageEditor`, `JournalPage`):
@@ -1184,11 +1290,11 @@
   --side-room: 25.5rem;
 }
 
-/* Settings' panel takes the reading column on the page editor's axis, and its tab
+/* Settings' panel is centred on the page editor's axis, and its tab
  * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
  * centring leaves; a pane too narrow for that pushes the column right. */
 @utility settings-column {
-  padding-left: max(0px, calc((100% - var(--container-reading)) / 2 - 13.5rem));
+  padding-left: max(0px, calc((100% - var(--container-settings)) / 2 - 13.5rem));
 }
 
 /* ── Responsive typography scale ───────────────────────────── */
@@ -1215,7 +1321,7 @@
    * needs to override these values again, that is a one-line change here
    * instead of a hunt through every className that reads a safe-area value.
    * Consumers should read `var(--safe-area-*)`, never `env(safe-area-inset-*)`
-   * directly — enforced by `App.test.tsx` and `QuickCaptureFab.test.tsx`.
+   * directly — enforced by `App.test.tsx`.
    *
    * `env(safe-area-inset-*)` carries the iOS notch / home-indicator insets and
    * resolves to `0px` on desktop, which is what these variables are for.
@@ -1239,9 +1345,19 @@
     --touch-target: 2.75rem;
     /* The phone header's height (`App.tsx`), where a bottom sheet stops. */
     --phone-header-h: 3.5rem;
-    /* Bottom room a view keeps under the floating capture button
-     * (`QuickCaptureFab`): it floats 1rem up and is 3.5rem tall. */
-    --fab-clearance: 6rem;
+    /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
+     * their foot for it; 0 where there is none. The media queries are
+     * `usePhoneLayout`'s. A selection's bar standing in its place sets its own
+     * height here (`BatchActionToolbar`). */
+    --phone-nav-h: 0px;
+    @variant coarse {
+      @media (max-width: 767px) {
+        --phone-nav-h: 4rem;
+      }
+      @media (max-device-height: 499px) {
+        --phone-nav-h: 3rem;
+      }
+    }
   }
 
   /* In this layer, so a `font-mono` or `font-sans` on the same element wins. */
@@ -1473,6 +1589,28 @@
   --block-first-line: calc(var(--heading-6-size) * var(--heading-6-leading));
 }
 
+/* The room a heading keeps above itself, so it stands nearer the text it
+   introduces (#7595): a margin, which the row's hover and selection fills leave
+   bare. Not above the first row. */
+.block-tree > li:not(:first-child) > .sortable-block {
+  &:has(:is(.block-static, .ProseMirror) > :is(h1, h2):first-child) {
+    --heading-room: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(:is(.block-static, .ProseMirror) > h3:first-child) {
+    --heading-room: var(--agaric-font-size, 1rem);
+  }
+  &:has(:is(.block-static, .ProseMirror) > :is(h4, h5, h6):first-child) {
+    --heading-room: calc(0.5 * var(--agaric-font-size, 1rem));
+  }
+  margin-top: var(--heading-room, 0px);
+}
+/* Keeps that room in the row's height, which its placeholder takes over off
+   screen. On the placeholder too: a row that changed `display` as it is drawn
+   would lose the scroll position the browser holds for it. */
+.block-tree > li {
+  display: flow-root;
+}
+
 /* Match static block padding and min-height so text doesn't jump on focus/blur.
    On touch a shorter editor made a tap that blurred it grow the block, and the
    rows below slid from under the finger before the release. */
@@ -1536,15 +1674,17 @@
 .page-mode-editor [data-list-item] + [data-list-item] {
   --page-block-gap: 0.25em;
 }
-/* A heading's own space above. */
-.page-mode-editor .page-block-content :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: 0.75em;
-}
-.page-mode-editor .page-block-content :is(h1, h2) {
-  margin-top: 1em;
-}
-.page-mode-editor > [data-page-block]:first-child :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: 0;
+/* A heading's room above, as block mode's with its row's padding. */
+.page-mode-editor [data-page-block] + [data-page-block] {
+  &:has(> .page-block-content > :is(h1, h2):first-child) {
+    --page-block-gap: calc(2 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > h3:first-child) {
+    --page-block-gap: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > :is(h4, h5, h6):first-child) {
+    --page-block-gap: var(--agaric-font-size, 1rem);
+  }
 }
 /* A task's checkbox (`page-tasks.ts`) starts the block's edge, centred on its
    first line: its box (`min-h-block-line`) counts block mode's `py-1`, which
@@ -3097,26 +3237,12 @@ pre code.hljs {
   }
 }
 
-/* A phone's toasts end left of the floating capture button (`AppToaster`):
-   sonner sizes a toast as the toaster less twice its left offset, which would
-   run it under the button, so the toaster gives up what its right offset has
-   over the left one. Only while the button is on screen: hidden (`data-shown`)
-   or absent, it leaves the toast the full width. */
-@media (max-width: 600px) {
-  body:has([data-testid='quick-capture-fab'][data-shown='true'])
-    [data-sonner-toaster][data-x-position='left'] {
-    width: calc(100% + var(--mobile-offset-left) - var(--mobile-offset-right));
-  }
-}
-
 /* A tap on a toast's button takes the focus from the text, which hides the
-   pinned toolbar the toast stands on and shows the capture button beside it.
+   pinned toolbar the toast stands on and shows the bottom bar in its place.
    The toaster keeps its place until the click has landed, or the button would
    move from under it. The doubled attribute outranks sonner's own transition. */
 [data-sonner-toaster][data-sonner-toaster][data-x-position='left'] {
-  transition:
-    bottom 0s 300ms,
-    width 0s 300ms;
+  transition: bottom 0s 300ms;
 }
 
 /* An open modal sets `pointer-events: none` on the body: a toast over it would

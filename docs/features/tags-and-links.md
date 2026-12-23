@@ -55,7 +55,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Its columns are the title and those properties, the tag's own first; its rows are the tagged pages, and the tagged blocks that hold a value in one of them, with the page each is on.
   The other tagged blocks stay in a list below it, *Also tagged*: a to-do that only mentions `#book` is not a book.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
-  A title opens the page or the block, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
+  A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, over the rows loaded so far.
   A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
@@ -235,7 +235,7 @@ A table takes its columns from what the loaded rows hold, until you pick them wi
 *Columns from the results* goes back to the automatic columns.
 *Status*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.
-In a list, a task's state shows as its checkbox, drawn but not clickable.
+A task's [checkbox](editor.md#markdown-surface) stands before its text, in a list and in a table, and ticks it there.
 
 A table's cells edit their block.
 A click (or `Enter`) on a property or task-state cell opens the same editor the page's Properties table uses; a pick or `Enter` writes it, an emptied value removes it, and `Escape` cancels.

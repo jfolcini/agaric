@@ -6,7 +6,7 @@
  * The touches go through Chromium's own input pipeline (CDP
  * `Input.dispatchTouchEvent`), so any document touch listener sees a real finger.
  *
- * Also: the drawer's Agenda row, and which touch screens get the drawer
+ * Also: a narrow window's Agenda row, and which touch screens get the drawer
  * rather than the pinned sidebar.
  */
 
@@ -66,9 +66,9 @@ test('the drawer opens from the header button, not from a left-edge swipe @mobil
   await openMobileSidebar(page)
 })
 
-// The Agenda gets a drawer row of its own, one tap from anywhere.
-test.describe('Agenda in the drawer @mobile @journal', () => {
-  test.use({ viewport: { width: 360, height: 780 } })
+// A narrow mouse window has no bottom bar, so its drawer keeps the Agenda row.
+test.describe('Agenda in the drawer of a narrow window @mobile @journal', () => {
+  test.use({ viewport: { width: 600, height: 780 }, hasTouch: false, isMobile: false })
 
   test('opens the agenda and closes the drawer', async ({ page }) => {
     await waitForBoot(page)
