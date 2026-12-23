@@ -11,3 +11,5 @@
 - Marking the slide at `animationstart` leaves a frame in which the sheet is on screen and unmarked, and a press got through it. The sheet now counts as sliding from its insertion.
 
 **Red first.** `npx playwright test e2e/sliding-sheet-press.spec.ts --repeat-each=12 --workers=6` with `e2e/helpers.ts` as on `main`: 12 of 12 red, the picker never opens. With the fixture, 20 of 20.
+
+**Suites.** Both Playwright lanes whole on this diff: 1,702 passed on the mock, 1,520 on the bridge, none failed. With #7633 merged in, the 17 changed specs of both sides: 114 passed on the mock.
