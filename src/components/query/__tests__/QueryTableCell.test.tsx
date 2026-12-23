@@ -17,6 +17,7 @@ import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable, type TableColumn } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -52,17 +53,17 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={QUERY} />)
 
-    await user.click(await editCell('project', 'alpha'))
+    await user.click(await editCell('Project', 'alpha'))
     await user.selectOptions(
-      screen.getByRole('combobox', { name: t('pageProperty.valueLabel', { key: 'project' }) }),
+      screen.getByRole('combobox', { name: t('pageProperty.valueLabel', { key: 'Project' }) }),
       'gamma',
     )
 
-    expect(await editCell('project', 'gamma')).toBeInTheDocument()
+    expect(await editCell('Project', 'gamma')).toBeInTheDocument()
     expect(writes()).toEqual(['set_property'])
     expect(latestUndoEntry(SEED_IDS.PAGE_MEETINGS)).toBeDefined()
     expect(toast).toHaveBeenCalledWith(
-      t('queryResult.cell.updated', { column: 'project' }),
+      t('queryResult.cell.updated', { column: 'Project' }),
       expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
     )
 
@@ -71,23 +72,27 @@ describe('a query table cell against the mock backend', () => {
       { action: { onClick: () => void } },
     ]
     options.action.onClick()
-    expect(await editCell('project', 'alpha')).toBeInTheDocument()
+    expect(await editCell('Project', 'alpha')).toBeInTheDocument()
   })
 
   it('opens on Enter, saves a typed text value, and gives the cell its focus back', async () => {
     const user = userEvent.setup()
     render(<QueryResult expression={QUERY} />)
 
-    ;(await editCell('context', '@office')).focus()
+    const closed = await editCell('Context', '@office')
+    expect(closed).not.toHaveAttribute('aria-haspopup')
+    closed.focus()
     await user.keyboard('{Enter}')
     const input = screen.getByRole('textbox', {
-      name: t('pageProperty.valueLabel', { key: 'context' }),
+      name: t('pageProperty.valueLabel', { key: 'Context' }),
     })
     expect(input).toHaveFocus()
+    // The field lies over the value, which keeps the cell its size.
+    expect(input.closest('td')).toHaveTextContent('@office')
     await user.clear(input)
     await user.keyboard('@home{Enter}')
 
-    const cell = await editCell('context', '@home')
+    const cell = await editCell('Context', '@home')
     await waitFor(() => expect(cell).toHaveFocus())
     expect(writes()).toEqual(['set_property'])
   })
@@ -96,10 +101,10 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={QUERY} />)
 
-    await user.click(await editCell('context', '@office'))
+    await user.click(await editCell('Context', '@office'))
     await user.keyboard('changed{Escape}')
 
-    const cell = await editCell('context', '@office')
+    const cell = await editCell('Context', '@office')
     await waitFor(() => expect(cell).toHaveFocus())
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(writes()).toEqual([])
@@ -109,7 +114,7 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={QUERY} />)
 
-    await user.click(await editCell('context', '@office'))
+    await user.click(await editCell('Context', '@office'))
     await user.click(screen.getByRole('button', { name: 'Design review feedback' }))
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -120,14 +125,14 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={`${QUERY} columns:project,context`} />)
 
-    await user.click(await editCell('context', '@office'))
+    await user.click(await editCell('Context', '@office'))
     await user.clear(screen.getByRole('textbox'))
     await user.keyboard('{Enter}')
 
     await waitFor(() =>
       expect(
         within(row('Weekly standup notes')).getByRole('button', {
-          name: t('queryResult.cell.set', { column: 'context' }),
+          name: t('queryResult.cell.set', { column: 'Context' }),
         }),
       ).toBeInTheDocument(),
     )
@@ -136,8 +141,8 @@ describe('a query table cell against the mock backend', () => {
 
   it('sets a task state through set_todo_state', async () => {
     const user = userEvent.setup()
-    render(<QueryResult expression={QUERY} />)
-    await editCell('project', 'alpha')
+    render(<QueryResult expression={`${QUERY} columns:project,todo_state`} />)
+    await editCell('Project', 'alpha')
 
     const status = t('query.column.status')
     await user.click(
@@ -153,8 +158,8 @@ describe('a query table cell against the mock backend', () => {
 
   it('sets a built-in date column through set_property', async () => {
     const user = userEvent.setup()
-    render(<QueryResult expression={QUERY} />)
-    await editCell('project', 'alpha')
+    render(<QueryResult expression={`${QUERY} columns:project,due_date`} />)
+    await editCell('Project', 'alpha')
 
     const due = t('query.column.dueDate')
     await user.click(
@@ -162,13 +167,14 @@ describe('a query table cell against the mock backend', () => {
         name: t('queryResult.cell.set', { column: due }),
       }),
     )
+    expect(screen.getByRole('textbox').closest('td')).toHaveTextContent('—')
     await user.keyboard('2026-12-01{Enter}')
 
     expect(await editCell(due, '2026-12-01')).toBeInTheDocument()
     expect(writes()).toEqual(['set_property'])
   })
 
-  it('writes the page a ref cell picks', async () => {
+  it('writes the page a ref cell picks, and shows its title', async () => {
     await invoke('create_property_def', {
       spaceId: SEED_IDS.SPACE_PERSONAL,
       key: 'owner',
@@ -180,15 +186,16 @@ describe('a query table cell against the mock backend', () => {
 
     await user.click(
       within(await screen.findByRole('table')).getAllByRole('button', {
-        name: t('queryResult.cell.set', { column: 'owner' }),
+        name: t('queryResult.cell.set', { column: 'Owner' }),
       })[0] as HTMLElement,
     )
-    await user.click(await screen.findByRole('button', { name: 'Getting Started' }))
+    ;(await screen.findByRole('button', { name: 'Getting Started' })).focus()
+    await user.keyboard('{Enter}')
 
-    expect(await editCell('owner', SEED_IDS.PAGE_GETTING_STARTED)).toBeInTheDocument()
+    expect(await editCell('Owner', 'Getting Started')).toBeInTheDocument()
     expect(writes()).toEqual(['set_property'])
     expect(toast).toHaveBeenCalledWith(
-      t('queryResult.cell.updated', { column: 'owner' }),
+      t('queryResult.cell.updated', { column: 'Owner' }),
       expect.objectContaining({ action: expect.anything() }),
     )
   })
@@ -225,7 +232,7 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     const { container } = render(<QueryResult expression={`${QUERY} columns:authors`} />)
 
-    await user.click(await editCell('authors', 'Ann, Bob'))
+    await user.click(await editCell('Authors', 'Ann, Bob'))
     const add = screen.getByRole('textbox', {
       name: t('property.addListItem', { key: 'authors' }),
     })
@@ -235,7 +242,7 @@ describe('a query table cell against the mock backend', () => {
     expect(await screen.findByText('Cy')).toBeInTheDocument()
     await user.keyboard('{Escape}')
 
-    const cell = await editCell('authors', 'Ann, Bob, Cy')
+    const cell = await editCell('Authors', 'Ann, Bob, Cy')
     await waitFor(() => expect(cell).toHaveFocus())
     expect(writes()).toEqual(['set_property'])
   })
@@ -246,7 +253,7 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={`${QUERY} columns:cssclasses`} />)
 
-    await user.click(await editCell('cssclasses', 'wide'))
+    await user.click(await editCell('Cssclasses', 'wide'))
     await user.keyboard('dark{Enter}')
     expect(await screen.findByText('dark')).toBeInTheDocument()
     expect(writes()).toEqual(['set_property'])
@@ -256,7 +263,141 @@ describe('a query table cell against the mock backend', () => {
     await holdList('reviewers', 'ref', [SEED_IDS.PAGE_GETTING_STARTED])
     render(<QueryResult expression={`${QUERY} columns:reviewers`} />)
 
-    expect(await editCell('reviewers', 'Getting Started')).toBeInTheDocument()
+    expect(await editCell('Reviewers', 'Getting Started')).toBeInTheDocument()
+  })
+
+  it('opens a ref list on its pages, and stays open after one is added or removed', async () => {
+    await holdList('reviewers', 'ref', [SEED_IDS.PAGE_GETTING_STARTED])
+    const user = userEvent.setup()
+    render(<QueryResult expression={`${QUERY} columns:reviewers`} />)
+
+    await user.click(await editCell('Reviewers', 'Getting Started'))
+    const add = screen.getByRole('button', {
+      name: t('property.addListItem', { key: 'reviewers' }),
+    })
+    expect(add).toHaveFocus()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    await user.click(add)
+    await user.click(await screen.findByRole('button', { name: 'Projects' }))
+    const remove = await screen.findByRole('button', {
+      name: t('property.removeListItem', { item: 'Projects' }),
+    })
+    await user.click(remove)
+    await waitFor(() => expect(remove).not.toBeInTheDocument())
+    expect(writes()).toEqual(['set_property', 'set_property'])
+    expect(add).toBeInTheDocument()
+  })
+
+  it('closes only the page picker on Escape there, then the list on the next', async () => {
+    await holdList('reviewers', 'ref', [SEED_IDS.PAGE_GETTING_STARTED])
+    const user = userEvent.setup()
+    render(<QueryResult expression={`${QUERY} columns:reviewers`} />)
+
+    await user.click(await editCell('Reviewers', 'Getting Started'))
+    const list = screen.getByRole('dialog', { name: 'Reviewers' })
+    await user.click(
+      within(list).getByRole('button', { name: t('property.addListItem', { key: 'reviewers' }) }),
+    )
+    await screen.findByRole('button', { name: 'Projects' })
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Projects' })).not.toBeInTheDocument(),
+    )
+    expect(list).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(list).not.toBeInTheDocument())
+    expect(writes()).toEqual([])
+  })
+
+  it('opens a list over the table, and a press between its items leaves it open', async () => {
+    await holdList('authors', 'text', ['Ann', 'Bob'])
+    const user = userEvent.setup()
+    render(<QueryResult expression={`${QUERY} columns:authors`} />)
+
+    await user.click(await editCell('Authors', 'Ann, Bob'))
+    const popover = screen.getByRole('dialog', { name: 'Authors' })
+    await user.click(popover)
+    expect(popover).toBeInTheDocument()
+    expect(within(popover).getByText('Bob')).toBeInTheDocument()
+  })
+
+  describe('a date with a time', () => {
+    const before = formatDatetimeForDisplay('2099-01-15T09:30Z')
+
+    async function openLent(user: ReturnType<typeof userEvent.setup>) {
+      await invoke('create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'lent',
+        valueType: 'datetime',
+        options: null,
+      })
+      await invoke('set_property', {
+        blockId: SEED_IDS.BLOCK_MTG_1,
+        key: 'lent',
+        value: { ...makePropertyRow({ key: 'lent' }), value_date: '2099-01-15T09:30Z' },
+      })
+      mockedInvoke.mockClear()
+      render(<QueryResult expression={`${QUERY} columns:lent`} />)
+      await user.click(await editCell('Lent', before))
+      const popover = screen.getByRole('dialog', { name: 'Lent' })
+      const date = within(popover).getByRole('textbox')
+      expect(date).toHaveFocus()
+      await user.clear(date)
+      await user.keyboard('2099-01-20')
+      return popover
+    }
+
+    it('is written by a press outside', async () => {
+      const user = userEvent.setup()
+      await openLent(user)
+      await user.click(screen.getByRole('columnheader', { name: /Lent/ }))
+
+      expect(await editCell('Lent', before.replace('01-15', '01-20'))).toBeInTheDocument()
+      expect(writes()).toEqual(['set_property'])
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it('stays open from the date to the time, and Enter writes and closes it', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.tab()
+      const day = before.replace('01-15', '01-20')
+      expect(await editCell('Lent', day)).toBeInTheDocument()
+      const time = within(popover).getByLabelText(/time/i)
+      expect(time).toHaveFocus()
+      fireEvent.change(time, { target: { value: '23:45' } })
+      await user.keyboard('{Enter}')
+
+      const cell = await editCell('Lent', day.replace(/\d\d:\d\d/, '23:45'))
+      expect(popover).not.toBeInTheDocument()
+      expect(cell).toHaveFocus()
+      expect(writes()).toEqual(['set_property', 'set_property'])
+    })
+
+    it('closes on Enter when the date was written on the way and the time is right', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.tab()
+      const day = before.replace('01-15', '01-20')
+      expect(await editCell('Lent', day)).toBeInTheDocument()
+      await user.keyboard('{Enter}')
+
+      await waitFor(() => expect(popover).not.toBeInTheDocument())
+      expect(await editCell('Lent', day)).toHaveFocus()
+      expect(writes()).toEqual(['set_property'])
+    })
+
+    it('keeps its value on Escape', async () => {
+      const user = userEvent.setup()
+      const popover = await openLent(user)
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => expect(popover).not.toBeInTheDocument())
+      expect(await editCell('Lent', before)).toHaveFocus()
+      expect(writes()).toEqual([])
+    })
   })
 
   it('shows an error toast and keeps the value when the write is rejected', async () => {
@@ -268,11 +409,11 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     render(<QueryResult expression={QUERY} />)
 
-    await user.click(await editCell('project', 'alpha'))
+    await user.click(await editCell('Project', 'alpha'))
     await user.selectOptions(screen.getByRole('combobox'), 'gamma')
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('property.saveFailed')))
-    expect(await editCell('project', 'alpha')).toBeInTheDocument()
+    expect(await editCell('Project', 'alpha')).toBeInTheDocument()
     expect(toast).not.toHaveBeenCalled()
   })
 
@@ -280,19 +421,19 @@ describe('a query table cell against the mock backend', () => {
     const user = userEvent.setup()
     const { container } = render(<QueryResult expression={QUERY} />)
 
-    await user.click(await editCell('context', '@office'))
+    await user.click(await editCell('Context', '@office'))
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
     await user.keyboard('{Escape}')
-    await user.click(await editCell('project', 'alpha'))
+    await user.click(await editCell('Project', 'alpha'))
     expect(screen.getByRole('combobox')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
   it('leaves the arrow keys alone while no cell is open', async () => {
     render(<QueryResult expression={QUERY} />)
-    const cell = await editCell('context', '@office')
+    const cell = await editCell('Context', '@office')
     cell.focus()
 
     // `fireEvent` answers whether the event went unprevented.
@@ -306,8 +447,8 @@ describe('a query table cell against the mock backend', () => {
 describe('a query table cell and its definition', () => {
   const columns: TableColumn[] = [
     { key: 'content', label: 'Content' },
-    { key: 'prop:estimate', label: 'estimate', propKey: 'estimate' },
-    { key: 'prop:created_at', label: 'created_at', propKey: 'created_at' },
+    { key: 'prop:estimate', label: 'Estimate', propKey: 'estimate' },
+    { key: 'prop:created_at', label: 'Created At', propKey: 'created_at' },
   ]
   const estimate: PropertyDefinition = {
     key: 'estimate',
@@ -344,7 +485,7 @@ describe('a query table cell and its definition', () => {
     const user = userEvent.setup()
     renderTable()
 
-    await user.click(await editCell('estimate', 'soon'))
+    await user.click(await editCell('Estimate', 'soon'))
     await user.keyboard('er{Enter}')
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('property.invalidNumber')))
@@ -353,10 +494,10 @@ describe('a query table cell and its definition', () => {
 
   it('does not edit a key the app manages', async () => {
     renderTable()
-    await editCell('estimate', 'soon')
+    await editCell('Estimate', 'soon')
 
     expect(
-      screen.queryByRole('button', { name: t('queryResult.cell.set', { column: 'created_at' }) }),
+      screen.queryByRole('button', { name: t('queryResult.cell.set', { column: 'Created At' }) }),
     ).not.toBeInTheDocument()
   })
 })
