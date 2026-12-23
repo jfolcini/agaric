@@ -1,4 +1,4 @@
-# Session 5067 — What travels with a page that moved to another space
+# Session 5075 — What travels with a page that moved to another space
 
 Second of two PRs for #7586: what travels with a page (items 3, 4, 5, 6). Session 5017 settled the copies. Item 9 is not built, and item 3 is built for text and blocks only; both are said below.
 
@@ -27,4 +27,4 @@ Shown red before each fix, with only the test added: the alias test read `["drop
 
 By `just falsify`, each red on the predicted assertion: the alias removal at the purge (the other device read `["dropped", "kept"]`), the attachment tombstone (`["dropped.png", "kept.png"]`), the re-root (the outer page stayed the parent), the stamp over the subtree (the clock instead of one past the earlier stamp), the mark for unseen text (the mover's text stayed), the carry of kept blocks (the new block stayed in the old space), the carry of dragged blocks (nothing changed), the seeding of a block only the losing copy held (no row), the twin text (`as both had it`), and the notice put back at the import (one toast for a block that had followed its page).
 
-Session 5017 announced this log as 5018. The numbering window had moved above that by the time it was written, so it took the next free number.
+Session 5017 announced this log as 5018. The numbering window had moved above that by the time it was written, so it took the next free number, twice: a log merged under the first one while this branch was in review.
