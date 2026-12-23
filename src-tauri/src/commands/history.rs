@@ -1150,6 +1150,106 @@ async fn apply_reverse_delete_block(
     Ok(cohort)
 }
 
+/// What an undo reports: the op it reversed and the op it appended.
+fn undo_result(
+    reversed: &OpRef,
+    reversed_op_type: &str,
+    reverse: &OpPayload,
+    appended: &op_log::OpRecord,
+) -> UndoResult {
+    UndoResult {
+        reversed_op: reversed.clone(),
+        reversed_op_type: reversed_op_type.to_owned(),
+        block_id: reverse.block_id().map(str::to_owned),
+        new_op_ref: OpRef {
+            device_id: appended.device_id.clone(),
+            seq: appended.seq,
+        },
+        new_op_type: reverse.op_type_str().to_owned(),
+        is_redo: false,
+    }
+}
+
+/// Whether `op` made its block: a create, or the redo that brought an undone
+/// create back, however often the two alternated. An undo of either takes the
+/// block back out.
+async fn is_a_create_or_its_redo(tx: &mut CommandTx, op: &OpRef) -> Result<bool, AppError> {
+    let origin = sqlx::query_scalar!(
+        r#"WITH RECURSIVE chain(op_type, reverses_device_id, reverses_seq, depth) AS (
+               SELECT op_type, reverses_device_id, reverses_seq, 0
+                 FROM op_log WHERE device_id = ?1 AND seq = ?2
+               UNION ALL
+               SELECT o.op_type, o.reverses_device_id, o.reverses_seq, chain.depth + 1
+                 FROM op_log o JOIN chain
+                   ON o.device_id = chain.reverses_device_id AND o.seq = chain.reverses_seq
+                WHERE chain.depth < 100
+           )
+           SELECT op_type AS "op_type!: String" FROM chain ORDER BY depth DESC LIMIT 1"#,
+        op.device_id,
+        op.seq,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    Ok(origin.as_deref() == Some("create_block"))
+}
+
+/// Before an undo takes back the create of `block_id`: the blocks under it
+/// that this device did not put there move out to its place among its
+/// siblings, in their order, so the delete's cascade takes only what this
+/// device made (`merge_blocks_inner` moves a merged block's children out the
+/// same way). A block is this device's when its newest local create or move
+/// names the parent it has now; what lies under another device's block goes
+/// with it. A block with no parent has no place a block could take, so
+/// nothing moves.
+async fn move_out_what_other_devices_placed(
+    tx: &mut CommandTx,
+    state: &agaric_engine::loro::shared::LoroState,
+    device_id: &str,
+    block_id: &str,
+) -> Result<(), AppError> {
+    let Some(agaric_store::op::BlockPlacement {
+        parent_id: Some(parent),
+        index,
+    }) = super::blocks::move_ops::live_placement(tx, block_id).await?
+    else {
+        return Ok(());
+    };
+    // The walk starts at the block itself, which is this device's, and goes
+    // down only through this device's blocks.
+    let placed_by_others = sqlx::query_scalar!(
+        r#"WITH RECURSIVE below(id, ours, depth, position) AS (
+               SELECT CAST(?1 AS TEXT), 1, 0, 0
+               UNION ALL
+               SELECT b.id, b.parent_id IS (
+                          SELECT COALESCE(json_extract(o.payload, '$.new_parent_id'),
+                                          json_extract(o.payload, '$.parent_id'))
+                            FROM op_log o
+                           WHERE o.block_id = b.id AND o.is_replicated = 0
+                             AND o.op_type IN ('create_block', 'move_block')
+                           ORDER BY o.created_at DESC, o.seq DESC LIMIT 1),
+                      below.depth + 1, b.position
+                 FROM blocks b JOIN below ON b.parent_id = below.id
+                WHERE below.ours AND b.deleted_at IS NULL AND below.depth < 100
+           )
+           SELECT id AS "id!: String" FROM below WHERE NOT ours ORDER BY depth, position, id"#,
+        block_id,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    for (id, slot) in placed_by_others.into_iter().zip(index..) {
+        super::blocks::move_ops::move_block_in_tx(
+            tx,
+            state,
+            device_id,
+            id,
+            Some(parent.as_str().to_owned()),
+            slot,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 /// `RestoreBlock` arm of [`apply_reverse_in_tx`]: cascade restore (same as
 /// `restore_block_inner`). Returns everything it brought back to life — the
 /// descendant cohort followed by the ancestor chain — or an empty list
@@ -2033,6 +2133,11 @@ async fn apply_reverses_in_order(
             }
             return Err(e);
         }
+        if let OpPayload::DeleteBlock(p) = reverse_payload
+            && is_a_create_or_its_redo(tx, op_ref).await?
+        {
+            move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
+        }
         let mut reverse_payload =
             with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload
@@ -2101,20 +2206,8 @@ async fn apply_reverses_in_order(
             );
         }
 
-        results_tagged.push((
-            *created_at,
-            UndoResult {
-                reversed_op: op_ref.clone(),
-                reversed_op_type: reversed_op_type.clone(),
-                block_id: reverse_payload.block_id().map(str::to_owned),
-                new_op_ref: OpRef {
-                    device_id: op_record.device_id.clone(),
-                    seq: op_record.seq,
-                },
-                new_op_type: reverse_payload.op_type_str().to_owned(),
-                is_redo: false,
-            },
-        ));
+        let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
+        results_tagged.push((*created_at, undone));
 
         tx.enqueue_background(op_record);
     }
