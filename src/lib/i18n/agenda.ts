@@ -12,11 +12,9 @@ export const agenda: Record<string, string> = {
   'donePanel.title': 'Completed',
 
   // Translators: DonePanel. "Load more" button under the list and its screen-reader
-  // labels. "→" separates a page title from the task in each row (keep an arrow
-  // pointing in your reading direction). "Untitled" = name shown for a page with no title.
+  // labels. "Untitled" = name shown for a page with no title.
   // "Completed items" = screen-reader name of the panel; {{title}} = a page title.
   'donePanel.loadMore': 'Load more',
-  'donePanel.breadcrumbArrow': '\u2192',
   'donePanel.untitled': 'Untitled',
   'donePanel.completedItems': 'Completed items',
   'donePanel.loadingMore': 'Loading more completed items',
@@ -117,10 +115,6 @@ export const agenda: Record<string, string> = {
   // belong to no page.
   'agenda.noPage': 'No page',
 
-  // Translators: Agenda tab of the Journal: separator between a page title and the task in each
-  // row. Keep an arrow pointing in your reading direction.
-  'agenda.breadcrumbArrow': '\u2192',
-
   // Translators: The name of the small "blocked" icon on a task that waits for another task, and
   // the text a tap on it opens;
   // {{title}} = the text of the task it waits for. The last string is a warning toast (brief
@@ -203,13 +197,11 @@ export const agenda: Record<string, string> = {
 
   // Translators: DuePanel: "Load more" button under the list and its screen-reader
   // labels; then a toast (brief pop-up message) when the panel cannot load.
-  // "→" separates a page title from the task in each row (keep an arrow pointing in your
-  // reading direction). "Untitled" = name shown for a page with no title.
+  // "Untitled" = name shown for a page with no title.
   'duePanel.loadMore': 'Load more',
   'duePanel.loadingMore': 'Loading more agenda items',
   'duePanel.loadMoreLabel': 'Load more agenda items',
   'duePanel.loadAgendaFailed': 'Failed to load agenda',
-  'duePanel.breadcrumbArrow': '\u2192',
   'duePanel.untitled': 'Untitled',
 
   // Translators: DuePanel, the Journal day's task panel: its heading; the screen-reader name of
@@ -240,19 +232,10 @@ export const agenda: Record<string, string> = {
   'duePanel.projectedListLabel': 'Projected entries',
   'duePanel.projectedBadge': 'Projected',
   'due.projected': 'Projected',
-  // Translators: DuePanel, after the scheduled date (planned start) of a task that is past it,
-  // inside parentheses: how many days ago it was scheduled ("d" = days, very short).
-  'duePanel.scheduledDaysAgo_one': '{{count}}d ago',
-  'duePanel.scheduledDaysAgo_other': '{{count}}d ago',
 
   // Translators: DonePanel (tasks completed on a Journal day) empty state.
   'donePanel.empty': 'No completed items yet.',
   'donePanel.noneYet': 'No completed items yet.',
-
-  // Translators: DuePanel, after the due date of an overdue task, inside parentheses; "d" = days,
-  // very short. {{count}} = number of days, e.g. "(3d overdue)".
-  'duePanel.daysOverdue_one': '{{count}}d overdue',
-  'duePanel.daysOverdue_other': '{{count}}d overdue',
 
   // Translators: Preview line under a date input: "Parsed: <the understood date> (press Enter to
   // apply)". The second part goes inside the parentheses, lower case.

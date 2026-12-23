@@ -36,7 +36,7 @@ import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { recordAttachmentInvalidation } from '@/lib/attachment-invalidation'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { SYSTEM_MANAGED_PROPERTY_KEYS } from '@/lib/property-save-utils'
@@ -2173,10 +2173,10 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     )
     expect(
       (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-10-20') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-10-20T00:00')) }))
     expect(
       (await inBlock(container, ids[1] as string, '.scheduled-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.scheduledDate', { date: formatCompactDate('2026-11-01') }))
+    ).toContain(t('block.scheduledDate', { date: formatFullDate(new Date('2026-11-01T00:00')) }))
     expect(
       container.querySelector(`[data-page-block-id="${ids[2]}"] .block-metadata-row`),
     ).toBeNull()
@@ -2287,7 +2287,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     await waitFor(async () => {
       expect(
         (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-      ).toBe(t('block.dueDate', { date: formatCompactDate('2026-12-24') }))
+      ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-12-24T00:00')) }))
     })
     expect(screen.queryByTestId('date-picker-popup')).toBeNull()
 
@@ -2320,7 +2320,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     expect(backendRow(ids[0] as string).due_date).toBe('2026-10-20')
     expect(
       (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-10-20') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-10-20T00:00')) }))
   })
 
   it('a scheduled date the command refuses says so, and the chip keeps the date the backend holds', async () => {
@@ -2342,7 +2342,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     expect(backendRow(ids[0] as string).scheduled_date).toBe('2026-11-01')
     expect(
       (await inBlock(container, ids[0] as string, '.scheduled-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.scheduledDate', { date: formatCompactDate('2026-11-01') }))
+    ).toContain(t('block.scheduledDate', { date: formatFullDate(new Date('2026-11-01T00:00')) }))
   })
 
   it('a clear in the drawer the command refuses says so, and the chip keeps the date', async () => {
@@ -2380,7 +2380,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     expect(backendRow(ids[0] as string).due_date).toBe('2026-10-20')
     expect(
       (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-10-20') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-10-20T00:00')) }))
   })
 
   it('opening the picker neither leaves the block nor commits what is typed in it', async () => {
@@ -2557,7 +2557,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
     expect(
       (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-10-21') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-10-21T00:00')) }))
   })
 
   it('a peer’s priority and dates, set or cleared, show on reload, outside the document and its undo', async () => {
@@ -3128,7 +3128,7 @@ describe('PageModeEditor properties (#5743)', () => {
       container
         .querySelector(`[data-page-block-id="${next}"] .due-date-chip`)
         ?.getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-10-27') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-10-27T00:00')) }))
     expect(
       container.querySelector(`[data-page-block-id="${next}"] .repeat-indicator`),
     ).not.toBeNull()
@@ -5063,7 +5063,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     })
     expect(
       (await inBlock(container, ids[0] as string, '.due-date-chip')).getAttribute('aria-label'),
-    ).toBe(t('block.dueDate', { date: formatCompactDate('2026-12-24') }))
+    ).toContain(t('block.dueDate', { date: formatFullDate(new Date('2026-12-24T00:00')) }))
     expect(backendRow(ids[1] as string).due_date).toBeNull()
 
     caretTo(editor, 0)

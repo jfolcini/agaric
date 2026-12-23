@@ -102,9 +102,9 @@
       "error": null,
       "name": "group_reverts_what_it_enumerated",
       "returns": [
-        "undo_page_group#reversed_op_type=move_block#new_op_type=move_block#is_redo=false",
-        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false",
-        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+        "undo_page_group#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B5",
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B5",
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B5"
       ]
     }
   ],

@@ -37,9 +37,6 @@ export function Menu(): ReactElement {
           <PopoverMenuItem data-force="focus focus-visible">
             <Copy /> Focused
           </PopoverMenuItem>
-          <PopoverMenuItem active>
-            <Copy /> Current
-          </PopoverMenuItem>
           <PopoverMenuItem>
             <Copy /> Turn into <MenuRowChevron expanded={false} />
           </PopoverMenuItem>

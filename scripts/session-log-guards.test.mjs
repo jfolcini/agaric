@@ -137,6 +137,45 @@ void test('a split into a letter already merged fails the numbering guard', () =
     assert.match(r.out, /session-101a-second\.md — session 101a is already taken/)
   }))
 
+// A conflicted merge of main is finished with `git commit`, which stages main's
+// new logs against HEAD as if this commit wrote them.
+void test('a merge of main passes with the logs it brings, and still checks its own', () =>
+  withFixture(({ git, write, run }) => {
+    git('checkout', '-q', '-b', 'feature')
+    write('session-105-mine.md', '# Session 105 — mine\n')
+    git('add', '-A')
+    git('commit', '-qm', 'my log')
+    git('checkout', '-q', '--detach', 'origin/main')
+    write('session-103-theirs.md', '# Session 103 — theirs\n')
+    write('session-104-theirs.md', '# Session 104 — theirs\n')
+    git('add', '-A')
+    git('commit', '-qm', 'merged meanwhile')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git('checkout', '-q', 'feature')
+    git('merge', '-q', '--no-commit', '--no-ff', 'origin/main')
+
+    const merge = run(NUMBERING)
+    assert.equal(merge.code, 0, merge.out)
+
+    write('session-104-new.md', '# Session 104 — new\n')
+    git('add', '-A')
+    const taken = run(NUMBERING)
+    assert.equal(taken.code, 1, taken.out)
+    assert.match(taken.out, /session-104-new\.md — session number 104 is already taken/)
+    assert.doesNotMatch(taken.out, /theirs\.md/)
+  }))
+
+void test('a log staged under a name main holds, with other text, fails the numbering guard', () =>
+  withFixture(({ git, write, run }) => {
+    git('rm', '-q', '--cached', `${LOG}/session-102-solo.md`)
+    git('commit', '-qm', 'a base without it')
+    write('session-102-solo.md', '# Session 102 — another\n')
+    git('add', '-A')
+    const r = run(NUMBERING)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /session-102-solo\.md — session number 102 is already taken/)
+  }))
+
 void test('a zero-padded number fails the numbering guard and names the unpadded file', () =>
   withFixture((fx) => {
     fx.write('session-0103-padded.md', '# Session 0103 — padded\n')

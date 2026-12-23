@@ -5691,6 +5691,8 @@ export type UndoResult = {
 	 *  Used by the frontend to show a descriptive toast ("Undid create", "Undid edit", etc.).
 	 */
 	reversed_op_type: string,
+	/**  The block the reverse op names ([`OpPayload::block_id`]), whose text the toast shows. */
+	block_id: string | null,
 	/**  The newly appended reverse op. */
 	new_op_ref: OpRef,
 	/**  The op_type of the newly appended op. */

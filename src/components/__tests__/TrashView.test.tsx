@@ -108,6 +108,14 @@ function listTrashWithUnloadedTail(args: Readonly<Record<string, unknown>>) {
   }
 }
 
+/** What is still in the Trash once a purge or restore of all of it failed part way. */
+const LEFT_OVER = {
+  items: [makeBlock({ id: 'F0', content: 'left over', deleted_at: 1736899200000 })],
+  next_cursor: null,
+  has_more: false,
+  total_count: null,
+}
+
 /**
  * Helper: mock invoke to return items on list_trash and empty [] on batch_resolve.
  * Returns the page so callers can reference it.
@@ -1969,7 +1977,7 @@ describe('TrashView', () => {
     // Two purge_blocks_by_ids chunks: MAX_BATCH_BLOCK_IDS (succeeds), then 1 (fails).
     let purgeCalls = 0
     stubInvoke({
-      list_trash: listTrashWithUnloadedTail,
+      list_trash: (args) => (purgeCalls === 0 ? listTrashWithUnloadedTail(args) : LEFT_OVER),
       batch_resolve: () => [],
       purge_blocks_by_ids: () => {
         purgeCalls += 1
@@ -1993,6 +2001,9 @@ describe('TrashView', () => {
     // NOT the generic "nothing happened" copy.
     expect(toast.error).not.toHaveBeenCalledWith('Failed to empty trash')
     expect(purgeCalls).toBe(2)
+    // The list shows what is still in the Trash.
+    expect(await screen.findByText('left over')).toBeInTheDocument()
+    expect(screen.queryByText('item 1')).not.toBeInTheDocument()
   })
 
   // `trash.emptyTrashPartial` had the same missing-plural defect as
@@ -2311,7 +2322,7 @@ describe('TrashView', () => {
     _resetGraphStructureEventsForTest()
     let restoreCalls = 0
     stubInvoke({
-      list_trash: listTrashWithUnloadedTail,
+      list_trash: (args) => (restoreCalls === 0 ? listTrashWithUnloadedTail(args) : LEFT_OVER),
       batch_resolve: (args) =>
         ((args['ids'] as string[] | undefined) ?? [])
           .filter((id) => id === 'B1')
@@ -2344,6 +2355,9 @@ describe('TrashView', () => {
     // What the failure path used to skip.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
     await waitFor(() => expect(useResolveStore.getState().resolveStatus('B1')).toBe('active'))
+    // The list shows what is still in the Trash.
+    expect(await screen.findByText('left over')).toBeInTheDocument()
+    expect(screen.queryByText('item 1')).not.toBeInTheDocument()
   })
 
   it('relabeled batch buttons say Restore Selected / Purge Selected', async () => {

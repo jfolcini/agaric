@@ -196,29 +196,33 @@
       "error": null,
       "name": "undo_the_move_and_its_link",
       "returns": [
-        "undo_ops#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false",
-        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false",
-        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false"
+        "undo_ops#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B10",
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B6",
+        "undo_ops#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B3"
       ]
     },
     {
       "code": null,
       "error": null,
       "name": "redo_the_first_move",
-      "returns": ["redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true"]
+      "returns": [
+        "redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true#block_id=B3"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "redo_the_second_move",
-      "returns": ["redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true"]
+      "returns": [
+        "redo_page_op#reversed_op_type=move_block#new_op_type=move_block#is_redo=true#block_id=B6"
+      ]
     },
     {
       "code": null,
       "error": null,
       "name": "redo_the_link",
       "returns": [
-        "redo_page_op#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=true"
+        "redo_page_op#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=true#block_id=B10"
       ]
     }
   ],
