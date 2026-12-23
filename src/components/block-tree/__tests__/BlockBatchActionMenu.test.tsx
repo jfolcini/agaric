@@ -1,29 +1,32 @@
 /**
- * Tests for BlockBatchActionMenu — the sticky batch-operations toolbar shown
- * when multiple blocks are selected.
- *
- * Validates:
- *  - Renders nothing when no blocks, or one, are selected
- *  - Renders the selected-count and the four TODO-state buttons + Delete +
- *    Clear-selection when a selection exists
- *  - Each TODO-state button calls onBatchSetTodo with the right state
- *    (null / 'TODO' / 'DOING' / 'DONE')
- *  - The Delete button opens the confirm dialog (onSetBatchDeleteConfirm(true))
- *  - The dialog's confirm action calls onBatchDelete; cancel/close calls
- *    onSetBatchDeleteConfirm(false)
- *  - The Clear (X) button calls onClearSelection
- *  - batchInProgress disables the TODO + Delete buttons
- *  - a11y: axe audit passes
+ * Tests for BlockBatchActionMenu — the bar for selected blocks: when it shows,
+ * what each of its menus writes, and the Delete that asks first.
  */
 
-import { render, screen, within } from '@testing-library/react'
+import { invoke } from '@tauri-apps/api/core'
+import { act, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMenu'
+import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import type { TagCacheRow } from '@/lib/bindings'
+import { dayFromToday } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { useBlockStore } from '@/stores/blocks'
+import { useSpaceStore } from '@/stores/space'
+
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => false) }))
+
+/** The menus are portalled, so the audit is over the body, which has no landmarks here. */
+const AXE_POPOVER = { rules: { region: { enabled: false } } }
+
+beforeEach(() => {
+  vi.mocked(usePhoneLayout).mockReturnValue(false)
+})
 
 interface Overrides {
   selectedBlockIds?: string[]
@@ -32,7 +35,9 @@ interface Overrides {
   batchInProgress?: boolean
   batchDeleteConfirm?: boolean
   onBatchSetTodo?: (state: string | null) => void
-  onBatchSetPriority?: (() => void) | undefined
+  onBatchSetPriority?: (priority: string | null) => void
+  onBatchSetDate?: (day: string | null) => void
+  onBatchAddTag?: (tag: TagCacheRow) => void
   onMoveToPage?: () => void
   onBatchDelete?: () => void
   onSetBatchDeleteConfirm?: (open: boolean) => void
@@ -46,6 +51,8 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
     batchDeleteConfirm: false,
     onBatchSetTodo: vi.fn(),
     onBatchSetPriority: vi.fn(),
+    onBatchSetDate: vi.fn(),
+    onBatchAddTag: vi.fn(),
     onMoveToPage: vi.fn(),
     onBatchDelete: vi.fn(),
     onSetBatchDeleteConfirm: vi.fn(),
@@ -71,6 +78,29 @@ describe('BlockBatchActionMenu', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('renders nothing on a phone when nothing is selected here', () => {
+    vi.mocked(usePhoneLayout).mockReturnValue(true)
+    const { container } = renderToolbar({ selectedBlockIds: [], wholeSelection: ['A', 'B'] })
+    expect(container.innerHTML).toBe('')
+  })
+
+  // The phone's bottom bar gives its place to a toolbar pinned at the foot.
+  it.each([true, false])('phone %s: is pinned at the foot only on a phone', (phone) => {
+    vi.mocked(usePhoneLayout).mockReturnValue(phone)
+    const { unmount } = renderToolbar()
+    const { result } = renderHook(() => usePinnedToolbarShown())
+    expect(result.current).toBe(phone)
+    act(() => unmount())
+    expect(result.current).toBe(false)
+  })
+
+  // A phone has no Escape: the bar's ✕ ends the selection. Under the list it shifts nothing.
+  it('shows from one block on a phone, not at the top', () => {
+    vi.mocked(usePhoneLayout).mockReturnValue(true)
+    renderToolbar({ selectedBlockIds: ['A'] })
+    expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-0')
+  })
+
   // One block selected in each of two journal days is a selection of two.
   it("renders for a tree's one block when the whole selection holds two", () => {
     renderToolbar({ selectedBlockIds: ['A'], wholeSelection: ['A', 'ON_ANOTHER_DAY'] })
@@ -94,76 +124,99 @@ describe('BlockBatchActionMenu', () => {
     expect(within(toolbar).getByText(`3 ${t('blockContext.selected')}`)).toBeInTheDocument()
   })
 
-  it('renders the four TODO-state buttons, Delete and Clear-selection', () => {
+  // ── State and Priority ─────────────────────────────────────────────
+  it.each([
+    [t('blockContext.state'), ['TODO', 'DOING', 'DONE', 'CANCELLED', t('blockContext.noStatus')]],
+    [
+      t('blockContext.priority'),
+      [
+        t('toolbar.priority1'),
+        t('toolbar.priority2'),
+        t('toolbar.priority3'),
+        t('blockContext.noPriority'),
+      ],
+    ],
+  ])('%s opens on its choices, with no a11y violations', async (name, choices) => {
+    const user = userEvent.setup()
     renderToolbar()
 
-    const toolbar = screen.getByTestId('batch-toolbar')
-    expect(
-      within(toolbar).getByRole('button', { name: t('blockContext.clear') }),
-    ).toBeInTheDocument()
-    expect(
-      within(toolbar).getByRole('button', { name: t('blockContext.todoLabel') }),
-    ).toBeInTheDocument()
-    expect(
-      within(toolbar).getByRole('button', { name: t('blockContext.doingLabel') }),
-    ).toBeInTheDocument()
-    expect(
-      within(toolbar).getByRole('button', { name: t('blockContext.doneLabel') }),
-    ).toBeInTheDocument()
-    expect(
-      within(toolbar).getByRole('button', { name: t('blockContext.delete') }),
-    ).toBeInTheDocument()
-    expect(
-      within(toolbar).getByRole('button', { name: t('history.clearSelectionButton') }),
-    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name }))
+
+    const rows = within(screen.getByRole('list', { name })).getAllByRole('button')
+    expect(rows.map((row) => row.textContent)).toEqual(choices)
+    expect(await axe(document.body, AXE_POPOVER)).toHaveNoViolations()
   })
 
-  // ── TODO-state actions ─────────────────────────────────────────────
-  it('Clear button calls onBatchSetTodo with null', async () => {
+  it.each([
+    ['CANCELLED', 'CANCELLED'],
+    [t('blockContext.noStatus'), null],
+  ])('State %s sets %s and closes the menu', async (name, state) => {
     const user = userEvent.setup()
     const { props } = renderToolbar()
 
-    await user.click(screen.getByRole('button', { name: t('blockContext.clear') }))
+    await user.click(screen.getByRole('button', { name: t('blockContext.state') }))
+    await user.click(screen.getByRole('button', { name }))
 
-    expect(props.onBatchSetTodo).toHaveBeenCalledTimes(1)
-    expect(props.onBatchSetTodo).toHaveBeenCalledWith(null)
+    expect(props.onBatchSetTodo).toHaveBeenCalledExactlyOnceWith(state)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('TODO button calls onBatchSetTodo with "TODO"', async () => {
+  it.each([
+    [t('toolbar.priority2'), '2'],
+    [t('blockContext.noPriority'), null],
+  ])('Priority %s sets %s and closes the menu', async (name, priority) => {
     const user = userEvent.setup()
     const { props } = renderToolbar()
 
-    await user.click(screen.getByRole('button', { name: t('blockContext.todoLabel') }))
+    await user.click(screen.getByRole('button', { name: t('blockContext.priority') }))
+    await user.click(screen.getByRole('button', { name }))
 
-    expect(props.onBatchSetTodo).toHaveBeenCalledWith('TODO')
+    expect(props.onBatchSetPriority).toHaveBeenCalledExactlyOnceWith(priority)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('DOING button calls onBatchSetTodo with "DOING"', async () => {
+  // ── Date and Tag ───────────────────────────────────────────────────
+  it('Date sets the picked day', async () => {
     const user = userEvent.setup()
     const { props } = renderToolbar()
 
-    await user.click(screen.getByRole('button', { name: t('blockContext.doingLabel') }))
+    await user.click(screen.getByRole('button', { name: t('blockContext.date') }))
+    await screen.findByRole('grid')
+    const today = document.querySelector(`[data-day="${dayFromToday(0)}"] button`)
+    await user.click(today as HTMLElement)
 
-    expect(props.onBatchSetTodo).toHaveBeenCalledWith('DOING')
+    expect(props.onBatchSetDate).toHaveBeenCalledExactlyOnceWith(dayFromToday(0))
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument()
   })
 
-  // ── Priority parity ────────────────────────────────────────
-  it('renders a Priority button and calls onBatchSetPriority (parity with the bulk context menu)', async () => {
+  it('Date clears the date, and closing its calendar changes nothing', async () => {
     const user = userEvent.setup()
     const { props } = renderToolbar()
 
-    const priorityBtn = screen.getByRole('button', { name: t('contextMenu.cyclePrioritySelected') })
-    expect(priorityBtn).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('blockContext.date') }))
+    await screen.findByRole('grid')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument()
+    expect(props.onBatchSetDate).not.toHaveBeenCalled()
 
-    await user.click(priorityBtn)
-    expect(props.onBatchSetPriority).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: t('blockContext.date') }))
+    await user.click(await screen.findByRole('button', { name: t('datePicker.clearDate') }))
+    expect(props.onBatchSetDate).toHaveBeenCalledExactlyOnceWith(null)
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument()
   })
 
-  it('hides the Priority button when no onBatchSetPriority handler is provided', () => {
-    renderToolbar({ onBatchSetPriority: undefined })
-    expect(
-      screen.queryByRole('button', { name: t('contextMenu.cyclePrioritySelected') }),
-    ).not.toBeInTheDocument()
+  it('Tag adds the picked tag and closes its search', async () => {
+    const tag = { tag_id: 'TAG_1', name: 'work', usage_count: 1, updated_at: '2026-01-01' }
+    stubInvoke(vi.mocked(invoke), { list_tags_by_prefix: () => [tag] })
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+    const user = userEvent.setup()
+    const { props } = renderToolbar()
+
+    await user.click(screen.getByRole('button', { name: t('blockContext.tag') }))
+    await user.click(await screen.findByRole('option', { name: /work/ }))
+
+    expect(props.onBatchAddTag).toHaveBeenCalledExactlyOnceWith(tag)
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
   it('asks where the selection goes to', async () => {
@@ -171,15 +224,6 @@ describe('BlockBatchActionMenu', () => {
     const { props } = renderToolbar()
     await user.click(screen.getByRole('button', { name: t('contextMenu.moveToPage') }))
     expect(props.onMoveToPage).toHaveBeenCalledTimes(1)
-  })
-
-  it('DONE button calls onBatchSetTodo with "DONE"', async () => {
-    const user = userEvent.setup()
-    const { props } = renderToolbar()
-
-    await user.click(screen.getByRole('button', { name: t('blockContext.doneLabel') }))
-
-    expect(props.onBatchSetTodo).toHaveBeenCalledWith('DONE')
   })
 
   // ── Delete + confirm dialog ────────────────────────────────────────
@@ -271,29 +315,17 @@ describe('BlockBatchActionMenu', () => {
   })
 
   // ── Disabled state ─────────────────────────────────────────────────
-  it('disables the TODO-state and Delete buttons while a batch is in progress', () => {
+  // The next change goes after the one being written; what takes the blocks away waits.
+  it('waits with Delete and Move to page while a batch is in progress, not with the rest', () => {
     renderToolbar({ batchInProgress: true })
 
     const toolbar = screen.getByTestId('batch-toolbar')
-    for (const name of [
-      t('blockContext.clear'),
-      t('blockContext.todoLabel'),
-      t('blockContext.doingLabel'),
-      t('blockContext.doneLabel'),
-      t('contextMenu.cyclePrioritySelected'),
-      t('blockContext.delete'),
-    ]) {
-      expect(within(toolbar).getByRole('button', { name })).toBeDisabled()
-    }
-  })
-
-  it('does not fire onBatchSetTodo when a disabled button is clicked', async () => {
-    const user = userEvent.setup()
-    const { props } = renderToolbar({ batchInProgress: true })
-
-    await user.click(screen.getByRole('button', { name: t('blockContext.todoLabel') }))
-
-    expect(props.onBatchSetTodo).not.toHaveBeenCalled()
+    const enabled = (name: string) =>
+      !within(toolbar).getByRole<HTMLButtonElement>('button', { name }).disabled
+    expect(enabled(t('blockContext.delete'))).toBe(false)
+    expect(enabled(t('contextMenu.moveToPage'))).toBe(false)
+    for (const name of ['state', 'priority', 'date', 'tag'] as const)
+      expect(enabled(t(`blockContext.${name}`))).toBe(true)
   })
 
   it('keeps the Clear-selection (X) button enabled while a batch is in progress', () => {

@@ -190,9 +190,10 @@ export const commands = {
 	addTag: (blockId: BlockId, tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagResponse>, AppError>(__TAURI_INVOKE("add_tag", { blockId, tagId }, options)),
 	/**
 	 *  Tauri command: add ONE tag to N blocks (#81). Delegates to
-	 *  [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged.
+	 *  [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged and the
+	 *  refs of the ops it appended, so the frontend undoes the batch by those refs.
 	 */
-	addTagsByIds: (blockIds: BlockId[], tagId: BlockId, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("add_tags_by_ids", { blockIds, tagId }, options)),
+	addTagsByIds: (blockIds: BlockId[], tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagBatch>, AppError>(__TAURI_INVOKE("add_tags_by_ids", { blockIds, tagId }, options)),
 	/**  Tauri command: remove a tag from a block. Delegates to [`remove_tag_inner`]. */
 	removeTag: (blockId: BlockId, tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagResponse>, AppError>(__TAURI_INVOKE("remove_tag", { blockId, tagId }, options)),
 	/**  Tauri command: list backlinks for a block. Delegates to [`get_backlinks_inner`]. */
@@ -5585,6 +5586,12 @@ export type SyncSessionInfo = {
 	remote_device_id: string,
 	ops_received: number,
 	ops_sent: number,
+};
+
+/**  Reply of [`add_tags_by_ids`]; same envelope as [`TodoStateBatch`]. */
+export type TagBatch = {
+	/**  How many blocks it newly tagged. */
+	tagged: number,
 };
 
 /**  Row from `tags_cache`, used by `list_tags_by_prefix`. */

@@ -36,7 +36,7 @@ import { i18n } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
+import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
@@ -1228,13 +1228,14 @@ describe('cyclePriorityOnBlocks', () => {
   const setPropertyBatchArgs = () =>
     mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch').map(([, a]) => a)
 
-  it('sends a target value past the backend cap in chunks, under one undo entry', async () => {
+  // One undo reverts at most `MAX_REVERT_OPS` refs, so what is past it is a second entry.
+  it('sends a target value past the backend cap in chunks, each its own undo entry', async () => {
     const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `B${i}`)
     pageStore.setState({ blocks: ids.map((id) => makeBlock({ id })) })
     stubPropertiesInvoke({
       set_property_batch: (args) => ({
         updated: (args['blockIds'] as string[]).length,
-        op_refs: [],
+        op_refs: (args['blockIds'] as string[]).map((_, seq) => ({ device_id: 'dev1', seq })),
       }),
     })
     const onNewAction = vi.fn()
@@ -1246,8 +1247,24 @@ describe('cyclePriorityOnBlocks', () => {
       { blockIds: ids.slice(0, MAX_BATCH_BLOCK_IDS), key: 'priority', value: '1' },
       { blockIds: ids.slice(MAX_BATCH_BLOCK_IDS), key: 'priority', value: '1' },
     ])
-    expect(onNewAction).toHaveBeenCalledTimes(1)
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1')
+    expect(onNewAction.mock.calls.map(([page, refs]) => [page, refs.length])).toEqual([
+      ['PAGE_1', MAX_REVERT_OPS],
+      ['PAGE_1', 1],
+    ])
+  })
+
+  it('writes on blocks of no page without an undo entry', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'A' })] })
+    stubPropertiesInvoke({
+      set_property_batch: () => ({ updated: 1, op_refs: [{ device_id: 'dev1', seq: 1 }] }),
+    })
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+
+    await expect(cyclePriorityOnBlocks(pageStore, null, ['A'])).resolves.toBe(true)
+
+    expect(pageStore.getState().blocks[0]?.priority).toBe('1')
+    expect(onNewAction).not.toHaveBeenCalled()
   })
 
   it('puts back only the blocks a refused write left unwritten, with one toast', async () => {
@@ -1261,7 +1278,10 @@ describe('cyclePriorityOnBlocks', () => {
     stubPropertiesInvoke({
       set_property_batch: (args) => {
         if (args['value'] === '2') throw new Error('locked')
-        return { updated: (args['blockIds'] as string[]).length, op_refs: [] }
+        return {
+          updated: (args['blockIds'] as string[]).length,
+          op_refs: [{ device_id: 'dev1', seq: 7 }],
+        }
       },
     })
     const onNewAction = vi.fn()
@@ -1277,6 +1297,6 @@ describe('cyclePriorityOnBlocks', () => {
     expect(pageStore.getState().blocks.map((b) => b.priority)).toEqual(['1', '1', '3'])
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(i18n.t('blockTree.setPriorityFailed'))
-    expect(onNewAction).toHaveBeenCalledTimes(1)
+    expect(onNewAction.mock.calls).toEqual([['PAGE_1', [{ device_id: 'dev1', seq: 7 }]]])
   })
 })

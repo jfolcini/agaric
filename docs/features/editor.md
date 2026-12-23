@@ -124,17 +124,18 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. With two or more selected, the batch toolbar sets their task state or priority, moves them to another page or deletes them |
+| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
+| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No status*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear date* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
-| Move to another page | *Move to page…* in the block menu, the batch toolbar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
-| Delete block | The block menu's *Delete* or the batch toolbar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
+| Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
+| Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out |
 
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation.
-Due and scheduled dates are set from the toolbar's *Date* menu, the block menu, or `/due` and `/schedule`.
+Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
 
 ### Folding
 
@@ -227,7 +228,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into* and the task button act on every block the selection touches.
   `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.
-  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in*).
+  Drag the grip to move the block and its children; click it, right-click the block, or press the menu key / `Shift+F10` for the block menu (no *Zoom in* or *Select*).
   Right-clicking text selected inside one block keeps the system's Copy / Paste menu; right-clicking a selection across blocks opens the menu for all of them.
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection.

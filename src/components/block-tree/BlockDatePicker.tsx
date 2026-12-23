@@ -5,7 +5,7 @@
  *   - A text input that accepts natural language dates (today, +3d, Apr 15)
  *   - A Calendar widget for visual date selection
  *   - Opened on a date the block has: that date selected and in view, and a
- *     "Clear date" button that removes it
+ *     "Clear date" button that removes it; a selection of blocks always has one
  *
  * Radix Dialog provides: focus trap, Escape-to-close, scroll-lock, outside-click
  * dismissal, and proper ARIA semantics. No trigger opens it, so `useReturnFocus`
@@ -44,6 +44,7 @@ export function BlockDatePicker({
   onSelect,
   onClose,
   onClear,
+  clearable = false,
 }: {
   /** Which date the picker edits; a due or scheduled date names the title. */
   mode?: DatePickerMode
@@ -51,8 +52,10 @@ export function BlockDatePicker({
   value?: string | null
   onSelect: (day: Date | undefined) => void
   onClose: () => void
-  /** Removes `value`; offered only while there is one. */
+  /** Removes `value`; offered only while there is one, or `clearable`. */
   onClear?: () => void
+  /** Offer *Clear date* without a `value`: several blocks have no one date. */
+  clearable?: boolean
 }): React.ReactElement {
   const { t } = useTranslation()
   const title = t(TITLE_KEYS[mode ?? 'date'] ?? 'journal.datePickerLabel')
@@ -133,7 +136,7 @@ export function BlockDatePicker({
           }}
         />
       </div>
-      {selected !== undefined && onClear !== undefined && (
+      {(selected !== undefined || clearable) && onClear !== undefined && (
         <div className="flex justify-end border-t border-border/60 pt-2">
           <Button variant="ghost" size="sm" onClick={onClear}>
             {t('datePicker.clearDate')}

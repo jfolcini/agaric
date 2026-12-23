@@ -584,6 +584,17 @@ export function activeAlertDialog(page: Page): Locator {
   return page.locator('[data-slot="alert-dialog-content"]').last()
 }
 
+/** Choose `choice` in the *State* or *Priority* menu of the bar of selected blocks. */
+export async function chooseForSelection(
+  page: Page,
+  menu: 'State' | 'Priority',
+  choice: string,
+): Promise<void> {
+  await page.getByTestId('batch-toolbar').getByRole('button', { name: menu, exact: true }).click()
+  await activePopover(page).getByRole('button', { name: choice, exact: true }).click()
+  await expect(activePopover(page)).toHaveCount(0)
+}
+
 /** Active Radix Popover content (data-slot="popover-content"). */
 export function activePopover(page: Page): Locator {
   return page.locator('[data-slot="popover-content"]').last()

@@ -90,6 +90,7 @@ const PAGE_MODE_ONLY = new Set([
 
 /** The block menu's rows page mode leaves out, and why. */
 const MENU_NOT_IN_PAGE_MODE: Partial<Record<BlockMenuActionId, string>> = {
+  select: 'page mode selects text and blocks as one text; a finger drags the system handles',
   zoomIn: 'page mode shows the whole page; it has no zoom',
 }
 
@@ -98,6 +99,7 @@ const MENU_NOT_IN_PAGE_MODE: Partial<Record<BlockMenuActionId, string>> = {
  * the block or the selection alone decides.
  */
 const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
+  select: 'onSelect',
   openInNewTab: 'onOpenLinkInNewTab',
   openInSidePane: 'onOpenLinkInNewTab',
   openLink: null,
@@ -109,6 +111,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   copySelectionContent: null,
   cycleTodo: 'onToggleTodo',
   setTodo: 'onBatchSetTodo',
+  dueDate: 'onOpenDatePicker',
   cyclePriority: 'onTogglePriority',
   turnInto: 'onTurnInto',
   moveArrange: null,
@@ -268,6 +271,7 @@ describe('the block menu', () => {
         setTodo: vi.fn(),
         cyclePriority: vi.fn(),
         cyclePriorities: vi.fn(),
+        openDatePicker: vi.fn(),
         openPropertyDrawer: vi.fn(),
         openHistory: vi.fn(),
         openMoveToPage: vi.fn(),

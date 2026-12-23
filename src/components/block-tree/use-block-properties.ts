@@ -18,7 +18,7 @@ import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
-import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -26,7 +26,7 @@ import { nextPriority } from '@/lib/priority-levels'
 import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
-import { useUndoStore } from '@/stores/undo'
+import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
 
 /**
@@ -70,20 +70,32 @@ export async function setBlockPriority(
 
 /**
  * Step each block of `ids` to its next priority, as the single cycle steps one,
- * for block mode's batch toolbar and the block menu's bulk form. One
+ * for the block menu's bulk form.
+ */
+export function cyclePriorityOnBlocks(
+  pageStore: StoreApi<PageBlockState>,
+  rootParentId: string | null,
+  ids: string[],
+): Promise<boolean> {
+  return setPriorityOnBlocks(pageStore, rootParentId, ids, nextPriority)
+}
+
+/**
+ * Give each block of `ids` the priority `next` makes of its own. One
  * `set_property_batch` per target value, chunked to the backend's cap, under
  * one optimistic update and one undo entry. On a refused write, the blocks it
  * left unwritten go back to their priority unless something newer replaced it,
  * and one toast says so. Resolves whether every block was written.
  */
-export async function cyclePriorityOnBlocks(
+export async function setPriorityOnBlocks(
   pageStore: StoreApi<PageBlockState>,
   rootParentId: string | null,
   ids: string[],
+  next: (current: string | null) => string | null,
 ): Promise<boolean> {
   const { blocksById } = pageStore.getState()
   const before = new Map(ids.map((id) => [id, blocksById.get(id)?.priority ?? null] as const))
-  const target = new Map([...before].map(([id, current]) => [id, nextPriority(current)] as const))
+  const target = new Map([...before].map(([id, current]) => [id, next(current)] as const))
   const groups = new Map<string | null, string[]>()
   for (const [id, value] of target) {
     const group = groups.get(value)
@@ -99,17 +111,18 @@ export async function cyclePriorityOnBlocks(
     ),
   }))
   const written = new Set<string>()
+  const refs: OpRef[] = []
   try {
     for (const [value, group] of groups) {
       for (let i = 0; i < group.length; i += MAX_BATCH_BLOCK_IDS) {
         const chunk = group.slice(i, i + MAX_BATCH_BLOCK_IDS)
-        unwrap(await commands.setPropertyBatch(chunk, 'priority', value))
+        refs.push(...unwrap(await commands.setPropertyBatch(chunk, 'priority', value)).op_refs)
         for (const id of chunk) written.add(id)
       }
     }
     return true
   } catch (err) {
-    logger.error('BlockTree', 'Failed to cycle priorities', { count: ids.length }, err)
+    logger.error('BlockTree', 'Failed to set priorities', { count: ids.length }, err)
     pageStore.setState((s) => ({
       blocks: s.blocks.map((b) =>
         !written.has(b.id) && target.has(b.id) && b.priority === target.get(b.id)
@@ -121,7 +134,10 @@ export async function cyclePriorityOnBlocks(
     return false
   } finally {
     release()
-    if (rootParentId && written.size > 0) useUndoStore.getState().onNewAction(rootParentId)
+    if (rootParentId) {
+      for (const entry of inChunks(refs, MAX_REVERT_OPS))
+        useUndoStore.getState().onNewAction(rootParentId, entry)
+    }
     recorded()
   }
 }

@@ -356,6 +356,10 @@ export const common: Record<string, string> = {
   'contextMenu.doneToCancelled': 'DONE → CANCELLED',
   'contextMenu.cancelledToClear': 'CANCELLED → Clear',
   'contextMenu.setTodo': 'Set as TODO',
+  // Translators: block context menu item that opens the date picker for the block's due date.
+  'contextMenu.dueDate': 'Due date…',
+  // Translators: block context menu item on a phone (verb): starts a selection of blocks with this one.
+  'contextMenu.select': 'Select',
 
   // Translators: block context menu item that steps the task priority (1 = highest); it shows the
   // change it will make. "Clear" = no priority.

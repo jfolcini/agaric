@@ -120,6 +120,7 @@ export const SOURCE_MENU_ROWS: ReadonlySet<BlockMenuActionId> = new Set<BlockMen
 
 /** The block menu's rows the buffer leaves out, each with why. */
 export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, string>>> = {
+  select: 'It starts a selection of blocks; the buffer selects text.',
   openInNewTab:
     'It opens the page link the menu was opened on; the buffer’s links are text and its menu opens from the toolbar.',
   openInSidePane:
@@ -130,6 +131,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   copyBlockContent: 'The buffer is the block’s markdown: select its lines and copy them.',
   copySubtreeContent: 'The buffer is the subtree’s markdown: select its lines and copy them.',
   copySelectionContent: 'It copies selected blocks; the buffer selects text, which copies as text.',
+  dueDate: 'The toolbar’s *Date* menu writes it as the block’s `due_date:: value` line.',
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
   merge:
     'Backspace at the start of a line is the buffer’s merge: it joins the line to the one above, keeping that block.',

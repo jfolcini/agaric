@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Profiler } from 'react'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -173,7 +174,7 @@ vi.mock('@/components/attachments/AttachmentList', () => ({
   ),
 }))
 
-// Mock BlockContextMenu to avoid importing all its lucide-react icons
+// Mock BlockContextMenu to avoid importing all its lucide-react icons; portalled, as the real one is
 vi.mock('@/components/editor/BlockContextMenu', () => ({
   BlockContextMenu: ({
     onClose,
@@ -182,14 +183,16 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
     onClose: () => void
     blockId: string
     position: { x: number; y: number }
-  }) => (
-    <div data-testid="block-context-menu" role="menu" aria-label="Block actions">
-      <button type="button" role="menuitem" onClick={onClose} data-testid="close-context-menu">
-        Close
-      </button>
-      <span data-testid="context-menu-block-id">{blockId}</span>
-    </div>
-  ),
+  }) =>
+    createPortal(
+      <div data-testid="block-context-menu" role="menu" aria-label="Block actions">
+        <button type="button" role="menuitem" onClick={onClose} data-testid="close-context-menu">
+          Close
+        </button>
+        <span data-testid="context-menu-block-id">{blockId}</span>
+      </div>,
+      document.body,
+    ),
 }))
 
 // Mock tauri setProperty, getPropertyDef, listBlocks
@@ -4611,6 +4614,43 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     expect(row).not.toHaveAttribute('data-dnd-activator')
     expect(row).not.toHaveAttribute('role')
     expect(row).not.toHaveAttribute('tabindex')
+  })
+
+  // While something is selected a tap ticks the row, whatever it lands on.
+  it('a tap anywhere on the row toggles it while a selection is active, and only then', () => {
+    const onSelect = vi.fn()
+    const onTextClick = vi.fn()
+    render(
+      <TestBlockActionsOverride actions={{ onSelect, onDelete: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_TOUCH"
+          content="touch row"
+          isFocused={false}
+          rovingEditor={makeRovingEditor()}
+        />
+      </TestBlockActionsOverride>,
+    )
+    const text = screen.getByTestId('editable-block-BLOCK_TOUCH')
+    text.addEventListener('click', onTextClick)
+
+    fireEvent.click(text)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onTextClick).toHaveBeenCalledTimes(1)
+
+    act(() => useBlockStore.setState({ selectedBlockIds: ['OTHER'] }))
+    try {
+      const reachedText = fireEvent.click(text)
+      expect(reachedText).toBe(false)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('BLOCK_TOUCH', 'toggle')
+      expect(onTextClick).toHaveBeenCalledTimes(1)
+
+      // The block menu is a React child of the row, outside it on the page.
+      fireEvent.contextMenu(text)
+      fireEvent.click(screen.getByTestId('close-context-menu'))
+      expect(onSelect).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => useBlockStore.setState({ selectedBlockIds: [] }))
+    }
   })
 
   it('a touch inside the mounted editor does not reach the activator (native selection owns it)', () => {

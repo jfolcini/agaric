@@ -60,6 +60,7 @@ export interface PageBlockMenuActions {
   cyclePriority: (id: string) => void
   /** Step every block of `ids` to its next priority, once they are saved. */
   cyclePriorities: (ids: string[]) => void
+  openDatePicker: (id: string, mode: 'due' | 'schedule') => void
   openPropertyDrawer: (id: string) => void
   openHistory: (id: string) => void
   /** Ask which page the blocks of `ids` go to. */
@@ -291,6 +292,7 @@ function menuActions(
     onBatchSetTodo: (state) => actions.current.setTodo(menu.selectedIds, state),
     onTogglePriority: (id) => actions.current.cyclePriority(id),
     onBatchCyclePriority: (ids) => actions.current.cyclePriorities(ids),
+    onOpenDatePicker: (id, mode) => actions.current.openDatePicker(id, mode),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),
     onShowHistory: (id) => actions.current.openHistory(id),
     onIndent: once('indent', () => run(indentIds(() => roots))),

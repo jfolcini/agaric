@@ -1,13 +1,18 @@
 import { devices, type Page } from '@playwright/test'
 
+import type { BlockRow } from '../src/lib/bindings'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeMenu,
+  chooseForSelection,
   expect,
+  fingerTap,
   ipc,
   openPage,
   openPageMobile,
   selectedCheckboxes,
   test,
+  touchLongPress,
   waitForBoot,
 } from './helpers'
 
@@ -122,22 +127,24 @@ test.describe('Batch block operations @editor', () => {
       .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
     await expect(batchToolbar).toBeVisible()
 
-    // Click TODO button in the batch toolbar
-    await batchToolbar.getByRole('button', { name: 'TODO' }).click()
+    await chooseForSelection(page, 'State', 'TODO')
 
     // Both blocks should now show the TODO checkbox indicator
     await expect(blocks.nth(0).locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
     await expect(blocks.nth(1).locator('[data-testid="task-checkbox-todo"]')).toBeVisible()
 
-    // Selection should be cleared after batch operation (toolbar disappears)
-    await expect(batchToolbar).not.toBeVisible()
+    // The selection stays for the next change; Escape ends it.
+    await expect(batchToolbar).toContainText('2 selected')
+    await page.keyboard.press('Escape')
+    await expect(batchToolbar).toHaveCount(0)
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
   })
 
   // =========================================================================
   // 4. Ctrl+A selects all blocks
   // =========================================================================
 
-  test('a row’s checkbox adds it to the selection; the bar’s DOING, DONE and Clear set every selected block, and Clear selection ends it', async ({
+  test('a row’s checkbox adds it to the selection; the bar’s DOING, CANCELLED and No status set every selected block of one selection, and Clear selection ends it', async ({
     page,
   }) => {
     const blocks = page.locator('[data-testid="sortable-block"]')
@@ -150,30 +157,25 @@ test.describe('Batch block operations @editor', () => {
             (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state,
         ),
       )
-    const selectFirstAndThird = async () => {
-      await blocks
-        .nth(0)
-        .locator('[data-testid="block-static"]')
-        .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
-      // One selected block brings no bar, but every row its checkbox.
-      await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
-      await blocks.nth(2).getByRole('checkbox', { name: 'Select block' }).click()
-      await expect(batchToolbar).toContainText('2')
-    }
+    await blocks
+      .nth(0)
+      .locator('[data-testid="block-static"]')
+      .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
+    // One selected block brings no bar, but every row its checkbox.
+    await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
+    await blocks.nth(2).getByRole('checkbox', { name: 'Select block' }).click()
+    await expect(batchToolbar).toContainText('2')
 
-    // Each state ends the selection.
     for (const [name, state] of [
       ['DOING', 'DOING'],
-      ['DONE', 'DONE'],
-      ['Clear', null],
+      ['CANCELLED', 'CANCELLED'],
+      ['No status', null],
     ] as const) {
-      await selectFirstAndThird()
-      await batchToolbar.getByRole('button', { name, exact: true }).click()
+      await chooseForSelection(page, 'State', name)
       await expect.poll(states).toEqual([state, state])
-      await expect(batchToolbar).toHaveCount(0)
+      await expect(batchToolbar).toContainText('2 selected')
     }
 
-    await selectFirstAndThird()
     await batchToolbar.getByRole('button', { name: 'Clear selection', exact: true }).click()
     await expect(batchToolbar).toHaveCount(0)
     await expect(selectedCheckboxes(page)).toHaveCount(0)
@@ -473,8 +475,60 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
       })
       expect(hit, name ?? '').toBe(true)
     }
+    // At the foot of the screen, with no row showing below it.
+    const { bottom, screen } = await bar.evaluate((el) => ({
+      bottom: el.getBoundingClientRect().bottom,
+      screen: window.innerHeight,
+    }))
+    expect(bottom).toBe(screen)
     // Opaque: the rows under it do not read through.
     const background = await bar.evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(background).not.toMatch(/rgba|\//)
+  })
+
+  test('Select in the block menu, a tap on a second block, and both change twice', async ({
+    page,
+  }) => {
+    const [first, linked, third] = [
+      SEED_IDS.BLOCK_GS_1,
+      SEED_IDS.BLOCK_GS_2,
+      SEED_IDS.BLOCK_GS_3,
+    ] as const
+    const row = (id: string) =>
+      page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await touchLongPress(page, `[data-testid="sortable-block"][data-block-id="${first}"]`)
+    await activeMenu(page).getByRole('menuitem', { name: 'Select', exact: true }).tap()
+    await expect(activeMenu(page)).toHaveCount(0)
+
+    // Every row has its checkbox, and a tap ticks its row: on the text, which would open the
+    // editor, and on a page link, which would open the page.
+    const bar = page.getByTestId('batch-toolbar')
+    await expect(bar).toContainText('1 selected')
+    await expect(row(third).getByTestId('block-select-checkbox')).toBeVisible()
+    await fingerTap(page, row(third).getByTestId('block-static'))
+    await expect(bar).toContainText('2 selected')
+    const link = row(linked).getByText('Quick Notes')
+    await fingerTap(page, link)
+    await expect(bar).toContainText('3 selected')
+    await fingerTap(page, link)
+    await expect(bar).toContainText('2 selected')
+
+    await chooseForSelection(page, 'State', 'DOING')
+    await chooseForSelection(page, 'Priority', 'Priority 2 (medium)')
+    await expect(row(third).getByTestId('priority-badge')).toHaveText('P2')
+    const stored = await Promise.all(
+      [first, linked, third].map((blockId) => ipc<BlockRow>(page, 'get_block', { blockId })),
+    )
+    expect(stored).toMatchObject([
+      { todo_state: 'DOING', priority: '2' },
+      { todo_state: null, priority: null },
+      { todo_state: 'DOING', priority: '2' },
+    ])
+
+    await bar.getByRole('button', { name: 'Clear selection' }).tap()
+    await expect(bar).toHaveCount(0)
+    await expect(page.getByTestId('block-select-checkbox')).toHaveCount(0)
   })
 })

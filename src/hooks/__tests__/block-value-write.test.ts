@@ -16,6 +16,7 @@ import {
   moveToToday,
   setRowTaskDates,
   setRowTaskState,
+  tagBlocks,
 } from '@/hooks/block-value-write'
 import type { RescheduleField, TaskDates } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
@@ -494,4 +495,36 @@ describe('moveToToday', () => {
       expect(datesOf(BLOCK)).toEqual([PAST, null])
     },
   )
+})
+
+describe('tagBlocks', () => {
+  const OTHER = SEED_IDS.BLOCK_GS_2
+  const WORK = { tag_id: SEED_IDS.TAG_WORK, name: 'work' }
+  const tagsOf = (blockId: string) => dispatch('list_tags_for_block', { blockId }) as string[]
+  const row = (blockId: string) => dispatch('get_block', { blockId }) as BlockRow
+
+  it('tags every block, says so, and its Undo untags only what it tagged', async () => {
+    dispatch('add_tag', { blockId: BLOCK, tagId: WORK.tag_id })
+    await tagBlocks([row(BLOCK), row(OTHER)], WORK)
+    expect([tagsOf(BLOCK), tagsOf(OTHER)]).toEqual([[WORK.tag_id], [WORK.tag_id]])
+    const said = shown()
+    expect(said.message).toBe('2 blocks are tagged #work')
+
+    said.undo()
+    await vi.waitFor(() => expect(tagsOf(OTHER)).toEqual([]))
+    expect(tagsOf(BLOCK)).toEqual([WORK.tag_id])
+    expect(latestUndoEntry(PAGE)).toBeUndefined()
+  })
+
+  it('says a refused write failed', async () => {
+    refuseInvoke(vi.mocked(invoke), ['add_tags_by_ids'])
+    await tagBlocks([row(OTHER)], WORK)
+    expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('blockContext.tagFailed'))
+    expect(tagsOf(OTHER)).toEqual([])
+  })
+
+  it('does nothing for no blocks', async () => {
+    await tagBlocks([], WORK)
+    expect(vi.mocked(invoke)).not.toHaveBeenCalled()
+  })
 })

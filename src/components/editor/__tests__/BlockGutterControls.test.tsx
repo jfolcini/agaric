@@ -316,17 +316,18 @@ describe('BlockGutterControls multi-select checkbox (B1, #217)', () => {
     expect(checkbox.className).not.toContain('opacity-0')
   })
 
-  it('renders the checkbox on touch only when selected (feedback, not chrome)', () => {
+  // Touch has no hover: while something is selected, every row shows its checkbox.
+  it('shows the checkbox on every row on touch while a selection is active', () => {
     const original = setMatchMedia(true)
-    // An active selection, which on a desktop would reveal the checkbox on hover.
     useBlockStore.setState({ selectedBlockIds: ['OTHER'] })
     try {
       const { rerender } = renderWithTooltip(
         <BlockGutterControls blockId="B1" onSelect={vi.fn()} />,
       )
-      // Unselected on touch: no checkbox, so it holds no room in the row.
-      expect(screen.queryByTestId('block-select-checkbox')).not.toBeInTheDocument()
-      // Selected on touch: shown.
+      const checkbox = screen.getByTestId('block-select-checkbox')
+      expect(checkbox).not.toBeChecked()
+      expect(checkbox).toHaveClass('opacity-100')
+      expect(checkbox).not.toHaveClass('opacity-0')
       rerender(
         <TooltipProvider>
           <BlockGutterControls blockId="B1" onSelect={vi.fn()} isSelected />

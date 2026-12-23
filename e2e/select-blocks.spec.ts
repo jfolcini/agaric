@@ -1,0 +1,96 @@
+import type { Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activePopover,
+  expect,
+  ipc,
+  navigateToView,
+  openPage,
+  selectedCheckboxes,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/**
+ * Several blocks changed at once from the bar of a selection: the selection
+ * outlives a change, so a second one needs no second selection. A date is in
+ * `agenda_cache`, which the real backend rebuilds in the background, so one that
+ * saved but never reached its day shows only on the bridge.
+ */
+
+const PAGE = 'Getting Started'
+const { BLOCK_GS_1: GS_1, BLOCK_GS_2: GS_2, BLOCK_GS_3: GS_3, TAG_WORK } = SEED_IDS
+
+const row = (page: Page, id: string) =>
+  page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+
+const tagsOf = (page: Page, ids: string[]) =>
+  Promise.all(ids.map((blockId) => ipc<string[]>(page, 'list_tags_for_block', { blockId })))
+
+test.describe('Selected blocks @editor @journal @tags', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, PAGE)
+    for (const id of [GS_1, GS_3])
+      await row(page, id)
+        .getByTestId('block-static')
+        .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
+    await expect(page.getByTestId('batch-toolbar')).toContainText('2 selected')
+  })
+
+  test('a date on two of them lists both under that day', async ({ page }) => {
+    const bar = page.getByTestId('batch-toolbar')
+    await bar.getByRole('button', { name: 'Date', exact: true }).click()
+    const picker = page.getByTestId('date-picker-popup')
+    await picker.getByRole('textbox').fill('tomorrow')
+    await page.keyboard.press('Enter')
+    await expect(picker).toBeHidden()
+    for (const id of [GS_1, GS_3])
+      await expect(row(page, id).locator('.due-date-chip')).toBeVisible()
+    await expect(bar).toContainText('2 selected')
+    await settleBackend(page)
+
+    await navigateToView(page, 'Journal')
+    await page.getByRole('button', { name: 'Next day' }).click()
+    const due = page.getByTestId('due-panel')
+    for (const id of [GS_1, GS_3])
+      await expect(due.locator(`[id="block-item-${id}"]`)).toBeVisible()
+    await expect(due.locator(`[id="block-item-${GS_2}"]`)).toHaveCount(0)
+  })
+
+  test('a tag goes on both, and its Undo takes it off both', async ({ page }) => {
+    await page
+      .getByTestId('batch-toolbar')
+      .getByRole('button', { name: 'Tag', exact: true })
+      .click()
+    await activePopover(page).getByRole('combobox').fill('work')
+    await activePopover(page).getByRole('option', { name: /^work/ }).click()
+    const toast = page.locator('[data-sonner-toast]', { hasText: '2 blocks are tagged #work' })
+    await expect(toast).toBeVisible()
+    expect(await tagsOf(page, [GS_1, GS_3])).toEqual([[TAG_WORK], [TAG_WORK]])
+
+    await toast.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => tagsOf(page, [GS_1, GS_3])).toEqual([[], []])
+  })
+
+  test('a click on a menu keeps the selection, and one beside the blocks ends it', async ({
+    page,
+  }) => {
+    const bar = page.getByTestId('batch-toolbar')
+    await bar.getByRole('button', { name: 'State', exact: true }).click()
+    await expect(activePopover(page)).toBeVisible()
+    // Outside the menu: it closes, and that is all.
+    await page.mouse.click(700, 700)
+    await expect(activePopover(page)).toHaveCount(0)
+    await expect(bar).toContainText('2 selected')
+
+    const box = await row(page, GS_2).boundingBox()
+    if (box === null) throw new Error('the block has no layout box')
+    // In the margin beside the blocks.
+    await page.mouse.click(box.x - 100, box.y + box.height / 2)
+    await expect(bar).toHaveCount(0)
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
+  })
+})

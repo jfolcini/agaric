@@ -141,13 +141,12 @@ export const BlockGutterControls = React.memo(
     // outgrows its width) and the grip stays outermost. It is NOT in
     // the DOM at all unless:
     //   - this block is selected → forced visible, doubling as selection feedback;
-    //   - a multi-selection is already active → hover-revealed on other rows so
-    //     you can extend the selection by clicking their checkboxes.
-    // With no active selection it is omitted entirely (the start affordance is
-    // Ctrl/Cmd+Click — the documented chord). Touch has no hover, so there only
-    // a selected row shows it (long-press context menu owns touch ops).
+    //   - a multi-selection is already active → on the other rows too, to extend
+    //     it: hover-revealed, and on touch, which has no hover, always shown.
+    // With no active selection it is omitted entirely (a selection starts with
+    // Ctrl/Cmd+Click, on touch with the block menu's *Select*).
     const selectCheckbox =
-      onSelect && (isSelected || (hasSelection && !isTouch)) ? (
+      onSelect && (isSelected || hasSelection) ? (
         <Tooltip>
           <TooltipTrigger asChild>
             {/* The tooltip sits on a wrapper: on the Checkbox it would replace
@@ -162,7 +161,7 @@ export const BlockGutterControls = React.memo(
                 onPointerDown={(e) => e.stopPropagation()}
                 className={cn(
                   'transition-opacity',
-                  isSelected
+                  isSelected || isTouch
                     ? // Selected → always visible (selection feedback).
                       'opacity-100'
                     : // A selection is active → hover-reveal so you can extend it.

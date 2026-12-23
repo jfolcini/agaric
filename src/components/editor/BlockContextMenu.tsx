@@ -14,6 +14,7 @@ import { autoUpdate, computePosition, flip, offset, shift, size } from '@floatin
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
+  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -33,6 +34,7 @@ import {
   Replace,
   Settings2,
   Signal,
+  SquareDashedMousePointer,
   Trash2,
   ZoomIn,
 } from 'lucide-react'
@@ -54,6 +56,7 @@ import { CALLOUT_CONFIG, CALLOUT_TYPES } from '@/components/RichContentRenderer/
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Separator } from '@/components/ui/separator'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -69,6 +72,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
+import { TASK_STATES } from '@/lib/task-states'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 import { isAllowedUrl } from '@/lib/url-validation'
@@ -142,6 +146,8 @@ interface MenuGroupContext {
   setMoveArrangeOpen: React.Dispatch<React.SetStateAction<boolean>>
   moveArrangeGroupId: string
   actionIds: BlockContextMenuProps['actionIds']
+  /** Whether *Select* is offered: on touch, on a block not selected yet. */
+  canSelect: boolean
   /** The *Read aloud* row, or `null` where it is not offered. */
   readAloudRow: MenuItem | null
 }
@@ -352,18 +358,29 @@ function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
-/** The states a selection's task state can be set to, `null` clearing it, as block mode's batch toolbar offers them. */
-const BATCH_TODO_STATES = [
-  [null, null],
-  ['TODO', 'blockContext.todoLabel'],
-  ['DOING', 'blockContext.doingLabel'],
-  ['DONE', 'blockContext.doneLabel'],
-] as const
+/**
+ * On touch, *Select* starts a selection with this block; the other blocks join it with a tap.
+ * A selected block has its checkbox for it.
+ */
+function buildSelectGroup(ctx: MenuGroupContext): MenuItem[] {
+  const { t, handleAction, canSelect, actions } = ctx
+  const { onSelect } = actions
+  if (!canSelect || !onSelect) return []
+  return [
+    {
+      id: 'select',
+      label: t('contextMenu.select'),
+      icon: <SquareDashedMousePointer />,
+      action: () => handleAction((id) => onSelect(id, 'toggle')),
+    },
+  ]
+}
 
-/** Group 4: TODO cycle, on a selection one state set on all of it, Priority cycle. */
+/** Group 4: TODO cycle, on a selection one state set on all of it, a block's due date, Priority cycle. */
 function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, todoState, priority } = ctx
-  const { onToggleTodo, onTogglePriority, onBatchSetTodo, onBatchCyclePriority } = actions
+  const { onToggleTodo, onTogglePriority, onBatchSetTodo, onBatchCyclePriority, onOpenDatePicker } =
+    actions
   return [
     {
       id: 'cycleTodo',
@@ -373,15 +390,26 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
       shortcut: shortcutHint('cycleTaskState'),
     },
     ...(isBulk && onBatchSetTodo
-      ? BATCH_TODO_STATES.map(([state, labelKey]) => ({
+      ? // `null` clears the state.
+        [null, ...TASK_STATES].map((state) => ({
           id: 'setTodo' as const,
           label:
-            labelKey === null
+            state === null
               ? t('contextMenu.clearTodoSelected')
-              : t('contextMenu.setTodoSelected', { state: t(labelKey) }),
+              : t('contextMenu.setTodoSelected', { state }),
           icon: <CheckSquare />,
           action: () => handleAction(() => onBatchSetTodo(state)),
         }))
+      : []),
+    ...(!isBulk && onOpenDatePicker
+      ? [
+          {
+            id: 'dueDate' as const,
+            label: t('contextMenu.dueDate'),
+            icon: <CalendarDays />,
+            action: () => handleAction((id) => onOpenDatePicker(id, 'due')),
+          },
+        ]
       : []),
     {
       id: 'cyclePriority',
@@ -777,6 +805,7 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
  */
 function buildMenuGroups(ctx: MenuGroupContext): MenuItem[][] {
   const groups = [
+    buildSelectGroup(ctx),
     buildLinkGroup(ctx),
     buildTaskGroup(ctx),
     buildTurnIntoGroup(ctx),
@@ -1013,6 +1042,7 @@ export function BlockContextMenu({
   const bulkIds =
     ownedSelectedIds.length > 1 && ownedSelectedIds.includes(blockId) ? ownedSelectedIds : null
   const isBulk = bulkIds !== null
+  const canSelect = useIsTouch() && !selectedBlockIds.includes(blockId)
   const readAloudRow = useReadAloudRow(blockId, bulkIds, blocks, onClose)
 
   const handleAction = useCallback(
@@ -1111,6 +1141,7 @@ export function BlockContextMenu({
     setMoveArrangeOpen,
     moveArrangeGroupId,
     actionIds,
+    canSelect,
     // Menus that name their rows by `actionIds` (page mode's, the buffer's) do not offer it.
     readAloudRow: actionIds === undefined ? readAloudRow : null,
   })

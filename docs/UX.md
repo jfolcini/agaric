@@ -117,7 +117,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
-  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height.
+  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height; the bar of selected blocks (`BlockBatchActionMenu`) is pinned there under its list.
   Tapping the lit cell scrolls the view to its top.
   On a phone on its side it is 48 px of icons that slides away on a scroll down.
 - **`100dvh`, not `100vh`.**
@@ -217,9 +217,11 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
   Never leave the UI in a state that diverges from the backend.
 - **Multi-select.**
   `Ctrl/Cmd+click` toggles, `Shift+click` extends, `Ctrl+A` selects all visible.
+  On touch the block menu's *Select* starts one; every row then shows its checkbox and a tap anywhere on it ticks it.
+  A change keeps the selection; `Escape`, the bar's ✕, a click elsewhere in the view, a delete or a move ends it.
   A selected block shows only its checked selection checkbox in the gutter, centred on its first line; the row draws no highlight of its own (#7165).
   Batch operations must filter out descendants of already-selected ancestors to avoid double-deletes.
-  Guard against concurrent batch invocations with a `batchInProgress` ref.
+  Batches run one after the other (`inTurn` in `use-block-multi-select.ts`); what takes the blocks away waits for them.
 - **Multi-select drag = contiguous-run drop.**
   Dragging a multi-selection moves the whole selection as ONE contiguous run, in document order, spliced among the target parent's non-selected children (`move_blocks_batch` remove-then-splice).
   `newIndex` is the run's base position over the non-moving siblings, not a per-block slot.

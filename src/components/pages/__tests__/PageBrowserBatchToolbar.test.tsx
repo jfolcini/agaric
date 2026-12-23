@@ -446,7 +446,7 @@ describe('PageBrowserBatchToolbar', () => {
     // list_all_tags_in_space → tag rows; add_tags_by_ids → count
     stubInvoke({
       list_all_tags_in_space: () => tagRows,
-      add_tags_by_ids: () => 2,
+      add_tags_by_ids: () => ({ tagged: 2, op_refs: [] }),
     })
     const { onClearSelection, onMutated } = renderToolbar()
 

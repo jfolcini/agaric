@@ -75,6 +75,7 @@ import { notify } from '@/lib/notify'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
+import { useBlockStore } from '@/stores/blocks'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
@@ -792,6 +793,18 @@ function SortableBlockInner({
   const isPhone = isTouchDevice && phoneLayout
   const isBeingRead = useIsBlockBeingRead(blockId)
 
+  // On touch, while something is selected, a tap anywhere on the row ticks it: its text,
+  // links, chips and checkboxes are for a row of their own again once nothing is.
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isTouchDevice || !onSelect || useBlockStore.getState().selectedBlockIds.length === 0)
+      return
+    // The block menu's clicks arrive here through the React tree.
+    if (!e.currentTarget.contains(e.target as Node)) return
+    e.preventDefault()
+    e.stopPropagation()
+    onSelect(blockId, 'toggle')
+  }
+
   useEffect(() => {
     isDraggingRef.current = isDragging
     if (isDragging) {
@@ -884,6 +897,7 @@ function SortableBlockInner({
         swipeReset()
       }}
       onContextMenu={handleContextMenu}
+      onClickCapture={handleClickCapture}
     >
       {/* Mobile swipe affordances (delete/indent/outdent backdrops). Gated on
           `isTouchDevice` here so the component renders nothing on fine

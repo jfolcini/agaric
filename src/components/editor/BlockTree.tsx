@@ -98,6 +98,7 @@ import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
@@ -578,6 +579,7 @@ export function BlockTree({
   )
 
   const isTouch = useIsTouch()
+  const phoneLayout = usePhoneLayout()
   // ── Context-aware placeholder for the editor ────────────────────────
   // The default placeholder advertises the slash-command palette. The page's
   // first block, empty, says what it says at rest (`StaticBlock`), so focusing
@@ -737,6 +739,8 @@ export function BlockTree({
     setBatchDeleteConfirm,
     handleBatchSetTodo,
     handleBatchSetPriority,
+    handleBatchSetDate,
+    handleBatchAddTag,
     handleBatchDelete,
   } = useBlockMultiSelect({
     selectedBlockIds,
@@ -1620,6 +1624,22 @@ export function BlockTree({
     )
   }
 
+  const selectionBar = (
+    <BlockBatchActionMenu
+      selectedBlockIds={selectedBlockIds}
+      batchInProgress={batchInProgress}
+      batchDeleteConfirm={batchDeleteConfirm}
+      onBatchSetTodo={handleBatchSetTodo}
+      onBatchSetPriority={handleBatchSetPriority}
+      onBatchSetDate={handleBatchSetDate}
+      onBatchAddTag={handleBatchAddTag}
+      onMoveToPage={() => openMoveToPage(selectedBlockIds)}
+      onBatchDelete={handleBatchDelete}
+      onSetBatchDeleteConfirm={setBatchDeleteConfirm}
+      onClearSelection={clearSelected}
+    />
+  )
+
   return (
     <EditorSurfaceContext.Provider value={editorSurface}>
       {editorHost}
@@ -1648,17 +1668,7 @@ export function BlockTree({
                 {t('blockTree.truncatedNotice', { shown: blocks.length, total: truncatedTotal })}
               </Alert>
             )}
-            <BlockBatchActionMenu
-              selectedBlockIds={selectedBlockIds}
-              batchInProgress={batchInProgress}
-              batchDeleteConfirm={batchDeleteConfirm}
-              onBatchSetTodo={handleBatchSetTodo}
-              onBatchSetPriority={handleBatchSetPriority}
-              onMoveToPage={() => openMoveToPage(selectedBlockIds)}
-              onBatchDelete={handleBatchDelete}
-              onSetBatchDeleteConfirm={setBatchDeleteConfirm}
-              onClearSelection={clearSelected}
-            />
+            {!phoneLayout && selectionBar}
             <DndContext
               sensors={dnd.sensors}
               collisionDetection={dnd.collisionDetection}
@@ -1712,6 +1722,8 @@ export function BlockTree({
                 settles={dnd.dropSettles}
               />
             </DndContext>
+            {/* Above the list it would push the held row away from under the finger. */}
+            {phoneLayout && selectionBar}
 
             {/* Floating date picker for /DATE slash command */}
             {datePickerOpen && (

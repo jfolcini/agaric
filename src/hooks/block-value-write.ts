@@ -19,7 +19,7 @@ import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import type { BlockRow, OpRef } from '@/lib/bindings'
+import type { BlockRow, OpRef, TagCacheRow } from '@/lib/bindings'
 import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t, type UiCopy } from '@/lib/i18n'
 import { inChunks, MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
@@ -331,4 +331,22 @@ export async function moveTasks(lifted: readonly PlacedTask[], day: string): Pro
       ),
     failed: t('journal.rescheduleFailed'),
   })
+}
+
+/** Tag `blocks`, all of one page. It is one change: one Undo takes the tag off all of them. */
+export async function tagBlocks(
+  blocks: readonly Pick<BlockRow, 'id' | 'page_id'>[],
+  tag: Pick<TagCacheRow, 'tag_id' | 'name'>,
+): Promise<void> {
+  const [first] = blocks
+  if (!first) return
+  const ids = blocks.map((block) => block.id)
+  await undoableWrite(
+    first,
+    async () => unwrap(await commands.addTagsByIds(ids, tag.tag_id)).op_refs,
+    {
+      done: () => t('blockContext.tagged', { count: ids.length, tag: tag.name }),
+      failed: t('blockContext.tagFailed'),
+    },
+  )
 }

@@ -248,7 +248,7 @@ for (const size of ['small', 'medium', 'large'] as const) {
         .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
     }
     const buttons = page.getByTestId('batch-toolbar').getByRole('button')
-    await expect(buttons).toHaveCount(8)
+    await expect(buttons).toHaveCount(7)
     const middles = await buttons.evaluateAll((els) =>
       els.map((el) => {
         const { top, bottom } = el.getBoundingClientRect()
