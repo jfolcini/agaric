@@ -4,7 +4,26 @@
 //! [`append_markdown_in_tx`], the `*_resolving_names` writers,
 //! [`resolve_pasted_names`] and [`create_parsed_blocks`].
 
+use agaric_engine::materializer::LeftOutValue;
+
 use super::*;
+
+/// Tells the frontend which values of a template a day or a meeting was made
+/// without. The payload is a `Vec<LeftOutValue>`;
+/// `src/hooks/useLeftOutNotices.ts` shows it.
+pub const EVENT_VALUES_LEFT_OUT: &str = "template:values-left-out";
+
+/// Emit [`EVENT_VALUES_LEFT_OUT`] to `app`'s listeners for each
+/// copy `materializer` commits without a value of its template.
+pub(crate) fn emit_left_out_values<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    materializer: &Materializer,
+) {
+    let app = app.clone();
+    materializer.on_left_out(move |values| {
+        crate::main_thread::emit(&app, EVENT_VALUES_LEFT_OUT, values.to_vec());
+    });
+}
 
 /// Copy `source_page_id`'s blocks under `dest_page_id` as Duplicate copies a
 /// subtree: rendered as a Document buffer and parsed back, so the copy
@@ -23,6 +42,10 @@ use super::*;
 /// caller may go on without it. The op count never falls short for the fresh
 /// blocks the copy creates: the block, each property, and at most one stamp a
 /// task state writes (`created_at` or `completed_at`).
+///
+/// A value whose key no longer admits it, such as text under a key that is a
+/// reference now, is left out, and the user is told once the copy commits
+/// ([`CommandTx::note_left_out`]).
 ///
 /// # Errors
 ///
@@ -56,9 +79,11 @@ pub(crate) async fn copy_page_blocks_in_tx(
     if let Err(e) = crate::commands::ensure_batch_within_cap("ops", ops) {
         return Ok(Err(e.to_string()));
     }
-    let blocks = expand_or_drop(blocks, expand);
+    let mut blocks = expand_or_drop(blocks, expand);
     let dest = BlockId::from_trusted(dest_page_id);
     let lines = copied_property_lines(tx, &dest, &data).await?;
+    let left_out = leave_out_refused(tx, &dest, &lines, &mut blocks).await?;
+    tx.note_left_out(left_out);
     Box::pin(create_parsed_blocks(
         tx,
         materializer,
@@ -278,36 +303,103 @@ fn reopen_and_move(blocks: &mut [import::ParsedBlock], days: i64) {
 /// refused, if one would: a value its key's definition no longer admits, a
 /// reference to a block that has moved to another space, or a date moved past
 /// the last one.
-async fn check_copied_properties(
+pub(super) async fn check_copied_properties(
     conn: &mut sqlx::SqliteConnection,
     page_id: &BlockId,
     lines: &PropertyLines,
     blocks: &[import::ParsedBlock],
 ) -> Result<Result<(), String>, AppError> {
     for block in blocks {
-        let held_by = HeldBy::Block(block.block_anchor.as_deref());
         for (key, value) in &block.properties {
-            let value = match lines.read(held_by, key, value) {
-                Ok(value) => value,
-                Err(why) => return Ok(Err(format!("`{key}` {why}"))),
-            };
-            let declaration = lines.declaration(key);
-            match agaric_engine::block_ops::check_property_write(
-                conn,
-                page_id.as_str(),
-                key,
-                value,
-                declaration.as_ref(),
-            )
-            .await
+            if let Err(why) = check_copied_property(conn, page_id, lines, block, key, value).await?
             {
-                Ok(()) => {}
-                Err(AppError::Validation { message, .. }) => return Ok(Err(message)),
-                Err(e) => return Err(e),
+                return Ok(Err(why));
             }
         }
     }
     Ok(Ok(()))
+}
+
+/// [`check_copied_properties`] for the value `value` of `block` under `key`.
+async fn check_copied_property(
+    conn: &mut sqlx::SqliteConnection,
+    page_id: &BlockId,
+    lines: &PropertyLines,
+    block: &import::ParsedBlock,
+    key: &str,
+    value: &str,
+) -> Result<Result<(), String>, AppError> {
+    let held_by = HeldBy::Block(block.block_anchor.as_deref());
+    let value = match lines.read(held_by, key, value) {
+        Ok(value) => value,
+        Err(why) => return Ok(Err(format!("`{key}` {why}"))),
+    };
+    let declaration = lines.declaration(key);
+    match agaric_engine::block_ops::check_property_write(
+        conn,
+        page_id.as_str(),
+        key,
+        value,
+        declaration.as_ref(),
+    )
+    .await
+    {
+        Ok(()) => Ok(Ok(())),
+        Err(AppError::Validation { message, .. }) => Ok(Err(message)),
+        Err(e) => Err(e),
+    }
+}
+
+/// Take each value [`check_copied_properties`] would refuse off `blocks`, of a
+/// list only the items refused, and answer what was taken, a reference by its
+/// target's text.
+async fn leave_out_refused(
+    conn: &mut sqlx::SqliteConnection,
+    page_id: &BlockId,
+    lines: &PropertyLines,
+    blocks: &mut [import::ParsedBlock],
+) -> Result<Vec<LeftOutValue>, AppError> {
+    let mut left_out = Vec::new();
+    for block in blocks {
+        let mut kept = Vec::with_capacity(block.properties.len());
+        for (key, value) in std::mem::take(&mut block.properties) {
+            let Err(why) = check_copied_property(conn, page_id, lines, block, &key, &value).await?
+            else {
+                kept.push((key, value));
+                continue;
+            };
+            tracing::warn!(key, why, "a copied value is left out");
+            let mut refused = vec![value];
+            if lines.declaration(&key).is_some_and(|d| d.multiple) {
+                let mut taken = Vec::new();
+                for item in import::property_list_items(&refused.remove(0)) {
+                    let alone = import::write_property_list(std::slice::from_ref(&item));
+                    match check_copied_property(conn, page_id, lines, block, &key, &alone).await? {
+                        Ok(()) => taken.push(item),
+                        Err(_) => refused.push(item),
+                    }
+                }
+                if !taken.is_empty() {
+                    kept.push((key.clone(), import::write_property_list(&taken)));
+                }
+            }
+            for value in refused {
+                let target = sqlx::query_scalar!(
+                    r#"SELECT content AS "content!: String" FROM blocks
+                       WHERE id = ? AND content IS NOT NULL"#,
+                    value,
+                )
+                .fetch_optional(&mut *conn)
+                .await?;
+                left_out.push(LeftOutValue {
+                    key: key.clone(),
+                    value: target.unwrap_or(value),
+                });
+            }
+        }
+        block.properties = kept;
+    }
+    Ok(left_out)
 }
 
 /// How many live tags each tagged block of `blocks` holds, by the id it was

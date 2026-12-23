@@ -7,7 +7,7 @@
  * a page picker popover to search and select a linked page. A definition that
  * holds several values gets the list editor (`ListEditor`) instead.
  *
- * The shared state (`localValue`, the date hook, the select-options popover
+ * The shared state (`localValue`, the select-options popover
  * state, the ref-picker state, and the various callbacks) lives in
  * {@link usePropertyRowEditor}; this file is the orchestrator that dispatches
  * on `def.value_type` and renders the row layout (label + editor slot +
@@ -19,10 +19,10 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { DateField } from '@/components/properties/DateField'
 import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { PropertyFieldLabel } from '@/components/properties/PropertyField'
 import { BooleanEditor } from '@/components/properties/PropertyRowEditor/BooleanEditor'
-import { DateEditor } from '@/components/properties/PropertyRowEditor/DateEditor'
 import { ListEditor } from '@/components/properties/PropertyRowEditor/ListEditor'
 import { NumberEditor } from '@/components/properties/PropertyRowEditor/NumberEditor'
 import { RefEditor } from '@/components/properties/PropertyRowEditor/RefEditor'
@@ -211,7 +211,7 @@ export function EditorSlot({
       return <NumberEditor state={bag.textLike} ariaLabel={valueLabel} unfit={unfit} />
     }
     case 'date': {
-      return <DateEditor state={bag.date} ariaLabel={valueLabel} />
+      return <DateField value={bag.currentValue} ariaLabel={valueLabel} onPick={onSave} />
     }
     case 'datetime': {
       const held = prop.value_date

@@ -60,6 +60,8 @@ describe('scrollToAnchor', () => {
 
     const target = document.querySelectorAll('h2')[1]
     expect(scrollIntoView.mock.contexts).toEqual([target])
+    // At the top, and in one jump.
+    expect(scrollIntoView.mock.calls).toEqual([[{ block: 'start' }]])
   })
 
   it('scrolls to the row of the page heading block the slug names', () => {

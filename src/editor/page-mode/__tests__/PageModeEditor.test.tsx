@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { holdInvoke } from '@/__tests__/helpers/invoke'
 import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,
@@ -42,6 +43,7 @@ import { logger } from '@/lib/logger'
 import { SYSTEM_MANAGED_PROPERTY_KEYS } from '@/lib/property-save-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -1118,6 +1120,30 @@ describe('PageModeEditor', () => {
     expect(backendText(ids[0] as string)).toBe('first!')
   })
 
+  it('keeps the app until the save of a page just left is stored', async () => {
+    const { pageId, ids } = seedPage(['first'])
+    const { container, unmount } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    act(() => {
+      editor.view.focus()
+    })
+
+    typeAt(editor, 0, 5, '!')
+    const { held } = holdInvoke(mockedInvoke, (command) => command === 'edit_block')
+    unmount()
+    let ended = false
+    const end = saveBeforeExit().then(() => {
+      ended = true
+    })
+    await oneTask()
+    expect(held).toHaveLength(1)
+    expect(ended).toBe(false)
+    held[0]?.()
+    await end
+
+    expect(backendText(ids[0] as string)).toBe('first!')
+  })
+
   it('saves pending text when Escape leaves the text, and when the focus goes elsewhere', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container } = renderPageMode(pageId)
@@ -2152,7 +2178,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
 
   /** Type `text` into the open date picker's field and press Enter. */
   async function pickDate(text: string): Promise<void> {
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: text } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -2395,7 +2421,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     const caret = editor.state.selection.from
 
     fireEvent.click(await inBlock(container, ids[0] as string, '.due-date-chip'))
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     await waitFor(() => {
       expect(field).toHaveFocus()
     })
@@ -2433,7 +2459,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
       editor.view.focus()
     })
     fireEvent.click(await inBlock(container, ids[0] as string, '.due-date-chip'))
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
 
     dispatch('create_block', {
       blockType: 'content',
@@ -5050,7 +5076,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
 
     typeIn(editor, 0, 8, ' /due')
     await pick(/DUE — Set due date on block/)
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: '2026-12-24' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -5105,7 +5131,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
 
     typeIn(editor, 0, 12, ' /until')
     await pick(/REPEAT UNTIL — Stop repeating after a date/)
-    const field = await screen.findByRole('textbox', { name: t('journal.typeDateLabel') })
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
     fireEvent.change(field, { target: { value: '2026-12-24' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })

@@ -292,6 +292,14 @@ export const common: Record<string, string> = {
   'sidePane.close': 'Seitenbereich schließen',
   'sidePane.resize': 'Größe des Seitenbereichs ändern',
   'sidePane.emptyPage': 'Diese Seite hat keine Blöcke.',
+
+  'focusMode.exit': 'Fokusmodus beenden',
+  'focusMode.enteredKeys': 'Fokusmodus. Drücke {{escape}} oder {{toggle}}, um ihn zu beenden.',
+  'focusMode.enteredTouch': 'Fokusmodus. Beende ihn mit der Schaltfläche oben rechts.',
+  'focusMode.left': 'Fokusmodus aus',
+  'focusMode.tooNarrow': 'Das Fenster ist zu schmal für den Fokusmodus',
+  'focusMode.wrongView':
+    'Den Fokusmodus gibt es auf einer Seite und im Journal unter Tag, Woche und Fortlaufend',
   'tabs.untitled': 'Ohne Titel',
   'tabs.tabList': 'Editor-Tabs',
   'tabs.switcher': 'Tab wechseln',

@@ -128,6 +128,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.findInPagePrev': 'Occurrence précédente dans la page',
   'keyboard.condition.findInPageOpen': 'Lorsque la barre de recherche est ouverte',
   'keyboard.toggleSidebar': 'Afficher/masquer la barre latérale',
+  'keyboard.toggleFocusMode': 'Activer ou désactiver le mode concentration',
   'keyboard.createNewPage': 'Créer une page',
   'keyboard.showKeyboardShortcuts': 'Afficher les raccourcis clavier',
   'keyboard.exportPageMarkdown': 'Copier la page en Markdown',

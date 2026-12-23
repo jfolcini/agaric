@@ -127,8 +127,7 @@ export function useBlockZoom(
     () => (blocks.some((b) => b.id === keptZoom) ? keptZoom : null),
     [blocks, keptZoom],
   )
-  const setHeldZoom = held?.setZoomedBlockId
-  const setZoomedBlockId = setHeldZoom ?? setOwnZoom
+  const setZoomedBlockId = held?.setZoomedBlockId ?? setOwnZoom
   const isHeld = held !== undefined
 
   const onZoomChangeRef = useRef(onZoomChange)

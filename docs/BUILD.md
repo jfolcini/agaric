@@ -513,7 +513,7 @@ The workflow only starts the installed snap; the rest has not been tried in one 
 
 ### Google Play
 
-`.github/workflows/publish-play.yml` uploads each published release's App Bundle to Google Play. `release.yml`'s Android job builds the bundle beside the APK, signs it with the same release key ([Android release signing](#android-release-signing)) and attaches it to the release as `agaric-<version>-android-aarch64.aab`.
+`.github/workflows/publish-play.yml` uploads each published release's App Bundle to Google Play. `release.yml`'s Android job builds the bundle beside the APK, and its `sign` job signs both with the same release key ([Android release signing](#android-release-signing)) and attaches the bundle to the release as `agaric-<version>-android-aarch64.aab`.
 
 **When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads and verifies the bundle, checks the Google login, and uploads only with `-f publish=true`. Until the variables below exist, a release's run stops at a notice and a manual run only downloads and verifies. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
 

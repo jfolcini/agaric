@@ -6,11 +6,12 @@
  *  - Returns the expected shape (focusedIndex, setFocusedIndex,
  *    handleKeyDown, listRef).
  *  - Delegates ArrowDown / ArrowUp to the underlying primitive.
+ *  - Keeps the keyboard in the list when the focused row leaves it.
  *  - Resets focusedIndex to 0 when resetKey changes.
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 
@@ -68,6 +69,23 @@ describe('useKeyboardNavigableList', () => {
       result.current.handleKeyDown(keyEvent('Home'))
     })
     expect(result.current.focusedIndex).toBe(0)
+  })
+
+  it('hands the keyboard to the next row when the focused one leaves the list', () => {
+    const list = document.createElement('ul')
+    list.innerHTML = '<li tabindex="-1">a</li><li tabindex="-1">b</li>'
+    document.body.append(list)
+    onTestFinished(() => {
+      list.remove()
+    })
+    const { result, rerender } = renderHook(() => useKeyboardNavigableList(2, () => {}))
+    result.current.listRef.current = list
+    const [ticked, next] = list.children
+    ;(ticked as HTMLElement).focus()
+
+    ticked?.remove()
+    rerender()
+    expect(document.activeElement).toBe(next)
   })
 
   it('resets focusedIndex to 0 when resetKey changes', () => {

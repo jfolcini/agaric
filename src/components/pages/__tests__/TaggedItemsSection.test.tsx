@@ -312,12 +312,10 @@ describe('TaggedItemsSection', () => {
   it('shows a skeleton while the first load is in flight', async () => {
     stub({ page: () => new Promise<never>(() => {}), content: () => new Promise<never>(() => {}) })
 
-    const { container } = render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
+    render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
 
-    await waitFor(() => {
-      expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
-    })
-    expect(pagesPanel()).toBeInTheDocument()
+    // The panel's own: the section shows one too while it reads the tag's fields.
+    expect((await findPanel('Pages')).querySelector('[data-slot="skeleton"]')).not.toBeNull()
     expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
   })
 

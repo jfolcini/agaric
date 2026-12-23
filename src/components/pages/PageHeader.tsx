@@ -508,8 +508,16 @@ export function PageHeader({
     }
   }, [t])
 
-  // A page change or an unmount (Ctrl+Tab, a space switch, Back) blurs nothing.
-  useEffect(() => () => void saveTitle(), [pageId, saveTitle])
+  // A page change or an unmount (Ctrl+Tab, a space switch, Back) blurs nothing,
+  // and neither does the end of the app.
+  useEffect(() => {
+    const save = () => void saveTitle()
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [pageId, saveTitle])
 
   const handleTitleBlur = useCallback(() => {
     void saveTitle()
@@ -641,15 +649,19 @@ export function PageHeader({
               onBlur={handleTitleBlur}
               onKeyDown={handleTitleKeyDown}
             />
-            {onEditModeChange && !onPhone && (
-              <EditModeSwitch
-                mode={editMode ?? 'blocks'}
-                onChange={onEditModeChange}
-                blocked={editModeBlocked}
-                canvas={canvasView}
-              />
+            {!onPhone && (
+              <div data-slot="title-actions" className="contents">
+                {onEditModeChange && (
+                  <EditModeSwitch
+                    mode={editMode ?? 'blocks'}
+                    onChange={onEditModeChange}
+                    blocked={editModeBlocked}
+                    canvas={canvasView}
+                  />
+                )}
+                {actionsInBar ? <PageActionsRoom /> : pageActions}
+              </div>
             )}
-            {actionsInBar ? <PageActionsRoom /> : pageActions}
           </div>
 
           {/* Breadcrumb for namespaced page titles. Consumes the

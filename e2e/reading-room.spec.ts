@@ -292,7 +292,9 @@ test('tags on two lines of text keep apart @editor @pages', async ({ page }) => 
   const chips = page.locator(BLOCKS_TEXT).locator('.tag-ref-chip')
   await expect(chips).toHaveCount(30)
   const [first, last] = [await box(chips.first()), await box(chips.last())]
-  const lineHeight = 24
+  const lineHeight = await page
+    .locator(BLOCKS_TEXT)
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight))
   expect(last.y - first.y).toBeGreaterThanOrEqual(lineHeight)
   expect(lineHeight - first.height).toBeGreaterThan(0.5)
 })

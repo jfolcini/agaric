@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT content AS \"content!: String\" FROM blocks\n                       WHERE id = ? AND content IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "content!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "8114a93875a0988c430e854ccf791769c9926b0e3a8ddf83d3165fd34d8bafc0"
+}

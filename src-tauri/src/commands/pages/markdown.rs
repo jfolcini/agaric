@@ -243,8 +243,9 @@ pub async fn get_blocks_source_inner(
 /// - [`AppError::NotFound`] — no block has that id
 /// - [`AppError::Validation`] — the block is soft-deleted or not a content
 ///   block, a copied value doesn't read back from the buffer's grammar (a
-///   carriage return in the text), the copy would append more ops than one
-///   undo reverts, or a copied block would be nested past `MAX_BLOCK_DEPTH`
+///   carriage return in the text), a copied property holds text under a key
+///   that is a reference now, the copy would append more ops than one undo
+///   reverts, or a copied block would be nested past `MAX_BLOCK_DEPTH`
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn duplicate_block_inner(
     pool: &SqlitePool,
@@ -275,6 +276,11 @@ pub async fn duplicate_block_inner(
         ))
     })?;
     let lines = copied_property_lines(&mut tx, &page_id, &data).await?;
+    if let Err(why) = check_copied_properties(&mut tx, &page_id, &lines, &blocks).await? {
+        return Err(AppError::validation(format!(
+            "block '{block_id}' cannot be duplicated: {why}"
+        )));
+    }
     let parent_id = root.parent_id.map(BlockId::into_string);
     let siblings =
         super::super::blocks::move_ops::ordered_live_children(&mut tx, parent_id.as_deref())

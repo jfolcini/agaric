@@ -116,10 +116,7 @@ pub(super) async fn recover_single_draft(
         // `block_drafts` row stays, but nothing reads one back. `Err`, not
         // `Ok(false)`, because the caller deletes the row on either `Ok`.
         DraftWrite::Oversized(len) => {
-            return Err(AppError::validation(format!(
-                "draft content {len} exceeds maximum {}",
-                agaric_engine::block_ops::MAX_CONTENT_LENGTH,
-            )));
+            return Err(agaric_engine::draft::oversized_draft(len));
         }
         DraftWrite::Written { record, to_text } => {
             agaric_engine::block_ops::set_block_content(&mut tx, draft.block_id.as_str(), &to_text)

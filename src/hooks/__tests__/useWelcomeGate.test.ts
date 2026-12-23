@@ -7,6 +7,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { useWelcomeGate } from '@/hooks/useWelcomeGate'
 import { announceLineWritten, markGestureCoachMarkSeen } from '@/lib/gesture-coachmark'
@@ -54,4 +55,9 @@ it('seen gestures stay away until the welcome is asked for again and a line is w
   // Asked for once more: the gestures make way for the welcome.
   act(() => resetOnboarding())
   expect(result.current.showGestures).toBe(false)
+})
+
+it('hears neither once unmounted', () => {
+  const left = listenersLeftBy(window, () => renderHook(() => useWelcomeGate()).unmount())
+  expect(left).toEqual([])
 })

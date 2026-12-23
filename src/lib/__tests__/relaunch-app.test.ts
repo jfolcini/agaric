@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '@/__tests__/helpers/invoke'
+
 describe('relaunchApp', () => {
   const mockRelaunch = vi.fn()
   const originalLocation = window.location
@@ -25,6 +27,23 @@ describe('relaunchApp', () => {
 
     await relaunchApp()
 
+    expect(mockRelaunch).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the saves in flight', async () => {
+    vi.doMock('@tauri-apps/plugin-process', () => ({ relaunch: mockRelaunch }))
+    mockRelaunch.mockResolvedValueOnce(undefined)
+    const { relaunchApp } = await import('@/lib/relaunch-app')
+    const { trackWrite } = await import('@/lib/unanswered-writes')
+    const save = deferred<void>()
+    void trackWrite(save.promise)
+
+    const relaunched = relaunchApp()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(mockRelaunch).not.toHaveBeenCalled()
+
+    save.resolve()
+    await relaunched
     expect(mockRelaunch).toHaveBeenCalledTimes(1)
   })
 

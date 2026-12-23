@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow, makePageHeading, makePropertyRow, withOps } from '@/__tests__/fixtures'
+import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
@@ -211,24 +212,15 @@ describe('ListEditor', () => {
     expect(screen.getByText('1')).toBeInTheDocument()
   })
 
-  it('a date list adds the day a date input reads', async () => {
+  it('a date list adds the day the date editor reads', async () => {
     const user = userEvent.setup()
     stubInvoke({ set_property: () => written })
     renderList(listDef('date'), ['2026-01-02'])
 
-    await user.type(addInput(), '2026-05-01{Enter}')
+    await typeDate(user, addInput(), '2026-05-01')
 
     await waitFor(() => expect(writtenList()).toEqual(['2026-01-02', '2026-05-01']))
-    expect(addInput()).toHaveValue('')
-  })
-
-  it('a date list refuses text that names no day', async () => {
-    const user = userEvent.setup()
-    renderList(listDef('date'), ['2026-01-02'])
-
-    await user.type(addInput(), 'someday soon{Enter}')
-
-    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(addInput(), 'ready for the next day').toHaveFocus()
   })
 
   // Each item a canonical UTC value, shown and added in local time.
@@ -243,7 +235,8 @@ describe('ListEditor', () => {
       expect(screen.getByText('2026-11-14 09:30')).toBeInTheDocument()
 
       const label = t('property.addListItem', { key: 'tags' })
-      await user.type(
+      await typeDate(
+        user,
         screen.getByLabelText(t('property.datetimeDateLabel', { label })),
         '2026-11-20',
       )
@@ -287,7 +280,7 @@ describe('ListEditor', () => {
       const date = screen.getByLabelText(t('property.datetimeDateLabel', { label }))
       const time = screen.getByLabelText(t('property.datetimeTimeLabel', { label }))
 
-      await user.type(date, '2026-11-20')
+      await typeDate(user, date, '2026-11-20')
       await user.click(time)
       fireEvent.change(time, { target: { value: '18:05' } })
       fireEvent.keyDown(time, { key: 'Enter' })
@@ -299,7 +292,7 @@ describe('ListEditor', () => {
       expect(time).toHaveFocus()
       finish()
       await waitFor(() => expect(time).toHaveValue(''))
-      expect(date).toHaveValue('')
+      expect(date).toHaveTextContent(t('taskRow.menuPickDate'))
       expect(time).toHaveFocus()
     } finally {
       vi.unstubAllEnvs()

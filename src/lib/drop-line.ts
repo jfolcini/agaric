@@ -7,3 +7,6 @@ export const DROP_LINE_CLASS =
 
 /** The row the line belongs to. */
 export const DROP_ROW_CLASS = 'bg-(--accent-blue)/5'
+
+/** The indent guide of the depth the block will land at. */
+export const DROP_GUIDE_CLASS = 'w-0.5 bg-(--accent-blue)/70'

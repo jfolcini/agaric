@@ -9,18 +9,22 @@
  */
 
 import type React from 'react'
-import { memo, useCallback, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateChip, dateChipName, type DateKind } from '@/components/common/DateChip'
 import { PriorityBadge, priorityLabel } from '@/components/editor/PriorityBadge'
-import { DateChipEditor } from '@/components/properties/DateChipEditor'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cycleRowTaskPriority, type RowTask } from '@/hooks/block-value-write'
 import { useToday } from '@/hooks/useToday'
 import type { BlockRow } from '@/lib/bindings'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
+
+// Lazy: react-day-picker loads when a date first opens, not with every task list.
+const DateChipEditor = lazy(() =>
+  import('@/components/properties/DateChipEditor').then((m) => ({ default: m.DateChipEditor })),
+)
 
 interface RowDateChipProps {
   kind: DateKind
@@ -77,24 +81,26 @@ function RowDateChipInner({
   return (
     <Popover open={open} onOpenChange={setOpen} sheetTitle={t('dateChip.editDate')}>
       <PopoverTrigger asChild>{chipButton}</PopoverTrigger>
-      <PopoverContent
-        ref={editorRef}
-        align="start"
-        className="w-64"
-        data-testid={`${kind}-date-popover`}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <DateChipEditor
-          task={task}
-          dateType={kind}
-          currentDate={date}
-          onSuccess={() => {
-            setOpen(false)
-            onDateChanged?.()
-          }}
-        />
-      </PopoverContent>
+      <Suspense fallback={null}>
+        <PopoverContent
+          ref={editorRef}
+          align="start"
+          className="w-auto"
+          data-testid={`${kind}-date-popover`}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <DateChipEditor
+            task={task}
+            dateType={kind}
+            currentDate={date}
+            onSuccess={() => {
+              setOpen(false)
+              onDateChanged?.()
+            }}
+          />
+        </PopoverContent>
+      </Suspense>
     </Popover>
   )
 }

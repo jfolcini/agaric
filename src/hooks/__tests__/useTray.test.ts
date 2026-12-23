@@ -8,6 +8,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '@/__tests__/helpers/invoke'
 import { useTray } from '@/hooks/useTray'
 import type { TrayText } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
@@ -18,6 +19,7 @@ import { OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 
@@ -38,7 +40,10 @@ vi.mock('@/lib/platform', async (original) => ({
 }))
 
 const listeners = new Map<string, (event: { payload: unknown }) => void>()
+/** What the page told the backend, in order. */
+let told: unknown[][]
 vi.mock('@tauri-apps/api/event', () => ({
+  emit: async (...event: unknown[]) => void told.push(event),
   listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
     listeners.set(name, handler)
     return () => listeners.delete(name)
@@ -58,6 +63,7 @@ beforeEach(() => {
   vi.mocked(isMobilePlatform).mockReturnValue(false)
   stored = false
   menu = undefined
+  told = []
   mockGet.mockImplementation(async () => ok(stored))
   mockSet.mockImplementation(async (enabled: boolean, text: TrayText) => {
     stored = enabled
@@ -157,6 +163,38 @@ describe('useTray events', () => {
 
     window.removeEventListener('pagehide', save)
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the app on quit once what was typed is saved', async () => {
+    const save = deferred<void>()
+    const typed = () => void trackWrite(save.promise)
+    window.addEventListener('pagehide', typed)
+    const send = await renderWithTray()
+
+    await send('quit')
+    window.removeEventListener('pagehide', typed)
+    expect(told).toEqual([['tray-listening', true]])
+
+    await act(async () => save.resolve())
+    expect(told).toEqual([['tray-listening', true], ['tray-saved']])
+  })
+
+  it('says when nobody will answer any more, as on the crash screen', async () => {
+    const { unmount } = renderHook(() => useTray())
+    await waitFor(() => expect(told).toEqual([['tray-listening', true]]))
+
+    unmount()
+
+    expect(told).toEqual([
+      ['tray-listening', true],
+      ['tray-listening', false],
+    ])
+  })
+
+  it('stays open after the window hides', async () => {
+    const send = await renderWithTray()
+    await send('hide')
+    expect(told).toEqual([['tray-listening', true]])
   })
 
   it('explains the first hidden window, and only that one', async () => {
