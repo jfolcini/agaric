@@ -236,37 +236,40 @@ export const common: Record<string, string> = {
   'sidebar.hoursAgo': 'vor {{count}} Std.',
   'sidebar.daysAgo': 'vor {{count}} Tg.',
   'welcome.title': 'Willkommen bei Agaric',
-  'welcome.description': 'Eine Local-first-Notiz-App, um deine Gedanken zu ordnen.',
-  'welcome.workflowSlash': 'Tippe / für Aufgaben & Datumsangaben',
-  'welcome.workflowSlashDesc':
-    'Öffne das Befehlsmenü, um Aufgaben, Datumsangaben, Überschriften und mehr hinzuzufügen.',
-  'welcome.workflowLinkTag': 'Tippe [[ zum Verknüpfen, @ zum Taggen',
-  'welcome.workflowLinkTagDesc': 'Verbinde Seiten mit [[Links]] und ordne Blöcke mit @Tags.',
-  'welcome.workflowFormat': 'Markiere Text zum Formatieren',
-  'welcome.workflowFormatDesc':
-    'Markiere beliebigen Text, um ihn fett, kursiv oder unterstrichen zu formatieren.',
-  'welcome.workflowFormatTouch': 'Mit der Symbolleiste formatieren',
-  'welcome.workflowFormatDescTouch':
-    'Tippe auf einen Block und nutze dann die Symbolleiste über der Tastatur, um Text fett, kursiv oder unterstrichen zu formatieren.',
-  'welcome.importNotes': 'Notizen importieren',
-  'welcome.pairDevice': 'Gerät koppeln',
-  'welcome.pairComputer': 'Mit deinem Computer koppeln',
-  'welcome.getStarted': 'Loslegen',
-  'welcome.createSamplePages': 'Beispielseiten erstellen',
-  'welcome.samplePagesCreated': 'Beispielseiten erstellt!',
-  'welcome.samplePagesFailed': 'Beispielseiten konnten nicht erstellt werden',
-  'welcome.sampleGettingStartedTitle': 'Erste Schritte',
-  'welcome.sampleGettingStartedBody1':
-    'Willkommen bei Agaric! Dies ist eine Local-first-Notiz-App.',
-  'welcome.sampleGettingStartedBody2':
-    'Jede Seite besteht aus **Blöcken** — kleinen Textstücken, die du verschachteln und neu anordnen kannst.',
-  'welcome.sampleGettingStartedBody3':
-    'Nutze die Seitenleiste, um zwischen Seiten, Journal, Tags und mehr zu navigieren.',
-  'welcome.sampleQuickTipsTitle': 'Kurztipps',
-  'welcome.sampleQuickTipsBody1': 'Drücke **?**, um die Übersicht der Tastenkürzel zu öffnen.',
-  'welcome.sampleQuickTipsBody2': 'Mit **Ctrl+N** erstellst du schnell eine neue Seite.',
-  'welcome.sampleQuickTipsBody3':
-    'Tippe **/**, um das Menü der Slash-Befehle zum Einfügen von Datumsangaben, Vorlagen und mehr zu öffnen.',
+  'welcome.description':
+    'Notizen, ein tägliches Journal und Aufgaben an einem Ort. Alles bleibt auf deinen Geräten.',
+  'welcome.getStarted': 'Losschreiben',
+  'welcome.examplePage': 'Eine Beispielseite ansehen',
+  'welcome.examplePageDesc': 'Links, Tags und Aufgaben zum Ausprobieren.',
+  'welcome.importNotes': 'Meine Notizen mitbringen',
+  'welcome.importNotesDesc':
+    'Aus Obsidian, Logseq, Notion, Evernote, Joplin oder Markdown-Dateien.',
+  'welcome.pairDevice': 'Mein anderes Gerät verbinden',
+  'welcome.pairComputer': 'Mit meinem Computer verbinden',
+  'welcome.pairDesc': 'Hält beide auf demselben Stand.',
+  'welcome.examplePageFailed': 'Beispielseite konnte nicht erstellt werden',
+  'welcome.examplePageTitle': 'Hier starten',
+  'welcome.exampleIdeasTitle': 'Ideen',
+  'welcome.exampleIdeasLine': 'Zeilen, die hierher verlinken, stehen weiter unten.',
+  'welcome.exampleTagName': 'Beispiel',
+  'welcome.exampleBlock': 'Diese Zeile ist ein Block. Drücke Enter für einen weiteren.',
+  'welcome.exampleTask': 'Hake dieses Kästchen ab.',
+  'welcome.exampleDue': 'Diese Aufgabe ist heute fällig. Klicke auf das Datum, um es zu ändern.',
+  'welcome.exampleDueTouch':
+    'Diese Aufgabe ist heute fällig. Tippe auf das Datum, um es zu ändern.',
+  'welcome.exampleUnder': 'Zeilen können unter anderen Zeilen stehen.',
+  'welcome.exampleIndent': 'Tab rückt eine Zeile ein, Shift+Tab rückt sie wieder aus.',
+  'welcome.exampleIndentTouch':
+    'Wische nach rechts, um eine Zeile einzurücken, und nach links, um sie wieder auszurücken.',
+  'welcome.exampleSlash':
+    'Tippe /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
+  'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
+  'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
+  'welcome.exampleUndo':
+    'Etwas gelöscht? Ctrl+Z holt es zurück, und der Papierkorb bewahrt es auch auf.',
+  'welcome.exampleUndoTouch':
+    'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
+  'welcome.exampleDone': 'Fertig? Lösche diese Seite über ihr Menü ⋮.',
   'sidebar.settings': 'Einstellungen',
   'recent.ariaLabel': 'Zuletzt besuchte Seiten',
   'recent.untitled': 'Ohne Titel',
@@ -292,6 +295,7 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'Um einen Tab zu verschieben, drücke die Leertaste, um ihn aufzunehmen, verschiebe ihn mit den Pfeiltasten nach links und rechts und drücke erneut die Leertaste, um ihn abzulegen. Drücke Escape zum Abbrechen.',
   'quickCapture.fabLabel': 'Schnellerfassung',
+  'launcherShortcut.newNote': 'Neue Notiz',
   'gestures.coachmark.title': 'Touch-Gesten',
   'gestures.coachmark.description':
     'Agaric hat einige versteckte Touch-Gesten. Hier sind die wichtigsten.',

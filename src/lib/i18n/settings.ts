@@ -40,10 +40,10 @@ export const settings: Record<string, string> = {
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
   // Re-entry into the first-run welcome tour.
-  'settings.showWelcomeTour.title': 'Show the welcome tour again',
+  'settings.showWelcomeTour.title': 'Show the welcome again',
   'settings.showWelcomeTour.description':
-    'Re-open the first-run welcome window, including the option to create the sample pages.',
-  'settings.showWelcomeTour.button': 'Show tour',
+    'Open the first-run welcome window again, with its example page.',
+  'settings.showWelcomeTour.button': 'Show welcome',
 
   // Translators: Settings tab names, listed in the Settings side rail (a dropdown on phones);
   // keep them short. Spaces = separate workspaces such as Work and Personal.
@@ -669,7 +669,7 @@ export const settings: Record<string, string> = {
   'settings.search.snapshot': 'backup copy restore',
   'settings.search.history': 'history versions undo',
   'settings.search.reportBug': 'feedback problem error crash',
-  'settings.search.welcomeTour': 'help introduction tutorial',
+  'settings.search.welcomeTour': 'help introduction tutorial tour',
   'settings.search.updates': 'version upgrade release',
   'settings.search.status': 'integrity check repair problems',
 }
