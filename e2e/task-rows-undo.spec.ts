@@ -1,7 +1,8 @@
 /**
- * A task's checkbox outside its page: in the Tasks panel, the Agenda, Completed,
+ * What a task row changes outside its page, and its Undo. The checkbox: in the Tasks panel, the Agenda, Completed,
  * a tag's page, a query's list and table, and on a board card. A click ticks it, the menu
- * sets any state, and the toast that names the task takes the change back.
+ * sets any state, and the toast that names the task takes the change back. The
+ * row's menu and its chips change its date and its priority the same way.
  *
  * On `REAL_BACKEND_SPECS`: completing a repeating task writes its next occurrence
  * too, and the panels list what the materializer has indexed.
@@ -9,6 +10,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 
+import type { BlockRow } from '../src/lib/bindings'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { stateMenu } from './domain'
 import {
@@ -126,6 +128,61 @@ test('a row that leaves its list hands the focus to the next: Agenda, Completed,
   await page.keyboard.type('{{query state:TODO prop:context=fern-care}}', { delay: 20 })
   await saveBlock(page)
   await tickTwo(page.getByTestId('query-result-item'))
+})
+
+test('a date set in the Tasks panel’s menu comes back with Undo, and the task’s page has it @journal @pages', async ({
+  page,
+}) => {
+  const [id] = (await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: -2 }])) as [
+    string,
+  ]
+  const { due_date: before } = await ipc<BlockRow>(page, 'get_block', { blockId: id })
+  const onPage = page.getByTestId('sortable-block').filter({ hasText: TASK })
+  await openToday(page)
+
+  await dueRows(page).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Tomorrow' }).click()
+  await expect(toast(page, `“${TASK}” is due tomorrow`)).toBeVisible()
+  await expect(dueRows(page).locator('[data-date-kind="due"]')).toHaveText('Tomorrow')
+  await undo(page, `“${TASK}” is due tomorrow`)
+  await expect(dueRows(page).locator('[data-date-kind="due"]')).toHaveText('2d ago')
+  await openPage(page, 'Projects')
+  await expect(onPage.locator('time')).toHaveAttribute('datetime', before as string)
+
+  await openToday(page)
+  await dueRows(page).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Pick a date…' }).click()
+  const today = page.getByRole('button', { name: /^Today, / })
+  await expect(today).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dueRows(page)).toBeFocused()
+  await page.keyboard.press('Shift+F10')
+  await page.getByRole('menuitem', { name: 'Pick a date…' }).press('Enter')
+  await today.click()
+  await expect(toast(page, `“${TASK}” is due today`)).toBeVisible()
+  await openPage(page, 'Projects')
+  await expect(onPage.locator('time')).toHaveText('Today')
+})
+
+test('a click on a priority in the Agenda goes to the next, and Undo takes each back @journal', async ({
+  page,
+}) => {
+  const [id] = (await seedSearchBlocks(page, [
+    { content: TASK, todo: 'TODO', due: 0, priority: '2' },
+  ])) as [string]
+  const priorityOf = async () => (await ipc<BlockRow>(page, 'get_block', { blockId: id })).priority
+  await settleBackend(page)
+  await navigateToView(page, 'Agenda')
+  const row = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
+
+  await row.getByTestId('priority-badge').dblclick()
+  await expect(toast(page, `“${TASK}” has no priority`)).toBeVisible()
+  await expect(row.getByTestId('priority-badge')).toHaveCount(0)
+  await undo(page, `“${TASK}” has no priority`)
+  await expect(row.getByTestId('priority-badge')).toHaveText('P3')
+  await undo(page, `“${TASK}” is priority 3`)
+  await expect(row.getByTestId('priority-badge')).toHaveText('P2')
+  expect(await priorityOf()).toBe('2')
 })
 
 test('a double-click ticks a task once, and Undo takes it back @journal', async ({ page }) => {

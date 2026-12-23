@@ -110,8 +110,7 @@ function setupMock(
     }),
     set_property: () => withOps(makeBlockRow({ id: 'BLOCK_1' })),
     delete_property: () => withOps({ block_id: 'BLOCK_1', key: 'my_custom' }),
-    set_due_date: () => makeBlockRow({ id: 'BLOCK_1' }),
-    set_scheduled_date: () => makeBlockRow({ id: 'BLOCK_1' }),
+    set_property_batch: () => ({ updated: 1, op_refs: [] }),
     ...overrides,
   })
 }
@@ -383,7 +382,7 @@ describe('BlockPropertyDrawer', () => {
     expect(screen.queryByText('No properties set')).not.toBeInTheDocument()
   })
 
-  it('clear due date button calls set_due_date with null', async () => {
+  it('the clear due date button clears it', async () => {
     const user = userEvent.setup()
     pageStore.setState({
       blocks: [
@@ -414,9 +413,10 @@ describe('BlockPropertyDrawer', () => {
     const clearBtn = screen.getByRole('button', { name: 'Clear due date' })
     await user.click(clearBtn)
 
-    expect(mockedInvoke).toHaveBeenCalledWith('set_due_date', {
-      blockId: 'BLOCK_1',
-      date: null,
+    expect(mockedInvoke).toHaveBeenCalledWith('set_property_batch', {
+      blockIds: ['BLOCK_1'],
+      key: 'due_date',
+      value: null,
     })
   })
 
@@ -896,7 +896,7 @@ describe('BlockPropertyDrawer', () => {
         },
       ],
     })
-    setupMock([], [], { set_due_date: () => Promise.reject(new Error('clear date failure')) })
+    setupMock([], [], { set_property_batch: () => Promise.reject(new Error('clear date failure')) })
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
@@ -933,7 +933,7 @@ describe('BlockPropertyDrawer', () => {
       ],
     })
     setupMock([], [], {
-      set_scheduled_date: () => Promise.reject(new Error('clear scheduled failure')),
+      set_property_batch: () => Promise.reject(new Error('clear scheduled failure')),
     })
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
@@ -970,7 +970,7 @@ describe('BlockPropertyDrawer', () => {
         },
       ],
     })
-    setupMock([], [], { set_due_date: () => Promise.reject(new Error('save date failure')) })
+    setupMock([], [], { set_property_batch: () => Promise.reject(new Error('save date failure')) })
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 

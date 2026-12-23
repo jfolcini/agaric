@@ -2811,6 +2811,9 @@ pub async fn set_todo_state_batch<R: tauri::Runtime>(
 /// Emits one `EVENT_PROPERTY_CHANGED` per input block (carrying the changed
 /// `key`) so existing per-block listeners keep firing without protocol
 /// changes — mirroring the `set_todo_state_batch` emit loop.
+///
+/// The reply carries the refs of every op the batch appended, as
+/// [`set_todo_state_batch`]'s does, so the frontend undoes it by those refs.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_property_batch<R: tauri::Runtime>(
@@ -2819,20 +2822,24 @@ pub async fn set_property_batch<R: tauri::Runtime>(
     block_ids: Vec<BlockId>,
     key: String,
     value: Option<String>,
-) -> Result<i64, AppError> {
+) -> Result<WithOps<PropertyBatch>, AppError> {
     let events = property_changed_events(block_ids.clone(), std::slice::from_ref(&key));
-    let updated = set_property_batch_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        block_ids,
-        key,
-        value,
-    )
+    let set = capture_op_refs(async {
+        set_property_batch_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            block_ids,
+            key,
+            value,
+        )
+        .await
+        .map(|updated| PropertyBatch { updated })
+    })
     .await
     .map_err(sanitize_internal_error)?;
     emit_property_changed_events(&app, events);
-    Ok(updated)
+    Ok(set)
 }
 
 /// Tauri command: set priority on a block. Delegates to [`set_priority_inner`].

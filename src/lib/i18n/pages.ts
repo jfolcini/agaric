@@ -91,9 +91,7 @@ export const pages: Record<string, string> = {
   'journal.loadCountsFailed': 'Failed to load calendar counts',
   'journal.loadCalendarFailed': 'Failed to load calendar',
 
-  // Translators: Toasts after a task is dragged onto a journal day or given a new date. {{date}} =
-  // the new date as YYYY-MM-DD.
-  'journal.rescheduled': 'Task rescheduled to {{date}}',
+  // Translators: Toast when giving a task a new date, picked or dragged onto a day, fails.
   'journal.rescheduleFailed': 'Failed to reschedule task',
 
   // Translators: Week and Stream journal views, day heading: screen-reader labels of the clickable

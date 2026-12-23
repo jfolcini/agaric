@@ -406,7 +406,6 @@ export function AgendaResults({
         // without prop changes does NOT allocate fresh React elements per row.
         taskState={block.todo_state}
         priority={block.priority}
-        priorityBadgeClassName="agenda-results-priority"
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
         dueDateBlockId={block.id}

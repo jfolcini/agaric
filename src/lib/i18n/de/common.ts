@@ -147,8 +147,6 @@ export const common: Record<string, string> = {
   'announce.opsReverted_one': '{{count}} Operation zurückgesetzt',
   'announce.opsReverted_other': '{{count}} Operationen zurückgesetzt',
   'announce.syncStarted': 'Synchronisierung gestartet',
-  'announce.rescheduleFailed': 'Neuplanung fehlgeschlagen',
-  'announce.dateUpdated': 'Datum auf {{date}} geändert',
   'announce.dateCleared': 'Datum entfernt',
   'announce.aliasAdded': 'Alias hinzugefügt',
   'announce.aliasRemoved': 'Alias entfernt',

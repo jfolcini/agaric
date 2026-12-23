@@ -38,7 +38,7 @@ A column has the first words of the day's notes and the open tasks dated that da
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
-On desktop, dragging a task onto another day of the week moves the date it was listed by to that day.
+On desktop, dragging a task onto another day of the week moves the date it was listed by to that day; the toast offers *Undo*.
 A task in the day's own notes moves its due date, or its scheduled date when it has only that.
 Dropping it on the day you dragged it from changes nothing, even when the task is due on another day; to date it to that day, use its date chip.
 
@@ -86,6 +86,16 @@ In a narrower view both panels are under the notes.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
 - Each row is the Agenda's: the task's [checkbox](editor.md#markdown-surface), the text, priority and date chips, and its page; clicking the row opens the task in its page.
+  What a row changes, and how to take it back: [Task rows](#task-rows).
+
+## Task rows
+
+A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's lists, and changes there without opening its page.
+
+- A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
+- A right-click, or a hold on touch, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
+  Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
+- A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
 
 ## Completed panel (Day view)
 
@@ -103,7 +113,7 @@ The filters are chips; the *View ▾* button beside them sets *Group by* (Date, 
   When no task matches, *Clear all filters* brings the default view back.
 - **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
-- **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, a right-click or a hold opens the menu of its states, and the toast that names the task offers *Undo*.
+- **Task checkbox**: each row carries the block's own [checkbox](editor.md#markdown-surface): a click ticks the task or opens it again, and a right-click or a hold opens the menu of its states. The rest of the row: [Task rows](#task-rows).
 
 Grouping and sorting are kept per device, and the filters per device and space, so opening a task and coming back changes none of them.
 

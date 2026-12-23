@@ -964,17 +964,6 @@ describe('AgendaResults', () => {
     const contentSpan = screen.getByText(longContent)
     expect(contentSpan.className).not.toContain('line-clamp-2')
   })
-
-  // The priority badge is the one every task row draws, at one size.
-  it('priority badge is the shared priority Badge, with no coarse-pointer size of its own', () => {
-    const blocks = [makeBlock({ id: 'B1', priority: '1', content: 'Urgent task' })]
-
-    render(<AgendaResults {...defaultProps({ blocks })} />)
-
-    const badge = document.querySelector('.agenda-results-priority')
-    expect(badge).toHaveAttribute('data-variant', 'priority')
-    expect(badge?.className).not.toContain('coarse:')
-  })
 })
 
 describe('groupI18nKey (#3845)', () => {

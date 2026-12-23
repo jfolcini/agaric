@@ -1,5 +1,14 @@
-import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -252,6 +261,101 @@ describe('NewTabTarget', () => {
 
     expect(tabLabels()).toEqual(['Current'])
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('without items, keeps the small menu in a narrow window with a mouse', async () => {
+    window.innerWidth = 500
+    renderTarget()
+    fireEvent.contextMenu(screen.getByRole('button'))
+    expect(await screen.findByRole('menuitem', { name: 'Open in new tab' })).toBeVisible()
+  })
+
+  describe('with items of its own', () => {
+    const onItem = vi.fn()
+    const onListKey = vi.fn()
+
+    function renderWithItems() {
+      return render(
+        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- stands for the list whose keys a row's bubble to
+        <div onKeyDown={onListKey}>
+          <NewTabTarget
+            pageId="TARGET"
+            title="Target page"
+            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          >
+            <button type="button" onClick={onClick}>
+              Target page
+            </button>
+          </NewTabTarget>
+        </div>,
+      )
+    }
+
+    it('offers them above its page, and runs one from the keyboard, unheard by the list', async () => {
+      const user = userEvent.setup()
+      renderWithItems()
+      const button = screen.getByRole('button')
+      button.focus()
+      // The focus is back when the item runs, so what it opens can take it.
+      onItem.mockImplementation(() => expect(screen.queryByRole('menu')).toBeNull())
+
+      fireEvent.contextMenu(button)
+      const items = await screen.findAllByRole('menuitem')
+      expect(items.map((item) => item.textContent)).toEqual(['Tomorrow', 'Open in new tab'])
+      await user.keyboard('{ArrowDown}{Enter}')
+
+      await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1))
+      expect(onListKey).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a touch phone, which shows no tabs', true, ['Tomorrow']],
+      ['a narrow window with a mouse', false, ['Tomorrow', 'Open in new tab']],
+    ])('shows them in a bottom sheet on %s', async (_name, isTouch, labels) => {
+      window.innerWidth = 500
+      touch = isTouch
+      const user = userEvent.setup()
+      const { baseElement } = renderWithItems()
+      const target = screen.getByRole('button', { name: 'Target page' })
+      expect(fireEvent.touchEnd(target), 'a tap').toBe(true)
+
+      expect(fireEvent.contextMenu(target)).toBe(false)
+      const sheet = await screen.findByRole('dialog', { name: 'Block actions' })
+      expect(fireEvent.touchEnd(target), 'the release of the hold is no tap').toBe(false)
+      expect(
+        within(sheet)
+          .getAllByRole('button')
+          .map((row) => row.textContent),
+      ).toEqual(labels)
+      expect(await axe(baseElement, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+
+      await user.click(within(sheet).getByRole('button', { name: 'Tomorrow' }))
+      await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('a narrow window with a mouse keeps the middle click', async () => {
+      window.innerWidth = 500
+      const user = userEvent.setup()
+      renderWithItems()
+      await user.pointer({ keys: '[MouseMiddle]', target: screen.getByRole('button') })
+      expect(tabLabels()).toEqual(['Current', 'Target page'])
+    })
+
+    it('leaves a right click in a popover of the element’s own to that', async () => {
+      window.innerWidth = 500
+      render(
+        <NewTabTarget
+          pageId="TARGET"
+          title="Target page"
+          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+        >
+          <div>{createPortal(<input aria-label="Type a date" />, document.body)}</div>
+        </NewTabTarget>,
+      )
+      expect(fireEvent.contextMenu(screen.getByRole('textbox'))).toBe(true)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 
   it('has no a11y violations, closed and with its menu open', async () => {

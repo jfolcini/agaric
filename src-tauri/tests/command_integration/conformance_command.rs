@@ -219,12 +219,9 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("set_priority", "id", &["priority"], &[]),
     ("set_due_date", "id", &["due_date"], &[]),
     ("set_scheduled_date", "id", &["scheduled_date"], &[]),
-    // The three batch COUNTERS answer with a bare `i64`, which carries
-    // no field to name it. The shape's single attribute names the scalar, so
-    // the token reads `set_property_batch#updated=3` instead of exposing a
-    // synthetic key. See `project_return`.
+    // How many blocks it wrote.
     ("set_property_batch", HEADED_ID_KEY, &["updated"], &[]),
-    // The same count, and how many repeating tasks it completed without a
+    // How many it wrote, and how many repeating tasks it completed without a
     // next occurrence, when it did.
     (
         "set_todo_state_batch",

@@ -291,7 +291,6 @@ export function DuePanel({
         emptyContentFallback={t('duePanel.emptyContent')}
         taskState={block.todo_state}
         priority={block.priority}
-        priorityBadgeClassName="due-panel-priority"
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
         {...(headingDate !== undefined && { headingDate })}

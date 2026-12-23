@@ -1275,6 +1275,7 @@ export const propertiesHandlers = {
     // (backend validates once for the whole batch: todo_state/priority
     // membership, non-empty dates). A `null` value is a clear and passes.
     assertValidReservedPropertyValue(key, column, value)
+    const start = opLog.length
     let updated = 0
     const cancelled: string[] = []
     for (const id of inputIds) {
@@ -1299,7 +1300,10 @@ export const propertiesHandlers = {
       updated++
     }
     endSeries(cancelled)
-    return propertiesChanged(inputIds, [key], updated)
+    return propertiesChanged(inputIds, [key], {
+      updated,
+      op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
+    })
   },
 
   set_priority: (args) => {

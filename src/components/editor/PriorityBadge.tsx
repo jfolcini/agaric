@@ -1,0 +1,84 @@
+/**
+ * The priority badge — the one drawing of a priority a click steps to the next
+ * one, in a block and in the task rows.
+ */
+
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { priorityColor } from '@/lib/priority-color'
+import { cn } from '@/lib/utils'
+
+/**
+ * Display label for a priority level: `P{level}`, so a level from before the
+ * levels were fixed, which can be any string, renders too.
+ */
+export function priorityLabel(priority: string): string {
+  return `P${priority}`
+}
+
+export function PriorityBadge({
+  priority,
+  onCycle,
+  className,
+}: {
+  priority: string
+  /** Steps to the next priority; without it the badge is no control. */
+  onCycle?: (() => void) | undefined
+  className?: string
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const badge = (
+    <span
+      className={cn(
+        'inline-flex items-center justify-center rounded-sm px-1.5 py-0.75 text-block-chip font-semibold leading-none max-sm:px-3',
+        priorityColor(priority),
+      )}
+    >
+      {priorityLabel(priority)}
+    </span>
+  )
+  if (!onCycle) {
+    return (
+      <span className="priority-badge flex-shrink-0 flex items-center" data-testid="priority-badge">
+        {badge}
+      </span>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center',
+            className,
+          )}
+          data-testid="priority-badge"
+          aria-label={t('block.priorityCycle', { level: priorityLabel(priority) })}
+          // The badge is a toggle button cycling the block's
+          // priority; expose its set/unset state per WAI-ARIA toggle-button
+          // semantics. The badge only renders when a priority is set, so the
+          // pressed state is always `true` here.
+          aria-pressed
+          // Keep editor focus on click (see collapse-toggle note).
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation()
+            onCycle()
+          }}
+          // A list row opens its block on Enter or Space; this key is the badge's.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+          }}
+        >
+          {badge}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={4}>
+        {t('block.priorityTip', { level: priorityLabel(priority) })}
+      </TooltipContent>
+    </Tooltip>
+  )
+}

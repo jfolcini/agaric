@@ -561,7 +561,7 @@ describe('PageBrowserBatchToolbar', () => {
 
   it('Set property: a date key routes a date value through setPropertyBatch', async () => {
     const user = userEvent.setup()
-    mockedSetPropertyBatch.mockResolvedValueOnce(2)
+    mockedSetPropertyBatch.mockResolvedValueOnce({ updated: 2, op_refs: [] })
     renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-set-property-btn'))
@@ -583,7 +583,7 @@ describe('PageBrowserBatchToolbar', () => {
 
   it('Set property: the Clear value option sends null to clear the property', async () => {
     const user = userEvent.setup()
-    mockedSetPropertyBatch.mockResolvedValueOnce(3)
+    mockedSetPropertyBatch.mockResolvedValueOnce({ updated: 3, op_refs: [] })
     renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-set-property-btn'))
