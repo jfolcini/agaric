@@ -1050,7 +1050,7 @@ describe('useKeepListFocus', () => {
     expect(mountWeek('#block p').afterRemoving(removed)).toBe('')
   })
 
-  // A browser fires `focusout` as it takes the row away; jsdom does not.
+  // A browser fires `focusout` as it takes the row away; happy-dom does not.
   it('gives the focus on when the row left as it lost it', async () => {
     const week = mountWeek('#task-1')
     const row = document.querySelector<HTMLElement>('#task-1')

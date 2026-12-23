@@ -202,7 +202,7 @@ frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	53	1	if
 frontend	src/components/block-tree/use-block-dnd.ts	BooleanLiteral	48	1	const [dropSettles, setDropSettles] = useState(true)
 # use-block-action-orchestration: a page's store is the same for as long as its tree is mounted.
 frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclaration	1	5	[pageStore],
-# use-block-action-orchestration: `setFocused` is the store's, and `t` is the same in the one language there is.
+# use-block-action-orchestration: `setFocused` is the store's, and the language changes only in Settings, where no block tree is on screen to edit.
 frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclaration	1	1	[setFocused, t],
 # use-block-action-orchestration: the block was found at `idx` just above; the `?.` is for the indexed type.
 frontend	src/components/block-tree/use-block-action-orchestration.ts	OptionalChaining	33	1	const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
@@ -213,8 +213,6 @@ frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	75	1	
 frontend	src/components/block-tree/use-block-link-resolve.ts	StringLiteral	71	1	.flatMap((id) => titleRefIds(cache.get(keyFor(spaceId, id))?.title ?? ''))
 # helpers: with the block gone by then, the failure has been told and there is no text to put back.
 frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	OptionalChaining	17	1	const inStore = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
-# helpers: typing the store has already was saved as it got there.
-frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	LogicalOperator	5	1	if (!editing && inStore !== newContent) return false
 # helpers: a block with no text is only written its empty text once more.
 frontend	src/components/block-tree/use-block-slash-commands/helpers.ts	StringLiteral	25	1	if (kept !== (stored ?? '')) void edit(ctx.blockId, kept, { baseText: shown })
 # AgendaView: the signal is null only until a first page lands, and so is the cursor, on which loadMoreAgenda returns first; the `?.` only satisfies its type
@@ -310,11 +308,9 @@ frontend	src/hooks/block-value-write.ts	ObjectLiteral	39	1	reloadChangedPageStor
 frontend	src/hooks/block-value-write.ts	BooleanLiteral	55	1	reloadChangedPageStores([...pageIds], { reanchorUndo: false })
 # block-value-write: a write of a block on no page made no undo entry, and no visited page has the id a mutant gives it.
 frontend	src/hooks/block-value-write.ts	ConditionalExpression	5	1	if (pageId !== null && entry !== undefined && latestUndoEntry(pageId) === entry) {
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	24	1	if (pageId !== null && entry !== undefined && latestUndoEntry(pageId) === entry) {
 frontend	src/hooks/block-value-write.ts	ArrayDeclaration	34	1	await takeBack(pageId === null ? [] : [pageId], refs)
 frontend	src/hooks/block-value-write.ts	ConditionalExpression	16	1	await takeBack(pageId === null ? [] : [pageId], refs)
 frontend	src/hooks/block-value-write.ts	ConditionalExpression	5	1	if (pageId !== null && refs.length > 0) {
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	24	1	if (pageId !== null && refs.length > 0) {
 frontend	src/hooks/block-value-write.ts	ArrayDeclaration	70	1	const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
 # block-value-write: nothing is read off the text `moving` starts with but a page it does not have.
 frontend	src/hooks/block-value-write.ts	ArrayDeclaration	26	1	let moving: BlockRow[] = []
@@ -340,8 +336,6 @@ frontend	src/hooks/useDropDay.ts	ConditionalExpression	5	1	if (over !== outlined
 frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	32	1	const loads: Promise<void>[] = []
 # useUndoShortcuts: a press that found nothing left has returned above.
 frontend	src/hooks/useUndoShortcuts.ts	EqualityOperator	29	1	if (target === undefined || press < nothingLeftPress || !stands()) return true
-# useDropDay: nothing stops a pointermove on its way to the document.
-frontend	src/hooks/useDropDay.ts	BooleanLiteral	53	1	document.addEventListener('pointermove', onPointer, true)
 # useGraphSimulation: dependency lists of callbacks that keep their identity.
 frontend	src/hooks/useGraphSimulation.ts	ArrayDeclaration	1	1	[fitNodesToView],
 # useListScroller: without a list there is no scroller around it either.
@@ -364,9 +358,6 @@ frontend	src/hooks/useListKeyboardNavigation.ts	ArrayDeclaration	4	1	}, [listRef
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
 frontend	src/components/pages/PageHeader.tsx	StringLiteral	42	1	typeTitle(e.currentTarget.textContent ?? '')
-# use-tagged-rows: not a `PropertyPredicate`, so the type check refuses it.
-frontend	src/components/pages/use-tagged-rows.ts	ObjectLiteral	51	1	primitive: { type: 'HasProperty', key, predicate: { type: 'Exists' } },
-frontend	src/components/pages/use-tagged-rows.ts	StringLiteral	59	1	primitive: { type: 'HasProperty', key, predicate: { type: 'Exists' } },
 # use-tagged-rows: one read more, of properties only the table looks at.
 frontend	src/components/pages/use-tagged-rows.ts	LogicalOperator	1	1	part.kind === 'table' && response.rows.length > 0
 frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	1	1	part.kind === 'table' && response.rows.length > 0
