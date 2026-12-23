@@ -128,7 +128,7 @@ class MainActivity : TauriActivity() {
     private const val TAG = "AgaricInsets"
 
     /** An intent action of ours is this and the name the web layer knows it by. */
-    private const val ACTION_PREFIX = "com.agaric.app.action."
+    const val ACTION_PREFIX = "com.agaric.app.action."
   }
 
   /**
