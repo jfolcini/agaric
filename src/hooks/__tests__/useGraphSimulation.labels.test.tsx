@@ -98,46 +98,53 @@ afterEach(() => {
 })
 
 describe('useGraphSimulation — when labels are chosen (#5430)', () => {
-  it('chooses labels when the fit after the first settle ends and on every later settle, never per tick', async () => {
+  it('chooses labels when a fit ends and on every later settle, never per tick', async () => {
     const { container } = render(<Graph />)
     const worker = RecordingWorker.last as RecordingWorker
     const atMount = vi.mocked(visibleLabels).mock.calls.length
     expect(atMount).toBeGreaterThan(0)
 
+    const frame = (i: number): Array<[number, number]> => [
+      [i, i],
+      [100, 2 * i],
+      [3 * i, 200],
+    ]
+    const fitOf = (points: Array<[number, number]>) =>
+      fitTransform(
+        points.map(([x, y]) => ({ x, y })),
+        800,
+        600,
+      )
+    const labelsChosenAt = async (passes: number, points: Array<[number, number]>) => {
+      await waitFor(() => expect(visibleLabels).toHaveBeenCalledTimes(atMount + passes))
+      const { k } = fitOf(points)
+      expect(vi.mocked(visibleLabels).mock.lastCall?.[1]).toBeCloseTo(k)
+      expect(
+        Number(container.querySelector('g.nodes-layer')?.getAttribute('font-size')),
+      ).toBeCloseTo(12 / k)
+    }
+
     for (let i = 1; i <= 30; i++) {
       act(() => {
-        worker.emit('tick', [
-          [i, i],
-          [100, 2 * i],
-          [3 * i, 200],
-        ])
+        worker.emit('tick', frame(i))
         flushFrames()
       })
     }
     expect(container.querySelector('g.node')?.getAttribute('transform')).toBe('translate(30,30)')
     expect(visibleLabels).toHaveBeenCalledTimes(atMount)
+    // The first frame's fit, still easing in, chooses them at the zoom it lands on.
+    await labelsChosenAt(1, frame(1))
 
     const settled: Array<[number, number]> = [
       [0, 0],
       [100, 60],
-      [90, 200],
+      [90, 300],
     ]
-    // Not at the pre-fit zoom: the fit's end chooses them at the zoom it lands on.
     act(() => worker.emit('done', settled))
-    expect(visibleLabels).toHaveBeenCalledTimes(atMount)
-
-    const fitted = fitTransform(
-      settled.map(([x, y]) => ({ x, y })),
-      800,
-      600,
-    )
-    await waitFor(() => expect(visibleLabels).toHaveBeenCalledTimes(atMount + 1))
-    expect(vi.mocked(visibleLabels).mock.lastCall?.[1]).toBeCloseTo(fitted.k)
-    expect(Number(container.querySelector('g.nodes-layer')?.getAttribute('font-size'))).toBeCloseTo(
-      12 / fitted.k,
-    )
+    expect(visibleLabels).toHaveBeenCalledTimes(atMount + 1)
+    await labelsChosenAt(2, settled)
 
     act(() => worker.emit('done', settled))
-    expect(visibleLabels).toHaveBeenCalledTimes(atMount + 2)
+    expect(visibleLabels).toHaveBeenCalledTimes(atMount + 3)
   })
 })

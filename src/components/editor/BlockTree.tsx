@@ -523,6 +523,7 @@ export function BlockTree({
     setHistoryBlockId,
     propertyDrawerBlockId,
     setPropertyDrawerBlockId,
+    propertyDrawerKey,
     queryBuilderOpen,
     setQueryBuilderOpen,
     emojiPickerOpen,
@@ -1787,6 +1788,7 @@ export function BlockTree({
               setHistoryBlockId={setHistoryBlockId}
               propertyDrawerBlockId={propertyDrawerBlockId}
               setPropertyDrawerBlockId={setPropertyDrawerBlockId}
+              propertyDrawerKey={propertyDrawerKey}
             />
           </BatchPropertiesProvider>
         </BatchAttachmentsProvider>

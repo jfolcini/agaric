@@ -1110,6 +1110,23 @@ describe('StaticBlock', () => {
       expect(container.querySelector('[data-testid="attachment-section"]')).not.toBeInTheDocument()
     })
 
+    it('leaves out the pictures the text draws, and only those', () => {
+      mockBatchAttachments([
+        makeAttachment({ id: 'IMG1', filename: 'drawn.png' }),
+        makeAttachment({ id: 'IMG2', filename: 'linked.png' }),
+        makeAttachment({ id: 'ZIP1', filename: 'a.zip', mime_type: 'application/zip' }),
+      ])
+      const text = '![a cat](attachment:IMG1) and [a link](attachment:IMG2)'
+      const { rerender } = render(<StaticBlock blockId="B1" content={text} onFocus={vi.fn()} />)
+
+      const section = screen.getByTestId('attachment-section')
+      expect(section).toHaveTextContent('a.zip')
+      expect(section.children).toHaveLength(2)
+
+      rerender(<StaticBlock blockId="B1" content="no picture now" onFocus={vi.fn()} />)
+      expect(section.children).toHaveLength(3)
+    })
+
     it('keeps the attachments it has while the batch refetches them', () => {
       const pdf = makeAttachment({
         id: 'att-2',
@@ -1426,6 +1443,36 @@ describe('StaticBlock', () => {
       // Regression pin: the per-block batch IPC must NOT fire when the
       // provider supplies the properties.
       expect(mockedGetBatchProperties).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['image_width', '50'],
+      ['image_alignment', 'right'],
+      ['image_caption', 'Sunset'],
+    ])('keeps the copy of a picture the text draws where %s is set', (key, value) => {
+      mockBatchAttachments([makeImageAttachment({ id: 'IMG1' })])
+      mockBatchProperties([textProp(key, value)])
+
+      render(<StaticBlock blockId="B1" content="![a cat](attachment:IMG1)" onFocus={vi.fn()} />)
+
+      expect(screen.getByTestId('attachment-section')).toBeInTheDocument()
+    })
+
+    it('keeps a file the text names as an image but cannot draw', () => {
+      mockBatchAttachments([makeImageAttachment({ id: 'PDF1', mime_type: 'application/pdf' })])
+
+      render(<StaticBlock blockId="B1" content="![report](attachment:PDF1)" onFocus={vi.fn()} />)
+
+      expect(screen.getByTestId('attachment-section')).toBeInTheDocument()
+    })
+
+    it('draws a picture the text draws once where only other properties are set', () => {
+      mockBatchAttachments([makeImageAttachment({ id: 'IMG1' })])
+      mockBatchProperties([textProp('shelf', 'left')])
+
+      render(<StaticBlock blockId="B1" content="![a cat](attachment:IMG1)" onFocus={vi.fn()} />)
+
+      expect(screen.queryByTestId('attachment-section')).toBeNull()
     })
 
     it('falls back to the per-block getBatchProperties IPC when no provider is present', async () => {

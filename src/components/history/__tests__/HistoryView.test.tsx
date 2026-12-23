@@ -23,7 +23,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makeHistoryEntry, makePageHeading } from '@/__tests__/fixtures'
@@ -39,6 +39,7 @@ import {
   _resetAttachmentInvalidationForTest,
   getAttachmentInvalidationKey,
 } from '@/lib/attachment-invalidation'
+import { displayPageTitle } from '@/lib/date-utils'
 import { truncateId } from '@/lib/format'
 import {
   _resetGraphStructureEventsForTest,
@@ -2076,5 +2077,89 @@ describe('HistoryView revert fan-out (#5276)', () => {
     expect(commandsCalled).not.toContain('list_all_pages_in_space')
     expect(commandsCalled).not.toContain('batch_resolve')
     expect(heldState()).toEqual(BEFORE)
+  })
+})
+
+describe('HistoryView — what a deletion deleted', () => {
+  const page = {
+    items: [
+      makeHistoryEntry(5, 'delete_block', { block_id: 'PAGE_1' }),
+      makeHistoryEntry(4, 'delete_block', { block_id: 'DAY' }),
+      makeHistoryEntry(3, 'delete_block', { block_id: 'BLANK' }),
+      makeHistoryEntry(6, 'delete_block', { block_id: 'DATED_TEXT' }),
+      makeHistoryEntry(2, 'delete_block', { block_id: 'PURGED' }),
+      makeHistoryEntry(1, 'edit_block', { block_id: 'EDITED', to_text: 'an edit' }),
+    ],
+    next_cursor: null,
+    has_more: false,
+    total_count: null,
+  }
+  const preview = (index: number) =>
+    screen.getByTestId(`history-item-${index}`).querySelector('.history-item-preview')?.textContent
+
+  beforeEach(() => {
+    localStorage.clear()
+    useSpaceStore.setState({
+      currentSpaceId: 'SPACE_A',
+      availableSpaces: [{ id: 'SPACE_A', name: 'A', accent_color: null }],
+      isReady: true,
+    })
+  })
+  afterEach(() => {
+    useSpaceStore.setState({ currentSpaceId: null, availableSpaces: [], isReady: false })
+  })
+
+  it('is named by its title or text, or marked once it is gone for good', async () => {
+    const asked: unknown[] = []
+    stubHistory({
+      list_page_history: () => page,
+      batch_resolve: (args) => {
+        asked.push(args)
+        return [
+          { id: 'PAGE_1', title: 'Trip ideas', block_type: 'page', deleted: true },
+          { id: 'DAY', title: '2026-03-04', block_type: 'page', deleted: true },
+          { id: 'BLANK', title: null, block_type: 'content', deleted: true },
+          { id: 'DATED_TEXT', title: '2026-03-04', block_type: 'content', deleted: true },
+        ]
+      },
+    })
+    render(<HistoryView />)
+    await screen.findByText('Trip ideas')
+
+    expect([0, 1, 2, 3, 4, 5].map(preview)).toEqual([
+      'Trip ideas',
+      displayPageTitle('2026-03-04'),
+      t('trash.emptyContent'),
+      '2026-03-04',
+      t('history.deletedForGood'),
+      'an edit',
+    ])
+    expect(displayPageTitle('2026-03-04')).not.toBe('2026-03-04')
+    expect(asked).toEqual([
+      {
+        ids: ['PAGE_1', 'DAY', 'BLANK', 'DATED_TEXT', 'PURGED'],
+        scope: { kind: 'active', space_id: 'SPACE_A' },
+      },
+    ])
+  })
+
+  it('stays listed, unnamed, when the names do not load', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    onTestFinished(() => warn.mockRestore())
+    stubHistory({
+      list_page_history: () => page,
+      batch_resolve: () => Promise.reject(new Error('resolve failed')),
+    })
+    render(<HistoryView />)
+    await screen.findByText('an edit')
+
+    expect([0, 4].map(preview)).toEqual([undefined, undefined])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(warn).toHaveBeenCalledWith(
+      'HistoryView',
+      'Failed to name what was deleted',
+      { count: 5 },
+      expect.any(Error),
+    )
   })
 })

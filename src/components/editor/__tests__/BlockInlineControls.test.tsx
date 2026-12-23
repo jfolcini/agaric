@@ -493,6 +493,19 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByTestId('priority-badge')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it("a finished or cancelled task's past due date does not look overdue", () => {
+    for (const [closed, look] of [
+      [false, 'bg-alert-error'],
+      [true, 'bg-secondary'],
+    ] as const) {
+      const { container, unmount } = renderMetadata(
+        makeMetaProps({ closed, dueDate: '2000-01-01' }),
+      )
+      expect(container.querySelector('[data-date-kind="due"]'), look).toHaveClass(look)
+      unmount()
+    }
+  })
+
   it('renders due date chip when dueDate is set', () => {
     renderMetadata(makeMetaProps({ dueDate: '2099-03-15' }))
     expect(screen.getByText('Mar 15, 2099')).toBeInTheDocument()

@@ -19,8 +19,8 @@ import {
 /**
  * #6755, mock lane: a tag names the properties its blocks should have. Added
  * on the tag's page under "Properties for tagged blocks", a key is an empty
- * row "from #work" in the drawer of a block tagged `work`, written once
- * filled; "Set on tagged blocks" sets a value on every block tagged `work`
+ * row under "From #work" in the drawer of a block tagged `work`, written once
+ * filled, the caret then in the next one; "Set on tagged blocks" sets a value on every block tagged `work`
  * that lacks it, and the toast's Undo takes the whole set back. Its two boxes
  * reach a block tagged with a nested tag and replace a value a block holds.
  *
@@ -92,7 +92,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await openPage(page, 'Projects')
     let sheet = await openBlockDrawer(page, PROJ_1)
     const suggested = sheet.getByTestId('suggested-property-effort')
-    await expect(suggested.getByText('from #work')).toBeVisible()
+    await expect(sheet.getByText('From #work', { exact: true })).toBeVisible()
     await pickOption(page, suggested, 'effort', '1h')
     await expect(sheet.getByTestId('suggested-property-effort')).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Close', exact: true }).click()
@@ -102,6 +102,41 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByTestId('suggested-property-effort')).toHaveCount(0)
     await expect(sheet.getByTestId('property-value-input-effort')).toHaveValue('1h')
+  })
+
+  test('properties created on the tag are its fields, and Tab goes from one to the next', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-work').click()
+    const section = page.getByTestId('tag-properties')
+    for (const key of ['shelf', 'isbn']) {
+      await section.getByRole('button', { name: 'Add property', exact: true }).click()
+      const picker = activePopover(page)
+      await picker.getByLabel('Search definitions').fill(key)
+      await picker.getByRole('button', { name: new RegExp(`^Create "${key}"`) }).click()
+      await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+      await expect(
+        section.getByRole('button', { name: `Remove ${key}`, exact: true }),
+      ).toBeVisible()
+    }
+
+    await openPage(page, 'Projects')
+    let sheet = await openBlockDrawer(page, PROJ_1)
+    await expect(sheet.getByText('From #work', { exact: true })).toHaveCount(1)
+    await sheet.getByLabel('shelf value', { exact: true }).fill('Basement')
+    await page.keyboard.press('Tab')
+    await expect(sheet.getByTestId('suggested-property-shelf')).toHaveCount(0)
+    await expect(sheet.getByLabel('isbn value', { exact: true })).toBeFocused()
+    await page.keyboard.type('978')
+    await page.keyboard.press('Tab')
+    await expect(sheet.getByTestId('suggested-property-isbn')).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+
+    await reopenPage(page, 'Projects')
+    sheet = await openBlockDrawer(page, PROJ_1)
+    await expect(sheet.getByTestId('property-value-input-shelf')).toHaveValue('Basement')
+    await expect(sheet.getByTestId('property-value-input-isbn')).toHaveValue('978')
   })
 
   test('"Set on tagged blocks" writes every tagged block, and one Undo takes it back', async ({

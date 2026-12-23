@@ -12,6 +12,7 @@
  * no surface change.
  */
 
+import type { TFunction } from 'i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowLeftRight,
@@ -161,6 +162,8 @@ export function opIcon(opType: string): LucideIcon {
 
 export interface HistoryItemCoreProps {
   entry: HistoryEntry
+  /** What the op deleted: its title or text, or `null` once it is gone for good. */
+  deletedName?: string | null | undefined
   /** When omitted, the diff-toggle button is hidden (`BlockHistoryItem`
    *  drives expansion from the row click instead). */
   isExpanded?: boolean
@@ -172,15 +175,26 @@ export interface HistoryItemCoreProps {
   inRowButton?: boolean
 }
 
+function previewText(
+  entry: HistoryEntry,
+  deletedName: HistoryItemCoreProps['deletedName'],
+  t: TFunction,
+): string | null {
+  if (deletedName === undefined) return getPayloadDisplayContent(entry)
+  if (deletedName === null) return t('history.deletedForGood')
+  return deletedName || t('trash.emptyContent')
+}
+
 export function HistoryItemCore({
   entry,
+  deletedName,
   isExpanded,
   isLoadingDiff,
   onToggleDiff,
   inRowButton = false,
 }: HistoryItemCoreProps): React.ReactElement {
   const { t } = useTranslation()
-  const rawContent = getPayloadDisplayContent(entry)
+  const rawContent = previewText(entry, deletedName, t)
   const propPayload = getPropertyPayload(entry)
   const isPlainTextOp = isPlainTextOpType(entry.op_type)
   const richCallbacks = useRichContentCallbacks()

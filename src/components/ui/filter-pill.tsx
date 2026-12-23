@@ -59,9 +59,10 @@ export function FilterPill({
       <TruncatedText>{label}</TruncatedText>
       <button
         type="button"
-        // `-mr-0.5` cancels its own padding: the glyph sits as far from the
-        // pill's edge as the label does, and the 44 px target is invisible.
-        className="-mr-0.5 inline-flex shrink-0 items-center justify-center rounded-sm p-0.5 hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
+        // The margins cancel all but the glyph of its 24 px box, so it sits as far
+        // from the pill's edge as the label does and adds no height; the 44 px
+        // target is invisible.
+        className="-my-1.5 -ms-1 -me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-muted active:bg-muted active:scale-95 focus-ring-visible touch-hit-area"
         onClick={onRemove}
         onKeyDown={(e: React.KeyboardEvent) => {
           if (e.key === 'Delete' || e.key === 'Backspace') {

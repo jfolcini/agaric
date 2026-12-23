@@ -3,7 +3,6 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blockRow, pickDate } from './domain'
 import {
-  activePopover,
   activeSheet,
   activeSuggestionList,
   expect,
@@ -160,24 +159,22 @@ test.describe('slash property presets @editor', () => {
     })
   }
 
-  for (const { name, key, label } of [
-    { name: 'ASSIGNEE', key: 'assignee', label: 'Assignee' },
-    { name: 'ASSIGNEE Custom...', key: 'assignee', label: 'Assignee' },
-    { name: 'LOCATION', key: 'location', label: 'Location' },
-    { name: 'LOCATION Custom...', key: 'location', label: 'Location' },
+  for (const { name, key } of [
+    { name: 'ASSIGNEE', key: 'assignee' },
+    { name: 'ASSIGNEE Custom...', key: 'assignee' },
+    { name: 'LOCATION', key: 'location' },
+    { name: 'LOCATION Custom...', key: 'location' },
   ]) {
-    test(`${name} opens the property drawer, where the ${key} typed is kept`, async ({ page }) => {
+    test(`${name} opens the drawer with the caret in ${key}, where what is typed is kept`, async ({
+      page,
+    }) => {
       await focusBlockById(page, GS_2)
       await pick(page, key, name)
       const sheet = activeSheet(page)
       await expect(sheet.getByText('Block properties')).toBeVisible()
-      await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
-      await activePopover(page)
-        .getByRole('button', { name: `${label} text`, exact: true })
-        .click()
-      const input = sheet.getByTestId(`property-value-input-${key}`)
-      await input.fill('Basement')
-      await input.press('Enter')
+      await expect(sheet.getByTestId(`property-value-input-${key}`)).toBeFocused()
+      await page.keyboard.type('Basement')
+      await page.keyboard.press('Enter')
       await expect.poll(async () => (await property(page, GS_2, key))?.value_text).toBe('Basement')
 
       await sheet.getByRole('button', { name: 'Close', exact: true }).click()

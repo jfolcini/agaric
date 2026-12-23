@@ -201,4 +201,10 @@ describe('an <img> read from HTML is gated like a typed one (#6714)', () => {
     expect(firstImageSrc(editor)).toBe('https://x.com/c.png')
     expect(serialize(editor.getJSON() as DocNode)).toBe('![cat](https://x.com/c.png)')
   })
+
+  it('is written back with its src, and lazy, so drawing it off screen fetches nothing', () => {
+    const editor = freshEditor()
+    editor.commands.setContent('<p><img src="https://x.com/c.png" alt="cat"></p>')
+    expect(editor.getHTML()).toBe('<p><img loading="lazy" src="https://x.com/c.png" alt="cat"></p>')
+  })
 })
