@@ -76,6 +76,7 @@ function DayColumn({
             type="button"
             className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
             aria-label={t('journal.goToDailyView', { date: displayDate })}
+            aria-current={isToday ? 'date' : undefined}
             onClick={openDay}
           >
             <span className="text-muted-foreground">
@@ -84,7 +85,9 @@ function DayColumn({
             <span
               className={cn(
                 'inline-flex size-7 shrink-0 items-center justify-center rounded-full font-medium',
-                isToday && 'bg-foreground font-semibold text-background',
+                isToday &&
+                  // The border is what forced colours draw of the disc.
+                  'border border-transparent bg-foreground font-semibold text-background',
               )}
             >
               {date.getDate()}

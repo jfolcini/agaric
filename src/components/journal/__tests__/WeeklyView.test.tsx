@@ -505,6 +505,14 @@ describe('WeeklyView — seven columns (#7591)', () => {
     expect(openedDay()).toEqual(['daily', '2025-01-17'])
   })
 
+  it('says which day is today', () => {
+    renderColumns()
+    const current = screen
+      .getAllByRole('button', { name: /^Go to daily view/ })
+      .filter((head) => head.getAttribute('aria-current') === 'date')
+    expect(current.map((head) => head.closest('section')?.id)).toEqual(['journal-2025-01-15'])
+  })
+
   it('lists the day’s own tasks and others’, naming only the others’ page', () => {
     openTasks.tasks = [
       task('OTHERS', '2025-01-16'),

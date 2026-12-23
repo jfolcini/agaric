@@ -150,5 +150,5 @@ test('a column’s tasks are one tab stop, with arrows inside and Enter to open 
   await page.keyboard.press('ArrowDown')
   await expect(task(friday, 'Second errand')).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('header-label')).toContainText('Projects')
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveText('Projects')
 })
