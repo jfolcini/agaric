@@ -29,7 +29,7 @@ const row = (page: Page, id: string) =>
 const tagsOf = (page: Page, ids: string[]) =>
   Promise.all(ids.map((blockId) => ipc<string[]>(page, 'list_tags_for_block', { blockId })))
 
-test.describe('Selected blocks @editor @journal @tags', () => {
+test.describe('Selected blocks @editor @journal @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, PAGE)
