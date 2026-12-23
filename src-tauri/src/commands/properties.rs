@@ -149,7 +149,7 @@ pub async fn set_property_reporting_inner(
     // `clippy::large_futures`.
     let block = Box::pin(set_property_inner_in_tx(
         &mut tx,
-        materializer.loro_state(),
+        materializer,
         device_id,
         block_id,
         key,
@@ -231,7 +231,7 @@ pub(crate) async fn set_property_list_in_tx(
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn set_property_inner_in_tx(
     tx: &mut CommandTx,
-    loro: &agaric_engine::loro::shared::LoroState,
+    mat: &Materializer,
     device_id: &str,
     block_id: ActiveBlockId,
     key: String,
@@ -243,6 +243,7 @@ pub(crate) async fn set_property_inner_in_tx(
     caller_context: Option<&str>,
     deletes: &mut Vec<DeleteInTx>,
 ) -> Result<TodoStateSet, AppError> {
+    let loro = mat.loro_state();
     // When a caller_context is supplied, enforce the
     // exactly-one-value invariant here so the error message can name
     // the caller. Callers that pass `None` keep the legacy behaviour
@@ -288,8 +289,8 @@ pub(crate) async fn set_property_inner_in_tx(
         let prior = prior_task_state_in_tx(tx, block_id.as_str()).await?;
         let ends = prior.is_cancelled_by(value_text.as_deref());
         let id = block_id.into_string();
-        let set = set_todo_state_in_tx(tx, loro, device_id, id.clone(), &prior, value_text, false)
-            .await?;
+        let set =
+            set_todo_state_in_tx(tx, mat, device_id, id.clone(), &prior, value_text, false).await?;
         if ends {
             deletes.extend(end_series_in_tx(tx, loro, device_id, &[id]).await?);
         }
@@ -374,6 +375,11 @@ impl PriorTaskState {
     /// Whether writing `state` moves the block into CANCELLED.
     pub(crate) fn is_cancelled_by(&self, state: Option<&str>) -> bool {
         state == Some("CANCELLED") && self.todo_state.as_deref() != state
+    }
+
+    /// Whether writing `state` moves the block into DONE.
+    pub(crate) fn is_completed_by(&self, state: Option<&str>) -> bool {
+        state == Some("DONE") && self.todo_state.as_deref() != state
     }
 }
 
@@ -601,7 +607,7 @@ pub async fn set_todo_state_reporting_inner(
     let loro = materializer.loro_state();
     let result = set_todo_state_in_tx(
         &mut tx,
-        loro,
+        materializer,
         device_id,
         block_id.into_string(),
         &prior,
@@ -622,26 +628,70 @@ pub async fn set_todo_state_reporting_inner(
 }
 
 /// [`set_todo_state_inner`]'s writes on the caller's transaction, for a block
-/// whose task state before them was `prior`: the state, its stamps and,
+/// whose task state before them was `prior`: [`write_todo_state_in_tx`] and,
 /// on the edge into DONE, the next occurrence, or none when the repeat has no
 /// date to shift ([`TodoStateSet::repeat_needs_date`]). `skip_occurrence`
-/// makes it on the edge into CANCELLED too, unless the task has one. Shared with the page
-/// source save, so a checkbox typed there does what a click does.
+/// makes it on the edge into CANCELLED too, unless the task has one.
 ///
 /// # Errors
 ///
-/// - [`AppError::Validation`] — `state` is not 1-50 characters, or not one
-///   of the built-in task states
-/// - [`AppError::NotFound`] — the block is missing
+/// As [`write_todo_state_in_tx`].
 pub(crate) async fn set_todo_state_in_tx(
     tx: &mut CommandTx,
-    loro: &agaric_engine::loro::shared::LoroState,
+    materializer: &Materializer,
     device_id: &str,
     block_id: String,
     prior: &PriorTaskState,
     state: Option<String>,
     skip_occurrence: bool,
 ) -> Result<TodoStateSet, AppError> {
+    let loro = materializer.loro_state();
+    let new_state = state.clone();
+    let block = write_todo_state_in_tx(tx, loro, device_id, block_id.clone(), prior, state).await?;
+
+    // Recurrence: when transitioning to DONE, or past a cancelled occurrence,
+    // delegate to the recurrence module — using the in-tx form so the sibling
+    // creation rolls back alongside the state change if anything below fails.
+    let advances = match new_state.as_deref() {
+        // One already completed made its next occurrence then, whatever date that
+        // one has now; one completed in a batch did not.
+        Some("CANCELLED") if skip_occurrence && prior.is_cancelled_by(new_state.as_deref()) => {
+            let task = std::slice::from_ref(&block_id);
+            prior.todo_state.as_deref() != Some("DONE")
+                || next_occurrences(tx, task).await?.is_empty()
+        }
+        state => prior.is_completed_by(state),
+    };
+    let mut repeat_needs_date = false;
+    if advances {
+        let outcome =
+            crate::recurrence::handle_recurrence_in_tx(tx, materializer, device_id, &block_id)
+                .await?;
+        repeat_needs_date = outcome == agaric_engine::recurrence::RecurrenceOutcome::NeedsDate;
+    }
+    Ok(TodoStateSet {
+        block,
+        repeat_needs_date,
+    })
+}
+
+/// Set `block_id`'s task state on the caller's transaction, with the stamps the
+/// move from `prior` implies. Shared with the page source save, which makes the
+/// next occurrences of its completed tasks once its other writes are done.
+///
+/// # Errors
+///
+/// - [`AppError::Validation`] — `state` is not 1-50 characters, or not one
+///   of the built-in task states
+/// - [`AppError::NotFound`] — the block is missing
+pub(crate) async fn write_todo_state_in_tx(
+    tx: &mut CommandTx,
+    loro: &agaric_engine::loro::shared::LoroState,
+    device_id: &str,
+    block_id: String,
+    prior: &PriorTaskState,
+    state: Option<String>,
+) -> Result<BlockRow, AppError> {
     // `set_property_in_tx` checks the state against the built-in options.
     if let Some(ref s) = state
         && (s.is_empty() || s.len() > 50)
@@ -651,7 +701,7 @@ pub(crate) async fn set_todo_state_in_tx(
         ));
     }
     let new_state = state.clone();
-    let (result, todo_op) = set_property_in_tx(
+    let (block, todo_op) = set_property_in_tx(
         &mut *tx,
         loro,
         device_id,
@@ -675,31 +725,7 @@ pub(crate) async fn set_todo_state_in_tx(
         new_state.as_deref(),
     )
     .await?;
-
-    // Recurrence: when transitioning to DONE, or past a cancelled occurrence,
-    // delegate to the recurrence module — using the in-tx form so the sibling
-    // creation rolls back alongside the state change if anything below fails.
-    let advances = match new_state.as_deref() {
-        Some("DONE") => true,
-        // One already completed made its next occurrence then, whatever date that
-        // one has now; one completed in a batch did not.
-        Some("CANCELLED") if skip_occurrence => {
-            let task = std::slice::from_ref(&block_id);
-            prior.todo_state.as_deref() != Some("DONE")
-                || next_occurrences(tx, task).await?.is_empty()
-        }
-        _ => false,
-    };
-    let mut repeat_needs_date = false;
-    if advances && prior.todo_state != new_state {
-        let outcome =
-            crate::recurrence::handle_recurrence_in_tx(tx, loro, device_id, &block_id).await?;
-        repeat_needs_date = outcome == agaric_engine::recurrence::RecurrenceOutcome::NeedsDate;
-    }
-    Ok(TodoStateSet {
-        block: result,
-        repeat_needs_date,
-    })
+    Ok(block)
 }
 
 /// Probe a batch's target blocks for a `repeat` property, answer the ids that

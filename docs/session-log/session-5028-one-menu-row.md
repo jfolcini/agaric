@@ -10,4 +10,6 @@ PR 6 of the design-system sweep (#7602): every row of every menu is `menuRowVari
 
 Not done here: the page's ⋮ menu (its red box round *Delete*, its `<hr>`, *Redo* with two shortcuts), whose file belongs to #7609 and #7617 for now.
 
-Shown red on the old code: two tests of `PopoverMenuItem`, two of `TurnIntoMenu`, two of the rows that hold a toggle.
+Shown red on the old code: two tests of `PopoverMenuItem`, one of `TurnIntoMenu`, two of the rows that hold a toggle, and one each of six menus: the Markdown source bar, the Agenda's *Group and sort*, the journal's modes, the task states, the space sheet and saved views.
+
+The review found two menus drawing a check of their own beside a fill. Every `active` row meant the choice in force, so the five are `checked` rows and `PopoverMenuItem` has no `active`.

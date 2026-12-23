@@ -82,7 +82,9 @@ describe('JournalControls', () => {
     expect(trigger.className).toContain('lg:hidden')
 
     await user.click(trigger)
-    await user.click(await screen.findByRole('button', { name: 'Week' }))
+    const current = await screen.findByRole('button', { name: 'Day' })
+    expect(current.lastElementChild).toHaveClass('lucide-check', 'ml-auto')
+    await user.click(screen.getByRole('button', { name: 'Week' }))
 
     expect(useJournalStore.getState().mode).toBe('weekly')
     expect(screen.getByRole('button', { name: 'Journal view mode: Week' })).toBeInTheDocument()

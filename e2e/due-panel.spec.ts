@@ -12,8 +12,8 @@ import {
 
 /**
  * The Due panel's tabs on today's page and another day's list,
- * and its overdue rows (the "(Xd overdue)" label and the click that opens the
- * task on its page). Both are frontend behaviour over rows the mock serves as
+ * and its overdue rows (the chip that says how late, and the click that opens
+ * the task on its page). Both are frontend behaviour over rows the mock serves as
  * the backend does (`list_blocks` agenda date, `query_by_property` on
  * `todo_state`), so the mock lane can show either one failing.
  *
@@ -75,7 +75,7 @@ test('Group: Page heads each page’s tasks, kept across views, and tomorrow’s
   const panel = page.getByTestId('due-panel')
   const offsite = panel.getByTestId('due-panel-item').filter({ hasText: 'Plan the offsite' })
   const offsitePage = offsite.locator('.due-panel-breadcrumb')
-  await expect(offsitePage).toHaveText('→ Projects')
+  await expect(offsitePage).toHaveText('Projects')
   await panel.getByTestId('due-panel-group').click()
   await page.getByRole('button', { name: 'Page', exact: true }).click()
   const groups = panel.getByTestId('due-panel-page-group')
@@ -120,7 +120,7 @@ test('Group: Page heads each page’s tasks, kept across views, and tomorrow’s
   ).toHaveCount(1)
 })
 
-test('an overdue task reads "(3d overdue)" and a click opens it focused on its page @journal @editor', async ({
+test('an overdue task reads "3d ago" and a click opens it focused on its page @journal @editor', async ({
   page,
 }) => {
   const [id] = await seedSearchBlocks(page, [{ content: 'Renew passport', todo: 'TODO', due: -3 }])
@@ -130,7 +130,7 @@ test('an overdue task reads "(3d overdue)" and a click opens it focused on its p
     .getByTestId('due-panel')
     .getByTestId('due-panel-item')
     .filter({ hasText: 'Renew passport' })
-  await expect(row).toContainText('(3d overdue)')
+  await expect(row.locator('.due-date-chip')).toHaveText('3d ago')
 
   await row.click()
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveText('Projects')
@@ -198,6 +198,6 @@ test('All lists every tab’s tasks under their headings again, and Group: None 
   await activePopover(page).getByRole('button', { name: 'None', exact: true }).click()
   await expect(group).toHaveText(/Group: None/)
   await expect(pageGroups).toHaveCount(0)
-  await expect(offsite.locator('.due-panel-breadcrumb')).toHaveText('→ Projects')
+  await expect(offsite.locator('.due-panel-breadcrumb')).toHaveText('Projects')
   await expect(later).toBeVisible()
 })

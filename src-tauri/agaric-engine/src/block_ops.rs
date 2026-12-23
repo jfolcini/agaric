@@ -1216,6 +1216,56 @@ fn ref_targets(
     }
 }
 
+/// Referential cross-space integrity (Phase 2):
+/// reject a ref-type property whose target lives in a different space
+/// than the source block: the `value_ref`, or every item of a list of refs.
+/// Exempts the reserved `space` key (how blocks move between spaces).
+async fn validate_ref_targets(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    key: &str,
+    ref_targets: &[String],
+) -> Result<(), AppError> {
+    for target in ref_targets {
+        agaric_store::cross_space_validation::validate_ref_property_cross_space(
+            &mut *conn,
+            &BlockId::from_trusted(block_id),
+            Some(target),
+            key,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Whether [`set_property_value_in_tx`] would take `value` on the live block
+/// `block_id`, for a copy that must know before its first write.
+///
+/// # Errors
+///
+/// [`AppError::Validation`] naming why the value is refused.
+pub async fn check_property_write(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    key: &str,
+    value: PropertyValueFields,
+    declaration: Option<&PropertyDeclaration>,
+) -> Result<(), AppError> {
+    let ref_targets = ref_targets(&value, declaration);
+    check_property_fields(key, value, declaration)?;
+    // Text a key held before it was made a `ref` one: written as a reference it
+    // names no block, so its row would be dropped without a word.
+    if let Some(text) = ref_targets
+        .iter()
+        .find(|target| BlockId::from_string(target.as_str()).is_err())
+    {
+        return Err(AppError::validation(format!(
+            "`{key}` holds the text '{text}' in place of a reference"
+        )));
+    }
+    validate_ref_targets(conn, block_id, key, &ref_targets).await
+}
+
 /// [`set_property_in_tx_with_declaration`] for a value in any of its six
 /// slots, a list among them.
 pub async fn set_property_value_in_tx(
@@ -1241,19 +1291,7 @@ pub async fn set_property_value_in_tx(
     // 2. Validate block exists and is not deleted (TOCTOU-safe inside tx).
     let existing = fetch_live_block_in_tx(tx, &block_id).await?;
 
-    // Referential cross-space integrity (Phase 2):
-    // reject a ref-type property whose target lives in a different space
-    // than the source block: the `value_ref`, or every item of a list of refs.
-    // Exempts the reserved `space` key (how blocks move between spaces).
-    for target in &ref_targets {
-        agaric_store::cross_space_validation::validate_ref_property_cross_space(
-            tx,
-            &BlockId::from_trusted(&block_id),
-            Some(target),
-            key,
-        )
-        .await?;
-    }
+    validate_ref_targets(tx, &block_id, key, &ref_targets).await?;
 
     // 3. Append SetProperty op to the op_log. An empty `prior` records that
     // the key was absent: `None` would read as an op written before #6014, and

@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColorPicker'
@@ -85,6 +85,27 @@ describe('HighlightColorPicker', () => {
 
     expect(screen.getByRole('radio', { name: 'Purple highlight' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Red highlight' })).not.toBeChecked()
+  })
+
+  it('makes a selection over two colours one, whichever is pressed', async () => {
+    const e = editorWith('==🔴one====🟢two==')
+    select(e, 0, 6)
+    render(<HighlightColorPicker editor={e} />)
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Red highlight' }))
+    expect(saved(e)).toBe('==🔴onetwo==')
+  })
+
+  it('tells its popover about a press on the picked swatch too', async () => {
+    const e = editorWith('==🔴one==')
+    select(e, 0, 3)
+    const onPick = vi.fn()
+    render(<HighlightColorPicker editor={e} onPick={onPick} />)
+
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Red highlight' }))
+    expect(saved(e)).toBe('==🔴one==')
+    expect(onPick).toHaveBeenCalledTimes(1)
   })
 
   it('takes a press without taking the focus from the editor', () => {

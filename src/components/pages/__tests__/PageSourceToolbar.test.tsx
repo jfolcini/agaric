@@ -389,12 +389,11 @@ describe('toolbar actions at the cursor', () => {
     caretAfter(ed, 'Welcome')
 
     await user.click(button(t('toolbar.turnInto')))
-    await user.click(
-      within(await screen.findByRole('menu', { name: t('toolbar.turnInto') })).getByRole(
-        'menuitemradio',
-        { name: t('contextMenu.turnIntoType.h1') },
-      ),
+    const menu = within(await screen.findByRole('menu', { name: t('toolbar.turnInto') }))
+    expect(menu.getByRole('menuitemradio', { checked: true }).lastElementChild).toHaveClass(
+      'lucide-check',
     )
+    await user.click(menu.getByRole('menuitemradio', { name: t('contextMenu.turnIntoType.h1') }))
 
     expect(lineOf(ed, 'Welcome')).toEqual([`# ${WELCOME_TEXT}`, GS1])
     await saveAndClose(onClose)

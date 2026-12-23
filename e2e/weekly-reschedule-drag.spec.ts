@@ -151,11 +151,9 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     await expect(sourceRow).toBeVisible({ timeout: 5000 })
     await sourceRow.scrollIntoViewIfNeeded()
 
-    // Snapshot the row's own due-date chip (`BlockInlineControls.tsx`'s
-    // `DateChip`, `chipClass="due-date-chip"`) BEFORE the drag, so the
-    // resulting-state check below can confirm it actually changed.
-    const dueDateChip = sourceRow.locator('.due-date-chip').first()
-    const dueDateChipBefore = await dueDateChip.textContent()
+    // Due today on today's page, which its chip does not say.
+    const dueDateChip = sourceRow.locator('.due-date-chip')
+    await expect(dueDateChip).toHaveCount(0)
 
     await page.evaluate(
       ({ sourceSelector: srcSel, dropTestId }) => {
@@ -203,7 +201,7 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     // page content, so the block stays under today's page. Its due-date chip
     // must update IN PLACE, without leaving weekly view: a remount would
     // refetch the row and hide a stale page store.
-    await expect(dueDateChip).not.toHaveText(dueDateChipBefore ?? '', { timeout: 5000 })
+    await expect(dueDateChip.locator('time')).toHaveAttribute('datetime', targetStr)
   })
 
   // An undated task: a press in its text that moves a little, to select a word

@@ -1,7 +1,6 @@
 //! Async recurrence flow: when a task transitions to DONE, read its repeat
 //! properties, evaluate end conditions, and create the next sibling occurrence.
 
-#[cfg(test)]
 use crate::materializer::Materializer;
 #[cfg(test)]
 use agaric_store::pagination::NULL_POSITION_SENTINEL;
@@ -44,7 +43,6 @@ pub(crate) async fn handle_recurrence(
     materializer: &Materializer,
     block_id: &str,
 ) -> Result<bool, agaric_core::error::AppError> {
-    let state = std::sync::Arc::clone(materializer.loro_state());
     // Open BEGIN IMMEDIATE up front so every property read below
     // and the sibling creation/property writes downstream all run inside
     // the same serialized write transaction. Two concurrent DONE clicks
@@ -59,9 +57,12 @@ pub(crate) async fn handle_recurrence(
     // uniquely identifies the op so the source block can still be
     // recovered via the op log.
     let mut tx = crate::db::CommandTx::begin_immediate(pool, "recurrence_handle").await?;
-    let outcome = handle_recurrence_in_tx(&mut tx, &state, device_id, block_id).await?;
+    let outcome = handle_recurrence_in_tx(&mut tx, materializer, device_id, block_id).await?;
     tx.commit_and_dispatch(materializer).await?;
-    Ok(outcome == agaric_engine::recurrence::RecurrenceOutcome::Created)
+    Ok(matches!(
+        outcome,
+        agaric_engine::recurrence::RecurrenceOutcome::Created(_)
+    ))
 }
 
 /// Inner-tx variant of [`handle_recurrence`] for callers that already hold
@@ -70,12 +71,16 @@ pub(crate) async fn handle_recurrence(
 /// change + timestamp writes + recurrence sibling creation in one tx so a
 /// crash mid-sequence cannot leave a recurring task stuck).
 ///
+/// The next occurrence gets a copy of the lines under the task. When they
+/// cannot be copied it is made without them, and the log says why: completing
+/// a task is never refused for them.
+///
 /// Returns what the completion did about the next occurrence. The caller is
 /// responsible for committing the transaction and dispatching background work — this
 /// function only enqueues op records via `tx.enqueue_background(...)`.
 pub(crate) async fn handle_recurrence_in_tx(
     tx: &mut crate::db::CommandTx,
-    state: &agaric_engine::loro::shared::LoroState,
+    materializer: &Materializer,
     device_id: &str,
     block_id: &str,
 ) -> Result<agaric_engine::recurrence::RecurrenceOutcome, agaric_core::error::AppError> {
@@ -88,11 +93,31 @@ pub(crate) async fn handle_recurrence_in_tx(
     // `tx` is `&mut CommandTx`, which `DerefMut`s to `sqlx::Transaction`; the
     // deref coercion happens at the call site so we pass `tx` directly rather
     // than an explicit `&mut **tx` (clippy::explicit_auto_deref).
-    let (outcome, ops) =
-        agaric_engine::recurrence::build_recurrence_sibling_in_tx(tx, state, device_id, block_id)
-            .await?;
+    let (outcome, ops) = agaric_engine::recurrence::build_recurrence_sibling_in_tx(
+        tx,
+        materializer.loro_state(),
+        device_id,
+        block_id,
+    )
+    .await?;
     for op in ops {
         tx.enqueue_background(op);
+    }
+    if let agaric_engine::recurrence::RecurrenceOutcome::Created(next_id) = &outcome {
+        let copy = crate::commands::pages::copy_lines_to_next_occurrence_in_tx(
+            tx,
+            materializer,
+            device_id,
+            block_id,
+            next_id,
+        );
+        if let Err(why) = Box::pin(copy).await? {
+            tracing::warn!(
+                block_id,
+                %why,
+                "the next occurrence of a repeating task is made without its lines"
+            );
+        }
     }
     Ok(outcome)
 }

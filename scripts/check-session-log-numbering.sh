@@ -213,6 +213,14 @@ freed_by_deletion() {
     done
 }
 
+# Whether the merge target holds this very log. Finishing a conflicted merge of
+# main with `git commit` stages main's new logs as additions.
+already_merged() {
+  local ref
+  ref="$(merge_target_ref)"
+  [ -n "$ref" ] && [ "$(git rev-parse --verify --quiet "$ref:$1")" = "$(git rev-parse ":$1")" ]
+}
+
 # Emits one record per staged path this guard must act on, as
 # `<mode>\t<path>`:
 #
@@ -234,6 +242,7 @@ staged_targets() {
     case "$status" in
       A)
         IFS= read -r -d '' path1
+        already_merged "$path1" && continue
         # A number this same commit just freed via a staged deletion (the
         # D+A spelling of a number-preserving rename) is not a new arrival
         # — see the header comment.
