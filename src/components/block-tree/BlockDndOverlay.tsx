@@ -110,11 +110,11 @@ export function BlockDndOverlay({
             aria-hidden="true"
             style={{ paddingLeft: `calc(var(--indent-width) * ${depth})` }}
           >
-            <div className="relative max-w-md truncate rounded-md border bg-card px-3 py-1.5 text-sm opacity-70 shadow-(--shadow-overlay)">
+            <div className="relative max-w-md truncate rounded-md border bg-card px-3 py-1.5 font-note text-sm opacity-70 shadow-(--shadow-overlay)">
               {ghost}
               {isSubtree && (
                 <span
-                  className="absolute -top-2 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold leading-none text-primary-foreground shadow"
+                  className="absolute -top-2 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-xs font-semibold leading-none text-primary-foreground shadow"
                   data-testid="sortable-block-overlay-count"
                 >
                   {count}

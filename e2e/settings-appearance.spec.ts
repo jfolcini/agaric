@@ -1,5 +1,5 @@
 /**
- * Settings › Appearance: theme, animations and tooltip delay take effect on
+ * Settings › Appearance: theme, note typeface, animations and tooltip delay take effect on
  * the live app and survive leaving Settings. Also the command
  * palette's "Toggle theme" entry.
  *
@@ -8,14 +8,17 @@
  * the mock-backed build shows the whole effect.
  */
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  attachFile,
   chooseSelectOption,
   expect,
   navigateToView,
   openPage,
   openSettingsTab,
+  seedSearchBlocks,
   test,
   waitForBoot,
 } from './helpers'
@@ -27,6 +30,21 @@ async function openAppearance(page: Page): Promise<void> {
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'Appearance')
   await expect(page.getByTestId('settings-panel-appearance')).toBeVisible()
+}
+
+function themeCard(page: Page, name: string): Locator {
+  return page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name, exact: true })
+}
+
+async function pickTheme(page: Page, name: string): Promise<void> {
+  await themeCard(page, name).click()
+  await expect(themeCard(page, name)).toBeChecked()
+}
+
+function typefaceCard(page: Page, name: string): Locator {
+  return page
+    .getByRole('radiogroup', { name: 'Note typeface' })
+    .getByRole('radio', { name, exact: true })
 }
 
 function bodyBackground(page: Page): Promise<string> {
@@ -80,13 +98,13 @@ test.describe('Settings › Appearance @settings @search', () => {
     const lightBackground = await bodyBackground(page)
 
     await openAppearance(page)
-    await chooseSelectOption(page, 'Theme', 'Dark')
+    await pickTheme(page, 'Dark')
     await expect(html).toHaveClass(DARK_CLASS)
     await expect.poll(() => bodyBackground(page)).not.toBe(lightBackground)
 
     await navigateToView(page, 'Journal')
     await openAppearance(page)
-    await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveText('Dark')
+    await expect(themeCard(page, 'Dark')).toBeChecked()
     await expect(html).toHaveClass(DARK_CLASS)
   })
 
@@ -94,7 +112,7 @@ test.describe('Settings › Appearance @settings @search', () => {
     const html = page.locator('html')
     const lightBackground = await bodyBackground(page)
     await openAppearance(page)
-    await chooseSelectOption(page, 'Theme', 'Dark')
+    await pickTheme(page, 'Dark')
     await expect(html).toHaveClass(DARK_CLASS)
 
     await page.getByTestId('header-search-button').click()
@@ -105,7 +123,143 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect.poll(() => bodyBackground(page)).toBe(lightBackground)
     await navigateToView(page, 'Journal')
     await openAppearance(page)
-    await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveText('Light')
+    await expect(themeCard(page, 'Light')).toBeChecked()
+  })
+
+  test('the cards lay four to a row in the window the app opens with', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openAppearance(page)
+    for (const name of ['Theme', 'Note typeface']) {
+      const tops = await page
+        .getByRole('radiogroup', { name })
+        .getByRole('radio')
+        .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)))
+      expect(new Set(tops.slice(0, 4)).size, name).toBe(1)
+      expect(new Set(tops).size, name).toBe(Math.ceil(tops.length / 4))
+    }
+  })
+
+  test('the arrow keys move between the theme cards, and each applies as it is reached', async ({
+    page,
+  }) => {
+    await openAppearance(page)
+    await pickTheme(page, 'Light')
+    await page.keyboard.press('ArrowRight')
+    await expect(themeCard(page, 'Dark')).toBeFocused()
+    await expect(themeCard(page, 'Dark')).toBeChecked()
+    await expect.poll(() => themeClasses(page)).toBe('dark')
+    await page.keyboard.press('ArrowLeft')
+    await expect(themeCard(page, 'Light')).toBeChecked()
+    await expect.poll(() => themeClasses(page)).toBe('')
+  })
+
+  test('each theme card keeps its own colours, whichever theme the app wears', async ({ page }) => {
+    await openAppearance(page)
+    const cardGround = (name: string) =>
+      themeCard(page, name)
+        .locator('[data-slot="theme-preview"]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+    for (const name of ['Light', 'Dark', 'Solarized Light', 'Solarized Dark', 'Dracula']) {
+      await pickTheme(page, name)
+      const own = await bodyBackground(page)
+      await pickTheme(page, name === 'Dracula' ? 'Light' : 'Dracula')
+      await expect.poll(() => bodyBackground(page)).not.toBe(own)
+      expect(await cardGround(name), name).toBe(own)
+    }
+  })
+
+  test('a theme and a note typeface reach the notes, and are kept after leaving Settings', async ({
+    page,
+  }) => {
+    const note = page
+      .locator('[data-testid="sortable-block"]', { hasText: 'Fix login bug' })
+      .getByTestId('block-static')
+    const style = (target: Locator, property: 'color' | 'fontFamily') =>
+      target.evaluate((el, key) => getComputedStyle(el)[key], property)
+    await openPage(page, 'Projects')
+    const lightInk = await style(note, 'color')
+    expect(await style(note, 'fontFamily')).toMatch(/^"Inter Variable"/)
+
+    await openAppearance(page)
+    await pickTheme(page, 'Dracula')
+    await typefaceCard(page, 'Literata').click()
+    await openPage(page, 'Projects')
+    await expect.poll(() => style(note, 'fontFamily')).toMatch(/^"Literata Variable"/)
+    const ink = await style(note, 'color')
+    expect(ink).not.toBe(lightInk)
+    expect(ink).toBe(await style(page.locator('body'), 'color'))
+    expect(await style(page.getByRole('textbox', { name: 'Page title' }), 'fontFamily')).toMatch(
+      /^"Literata Variable"/,
+    )
+    await navigateToView(page, 'Journal')
+    expect(await style(page.getByRole('heading', { level: 1 }), 'fontFamily')).toMatch(
+      /^"Literata Variable"/,
+    )
+    // The app's own words keep the interface font.
+    expect(await style(page.getByTestId('header-search-button'), 'fontFamily')).toMatch(
+      /^"Inter Variable"/,
+    )
+
+    await openAppearance(page)
+    await expect(themeCard(page, 'Dracula')).toBeChecked()
+    await expect(typefaceCard(page, 'Literata')).toBeChecked()
+    await typefaceCard(page, 'Inter').click()
+    await openPage(page, 'Projects')
+    await expect.poll(() => style(note, 'fontFamily')).toMatch(/^"Inter Variable"/)
+  })
+
+  test('code, chips and the Markdown source keep their own font under a note typeface', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('agaric:note-font', 'literata'))
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
+    await seedSearchBlocks(page, [
+      { content: 'Typeface probe `inline code` #[000000000000000000000TAG01]' },
+      { content: '```js\nconst probe = 1\n```' },
+      { content: '```mermaid\ngraph TD; A-->B\n```' },
+      { content: `{{embed ((${SEED_IDS.BLOCK_PROJ_1}))}}` },
+    ])
+    await attachFile(page, SEED_IDS.BLOCK_PROJ_1, 'notes.md', 'text/markdown', '# Notes')
+    await openPage(page, 'Projects')
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    const probe = blocks.filter({ hasText: 'Typeface probe' }).getByTestId('block-static')
+    await expect(probe).toHaveCSS('font-family', /^"Literata Variable"/)
+    await expect(probe.locator('code')).toHaveCSS('font-family', /^ui-monospace/)
+    await expect(blocks.locator('code.language-js')).toHaveCSS('font-family', /^ui-monospace/)
+    await expect(probe.locator('.tag-ref-chip')).toHaveCSS('font-family', /^"Inter Variable"/)
+
+    const embeddedTask = page.getByTestId('embed-container').locator('.block-metadata-row').first()
+    await expect(embeddedTask).toHaveCSS('font-family', /^"Inter Variable"/)
+
+    // Page mode draws the code and the chips under a block inside the note's own element.
+    await page.getByRole('radio', { name: 'Page', exact: true }).click()
+    const pageEditor = page.locator('.ProseMirror')
+    await expect(pageEditor.getByText('Typeface probe')).toHaveCSS(
+      'font-family',
+      /^"Literata Variable"/,
+    )
+    await expect(pageEditor.locator('pre code').first()).toHaveCSS('font-family', /^ui-monospace/)
+    await expect(pageEditor.locator('.block-metadata-row').first()).toHaveCSS(
+      'font-family',
+      /^"Inter Variable"/,
+    )
+    await expect(pageEditor.getByTestId('markdown-attachment').first()).toHaveCSS(
+      'font-family',
+      /^"Inter Variable"/,
+    )
+    await expect(pageEditor.getByTestId('mermaid-toggle-source')).toHaveCSS(
+      'font-family',
+      /^"Inter Variable"/,
+    )
+
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Markdown source', exact: true })).toHaveCSS(
+      'font-family',
+      /^ui-monospace/,
+    )
   })
 
   test('Animations Off marks the root and stops transitions, and is kept', async ({ page }) => {
@@ -156,19 +310,19 @@ test.describe('Settings › Appearance @settings @search', () => {
     page,
   }) => {
     await openAppearance(page)
-    await chooseSelectOption(page, 'Theme', 'Dark')
+    await pickTheme(page, 'Dark')
     await expect.poll(() => themeClasses(page)).toBe('dark')
     let previous = await bodyBackground(page)
 
     for (const { option, classes } of THEMES) {
-      await chooseSelectOption(page, 'Theme', option)
+      await pickTheme(page, option)
       await expect.poll(() => themeClasses(page)).toBe(classes)
       await expect.poll(() => bodyBackground(page)).not.toBe(previous)
       previous = await bodyBackground(page)
     }
 
     await page.emulateMedia({ colorScheme: 'dark' })
-    await chooseSelectOption(page, 'Theme', 'System')
+    await pickTheme(page, 'System')
     await expect.poll(() => themeClasses(page)).toBe('dark')
     await page.emulateMedia({ colorScheme: 'light' })
     await expect.poll(() => themeClasses(page)).toBe('')
@@ -177,7 +331,7 @@ test.describe('Settings › Appearance @settings @search', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect.poll(() => themeClasses(page)).toBe('dark')
     await openAppearance(page)
-    await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveText('System')
+    await expect(themeCard(page, 'System')).toBeChecked()
   })
 
   test('Note text size resizes block text and is kept after leaving Settings', async ({ page }) => {

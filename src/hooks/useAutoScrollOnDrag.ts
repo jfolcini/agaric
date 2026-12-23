@@ -34,12 +34,14 @@ export function useAutoScrollOnDrag(
   active: boolean,
   axis: 'x' | 'y' = 'y',
 ): void {
-  const pointer = useRef(0)
+  /** Null until the drag's first move: where the last drag ended says nothing about this one. */
+  const pointer = useRef<number | null>(null)
   const rafId = useRef<number | null>(null)
 
   // Track pointer position via a global pointermove listener while dragging
   useEffect(() => {
     if (!active) return
+    pointer.current = null
 
     const handlePointerMove = (e: PointerEvent) => {
       pointer.current = axis === 'x' ? e.clientX : e.clientY
@@ -62,13 +64,13 @@ export function useAutoScrollOnDrag(
 
     const tick = () => {
       const container = containerRef.current
-      if (!container) {
+      const at = pointer.current
+      if (!container || at === null) {
         rafId.current = requestAnimationFrame(tick)
         return
       }
 
       const rect = container.getBoundingClientRect()
-      const at = pointer.current
       const distFromStart = at - (axis === 'x' ? rect.left : rect.top)
       const distFromEnd = (axis === 'x' ? rect.right : rect.bottom) - at
 

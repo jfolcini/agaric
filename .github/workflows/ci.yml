@@ -113,8 +113,7 @@ jobs:
     # Observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
     timeout-minutes: 50
-    # release.yml's Linux runner, so a PR sees what the release build will.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,13 +122,10 @@ jobs:
       - name: Toolchain (apt, mold, Rust, Node, npm ci)
         uses: ./.github/actions/toolchain
         with:
-          # patchelf + libayatana-appindicator3-dev back the AppImage bundling step
-          # (linuxdeploy rewrites RPATH on the bundled .so files), and the
-          # GStreamer plugins are what the AppImage bundles for capture — matching
-          # release.yml's apt list so both workflows produce identical bundles.
-          bundle-deps: 'true'
-          # rust-cache's key does not name the runner image, so a key built on
-          # another Ubuntu release would restore objects linked against its glibc.
+          # Only scripts/in-jammy.sh compiles here, as in release.yml.
+          system-deps: 'false'
+          # Objects linked against jammy's glibc: rust-cache's key does not name
+          # the system they were built on, so no other job may share this one.
           rust-shared-key: rust-release-jammy
 
       - name: Read pins.txt
@@ -168,7 +164,7 @@ jobs:
         # not a `cargo install tauri-cli` compile on every Rust-cache miss
         # (#5853).
         id: tauri-build
-        run: npm run tauri -- build -v > tauri-build.log 2>&1
+        run: bash scripts/in-jammy.sh node_modules/.bin/tauri build -v > tauri-build.log 2>&1
 
       - name: Full bundler log (build failed)
         if: failure() && steps.tauri-build.outcome == 'failure'
@@ -190,7 +186,7 @@ jobs:
           # writes the .zsync the release uploads.
           LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
         run: |
-          bash scripts/fix-appimage-icons.sh
+          bash scripts/in-jammy.sh bash scripts/fix-appimage-icons.sh
           shopt -s nullglob
           zsyncs=(src-tauri/target/release/bundle/appimage/Agaric_*_amd64.AppImage.zsync)
           [ ${#zsyncs[@]} -eq 1 ] || { echo "::error::expected 1 AppImage .zsync, found ${#zsyncs[@]}: the repack writes it only when zsyncmake (apt package zsync) is installed and LDAI_UPDATE_INFORMATION is set."; exit 1; }
