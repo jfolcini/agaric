@@ -23,6 +23,7 @@ import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
@@ -136,7 +137,7 @@ export function SavedViewsDropdown({
       )}
       {canSaveCurrentView && (
         <>
-          <hr className="my-1 h-px bg-border border-none" />
+          <Separator className="my-1" />
           <PopoverMenuItem
             onClick={() => {
               setOpen(false)
@@ -151,7 +152,7 @@ export function SavedViewsDropdown({
       )}
       {children != null && (
         <>
-          <hr className="my-1 h-px bg-border border-none" />
+          <Separator className="my-1" />
           {children(() => setOpen(false))}
         </>
       )}

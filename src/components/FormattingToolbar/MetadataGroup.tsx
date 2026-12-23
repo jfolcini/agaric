@@ -28,13 +28,13 @@ import {
 } from '@/components/FormattingToolbar/shared'
 import {
   toolbarActiveClass,
-  toolbarMenuRowClass,
   type ToolbarButtonConfig,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { cn } from '@/lib/utils'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 
@@ -73,23 +73,21 @@ export function renderCyclePriority({
 }: CyclePriorityButtonProps): React.ReactElement {
   if (mode === 'overflow') {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
+      <PopoverMenuItem
         aria-label={t('toolbar.cyclePriority')}
         aria-pressed={currentPriority != null}
-        className={cn(toolbarMenuRowClass, currentPriority != null && toolbarActiveClass)}
+        active={currentPriority != null}
         {...toolbarPressHandlers(() => {
           onCycle()
           onAfterOverflowAction()
         })}
       >
-        <span className="inline-flex items-center gap-1 text-xs font-semibold leading-none mr-2">
+        <span className="inline-flex items-center gap-1 text-xs font-semibold leading-none">
           {priorityDot(currentPriority)}
           {currentPriority ? `P${currentPriority}` : 'P'}
         </span>
         <span>{t('toolbar.cyclePriority')}</span>
-      </Button>
+      </PopoverMenuItem>
     )
   }
   return (

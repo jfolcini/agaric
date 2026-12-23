@@ -99,12 +99,6 @@ vi.mock('@/editor/toggle-code-block-safely', () => ({
 }))
 
 // Mock Separator — Radix UI Separator needs browser APIs
-vi.mock('@/components/ui/separator', () => ({
-  Separator: ({ orientation, className }: { orientation?: string; className?: string }) => (
-    <div data-testid="separator" data-orientation={orientation} className={className} />
-  ),
-}))
-
 // Mock Tooltip primitives — Radix portals tooltip content lazily; render
 // The label inline so tests can assert on tooltip text, and whether a
 // press-and-hold opens it (`PopoverAnchor` overrides a trigger's `data-slot`).
@@ -395,12 +389,10 @@ describe('FormattingToolbar', () => {
       [true, 3],
     ])('renders one rule between each two groups on the bar (touch: %s)', (touch, rules) => {
       mockIsTouch = touch
-      render(<FormattingToolbar editor={makeEditor()} />)
-      const seps = screen.getAllByTestId('separator')
-      expect(seps).toHaveLength(rules)
-      for (const sep of seps) {
-        expect(sep).toHaveAttribute('data-orientation', 'vertical')
-      }
+      const { container } = render(<FormattingToolbar editor={makeEditor()} />)
+      expect(
+        container.querySelectorAll('[data-slot="separator"][data-orientation="vertical"]'),
+      ).toHaveLength(rules)
     })
   })
 

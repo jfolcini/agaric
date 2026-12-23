@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
@@ -159,7 +160,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
               {space.name}
             </PopoverMenuItem>
           ))}
-          <hr className="my-1 h-px border-0 bg-border" />
+          <Separator className="my-1" />
           {availableSpaces.length === 1 && (
             <PopoverMenuItem
               className="text-muted-foreground"

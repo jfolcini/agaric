@@ -673,7 +673,7 @@ describe('BlockContextMenu', () => {
   it('renders separators between groups', () => {
     renderMenu()
 
-    const separators = screen.getAllByRole('separator')
+    const separators = document.querySelectorAll('[data-slot="separator"]')
     // The link group is now always present ("Copy block reference"),
     // so the default menu has 5 groups (link · tasks · move/arrange · view ·
     // delete) → 4 separators.
@@ -912,7 +912,7 @@ describe('BlockContextMenu', () => {
   it('renders 5 separators when History group is present', () => {
     renderMenu({ onShowHistory: vi.fn() })
 
-    const separators = screen.getAllByRole('separator')
+    const separators = document.querySelectorAll('[data-slot="separator"]')
     // Link group always present + History group: 6 groups → 5 separators.
     expect(separators.length).toBe(5)
   })
