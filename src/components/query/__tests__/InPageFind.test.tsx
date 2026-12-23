@@ -189,6 +189,9 @@ describe('InPageFind — regexError render switches exhaustively over the union'
       useInPageFindStore.setState({ regexError: { kind: 'invalid', message: 'boom' } })
     })
     expect(screen.getByTestId('in-page-find-error').textContent).toBe('Invalid regex: boom')
+    expect(screen.getByTestId('in-page-find-input')).toHaveAccessibleDescription(
+      'Invalid regex: boom',
+    )
     expect(screen.getByTestId('in-page-find-counter').textContent).toBe('—')
   })
 })

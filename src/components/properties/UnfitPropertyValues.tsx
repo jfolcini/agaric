@@ -28,6 +28,7 @@ import { notifyDefinitionWrite } from '@/components/properties/notify-definition
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Spinner } from '@/components/ui/spinner'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap, validationCode } from '@/lib/app-error'
@@ -187,11 +188,7 @@ export function UnfitPropertyValues({
   const { Root, Content, Header, Title, Description, Footer } = parts
   const body = (
     <div className="space-y-3 text-sm">
-      {askedAgain && (
-        <p role="alert" className="text-destructive">
-          {t('propertiesView.typeChangeCountsChanged')}
-        </p>
-      )}
+      {askedAgain && <FieldError>{t('propertiesView.typeChangeCountsChanged')}</FieldError>}
       {counts === null ? (
         <Spinner label />
       ) : (
@@ -354,11 +351,7 @@ function UnfitValueList({ spaceId, definition, listSeq }: UnfitValueListProps): 
     )
   if (isPending) return <Spinner label />
   if (isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        {t('spaceMove.valuesFailed')}
-      </p>
-    )
+    return <FieldError>{t('spaceMove.valuesFailed')}</FieldError>
   }
   const rows = data.pages.flatMap((page) => page.items)
   if (rows.length === 0) {

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import {
   Select,
   SelectContent,
@@ -116,11 +117,7 @@ export function MoveUnfitValues({
           ))}
         </SelectContent>
       </Select>
-      {askedAgain && (
-        <p role="alert" className="text-destructive">
-          {t('propertiesView.typeChangeCountsChanged')}
-        </p>
-      )}
+      {askedAgain && <FieldError>{t('propertiesView.typeChangeCountsChanged')}</FieldError>}
       {into !== null && counts !== null && (
         <div className="space-y-1" data-testid="property-unfit-move-counts">
           <p>{t('propertiesView.moveMoves', { count: counts.moved, into })}</p>
