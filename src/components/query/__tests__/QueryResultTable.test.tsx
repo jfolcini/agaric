@@ -68,9 +68,9 @@ describe('QueryResultTable', () => {
 
     render(
       <QueryResultTable
-        results={[makeBlock({ todo_state: 'TODO', priority: '1' })]}
+        results={[makeBlock({ todo_state: 'TODO', priority: '1', parent_id: 'P1', page_id: 'P1' })]}
         columns={columns}
-        pageTitles={new Map()}
+        pageTitles={new Map([['P1', 'Project Page']])}
         sortKey={null}
         sortDir="asc"
         onColumnSort={vi.fn()}
@@ -89,9 +89,9 @@ describe('QueryResultTable', () => {
     try {
       render(
         <QueryResultTable
-          results={[makeBlock()]}
+          results={[makeBlock({ parent_id: 'P1', page_id: 'P1' })]}
           columns={defaultColumns}
-          pageTitles={new Map()}
+          pageTitles={new Map([['P1', 'Project Page']])}
           sortKey={null}
           sortDir="asc"
           onColumnSort={vi.fn()}
@@ -103,6 +103,38 @@ describe('QueryResultTable', () => {
     } finally {
       i18n.addResource('en', 'translation', 'query.column.page', 'Page')
     }
+  })
+
+  it('has no Page column when no row would name a page in it', () => {
+    const page = makeBlock({ id: 'P1', content: 'Dune', page_id: 'P1', parent_id: null })
+    const untitled = makeBlock({ id: 'B2', content: 'Loose', page_id: 'P9', parent_id: 'P9' })
+    const inPage = makeBlock({ id: 'B1', content: 'Read it', page_id: 'P1', parent_id: 'P1' })
+    const table = (results: (typeof page)[]) => (
+      <QueryResultTable
+        results={results}
+        columns={defaultColumns}
+        pageTitles={new Map([['P1', 'Dune']])}
+        sortKey={null}
+        sortDir="asc"
+        onColumnSort={vi.fn()}
+      />
+    )
+    const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
+    const { rerender } = render(table([page, untitled]))
+    expect(headings()).toEqual(['Content', 'Status'])
+    expect(screen.getAllByRole('cell')).toHaveLength(4)
+
+    // One row in a page brings it back, blank for the others.
+    rerender(table([page, inPage]))
+    expect(headings()).toEqual(['Content', 'Status', 'Page'])
+    expect(screen.getAllByRole('cell').map((td) => td.textContent)).toEqual([
+      'Dune',
+      '—',
+      '',
+      'Read it',
+      '—',
+      'Dune',
+    ])
   })
 
   it('renders data rows with correct cell values', () => {

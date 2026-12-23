@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { compareValues, useQuerySorting } from '@/hooks/useQuerySorting'
-import { buildCustomPropsMap, propertyRowSortValue } from '@/lib/query-result-columns'
+import type { PropertyRow } from '@/lib/bindings'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
 
 describe('compareValues', () => {
   it('returns 0 when both values are null', () => {
@@ -14,6 +16,9 @@ describe('compareValues', () => {
   it('sorts null last in ascending', () => {
     expect(compareValues(null, 'a', 'asc')).toBeGreaterThan(0)
     expect(compareValues('a', null, 'asc')).toBeLessThan(0)
+    // Also beside a value that comes after the word "null".
+    expect(compareValues(null, 'zeta', 'asc')).toBeGreaterThan(0)
+    expect(compareValues('zeta', null, 'asc')).toBeLessThan(0)
   })
 
   it('sorts null first in descending', () => {
@@ -25,6 +30,11 @@ describe('compareValues', () => {
     expect(compareValues('alpha', 'beta', 'asc')).toBeLessThan(0)
     expect(compareValues('beta', 'alpha', 'asc')).toBeGreaterThan(0)
     expect(compareValues('same', 'same', 'asc')).toBe(0)
+  })
+
+  it('compares a number with a text as text', () => {
+    expect(compareValues(2, 'ten', 'asc')).toBeLessThan(0)
+    expect(compareValues('ten', 2, 'asc')).toBeGreaterThan(0)
   })
 
   it('compares strings descending', () => {
@@ -159,63 +169,73 @@ describe('useQuerySorting', () => {
     expect(result.current.sortedResults.map((b) => b.priority)).toEqual([null, '2', '1'])
   })
 
-  it('sorts by a custom-property column via the customProps map', () => {
+  function property(key: string, value: Partial<PropertyRow>): PropertyRow {
+    return {
+      key,
+      value_text: null,
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+      ...value,
+    }
+  }
+
+  /** The ids of `blockA`, `blockB` and `blockC` after one click on `key`'s heading. */
+  function sortedBy(key: string, propertyRows: Record<string, PropertyRow[]>) {
     const results = [blockA, blockB, blockC]
-    const customProps = new Map([
-      ['A', new Map([['area', 'gamma']])],
-      ['B', new Map([['area', 'alpha']])],
-      ['C', new Map([['area', 'beta']])],
-    ])
-    const { result } = renderHook(() => useQuerySorting({ results, customProps }))
-
+    const { result } = renderHook(() => useQuerySorting({ results, propertyRows }))
     act(() => {
-      result.current.handleColumnSort('prop:area')
+      result.current.handleColumnSort(`prop:${key}`)
     })
+    return () => result.current.sortedResults.map((b) => b.id)
+  }
 
-    // Ascending by the custom 'area' value: alpha (B), beta (C), gamma (A).
-    expect(result.current.sortedResults.map((b) => b.id)).toEqual(['B', 'C', 'A'])
+  it('sorts by a property column, a block without the property last', () => {
+    const ids = sortedBy('area', {
+      A: [property('area', { value_text: 'gamma' })],
+      C: [property('area', { value_text: 'beta' })],
+    })
+    expect(ids()).toEqual(['C', 'A', 'B'])
   })
 
-  it('sorts blocks missing the custom property last in ascending', () => {
-    const results = [blockA, blockB]
-    const customProps = new Map([['B', new Map([['area', 'fe']])]])
-    const { result } = renderHook(() => useQuerySorting({ results, customProps }))
-
-    act(() => {
-      result.current.handleColumnSort('prop:area')
+  it('sorts numbers by size, not as text', () => {
+    const ids = sortedBy('pages', {
+      A: [property('pages', { value_num: 1000 })],
+      B: [property('pages', { value_num: 96 })],
+      C: [property('pages', { value_num: 250 })],
     })
+    expect(ids()).toEqual(['B', 'C', 'A'])
+  })
 
-    // A has no 'area' → null → sorts last ascending.
-    expect(result.current.sortedResults.map((b) => b.id)).toEqual(['B', 'A'])
+  it('sorts pages by their titles, also when a title arrives later', () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE' })
+    useResolveStore.setState({ cache: new Map(), version: 0 })
+    useResolveStore.getState().batchSet([
+      { id: 'REF1', title: 'Zoe', deleted: false },
+      { id: 'REF3', title: 'Mia', deleted: false },
+    ])
+    const ids = sortedBy('author', {
+      A: [property('author', { value_ref: 'REF1' })],
+      B: [property('author', { value_list: ['REF2', 'REF1'] })],
+      C: [property('author', { value_ref: 'REF3' })],
+    })
+    expect(ids()).toEqual(['C', 'B', 'A'])
+    act(() => useResolveStore.getState().set('REF2', 'Ada', false))
+    expect(ids()).toEqual(['B', 'C', 'A'])
   })
 
   // A list sorts by its first item; one holding only a longer first
   // item's prefix ties with it rather than sorting before it, as its joined
   // text would.
   it('sorts a list column by its first item, a block without it last', () => {
-    const list = (items: string[]) => ({
-      key: 'authors',
-      value_text: null,
-      value_num: null,
-      value_date: null,
-      value_ref: null,
-      value_bool: null,
-      value_list: items,
+    const ids = sortedBy('authors', {
+      B: [property('authors', { value_list: ['Ann', 'Zed'] })],
+      C: [property('authors', { value_list: ['Ann'] })],
     })
-    const propertyRows = { A: [list(['Ann', 'Zed'])], B: [list(['Ann'])] }
-    const customProps = buildCustomPropsMap(propertyRows, propertyRowSortValue)
-    const results = [blockC, blockA, blockB]
-    const { result } = renderHook(() => useQuerySorting({ results, customProps }))
-
-    act(() => {
-      result.current.handleColumnSort('prop:authors')
-    })
-
-    expect(result.current.sortedResults.map((b) => b.id)).toEqual(['A', 'B', 'C'])
+    expect(ids()).toEqual(['B', 'C', 'A'])
   })
 
-  // The Schwartzian-transform rewrite must keep the sort STABLE: rows
-  // with equal sort keys preserve their original relative order.
   it('is stable for rows with equal sort keys', () => {
     const results = [
       makeBlock({ id: 'A', content: 'same' }),
