@@ -92,6 +92,7 @@ export function JournalControls(): React.ReactElement {
   const [calendarOpen, setCalendarOpen] = useState(false)
   // A dragged task opens the calendar for one drop. That reads its day on the same event, first.
   const openForDrop = useDropHold(() => {
+    if (calendarOpen) return
     setCalendarOpen(true)
     document.addEventListener('pointerup', () => setCalendarOpen(false), { once: true })
   })

@@ -402,7 +402,7 @@ const dayFromToday = (days: number): string => {
 const calendarDay = (page: Page, iso: string): Locator =>
   page.getByRole('dialog', { name: 'Date picker' }).locator(`[data-drop-date="${iso}"]`)
 
-test.describe('the Agenda', () => {
+test.describe('the Agenda @journal', () => {
   async function openAgenda(page: Page, group: 'Date' | 'Page'): Promise<Locator> {
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Agenda view' }).click()

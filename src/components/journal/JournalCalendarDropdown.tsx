@@ -105,21 +105,17 @@ function CalendarDayButton({
   )
 }
 
-/** The arrows, which a dragged task turns by staying on them. */
-function PreviousMonthButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { previousMonth, goToMonth } = useDayPicker()
-  const ref = useDropHold(() => previousMonth && goToMonth(previousMonth))
-  return <button ref={ref} {...props} />
-}
-function NextMonthButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { nextMonth, goToMonth } = useDayPicker()
-  const ref = useDropHold(() => nextMonth && goToMonth(nextMonth))
-  return <button ref={ref} {...props} />
-}
+/** An arrow, which a dragged task turns by staying on it. */
+const monthButton = (to: 'previousMonth' | 'nextMonth') =>
+  function MonthButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+    const { [to]: month, goToMonth } = useDayPicker()
+    const ref = useDropHold(() => month && goToMonth(month))
+    return <button ref={ref} {...props} />
+  }
 const CALENDAR_COMPONENTS = {
   DayButton: CalendarDayButton,
-  PreviousMonthButton,
-  NextMonthButton,
+  PreviousMonthButton: monthButton('previousMonth'),
+  NextMonthButton: monthButton('nextMonth'),
 }
 
 export interface JournalCalendarDropdownProps {
