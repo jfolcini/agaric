@@ -1,4 +1,4 @@
-# Session 5086 — A task's priority and dates in every list
+# Session 5100 — A task's priority and dates in every list
 
 #7603, its fourth part. A task had its date and priority in the Agenda and lost them in Search, in a query's list, on a board card, on a tag's page and in the references.
 
@@ -35,3 +35,5 @@
 On the real backend: a priority changed on a tag's page and a date in a query list, each with *Undo* (`task-rows-undo.spec.ts`).
 
 **StrykerJS** on the changed lines. What survives: class names, the display names, and the parts of the date chip that moved from `BlockListItem` as they were (its sheet's title, the focus its editor hands back, the clicks inside the editor). Saving in the editor is held by the specs on the real backend.
+
+`import-export` *exported content matches the page blocks…* failed once in the related run, 2 against 0: it read the blocks before the page had drawn them. It waits for the first now. Red without the wait with `load_page_subtree` held for 2 s.
