@@ -45,9 +45,12 @@ export function JournalHeader({
 export function JournalModeTitle({
   mode,
   date,
+  fullWidth,
 }: {
   mode: Exclude<JournalMode, 'daily' | 'agenda'>
   date: Date
+  /** The view under it takes the pane's width, not the reading column's. */
+  fullWidth: boolean
 }): React.ReactElement {
   const { t } = useTranslation()
   if (mode === 'stream') return <h1 className="sr-only">{t('journal.streamTab')}</h1>
@@ -62,7 +65,7 @@ export function JournalModeTitle({
       : dateFormatter({ month: 'long', year: 'numeric' }).formatToParts(date)
   return (
     <JournalHeader
-      fullWidth={mode === 'monthly'}
+      fullWidth={fullWidth}
       title={parts.map(({ type, value }, i) =>
         type === 'year' ? (
           <span key={value} className="text-muted-foreground">

@@ -27,6 +27,8 @@ interface DayTaskListProps {
   label: string
   /** The day the list's heading says, whose chip its rows leave out. */
   headingDate?: string | undefined
+  /** The page the heading stands for: a task of it does not repeat its name. */
+  headingPageId?: string | null | undefined
   onNavigateToPage?: NavigateToPageFn | undefined
 }
 
@@ -35,6 +37,7 @@ export function DayTaskList({
   titles,
   label,
   headingDate,
+  headingPageId,
   onNavigateToPage,
 }: DayTaskListProps): React.ReactElement {
   const { t } = useTranslation()
@@ -67,6 +70,7 @@ export function DayTaskList({
           <BlockListItem
             key={task.id}
             blockId={task.id}
+            contentClassName="wrap-anywhere"
             content={task.content}
             emptyContentFallback={t('duePanel.emptyContent')}
             taskState={task.todo_state}
@@ -75,7 +79,7 @@ export function DayTaskList({
             scheduledDate={task.scheduled_date}
             placedBy={fields}
             {...(headingDate !== undefined && { headingDate })}
-            pageId={task.page_id}
+            pageId={task.page_id === headingPageId ? null : task.page_id}
             pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
             className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
             testId="day-task"
