@@ -800,7 +800,7 @@ describe('a neutral chip shows on a hovered row (#7602)', () => {
   })
 })
 
-describe('selected text shows and stays readable (#7602)', () => {
+describe('selected body text shows and stays readable (#7602)', () => {
   const share = Number(
     /::selection \{\s*background-color: color-mix\(in oklab, var\(--primary\) (\d+)%/.exec(
       CSS_SOURCE,

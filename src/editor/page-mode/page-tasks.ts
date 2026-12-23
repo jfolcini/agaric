@@ -611,10 +611,6 @@ class PageBlockView implements NodeView {
     } else {
       row.update(props)
     }
-    // The badge is the row's tallest, then a property chip: its empty box keeps that
-    // height (`index.css`).
-    row.element.toggleAttribute('data-priority', priority !== null)
-    row.element.toggleAttribute('data-properties', filteredProperties.length > 0)
   }
 
   /**

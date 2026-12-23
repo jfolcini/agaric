@@ -86,7 +86,7 @@
   --color-priority-high-foreground: var(--priority-high-foreground);
   --color-priority-normal: var(--priority-normal);
   --color-priority-normal-foreground: var(--priority-normal-foreground);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --color-op-move: var(--op-move);
   /* Date source colors */
   --color-date-due: var(--date-due);
@@ -125,7 +125,6 @@
   --color-block-ref-foreground: var(--block-ref-foreground);
   /* Page links and URLs: the hue of a block reference's text, so every reference reads as one kind */
   --color-link: var(--block-ref-foreground);
-  /* Repeat indicator */
   /* Star/favourite */
   --color-star: var(--star);
   /* Sync status */
@@ -269,7 +268,7 @@
      text-white). White reads on the light themes' darker green; the dark
      themes lift --task-done, so `.dark` gives them a dark glyph (#6528). */
   --task-done-foreground: oklch(1 0 0);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.5 0.17 303);
   /* GitHub's colours for code. A theme of its own brings its own palette, each
    * colour at 4.5:1 or more on --muted. */
@@ -324,7 +323,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.925 0.028 215);
   --block-ref-foreground: oklch(0.43 0.075 222);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.655 0.184 86.047);
   /* Sync status */
@@ -447,8 +445,7 @@
   --status-pending: oklch(0.28 0.04 90);
   --status-pending-foreground: oklch(0.85 0.08 95);
   --priority-high: oklch(0.4 0.008 70);
-  /* Operation type colors: lifted off --background, or the badge is a hole in
-   * its row (#7040). */
+  /* History's Moved label, its text */
   --op-move: oklch(0.71 0.17 302);
   /* Code */
   --syntax-string: oklch(0.83 0.09 244);
@@ -498,7 +495,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.04 215);
   --block-ref-foreground: oklch(0.81 0.085 212);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.85 0.2 86.047);
   /* Sync status */
@@ -573,7 +569,7 @@
   --status-pending: oklch(0.92 0.1 85);
   --status-pending-foreground: oklch(0.5 0.14 80);
   --priority-high: oklch(0.87 0.035 85);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.44 0.14 285);
   /* Code */
   --syntax-keyword: oklch(0.5 0.11 119);
@@ -614,7 +610,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.9 0.06 295);
   --block-ref-foreground: oklch(0.44 0.14 285);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.6 0.14 80);
   /* Sync status */
@@ -663,7 +658,7 @@
   --status-pending: oklch(0.3 0.06 85);
   --status-pending-foreground: oklch(0.82 0.14 85);
   --priority-high: oklch(0.4 0.04 210);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 285);
   /* Code */
   --syntax-keyword: oklch(0.67 0.15 119);
@@ -702,7 +697,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.06 295);
   --block-ref-foreground: oklch(0.76 0.14 285);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.7 0.15 80);
   /* Sync status */
@@ -761,7 +755,7 @@
   --status-pending: oklch(0.35 0.08 110);
   --status-pending-foreground: oklch(0.94 0.16 110);
   --priority-high: oklch(0.46 0.03 275);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.82 0.18 335);
   /* Code */
   --syntax-keyword: oklch(0.77 0.16 347);
@@ -800,7 +794,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.37 0.08 335);
   --block-ref-foreground: oklch(0.82 0.18 335);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.94 0.16 110);
   /* Sync status */
@@ -847,7 +840,7 @@
   --status-pending: oklch(0.33 0.06 80);
   --status-pending-foreground: oklch(0.81 0.12 80);
   --priority-high: oklch(0.45 0.02 260);
-  /* Operation type colors */
+  /* History's Moved label, its text */
   --op-move: oklch(0.76 0.14 300);
   /* Code */
   --syntax-keyword: oklch(0.75 0.16 318);
@@ -886,7 +879,6 @@
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
   --block-ref-foreground: oklch(0.73 0.17 300);
-  /* Repeat indicator */
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */
@@ -1768,9 +1760,8 @@
 /* The priority badge and date chips sit under the text, lined up with it,
    muted and smaller than block mode's: text, not pills. Muted by the token, as
    a closed task is; the priority and an overdue or today date keep their colour
-   (`dueDateColor` gives a later date `bg-chip`). The badge keeps its line
-   box, which the empty row's height below counts on. A solid P1 keeps its fill:
-   its label is the page colour. */
+   (`dueDateColor` gives a later date `bg-chip`). A solid P1 keeps its fill: its
+   label is the page colour. */
 .page-mode-editor .page-block-metadata {
   @apply select-none;
 }
@@ -1779,14 +1770,19 @@
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip, .scheduled-chip, .repeat-indicator, .priority-badge > span) {
+  :is(
+    .due-date-chip,
+    .scheduled-chip,
+    .repeat-indicator,
+    .pdf-source-chip,
+    .priority-badge > span
+  ) {
   @apply bg-transparent px-0 font-normal;
   font-size: calc(var(--agaric-font-size, 1rem) * 0.6875);
-  line-height: calc(var(--agaric-font-size, 1rem) * 0.75);
 }
 .page-mode-editor
   .page-block-metadata
-  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator) {
+  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator, .pdf-source-chip) {
   @apply text-muted-foreground;
 }
 .page-mode-editor .page-block-metadata .priority-badge > .bg-priority-urgent {
@@ -2865,7 +2861,7 @@ mark[data-highlight-color='purple'] {
    * palette; the StatusBadge chips kept
    * their normal-contrast values. The result was that users in
    * high-contrast mode saw boosted accents but the same washed-out
-   * status / indicator surfaces as everyone else. Boost chroma and
+   * status surfaces as everyone else. Boost chroma and
    * push lightness toward the extremes (darker fg / lighter bg in light
    * mode, lighter fg / brighter bg in dark mode) — same `oklch()`
    * recipe as the accent block above, hue preserved so the semantic
