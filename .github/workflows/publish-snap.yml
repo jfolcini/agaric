@@ -14,7 +14,7 @@ name: Publish snap
 # and a manual run builds without uploading.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- fires on Release, which only a maintainer's tag push starts; it checks out the default branch, never the triggering run's code
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- the job runs only for a push to this repository and ships only what release.yml attested for the newest release; it checks out the default branch, never the triggering run's code
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -32,17 +32,24 @@ permissions: {}
 
 jobs:
   snap:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     # LXD setup, the GNOME SDK snap and the pack; a guess until a dispatch run
     # measures it.
     timeout-minutes: 45
     permissions:
-      contents: read # check out
+      contents: read # check out; read the release and download its .deb
+      attestations: read # gh attestation verify
     steps:
       - name: Decide what to build and whether to publish
         id: decide
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -70,6 +77,17 @@ jobs:
             echo "::error::'$tag' is not a release tag (x.y.z)."
             exit 1
           fi
+          # Never an old version over a newer one. By version, not
+          # `releases/latest`: re-running an old Release run marks its release
+          # latest again.
+          if [ "$EVENT" = workflow_run ]; then
+            newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
+              '[.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
+            if [ "$tag" != "$newest" ]; then
+              echo "::error::$tag is not the newest release ($newest), so nothing is released. To release it anyway, run this workflow by hand."
+              exit 1
+            fi
+          fi
           {
             echo "build=true"
             echo "publish=$publish"
@@ -81,16 +99,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download the release's .deb
+      - name: Download the release's .deb and check its build provenance
         if: steps.decide.outputs.build == 'true'
         env:
-          TAG: ${{ steps.decide.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ steps.decide.outputs.tag }}
         run: |
           set -euo pipefail
-          url="https://github.com/$REPO/releases/download/$TAG/Agaric_${TAG}_amd64.deb"
-          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o packaging/snap/agaric.deb "$url" \
-            || { echo "::error::Could not download $url. Is release $TAG published?"; exit 1; }
+          deb=packaging/snap/agaric.deb
+          gh release download "$TAG" --repo "$REPO" --pattern "Agaric_${TAG}_amd64.deb" --output "$deb"
+          # The provenance attestation release.yml made when it built this tag.
+          gh attestation verify "$deb" --repo "$REPO" \
+            --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG"
 
       - name: Build the snap
         id: build
@@ -106,6 +127,43 @@ jobs:
           name: snap
           path: ${{ steps.build.outputs.snap }}
           if-no-files-found: error
+
+      # Strict confinement and the content snaps that bring WebKitGTK and Mesa
+      # exist only once it is installed, so no earlier test of the .deb covers them.
+      - name: Install the snap and start it (Xvfb)
+        if: steps.decide.outputs.build == 'true'
+        timeout-minutes: 10
+        env:
+          SNAP: ${{ steps.build.outputs.snap }}
+        run: |
+          set -euo pipefail
+          sudo snap install --dangerous "$SNAP"
+          # snapd starts an app in a scope of the user's systemd session, and a
+          # runner step has none.
+          sudo loginctl enable-linger "$USER"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          out="$RUNNER_TEMP/snap-output.log"
+          logs="$HOME/snap/agaric/current/.local/share/com.agaric.app/logs"
+          xvfb-run -a snap run agaric >"$out" 2>&1 &
+          app=$!
+          booted=false
+          for _ in $(seq 120); do
+            if grep -qrs 'boot: space bootstrap, sweep and repairs done' "$logs"; then
+              booted=true
+              sleep 20
+              break
+            fi
+            kill -0 "$app" 2>/dev/null || break
+            sleep 1
+          done
+          if [ "$booted" = true ] && kill -0 "$app" 2>/dev/null; then exit 0; fi
+          echo "::error::The installed snap did not start and stay up (end of boot logged: $booted). Its output, log and connections follow."
+          cat "$out"
+          cat "$logs"/agaric.log* || true
+          snap connections agaric
+          sudo journalctl --no-pager --grep 'apparmor="DENIED".*snap\.agaric' | tail -50 || true
+          exit 1
 
       - name: Release to the stable channel
         if: steps.decide.outputs.publish == 'true'

@@ -242,7 +242,7 @@ The module set is chosen by RISK: code that reorders or renumbers the user's blo
 
 A module may set `setup: true` to load `src/test-setup.ts` (needed by anything tested through the global Tauri IPC mock). It is per-module and not the default: it multiplies the per-mutant test-run cost, which is most of what the rejected list is about.
 
-A **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`) maps the PR's diff onto the enrolled modules (`scripts/select-mutation-modules.mjs`), mutates only those (capped), and posts one sticky, non-blocking PR comment. It is not a required check and must never become one: equivalent mutants are undecidable and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution, a survivor reported on the PR that caused it. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the comment, as the weekly filer leaves it out of the tracking issue.
+A **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`) maps the PR's diff onto the enrolled modules (`scripts/select-mutation-modules.mjs`), mutates only those (capped), and writes the result to its run's step summary. It is not a required check and must never become one: equivalent mutants are undecidable and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution, a survivor reported on the PR's own run. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the report, as the weekly filer leaves it out of the tracking issue.
 
 The full sweep is a **weekly, non-gating** lane (`.github/workflows/scheduled-deep-checks.yml`: one `mutants-frontend` job per module group, `--group k/n`, and `mutants-frontend-merge` over their union) — surviving mutants are triage signal, not a merge gate.
 
@@ -367,6 +367,9 @@ Useful flags (see `scripts/release.sh --help`):
 
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
 - **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
+- **Google Play:** nothing once it is set up ([Google Play](#google-play)).
+
+Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag. When one fails after a release, the watchdog (`workflow-watchdog.yml`) files an issue within a day. Re-running the failed job or the next release clears it; a run by hand does not.
 
 ### What `release.yml` does on tag push
 
@@ -461,7 +464,7 @@ So edit the listing between releases and submit it from Partner Center, or the n
 
 ### Snap Store
 
-`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, and releases it to `stable`. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
+`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, installs and starts it, and releases it to `stable` only if it finishes its boot and stays up. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
 
 **When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
 
@@ -485,13 +488,13 @@ The snap declares no interface the store reviews by hand: a second launch reache
 
 From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 3, then re-run the failed job.
 
-None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
+The workflow only starts the installed snap; the rest has not been tried in one yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
 
 ### Google Play
 
 `.github/workflows/publish-play.yml` uploads each published release's App Bundle to Google Play. `release.yml`'s Android job builds the bundle beside the APK, signs it with the same release key ([Android release signing](#android-release-signing)) and attaches it to the release as `agaric-<version>-android-aarch64.aab`.
 
-**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads the bundle, checks the Google login, and uploads only with `-f publish=true`. Until the variables below exist, a release's run stops at a notice and a manual run downloads only. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
+**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads and verifies the bundle, checks the Google login, and uploads only with `-f publish=true`. Until the variables below exist, a release's run stops at a notice and a manual run only downloads and verifies. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
 
 One-time setup:
 
