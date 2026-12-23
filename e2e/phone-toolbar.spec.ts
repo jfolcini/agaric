@@ -286,7 +286,7 @@ test.describe('the Date menu on a phone @editor @mobile', () => {
     await picker.locator('[role="gridcell"][data-day="2026-03-20"]').getByRole('button').tap()
     await expect(picker).toBeHidden()
 
-    const chip = row(page, id).getByRole('button', { name: 'Due Mar 20', exact: true })
+    const chip = row(page, id).getByRole('button', { name: /Due .*March 20/ })
     await expect(chip).toBeVisible()
     await expect(
       page.locator('[data-testid="block-editor"] [contenteditable="true"]'),

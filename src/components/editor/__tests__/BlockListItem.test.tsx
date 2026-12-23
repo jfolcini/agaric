@@ -19,7 +19,7 @@
  *  9. Applies contentClassName and breadcrumbClassName
  * 10. Applies data-testid via testId prop
  * 11. Uses custom contentMaxLength and emptyContentFallback
- * 12. Uses custom breadcrumbArrow
+ * 12. Names the page with nothing before it
  * 13. Shows fallback for null/empty content
  * 14. A11y: li has tabIndex=0 for keyboard navigation
  * 15. A11y audit passes (axe)
@@ -142,7 +142,7 @@ import { toast } from 'sonner'
 
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import { announce } from '@/lib/announcer'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
@@ -405,22 +405,17 @@ describe('BlockListItem', () => {
     expect(screen.getByText('(no content)')).toBeInTheDocument()
   })
 
-  // 12. Uses custom breadcrumbArrow
-  it('uses custom breadcrumbArrow', () => {
+  // 12. The page's name stands alone
+  it('names the page with nothing before it', () => {
     render(
       <ul>
         <BlockListItem
-          {...defaultProps({
-            pageId: 'P1',
-            pageTitle: 'Arrow Page',
-            breadcrumbArrow: '>>',
-            breadcrumbAsLink: false,
-          })}
+          {...defaultProps({ pageId: 'P1', pageTitle: 'Arrow Page', breadcrumbAsLink: false })}
         />
       </ul>,
     )
 
-    expect(screen.getByText(/>> Arrow Page/)).toBeInTheDocument()
+    expect(screen.getByText('Arrow Page', { exact: true })).toBeInTheDocument()
   })
 
   // 13. Shows fallback for null/empty content
@@ -476,23 +471,6 @@ describe('BlockListItem', () => {
 
     const results = await axe(container)
     expect(results).toHaveNoViolations()
-  })
-
-  // 17. Default breadcrumb arrow is "→"
-  it('uses default breadcrumb arrow "→"', () => {
-    render(
-      <ul>
-        <BlockListItem
-          {...defaultProps({
-            pageId: 'P1',
-            pageTitle: 'Default Arrow',
-            breadcrumbAsLink: false,
-          })}
-        />
-      </ul>,
-    )
-
-    expect(screen.getByText(/\u2192 Default Arrow/)).toBeInTheDocument()
   })
 
   // 18. No data-testid rendered when testId is not provided
@@ -1029,7 +1007,6 @@ describe('BlockListItem — one task row (#7040)', () => {
             priority: '1',
             dueDate: '2099-08-09',
             scheduledDate: '2099-08-01',
-            note: '(3d overdue)',
             pageId: 'PAGE1',
             pageTitle: 'My Page',
             ...overrides,
@@ -1039,7 +1016,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     )
   }
 
-  it('reads checkbox, title, priority, due, scheduled, note, then source page', () => {
+  it('reads checkbox, title, priority, due, scheduled, then source page', () => {
     const { container } = renderTask()
     const row = container.querySelector('li') as HTMLElement
     const parts = [
@@ -1048,7 +1025,6 @@ describe('BlockListItem — one task row (#7040)', () => {
       screen.getByText('P1'),
       row.querySelector('[data-date-kind="due"]') as HTMLElement,
       row.querySelector('[data-date-kind="scheduled"]') as HTMLElement,
-      screen.getByText('(3d overdue)'),
       screen.getByTestId('page-link-PAGE1'),
     ]
     for (const [i, part] of parts.entries()) {
@@ -1065,17 +1041,21 @@ describe('BlockListItem — one task row (#7040)', () => {
     renderTask()
     expect(
       screen.getByRole('button', {
-        name: t('block.dueDate', { date: formatCompactDate('2099-08-09') }),
+        name: new RegExp(
+          t('block.dueDate', { date: formatFullDate(new Date('2099-08-09T00:00')) }),
+        ),
       }),
     ).toHaveAttribute('data-date-kind', 'due')
     expect(
       screen.getByRole('button', {
-        name: t('block.scheduledDate', { date: formatCompactDate('2099-08-01') }),
+        name: new RegExp(
+          t('block.scheduledDate', { date: formatFullDate(new Date('2099-08-01T00:00')) }),
+        ),
       }),
     ).toHaveAttribute('data-date-kind', 'scheduled')
   })
 
-  it('draws no chip for a date, a priority or a note the task does not have', () => {
+  it('draws no chip for a date or a priority the task does not have', () => {
     const { container } = render(
       <ul>
         <BlockListItem
@@ -1086,7 +1066,53 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(screen.getByTestId('task-marker')).toBeInTheDocument()
     expect(container.querySelector('[data-date-kind]')).toBeNull()
     expect(container.querySelector('[data-variant="priority"]')).toBeNull()
-    expect(screen.queryByText('(3d overdue)')).not.toBeInTheDocument()
+  })
+
+  it('leaves out the chip its heading says, and offers the calendar in its place (#7590)', async () => {
+    const { container } = renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
+    expect(container.querySelector('[data-date-kind="due"]')).toBeNull()
+    expect(container.querySelector('[data-date-kind="scheduled"]')).toBeInTheDocument()
+    const calendar = screen.getByTestId('reschedule-btn')
+    expect(calendar).not.toHaveClass('not-coarse:hidden')
+    await userEvent.setup().click(calendar)
+    // On the date left out, which a pick replaces.
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+  })
+
+  it('moves the scheduled date its heading says, beside a due date still shown (#7590)', async () => {
+    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
+    const { container } = renderTask({ headingDate: '2099-08-01' })
+    expect(container.querySelector('[data-date-kind="scheduled"]')).toBeNull()
+    expect(container.querySelector('[data-date-kind="due"]')).toBeInTheDocument()
+    const calendar = screen.getByTestId('reschedule-btn')
+    expect(calendar).not.toHaveClass('not-coarse:hidden')
+    await userEvent.setup().click(calendar)
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
+    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
+    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
+    expect(mockSetDueDate).not.toHaveBeenCalled()
+  })
+
+  it('moves the due date its heading says, not a plan on another day (#7590)', async () => {
+    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
+    renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
+    await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 12)))
+    await waitFor(() => expect(mockSetDueDate).toHaveBeenCalledWith('BLOCK1', '2099-08-12'))
+    expect(mockSetScheduledDate).not.toHaveBeenCalled()
+  })
+
+  it('moves both dates when its heading says both, or the row would stay under it', async () => {
+    mockSetScheduledDate.mockResolvedValue({ status: 'ok', data: {} })
+    mockSetDueDate.mockResolvedValue({ status: 'ok', data: {} })
+    const day = '2099-08-01'
+    renderTask({ dueDate: day, scheduledDate: day, headingDate: day })
+    await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
+    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
+    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
+    await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
+    expect(mockSetDueDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03')
   })
 
   it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {

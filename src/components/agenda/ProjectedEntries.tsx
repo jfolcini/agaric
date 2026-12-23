@@ -102,6 +102,8 @@ interface ProjectedEntryRowProps {
   onTagClick: (id: string) => void
   projectedBadgeLabel: string
   emptyContentLabel: string
+  /** The page's heading says this occurrence's day: no chip for it. */
+  dayInHeading: boolean
 }
 
 /**
@@ -123,6 +125,7 @@ function ProjectedEntryRowInner({
   onTagClick,
   projectedBadgeLabel,
   emptyContentLabel,
+  dayInHeading,
 }: ProjectedEntryRowProps): React.ReactElement {
   // Source the rich-content callbacks INSIDE the memoized row (the
   // `BlockListItem` pattern) rather than taking them as a prop.
@@ -181,10 +184,12 @@ function ProjectedEntryRowInner({
           P{entry.block.priority}
         </Badge>
       )}
-      <DateChip
-        kind={entry.source === 'due_date' ? 'due' : 'scheduled'}
-        date={entry.projected_date}
-      />
+      {!dayInHeading && (
+        <DateChip
+          kind={entry.source === 'due_date' ? 'due' : 'scheduled'}
+          date={entry.projected_date}
+        />
+      )}
     </ListItem>
   )
 }
@@ -199,6 +204,8 @@ interface ProjectedEntriesSectionProps {
   firstFlatIndex: number
   focusedIndex: number
   onNavigateToPage: NavigateToPageFn | undefined
+  /** The day the page's heading says, whose chip the rows leave out. */
+  headingDate?: string | undefined
 }
 
 export function ProjectedEntriesSection({
@@ -207,6 +214,7 @@ export function ProjectedEntriesSection({
   firstFlatIndex,
   focusedIndex,
   onNavigateToPage,
+  headingDate,
 }: ProjectedEntriesSectionProps): React.ReactElement | null {
   const { t } = useTranslation()
   const onTagClick = useTagClickHandler()
@@ -228,6 +236,7 @@ export function ProjectedEntriesSection({
             }
             isFocused={focusedIndex === firstFlatIndex + i}
             onNavigateToPage={onNavigateToPage}
+            dayInHeading={entry.projected_date === headingDate}
             onTagClick={onTagClick}
             projectedBadgeLabel={t('duePanel.projectedBadge')}
             emptyContentLabel={t('duePanel.emptyContent')}

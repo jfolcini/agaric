@@ -77,7 +77,6 @@ In a narrower view both panels are under the notes.
 - **A past day**: no tabs, just the open tasks dated that day.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
-- **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today.
 - Each row is the Agenda's: the block's own checkbox (a click marks the task DONE or opens it again, a right-click or a hold offers every state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
 ## Completed panel (Day view)
@@ -128,6 +127,12 @@ The occurrences follow the task's repeat rule, its mode and its end ([Repeating 
 A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Week view's day headers.
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
 On a finished or cancelled task the due date is neutral, however long past.
+
+A chip says how near its day is: *9d ago*, *Yesterday*, *Today*, *Tomorrow*, a weekday for the next few days, then "Dec 2".
+Its tooltip has the full date.
+A finished task shows the day itself once it is past.
+
+Today's page does not repeat today's date: a block's chip for today shows only while you edit the block or reach its row with the keyboard, and a row under *Today* leaves it out, with a calendar button to change it.
 
 ## Inline date editing
 
