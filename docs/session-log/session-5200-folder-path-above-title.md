@@ -1,4 +1,4 @@
-# Session 5196 — The folder path above a page's title
+# Session 5200 — The folder path above a page's title
 
 #7603, the last line of PR 5, and two notes on the pull request before it (#7780).
 
