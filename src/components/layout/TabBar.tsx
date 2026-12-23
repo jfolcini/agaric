@@ -89,7 +89,8 @@ function TabSwitcher({ onActivate, ...listProps }: TabSwitcherListProps): React.
           size="icon-xs"
           ariaLabel={t('tabs.switcher')}
           tooltip={t('tabs.switcher')}
-          className="mr-1 shrink-0 self-center"
+          // The strip beside it paints over a ring drawn outside.
+          className="mr-1 shrink-0 self-center focus-visible:-outline-offset-3"
         >
           <ChevronDown />
         </IconButton>

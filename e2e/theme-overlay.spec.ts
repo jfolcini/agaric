@@ -21,10 +21,11 @@ import {
   openSettingsTab,
   test,
   waitForBoot,
+  storeTheme,
 } from './helpers'
 
-const LIGHT_THEMES = ['light', 'solarized-light'] as const
-const DARK_THEMES = ['dark', 'solarized-dark', 'dracula', 'one-dark-pro'] as const
+const LIGHT_THEMES = ['light', 'spore-light', 'solarized-light'] as const
+const DARK_THEMES = ['dark', 'spore-dark', 'solarized-dark', 'dracula', 'one-dark-pro'] as const
 const LIGHT_SCRIM = 'oklab(0 0 0 / 0.2)'
 const DARK_SCRIM = 'oklab(0 0 0 / 0.7)'
 
@@ -65,7 +66,7 @@ for (const theme of [...LIGHT_THEMES, ...DARK_THEMES]) {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+      await page.addInitScript(storeTheme, theme)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await waitForBoot(page)
       await navigateToView(page, 'Settings')
@@ -113,7 +114,7 @@ for (const theme of DARK_THEMES) {
   test(`a Select lifts off the card and a tooltip stays inverted (${theme}) @settings @spaces`, async ({
     page,
   }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
 
@@ -123,7 +124,7 @@ for (const theme of DARK_THEMES) {
     await switcher.click()
     const list = page.locator('[data-slot="select-content"]').last()
     await expect(list).toBeVisible()
-    if (theme === 'dark') {
+    if (theme === 'dark' || theme === 'spore-dark') {
       expect((await paint(list)).background).not.toBe(await tokenColor(page, '--card'))
     }
     await expect(list).toHaveCSS('background-color', await tokenColor(page, '--popover'))
@@ -136,9 +137,9 @@ for (const theme of DARK_THEMES) {
   })
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['light', 'dark', 'spore-light', 'spore-dark'] as const) {
   test(`Month draws today in ink, not the brand red (${theme}) @journal`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
     await page.getByRole('tab', { name: 'Monthly view' }).click()

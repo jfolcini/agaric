@@ -1,18 +1,21 @@
 /**
  * One write of a block's value from outside its page, and the two ways to take it
- * back: a task row's checkbox, moving a board card, committing a query table cell.
+ * back: a task row's checkbox, dates and priority, moving a board card, committing a query table cell.
  * The write joins the undo stack of the block's page, so that page's own undo
  * reverses it, and the toast's Undo reverses it from the view.
  */
 
+import { rescheduleTask, type TaskDates } from '@/hooks/useBlockReschedule'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo, shownText } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef } from '@/lib/bindings'
+import { dayInSentence } from '@/lib/date-utils'
 import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { nextPriority } from '@/lib/priority-levels'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
@@ -99,60 +102,117 @@ export function recordBlockWrite(
   })
 }
 
+/**
+ * Run `write`, which returns the ops it appended, and `recordBlockWrite` it; a
+ * failure is the `failed` toast. Whether it was written.
+ */
+async function undoableWrite(
+  block: Pick<BlockRow, 'id' | 'page_id'>,
+  write: () => Promise<OpRef[]>,
+  toasts: { done: () => UiCopy; failed: UiCopy },
+): Promise<boolean> {
+  let refs: OpRef[]
+  try {
+    refs = await write()
+  } catch (err) {
+    if (err instanceof TaskStateKept) return false
+    logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
+    notify.error(toasts.failed)
+    return false
+  }
+  recordBlockWrite(block, refs, toasts.done())
+  return true
+}
+
 /** Give `block` the target's value, then `recordBlockWrite`; a failure is the `failed` toast. */
 export async function writeBlockValue(
   block: Pick<BlockRow, 'id' | 'page_id'>,
   target: BlockValueTarget,
   toasts: { done: UiCopy; failed: UiCopy },
 ): Promise<void> {
-  let refs: OpRef[]
-  try {
-    refs = await writeValue(block.id, target)
-  } catch (err) {
-    if (err instanceof TaskStateKept) return
-    logger.warn(
-      'block-value-write',
-      'writing a block value failed',
-      { blockId: block.id, target },
-      err,
-    )
-    notify.error(toasts.failed)
-    return
-  }
-  recordBlockWrite(block, refs, toasts.done)
+  await undoableWrite(block, () => writeValue(block.id, target), {
+    done: () => toasts.done,
+    failed: toasts.failed,
+  })
 }
 
 /** The task a list row or a card shows. */
 export type RowTask = Pick<BlockRow, 'id' | 'page_id' | 'content' | 'todo_state'>
 
-/** What the toast says of `task` going to `state`, by its first line. */
+/** What a toast calls `task`: its first line. */
+const nameOf = (task: Pick<BlockRow, 'content'>): string =>
+  shownText(task.content ?? '') || t('common.empty')
+
 function taskStateMessage(task: RowTask, state: TodoState): UiCopy {
-  const text = shownText(task.content ?? '') || t('common.empty')
+  const text = nameOf(task)
   if (state === 'DONE') return t('taskRow.done', { text })
   if (state === 'TODO' && isClosedTaskState(task.todo_state)) return t('taskRow.reopened', { text })
   return t('taskRow.set', { text, state })
 }
 
+function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): UiCopy {
+  const text = nameOf(task)
+  const { due_date: due, scheduled_date: scheduled } = dates
+  if (due) return t('taskRow.due', { text, day: dayInSentence(due) })
+  if (scheduled) return t('taskRow.scheduled', { text, day: dayInSentence(scheduled) })
+  return due === null ? t('taskRow.noDueDate', { text }) : t('taskRow.noScheduledDate', { text })
+}
+
 let lastWrite: Promise<void> = Promise.resolve()
 
-/** Set the state of a task outside its page, as its checkbox and the menu there ask. */
-export function setRowTaskState(task: RowTask, state: TodoState): Promise<void> {
-  const write = () => writeRowTaskState(task, state)
+/** Run `write` after the row write before it, which it may repeat or step on from. */
+function inTurn(write: () => Promise<void>): Promise<void> {
   lastWrite = lastWrite.then(write, write)
   return lastWrite
 }
 
-async function writeRowTaskState(task: RowTask, state: TodoState): Promise<void> {
-  // A row shows its old state until its list is read again, so a double-click
-  // asks for the same one twice.
-  const now = await commands.getBlock(task.id)
-  if (now.status === 'ok' && now.data.todo_state === state) return
-  await writeBlockValue(
-    task,
-    { value: state },
-    {
-      done: taskStateMessage(task, state),
-      failed: t('blockTree.setTaskStateFailed'),
-    },
-  )
+/** Set the state of a task outside its page, as its checkbox and the menu there ask. */
+export function setRowTaskState(task: RowTask, state: TodoState): Promise<void> {
+  return inTurn(async () => {
+    // A row shows its old state until its list is read again, so a double-click
+    // asks for the same one twice.
+    const now = await commands.getBlock(task.id)
+    if (now.status === 'ok' && now.data.todo_state === state) return
+    await writeBlockValue(
+      task,
+      { value: state },
+      {
+        done: taskStateMessage(task, state),
+        failed: t('blockTree.setTaskStateFailed'),
+      },
+    )
+  })
+}
+
+/** Step the priority of a task outside its page to the next one, as its badge there does. */
+export function cycleRowTaskPriority(task: RowTask): Promise<void> {
+  return inTurn(async () => {
+    let priority: string | null
+    await undoableWrite(
+      task,
+      async () => {
+        // Read, not the row's own: a second click may come before the list is read again.
+        priority = nextPriority(unwrap(await commands.getBlock(task.id)).priority)
+        return unwrap(await commands.setPropertyBatch([task.id], 'priority', priority)).op_refs
+      },
+      {
+        done: () =>
+          priority
+            ? t('taskRow.priority', { text: nameOf(task), priority })
+            : t('taskRow.noPriority', { text: nameOf(task) }),
+        failed: t('blockTree.setPriorityFailed'),
+      },
+    )
+  })
+}
+
+/** Write `dates` on a task outside its page. Whether they were written. */
+export function setRowTaskDates(
+  task: Pick<BlockRow, 'id' | 'page_id' | 'content'>,
+  dates: TaskDates,
+): Promise<boolean> {
+  return undoableWrite(task, () => rescheduleTask(task, dates), {
+    done: () => taskDatesMessage(task, dates),
+    failed: t('journal.rescheduleFailed'),
+  })
 }

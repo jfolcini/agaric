@@ -309,13 +309,7 @@ export const common: Record<string, string> = {
   // Translators: Announcer (spoken) when a sync with the user's other devices starts.
   'announce.syncStarted': 'Sync started',
 
-  // Translators: Announcer (spoken) when moving a task to another day (dragged onto it or picked in
-  // its date picker) fails.
-  'announce.rescheduleFailed': 'Reschedule failed',
-
-  // Translators: Announcer (spoken) after a task's date is changed or removed; {{date}} = a date
-  // written 2026-06-17.
-  'announce.dateUpdated': 'Date updated to {{date}}',
+  // Translators: Announcer (spoken) after a task's date is removed.
   'announce.dateCleared': 'Date cleared',
 
   // Translators: Announcer (spoken) after adding or removing a page alias (another name the page

@@ -127,7 +127,6 @@ export const agenda: Record<string, string> = {
   // opens. "Edit date" = screen-reader label of the chip and title of the editor on phones.
   // The placeholder lists examples of what can be typed; the date parser understands only these
   // English words, so keep "today" and "Apr" in English. "Clear" = remove the date (verb).
-  // The last three strings are toasts (brief pop-up messages) after a change.
   'dateChip.editDate': 'Edit date',
   'dateChip.placeholder': 'today, +3d, Apr 15',
   'dateChip.inputLabel': 'Type a date',
@@ -135,9 +134,6 @@ export const agenda: Record<string, string> = {
   'dateChip.tomorrow': 'Tomorrow',
   'dateChip.nextWeek': 'Next week',
   'dateChip.clear': 'Clear',
-  'dateChip.dateUpdated': 'Date updated',
-  'dateChip.dateCleared': 'Date cleared',
-  'dateChip.updateFailed': 'Failed to update date',
 
   // Translators: Agenda filters (the filter bar above the Agenda's task list): names of the things
   // you can filter by, in the "Add filter" menu and on filter chips ("Status: TODO"). They are

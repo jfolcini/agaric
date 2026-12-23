@@ -1028,6 +1028,15 @@ export async function openPage(page: Page, title: string) {
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
 }
 
+/**
+ * For `addInitScript` or `evaluate`: a theme by its stored name, in the Plain look;
+ * `spore-light` and `spore-dark` are Light and Dark in the Spore print look.
+ */
+export function storeTheme(theme: string) {
+  localStorage.setItem('agaric:look', theme.startsWith('spore-') ? 'spore' : 'plain')
+  localStorage.setItem('theme-preference', theme.replace('spore-', ''))
+}
+
 /** `Ctrl+T`: pick `title` in the page search it opens, which brings the page up in a new tab. */
 export async function openPageInNewTab(page: Page, title: string) {
   await page.keyboard.press('Control+t')

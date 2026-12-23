@@ -3,11 +3,21 @@
  * axe in a real browser is where every shipped theme is measured, light ones included.
  */
 
-import { expect, navigateToView, runAxe, seedSearchBlocks, test, waitForBoot } from './helpers'
+import {
+  expect,
+  navigateToView,
+  runAxe,
+  seedSearchBlocks,
+  storeTheme,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const THEMES = [
   'light',
   'dark',
+  'spore-light',
+  'spore-dark',
   'solarized-light',
   'solarized-dark',
   'dracula',
@@ -46,7 +56,7 @@ for (const theme of THEMES) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     // Tall, so every block is in view and rendered.
     await page.setViewportSize({ width: 1280, height: 3200 })
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await waitForBoot(page)
     await seedSearchBlocks(
       page,
@@ -71,10 +81,10 @@ for (const theme of THEMES) {
   })
 }
 
-for (const theme of ['dark', 'solarized-dark', 'dracula', 'one-dark-pro']) {
+for (const theme of ['dark', 'spore-dark', 'solarized-dark', 'dracula', 'one-dark-pro']) {
   test(`this is painted as a keyword in the ${theme} theme @editor`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1200 })
-    await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+    await page.addInitScript(storeTheme, theme)
     await waitForBoot(page)
     await seedSearchBlocks(page, [{ content: '```js\nconst a = this\n```' }])
     await navigateToView(page, 'Pages')

@@ -142,7 +142,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
     const card = page.locator('[data-slot="scroll-area"]').filter({ has: grid })
     await grid.focus()
     // At rest the cursor sits on the first row unpainted, so the corner stays round.
-    await expect(card).toHaveCSS('border-top-left-radius', '8px')
+    await expect(card).toHaveCSS('border-top-left-radius', '6px')
     await page.keyboard.press('Home')
     const row = grid.locator('.list-cursor')
     await expect(row).toHaveCount(1)
@@ -162,10 +162,10 @@ test.describe('List rows on a phone @pages @mobile', () => {
     expect(Math.abs(m.rowTop - m.cardTop)).toBeLessThanOrEqual(FLUSH_TOLERANCE_PX)
     expect([m.content, m.width, m.top, m.bottom]).toEqual(['""', '2px', '0px', '0px'])
     await expect(card).toHaveCSS('border-top-left-radius', '0px')
-    await expect(card).toHaveCSS('border-top-right-radius', '8px')
+    await expect(card).toHaveCSS('border-top-right-radius', '6px')
     // Off the end row, the corner is round again.
     await page.keyboard.press('ArrowDown')
-    await expect(card).toHaveCSS('border-top-left-radius', '8px')
+    await expect(card).toHaveCSS('border-top-left-radius', '6px')
   })
 
   // The room the touch list leaves for the ↑/↓ pill is most of a landscape
@@ -235,7 +235,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
     await expect(rows.nth(2)).toBeVisible()
     const card = page.locator('[data-slot="scroll-area"]').filter({ has: rows.first() })
     await expect(card).toHaveCSS('border-top-width', '1px')
-    await expect(card).toHaveCSS('border-top-left-radius', '8px')
+    await expect(card).toHaveCSS('border-top-left-radius', '6px')
     const divider = (el: Element) => getComputedStyle(el, '::after').content
     expect(await rows.first().evaluate(divider)).not.toBe('none')
     expect(await rows.last().evaluate(divider)).toBe('none')
