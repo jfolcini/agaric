@@ -15,7 +15,15 @@
 import { render as rtlRender, act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
-import type { DragEventHandler, MouseEventHandler, ReactElement, ReactNode } from 'react'
+import {
+  type DragEventHandler,
+  type MouseEventHandler,
+  type ReactElement,
+  type ReactNode,
+  StrictMode,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -257,6 +265,17 @@ function makeRovingEditor(
  */
 function getBlockEditorWrapper(): HTMLElement {
   return screen.getByTestId('block-editor')
+}
+
+/** On a phone `mount()` focuses the editor at once, and the surface takes it out as it unmounts. */
+function FocusedSurface() {
+  const ref = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    el?.focus()
+    return () => el?.blur()
+  }, [])
+  return <input ref={ref} aria-label="editor" />
 }
 
 describe('EditableBlock', () => {
@@ -676,6 +695,21 @@ describe('EditableBlock', () => {
       expect(mockShouldSplitOnBlur).toHaveBeenCalledWith(multiParagraph, 'existing content')
       expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
       expect(mockEdit).not.toHaveBeenCalled()
+    })
+
+    it('keeps the block in edit mode through the unmount StrictMode checks with', () => {
+      const roving = makeRovingEditor({ activeBlockId: 'B1' })
+      rtlRender(
+        <StrictMode>
+          <EditorSurfaceContext.Provider value={FocusedSurface}>
+            <EditableBlock blockId="B1" content="text" isFocused rovingEditor={roving as never} />
+          </EditorSurfaceContext.Provider>
+        </StrictMode>,
+      )
+
+      expect(mockSetFocused).not.toHaveBeenCalled()
+      fireEvent.blur(screen.getByRole('textbox', { name: 'editor' }))
+      expect(mockSetFocused).toHaveBeenCalledExactlyOnceWith(null)
     })
   })
 

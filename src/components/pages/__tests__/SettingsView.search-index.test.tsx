@@ -13,6 +13,7 @@ import { axe } from 'vitest-axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SettingsView } from '@/components/pages/SettingsView'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { settingRowLabel } from '@/hooks/useLandOnSetting'
 import { t } from '@/lib/i18n'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -42,9 +43,7 @@ it.each(TABS)('the search list holds every row of %s, and no other', async (tab)
   const { container } = render(<SettingsView />)
   await screen.findByTestId(`settings-panel-${tab}`)
   await waitFor(() => {
-    const shown = [...document.querySelectorAll('[data-slot="setting-row"]')].map(
-      (row) => row.querySelector('label, p')?.textContent,
-    )
+    const shown = [...document.querySelectorAll('[data-slot="setting-row"]')].map(settingRowLabel)
     const listed = SETTINGS_INDEX.filter((entry) => entry.tab === tab)
       .filter((entry) => entry.labelKey !== SETTINGS_TAB_LABEL_KEYS[tab])
       .filter((entry) => entry.keyboardHints !== false)

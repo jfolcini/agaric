@@ -30,6 +30,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -1022,19 +1023,16 @@ export function BlockTree({
   // embedded row is another page's and keeps its own unmount save. A block
   // already left (a modal took focus, then wrote the block through the store)
   // is not edited, and its stale editor must not write over that.
-  const leaveOnUnmount = useRef(() => {})
-  useLayoutEffect(() => {
-    leaveOnUnmount.current = () => {
-      const re = rovingEditorRef.current
-      const id = re?.activeBlockId ?? null
-      if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
-        persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
-      }
-      // After the leave: the block it saves is not sent a second time.
-      if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+  const leaveOnUnmount = useEffectEvent(() => {
+    const re = rovingEditorRef.current
+    const id = re?.activeBlockId ?? null
+    if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
+      persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
     }
+    // After the leave: the block it saves is not sent a second time.
+    if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
   })
-  useLayoutEffect(() => () => leaveOnUnmount.current(), [])
+  useLayoutEffect(() => () => leaveOnUnmount(), [])
 
   // ── Draft discard callback (Discard, caret split) ─────────────────────
   const handleDiscardDraft = useCallback((blockId: string) => void dropDraft(blockId), [])
@@ -1364,7 +1362,8 @@ export function BlockTree({
     if (preserveEmptyBlockIds.current.delete(prevId)) return
 
     const spaceId = useSpaceStore.getState().currentSpaceId
-    // A link picked in the palette goes back into the block it was opened from.
+    // A link picked in the palette goes back into the block it was opened from. A page
+    // opened from it unmounts this tree first: the store it left is still the block's.
     void paletteClosed().then(() =>
       deleteBlockIfLeakedEmpty({
         blockId: prevId,

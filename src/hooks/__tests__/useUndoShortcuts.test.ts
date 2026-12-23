@@ -157,6 +157,7 @@ const mockedAnnounce = vi.mocked(announce)
 const mockedNavGetState = vi.mocked(useNavigationStore.getState)
 const mockedTabsGetState = vi.mocked(useTabsStore.getState)
 const mockedUndoGetState = vi.mocked(useUndoStore.getState)
+const mockedUndoSubscribe = vi.mocked(useUndoStore.subscribe)
 
 // -- Minimal renderHook (matches project pattern) -----------------------------
 
@@ -548,6 +549,21 @@ describe('nothing left to undo from this visit', () => {
     })
     expect(setView).toHaveBeenCalledExactlyOnceWith('history')
   })
+
+  it.each(['onAutoClose', 'onDismiss'] as const)(
+    'stops watching the store when the message goes by itself (%s)',
+    async (gone) => {
+      mockUndo.mockResolvedValue(NOTHING_LEFT)
+      const stopWatching = vi.fn()
+      mockedUndoSubscribe.mockReturnValueOnce(stopWatching)
+
+      await performPageUndo('PAGE_1')
+      expect(stopWatching).not.toHaveBeenCalled()
+      mockedToast.mock.calls[0]?.[1]?.[gone]?.({ id: 'first' })
+
+      expect(stopWatching).toHaveBeenCalledOnce()
+    },
+  )
 
   it('is not said after an undo that failed, which the store has told', async () => {
     mockUndo.mockResolvedValue(null)

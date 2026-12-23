@@ -24,6 +24,7 @@ import { Fragment } from '@tiptap/pm/model'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { trackShownListStyles } from '@/__tests__/helpers/shown-list-styles'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { serialize } from '@/editor/markdown-serializer'
 import {
@@ -40,7 +41,7 @@ import type { DocNode } from '@/editor/types'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import type { BlockRow, OpRef, PropertyRow } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
-import { type ListStyle, listStyleFromRows, onListStyleShown } from '@/lib/list-style'
+import { type ListStyle, listStyleFromRows } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -346,14 +347,7 @@ async function listKeysInBlockMode(): Promise<ListStyle[][]> {
   const pageId = seedPage()
   const store = createPageBlockStore(pageId)
   await store.getState().load()
-  const shown = new Map<string, ListStyle>()
-  const stop = onListStyleShown((id, style) => {
-    const before = shown.get(id) ?? 'none'
-    shown.set(id, style)
-    return (written) => {
-      if (!written) shown.set(id, before)
-    }
-  })
+  const { shown, stop } = trackShownListStyles()
   let text = ''
   const roving = {
     editor: null,

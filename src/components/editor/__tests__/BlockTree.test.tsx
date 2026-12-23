@@ -6399,17 +6399,27 @@ describe('BlockTree leaked-empty-block cleanup', () => {
         truncatedTotal,
       })
       useBlockStore.setState({ focusedBlockId: 'B' })
-      renderBlockTree()
+      const { unmount } = renderBlockTree()
       await act(async () => {
         useCommandPaletteStore.getState().open$()
         useBlockStore.setState({ focusedBlockId: null })
       })
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
+      return unmount
     }
     const closePalette = () => act(async () => useCommandPaletteStore.getState().close())
 
     it('is deleted once the palette closes', async () => {
       await leaveForPalette()
+      await closePalette()
+      await waitFor(() => {
+        expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
+      })
+    })
+
+    it('is deleted when the palette opened another page, which unmounts this one first', async () => {
+      const unmount = await leaveForPalette()
+      unmount()
       await closePalette()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })

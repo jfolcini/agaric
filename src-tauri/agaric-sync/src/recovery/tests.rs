@@ -1849,12 +1849,11 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
     assert_eq!(seq, b_edit.seq, "should return device B's edit seq");
 }
 
-/// M6: when there is NO local-device head among a multi-device
-/// frontier, the tie-break must be deterministic — `max` on the full
-/// `(device_id, seq)` key — rather than the old causally-meaningless
-/// `max(seq)`. This branch does not occur during normal local crash
-/// recovery (the local device owns a head whenever it has a draft to
-/// recover); it is a defensive DAG-frontier heuristic, so we assert
+/// When there is NO local-device head among a multi-device frontier, the
+/// tie-break must be deterministic: `max` on the full `(device_id, seq)` key,
+/// not the causally meaningless `max(seq)`. This branch does not occur during
+/// normal local crash recovery (the local device owns a head whenever it has a
+/// draft to recover); it is a defensive DAG-frontier heuristic, so we assert
 /// reproducibility, not causal correctness.
 #[tokio::test]
 async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic() {
@@ -7212,4 +7211,90 @@ async fn boot_flags_a_peers_ops_from_before_0099_as_replicated_and_replays_its_o
         .execute(&pool)
         .await
         .expect_err("the op log is append-only again after the repair");
+}
+
+/// No replayed op puts a peer's block in the engine, since the replay walks past
+/// its `create_block`: the engine holds the one a snapshot saved, with this
+/// device's edit on it, and of the other only SQL has the text. The integrity
+/// check reports that one missing from the engine.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_engine_holds_a_peers_block_from_before_0099_only_from_a_snapshot() {
+    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+    const PAGE_ID: &str = "01HZ00000000000000007576PG";
+    let device_id = "dev-local";
+    let (saved, unsaved) = (BlockId::test_id("PEER7576A"), BlockId::test_id("PEER7576B"));
+    let (pool, _dir) = test_pool().await;
+    let before = agaric_engine::loro::shared::LoroState::new();
+    seed_space_and_page(&pool, &before, device_id, SPACE, PAGE_ID).await;
+    before
+        .registry
+        .for_space(
+            &agaric_store::space::SpaceId::from_trusted(SPACE),
+            device_id,
+        )
+        .unwrap()
+        .engine_mut()
+        .apply_create_block(saved.as_str(), "content", "from the peer", Some(PAGE_ID), 0)
+        .unwrap();
+    agaric_engine::loro::snapshot::save_all_engines(&pool, &before.registry).await;
+    for (position, id) in [(1, &saved), (2, &unsaved)] {
+        append_local_op(
+            &pool,
+            "dev-peer",
+            OpPayload::CreateBlock(CreateBlockPayload {
+                block_id: id.clone(),
+                block_type: "content".into(),
+                parent_id: Some(BlockId::from_trusted(PAGE_ID)),
+                position: Some(position),
+                index: None,
+                content: "from the peer".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
+             VALUES (?1, 'content', 'from the peer', ?2, ?3, ?2, ?4)",
+        )
+        .bind(id.as_str())
+        .bind(PAGE_ID)
+        .bind(position)
+        .bind(SPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+        append_local_op(
+            &pool,
+            device_id,
+            OpPayload::EditBlock(EditBlockPayload {
+                block_id: id.clone(),
+                to_text: "edited here".into(),
+                prev_edit: None,
+                prior_text: None,
+            }),
+        )
+        .await
+        .unwrap();
+    }
+
+    let (mat, report) = boot_6521(&pool, device_id).await;
+
+    assert_eq!(
+        (report.replay_errors.clone(), report.ops_replayed),
+        (Vec::<String>::new(), 2),
+        "the replay runs, over the local edits only"
+    );
+    let ids = [saved.as_str(), unsaved.as_str()];
+    let in_engine: Vec<Option<String>> = engine_blocks(&mat, device_id, SPACE, &ids)
+        .into_iter()
+        .map(|(_, block, ..)| block.map(|b| b.content))
+        .collect();
+    assert_eq!(in_engine, [Some("edited here".to_owned()), None]);
+    let in_sql: Vec<String> =
+        sqlx::query_scalar("SELECT content FROM blocks WHERE block_type = 'content' ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(in_sql, ["edited here", "edited here"]);
+    mat.shutdown();
 }

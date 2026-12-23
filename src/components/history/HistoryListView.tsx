@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 export interface HistoryListViewProps {
   entries: HistoryEntry[]
   /** What each deleted block is called, by id: `null` once it is gone for good. */
-  deletedNames: ReadonlyMap<string | null, string | null>
+  deletedNames: ReadonlyMap<string, string | null>
   selectedIds: Set<string>
   focusedIndex: number
   expandedKeys: Set<string>
@@ -170,7 +170,7 @@ export function HistoryListView({
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
                   entry={entry}
-                  deletedName={deletedNames.get(deletedBlockId(entry))}
+                  deletedName={deletedNames.get(deletedBlockId(entry) ?? '')}
                   index={virtualRow.index}
                   isSelected={selectedIds.has(key)}
                   isFocused={focusedIndex === virtualRow.index}
