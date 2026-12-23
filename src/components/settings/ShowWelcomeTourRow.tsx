@@ -3,11 +3,10 @@
  * Help settings tab.
  *
  * The first-run `WelcomeModal` is dismissed permanently the first time the
- * user closes it (any close path — "Get started", clicking outside, Escape,
+ * user closes it (any close path — "Start writing", clicking outside, Escape,
  * the Android hardware Back button), persisting `agaric-onboarding-done`.
- * Without this row nothing in the product could bring it back, which would
- * also make "Create sample pages" — its only call site — unreachable. This row
- * is that affordance: click → clear the flag → the modal re-opens
+ * Without this row nothing in the product could bring it back, nor the example
+ * page only it makes. This row is that affordance: click → clear the flag → the modal re-opens
  * immediately (via `SHOW_WELCOME_EVENT`, see `@/lib/onboarding`).
  *
  * Stays visible on every platform — the welcome modal ships in the

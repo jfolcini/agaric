@@ -493,50 +493,49 @@ export const common: Record<string, string> = {
 
   // Translators: WelcomeModal, the welcome dialog on first launch: title and subtitle.
   'welcome.title': 'Welcome to Agaric',
-  'welcome.description': 'A local-first note-taking app for organizing your thoughts.',
+  'welcome.description':
+    'Notes, a daily journal and tasks in one place. Everything stays on your devices.',
 
-  // Translators: WelcomeModal, three tips, each a short title and a description. "/", "[[" and "@"
-  // are characters the user types: keep them. The "Touch" pair replaces the formatting tip on
-  // phones and tablets.
-  // Three concrete workflow rows that teach the core gestures (slash menu,
-  // link/tag, inline formatting).
-  'welcome.workflowSlash': 'Type / for tasks & dates',
-  'welcome.workflowSlashDesc': 'Open the command menu to add tasks, dates, headings, and more.',
-  'welcome.workflowLinkTag': 'Type [[ to link, @ to tag',
-  'welcome.workflowLinkTagDesc': 'Connect pages with [[links]] and organize blocks with @tags.',
-  'welcome.workflowFormat': 'Select text to format',
-  'welcome.workflowFormatDesc': 'Highlight any text to make it bold, italic, or underlined.',
-  'welcome.workflowFormatTouch': 'Format with the toolbar',
-  'welcome.workflowFormatDescTouch':
-    'Tap a block, then use the toolbar above the keyboard to make text bold, italic, or underlined.',
+  // Translators: WelcomeModal. "Start writing" is the main button and opens today's page. Then three
+  // rows, each a title and one line: the example page, Settings › Data (import), and Settings › Sync &
+  // devices (pairing), whose title is the "computer" one on a phone or tablet.
+  'welcome.getStarted': 'Start writing',
+  'welcome.examplePage': 'Look around an example page',
+  'welcome.examplePageDesc': 'Links, tags and tasks you can try out.',
+  'welcome.importNotes': 'Bring in my notes',
+  'welcome.importNotesDesc': 'From Obsidian, Logseq, Notion, Evernote, Joplin or Markdown files.',
+  'welcome.pairDevice': 'Connect my other device',
+  'welcome.pairComputer': 'Connect to my computer',
+  'welcome.pairDesc': 'Keep both in step.',
 
-  // Translators: WelcomeModal buttons. "Import notes" opens Settings › Data; the pair buttons open
-  // Settings › Sync & devices to link another of the user's devices (the "computer" one on phones);
-  // "Get Started" closes the dialog; "Create sample pages" adds two example pages.
-  'welcome.importNotes': 'Import notes',
-  'welcome.pairDevice': 'Pair a device',
-  'welcome.pairComputer': 'Pair with your computer',
-  'welcome.getStarted': 'Get started',
-  'welcome.createSamplePages': 'Create sample pages',
+  // Translators: toast when the example page could not be made; it has a Retry button.
+  'welcome.examplePageFailed': 'Failed to create the example page',
 
-  // Translators: toasts after "Create sample pages" succeeds or fails (the failure has a Retry
-  // button).
-  'welcome.samplePagesCreated': 'Sample pages created!',
-  'welcome.samplePagesFailed': 'Failed to create sample pages',
+  // Translators: the example page, made in the user's own notes: its title, the title and only line
+  // of the page it links to, and the name of the tag it uses (one word, no spaces).
+  'welcome.examplePageTitle': 'Start here',
+  'welcome.exampleIdeasTitle': 'Ideas',
+  'welcome.exampleIdeasLine': 'Lines that link here are listed below.',
+  'welcome.exampleTagName': 'example',
 
-  // Translators: titles and block text of the two example pages created in the user's notes. The
-  // text is Markdown: keep the ** markers (bold) and the keys "?", "Ctrl+N" and "/".
-  'welcome.sampleGettingStartedTitle': 'Getting Started',
-  'welcome.sampleGettingStartedBody1': 'Welcome to Agaric! This is a local-first note-taking app.',
-  'welcome.sampleGettingStartedBody2':
-    'Each page is made of **blocks** — small pieces of text that you can nest and reorganize.',
-  'welcome.sampleGettingStartedBody3':
-    'Use the sidebar to navigate between pages, journal, tags, and more.',
-  'welcome.sampleQuickTipsTitle': 'Quick Tips',
-  'welcome.sampleQuickTipsBody1': 'Press **?** to open the keyboard shortcuts reference.',
-  'welcome.sampleQuickTipsBody2': 'Use **Ctrl+N** to quickly create a new page.',
-  'welcome.sampleQuickTipsBody3':
-    'Type **/** to open the slash command menu for inserting dates, templates, and more.',
+  // Translators: the lines of the example page, in order; each is the thing it talks about (a
+  // checkbox stands before "Tick this box", the "Tab" line sits under the one before it). {{ideas}}
+  // is a link to the page "Ideas" and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
+  // names. A "Touch" line replaces the one before it on a phone or tablet.
+  'welcome.exampleBlock': 'This line is a block. Press Enter for another one.',
+  'welcome.exampleTask': 'Tick this box.',
+  'welcome.exampleDue': 'This one is due today. Click the date to change it.',
+  'welcome.exampleDueTouch': 'This one is due today. Tap the date to change it.',
+  'welcome.exampleUnder': 'Lines can sit under other lines.',
+  'welcome.exampleIndent': 'Tab moves a line in, Shift+Tab moves it back.',
+  'welcome.exampleIndentTouch': 'Swipe right to move a line in, left to move it back.',
+  'welcome.exampleSlash': 'Type / to add anything: a heading, a table, a photo.',
+  'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
+  'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
+  'welcome.exampleUndo': 'Deleted something? Ctrl+Z brings it back, and the Trash keeps it too.',
+  'welcome.exampleUndoTouch':
+    "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
+  'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',
 
   // Translators: name of the Settings view: Sidebar footer button and view title.
   'sidebar.settings': 'Settings',

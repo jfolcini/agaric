@@ -80,17 +80,28 @@ test.describe('Settings › Help @settings @sync @boot', () => {
     clearConsoleErrors(page)
   })
 
-  test('Show tour reopens the welcome modal, and closing it marks onboarding done', async ({
+  test('Show welcome reopens the welcome, whose Start writing goes to today and marks onboarding done', async ({
     page,
   }) => {
     const welcome = page.getByTestId('welcome-modal')
     await openAbout(page)
-    await page.getByRole('button', { name: 'Show tour', exact: true }).click()
+    await page.getByRole('button', { name: 'Show welcome', exact: true }).click()
     await expect(welcome).toBeVisible()
     await expect(welcome.getByText('Welcome to Agaric', { exact: true })).toBeVisible()
 
-    await welcome.getByRole('button', { name: 'Get started', exact: true }).click()
+    await welcome.getByRole('button', { name: 'Start writing', exact: true }).click()
     await expect(welcome).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    // Today has notes: the cursor is in the last of them.
+    await expect(
+      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
+    ).toBeFocused()
+    await expect(
+      page.getByTestId('sortable-block').last().getByTestId('block-editor'),
+    ).toBeVisible()
 
     // The next launch mounts the modal only without this flag (`useWelcomeGate`,
     // pinned in App.test.tsx). Its absence on a fresh boot is no evidence: the

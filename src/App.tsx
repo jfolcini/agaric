@@ -494,7 +494,7 @@ function App() {
   // session: when onboarding is already done the modal (and its chunk)
   // never mounts; when it isn't, the modal owns its own open/dismiss
   // lifecycle after mount.
-  // The gate is STATE now, so Settings → "Show the welcome tour
+  // The gate is STATE now, so Settings → "Show the welcome
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
