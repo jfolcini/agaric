@@ -198,6 +198,7 @@ const REAL_BACKEND_SPECS = [
   'references-sort.spec.ts',
   'reload-keeps-editor.spec.ts',
   'rename-invalidation.spec.ts',
+  'rename-nested.spec.ts',
   'search-filter-chips.spec.ts',
   'search-filters.spec.ts',
   'search-happy-paths.spec.ts',
