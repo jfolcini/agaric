@@ -5,8 +5,8 @@
  *
  * It shows from two selected blocks: the one block Escape selects acts through
  * its own menu and keys, and a bar for it shifted the page. On a phone it shows
- * from one, under the list, where it shifts nothing: a phone has no Escape, and
- * the bar's ✕ ends the selection.
+ * from one picked block, under the list, where it shifts nothing: a phone has
+ * no Escape key of its own, and the bar's ✕ ends the selection.
  *
  * Not to be confused with the floating long-press / right-click menu in
  * `src/components/editor/BlockContextMenu.tsx`.
@@ -31,7 +31,7 @@ import { formatDate } from '@/lib/date-utils'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
-import { useBlockStore } from '@/stores/blocks'
+import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 
 // Lazy: the calendar and the tag search (cmdk) load when they are opened.
 const BlockDatePicker = lazy(() =>
@@ -87,9 +87,11 @@ export function BlockBatchActionMenu(props: BlockBatchActionMenuProps): React.Re
   // The whole selection, not this tree's share: one block selected in each of
   // two journal days is a selection of two, and each day's bar acts on its own.
   // A boolean, so a selection change re-renders every day's bar only when it flips.
-  const isMultiSelection = useBlockStore((s) => s.selectedBlockIds.length >= 2)
   const phoneLayout = usePhoneLayout()
-  if (props.selectedBlockIds.length === 0 || (!isMultiSelection && !phoneLayout)) return null
+  const shown = useBlockStore((s) =>
+    phoneLayout ? selectIsPicking(s) : s.selectedBlockIds.length >= 2,
+  )
+  if (props.selectedBlockIds.length === 0 || !shown) return null
   return <SelectionBar {...props} phoneLayout={phoneLayout} />
 }
 

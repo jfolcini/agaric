@@ -4619,7 +4619,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
   })
 
   // While something is selected a tap ticks the row, whatever it lands on.
-  it('a tap anywhere on the row toggles it while a selection is active, and only then', () => {
+  it('a tap anywhere on the row toggles it while blocks are being picked, and only then', () => {
     const onSelect = vi.fn()
     const onTextClick = vi.fn()
     render(
@@ -4636,22 +4636,28 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     text.addEventListener('click', onTextClick)
 
     fireEvent.click(text)
+    // Selected as `Escape` leaves it: the tap still edits.
+    act(() => useBlockStore.getState().setSelected(['OTHER']))
+    fireEvent.click(text)
     expect(onSelect).not.toHaveBeenCalled()
-    expect(onTextClick).toHaveBeenCalledTimes(1)
+    expect(onTextClick).toHaveBeenCalledTimes(2)
 
-    act(() => useBlockStore.setState({ selectedBlockIds: ['OTHER'] }))
+    act(() => {
+      useBlockStore.getState().clearSelected()
+      useBlockStore.getState().toggleSelected('OTHER')
+    })
     try {
       const reachedText = fireEvent.click(text)
       expect(reachedText).toBe(false)
       expect(onSelect).toHaveBeenCalledExactlyOnceWith('BLOCK_TOUCH', 'toggle')
-      expect(onTextClick).toHaveBeenCalledTimes(1)
+      expect(onTextClick).toHaveBeenCalledTimes(2)
 
       // The block menu is a React child of the row, outside it on the page.
       fireEvent.contextMenu(text)
       fireEvent.click(screen.getByTestId('close-context-menu'))
       expect(onSelect).toHaveBeenCalledTimes(1)
     } finally {
-      act(() => useBlockStore.setState({ selectedBlockIds: [] }))
+      act(() => useBlockStore.getState().clearSelected())
     }
   })
 
@@ -4883,7 +4889,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
       reset: vi.fn(),
     }))
     const [onDelete, onSelect] = [vi.fn(), vi.fn()]
-    act(() => useBlockStore.setState({ selectedBlockIds: ['OTHER'] }))
+    act(() => useBlockStore.getState().toggleSelected('OTHER'))
     try {
       render(
         <TestBlockActionsOverride actions={{ onDelete, onSelect }}>
@@ -4903,7 +4909,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
       expect(onDelete).toHaveBeenCalledExactlyOnceWith('BLOCK_SWIPE')
       expect(onSelect).not.toHaveBeenCalled()
     } finally {
-      act(() => useBlockStore.setState({ selectedBlockIds: [] }))
+      act(() => useBlockStore.getState().clearSelected())
     }
   })
 

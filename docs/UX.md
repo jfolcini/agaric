@@ -223,6 +223,7 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
 - **Multi-select.**
   `Ctrl/Cmd+click` toggles, `Shift+click` extends, `Ctrl+A` selects all visible.
   On touch the block menu's *Select* starts one; every row then shows its checkbox and a tap anywhere on it ticks it.
+  The one block `Escape` leaves selected starts none: on a phone or tablet with a keyboard the next tap still edits (`selectIsPicking`).
   A change keeps the selection; `Escape`, the bar's ✕, a click elsewhere in the view, a delete or a move ends it.
   A selected block shows only its checked selection checkbox in the gutter, centred on its first line; the row draws no highlight of its own (#7165).
   Batch operations must filter out descendants of already-selected ancestors to avoid double-deletes.

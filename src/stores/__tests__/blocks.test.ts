@@ -5,7 +5,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { announce } from '@/lib/announcer'
 import { t } from '@/lib/i18n'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
-import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
+import { selectCursorBlockId, selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -575,5 +575,28 @@ describe('useBlockStore', () => {
       expect(t('announce.blocksSelected', { count: 1 })).toBe('1 block selected')
       expect(t('announce.blocksSelected', { count: 2 })).toBe('2 blocks selected')
     })
+  })
+})
+
+describe('selectIsPicking', () => {
+  const picking = () => selectIsPicking(useBlockStore.getState())
+
+  it('is off for the block Escape selects, and on from the first pick to the last', () => {
+    const { setFocused, setSelected, toggleSelected } = useBlockStore.getState()
+    setFocused(null)
+    expect(picking()).toBe(false)
+    setSelected(['A'])
+    expect(picking()).toBe(false)
+    toggleSelected('B')
+    expect(picking()).toBe(true)
+    toggleSelected('A')
+    expect(picking()).toBe(true)
+    toggleSelected('B')
+    expect(picking()).toBe(false)
+  })
+
+  it('is on for several blocks however they were selected', () => {
+    useBlockStore.getState().setSelected(['A', 'B'])
+    expect(picking()).toBe(true)
   })
 })

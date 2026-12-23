@@ -24,7 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { capturePreDragFocus } from '@/lib/pre-drag-focus'
 import { cn } from '@/lib/utils'
-import { useBlockStore } from '@/stores/blocks'
+import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 
 /**
  * Gutter radius scale — the proportional scale is intentional and
@@ -122,7 +122,9 @@ export const BlockGutterControls = React.memo(
     // Whether a multi-selection is currently in progress anywhere. Multi-select
     // is a rarely-used feature, so the checkbox shouldn't add chrome to the
     // common hover state — it only earns a place once you're actually selecting.
-    const hasSelection = useBlockStore((s) => s.selectedBlockIds.length > 0)
+    const hasSelection = useBlockStore((s) =>
+      isTouch ? selectIsPicking(s) : s.selectedBlockIds.length > 0,
+    )
 
     // Snapshot the focus for restore-on-cancel before this press
     // blurs the editor (`pre-drag-focus.ts` says when it is used). We compose

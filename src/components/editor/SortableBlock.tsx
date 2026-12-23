@@ -75,7 +75,7 @@ import { notify } from '@/lib/notify'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
-import { useBlockStore } from '@/stores/blocks'
+import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 import { getPageStore, usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
@@ -794,11 +794,10 @@ function SortableBlockInner({
   const isPhone = isTouchDevice && phoneLayout
   const isBeingRead = useIsBlockBeingRead(blockId)
 
-  // On touch, while something is selected, a tap anywhere on the row ticks it: its text,
-  // links, chips and checkboxes are for a row of their own again once nothing is.
+  // On touch, while blocks are being picked, a tap anywhere on the row ticks it: its text,
+  // links, chips and checkboxes are for a row of their own again after that.
   const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isTouchDevice || !onSelect || useBlockStore.getState().selectedBlockIds.length === 0)
-      return
+    if (!isTouchDevice || !onSelect || !selectIsPicking(useBlockStore.getState())) return
     // The block menu's clicks arrive here through the React tree.
     const target = e.target as Element
     if (!e.currentTarget.contains(target)) return

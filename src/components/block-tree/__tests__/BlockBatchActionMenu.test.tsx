@@ -95,9 +95,16 @@ describe('BlockBatchActionMenu', () => {
   })
 
   // A phone has no Escape: the bar's ✕ ends the selection. Under the list it shifts nothing.
-  it('shows from one block on a phone, not at the top', () => {
+  it('shows from one picked block on a phone, not at the top', () => {
     vi.mocked(usePhoneLayout).mockReturnValue(true)
     renderToolbar({ selectedBlockIds: ['A'] })
+    // Selected as `Escape` leaves it.
+    expect(screen.queryByTestId('batch-toolbar')).not.toBeInTheDocument()
+
+    act(() => {
+      useBlockStore.getState().clearSelected()
+      useBlockStore.getState().toggleSelected('A')
+    })
     expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-(--recents-foot)')
   })
 
