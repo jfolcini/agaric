@@ -7,10 +7,17 @@
 
 import type { Locator } from '@playwright/test'
 
-import { expect, openPage, test, waitForBoot } from './helpers'
+import { expect, openPage, storeTheme, test, waitForBoot } from './helpers'
 
 const INK_THEMES = ['light', 'dark'] as const
-const PALETTE_THEMES = ['solarized-light', 'solarized-dark', 'dracula', 'one-dark-pro'] as const
+const PALETTE_THEMES = [
+  'spore-light',
+  'spore-dark',
+  'solarized-light',
+  'solarized-dark',
+  'dracula',
+  'one-dark-pro',
+] as const
 
 /** The computed color of a control's icon, its label, and `var(--icon)` itself. */
 function iconColors(control: Locator) {
@@ -30,7 +37,7 @@ for (const theme of [...INK_THEMES, ...PALETTE_THEMES]) {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('theme-preference', t), theme)
+      await page.addInitScript(storeTheme, theme)
       await waitForBoot(page)
     })
 

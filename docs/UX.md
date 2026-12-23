@@ -52,6 +52,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 - **Colour.**
   Always semantic: `bg-background / bg-card / bg-popover / bg-muted / bg-accent`, `text-foreground / text-muted-foreground`, `border-border / border-input`.
+  Light and Dark come in two looks, Spore print (the default) and Plain, so judge a colour in both.
   Status colours via `<Badge tone="status">` and `<Badge tone="priority">`.
   A message box is an `Alert` (`src/components/ui/alert.tsx`); it and the callouts in a note use the `--alert-{tip,note,info,warning,error}` token families.
 - **Typography.**

@@ -210,6 +210,7 @@ describe('EmptyState', () => {
     })
 
     it('is the icon in Plain, and in a theme that has no look', () => {
+      localStorage.setItem('agaric:look', 'plain')
       const circle = () => screen.getByTestId('test-icon').parentElement
       const { unmount } = render(
         <EmptyState icon={TestIcon} picture="trash" message="Nothing here yet" />,

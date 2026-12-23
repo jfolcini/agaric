@@ -12,22 +12,8 @@ test.beforeEach(async ({ page }) => {
   await page.keyboard.press('Delete')
 })
 
-test('italic text is drawn with the italic face of Inter @editor', async ({ page }) => {
-  await page.keyboard.type('an *italic* word')
-  await saveBlock(page)
-  await expect(page.locator('.block-static em').first()).toHaveText('italic')
-  const loadedItalics = () =>
-    page.evaluate(
-      () =>
-        [...document.fonts].filter(
-          (f) =>
-            f.family.includes('Inter Variable') && f.style === 'italic' && f.status === 'loaded',
-        ).length,
-    )
-  await expect.poll(loadedItalics).toBeGreaterThan(0)
-})
-
 for (const [stored, family] of [
+  ['inter', 'Inter Variable'],
   ['literata', 'Literata Variable'],
   ['hyperlegible', 'Atkinson Hyperlegible Next Variable'],
 ] as const) {

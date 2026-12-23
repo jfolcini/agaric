@@ -24,8 +24,8 @@ Agaric is a note-taking app for one person and their own devices. Notes are bloc
 It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-journal-light.png" alt="The daily journal on desktop, Light theme: notes linking pages, tasks with dates and priorities, and the tasks from other pages beside them" width="49%">
-  <img src="docs/screenshots/desktop-page-dark.png" alt="A page on desktop, Dark theme: headings, nested blocks, tagged tasks and a quote" width="49%">
+  <img src="docs/screenshots/desktop-journal-light.png" alt="The daily journal on desktop, Light theme in the Spore print look: notes linking pages, tasks with dates and priorities, and the tasks from other pages beside them" width="49%">
+  <img src="docs/screenshots/desktop-page-dark.png" alt="A page on desktop, Dark theme in the Spore print look: headings, nested blocks, tagged tasks and a quote" width="49%">
   <img src="docs/screenshots/desktop-agenda-solarized-light.png" alt="The agenda on desktop, Solarized Light theme: open tasks grouped by page" width="49%">
   <img src="docs/screenshots/desktop-search-dracula.png" alt="Full-text search on desktop, Dracula theme: matches grouped by page" width="49%">
 </p>
@@ -33,7 +33,7 @@ It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
 <p align="center">
   <img src="docs/screenshots/phone-journal-one-dark-pro.png" alt="The daily journal on a phone, One Dark Pro theme" width="24%">
   <img src="docs/screenshots/phone-page-solarized-light.png" alt="A page on a phone, Solarized Light theme" width="24%">
-  <img src="docs/screenshots/phone-agenda-light.png" alt="The agenda on a phone, Light theme" width="24%">
+  <img src="docs/screenshots/phone-agenda-light.png" alt="The agenda on a phone, Light theme in the Spore print look" width="24%">
   <img src="docs/screenshots/phone-page-solarized-dark.png" alt="A page on a phone, Solarized Dark theme" width="24%">
 </p>
 
