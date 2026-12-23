@@ -9,7 +9,7 @@ Second of three PRs for #7593. Links, page links and block references are blue-g
 
 ## Seen, not changed
 
-One Dark Pro's own violet link is 4.39–4.43:1 on hovered rows and table headers, and under 4.5:1 on some callouts and coloured cards. The issue leaves the other four themes their link colour.
+One Dark Pro's own violet link is 4.39–4.43:1 on hovered rows and table headers, and 4.02–4.23:1 on coloured canvas cards. The issue leaves the other four themes their link colour.
 
 ## Reds
 

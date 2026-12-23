@@ -906,7 +906,8 @@ const ICON_CASES = THEMES.slice(2).flatMap((theme) =>
   ICON_GROUNDS.map((bg) => ({ theme, bg, label: theme.theme })),
 )
 
-const INK_ICON_CASES = [
+/** Where Light and Dark's own values show: in those two, and in every theme under more contrast. */
+const DEFAULT_LOOK_CASES = [
   ...THEMES.slice(0, 2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
   ...THEMES.map((theme) => ({
     theme,
@@ -921,7 +922,7 @@ describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
     expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
   })
 
-  it.each(INK_ICON_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
+  it.each(DEFAULT_LOOK_CASES)('$label — icons keep their parent ink', ({ theme, highContrast }) => {
     expect(resolveDeclaration(theme, highContrast, 'icon')).toBe('currentColor')
   })
 })
@@ -956,17 +957,8 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
 // every theme takes theirs under more contrast, and its own otherwise.
 // ─────────────────────────────────────────────────────────────────────────
 
-const LINK_CASES = [
-  ...THEMES.slice(0, 2).map((theme) => ({ theme, highContrast: false, label: theme.theme })),
-  ...THEMES.map((theme) => ({
-    theme,
-    highContrast: true,
-    label: `${theme.theme} (high contrast)`,
-  })),
-]
-
 describe('blue-green links read on every ground (#7593)', () => {
-  it.each(LINK_CASES)('$label — link text', ({ theme, highContrast }) => {
+  it.each(DEFAULT_LOOK_CASES)('$label — link text', ({ theme, highContrast }) => {
     const link = resolveToken(theme, highContrast, 'block-ref-foreground')
     const card = resolveToken(theme, highContrast, 'card')
     const grounds = [
@@ -985,13 +977,16 @@ describe('blue-green links read on every ground (#7593)', () => {
   })
 
   // Violet reads as a visited link.
-  it.each(LINK_CASES)('$label — links and their chip are blue-green', ({ theme, highContrast }) => {
-    for (const token of ['block-ref-foreground', 'block-ref']) {
-      const hue = resolveToken(theme, highContrast, token)[2]
-      expect(hue, token).toBeGreaterThan(195)
-      expect(hue, token).toBeLessThan(230)
-    }
-  })
+  it.each(DEFAULT_LOOK_CASES)(
+    '$label — links and their chip are blue-green',
+    ({ theme, highContrast }) => {
+      for (const token of ['block-ref-foreground', 'block-ref']) {
+        const hue = resolveToken(theme, highContrast, token)[2]
+        expect(hue, token).toBeGreaterThan(195)
+        expect(hue, token).toBeLessThan(230)
+      }
+    },
+  )
 })
 
 // ─────────────────────────────────────────────────────────────────────────
