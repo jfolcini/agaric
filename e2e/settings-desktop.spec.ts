@@ -34,13 +34,13 @@ test.describe('Settings at a desktop width @settings @editor', () => {
   test('the section nav stays in view with the content scrolled to the end', async ({ page }) => {
     await openSettingsTab(page, 'Keyboard')
     const panel = page.getByTestId('settings-panel-keyboard')
-    const resetAll = panel.getByRole('button', { name: 'Reset all to defaults', exact: true })
-    await expect(resetAll).toBeVisible()
+    const last = panel.getByRole('button', { name: /^Edit shortcut for / }).last()
+    await expect(last).toBeVisible()
 
     await page.locator('#main-content').evaluate((el) => {
       el.scrollTop = el.scrollHeight
     })
-    await expect(resetAll).toBeInViewport()
+    await expect(last).toBeInViewport()
     const rail = page.getByTestId('settings-tab-rail')
     await expect(rail.getByRole('tab', { name: 'General', exact: true })).toBeInViewport({
       ratio: 1,

@@ -104,9 +104,9 @@ export const sync: Record<string, string> = {
     'Prendre acte de cette adresse de synchronisation\u00A0; l’avertissement réapparaîtra si l’adresse change',
   'device.internetRelayLabel': 'Réseau local, avec secours par Internet',
   'device.internetRelayDescription':
-    'Quand vos appareils ne peuvent pas se joindre, ils passent par un serveur sur Internet.',
+    'Dès le prochain démarrage, les appareils qui ne peuvent pas se joindre passent par un serveur sur Internet.',
   'device.internetRelayInfo':
-    'Le serveur est géré par n0, les créateurs de la bibliothèque réseau iroh. Vos notes restent chiffrées et il ne peut donc pas les lire, mais il voit lesquels de vos appareils communiquent et la quantité de données échangées. Activez cette option sur les deux appareils\u00A0; elle prend effet au prochain démarrage d’Agaric.',
+    'Le serveur est géré par n0, les créateurs de la bibliothèque réseau iroh. Vos notes restent chiffrées et il ne peut donc pas les lire, mais il voit lesquels de vos appareils communiquent et la quantité de données échangées. Activez cette option sur les deux appareils.',
   'device.internetRelayLoadFailed': 'Impossible de charger le paramètre de secours par Internet',
   'device.internetRelaySaveFailed': 'Impossible d’enregistrer le paramètre de secours par Internet',
   'device.noAddress': 'Aucune adresse',

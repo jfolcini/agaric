@@ -263,9 +263,9 @@ export const sync: Record<string, string> = {
   // does to someone who has never heard of one.
   'device.internetRelayLabel': 'Local network, with an internet fallback',
   'device.internetRelayDescription':
-    "When your devices can't reach each other, they connect through a server on the internet.",
+    "From the next start, devices that can't reach each other connect through a server on the internet.",
   'device.internetRelayInfo':
-    "The server is run by n0, the makers of the iroh networking library. Your notes stay encrypted, so it can't read them, but it sees which of your devices are talking and how much data moves. Turn this on on both devices; it takes effect the next time Agaric starts.",
+    "The server is run by n0, the makers of the iroh networking library. Your notes stay encrypted, so it can't read them, but it sees which of your devices are talking and how much data moves. Turn this on on both devices.",
   'device.internetRelayLoadFailed': 'Failed to load the internet fallback setting',
   'device.internetRelaySaveFailed': 'Failed to save the internet fallback setting',
 
