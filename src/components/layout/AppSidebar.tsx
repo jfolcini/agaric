@@ -2,7 +2,8 @@
  * AppSidebar — sidebar shell extracted from App.tsx.
  *
  * A header (branding + collapse toggle, space switcher, New page),
- * the daily surfaces (`SIDEBAR_NAV_ITEMS`) above Bookmarks, Graph and Trash
+ * the daily surfaces (`SIDEBAR_NAV_ITEMS`; on a touch phone only Tags, the
+ * rest are in `PhoneNavBar`) above Bookmarks, Graph and Trash
  * (`SIDEBAR_LOWER_NAV_ITEMS`) at the foot of the list, and a footer
  * with the Sync and Settings rows. The other views open from the Pages header or
  * the Trash. `CollapseButton` is a
@@ -20,7 +21,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import { AlertCircle, CheckSquare, ChevronsLeft, Plus, RefreshCw, WifiOff } from 'lucide-react'
+import { AlertCircle, ChevronsLeft, PenLine, Plus, RefreshCw, WifiOff } from 'lucide-react'
 import { type ElementType, memo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -44,6 +45,8 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { useJournalNavRows } from '@/hooks/useJournalNavRows'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
 import { useTrashCount } from '@/hooks/useTrashCount'
 import { formatRelativeTime } from '@/lib/format-relative-time'
@@ -56,7 +59,6 @@ import {
 } from '@/lib/nav-items'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
-import { useJournalStore } from '@/stores/journal'
 import type { View } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
@@ -159,6 +161,7 @@ export interface AppSidebarProps {
   syncing: boolean
   isOnline: boolean
   onNewPage: () => void
+  setQuickCaptureOpen: (open: boolean) => void
   onSyncClick: () => void | Promise<void>
 }
 
@@ -168,6 +171,7 @@ function AppSidebarInner({
   syncing,
   isOnline,
   onNewPage,
+  setQuickCaptureOpen,
   onSyncClick,
 }: AppSidebarProps): ReactElement {
   const { t } = useTranslation()
@@ -183,9 +187,8 @@ function AppSidebarInner({
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { isMobile, setOpenMobile } = useSidebar()
-  const journalMode = useJournalStore((s) => s.mode)
-  const setJournalMode = useJournalStore((s) => s.setMode)
-  const onAgenda = currentView === 'journal' && journalMode === 'agenda'
+  const isTouch = useIsTouch()
+  const journalRows = useJournalNavRows(currentView, onSelectView)
   const now = useMinuteClock()
   const trashCount = useTrashCount()
   const syncUnavailable = syncing || !isOnline
@@ -271,33 +274,18 @@ function AppSidebarInner({
     )
   }
 
-  const renderNavItem = (item: NavItem): ReactElement[] => {
-    if (item.id !== 'journal') {
-      return [
-        renderMenuButton(item.id, item.icon, t(item.labelKey), currentView === item.id, () =>
-          onSelectView(item.id),
-        ),
-      ]
-    }
-    // The Agenda gets its own row under Journal, one tap from
-    // anywhere. Journal then always opens a dated mode.
-    return [
-      renderMenuButton(
-        item.id,
-        item.icon,
-        t(item.labelKey),
-        currentView === 'journal' && !onAgenda,
-        () => {
-          if (journalMode === 'agenda') setJournalMode('daily')
-          onSelectView('journal')
-        },
-      ),
-      renderMenuButton('agenda', CheckSquare, t('journal.agendaTab'), onAgenda, () => {
-        setJournalMode('agenda')
-        onSelectView('journal')
-      }),
-    ]
-  }
+  // A touch phone's bottom bar has all of these but Tags (`PhoneNavBar`).
+  const navItems = SIDEBAR_NAV_ITEMS.filter((item) => !(isTouch && isMobile) || item.id === 'tags')
+  const renderNavItem = (item: NavItem): ReactElement[] =>
+    item.id === 'journal'
+      ? journalRows.map((row) =>
+          renderMenuButton(row.id, row.icon, row.label, row.active, row.select),
+        )
+      : [
+          renderMenuButton(item.id, item.icon, t(item.labelKey), currentView === item.id, () =>
+            onSelectView(item.id),
+          ),
+        ]
 
   return (
     /*
@@ -359,6 +347,19 @@ function AppSidebarInner({
               <span>{t('sidebar.newPage')}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {/* Touch has no key for it; a phone has its button in the bottom bar. */}
+          {isTouch && !isMobile && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                variant="outline"
+                tooltip={t('quickCapture.openButton')}
+                onClick={() => setQuickCaptureOpen(true)}
+              >
+                <PenLine />
+                <span>{t('quickCapture.openButton')}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
@@ -366,7 +367,7 @@ function AppSidebarInner({
           {/* #5269 — the few daily items need no group label. */}
           <SidebarGroup>
             <SidebarGroupContent>
-              <SidebarMenu>{SIDEBAR_NAV_ITEMS.flatMap(renderNavItem)}</SidebarMenu>
+              <SidebarMenu>{navItems.flatMap(renderNavItem)}</SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
           {/* #4713 — the bookmarked pages, as a collapsible section. Below

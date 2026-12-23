@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 function resultList(page: Page): Locator {
-  return page.getByRole('listbox', { name: 'Query results' })
+  return page.getByRole('list', { name: 'Query results' })
 }
 
 function rootGroup(page: Page): Locator {
@@ -63,12 +63,12 @@ async function loadWorkView(page: Page): Promise<void> {
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Clear all', exact: true }).click()
   await page.getByRole('button', { name: 'Load "Work blocks"' }).click()
-  await expect(resultList(page).getByRole('option')).toHaveCount(3)
+  await expect(resultList(page).getByRole('listitem')).toHaveCount(3)
 }
 
 /** The view's three results sit on screen below the folded form's summary. */
 async function expectResultsFirst(page: Page): Promise<void> {
-  const rows = resultList(page).getByRole('option')
+  const rows = resultList(page).getByRole('listitem')
   await expect(rows).toHaveCount(3)
   for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 })
   await expect(editQuery(page)).toHaveAttribute('aria-expanded', 'false')
@@ -110,7 +110,7 @@ test.describe('on a phone @search @mobile @pages', () => {
 
   test('the query form fits the screen, its add buttons in the form column', async ({ page }) => {
     await navigateToView(page, 'Advanced query')
-    const row = resultList(page).getByRole('option').first()
+    const row = resultList(page).getByRole('listitem').first()
     const rowHeight = Math.round((await box(row)).height)
 
     await page.getByRole('button', { name: 'Add sort', exact: true }).click()
@@ -156,24 +156,24 @@ test('result rows carry a type icon and the shared list row height @search', asy
   await navigateToView(page, 'Advanced query')
   const list = resultList(page)
   const type = (name: string | RegExp): Locator =>
-    list.getByRole('option', { name, exact: true }).getByTestId('query-result-type')
+    list.getByRole('listitem', { name, exact: true }).getByTestId('query-result-type')
   await expect(type('work')).toHaveAttribute('data-type', 'tag')
   await expect(type('Getting Started')).toHaveAttribute('data-type', 'page')
   await expect(type(/^\d{4}-\d{2}-\d{2}$/)).toHaveAttribute('data-type', 'journal')
   await expect(type('Weekly standup notes Meetings')).toHaveAttribute('data-type', 'block')
   // A task shows its state's checkbox instead.
   await expect(
-    list.getByRole('option', { name: /^TODO Buy groceries/ }).locator('.task-checkbox'),
+    list.getByRole('listitem', { name: /^TODO Buy groceries/ }).locator('.task-checkbox'),
   ).toHaveCount(1)
   await expect(
     list
-      .getByRole('option')
+      .getByRole('listitem')
       .filter({ hasNot: page.locator('[data-testid="query-result-type"], .task-checkbox') }),
   ).toHaveCount(0)
 
   // `listRowVariants`' default density: py-2.5 around a text-sm line.
   for (const name of ['Getting Started', /^TODO Buy groceries/]) {
-    expect((await box(list.getByRole('option', { name }).first())).height).toBe(40)
+    expect((await box(list.getByRole('listitem', { name }).first())).height).toBe(40)
   }
 
   // An empty query starts with its form open.

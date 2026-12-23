@@ -36,6 +36,12 @@ vi.mock('@/lib/platform/notifications', () => ({
   ensureNotificationPermission: vi.fn(),
 }))
 
+const mockIsAndroid = vi.hoisted(() => vi.fn(() => false))
+vi.mock('@/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isAndroid: mockIsAndroid,
+}))
+
 interface Settings {
   enabled: boolean
   time: string
@@ -134,6 +140,16 @@ describe('NotificationsTab', () => {
     const input = screen.getByLabelText(t('notifications.reminderTimeLabel'))
     expect(input).toBe(screen.getByTestId('notifications-reminder-time'))
     expect(input).toHaveAccessibleDescription(t('notifications.reminderTimeDescription'))
+  })
+
+  it.each([
+    ['desktop', false, /while Agaric is running or minimized/],
+    ['Android', true, /even while Agaric is closed.*up to an hour late/],
+  ])('says on %s when a reminder comes', async (_name, android, text) => {
+    mockIsAndroid.mockReturnValue(android)
+    render(<NotificationsTab />)
+    expect(await screen.findByRole('switch')).toHaveAccessibleDescription(text)
+    mockIsAndroid.mockReturnValue(false)
   })
 
   it('titles the permission section with an h2, since its label controls nothing', async () => {

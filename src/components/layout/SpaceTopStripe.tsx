@@ -19,9 +19,7 @@
  * `position: fixed` is relative to the viewport — not the body — so a bare
  * `top-0` would render behind an iOS notch. Pinning to `var(--safe-area-top)`
  * (which resolves to `0` on desktop, and on Android, where the webview is
- * already inset natively) lets the stripe clear the inset everywhere. Mirrors
- * the pattern already used by App.tsx for the bottom inset
- * (`pb-[calc(var(--pane-gutter)+var(--safe-area-bottom))]`).
+ * already inset natively) lets the stripe clear the inset everywhere.
  */
 
 import type React from 'react'

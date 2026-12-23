@@ -12,7 +12,7 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
@@ -146,6 +146,67 @@ describe('BatchActionToolbar', () => {
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()
+    })
+  })
+
+  describe('on a phone', () => {
+    const desktopWidth = window.innerWidth
+    const setWidth = (value: number) =>
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value })
+    const room = () => document.documentElement.style.getPropertyValue('--phone-nav-h')
+    afterEach(() => {
+      setWidth(desktopWidth)
+      vi.restoreAllMocks()
+    })
+
+    function renderToolbar(height: number) {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height)
+      return render(
+        <BatchActionToolbar listRef={NO_LIST} selectedCount={1}>
+          <button type="button">Action</button>
+        </BatchActionToolbar>,
+      )
+    }
+
+    it('stands at the foot of the screen, and the views keep its height free there', async () => {
+      setWidth(390)
+      const { container, unmount } = renderToolbar(112)
+      expect(screen.getByRole('toolbar')).toHaveClass('fixed', 'bottom-0')
+      expect(room()).toBe('calc(112px - var(--safe-area-bottom))')
+      expect(await axe(container)).toHaveNoViolations()
+      unmount()
+      expect(room()).toBe('')
+    })
+
+    it('keeps up with its height as its buttons wrap, until it goes', () => {
+      let resized = () => {}
+      const disconnect = vi.fn()
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe: () => void
+          constructor(callback: () => void) {
+            this.observe = () => {
+              resized = callback
+            }
+          }
+          disconnect = disconnect
+        },
+      )
+      setWidth(390)
+      const { unmount } = renderToolbar(112)
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
+      resized()
+      expect(room()).toBe('calc(64px - var(--safe-area-bottom))')
+      unmount()
+      expect(disconnect).toHaveBeenCalledTimes(1)
+      vi.unstubAllGlobals()
+    })
+
+    it('elsewhere stays in the flow and claims no room', () => {
+      renderToolbar(112)
+      expect(screen.getByRole('toolbar')).not.toHaveClass('fixed')
+      expect(room()).toBe('')
     })
   })
 })

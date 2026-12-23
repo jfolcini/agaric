@@ -289,7 +289,8 @@ export const common: Record<string, string> = {
   'tabs.previousTab': 'Pestaña anterior',
   'tabs.reorderInstructions':
     'Para mover una pestaña, pulsa la barra espaciadora para levantarla, usa las flechas izquierda y derecha para moverla y vuelve a pulsar la barra espaciadora para soltarla. Pulsa Escape para cancelar.',
-  'quickCapture.fabLabel': 'Captura rápida',
+  'quickCapture.openButton': 'Captura rápida',
+  'phoneNav.label': 'Navegación principal',
   'launcherShortcut.newNote': 'Nueva nota',
   'gestures.coachmark.title': 'Dos gestos que conviene conocer',
   'gestures.coachmark.dismiss': 'Entendido',

@@ -154,16 +154,34 @@ export const settings: Record<string, string> = {
   'settings.fontSizeMedium': 'Medium',
   'settings.fontSizeLarge': 'Large',
 
-  // Translators: Settings › Appearance: heading of the card where people pick how their own notes
-  // look; then "Note typeface" (the font of note text): label, description, and the cards, each
-  // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
-  // device's own font. The sample is shown in each font, in little room: two words.
+  // Translators: Settings › Appearance: heading of the card where people pick how the app and their
+  // notes look; then "Look" (a set of colours and pictures): label, description, the line shown
+  // instead while a theme such as Dracula is on (it quotes the theme names Light, Dark and System),
+  // and the two looks, each with a few words under its name. A spore print is the pattern a
+  // mushroom's cap leaves on paper.
   'settings.makeItYours': 'Make it yours',
+  'settings.lookLabel': 'Look',
+  'settings.lookHelp':
+    'Colors, type and a picture beside each journal day. Light or dark follows the theme.',
+  'settings.lookPlainOnly':
+    'Looks are off while your system asks for more contrast or its own colors.',
+  'settings.lookUnavailable': 'Looks work with Light, Dark and System.',
+  'settings.lookPlain': 'Plain',
+  'settings.lookPlainHelp': 'Ink on paper',
+  'settings.lookSpore': 'Spore print',
+  'settings.lookSporeHelp': 'Cream, a book face',
+
+  // Translators: "Accent" (the color of buttons, icons and links): label, description, and its two
+  // named choices beside the swatches.
   'settings.accentLabel': 'Accent',
   'settings.accentHelp':
     'Buttons, icons, links and selected rows. When your system asks for more contrast, the theme’s own colors are used.',
   'settings.accentDefault': 'Theme default',
   'settings.accentSpace': 'Each space’s own',
+
+  // Translators: "Note typeface" (the font of note text): label, description, and the cards, each
+  // named after a font. Inter, Literata and Hyperlegible are names: keep them. "System" = the
+  // device's own font. The sample is shown in each font, in little room: two words.
   'settings.noteFontLabel': 'Note typeface',
   'settings.noteFontHelp':
     'Your notes, and page and day titles. Buttons, menus and code keep theirs.',
@@ -249,6 +267,8 @@ export const settings: Record<string, string> = {
   'notifications.enableLabel': 'Remind me about due tasks',
   'notifications.enableDescription':
     'Each open task is announced once on its due date, at the reminder time below, while Agaric is running or minimized. Reminders are per device.',
+  'notifications.enableDescriptionAndroid':
+    'Each open task is announced once on its due date, around the reminder time below, even while Agaric is closed. Android may deliver a reminder up to an hour late, and later in battery saver. Changes made on another device count after Agaric has been opened here. Reminders are per device.',
   // Translators: One line under that switch, while it is on and closing the window quits Agaric,
   // with a link that turns on "Keep running when I close the window".
   'notifications.stopOnClose': 'Reminders stop when you close Agaric.',
@@ -651,6 +671,7 @@ export const settings: Record<string, string> = {
   'settings.search.weekStart': 'calendar first day sunday monday',
   'settings.search.theme': 'dark light night mode colors colours',
   'settings.search.fontSize': 'font letters bigger smaller larger',
+  'settings.search.look': 'mushroom cream paper picture style skin',
   'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
   'settings.search.zoom': 'scale size bigger smaller larger',

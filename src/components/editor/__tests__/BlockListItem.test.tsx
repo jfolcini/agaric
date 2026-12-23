@@ -25,6 +25,7 @@
  * 15. A11y audit passes (axe)
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -140,11 +141,14 @@ vi.mock('@/lib/announcer', () => ({
 
 import { toast } from 'sonner'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import { announce } from '@/lib/announcer'
 import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { latestUndoEntry, useUndoStore } from '@/stores/undo'
 
 const mockedAnnounce = vi.mocked(announce)
 
@@ -157,6 +161,7 @@ function defaultProps(overrides: Partial<BlockListItemProps> = {}): BlockListIte
 
 beforeEach(() => {
   vi.clearAllMocks()
+  useUndoStore.setState({ pages: new Map() })
   mockGetBlock.mockReset()
   mockSetDueDate.mockReset()
   mockSetScheduledDate.mockReset()
@@ -461,7 +466,7 @@ describe('BlockListItem', () => {
       <ul>
         <BlockListItem
           {...defaultProps({
-            statusIconState: 'TODO',
+            taskState: 'TODO',
             pageId: 'P1',
             pageTitle: 'Test Page',
           })}
@@ -981,7 +986,7 @@ describe('BlockListItem — a11y reschedule', () => {
         <BlockListItem
           {...defaultProps({
             blockId: 'block-1',
-            statusIconState: 'TODO',
+            taskState: 'TODO',
             pageId: 'P1',
             pageTitle: 'Test Page',
           })}
@@ -1035,6 +1040,38 @@ describe('BlockListItem — one task row (#7040)', () => {
         `part ${i} comes before part ${i + 1}`,
       ).toBeTruthy()
     }
+  })
+
+  it('a click on its checkbox names the task in a toast and is a step of its page’s undo', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: ({ blockId }) => ({
+        ...makeBlockRow({ id: blockId as string }),
+        op_refs: [{ device_id: 'DEV', seq: 7 }],
+      }),
+      get_property: () => null,
+      // Re-read after a write on the page.
+      list_spaces: () => [],
+    })
+    mockGetBlock.mockResolvedValue({ status: 'ok', data: makeBlockRow({ id: 'BLOCK1' }) })
+    const onClick = vi.fn()
+    renderTask({ onClick })
+    await userEvent.setup().click(screen.getByTestId('task-marker'))
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        t('taskRow.done', { text: 'Ship it' }),
+        expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+      ),
+    )
+    expect(latestUndoEntry('PAGE1')?.refs).toEqual([{ device_id: 'DEV', seq: 7 }])
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a block that is no task', { taskState: null }],
+    ['a row that names no block', { blockId: '' }],
+  ])('draws no checkbox for %s', (_name, overrides) => {
+    renderTask(overrides)
+    expect(screen.queryByTestId('task-marker')).not.toBeInTheDocument()
   })
 
   it('names each date chip by its kind', () => {
@@ -1129,6 +1166,20 @@ describe('BlockListItem — one task row (#7040)', () => {
     act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
     await waitFor(() => expect(mockSetScheduledDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03'))
     expect(mockSetDueDate).toHaveBeenCalledWith('BLOCK1', '2099-08-03')
+  })
+
+  it.each([
+    ['TODO', 1],
+    ['DOING', 1],
+    ['DONE', 0],
+    ['CANCELLED', 0],
+  ])('a %s row without a date has %i calendar buttons', (taskState, buttons) => {
+    render(
+      <ul>
+        <BlockListItem {...defaultProps({ dueDateBlockId: 'BLOCK1', taskState })} />
+      </ul>,
+    )
+    expect(screen.queryAllByTestId('reschedule-btn')).toHaveLength(buttons)
   })
 
   it.each(['DONE', 'CANCELLED'])("a %s task's past dates do not look overdue", (taskState) => {

@@ -1,5 +1,5 @@
 /**
- * Settings › Appearance: theme, note typeface, animations and tooltip delay take effect on
+ * Settings › Appearance: theme, look, note typeface, animations and tooltip delay take effect on
  * the live app and survive leaving Settings. Also the command
  * palette's "Toggle theme" entry.
  *
@@ -47,6 +47,20 @@ function typefaceCard(page: Page, name: string): Locator {
   return page
     .getByRole('radiogroup', { name: 'Note typeface' })
     .getByRole('radio', { name, exact: true })
+}
+
+function lookCard(page: Page, name: string): Locator {
+  return page.getByRole('radiogroup', { name: 'Look' }).getByRole('radio', { name, exact: true })
+}
+
+/** A colour's sRGB bytes: the bundler hands the browser `lab()` for a token written in `oklch()`. */
+function painted(page: Page, color: string): Promise<number[]> {
+  return page.evaluate((value) => {
+    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+    context.fillStyle = value
+    context.fillRect(0, 0, 1, 1)
+    return [...context.getImageData(0, 0, 1, 1).data]
+  }, color)
 }
 
 function accentChoice(page: Page, name: string): Locator {
@@ -213,6 +227,124 @@ test.describe('Settings › Appearance @settings @search', () => {
     await typefaceCard(page, 'Inter').click()
     await openPage(page, 'Projects')
     await expect.poll(() => style(note, 'fontFamily')).toMatch(/^"Inter Variable"/)
+  })
+
+  test('a look reaches the page and the notes, is kept, and steps aside for another theme', async ({
+    page,
+  }) => {
+    const note = page
+      .locator('[data-testid="sortable-block"]', { hasText: 'Fix login bug' })
+      .getByTestId('block-static')
+    const plain = await bodyBackground(page)
+    const star = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--star'))
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+    const darkStar = await star()
+    await page.emulateMedia({ colorScheme: 'light' })
+    const cream = await painted(page, 'oklch(0.972 0.014 88)')
+    const brown = await painted(page, 'oklch(0.205 0.012 60)')
+    const ground = async () => painted(page, await bodyBackground(page))
+    const ink = async () => painted(page, await note.evaluate((el) => getComputedStyle(el).color))
+    await openAppearance(page)
+    await lookCard(page, 'Spore print').click()
+    await expect.poll(ground).toEqual(cream)
+    await expect(typefaceCard(page, 'Literata')).toBeChecked()
+
+    await openPage(page, 'Projects')
+    await expect(note).toHaveCSS('font-family', /^"Literata Variable"/)
+    await expect.poll(ink).toEqual(await painted(page, 'oklch(0.25 0.024 50)'))
+    // The block being edited keeps its outline, though nothing at rest has a shadow.
+    await note.click()
+    await expect(page.locator('.block-editing')).toHaveCSS('box-shadow', /inset/)
+    await page.keyboard.press('Escape')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(ground).toEqual(brown)
+    await expect.poll(ink).toEqual(await painted(page, 'oklch(0.915 0.022 85)'))
+    // What the look leaves alone in dark is Dark's, not the look's light value.
+    expect(await star()).toBe(darkStar)
+    await page.emulateMedia({ colorScheme: 'light' })
+
+    // Its cards for Light and Dark are drawn in the look, whichever of them is on.
+    await openAppearance(page)
+    await expect(lookCard(page, 'Spore print')).toBeChecked()
+    const cardGround = async (name: string) =>
+      painted(
+        page,
+        await themeCard(page, name)
+          .locator('[data-slot="theme-preview"]')
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+      )
+    for (const name of ['Light', 'Dark']) {
+      await pickTheme(page, name)
+      await expect.poll(() => cardGround('Light'), name).toEqual(cream)
+      await expect.poll(() => cardGround('Dark'), name).toEqual(brown)
+    }
+
+    await pickTheme(page, 'Dracula')
+    await expect(lookCard(page, 'Spore print')).toBeDisabled()
+    await expect(lookCard(page, 'Plain')).toBeDisabled()
+    await expect(page.getByText('Looks work with Light, Dark and System.')).toBeVisible()
+    await openPage(page, 'Projects')
+    await expect(note).toHaveCSS('font-family', /^"Inter Variable"/)
+
+    await openAppearance(page)
+    await pickTheme(page, 'Light')
+    await typefaceCard(page, 'Inter').click()
+    await expect.poll(ground).toEqual(cream)
+    await openPage(page, 'Projects')
+    await expect(note).toHaveCSS('font-family', /^"Inter Variable"/)
+
+    await openAppearance(page)
+    await accentChoice(page, 'Rose').click()
+    await expect
+      .poll(() => tokenColor(page, '--primary'))
+      .toBe(await tokenColor(page, '--accent-ink'))
+    await accentChoice(page, 'Theme default').click()
+    await lookCard(page, 'Plain').click()
+    await expect.poll(() => bodyBackground(page)).toBe(plain)
+  })
+
+  test('the theme, look and typeface are on the page when its first content is drawn', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('theme-preference', 'dark')
+      localStorage.setItem('agaric:look', 'spore')
+      // The root's first child is React's first content.
+      new MutationObserver((_, observer) => {
+        const root = document.getElementById('root')
+        if (!root?.hasChildNodes()) return
+        observer.disconnect()
+        const style = getComputedStyle(document.documentElement)
+        Object.assign(window, {
+          __atFirstContent: {
+            background: getComputedStyle(document.body).backgroundColor,
+            loaded: document.fonts.check(`1rem ${style.getPropertyValue('--font-note')}`),
+          },
+        })
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
+    const first = await page.evaluate(
+      () =>
+        (window as unknown as { __atFirstContent: { background: string; loaded: boolean } })
+          .__atFirstContent,
+    )
+    expect(first.loaded).toBe(true)
+    expect(await painted(page, first.background)).toEqual(
+      await painted(page, 'oklch(0.205 0.012 60)'),
+    )
+  })
+
+  test('a look leaves the last letter of a day’s name whole', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('agaric:look', 'spore'))
+    await page.reload()
+    const heading = page.getByRole('heading', { level: 1 })
+    await expect(heading).toHaveCSS('font-family', /^"Literata Variable"/)
+    // The title cuts off what does not fit, and every weekday ends in a "y".
+    expect(await heading.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
   })
 
   test('an accent colours links, buttons and rows, and is kept after leaving Settings', async ({

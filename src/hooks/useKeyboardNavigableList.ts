@@ -8,6 +8,7 @@
 import { type Dispatch, type RefObject, type SetStateAction, useRef } from 'react'
 
 import {
+  useKeepListFocus,
   type UseListKeyboardNavigationOptions,
   useListKeyboardNavigation,
 } from '@/hooks/useListKeyboardNavigation'
@@ -50,6 +51,7 @@ export function useKeyboardNavigableList<T extends HTMLElement = HTMLElement>(
   const { homeEnd, pageUpDown, pageSize, wrap, horizontal, resetKey } = options ?? {}
 
   const listRef = useRef<T | null>(null)
+  useKeepListFocus(listRef)
 
   const navOptions: UseListKeyboardNavigationOptions = {
     itemCount,

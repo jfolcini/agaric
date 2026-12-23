@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type React from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import {
   QueryResultRowContent,
@@ -9,6 +11,7 @@ import {
 } from '@/components/query/QueryResultRowContent'
 import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
+import { setRowTaskState } from '@/hooks/block-value-write'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
@@ -117,6 +120,7 @@ export function QueryResultTable({
   // this table without the optional `resolveBlockTitle` prop still names the
   // cell after what the cell shows.
   const resolveRefTitle = useRefTitleResolver()
+  const tableId = useId()
   const rows = results.map((block) => ({
     block,
     ...resolveBlockDisplay(block, pageTitles, resolveBlockTitle, resolveRefTitle),
@@ -184,32 +188,45 @@ export function QueryResultTable({
                 {columns.map((col) => (
                   <td key={col.key} className={cellClass}>
                     {col.key === 'content' ? (
-                      <button
-                        type="button"
-                        className={cn(
-                          'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
-                          // A title asks for 300 px at most, and takes the whole
-                          // of its column: at layout the minimum wins.
-                          roomy && 'min-w-full',
+                      <div className="flex items-center gap-2">
+                        {block.todo_state && (
+                          <TaskMarkerButton
+                            blockId={block.id}
+                            textId={`${tableId}${block.id}`}
+                            todoState={block.todo_state}
+                            onSetTodo={(_, state) => setRowTaskState(block, state)}
+                          />
                         )}
-                        // See `resolveBlockDisplay` for why this string is
-                        // safe as a name.
-                        aria-label={title}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          if (onOpen) onOpen(block)
-                          else handleBlockNavigation(block, onNavigate)
-                        }}
-                      >
-                        {/* Inside, for a clipped button would clip its touch area too. */}
-                        <span className="block truncate">
-                          {displayMarkdown !== null ? (
-                            <QueryResultRowContent content={displayMarkdown} />
-                          ) : (
-                            title
-                          )}
-                        </span>
-                      </button>
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            id={`${tableId}${block.id}`}
+                            className={cn(
+                              'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
+                              // A title asks for 300 px at most, and takes the whole
+                              // of its column: at layout the minimum wins.
+                              roomy && 'min-w-full',
+                            )}
+                            // See `resolveBlockDisplay` for why this string is
+                            // safe as a name.
+                            aria-label={title}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (onOpen) onOpen(block)
+                              else handleBlockNavigation(block, onNavigate)
+                            }}
+                          >
+                            {/* Inside, for a clipped button would clip its touch area too. */}
+                            <span className="block truncate">
+                              {displayMarkdown !== null ? (
+                                <QueryResultRowContent content={displayMarkdown} />
+                              ) : (
+                                title
+                              )}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
                     ) : (
                       <ValueCell
                         block={block}

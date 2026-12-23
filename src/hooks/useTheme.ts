@@ -16,11 +16,14 @@
  *   - dracula              → `.dark .theme-dracula`
  *   - one-dark-pro         → `.dark .theme-one-dark-pro`
  *
+ * Light and Dark come in a look (`useLook`), set as `data-look`; every other theme
+ * is `plain`.
+ *
  * Adding `.dark` in addition to the theme class ensures any dark-mode-specific
  * styles (e.g. `hljs` syntax highlighting overrides) still apply to the new
  * dark variants without duplication.
  *
- * Returns `{ theme, isDark, setTheme }`; `setTheme(value)` sets a specific
+ * Returns `{ theme, isDark, look, setTheme }`; `setTheme(value)` sets a specific
  * theme directly (used by the Settings cards, one per option).
  * `cycleThemePreference` (the palette's `toggle-theme` command) cycles
  * through `auto → dark → light` with smart skip (avoids visual no-ops).
@@ -40,14 +43,16 @@
  * strip), so it falls back to native unless told otherwise. The class-apply
  * effect below also pushes the newly-resolved theme's background colour to
  * native via `pushThemeBackgroundToNative` (see
- * `src/lib/platform/android-theme-bridge.ts`), on every resolved-theme
- * change — including a live OS switch while the preference is `'auto'` — not
+ * `src/lib/platform/android-theme-bridge.ts`), on every change of resolved
+ * theme or look — including a live OS switch while the preference is `'auto'` — not
  * only once at activity creation. A no-op off Android.
  */
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
+import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
+import type { Look } from '@/lib/preferences'
 
 export type ThemePreference =
   | 'light'
@@ -167,10 +172,21 @@ function isResolvedDark(resolved: ResolvedTheme): boolean {
   return THEME_CLASSES[resolved].includes('dark')
 }
 
-function applyThemeClasses(resolved: ResolvedTheme) {
+function shownLook(resolved: ResolvedTheme, look: Look): Look {
+  return resolved === 'light' || resolved === 'dark' ? look : 'plain'
+}
+
+function applyTheme(resolved: ResolvedTheme, look: Look) {
   const root = document.documentElement
   root.classList.remove(...Object.values(THEME_CLASSES).flat())
   root.classList.add(...THEME_CLASSES[resolved])
+  root.setAttribute('data-look', look)
+}
+
+/** Put the stored theme and look on `<html>`, before the first render (`main.tsx`). */
+export function applyStoredTheme(): void {
+  const resolved = resolveTheme(getPreferenceSnapshot(), getSystemDark())
+  applyTheme(resolved, shownLook(resolved, readLook()))
 }
 
 /**
@@ -208,6 +224,8 @@ export function cycleThemePreference(): void {
 export interface UseThemeReturn {
   theme: ThemePreference
   isDark: boolean
+  /** The look on screen. */
+  look: Look
   setTheme: (theme: ThemePreference) => void
 }
 
@@ -225,31 +243,31 @@ export function useTheme(): UseThemeReturn {
 
   const resolved = useMemo(() => resolveTheme(theme, systemDark), [theme, systemDark])
   const isDark = useMemo(() => isResolvedDark(resolved), [resolved])
+  const look = shownLook(resolved, useLook().look)
 
-  // Apply theme classes on documentElement whenever resolved theme changes
   useEffect(() => {
-    applyThemeClasses(resolved)
-    // Re-painted on every resolved-theme change, not only once at
+    applyTheme(resolved, look)
+    // Re-painted on every change of theme or look, not only once at
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
-    // Paper is white: print on the light palette. `beforeprint` runs
-    // before the browser lays the page out for printing.
-    const printLight = () => applyThemeClasses('light')
-    const restore = () => applyThemeClasses(resolved)
+    // Paper is white: print Light, in Plain. `beforeprint` runs before the
+    // browser lays the page out for printing.
+    const printLight = () => applyTheme('light', 'plain')
+    const restore = () => applyTheme(resolved, look)
     window.addEventListener('beforeprint', printLight)
     window.addEventListener('afterprint', restore)
     return () => {
       window.removeEventListener('beforeprint', printLight)
       window.removeEventListener('afterprint', restore)
     }
-  }, [resolved])
+  }, [resolved, look])
 
   const setTheme = useCallback((next: ThemePreference) => {
     setPreference(next)
   }, [])
 
-  return { theme, isDark, setTheme }
+  return { theme, isDark, look, setTheme }
 }
 
 /**

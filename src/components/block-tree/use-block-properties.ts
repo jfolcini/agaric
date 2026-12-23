@@ -46,28 +46,6 @@ export interface UseBlockPropertiesReturn {
 }
 
 /**
- * Warn when completing a task that has unresolved `blocked_by`
- * dependencies. Mirrors the slash-command path in `useBlockSlashCommands.ts`
- * so the gutter-cycle path stays in sync. Failures are logged, not surfaced —
- * the dependency check is advisory.
- */
-function warnIfBlocked(blockId: string): void {
-  // Single-key PK lookup; the hook only needs the
-  // `blocked_by` row, not the full vocabulary.
-  commands
-    .getProperty(blockId, 'blocked_by')
-    .then(unwrap)
-    .then((row) => {
-      const hasBlockedBy = row != null && row.value_ref != null
-      if (hasBlockedBy)
-        notify.warning(i18n.t('dependency.dependencyWarning'), { id: 'dependency-warning' })
-    })
-    .catch((err) => {
-      logger.warn('useBlockProperties', 'dependency check failed', undefined, err)
-    })
-}
-
-/**
  * Set block `blockId`'s priority to `level`, as the priority keys
  * (Ctrl+Shift+1/2/3) do in block mode and page mode.
  */
@@ -193,9 +171,6 @@ export function useBlockProperties(
                 : stateRefs
             const { rootParentId } = pageStore.getState()
             if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
-
-            // Warn when completing a task that has unresolved dependencies
-            if (nextState === 'DONE') warnIfBlocked(blockId)
 
             announce(
               i18n.t('announce.taskState', {

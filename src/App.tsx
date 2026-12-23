@@ -31,7 +31,7 @@ import {
   ViewHeaderOutletProvider,
   ViewHeaderOutletSlot,
 } from '@/components/layout/ViewHeaderOutlet'
-import { QuickCaptureFab } from '@/components/mobile/QuickCaptureFab'
+import { PhoneNavBar } from '@/components/mobile/PhoneNavBar'
 import { SearchSheetTrigger } from '@/components/mobile/SearchSheetTrigger'
 import { BootGate } from '@/components/pages/BootGate'
 import { useHeaderLabel, ViewDispatcher } from '@/components/pages/ViewDispatcher'
@@ -42,6 +42,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/com
 import { Toaster } from '@/components/ui/sonner'
 import { useAccent } from '@/hooks/useAccent'
 import { useAndroidBackButton } from '@/hooks/useAndroidBackButton'
+import { useAndroidReminders } from '@/hooks/useAndroidReminders'
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
 import { useAppDialogs } from '@/hooks/useAppDialogs'
@@ -84,7 +85,7 @@ import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
-import { useNavigationStore, type View } from '@/stores/navigation'
+import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
@@ -167,16 +168,13 @@ function preloadTypedOverlays(): void {
 
 /**
  * A phone shows toasts at the bottom, in thumb reach and clear of the header
- * and the search field under it, on the floating capture button's
- * line and ending 0.5rem left of it (1rem from the edge, 3.5rem wide), so a
- * toast costs width instead of height; with the button off screen it takes the
- * full width (`index.css`). With the formatting toolbar pinned on
- * the soft keyboard the button hides and a toast sits 1rem above the toolbar
- * instead: the screen's foot is then the keyboard's top.
+ * and the search field under it: 0.5rem above the bottom bar, or 1rem above
+ * the formatting toolbar while that is pinned on the soft keyboard (the
+ * screen's foot is then the keyboard's top).
  *
  * While a bottom sheet is open the toasts move to the top, over the header the
- * sheet's scrim already covers, full width: at the bottom they would lie on the
- * sheet's own buttons, where a retry is tapped.
+ * sheet's scrim already covers: at the bottom they would lie on the sheet's own
+ * buttons, where a retry is tapped.
  */
 function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
   const phoneLayout = usePhoneLayout()
@@ -186,9 +184,9 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
   const mobile = toTop
     ? { top: 'calc(0.5rem + var(--safe-area-top))', left: '1rem', right: '1rem' }
     : {
-        bottom: `calc(${toolbarPinned ? '5rem' : '1rem'} + var(--safe-area-bottom))`,
+        bottom: `calc(max(${toolbarPinned ? '5rem' : '1rem'}, var(--phone-nav-h) + 0.5rem) + var(--safe-area-bottom))`,
         left: '1rem',
-        right: '5rem',
+        right: '1rem',
       }
   return (
     <Toaster
@@ -408,15 +406,6 @@ function headerContentClass(isJournalView: boolean): string {
   )
 }
 
-/**
- * Whether the scroll keeps room at its foot for `QuickCaptureFab`. Settings has
- * no button, and Graph's canvas fills the viewport and runs under it, its zoom
- * controls on the far side. Module-level for `App`'s complexity budget.
- */
-function keepsCaptureRoom(view: View): boolean {
-  return view !== 'graph' && view !== 'settings'
-}
-
 function App() {
   const { t } = useTranslation()
   // (design-system perf review tier-3 #19) — App subscribes
@@ -459,6 +448,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // While the app is not on screen, Android announces the due tasks.
+  useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
   useTray()
   const { syncing, syncAll } = useSyncTrigger()
@@ -765,6 +756,7 @@ function App() {
           syncing={syncing}
           isOnline={isOnline}
           onNewPage={openNewPageDialog}
+          setQuickCaptureOpen={setQuickCaptureOpen}
           onSyncClick={handleSyncClick}
         />
         <NoPeersPairing open={showNoPeersDialog} onOpenChange={setShowNoPeersDialog} />
@@ -820,9 +812,9 @@ function App() {
                     <GlobalDateControls />
                   </>
                 )}
-                {/* One search trigger per chrome. Mobile chrome — touch phone OR
-                    (touch tablet AND no hardware keyboard), per
-                    `useShouldShowMobileChrome()` — gets the sheet trigger;
+                {/* One search trigger per chrome. A touch tablet without a
+                    hardware keyboard gets the sheet trigger (a touch phone has
+                    Search in its bottom bar, and the trigger renders nothing);
                     every other session gets the button that opens the same
                     Ctrl+K palette the shortcut does. */}
                 {shouldShowMobileChrome ? <SearchSheetTrigger /> : <HeaderSearchButton />}
@@ -871,14 +863,8 @@ function App() {
               // under the iPhone home indicator / Android gesture bar.
               // `scroll-pb-[env(…)]` extends the scroll end so keyboard
               // scroll-into-view stops short of the inset as well.
-              // Where `QuickCaptureFab` shows, `--fab-clearance` keeps the last
-              // control clear of it, except where `keepsCaptureRoom` says not.
-              viewportClassName={cn(
-                'p-(--pane-gutter) focus-ring-visible pb-[calc(var(--pane-gutter)+var(--safe-area-bottom))] scroll-pb-[var(--safe-area-bottom)]',
-                shouldShowMobileChrome &&
-                  keepsCaptureRoom(currentView) &&
-                  'pb-[calc(var(--fab-clearance)+var(--safe-area-bottom))]',
-              )}
+              // `--phone-nav-h` keeps both clear of the phone's bottom bar.
+              viewportClassName="p-(--pane-gutter) focus-ring-visible pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
               data-slot="main-content"
             >
               {/* The negative margins cancel the viewport's padding so the
@@ -980,23 +966,16 @@ function App() {
           </Suspense>
         </FeatureErrorBoundary>
       )}
-      {/* #920: mobile/touch entry point for quick-capture. The OS chord
-          (`useQuickCaptureShortcut`) is a no-op on phones, so this FAB is
-          the only reachable way to open the dialog there. Reuses the same
-          `setQuickCaptureOpen` setter; self-gates on
-          `useShouldShowMobileChrome()` and renders nothing on desktop. */}
-      <FeatureErrorBoundary
-        name="Quick capture button"
-        nameKey="errorBoundary.section.quickCaptureButton"
-      >
+      <FeatureErrorBoundary name="Bottom bar" nameKey="errorBoundary.section.bottomBar">
         {/* Keyed by view: a new screen shows it again after a scroll down hid it. */}
-        <QuickCaptureFab key={viewKey} setQuickCaptureOpen={setQuickCaptureOpen} />
+        <PhoneNavBar key={viewKey} setQuickCaptureOpen={setQuickCaptureOpen} />
       </FeatureErrorBoundary>
       {/* Quick-capture dialog — driven by the global hotkey
-          registered in App's startup effect, the floating button, and
-          `agaric://capture` links (#6555). Lazy-loaded on its first open, so
-          the editor surface stays off the critical path until the chord
-          fires, and mounted from then on: it holds the unsaved text. */}
+          registered in App's startup effect, the phone's bottom bar, the
+          sidebar's row on a tablet, and `agaric://capture` links (#6555).
+          Lazy-loaded on its first open, so the editor surface stays off the
+          critical path until the chord fires, and mounted from then on: it
+          holds the unsaved text. */}
       {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <Suspense fallback={null}>

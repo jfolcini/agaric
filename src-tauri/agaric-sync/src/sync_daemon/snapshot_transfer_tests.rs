@@ -91,6 +91,36 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
 }
 
 // -----------------------------------------------------------------
+// Initiator side: a peer that goes silent → the receive gives up
+// -----------------------------------------------------------------
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_catchup_receive_gives_up_on_a_silent_peer() {
+    use std::time::Duration;
+
+    // The responder half stays open and sends nothing.
+    let mut pair = quic_pair().await;
+
+    let err = tokio::time::timeout(
+        Duration::from_secs(10),
+        next_catchup_message(
+            &mut pair.client.recv,
+            &NOT_CANCELLED,
+            Duration::from_millis(50),
+        ),
+    )
+    .await
+    .expect("the receive must give up on its own budget: QUIC gives it no clock")
+    .expect_err("a peer that sends nothing has not sent a message");
+
+    let text = err.to_string();
+    assert!(
+        text.contains("peer sent nothing for"),
+        "the failure must name the silence, got: {text}"
+    );
+}
+
+// -----------------------------------------------------------------
 // Initiator side: responder had nothing to offer → Ok, no error event
 // -----------------------------------------------------------------
 

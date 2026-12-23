@@ -14,8 +14,6 @@ import type { TFunction } from 'i18next'
 import { useCallback, useRef } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -61,23 +59,6 @@ export function useCheckboxSyntax({
           const cleared = priorTodoState === null ? await clearListStyles([focusedBlockId]) : []
           if (rootParentId) {
             useUndoStore.getState().onNewAction(rootParentId, [...set.op_refs, ...cleared])
-          }
-          // Warn when completing a task that has unresolved dependencies.
-          // Single-key PK lookup; the check only
-          // needs the `blocked_by` row, not the full vocabulary.
-          if (state === 'DONE') {
-            commands
-              .getProperty(focusedBlockId, 'blocked_by')
-              .then(unwrap)
-              .then((row) => {
-                const hasBlockedBy = row != null && row.value_ref != null
-                if (hasBlockedBy) {
-                  notify.warning(t('dependency.dependencyWarning'), { id: 'dependency-warning' })
-                }
-              })
-              .catch((err) => {
-                logger.warn('useCheckboxSyntax', 'checkbox dependency check failed', undefined, err)
-              })
           }
           void reloadIfRepeating(focusedBlockId, state, pageStore)
         })

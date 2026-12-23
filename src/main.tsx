@@ -17,8 +17,10 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { prefetchIntegrations } from '@/hooks/useIssueStatus'
+import { applyNoteFont } from '@/hooks/useNoteFont'
 import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
 import { SidePaneProvider } from '@/hooks/useSidePane'
+import { applyStoredTheme } from '@/hooks/useTheme'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
 import { resolveLocale } from '@/lib/i18n/locales'
 // i18next initialises as a side effect of importing this module. Import
@@ -101,6 +103,16 @@ window.addEventListener('dragover', (event) => {
   event.dataTransfer.dropEffect = 'none'
 })
 
+/** Have the note typeface at hand, or the first notes are set in another face and swap. */
+async function loadNoteFace(): Promise<void> {
+  const face = getComputedStyle(document.documentElement).getPropertyValue('--font-note')
+  try {
+    await document.fonts?.load(`1rem ${face}`)
+  } catch (err) {
+    logger.warn('main', 'the note typeface did not load', { face }, err)
+  }
+}
+
 async function main() {
   // Wire the IPC log call into the logger's backend-transport seam.
   // Explicit, and first: nothing but this call keeps frontend warn/error
@@ -110,6 +122,8 @@ async function main() {
   // Before the first paint, so the `coarse` CSS variant agrees with `useIsTouch`.
   syncTouchAttribute()
   syncPointerAttribute()
+  applyStoredTheme()
+  applyNoteFont(readPreference(PREFERENCES.noteFont))
 
   // When running in a regular browser (not Tauri webview), activate IPC mocks
   // so the UI renders for visual development/debugging.
@@ -169,7 +183,10 @@ async function main() {
   // is imported by almost everything, and an edge from it to
   // `@/lib/preferences` puts `useLocalStoragePreference` (and React) in
   // every consumer's graph, including the vitest setup's.
-  await setLocale(resolveLocale(readPreference(PREFERENCES.language)))
+  await Promise.all([
+    setLocale(resolveLocale(readPreference(PREFERENCES.language))),
+    loadNoteFace(),
+  ])
 
   // Free the quota a v1 `image_collapsed` could have exhausted, before the
   // first preference write of the session rather than whenever a page happens

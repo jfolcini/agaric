@@ -587,9 +587,13 @@ export const common: Record<string, string> = {
   'tabs.reorderInstructions':
     'To move a tab, press space to pick it up, use the left and right arrow keys to move it, and press space again to drop it. Press escape to cancel.',
 
-  // Translators: screen-reader label of the round floating pen button on phones that opens Quick
-  // capture (jot a note straight into the journal).
-  'quickCapture.fabLabel': 'Quick capture',
+  // Translators: the control that opens Quick capture (jot a note straight into the journal):
+  // screen-reader label of the round red pen button in a phone's bottom bar, visible label of the
+  // row under New page in a tablet's sidebar.
+  'quickCapture.openButton': 'Quick capture',
+
+  // Translators: screen-reader name of a phone's bottom bar: Journal, Agenda, Capture, Pages, Search.
+  'phoneNav.label': 'Main navigation',
 
   // Translators: Android: the entry that opens Quick capture in the list a long press on
   // Agaric's icon shows, above Today and Search. Keep it under about 20 characters.

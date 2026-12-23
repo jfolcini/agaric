@@ -97,7 +97,7 @@ async function openTag(page: Page, name: string): Promise<Locator> {
 }
 
 /** The titles in the table, top to bottom. */
-const titles = (table: Locator): Locator => table.locator('tbody td:first-child > button')
+const titles = (table: Locator): Locator => table.locator('tbody td:first-child button')
 
 const newField = (page: Page, name = 'book'): Locator =>
   page.getByRole('textbox', { name: `New page with #${name}` })
@@ -113,6 +113,26 @@ async function held(page: Page, blockId: string, key: string): Promise<Row | und
 
 const AUTHOR = { key: 'author', type: 'text' }
 const RATING = { key: 'rating', type: 'number' }
+
+test('a task in the table ticks there, and Undo takes it back @pages @editor', async ({ page }) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR])
+  const notes = await createPage(page, 'Reading notes')
+  const task = await createBlock(page, 'Return Dune', notes)
+  await tag(page, task, book)
+  await setProperty(page, task, 'author', { value_text: 'Herbert' })
+  await ipc(page, 'set_todo_state', { blockId: task, state: 'TODO' })
+  const stateOf = async () =>
+    (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId: task })).todo_state
+
+  const table = await openTag(page, 'book')
+  await table.getByTestId('task-marker').click()
+  await expect(table.getByTestId('task-checkbox-done')).toHaveCount(1)
+  expect(await stateOf()).toBe('DONE')
+  await undoToast(page, 'Done: “Return Dune”').click()
+  await expect(table.getByTestId('task-checkbox-todo')).toHaveCount(1)
+  expect(await stateOf()).toBe('TODO')
+})
 
 test('a value written or removed moves a block between the table and the list below it @pages @editor', async ({
   page,

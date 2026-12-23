@@ -46,6 +46,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 // Mock `@/lib/clipboard` directly (rather than relying on the
 // global `@tauri-apps/plugin-clipboard-manager` stub in test-setup.ts) so
@@ -103,6 +104,7 @@ vi.mock('lucide-react', async (importOriginal) => ({
   Copy: () => <svg data-testid="copy-icon" />,
   Download: () => <svg data-testid="download-icon" />,
   Printer: () => <svg data-testid="printer-icon" />,
+  Search: () => <svg data-testid="search-icon" />,
   ExternalLink: () => <svg data-testid="external-link-icon" />,
   FileCode: () => <svg data-testid="file-code-icon" />,
   FileOutput: () => <svg data-testid="file-output-icon" />,
@@ -1411,6 +1413,27 @@ describe('PageHeader editing mode on a phone (#5691)', () => {
     ).not.toBeInTheDocument()
     await user.click(within(inPage).getByRole('menuitem', { name: t('pageMode.editAsBlocks') }))
     expect(onEditModeChange.mock.calls).toEqual([['page'], ['blocks']])
+  })
+
+  it.each([
+    ['a touch phone', true, 390, 1],
+    ['a narrow mouse window', false, 390, 0],
+    ['a tablet', true, 900, 0],
+  ])('on %s Page actions has its Find in page row %#', async (_, touch, width, rows) => {
+    setDevice(touch, width)
+    useSearchSheetStore.setState({ open: false, mode: 'all-pages' })
+    const user = userEvent.setup()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    const menu = await openPageActions(user)
+    const find = within(menu).queryAllByRole('menuitem', { name: t('findInPage.toolbarLabel') })
+    expect(find).toHaveLength(rows)
+    if (find[0] === undefined) return
+
+    await user.click(find[0])
+    expect(useSearchSheetStore.getState()).toMatchObject({ open: true, mode: 'in-page' })
+    await waitFor(() => {
+      expect(screen.queryByRole('menu', { name: t('pageHeader.pageActions') })).toBeNull()
+    })
   })
 
   it('Ctrl+Shift+M and the palette’s command still switch the mode', () => {

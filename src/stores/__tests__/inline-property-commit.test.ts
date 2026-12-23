@@ -45,7 +45,12 @@ async function commit(content: string, pageStore?: ReturnType<typeof createPageB
 }
 
 /** Whether the commit asked if the task repeats, which only a page to reload needs. */
-const looksUpRepeat = () => vi.mocked(invoke).mock.calls.some(([cmd]) => cmd === 'get_property')
+const looksUpRepeat = () =>
+  vi
+    .mocked(invoke)
+    .mock.calls.some(
+      ([cmd, args]) => cmd === 'get_property' && (args as { key: string }).key === 'repeat',
+    )
 
 function stored(): { row: BlockRow; properties: PropertyRow[] } {
   return {

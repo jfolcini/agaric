@@ -39,7 +39,7 @@ describe('useNoteFont', () => {
   it('persists and applies a pick, and the default again', () => {
     const { result } = renderHook(() => useNoteFont())
 
-    for (const font of ['hyperlegible', 'system'] as const) {
+    for (const font of ['hyperlegible', 'inter', 'system'] as const) {
       act(() => result.current.setNoteFont(font))
       expect(localStorage.getItem(KEY)).toBe(font)
       expect(applied()).toBe(font)
