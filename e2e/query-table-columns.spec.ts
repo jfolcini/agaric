@@ -77,9 +77,7 @@ test('a column whose only value is removed stays until the page is opened again 
   await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
 
   await table.getByRole('button', { name: 'Edit Due date: 2099-01-15' }).click()
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.press('Delete')
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(table.getByRole('button', { name: 'Set Due date' })).toBeFocused()
   await expect(headers).toHaveText(['Content', 'Status', 'Due date', 'Lent By', 'Page'])
 

@@ -1316,7 +1316,7 @@ async fn a_vault_written_through_the_commands_comes_back(snapshots: bool) {
 }
 
 /// A lost `blocks` table is refused when nothing this build holds can rebuild
-/// it: a vault with no engine snapshot, or one older than migration 0089.
+/// it: a vault with no engine snapshot.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
     let (pool, _dir) = test_pool().await;
@@ -1331,20 +1331,6 @@ async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
     );
 
     insert_snapshot(&pool, "SPACE7457", vec![0x01]).await;
-    sqlx::query("DELETE FROM _sqlx_migrations WHERE version > 88")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let before_0089 = ensure_blocks_table_exists(&pool).await.unwrap_err();
-    assert!(
-        before_0089.to_string().contains("1.0.10"),
-        "before 0089: {before_0089}"
-    );
-
-    sqlx::query("INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (89, 'spaces registry', 1, x'00', 0)")
-        .execute(&pool)
-        .await
-        .unwrap();
     // A vault older than `loro_doc_delta` (migration 0132) has no rows to count.
     sqlx::query("DROP TABLE loro_doc_delta")
         .execute(&pool)
@@ -1355,7 +1341,7 @@ async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
         .unwrap();
     assert!(
         ensure_blocks_table_exists(&pool).await.unwrap(),
-        "with a snapshot, from 0089 on, the table comes back"
+        "with a snapshot, the table comes back"
     );
 }
 

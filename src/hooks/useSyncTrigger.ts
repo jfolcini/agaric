@@ -412,8 +412,7 @@ export function useSyncTrigger() {
   // cover this.
   //
   // - visible: invalidate any in-flight (suspended) run via the generation
-  //   bump so its late timeout is silent, re-arm the timer chain (clearing
-  //   the existing timer first so we never run two concurrent chains), and
+  //   bump so its late timeout is silent, re-arm the timer chain, and
   //   kick an immediate `syncAll()`. `syncAll`'s own `syncInProgressRef`
   //   guard prevents overlapping a run that's genuinely still active.
   // - hidden: nothing here. The focused block's draft row, written as the
@@ -429,9 +428,7 @@ export function useSyncTrigger() {
       // Invalidate any background-suspended run so its late timeout toast
       // is swallowed; the fresh run below supersedes it.
       syncGenerationRef.current++
-      // Re-arm cleanly: cancel the (possibly throttled) pending timer so
-      // we don't end up with two concurrent self-rescheduling chains.
-      if (timerRef.current) clearTimeout(timerRef.current)
+      // In place of the pending timer, which the background may have throttled.
       scheduleNext()
       // `syncAll` no-ops if one is already in flight (overlap guard).
       void syncAll()

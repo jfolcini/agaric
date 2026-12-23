@@ -14,7 +14,7 @@ import {
 /**
  * The date picker a due or scheduled chip opens shows the date it edits and
  * can clear it: the title names the date, the block's day is the
- * selected one in its own month (not today's), and "Clear date" removes the
+ * selected one in its own month (not today's), and "Clear" removes the
  * chip, which stays gone after leaving the page and coming back.
  *
  * The clock is pinned to March so a May date proves its month is the one in
@@ -58,7 +58,7 @@ for (const { kind, label, title } of [
       '2026-05-20',
     )
 
-    await picker.getByRole('button', { name: 'Clear date' }).click()
+    await picker.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(picker).toBeHidden()
     await expect(row(page, blockId).getByTestId('block-metadata-row')).toHaveCount(0)
 

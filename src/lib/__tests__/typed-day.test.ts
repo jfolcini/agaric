@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { parseDate } from '@/lib/parse-date'
-import { typedDay } from '@/lib/typed-day'
+import { readDateField, typedDay } from '@/lib/typed-day'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -36,3 +36,49 @@ it.each([
 it('leaves a bare weekday a word for parseDate, which queries ask', () => {
   expect(parseDate('friday')).toBeNull()
 })
+
+it.each([
+  ['fri', '2026-12-25'],
+  [' Tom ', '2026-12-24'],
+  ['3d', '2026-12-26'],
+  ['2W', '2027-01-06'],
+  ['1m', '2027-01-23'],
+  ['1y', '2027-12-23'],
+  ['3 days', '2026-12-26'],
+  ['1  week', '2026-12-30'],
+  ['eow', '2026-12-27'],
+  ['EOM', '2026-12-31'],
+  ['23rd', '2026-12-23'],
+  ['31st', '2026-12-31'],
+  ['15th', '2027-01-15'],
+  ['2nd', '2027-01-02'],
+  ['15 apr', '2027-04-15'],
+  ['+3d', '2026-12-26'],
+  ['2027-01-02', '2027-01-02'],
+  ['0th', null],
+  ['32nd', null],
+  ['4 115th', null],
+  ['15th x', null],
+  ['3 dogs', null],
+  ['3', null],
+  ['tomb', null],
+  ['constructor', null],
+  ['', null],
+])('a date field reads %j as %j', (text, day) => {
+  expect(readDateField(text)).toBe(day)
+})
+
+it('a day of the month skips the months that do not have it', () => {
+  // January 31, 2027: February has no 29th or 30th.
+  vi.setSystemTime(new Date(2027, 0, 31, 12))
+  expect(readDateField('30th')).toBe('2027-03-30')
+  expect(readDateField('28th')).toBe('2027-02-28')
+})
+
+it.each(['tom', 'eow', 'eom', '3d', '3 days', '15th'])(
+  'only a date field takes %j: the palette and the queries keep it a word',
+  (word) => {
+    expect(typedDay(word)).toBeNull()
+    expect(parseDate(word)).toBeNull()
+  },
+)

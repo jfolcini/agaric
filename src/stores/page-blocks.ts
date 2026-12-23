@@ -27,6 +27,7 @@ import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { buildFlatTree } from '@/lib/tree-utils'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { unsavedBlockIds, unsavedEdit } from '@/lib/unsaved-edits'
 import { useBlockStore } from '@/stores/blocks'
 import { buildBlocksById, reuseUnchangedBlocks } from '@/stores/page-blocks-map'
@@ -171,7 +172,7 @@ export function trackPageFlush(pageId: string, outcome: Promise<unknown>): void 
     pageFlushes.set(pageId, flushes)
   }
   const { pending } = flushes
-  pending.add(outcome)
+  pending.add(trackWrite(outcome))
   flushes.started++
   const settled = () => {
     pending.delete(outcome)

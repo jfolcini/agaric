@@ -66,6 +66,8 @@ describe('useLandOnSetting', () => {
 
     expect(scrolled.mock.calls).toEqual([[rowOf('Theme'), { block: 'center' }]])
     expect(rowOf('Theme')).toHaveFocus()
+    // Out of the Tab order.
+    expect(rowOf('Theme')).toHaveAttribute('tabindex', '-1')
     expect(rowOf('Theme')).toHaveAttribute('data-landed')
     expect(rowOf('Zoom')).not.toHaveAttribute('data-landed')
 
@@ -140,5 +142,17 @@ describe('useLandOnSetting', () => {
     rerender(<Section landing={{ tab: 'appearance', label: 'Zoom' }} rows={['Zoom', 'Theme']} />)
     expect(rowOf('Theme')).not.toHaveAttribute('data-landed')
     expect(rowOf('Zoom')).toHaveAttribute('data-landed')
+  })
+
+  it('tints a row landed on again for its whole time', () => {
+    const { rerender } = render(<Section landing={THEME} rows={['Theme']} />)
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    rerender(<Section landing={{ ...THEME }} rows={['Theme']} />)
+    act(() => {
+      vi.advanceTimersByTime(1999)
+    })
+    expect(rowOf('Theme')).toHaveAttribute('data-landed')
   })
 })

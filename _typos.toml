@@ -93,10 +93,8 @@ MISSNG = "MISSNG"
 # (e.g. `merge::tests::resolve_property_conflict_is_commutative`).
 ba = "ba"
 BA = "BA"
-# `tomor`, `hel` — deliberate partial-typing fixtures for debounce /
-# autocomplete tests (`useDateInput.test.ts`, `SearchPanel.test.tsx`)
-# that simulate mid-typing of "tomorrow" / "hello" character by char.
-tomor = "tomor"
+# `hel` — a deliberate partial-typing fixture for the debounce tests
+# (`SearchPanel.test.tsx`) that simulates mid-typing of "hello" char by char.
 hel = "hel"
 # `caf` — deliberate partial-typing fixture appearing in pending/
 # (alias-prefix matching example: `caf` → `café-notes`) and in editor

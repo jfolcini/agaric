@@ -220,7 +220,7 @@ describe('BlockBatchActionMenu', () => {
     expect(props.onBatchSetDate).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: t('blockContext.date') }))
-    await user.click(await screen.findByRole('button', { name: t('datePicker.clearDate') }))
+    await user.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
     expect(props.onBatchSetDate).toHaveBeenCalledExactlyOnceWith(null)
     expect(screen.queryByRole('grid')).not.toBeInTheDocument()
   })

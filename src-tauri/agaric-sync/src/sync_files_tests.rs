@@ -13,6 +13,73 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::TempDir;
 use tokio::io::AsyncWriteExt;
 
+// The three entry points as most tests here call them: against a peer with no
+// refused offer on record. The tests about refusals pass their own record to
+// `crate::sync_files::request_and_receive_files`.
+
+async fn request_and_receive_files(
+    send: &mut iroh::endpoint::SendStream,
+    recv: &mut iroh::endpoint::RecvStream,
+    pool: &SqlitePool,
+    app_data_dir: &std::path::Path,
+    cancel: &AtomicBool,
+    progress: Option<&FileTransferProgress<'_>>,
+) -> Result<FileTransferStats, AppError> {
+    let refused = RefusedOffers::default();
+    crate::sync_files::request_and_receive_files(
+        send,
+        recv,
+        pool,
+        app_data_dir,
+        &refused,
+        cancel,
+        progress,
+    )
+    .await
+}
+
+async fn run_file_transfer_initiator(
+    send: &mut iroh::endpoint::SendStream,
+    recv: &mut iroh::endpoint::RecvStream,
+    pool: &SqlitePool,
+    app_data_dir: &std::path::Path,
+    cancel: &AtomicBool,
+    progress: Option<&FileTransferProgress<'_>>,
+) -> Result<FileTransferStats, AppError> {
+    let refused = RefusedOffers::default();
+    crate::sync_files::run_file_transfer_initiator(
+        send,
+        recv,
+        pool,
+        app_data_dir,
+        &refused,
+        cancel,
+        progress,
+    )
+    .await
+}
+
+async fn run_file_transfer_responder(
+    send: &mut iroh::endpoint::SendStream,
+    recv: &mut iroh::endpoint::RecvStream,
+    pool: &SqlitePool,
+    app_data_dir: &std::path::Path,
+    cancel: &AtomicBool,
+    progress: Option<&FileTransferProgress<'_>>,
+) -> Result<FileTransferStats, AppError> {
+    let refused = RefusedOffers::default();
+    crate::sync_files::run_file_transfer_responder(
+        send,
+        recv,
+        pool,
+        app_data_dir,
+        &refused,
+        cancel,
+        progress,
+    )
+    .await
+}
+
 // ── find_missing_attachments ─────────────────────────────────────────
 
 #[tokio::test]
@@ -1397,6 +1464,207 @@ async fn bytes_that_fail_the_offered_hash_do_not_block_the_files_after_them() {
     .await;
 
     assert_refused_file_skipped_and_good_file_received(dir.path(), outcome, GOOD_BYTES);
+}
+
+// ── A refused offer is not asked of that peer again ──
+
+/// One file phase of this device under `refused`, against a peer that offers
+/// each of `offers` it is asked for: the hash it announces, then its bytes.
+/// Returns the ids this device asked for.
+async fn file_phase_with_a_peer_offering(
+    pool: &SqlitePool,
+    app_data_dir: &std::path::Path,
+    refused: &RefusedOffers,
+    offers: &[(&str, String, &[u8])],
+) -> Vec<String> {
+    let mut pair = quic_pair().await;
+    let (client, server) = (&mut pair.client, &mut pair.server);
+    let peer = async move {
+        let request = recv_sync_message(&mut server.recv).await.unwrap();
+        let SyncMessage::FileRequest { mut attachment_ids } = request else {
+            panic!("the receiver asks for its missing files first, got {request:?}");
+        };
+        attachment_ids.sort();
+        for (attachment_id, hash, payload) in offers {
+            if !attachment_ids.iter().any(|id| id == attachment_id) {
+                continue;
+            }
+            let size = u64::try_from(payload.len()).unwrap();
+            send_sync_message(
+                &mut server.send,
+                &SyncMessage::FileOffer {
+                    attachment_id: (*attachment_id).into(),
+                    size_bytes: size,
+                    blake3_hash: hash.clone(),
+                    content_hash: Some(hash.clone()),
+                },
+            )
+            .await
+            .unwrap();
+            send_bulk(
+                &mut server.send,
+                std::io::Cursor::new(payload.to_vec()),
+                size,
+                |_| {},
+            )
+            .await
+            .unwrap();
+            let reply = recv_sync_message(&mut server.recv).await.unwrap();
+            assert!(
+                matches!(&reply, SyncMessage::FileReceived { attachment_id: id } if id == attachment_id),
+                "every offer is ACKed, got {reply:?}"
+            );
+        }
+        send_sync_message(&mut server.send, &SyncMessage::FileTransferComplete)
+            .await
+            .unwrap();
+        attachment_ids
+    };
+    let cancel = AtomicBool::new(false);
+    let receiver = crate::sync_files::request_and_receive_files(
+        &mut client.send,
+        &mut client.recv,
+        pool,
+        app_data_dir,
+        refused,
+        &cancel,
+        None,
+    );
+    let (asked, result) = tokio::join!(peer, receiver);
+    result.expect("the file phase ends cleanly");
+    asked
+}
+
+const ADDED_BYTES: &[u8] = b"the bytes that were added!";
+const OTHER_BYTES: &[u8] = b"other bytes of that length";
+
+fn hash_of(bytes: &[u8]) -> String {
+    blake3::hash(bytes).to_hex().to_string()
+}
+
+/// A device whose `ATT_BAD` is missing, and the offer of it that a peer with a
+/// damaged copy makes, for each way an offer is refused.
+async fn device_and_refused_offer(case: &str) -> (TempDir, SqlitePool, (String, &'static [u8])) {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    let offer = match case {
+        "other bytes than the row's hash" => {
+            insert_attachment_added_with(&pool, "ATT_BAD", "attachments/bad.bin", ADDED_BYTES)
+                .await;
+            (hash_of(OTHER_BYTES), OTHER_BYTES)
+        }
+        "another size than the row's" => {
+            // Hashless, so the offer reaches the size check.
+            insert_test_attachment(&pool, "ATT_BAD", "attachments/bad.bin", 100).await;
+            (hash_of(OTHER_BYTES), OTHER_BYTES)
+        }
+        "bytes that fail the offered hash" => {
+            insert_attachment_added_with(&pool, "ATT_BAD", "attachments/bad.bin", ADDED_BYTES)
+                .await;
+            (hash_of(ADDED_BYTES), OTHER_BYTES)
+        }
+        other => panic!("no such refusal: {other}"),
+    };
+    (dir, pool, offer)
+}
+
+const REFUSALS: [&str; 3] = [
+    "other bytes than the row's hash",
+    "another size than the row's",
+    "bytes that fail the offered hash",
+];
+
+/// A file refused for its size or hash is left out of the next request to the
+/// peer that offered it. A peer with no refusal on record, which is every peer
+/// after a restart, is still asked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_file_is_not_asked_of_that_peer_again_and_is_asked_of_another() {
+    for case in REFUSALS {
+        let (dir, pool, (hash, bytes)) = device_and_refused_offer(case).await;
+        let that_peer = RefusedOffers::default();
+        let offers = [("ATT_BAD", hash, bytes)];
+
+        let mut asked = Vec::new();
+        for refused in [&that_peer, &that_peer, &RefusedOffers::default()] {
+            asked.push(file_phase_with_a_peer_offering(&pool, dir.path(), refused, &offers).await);
+        }
+
+        assert_eq!(
+            asked,
+            [vec!["ATT_BAD"], vec![], vec!["ATT_BAD"]],
+            "refused for {case}: asked once, not again of that peer, and of another"
+        );
+        assert!(
+            !dir.path().join("attachments/bad.bin").exists(),
+            "refused for {case}: nothing is stored"
+        );
+    }
+}
+
+/// A refusal holds against the row the offer was judged by. Once the row's
+/// hash or size is another, the same offer may be right, so it is asked for
+/// again, and here it is accepted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_file_is_asked_for_again_once_its_row_changes() {
+    for (case, change) in [
+        (
+            "other bytes than the row's hash",
+            format!(
+                "UPDATE attachments SET content_hash = '{}'",
+                hash_of(OTHER_BYTES)
+            ),
+        ),
+        (
+            "another size than the row's",
+            format!("UPDATE attachments SET size_bytes = {}", OTHER_BYTES.len()),
+        ),
+    ] {
+        let (dir, pool, (hash, bytes)) = device_and_refused_offer(case).await;
+        let refused = RefusedOffers::default();
+        let offers = [("ATT_BAD", hash, bytes)];
+        file_phase_with_a_peer_offering(&pool, dir.path(), &refused, &offers).await;
+
+        sqlx::query(sqlx::AssertSqlSafe(change))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let asked = file_phase_with_a_peer_offering(&pool, dir.path(), &refused, &offers).await;
+
+        assert_eq!(
+            asked,
+            ["ATT_BAD"],
+            "refused for {case}, then the row changed"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("attachments/bad.bin")).unwrap(),
+            bytes,
+            "refused for {case}: the offer fits the changed row and is stored"
+        );
+    }
+}
+
+/// A file this device could not store is no refusal of the peer's copy: the
+/// bytes passed their hash and the rename failed, so the next sync asks again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_this_device_failed_to_store_is_asked_for_again() {
+    let dir = TempDir::new().unwrap();
+    let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
+    insert_attachment_added_with(&pool, "ATT_BAD", "attachments/bad.bin", ADDED_BYTES).await;
+    // A directory where the file belongs: the commit's rename fails.
+    std::fs::create_dir_all(dir.path().join("attachments/bad.bin")).unwrap();
+    let refused = RefusedOffers::default();
+    let offers = [("ATT_BAD", hash_of(ADDED_BYTES), ADDED_BYTES)];
+
+    let mut asked = Vec::new();
+    for _ in 0..2 {
+        asked.push(file_phase_with_a_peer_offering(&pool, dir.path(), &refused, &offers).await);
+    }
+
+    assert_eq!(asked, [["ATT_BAD"], ["ATT_BAD"]]);
+    assert!(
+        dir.path().join("attachments/bad.bin").is_dir(),
+        "the rename failed, so the directory is still there"
+    );
 }
 
 /// An offer for an attachment with no local DB row must NOT stall

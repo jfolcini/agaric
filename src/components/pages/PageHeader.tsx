@@ -508,8 +508,16 @@ export function PageHeader({
     }
   }, [t])
 
-  // A page change or an unmount (Ctrl+Tab, a space switch, Back) blurs nothing.
-  useEffect(() => () => void saveTitle(), [pageId, saveTitle])
+  // A page change or an unmount (Ctrl+Tab, a space switch, Back) blurs nothing,
+  // and neither does the end of the app.
+  useEffect(() => {
+    const save = () => void saveTitle()
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [pageId, saveTitle])
 
   const handleTitleBlur = useCallback(() => {
     void saveTitle()

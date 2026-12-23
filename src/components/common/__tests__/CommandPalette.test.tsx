@@ -2523,6 +2523,25 @@ describe('CommandPalette —  regressions', () => {
     expect((await offered()).slice(2)).toEqual(['unbookmark-page'])
   })
 
+  it('bookmarks the page on screen, and takes its bookmark away, closing each time', async () => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_A', title: 'Alpha' }], label: 'Alpha' }],
+      activeTabIndex: 0,
+    })
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    render(<CommandPalette />)
+    const choose = async (id: string): Promise<void> => {
+      openPalette()
+      act(() => useCommandPaletteStore.getState().setMode('commands'))
+      fireEvent.click(await screen.findByTestId(`palette-cmd-${id}`))
+      expect(useCommandPaletteStore.getState().open).toBe(false)
+    }
+    await choose('bookmark-page')
+    await waitFor(() => expect([...held]).toEqual([['PAGE_A', 1]]))
+    await choose('unbookmark-page')
+    await waitFor(() => expect([...held]).toEqual([]))
+  })
+
   it('Backspace on empty input in commands mode returns to search mode', async () => {
     // (UX-should-3): VSCode's Cmd+P ↔ Cmd+Shift+P
     // parity. Empty input + Backspace in commands mode flips back

@@ -959,13 +959,16 @@ describe('PageSourceEditor draft', () => {
     expect(localStorage.getItem(draftKey())).toBeNull()
   })
 
-  // The edit and `unmount()` run in one task, so the 300 ms timer cannot fire between.
-  it('leaving before the debounce fires still stores the last keystrokes', async () => {
+  // The edit and what follows run in one task, so the 300 ms timer cannot fire between.
+  it.each([
+    ['leaving', (unmount: () => void) => unmount()],
+    ['the end of the app', () => window.dispatchEvent(new Event('pagehide'))],
+  ])('%s before the debounce fires still stores the last keystrokes', async (_how, end) => {
     const { unmount } = renderEditor()
     const box = await loadedEditor()
 
     edit(box, 'second', 'second x')
-    unmount()
+    end(unmount)
 
     expect(localStorage.getItem(draftKey())).toBe(
       JSON.stringify({

@@ -411,8 +411,8 @@ export function useBlockActionOrchestration({
       if (style === 'none') return
       try {
         await setListStyle(blockId, style)
-        shown(true)
       } catch (err) {
+        // `setListStyle` put back what was shown before it: the style shown on focus.
         shown(false)
         logger.error(
           'useBlockActionOrchestration',

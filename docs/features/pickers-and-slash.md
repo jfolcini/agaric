@@ -46,7 +46,7 @@ Closing the date or emoji picker puts the caret back where it was.
 | Category | Commands |
 | --- | --- |
 | **Tasks** | TODO, DOING, DONE, CANCELLED; PRIORITY 1 / 2 / 3 |
-| **Dates** | DATE inserts a link to a day's page; DUE and SCHEDULED set the block's due or scheduled date; each opens the date picker |
+| **Dates** | DATE inserts a link to a day's page; DUE and SCHEDULED set the block's due or scheduled date; each opens the [date editor](journal-and-agenda.md#inline-date-editing) |
 | **References** | LINK, TAG, BLOCK-REF insert a page link, tag or block reference through its picker; EMBED shows a block's or page's content inline, read-only until its header's *Edit this embed in place* toggle unlocks it ([tags-and-links.md](tags-and-links.md#embeds)); ATTACH a file; VOICE (where the device can record) records a voice note; MEETING adds a meeting page with its recording ([editor.md](editor.md#file-attachments)); EMOJI opens the emoji picker |
 | **Formatting** | BOLD, ITALIC, INLINE CODE, STRIKE, HIGHLIGHT |
 | **Structure** | Heading 1–6, QUOTE, CODE (block), CALLOUT (tip / note / info / warning / error), TABLE (a size grid at the caret), BULLET LIST, NUMBERED LIST, DIVIDER, TURN INTO, DUPLICATE, MOVE (to another page, [editor.md](editor.md#block-operations)). The heading, quote, code, callout and list commands change the block's type as *Turn into* does. |

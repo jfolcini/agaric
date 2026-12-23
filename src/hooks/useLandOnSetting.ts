@@ -19,9 +19,13 @@ const TINT_MS = 2000
 /** A row whose data never loads, or that this device does not have. */
 const GIVE_UP_MS = 5000
 
+export function settingRowLabel(row: Element): string | undefined {
+  return row.querySelector('label, p')?.textContent
+}
+
 function findRow(panel: HTMLElement, label: string): HTMLElement | undefined {
   return [...panel.querySelectorAll<HTMLElement>('[data-slot="setting-row"]')].find(
-    (row) => row.querySelector('label, p')?.textContent === label,
+    (row) => settingRowLabel(row) === label,
   )
 }
 

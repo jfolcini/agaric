@@ -5,6 +5,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { isPoolBusy, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { dropDraft, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
 
 /** Trailing debounce for the per-keystroke `saveDraft` cadence. */
@@ -129,7 +130,7 @@ export function useDraftAutosave(
   const draftRowIdsRef = useRef<Set<string>>(new Set())
   const saveDraftRow = (id: string, md: string, base: string | null) => {
     draftRowIdsRef.current.add(id)
-    return retryOnPoolBusy(() => commands.saveDraft(id, md, base).then(unwrap))
+    return trackWrite(retryOnPoolBusy(() => commands.saveDraft(id, md, base).then(unwrap)))
   }
   // Not the row of a block whose save failed (`dropDraft`), which logs its own failure.
   const deleteDraftRow = (id: string) => {
@@ -166,7 +167,7 @@ export function useDraftAutosave(
       return
     }
     const capturedVersion = versionRef.current
-    void saveOutcome
+    const discarded = saveOutcome
       .catch((err: unknown) => {
         // Store actions resolve false rather than reject; treat an escaped
         // rejection as a failed save (keep the row — the safe direction).
@@ -184,6 +185,7 @@ export function useDraftAutosave(
         if (versionRef.current !== capturedVersion) return
         if (ok !== false) deleteDraftRow(id)
       })
+    void trackWrite(discarded)
   }
   // Mirror `discardDraftFor` into a ref so the memoized `onContentChange` can
   // call the latest version without listing it as a dep (which would churn its
@@ -254,14 +256,16 @@ export function useDraftAutosave(
         discardedRef.current.delete(id)
         if (md === readBaseline() && !draftRowIdsRef.current.has(id)) return
         draftRowIdsRef.current.add(id)
-        retryOnPoolBusy(() => commands.saveDraft(id, md, baseOf(id)).then(unwrap), {
-          onRetry: (attempt) => {
-            logger.debug('useDraftAutosave', 'retrying saveDraft (pool_busy)', {
-              blockId: id,
-              attempt,
-            })
-          },
-        }).catch((err: unknown) => {
+        trackWrite(
+          retryOnPoolBusy(() => commands.saveDraft(id, md, baseOf(id)).then(unwrap), {
+            onRetry: (attempt) => {
+              logger.debug('useDraftAutosave', 'retrying saveDraft (pool_busy)', {
+                blockId: id,
+                attempt,
+              })
+            },
+          }),
+        ).catch((err: unknown) => {
           // After exhausting the pool_busy retries the helper bubbles the last
           // error untouched, so `database` / exhausted `pool_busy` both land
           // here. Log only: autosave is best-effort.

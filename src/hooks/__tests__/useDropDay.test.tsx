@@ -1,8 +1,9 @@
 /** Tests for useDropDay: which day a pointer is on, and what a task held on an element does. */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import { dropDayAt, useDropDay, useDropHold } from '@/hooks/useDropDay'
 
@@ -46,6 +47,49 @@ describe('dropDayAt', () => {
   })
 })
 
+describe('the day under a lifted task', () => {
+  it('is outlined as the page scrolls it under a still pointer, and none once let go', () => {
+    const { rerender } = render(<Days lifted />)
+    putUnderPointer(screen.getByText('Friday'))
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 1, clientY: 1 })
+    expect(outlined()).toEqual(['Friday'])
+
+    putUnderPointer(screen.getByText('Saturday'))
+    // A scroll does not bubble.
+    fireEvent.scroll(screen.getByRole('list'))
+    expect(outlined()).toEqual(['Saturday'])
+
+    rerender(<Days lifted={false} />)
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 1, clientY: 1 })
+    fireEvent.scroll(screen.getByRole('list'))
+    expect(outlined()).toEqual([])
+  })
+
+  it('is no longer looked for once the drag is over', () => {
+    const left = listenersLeftBy(document, () => {
+      const { result, unmount } = renderHook(() => useDropDay(true, null))
+      expect(result.current()).toBeNull()
+      unmount()
+    })
+    expect(left).toEqual([])
+  })
+
+  function Days({ lifted }: { lifted: boolean }) {
+    useDropDay(lifted, null)
+    return (
+      <ul>
+        <li data-drop-date="2099-01-02">Friday</li>
+        <li data-drop-date="2099-01-03">Saturday</li>
+      </ul>
+    )
+  }
+  const outlined = () =>
+    screen
+      .getAllByRole('listitem')
+      .flatMap((day) => (day.hasAttribute('data-drop-over') ? day.textContent : []))
+  afterEach(() => putUnderPointer(null))
+})
+
 describe('a task held on what useDropHold marks', () => {
   const onHold = vi.fn()
   function Held({ lifted, does = onHold }: { lifted: boolean; does?: () => void }) {
@@ -62,8 +106,8 @@ describe('a task held on what useDropHold marks', () => {
       vi.advanceTimersByTime(ms)
     })
   const moveOn = (el: Element | null) => {
-    putUnderPointer(el)
-    fireEvent.pointerMove(document, { isPrimary: true, clientX: 1, clientY: 1 })
+    document.elementFromPoint = (x, y) => (x === 3 && y === 7 ? el : null)
+    fireEvent.pointerMove(document, { isPrimary: true, clientX: 3, clientY: 7 })
   }
   beforeEach(() => {
     vi.useFakeTimers()

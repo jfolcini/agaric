@@ -125,7 +125,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No status*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear date* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
+| Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No status*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
@@ -310,6 +310,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
+Closing the window, *Quit* in the tray and a restart from inside Agaric wait for the saves on their way, at most ten seconds for the first two.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
 
 ### Text that could not be saved

@@ -23,6 +23,7 @@ import {
   createElement,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -144,17 +145,14 @@ export function useCardEditor(
   // A view change taken while a card is edited unmounts the canvas with no blur: the card is left
   // here, as `BlockTree` leaves its row, while the editor is alive. A card is one block, so the
   // split is an edit, as in its `EditableBlock`.
-  const leaveOnUnmount = useRef(() => {})
-  useLayoutEffect(() => {
-    leaveOnUnmount.current = () => {
-      const id = handle.current.activeBlockId
-      const { edit, rootParentId } = pageStore.getState()
-      if (id !== null) persistUnmount(handle.current, id, edit, edit, rootParentId, pageStore)
-      // After the leave: the card it saves is not sent a second time.
-      if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
-    }
+  const leaveOnUnmount = useEffectEvent(() => {
+    const id = rovingEditor.activeBlockId
+    const { edit, rootParentId } = pageStore.getState()
+    if (id !== null) persistUnmount(rovingEditor, id, edit, edit, rootParentId, pageStore)
+    // After the leave: the card it saves is not sent a second time.
+    if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
   })
-  useLayoutEffect(() => () => leaveOnUnmount.current(), [])
+  useLayoutEffect(() => () => leaveOnUnmount(), [])
 
   // Published on focus, as `BlockTree` publishes its own: app-level editor access finds the
   // editor the user is in.

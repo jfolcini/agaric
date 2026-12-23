@@ -5,15 +5,23 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
+import { render } from '@testing-library/react'
+import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { answerInvokeFromMock, holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
+import {
+  answerInvokeFromMock,
+  holdInvoke,
+  mockInvokeCommands,
+  refuseInvoke,
+} from '@/__tests__/helpers/invoke'
 import { answerRepeatCancel } from '@/__tests__/helpers/repeat-cancel'
 import { toast } from '@/__tests__/mocks/sonner'
 import {
   cycleRowTaskPriority,
   moveTasks,
   moveToToday,
+  recordBlockWrite,
   setRowTaskDates,
   setRowTaskState,
   tagBlocks,
@@ -28,7 +36,14 @@ import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
+
+// PageBlockStoreProvider declares `children` as required; there are none to give.
+const Provider = PageBlockStoreProvider as unknown as (props: {
+  pageId: string
+}) => React.ReactElement
 
 const PAGE = SEED_IDS.PAGE_GETTING_STARTED
 const BLOCK = SEED_IDS.BLOCK_GS_1
@@ -99,8 +114,21 @@ describe('setRowTaskState', () => {
     expect(shown().message).toBe('Done: “Send the invoice the invoice the invoic…”')
 
     vi.mocked(toast).mockClear()
-    await setRowTaskState(task('TODO', ''), 'DONE')
+    await setRowTaskState({ ...task('TODO', ''), content: null }, 'DONE')
     expect(shown().message).toBe(t('taskRow.done', { text: t('common.empty') }))
+  })
+
+  it('writes the state although the block could not be read first', async () => {
+    const before = task('TODO')
+    // As the backend refuses: the bindings hand on an `Error` as a throw.
+    vi.mocked(invoke).mockImplementationOnce(
+      mockInvokeCommands({
+        get_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }),
+      }),
+    )
+    await setRowTaskState(before, 'DONE')
+    expect(invoke).toHaveBeenNthCalledWith(1, 'get_block', { blockId: BLOCK })
+    expect(read().todo_state).toBe('DONE')
   })
 
   it('Undo of a completed repeat also takes away its next occurrence', async () => {
@@ -212,6 +240,32 @@ describe('setRowTaskDates', () => {
     expect(message).toBe('“Submit report” is due today')
     undo()
     await vi.waitFor(() => expect(read().due_date).toBeNull())
+  })
+
+  it('Undo takes back the last write alone, and the page keeps the one before it', async () => {
+    await setRowTaskDates(task('TODO'), { due_date: TODAY })
+    const first = latestUndoEntry(PAGE)
+    vi.mocked(toast).mockClear()
+    await setRowTaskDates(read(), { due_date: LATER })
+
+    shown().undo()
+    await vi.waitFor(() => expect(read().due_date).toBe(TODAY))
+    expect(first).toBeDefined()
+    expect(latestUndoEntry(PAGE)).toBe(first)
+  })
+
+  it('Undo takes back its own write once the page has lost its history', async () => {
+    // The page is saving a text of its own, whose step is to go above this one's.
+    const saved = holdUndo(PAGE)
+    await setRowTaskDates(task('TODO'), { due_date: LATER })
+    saved()
+    await cycleRowTaskPriority(read())
+    useUndoStore.getState().reanchorAfterRemoteOps(PAGE)
+
+    const undo = vi.mocked(toast).mock.calls[0]?.[1]?.action as { onClick: () => void }
+    undo.onClick()
+    await vi.waitFor(() => expect(read().due_date).toBeNull())
+    expect(read().priority).toBe('1')
   })
 
   it('Undo after a later change takes back its own write alone', async () => {
@@ -441,6 +495,17 @@ describe('moveToToday', () => {
     expect(reread).toHaveBeenCalledWith({ queryKey: ['advancedQuery'] })
   })
 
+  it('leaves a date of today as it is', async () => {
+    await setRowTaskDates(late(BLOCK, PAST, null), { due_date: TODAY })
+    const step = latestUndoEntry(PAGE)
+    vi.mocked(invoke).mockClear()
+    expect(await moveToToday([read()])).toBe(false)
+    expect(invoke).not.toHaveBeenCalledWith('set_property_batch', expect.anything())
+    // Nothing was written, so the page's undo goes on.
+    expect(step).toBeDefined()
+    expect(latestUndoEntry(PAGE)).toBe(step)
+  })
+
   it('takes more tasks than one batch may hold', async () => {
     const row = late(BLOCK, PAST, null)
     const missing = Array.from({ length: MAX_BATCH_BLOCK_IDS }, (_, i) => ({ ...row, id: `M${i}` }))
@@ -486,7 +551,7 @@ describe('moveToToday', () => {
     async (command) => {
       const row = late(BLOCK, PAST, null)
       refuseInvoke(vi.mocked(invoke), [command])
-      await moveToToday([row])
+      expect(await moveToToday([row])).toBe(false)
       expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(
         t('taskRow.moveToTodayFailed'),
         {},
@@ -527,4 +592,72 @@ describe('tagBlocks', () => {
     await tagBlocks([], WORK)
     expect(vi.mocked(invoke)).not.toHaveBeenCalled()
   })
+})
+
+/** The mounted pages of `pageIds`, as spies on what reads each again. */
+function openPages(pageIds: string[]) {
+  return pageIds.map((pageId) => {
+    render(createElement(Provider, { pageId }))
+    const state = getPageStore(pageId)?.getState()
+    if (state === undefined) throw new Error(`no store for ${pageId}`)
+    return vi.spyOn(state, 'load')
+  })
+}
+
+it.each<[string, boolean, (row: BlockRow) => Promise<boolean>]>([
+  ['a row', true, (row) => setRowTaskDates(row, { due_date: dayFromToday(0) })],
+  ['*Move to today*', false, (row) => moveToToday([row])],
+])(
+  'a date set from %s reads the task’s page again, and no other (a step of its undo: %s)',
+  async (_from, isStep, write) => {
+    const loads = openPages([PAGE, SEED_IDS.PAGE_QUICK_NOTES])
+    task('TODO')
+    dispatch('set_due_date', { blockId: BLOCK, date: dayFromToday(-3) })
+    expect(await write(read())).toBe(true)
+    expect(loads.map((load) => load.mock.calls.length)).toEqual([1, 0])
+    expect(latestUndoEntry(PAGE) !== undefined).toBe(isStep)
+  },
+)
+
+it('the Undo of a block on no page takes its write back and reads no page again', async () => {
+  const loads = openPages([PAGE])
+  await setRowTaskDates({ ...task('TODO'), page_id: null }, { due_date: dayFromToday(0) })
+  shown().undo()
+  await vi.waitFor(() => expect(read().due_date).toBeNull())
+  await vi.waitFor(() =>
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(t('undo.undoneMessage'), { duration: 1500 }),
+  )
+  expect(loads[0]).not.toHaveBeenCalled()
+})
+
+it('a write that appended nothing offers no Undo and leaves its page alone', () => {
+  const loads = openPages([PAGE])
+  recordBlockWrite({ page_id: PAGE }, [], 'No change')
+  expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('No change', {})
+  expect(latestUndoEntry(PAGE)).toBeUndefined()
+  expect(loads[0]).not.toHaveBeenCalled()
+})
+
+it('a write and each way to take it back read the boards and inline queries again', async () => {
+  const keys = [['advancedQuery', 'x'], ['queryExecution', 'x'], ['taggedItems']]
+  const rest = () => {
+    for (const key of keys) queryClient.setQueryData(key, [])
+  }
+  const reread = () => keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)
+  rest()
+  await setRowTaskDates(task('TODO'), { due_date: dayFromToday(0) })
+  expect(reread()).toEqual([true, true, false])
+
+  rest()
+  shown().undo()
+  await vi.waitFor(() => expect(reread()).toEqual([true, true, false]))
+  expect(read().due_date).toBeNull()
+
+  vi.mocked(toast).mockClear()
+  await setRowTaskDates(read(), { due_date: dayFromToday(0) })
+  const { undo } = shown()
+  await cycleRowTaskPriority(read())
+  rest()
+  undo()
+  await vi.waitFor(() => expect(reread()).toEqual([true, true, false]))
 })

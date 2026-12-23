@@ -56,12 +56,12 @@ test.describe('Block side sheets @editor', () => {
     await expect(row.locator('[contenteditable="true"]')).toBeFocused()
     await chord(page, 'P')
     const sheet = page.getByRole('dialog', { name: 'Block properties' })
-    const due = sheet.getByRole('textbox', { name: 'Due value' })
+    const due = sheet.getByRole('button', { name: 'Due value' })
     await expect(due).toBeVisible()
 
     expect(await bordered(sheet.getByText('Due', { exact: true }))).toBe(false)
     // The seed's task is due today, which its chip says in a word.
-    await expect(due).toHaveValue(
+    await expect(due).toHaveText(
       new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     )
   })

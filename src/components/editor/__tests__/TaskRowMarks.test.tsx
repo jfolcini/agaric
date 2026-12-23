@@ -9,6 +9,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
+import { t } from '@/lib/i18n'
 
 const DUE = '2099-08-09'
 const SCHEDULED = '2099-08-01'
@@ -125,7 +126,7 @@ describe('TaskRowMarks', () => {
     it('gives the focus of its editor to the row', async () => {
       const { rerender } = render(row(DUE))
       fireEvent.click(screen.getByRole('button'))
-      const clear = await screen.findByTestId('quick-clear')
+      const clear = await screen.findByRole('button', { name: t('dateChip.clear') })
       clear.focus()
       rerender(row(null))
       expect(screen.getByRole('listitem', { hidden: true })).toHaveFocus()

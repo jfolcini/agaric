@@ -327,7 +327,7 @@ describe('toolbar actions at the cursor', () => {
 
     await user.click(button(t('toolbar.date')))
     await user.click(await screen.findByRole('button', { name: t('toolbar.setDueDate') }))
-    await user.type(await screen.findByLabelText(t('journal.typeDateLabel')), '2026-10-15{Enter}')
+    await user.type(await screen.findByLabelText(t('dateChip.inputLabel')), '2026-10-15{Enter}')
 
     const at = lines(ed).findIndex(([, id]) => id === GS3)
     expect(lines(ed).slice(at, at + 2)).toEqual([
@@ -344,7 +344,7 @@ describe('toolbar actions at the cursor', () => {
 
     await user.click(button(t('toolbar.date')))
     await user.click(await screen.findByRole('button', { name: t('toolbar.insertDate') }))
-    await user.type(await screen.findByLabelText(t('journal.typeDateLabel')), '2026-10-15{Enter}')
+    await user.type(await screen.findByLabelText(t('dateChip.inputLabel')), '2026-10-15{Enter}')
 
     expect(lineOf(ed, 'Welcome')).toEqual([`${WELCOME}[[2026-10-15]]`, GS1])
   })

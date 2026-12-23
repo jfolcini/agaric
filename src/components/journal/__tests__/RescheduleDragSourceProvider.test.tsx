@@ -1,6 +1,7 @@
 /** Tests for RescheduleDragSourceProvider: a list row dragged over days, here a week's task lists. */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { DndContext } from '@dnd-kit/core'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -19,6 +20,7 @@ import { moveTasks } from '@/hooks/block-value-write'
 import type { PlacedTask } from '@/hooks/useBlockReschedule'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 
 vi.mock('@/hooks/block-value-write', () => ({ moveTasks: vi.fn(async () => undefined) }))
@@ -212,6 +214,11 @@ describe('a task dragged to a day', () => {
     await carry(screen.getByText('Saturday'))
     expect(screen.queryByTestId('task-drag-card')).not.toBeInTheDocument()
     await letGo()
+  })
+
+  it('is not lifted by another drag’s view, as a page’s outline around an inline query', () => {
+    const { result } = renderHook(() => useTaskDragSource(TASK), { wrapper: DndContext })
+    expect(result.current.pickUp).toEqual({})
   })
 
   it('is lifted by its checkbox too, with a mouse', async () => {

@@ -56,7 +56,7 @@ export const agenda: Record<string, string> = {
   'dependency.blockedByUnresolved': 'Bloqueada por outra tarefa',
   'dependency.dependencyWarning': 'Esta tarefa tem dependências que podem não estar concluídas',
   'dateChip.editDate': 'Editar data',
-  'dateChip.placeholder': 'today, +3d, Apr 15',
+  'dateChip.placeholder': 'today, fri, 3d, Apr 15',
   'dateChip.inputLabel': 'Digite uma data',
   'dateChip.today': 'Hoje',
   'dateChip.tomorrow': 'Amanhã',
@@ -110,7 +110,6 @@ export const agenda: Record<string, string> = {
   'datePicker.pressEnter': 'pressione Enter para aplicar',
   'datePicker.dueTitle': 'Data de vencimento',
   'datePicker.scheduledTitle': 'Data agendada',
-  'datePicker.clearDate': 'Limpar data',
   'agenda.day.empty': 'Nada escrito em {{date}}.',
   'agenda.day.addBlock': 'Adicionar bloco',
 }

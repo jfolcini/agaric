@@ -110,21 +110,19 @@ pub struct ReplayReport {
 /// device's op_log to zero surviving rows, `max_seq` is 0, so the clamp lands
 /// the cursor at 0; a row is stamped with the op-log head, so any
 /// `save_all_engines` pass firing in that window writes
-/// `applied_through_seq = 0` over a
-/// previously-high watermark for every DIRTY space (the `INSERT OR REPLACE`
-/// in that pass is unconditional — unlike the stamps of the rows it does not
-/// write, which `snapshot::write_pass` moves only upward). A
-/// later boot whose cursor has advanced again then rewinds to 0 and re-fires
-/// the under-rebuild `error!`.
+/// `applied_through_seq = 0` over a previously-high watermark for every DIRTY
+/// space (the `INSERT OR REPLACE` in that pass is unconditional — unlike the
+/// stamps of the rows it does not write, which `snapshot::write_pass` moves
+/// only upward). A later boot whose cursor has advanced again then rewinds to 0
+/// and re-fires the under-rebuild `error!`.
 ///
 /// This is deliberately left as-is rather than clamped-with-a-floor, on two
 /// grounds. An unclamped cursor on that same vault is above `MAX(seq)` and
 /// drives the heal into the same rewind, and the walked-back watermark is an
 /// UNDER-claim, never a false one: `applied_through_seq` asserts only "this blob
-/// reflects every op with
-/// `seq <= watermark`", which 0 satisfies trivially. The cost is a wasted
-/// full replay of a log that compaction just proved to be tiny, plus one
-/// spurious `error!`, on a vault that would have paid both anyway.
+/// reflects every op with `seq <= watermark`", which 0 satisfies trivially. The
+/// cost is a wasted full replay of a log that compaction just proved to be tiny,
+/// plus one spurious `error!`, on a vault that would have paid both anyway.
 async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     let row = sqlx::query!(
         r#"SELECT materialized_through_seq as "seq!: i64" FROM materializer_apply_cursor WHERE id = 1"#,

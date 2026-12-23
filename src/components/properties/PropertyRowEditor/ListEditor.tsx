@@ -1,8 +1,8 @@
 /**
  * ListEditor — the items of a property whose definition holds several values:
  * each item a removable chip, then an add control of the item type
- * (text and url an input, number a number input, date the date input, datetime
- * the date and time inputs, its items shown in local time, select
+ * (text and url an input, number a number input, date the date editor, datetime
+ * that and a time input, its items shown in local time, select
  * the options not yet in the list, ref the page picker). Every change writes
  * the whole list (`savePropertyList`); removing the last item deletes the
  * property. A ref item shows its target's title.
@@ -12,6 +12,7 @@ import type React from 'react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DateField } from '@/components/properties/DateField'
 import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { RefEditor } from '@/components/properties/PropertyRowEditor/RefEditor'
 import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
@@ -26,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useDateInput } from '@/hooks/useDateInput'
 import type { OpRef, PropertyDefinition, PropertyList, PropertyRow } from '@/lib/bindings'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { logger } from '@/lib/logger'
@@ -160,7 +160,14 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
       return <AddSelectItem def={def} items={items} ariaLabel={ariaLabel} onAdd={onAdd} />
     }
     case 'date': {
-      return <AddDateItem ariaLabel={ariaLabel} busy={disabled} onAdd={onAdd} />
+      return (
+        <DateField
+          className="w-auto min-w-24 flex-1"
+          value=""
+          ariaLabel={ariaLabel}
+          onPick={(day) => void onAdd(day)}
+        />
+      )
     }
     case 'datetime': {
       return <DatetimeInput value={null} ariaLabel={ariaLabel} busy={disabled} onCommit={onAdd} />
@@ -219,45 +226,6 @@ function AddTypedItem({
       }}
       aria-label={ariaLabel}
     />
-  )
-}
-
-function AddDateItem({
-  ariaLabel,
-  busy,
-  onAdd,
-}: {
-  ariaLabel: string
-  busy: boolean
-  onAdd: (item: string) => Promise<boolean>
-}): React.ReactElement {
-  const { t } = useTranslation()
-  const { dateInput, setDateInput, datePreview, handleChange, handleBlur } = useDateInput({
-    onSave: (iso) => {
-      if (iso === '') return
-      void onAdd(iso).then((added) => {
-        if (added) setDateInput('')
-      })
-    },
-  })
-  return (
-    <div className="min-w-24 flex-1">
-      <Input
-        size="sm"
-        type="text"
-        value={dateInput}
-        placeholder={t('property.datePlaceholder')}
-        readOnly={busy}
-        onChange={handleChange}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return
-          e.preventDefault()
-          handleBlur()
-        }}
-        aria-label={ariaLabel}
-      />
-      {datePreview && <p className="mt-0.5 text-xs text-muted-foreground">{datePreview}</p>}
-    </div>
   )
 }
 

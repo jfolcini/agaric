@@ -10,7 +10,7 @@
 
 import { act, renderHook } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useAndroidShareTarget } from '@/hooks/useAndroidShareTarget'
 import { MAX_CAPTURE_TEXT_BYTES } from '@/hooks/useDeepLinkRouter'
@@ -18,7 +18,7 @@ import { formatDate } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { setLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
-import { OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
+import { CLOSE_ALL_OVERLAYS_EVENT, OPEN_QUICK_CAPTURE_EVENT } from '@/lib/overlay-events'
 import { useBootStore } from '@/stores/boot'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -257,13 +257,22 @@ describe('useAndroidShareTarget', () => {
     })
   })
 
-  it('closes the sheet another shortcut left open', () => {
+  it('closes what an earlier shortcut or the menu left open, and nothing without one', () => {
+    const closeAll = vi.fn()
+    window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeAll)
+    onTestFinished(() => window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, closeAll))
     renderHook(() => useAndroidShareTarget(setQuickCaptureOpen))
     useSearchSheetStore.getState().open$('all-pages')
+
+    setVisibility('visible')
+    expect(useSearchSheetStore.getState().open).toBe(true)
+    expect(setQuickCaptureOpen).not.toHaveBeenCalled()
+    expect(closeAll).not.toHaveBeenCalled()
 
     pendingAction = 'today'
     setVisibility('visible')
 
+    expect(closeAll).toHaveBeenCalledTimes(1)
     expect(useSearchSheetStore.getState().open).toBe(false)
     expect(setQuickCaptureOpen).toHaveBeenLastCalledWith(false)
 

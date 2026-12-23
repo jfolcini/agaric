@@ -208,8 +208,8 @@ export function PageSourceEditor({
   // The page now, after a save found it changed since `opened.base`.
   const [conflict, setConflict] = useState<PageBuffer | null>(null)
   const bufferRef = useRef<PageSourceBufferHandle | null>(null)
-  // Stored again on unmount: the debounce timer dies with the component, and
-  // the draft is the only copy of those keystrokes.
+  // Stored again on unmount and at the end of the app: the debounce timer dies
+  // with them, and the draft is the only copy of those keystrokes.
   const typed = useRef<Typed | null>(null)
   // Where a save that lands leaves: closed, or page mode. Each save sets it, so a
   // refused or cancelled one leaves nothing for the next.
@@ -261,12 +261,16 @@ export function PageSourceEditor({
     storeDraft(pageId, typed.current)
     setDiffedText(typed.current.lines.text)
   }, 300)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const store = () => {
       if (typed.current !== null) storeDraft(pageId, typed.current)
-    },
-    [pageId],
-  )
+    }
+    window.addEventListener('pagehide', store)
+    return () => {
+      window.removeEventListener('pagehide', store)
+      store()
+    }
+  }, [pageId])
 
   const discardDraft = (): void => {
     draftSaver.cancel()

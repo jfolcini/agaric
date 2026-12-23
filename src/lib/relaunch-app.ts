@@ -1,6 +1,7 @@
 import { relaunch } from '@tauri-apps/plugin-process'
 
 import { logger } from '@/lib/logger'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 
 /**
  * Relaunch the Agaric app.
@@ -22,6 +23,7 @@ import { logger } from '@/lib/logger'
  */
 export async function relaunchApp(): Promise<void> {
   try {
+    await saveBeforeExit()
     await relaunch()
   } catch (err) {
     logger.warn('relaunch-app', 'process plugin unavailable, reloading webview', undefined, err)

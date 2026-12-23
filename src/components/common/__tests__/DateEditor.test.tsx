@@ -1,0 +1,119 @@
+/**
+ * DateEditor: which day each of its controls hands over, and what it says of the
+ * text typed into it. The writes are its callers'.
+ */
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { DateEditor } from '@/components/common/DateEditor'
+import { dayFromToday } from '@/lib/date-utils'
+import { t } from '@/lib/i18n'
+
+const onPick = vi.fn()
+const onClear = vi.fn()
+
+const field = () => screen.getByRole('textbox', { name: t('dateChip.inputLabel') })
+const parseError = () => screen.queryByText(t('property.dateParseError'))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('DateEditor', () => {
+  it.each([
+    ['dateChip.today', 0],
+    ['dateChip.tomorrow', 1],
+    ['dateChip.nextWeek', 7],
+  ])('%s picks the day %i days from today', async (label, days) => {
+    const user = userEvent.setup()
+    render(<DateEditor value={null} onPick={onPick} />)
+    await user.click(screen.getByRole('button', { name: t(label) }))
+    expect(onPick.mock.calls).toEqual([[dayFromToday(days)]])
+  })
+
+  it('shows its date in the calendar, and a day picked there is handed over', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<DateEditor value="2026-05-12" onPick={onPick} />)
+    expect(container.querySelector('[data-selected]')).toHaveAttribute('data-day', '2026-05-12')
+    const day = container.querySelector('[data-day="2026-05-20"] button')
+    if (day === null) throw new Error('May 20 is not in view')
+    await user.click(day)
+    expect(onPick.mock.calls).toEqual([['2026-05-20']])
+  })
+
+  it('offers Clear only to a caller that takes it', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<DateEditor value="2026-05-12" onPick={onPick} />)
+    expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
+    rerender(<DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />)
+    await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('is ready for a word, says the day it reads and hands it over on Enter', async () => {
+    const user = userEvent.setup()
+    render(<DateEditor value="2026-05-12" onPick={onPick} />)
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue('')
+    expect(field()).toHaveAttribute('placeholder', t('dateChip.placeholder'))
+    expect(parseError()).toBeNull()
+    expect(screen.queryByText(new RegExp(t('datePicker.parsed')))).toBeNull()
+    await user.keyboard('tom')
+    expect(screen.getByText(dayFromToday(1)).parentElement).toHaveTextContent(
+      `${t('datePicker.parsed')} ${dayFromToday(1)} (${t('datePicker.pressEnter')})`,
+    )
+    expect(fireEvent.keyDown(field(), { key: 'Enter' }), 'the key does nothing else').toBe(false)
+    expect(onPick.mock.calls).toEqual([[dayFromToday(1)]])
+  })
+
+  it('says text is no date once the typing pauses, without interrupting', async () => {
+    const user = userEvent.setup()
+    render(<DateEditor value={null} onPick={onPick} />)
+    await user.type(field(), 'tomo')
+    expect(field()).toHaveAttribute('aria-invalid', 'false')
+    expect(parseError()).toBeNull()
+
+    expect(await screen.findByText(t('property.dateParseError'))).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(field()).toHaveAccessibleDescription(t('property.dateParseError'))
+
+    await user.clear(field())
+    expect(field()).toHaveAttribute('aria-invalid', 'false')
+    expect(parseError()).toBeNull()
+  })
+
+  it.each(['tom', '  '])('says nothing against %j when the typing pauses', (text) => {
+    vi.useFakeTimers()
+    render(<DateEditor value={null} onPick={onPick} />)
+    fireEvent.change(field(), { target: { value: text } })
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(field()).toHaveAttribute('aria-invalid', 'false')
+    expect(parseError()).toBeNull()
+  })
+
+  it('Enter on text that is no date says so at once and picks nothing', async () => {
+    const user = userEvent.setup()
+    render(<DateEditor value={null} onPick={onPick} />)
+    await user.type(field(), '2026-02-30{Enter}')
+    expect(parseError()).toBeInTheDocument()
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('has no a11y violations, with an error too', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />,
+    )
+    expect(await axe(container)).toHaveNoViolations()
+    await user.type(field(), 'zz{Enter}')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
