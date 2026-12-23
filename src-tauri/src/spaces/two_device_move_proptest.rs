@@ -23,8 +23,18 @@ const PAGES: usize = 2;
 
 #[derive(Debug, Clone)]
 enum Op {
-    Move { page: usize, to: usize },
-    Edit { page: usize },
+    Move {
+        page: usize,
+        to: usize,
+    },
+    Edit {
+        page: usize,
+    },
+    /// Drag the page's block under the other page, when the device files
+    /// both in one space.
+    Drag {
+        page: usize,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -41,6 +51,7 @@ fn script() -> impl Strategy<Value = Vec<Op>> {
         prop_oneof![
             3 => (0..PAGES, 0..SPACES).prop_map(|(page, to)| Op::Move { page, to }),
             1 => (0..PAGES).prop_map(|page| Op::Edit { page }),
+            1 => (0..PAGES).prop_map(|page| Op::Drag { page }),
         ],
         0..=2,
     )
@@ -69,6 +80,25 @@ impl Notes {
                 self.edits += 1;
                 let text = format!("{} edit {}", dev.id, self.edits);
                 dev.edit(&self.children[*page], &text).await;
+            }
+            Op::Drag { page } => {
+                let (block, target) = (&self.children[*page], &self.pages[(*page + 1) % PAGES]);
+                let space =
+                    |row: Option<(String, Option<String>)>| row.and_then(|(_, space)| space);
+                if space(dev.row(block).await) != space(dev.row(target).await) {
+                    return;
+                }
+                crate::commands::move_block_inner(
+                    &dev.pool,
+                    dev.id,
+                    &dev.mat,
+                    block.clone(),
+                    Some(target.clone()),
+                    0,
+                )
+                .await
+                .unwrap();
+                dev.mat.flush_background().await.unwrap();
             }
         }
     }

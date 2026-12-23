@@ -90,18 +90,26 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Encrypted**: everything travels encrypted over UDP between your devices.
 - **Attachments** reach the other device with their bytes, checked against the hash they were added with; bytes a device already holds are not sent again.
 - **Blocks you added under a page another device purged** are kept.
-  If another device deletes a page (or moves it to another space) and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
+  If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
   Only blocks that never reached the other device are kept; edits to blocks it already had go with the page.
   A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
+- **A page another device moved to another space** takes with it what you did to it here before the two synced: the text you edited, the blocks you added and the blocks you dragged onto it are on the page in its new space, on both devices, with no toast.
+  Where both devices edited one block, the text from the device that did not move the page is the one kept.
+  A property, a tag or a task state you set on the page in that time, and a new order of its blocks, are not carried (#7586).
+  Neither is what you write on the page between a sync that was cut off after it brought the move and the next one that completes.
+  A block you dragged under a block you had just added to the page is lost, as it was before (#7586).
+  Your edit to a block the page already had is carried over one move: when the other device moved the page twice before the two synced, the edit is dropped.
+  A page the other device moved away and back before the two synced counts as a page that never moved: your edit to a block it already had is dropped, and a block you added goes to the Trash under a page with the same title, with the toast.
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.
-- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks. Text one of them wrote on the page after its own move and before that sync can be lost with the other copy.
+- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks, with the text either of them wrote on it after its own move.
   If they move it to different spaces, the move made last wins on both devices and the page leaves the other space.
   A move made on a device that had already received the other one counts as the later, whatever the two clocks read.
   When neither move recorded a time (both made by a version older than this rule), the page ends in the space with the lowest id.
   A tag that both devices refiled while apart is settled the same way.
+- **A page moved out of a space and back** returns as it left: an alias you removed and an attachment you deleted while it was away do not come back with the old copy, and an alias another page took meanwhile stays with that page.
   A vault an older version left with a page in two spaces, or twice in one, keeps it that way until the page syncs again; the integrity check (Settings › App health) lists its blocks as *blocks the sync engine holds more than once*.
 
 ## Snapshot catch-up

@@ -519,9 +519,10 @@ mod tests {
     /// The hazard the tombstone exists for: a block's map that a purge hid
     /// comes back whole the next time it is ensured, entries and all. Only a
     /// tombstone written into the entry survives that; a removed key would
-    /// have come back live.
+    /// have come back live. So the purge stamps the entries it hides (#7586):
+    /// a block that leaves this doc and returns gets back none of them.
     #[test]
-    fn a_hidden_map_resurfaces_with_its_entries_and_their_tombstones() {
+    fn a_hidden_map_resurfaces_with_every_entry_tombstoned() {
         let mut e = peer("dev-a");
         e.apply_add_attachment(BLOCK, ATT, &fields("a.png"))
             .expect("add");
@@ -535,6 +536,11 @@ mod tests {
         let new_id = "01HZ0000000000000000000A03";
         e.apply_add_attachment(BLOCK, new_id, &fields("c.png"))
             .expect("an add ensures the map again");
+        let purged_at = entries(&e)[0].deleted_at;
+        assert!(
+            purged_at.is_some_and(|at| at > 2_000),
+            "the purge stamped the entry it hid: {purged_at:?}"
+        );
         let states: Vec<(String, Option<i64>)> = entries(&e)
             .into_iter()
             .map(|a| (a.attachment_id, a.deleted_at))
@@ -542,11 +548,11 @@ mod tests {
         assert_eq!(
             states,
             vec![
-                (ATT.to_owned(), None),
+                (ATT.to_owned(), purged_at),
                 (ATT_2.to_owned(), Some(2_000)),
                 (new_id.to_owned(), None),
             ],
-            "the old entries resurface as they were; the tombstone holds"
+            "the old entries resurface deleted, the earlier tombstone as it was"
         );
     }
 }
