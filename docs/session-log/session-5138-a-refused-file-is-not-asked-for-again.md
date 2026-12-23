@@ -39,6 +39,14 @@ With `just falsify`, each caught by the test named:
 | the answerer gets a fresh record | the answerer test |
 | the dialler's orchestrator is not given the record | the dialler test |
 
+## Mutation
+
+`cargo mutants --workspace --in-place --in-diff`, in a throwaway worktree, with `-f` naming the five changed files (the config's `examine_globs` leave them out): 84 mutants, 19 caught, 60 unviable, 5 timed out, none missed. The five that timed out each replace the whole of `send_file_request` or `request_and_receive_files`, so no `FileRequest` is sent and both ends of the test's session wait on each other: a hang where the others fail. 58 of the unviable are `RefusedOffers::rows`, whose guard has no constructor to swap in. `with_refused_offers` was unviable too; the falsification of the dialler's record covers it.
+
+## Review
+
+An independent session reviewed the first commit, reproduced the reds on `main`'s code and two of the falsifications, and re-ran the gates. One finding, not blocking, fixed: the answering side keyed its record on the endpoint id's string where the lock beside it and the dialling side call `peer_lock_key`. The two were equal; both call the function now, so the two roles share a record by construction. A test of the two roles sharing one was not added: the test harness gives a device a different endpoint for each role.
+
 ## Suites run
 
 `cargo nextest run --workspace` (8906 passed, 19 skipped), `just clippy`, the pre-commit hooks over the changed files. Not run here: the real-binary sync specs in `e2e-tauri/`, which the PR's `e2e-tauri-gate` runs.

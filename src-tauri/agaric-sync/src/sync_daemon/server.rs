@@ -771,7 +771,7 @@ async fn run_file_transfer_phase(
         &mut session.recv,
         ctx.pool,
         &app_data_dir,
-        &scheduler.refused_offers(&ctx.endpoint_id_str),
+        &scheduler.refused_offers(&super::peer_lock_key(ctx.endpoint_id)),
         cancel,
         None,
     )
