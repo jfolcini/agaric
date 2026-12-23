@@ -235,11 +235,13 @@ export function setRowTaskDates(
  * Give each of `tasks` today's date in place of one that has passed, due or
  * scheduled. A repeating task stays: a batch does not run its rule. The toast
  * says how many moved and how many stayed, and its Undo takes all of them back.
+ * Whether any moved.
  */
-export async function moveToToday(tasks: readonly BlockRow[]): Promise<void> {
+export async function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> {
   const today = dayFromToday(0)
   const refs: OpRef[] = []
-  let moving: BlockRow[]
+  let moving: BlockRow[] = []
+  let failed = false
   try {
     const props = await readProperties(tasks.map((task) => task.id))
     moving = tasks.filter((task) => !props[task.id]?.some((prop) => prop.key === 'repeat'))
@@ -252,20 +254,26 @@ export async function moveToToday(tasks: readonly BlockRow[]): Promise<void> {
     }
   } catch (err) {
     logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
-    notify.error(t('taskRow.moveToTodayFailed'))
-    return
+    failed = true
   }
   const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
-  startPagesOver(pageIds)
-  refetchQueries()
+  const undo = refs.length > 0 && {
+    action: { label: t('action.undo'), onClick: () => void takeBack(pageIds, refs) },
+  }
+  if (undo) {
+    startPagesOver(pageIds)
+    refetchQueries()
+  }
+  if (failed) {
+    // One of the writes may be in: its Undo takes it back.
+    notify.error(t('taskRow.moveToTodayFailed'), { ...undo })
+    return refs.length > 0
+  }
   const kept = tasks.length - moving.length
   const message = [
     moving.length > 0 && t('taskRow.movedToToday', { count: moving.length }),
     kept > 0 && t('taskRow.repeatingNotMoved', { count: kept }),
   ]
-  notify(message.filter(Boolean).join(', '), {
-    ...(refs.length > 0 && {
-      action: { label: t('action.undo'), onClick: () => void takeBack(pageIds, refs) },
-    }),
-  })
+  notify(message.filter(Boolean).join(', '), { ...undo })
+  return refs.length > 0
 }

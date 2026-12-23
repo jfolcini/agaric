@@ -371,13 +371,36 @@ describe('moveToToday', () => {
     expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('2 repeating tasks not moved', {})
   })
 
+  it('says it failed when the second write is refused, and offers Undo for the first', async () => {
+    const row = late(BLOCK, PAST, PAST)
+    const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property_batch')
+    const moved = moveToToday([row])
+    await vi.waitFor(() => expect(held).toHaveLength(1))
+    held[0]?.()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]?.(new Error('disk I/O error'))
+    expect(await moved).toBe(true)
+    expect(datesOf(BLOCK)).toEqual([TODAY, PAST])
+    expect(vi.mocked(toast)).not.toHaveBeenCalled()
+    const [message, options] = vi.mocked(toast.error).mock.calls[0] as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe(t('taskRow.moveToTodayFailed'))
+    options.action.onClick()
+    await vi.waitFor(() => expect(datesOf(BLOCK)).toEqual([PAST, PAST]))
+  })
+
   it.each(['get_batch_properties', 'set_property_batch'])(
     'says it failed when %s is refused, and moves nothing',
     async (command) => {
       const row = late(BLOCK, PAST, null)
       refuseInvoke(vi.mocked(invoke), [command])
       await moveToToday([row])
-      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('taskRow.moveToTodayFailed'))
+      expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(
+        t('taskRow.moveToTodayFailed'),
+        {},
+      )
       expect(vi.mocked(toast)).not.toHaveBeenCalled()
       expect(datesOf(BLOCK)).toEqual([PAST, null])
     },

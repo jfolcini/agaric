@@ -8,6 +8,7 @@
 import { format } from 'date-fns'
 import { Plus } from 'lucide-react'
 import type React from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
@@ -18,6 +19,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
@@ -179,8 +181,10 @@ export function WeekColumns({
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   // `resolveTitle` reads a cache that changes under it.
   useResolveStore((s) => s.version)
+  const weekRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(weekRef)
   return (
-    <div data-week-columns="" className="flex flex-1 gap-6">
+    <div ref={weekRef} data-week-columns="" className="flex flex-1 gap-6">
       <div
         // A narrower indent than the notes' leaves a title more of its column.
         className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-hidden rounded-lg border border-border"

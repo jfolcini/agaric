@@ -6,7 +6,7 @@
  */
 
 import type React from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
@@ -18,6 +18,7 @@ import { RescheduleDropZone } from '@/components/journal/RescheduleDropZone'
 import { WeekColumns } from '@/components/journal/WeekColumns'
 import { SectionCount } from '@/components/ui/section-count'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
+import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { RescheduleDragSourceProvider } from '@/hooks/useRescheduleDragSource'
 import { useToday } from '@/hooks/useToday'
@@ -113,13 +114,15 @@ function WeekList({
   const notes = new Set(entries.map((e) => e.pageId))
   const elsewhere = ({ task }: PlacedTask) => !notes.has(task.page_id ?? '')
   const overdueElsewhere = overdue.filter(elsewhere)
+  const weekRef = useRef<HTMLDivElement>(null)
+  useKeepListFocus(weekRef)
 
   return (
     // Opts every day's `BlockTree` rows (via `SortableBlock`) into being native
     // HTML5 drag sources, as the task rows are — see `useRescheduleDragSource.tsx`
     // for why this rides a context instead of a prop.
     <RescheduleDragSourceProvider>
-      <div className="space-y-6">
+      <div ref={weekRef} className="space-y-6">
         {entries.map((entry) => {
           const { dateStr, displayDate, pageId } = entry
           const isToday = dateStr === today

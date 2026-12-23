@@ -53,7 +53,7 @@ vi.mock('@/hooks/useOpenTasks', () => ({
 }))
 
 const mockedMoveToToday = vi.hoisted(() =>
-  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => {}),
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
 )
 vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),

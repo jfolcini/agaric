@@ -410,3 +410,32 @@ test('Move to today by keyboard leaves the focus in the list @journal', async ({
   await expect(button).toBeHidden()
   await expect(page.locator('[data-testid="due-panel-item"]:focus')).toHaveCount(1)
 })
+
+for (const [form, width] of [
+  ['list', 1280],
+  ['columns', 1680],
+] as const) {
+  test(`Move to today pressed twice in Week’s ${form} moves once, and leaves the focus in the week @journal`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const [id] = (await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: -30 }])) as [
+      string,
+    ]
+    const due = async () => (await ipc<BlockRow>(page, 'get_block', { blockId: id })).due_date
+    const before = await due()
+    await openToday(page)
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await expect(page.locator('[data-week-columns]')).toHaveCount(form === 'columns' ? 1 : 0)
+    const button = page.getByRole('button', { name: 'Move to today' })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect(button).toBeHidden()
+    await expect(page.locator('[data-testid="day-task"]:focus')).toHaveCount(1)
+    const said = page.locator('[data-sonner-toast]').filter({ hasText: 'moved to today' })
+    await expect(said).toHaveCount(1)
+    await said.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.poll(due).toBe(before)
+  })
+}

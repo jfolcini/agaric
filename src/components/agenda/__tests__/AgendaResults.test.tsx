@@ -78,7 +78,7 @@ const mockBatchResolve = vi.fn().mockResolvedValue([])
 // surfaces, wrapping the resolved value in the `{status:'ok', data}`
 // envelope that `unwrap` expects.
 const mockedMoveToToday = vi.hoisted(() =>
-  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => {}),
+  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
 )
 vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
