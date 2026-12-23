@@ -869,12 +869,13 @@ export const properties: Record<string, string> = {
 
   // Translators: A tag's suggested properties. `property.suggestedFrom` heads the
   // empty property rows a block is offered because its tag (`{{tag}}`, a tag name) lists them. The
-  // `tagProperties.*` strings are the "Properties for tagged blocks" section on a tag's page: the
-  // keys listed as removable chips, toasts for adding or removing one, and "Set on tagged
+  // `tagProperties.*` strings are the "Fields and bulk edit" section on a tag's page, which opens to
+  // "Properties for tagged blocks" ("fields" are these properties): the keys listed as removable chips, toasts for adding or removing one, and "Set on tagged
   // blocks": pick a key (`{{key}}`, a property name) and a value, two checkboxes, a confirmation
   // counting the blocks that get the value (`{{added}}`) and the values it replaces
   // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written).
   'property.suggestedFrom': 'From #{{tag}}',
+  'tagProperties.section': 'Fields and bulk edit',
   'tagProperties.title': 'Properties for tagged blocks',
   'tagProperties.description':
     'Blocks tagged with this tag are offered these properties as empty rows.',
